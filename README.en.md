@@ -32,7 +32,7 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 - Map supported remote buttons to keyboard shortcuts, application actions, or common phrases: supports **Application** scope overrides per frontmost app while keeping global defaults for other keys (G9N9N defaults map Mute to `Return` / long-press Send `Command+Return` globally and ship with Safari / Chrome browser presets for scroll, Back/Forward, Reload `Command+R`, and Close `Command+W`); includes expanded system, basic, and app presets with shortcut badges, category filtering, independent single/double/long-press actions, and individual trigger reset. Common phrases work on configurable keys (including the G9N9N Power button), preserve authored whitespace/newlines, support mixed languages, and stay unchanged when switching UI language.
 - Configure the recommended `Ctrl+Shift+R`, `Fn`, or a custom voice shortcut with hold-to-talk or tap-to-toggle behavior for your input tool, with an optional "Bypass Input Source Switching" toggle for global-shortcut IMEs.
 - Optional app integrations preserve your selected editable input in WeChat, Antigravity, ChatGPT, Claude, DeepSeek, and WorkBuddy, locating the conversation input only when needed, with individual and bulk switches.
-- Set up permissions, the microphone driver, device connection, and input integration in one guide; Connection settings support friendly device labels/short identifiers for multi-remote setups and display the hardware **HID version** to help distinguish batches, and the status bar menu adds a **System Default Microphone** submenu below **Open Settings…** to inspect and switch macOS's default input device live (with a built-in note recommending selecting `Remote Buddy Mic` only inside your voice tool for everyday use).
+- Set up permissions, the microphone driver, device connection, and input integration in one guide; Connection settings support friendly device labels/short identifiers for multi-remote setups and display the hardware **HID version** to help distinguish batches, and the status bar menu adds a **System Default Microphone** submenu below **Open Settings…** to inspect and switch macOS's default input device live (for everyday use, configure the microphone inside your voice tool).
 
 Each newly added remote starts with its model defaults. Saved custom mappings belong to that device; mappings from other devices or before pairing are not copied.
 
@@ -56,7 +56,7 @@ Download `Remote_Buddy_*.pkg` from [GitHub Releases](https://github.com/zfdang/r
 
 1. Install and open `/Applications/Remote Buddy.app`.
 2. Follow the guide to grant Bluetooth, Input Monitoring, and Accessibility permissions. The app follows your system language by default; you can choose English or Chinese on the first screen.
-3. Select and connect your remote, test its buttons, and wait for the driver and fixed output checks to pass. Select **Remote Buddy Mic** in your input tool. The app uses this device automatically, without an output picker or fallback to BlackHole or speakers.
+3. Select and connect your remote, test its buttons, and wait for the driver and fixed output checks to pass. In your input tool, choose automatic microphone selection if available. Otherwise, choose **Remote Buddy Mic**. In Doubao, Auto Detect lets you alternate between keyboard and remote dictation. Remote Buddy sends remote audio to Remote Buddy Mic automatically, without an output picker or fallback to BlackHole or speakers.
 4. Configure the tool's voice shortcut (`Ctrl+Shift+R` recommended by default, or `Fn`/custom shortcut) under **Integration**, then test it with the guide.
 5. Focus a text field and use your remote's voice trigger: G9N9N defaults to Smart Toggle (tap once for hands-free listening and press again to stop, or hold >0.7s to stop on release), T1 presses once to start and again to stop, and Xiaomi requires holding while speaking. Adjust the start/stop behavior for tap-based tools such as Typeless.
 
@@ -90,7 +90,7 @@ Bluetooth pairing alone does not establish compatibility: the remote must use a 
 | --- | --- |
 | [WeType / WeChat Input Method](https://z.weixin.qq.com/) | Dedicated setup entry with virtual microphone and voice shortcut |
 | [Doubao Input Method](https://shurufa.doubao.com/) | Dedicated setup entry with hold and tap behavior |
-| [Tencent Chatterfly](https://chatterfly.tencent.com/) | Hold-to-talk only; enable global voice shortcuts, select Remote Buddy Mic, and verify with the guide |
+| [Tencent Chatterfly](https://chatterfly.tencent.com/) | Hold-to-talk only; enable global voice shortcuts, use automatic microphone selection if available (otherwise select Remote Buddy Mic), and verify with the guide |
 | [Voice Buddy](https://myvoicebuddy.com/en.html) | 100% local offline AI voice input & polish tool on Apple Silicon, supporting Hold and Toggle modes with virtual microphone and `Fn` trigger |
 | [NetEase Bageshuo](https://bug.youdao.com/) | Dedicated setup entry with voice shortcut and microphone configuration |
 | Typeless | Configure its voice shortcut and start/stop behavior |

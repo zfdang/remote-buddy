@@ -174,7 +174,7 @@ extension OnboardingView {
                 "onboarding.voice_tool.guide.microphone_detail",
                 arguments: [
                     localization.text(settings.onboardingVoiceTool.titleKey),
-                    selectedAudioDevice?.name ?? localization.text("onboarding.audio.select_required"),
+                    selectedAudioDevice?.name ?? BuddyMicrophoneDevicePolicy.deviceName,
                 ]
             ).text(using: localization))
             .font(.system(size: 12))

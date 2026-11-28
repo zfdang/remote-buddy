@@ -356,7 +356,7 @@
 "audio.gain.help" = "0 dB 保持原始音量；数值越大声音越响，也会放大环境噪声。建议先从 6–12 dB 开始。";
 "audio.status.title" = "音频状态";
 "audio.action.refresh_devices" = "刷新音频设备";
-"audio.output.privacy_help" = "应用只把遥控器语音写到所选设备。遥控器断开、应用停止、退出或重新配置时，都不会修改系统默认麦克风和扬声器。请在语音输入工具中选择同一个虚拟麦克风。";
+"audio.output.privacy_help" = "应用只把遥控器语音写到所选设备。遥控器断开、应用停止、退出或重新配置时，都不会修改系统默认麦克风和扬声器。在输入工具中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 "audio.compatibility.title" = "兼容音频设备";
 "audio.compatibility.section_title" = "语音输入与兼容";
 "audio.compatibility.microphone_label" = "兼容虚拟麦克风";
@@ -610,7 +610,7 @@
 "onboarding.voice_tool.typeless.detail" = "在 Typeless 中使用语音键输入。";
 "onboarding.voice_tool.other.title" = "其他语音工具";
 "onboarding.voice_tool.other.detail" = "用于其他语音输入工具、语音助手或独立录音软件。";
-"onboarding.voice_tool.other.setup_detail" = "支持语音输入工具，或系统 Siri、微信 AI 录音笔等不向输入框写入文字的工具。请在该工具设置（或系统声音输入）中选择正确的麦克风，并确认快捷键能正常唤醒。";
+"onboarding.voice_tool.other.setup_detail" = "支持语音输入工具，或系统 Siri、微信 AI 录音笔等不向输入框写入文字的工具。在工具内优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。工具没有选麦设置时，可在系统声音输入中选择 Remote Buddy Mic。请测试语音快捷键。";
 "onboarding.voice_tool.status.not_installed" = "尚未安装";
 "onboarding.voice_tool.runtime.not_running" = "%@ 尚未运行。遥控搭子已尝试在后台打开；请点击“重新打开”后再测试。";
 "onboarding.voice_tool.runtime.unknown" = "请点击“重新打开”，启动 %@ 后再测试。";
@@ -623,7 +623,7 @@
 "onboarding.voice_tool.guide.detail" = "只显示当前工具需要的设置；遥控搭子不会自动修改第三方工具。";
 "onboarding.voice_tool.guide.continue_hint" = "请先查看右侧的每一个设置步骤，再继续。";
 "onboarding.voice_tool.guide.microphone_hint" = "请在第 3 个步骤中确认输入工具的麦克风选择，再继续。";
-"onboarding.voice_tool.guide.microphone_detail" = "请在%@的语音输入设置中，将麦克风选择为“%@”。这项设置需要在输入工具中手动完成。";
+"onboarding.voice_tool.guide.microphone_detail" = "在%@的语音输入设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 “%@”。";
 "onboarding.voice_tool.guide.match_shortcut" = "热键：%@ · 模式：%@";
 "onboarding.voice_tool.guide.select_step" = "请点击右侧步骤，查看对应设置说明。";
 "onboarding.voice_tool.guide.select_doubao" = "选择豆包输入法";
@@ -642,7 +642,7 @@
 "onboarding.voice_tool.guide.open_other.detail" = "启动你准备使用的语音工具，并确认它支持语音输入。";
 "onboarding.voice_tool.guide.configure_other" = "设置匹配的语音热键";
 "onboarding.voice_tool.guide.configure_other.detail" = "在工具自己的设置中，将语音输入快捷键设为“%@”，并使录音触发模式与本页选择一致。";
-"onboarding.voice_tool.guide.select_microphone.detail" = "在语音工具中选择与遥控搭子音频页相同的麦克风。";
+"onboarding.voice_tool.guide.select_microphone.detail" = "在输入工具的麦克风设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.release_system_fn" = "检查系统 Fn 设置";
 "onboarding.voice_tool.guide.image_missing" = "当前安装包缺少设置图片，请安装最新的完整安装包。";
 "onboarding.voice_tool.switch.selected" = "当前已经选择 %1$@。";
@@ -729,11 +729,11 @@
 "onboarding.voice_test.gain.title" = "调整声音增益";
 "onboarding.voice_test.gain.detail" = "增益会放大遥控搭子送到语音工具的声音。小声或气声不容易识别时，可先试 6–12 dB；过高也会放大环境噪声，调节后再说一句测试。";
 "onboarding.voice_test.gain.help" = "调整会立即用于后续语音。";
-"onboarding.voice_test.other_detail" = "请在“%@”所用的其他语音工具中开启语音输入，并在工具设置里把“%@”选为麦克风。";
-"onboarding.voice_test.microphone_confirmation.title" = "输入工具还必须选择同一个麦克风";
+"onboarding.voice_test.other_detail" = "请在“%@”所用的语音工具中开启语音输入。麦克风优先选「自动检测」或「自动选择」；没有自动选项时，选 “%@”。";
+"onboarding.voice_test.microphone_confirmation.title" = "输入工具的麦克风设置";
 "onboarding.voice_tool.guide.select_microphone" = "选择输入工具的麦克风";
-"onboarding.voice_test.microphone_confirmation.detail" = "遥控搭子选择“%@”只负责输出遥控器声音，不会修改%@自己的麦克风设置。请先在该工具设置中把麦克风也改为“%@”。";
-"onboarding.voice_test.microphone_confirmation.checkbox" = "我已确认%@的麦克风是“%@”";
+"onboarding.voice_test.microphone_confirmation.detail" = "遥控搭子将遥控器音频送到“%@”。在%@中，优先选「自动检测」或「自动选择」；没有自动选项时，选 “%@”。";
+"onboarding.voice_test.microphone_confirmation.checkbox" = "我已确认%@使用自动选麦或“%@”";
 "onboarding.voice_test.placeholder" = "试着说：遥控搭子已经连接成功";
 "onboarding.voice_test.waiting_voice" = "等待开始收音…";
 "onboarding.voice_test.t1_fn_tap_explanation" = "按一下 T1 语音键开始说话，再按一下结束。应用会在开始和送完尾部音频后，分别点按一次“%@”。";
@@ -856,7 +856,7 @@
 "onboarding.recovery.voice.audio_delivery_failed.detail" = "遥控搭子已收到遥控器声音，但未能将音频完整输送到虚拟麦克风（Remote Buddy Mic）。请重试音频设置后再说一次。";
 "onboarding.recovery.voice.audio_delivery_failed.action" = "重试音频输出";
 "onboarding.recovery.voice.external_tool_no_commit.title" = "遥控器声音传输正常，但语音工具没有写入文字";
-"onboarding.recovery.voice.external_tool_no_commit.detail" = "已正常听到声音，但%1$@未写入文字。请重点检查%1$@设置：1. 麦克风是否已选择“%2$@”；2. 语音快捷键是否已手动录制为“%3$@”且启用了全局生效。";
+"onboarding.recovery.voice.external_tool_no_commit.detail" = "已正常听到声音，但%1$@未写入文字。请重点检查%1$@设置：1. 麦克风是否已设为自动（没有自动选项时选“%2$@”）；2. 语音快捷键是否已手动录制为“%3$@”且启用了全局生效。";
 "onboarding.recovery.voice.external_tool_no_commit.action" = "检查后重新测试";
 "onboarding.recovery.controls.not_confirmed.title" = "请试三个不同的普通按键";
 "onboarding.recovery.controls.not_confirmed.detail" = "如有需要先重新连接，然后按三个不同的普通按键。";
@@ -955,7 +955,7 @@
 "custom_application.accessibility.test" = "测试输入框";
 
 "onboarding.voice_tool.guide.screenshot.doubao_menu" = "在输入法菜单中选择豆包输入法，再打开设置。";
-"onboarding.voice_tool.guide.screenshot.doubao_settings" = "在语音输入中选择「长按模式」（不要选免按模式；点按免提转换由遥控搭子自动完成），将快捷键设为“%@”，开启全局唤起语音，并选择遥控搭子的虚拟麦克风。";
+"onboarding.voice_tool.guide.screenshot.doubao_settings" = "在语音输入中选择「长按模式」（不要选免按模式；点按免提转换由遥控搭子自动完成），将快捷键设为“%@”，开启全局唤起语音。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_menu" = "在输入法菜单中选择微信输入法，再打开设置。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_settings" = "在语音输入中将快捷键设为“%@”，录音触发方式优先选择「按住说话」（遥控器点按转换由遥控搭子自动处理），并开启“快捷键全局生效”。";
 "onboarding.voice_tool.guide.screenshot.bageshuo_menu" = "在菜单栏点击网易叭哥说图标，选择设置。";
@@ -981,7 +981,7 @@
 "settings.driver.reload_help" = "如果安装驱动后仍未检测到 Remote Buddy Mic，请重启 Mac，或查看安装说明。";
 "settings.integration.title" = "输入法与语音工具集成";
 "settings.integration.faq_link" = "输入法生态与模式转换 (FAQ) ↗";
-"settings.integration.introduction" = "查看当前生效的语音触发方式与输入工具；如需更换或测试，请通过向导完成。";
+"settings.integration.introduction" = "查看当前生效的语音触发方式与输入工具；如需更换或测试，请通过向导完成。在输入工具的麦克风设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 "settings.integration.current" = "当前集成工具";
 "settings.integration.other_title" = "其他工具";
 "settings.integration.configure" = "通过向导修改语音键与输入工具";
@@ -1012,7 +1012,7 @@
 "onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "打开“系统设置 → 键盘 → 听写”，打开听写，并确认系统隐私提示。在“语言”中加入你要说的语言；如果系统需要下载语言支持，请等待下载完成。";
 "onboarding.voice_tool.guide.configure_dictation" = "把听写快捷键设为按两下 🌐 键";
 "onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "在“听写 → 快捷键”中选择“按两下 🌐 键”。按住遥控器时连按两次 Fn 开始听写，松开并送完音频后按一次 Fn 结束。请保留系统 🌐 键的听写功能。";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "在“系统设置 → 键盘 → 听写 → 麦克风来源”中明确选择 Remote Buddy Mic，不要选择“自动”。红框标出的是听写的麦克风设置，无需更改系统默认麦克风。";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "在「系统设置 → 键盘 → 听写 → 麦克风来源」中选「自动」。没有自动选项时，选 Remote Buddy Mic。";
 
 "onboarding.step.welcome" = "欢迎";
 "onboarding.step.remoteAvailability" = "选择遥控器型号";
@@ -1027,7 +1027,7 @@
 "onboarding.voice_tool.guide.open_voice_buddy.detail" = "打开 Voice Buddy（语音搭子）主窗口并切换到“通用”，配置触发按键、与当前遥控器一致的录音触发模式及麦克风输入源。";
 "onboarding.voice_tool.guide.configure_voice_buddy" = "设置触发热键和录音模式";
 "onboarding.voice_tool.guide.screenshot.voicebuddy_setting_fn" = "在 Voice Buddy → 通用 → 快捷键与录音方式中，将触发按键设为“%@”，并让录音触发模式与本页方案一致。";
-"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_mic" = "在 Voice Buddy → 通用 → 音频输入与提示中，将“麦克风输入源”选为 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_mic" = "在 Voice Buddy → 通用 → 音频输入与提示中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
 "diagnostics.logs.open_failed" = "无法打开日志文件";
 "diagnostics.logs.open_failed.detail" = "请检查 Library/Logs/RemoteBuddy 目录是否可写，然后重试。";
@@ -1064,9 +1064,9 @@
 
 "button_mapping.unsupported_device" = "此遥控器目前尚未支持。请选择小米、T1-Remote 或 G9N9N 遥控器进行按键设置。";
 
-"onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "在豆包输入法 → 语音输入 → 麦克风中，选择 Remote Buddy Mic。";
-"onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "在微信输入法 → 语音输入 → 麦克风中，选择 Remote Buddy Mic。";
-"onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "网易叭哥说：在设置 → 常规 → 麦克风中选择 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "在豆包输入法 → 语音输入 → 麦克风中，选「自动检测」，即可交替使用键盘和遥控器输入。没有此选项时，选 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "在微信输入法 → 语音输入 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "网易叭哥说：在设置 → 常规 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
 "voice_button.status.cleanup_failed" = "语音热键释放失败，请恢复辅助功能权限后重试。";
 
@@ -1320,7 +1320,7 @@
 "onboarding.voice_tool.guide.open_chatterfly.detail" = "安装并启动腾讯Chatterfly，保持它在后台运行，然后打开设置。";
 "onboarding.voice_tool.guide.configure_chatterfly" = "设置语音快捷键与全局可用";
 "onboarding.voice_tool.guide.screenshot.chatterfly_settings" = "在腾讯Chatterfly → 设置 → 语音设置中，将“语音输入”快捷键设为“%@”，并开启“快捷键全局可用”。使用按住说话、松开结束。";
-"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "在腾讯Chatterfly → 设置 → 音频设置 → 麦克风中，选择 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "在腾讯Chatterfly → 设置 → 音频设置 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
 // Per-device Connection usage tips
 "connection.device_guide.title" = "使用指南";

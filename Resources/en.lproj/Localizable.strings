@@ -356,7 +356,7 @@
 "audio.gain.help" = "0 dB keeps the original volume. Higher values make the voice louder and also amplify background noise. Start with 6–12 dB.";
 "audio.status.title" = "Audio status";
 "audio.action.refresh_devices" = "Refresh Devices";
-"audio.output.privacy_help" = "Remote audio is sent only to the selected device. Disconnecting, stopping, quitting or reconfiguring Remote Buddy does not change the system default microphone or speakers. Select the same virtual microphone in your voice input tool.";
+"audio.output.privacy_help" = "Remote audio is sent only to the selected device. Disconnecting, stopping, quitting or reconfiguring Remote Buddy does not change the system default microphone or speakers. In the voice tool, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 "audio.compatibility.title" = "Compatible Audio Device";
 "audio.compatibility.section_title" = "Voice Input & Compatibility";
 "audio.compatibility.microphone_label" = "Compatible virtual microphone";
@@ -610,7 +610,7 @@
 "onboarding.voice_tool.typeless.detail" = "Use Typeless for voice typing.";
 "onboarding.voice_tool.other.title" = "Other Voice App";
 "onboarding.voice_tool.other.detail" = "Use another voice typing tool, voice assistant, or standalone recorder.";
-"onboarding.voice_tool.other.setup_detail" = "Supports voice typing tools, or assistants and recorders such as Siri and WeType AI Recorder that do not insert text into fields. Set its microphone (or System Settings → Sound) to Remote Buddy Mic and verify the shortcut activates it.";
+"onboarding.voice_tool.other.setup_detail" = "Supports voice typing tools, or assistants and recorders such as Siri and WeType AI Recorder that do not insert text into fields. In the tool, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic. If it has no microphone settings, select Remote Buddy Mic in System Settings → Sound → Input. Test the voice shortcut.";
 "onboarding.voice_tool.status.not_installed" = "Not installed";
 "onboarding.voice_tool.runtime.not_running" = "%@ is not running. Remote Buddy already tried to open it in the background; choose “Reopen” before testing again.";
 "onboarding.voice_tool.runtime.unknown" = "Choose “Reopen” to start %@ before testing again.";
@@ -623,9 +623,9 @@
 "onboarding.voice_tool.guide.detail" = "Review every step for the selected app. Remote Buddy never changes third-party settings.";
 "onboarding.voice_tool.guide.continue_hint" = "View each setup step on the right before continuing.";
 "onboarding.voice_tool.guide.microphone_hint" = "Confirm the microphone choice in step 3 before continuing.";
-"onboarding.voice_tool.guide.microphone_detail" = "In %@ → Voice Input settings, choose “%@” as the microphone. Set this in the voice app itself.";
+"onboarding.voice_tool.guide.microphone_detail" = "In %@’s voice input settings, choose automatic microphone selection if available. Otherwise, choose “%@”.";
 "onboarding.voice_tool.guide.match_shortcut" = "Shortcut: %@ · Mode: %@";
-"onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "In Doubao → Voice Input → Microphone, select Remote Buddy Mic.";
+"onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "In Doubao → Voice Input → Microphone, choose Auto Detect to switch between keyboard and remote dictation. If unavailable, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.select_step" = "Click a step on the right to view its setup instructions.";
 "onboarding.voice_tool.guide.select_doubao" = "Select Doubao";
 "onboarding.voice_tool.guide.configure_doubao" = "Set the Doubao Voice Shortcut";
@@ -643,7 +643,7 @@
 "onboarding.voice_tool.guide.open_other.detail" = "Start the app you want to use and confirm that it supports voice typing.";
 "onboarding.voice_tool.guide.configure_other" = "Match the Voice Shortcut";
 "onboarding.voice_tool.guide.configure_other.detail" = "In your tool’s settings, set the voice shortcut to “%@” and match the recording mode selected here.";
-"onboarding.voice_tool.guide.select_microphone.detail" = "In the voice app, choose the same microphone selected on Remote Buddy's audio page.";
+"onboarding.voice_tool.guide.select_microphone.detail" = "In the voice tool’s microphone settings, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.release_system_fn" = "Check the System Fn Setting";
 "onboarding.voice_tool.guide.image_missing" = "The setup image is missing from this installation. Install the latest complete package.";
 "onboarding.voice_tool.switch.selected" = "%1$@ is currently selected.";
@@ -730,13 +730,13 @@
 "onboarding.voice_test.gain.title" = "Adjust microphone gain";
 "onboarding.voice_test.gain.detail" = "Gain boosts quiet or breathy speech. Try 6–12 dB; too much also raises background noise.";
 "onboarding.voice_test.gain.help" = "The new value applies to subsequent voice input immediately.";
-"onboarding.voice_test.other_detail" = "In the other voice app using %@, enable voice typing and choose %@ as its microphone.";
-"onboarding.voice_test.microphone_confirmation.title" = "The voice app must use the same microphone";
+"onboarding.voice_test.other_detail" = "In the voice tool using %@, enable voice input and choose automatic microphone selection if available. Otherwise, choose “%@”.";
+"onboarding.voice_test.microphone_confirmation.title" = "Microphone settings in the voice tool";
 "onboarding.voice_tool.guide.select_microphone" = "Choose the voice app's microphone";
-"onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "In WeType → Voice Input → Microphone, select Remote Buddy Mic.";
-"onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "In NetEase Bageshuo Settings → General → Microphone, select Remote Buddy Mic.";
-"onboarding.voice_test.microphone_confirmation.detail" = "Selecting “%@” in Remote Buddy only routes remote audio; it does not change %@’s own microphone setting. In that tool, set the microphone to “%@” too.";
-"onboarding.voice_test.microphone_confirmation.checkbox" = "I confirmed %@ uses “%@” as its microphone";
+"onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "In WeType → Voice Input → Microphone, choose Auto Detect. If unavailable, choose Remote Buddy Mic.";
+"onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "In NetEase Bageshuo Settings → General → Microphone, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
+"onboarding.voice_test.microphone_confirmation.detail" = "Remote Buddy sends remote audio to “%@”. In %@, choose automatic microphone selection if available. Otherwise, choose “%@”.";
+"onboarding.voice_test.microphone_confirmation.checkbox" = "I confirmed %@ uses automatic microphone selection or “%@”";
 "onboarding.voice_test.placeholder" = "Try saying: Remote Buddy is connected";
 "onboarding.voice_test.waiting_voice" = "Waiting to start recording…";
 "onboarding.voice_test.t1_fn_tap_explanation" = "Press the T1 voice button to start and again to finish. The app taps “%@” at the start and again after buffered audio drains.";
@@ -859,7 +859,7 @@
 "onboarding.recovery.voice.audio_delivery_failed.detail" = "Remote Buddy received audio from the remote, but could not deliver all of it to the virtual microphone (Remote Buddy Mic). Set up audio again, then retry.";
 "onboarding.recovery.voice.audio_delivery_failed.action" = "Retry Audio Output";
 "onboarding.recovery.voice.external_tool_no_commit.title" = "Audio worked, but the voice app did not enter text";
-"onboarding.recovery.voice.external_tool_no_commit.detail" = "Audio was received normally, but %1$@ did not enter text. Please check %1$@ settings: 1. Ensure the microphone is set to “%2$@”; 2. Ensure the voice shortcut is manually recorded as “%3$@” and global shortcut activation is enabled.";
+"onboarding.recovery.voice.external_tool_no_commit.detail" = "Audio was received normally, but %1$@ did not enter text. Please check %1$@ settings: 1. Check that automatic microphone selection is enabled, or select “%2$@” if unavailable; 2. Ensure the voice shortcut is manually recorded as “%3$@” and global shortcut activation is enabled.";
 "onboarding.recovery.voice.external_tool_no_commit.action" = "Check and Try Again";
 "onboarding.recovery.controls.not_confirmed.title" = "Try three different control buttons";
 "onboarding.recovery.controls.not_confirmed.detail" = "Reconnect if needed, then press three different control buttons.";
@@ -958,7 +958,7 @@
 "custom_application.accessibility.test" = "Test input field";
 
 "onboarding.voice_tool.guide.screenshot.doubao_menu" = "In the input menu, choose Doubao (豆包输入法), then Settings (设置).";
-"onboarding.voice_tool.guide.screenshot.doubao_settings" = "In Voice Input, choose Long-Press mode (长按模式) (avoid Hands-Free mode / 免按模式—Remote Buddy handles remote tap conversion automatically), set the shortcut to “%@”, enable global voice activation, and select the Remote Buddy virtual microphone.";
+"onboarding.voice_tool.guide.screenshot.doubao_settings" = "In Voice Input, choose Long-Press mode (长按模式) (avoid Hands-Free mode / 免按模式—Remote Buddy handles remote tap conversion automatically), set the shortcut to “%@” and enable global voice activation.";
 "onboarding.voice_tool.guide.screenshot.weixin_input_menu" = "In the input menu, choose WeType (微信输入法), then Settings (设置).";
 "onboarding.voice_tool.guide.screenshot.weixin_input_settings" = "In Voice Input, set the shortcut to “%@”, prefer Hold-to-Talk (Remote Buddy handles remote tap conversion automatically), and enable global shortcut activation.";
 "onboarding.voice_tool.guide.screenshot.bageshuo_menu" = "In the menu bar, click the NetEase Bageshuo icon, then select Settings.";
@@ -984,7 +984,7 @@
 "settings.driver.reload_help" = "If Remote Buddy Mic is still missing after installation, restart your Mac or follow the installation guide.";
 "settings.integration.title" = "Input Method & Voice Tool Integration";
 "settings.integration.faq_link" = "Input Tools & Modes FAQ ↗";
-"settings.integration.introduction" = "View your active voice trigger and input tool. Use the guide to switch tools or test voice input.";
+"settings.integration.introduction" = "View your active voice trigger and input tool. Use the guide to switch tools or test voice input. In the voice tool’s microphone settings, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 "settings.integration.current" = "Current Input Tool";
 "settings.integration.other_title" = "Other Tools";
 "settings.integration.configure" = "Change Voice Key & Input Tool in Guide";
@@ -1015,7 +1015,7 @@
 "onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "Open System Settings → Keyboard → Dictation. Turn on Dictation and confirm the system privacy prompt. Add the languages you speak and wait for any language downloads to finish.";
 "onboarding.voice_tool.guide.configure_dictation" = "Set the Dictation shortcut to Press 🌐 Twice";
 "onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "In Dictation → Shortcut, choose Press 🌐 Twice. Holding the remote sends two Fn taps to start Dictation; releasing it sends one Fn tap after the audio finishes to stop Dictation. Keep the system 🌐 key assigned to Dictation.";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "In System Settings → Keyboard → Dictation → Microphone source, select Remote Buddy Mic explicitly, rather than Automatic. The highlighted setting belongs to Dictation, not the system's default microphone.";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "In System Settings → Keyboard → Dictation → Microphone source, choose Automatic. If unavailable, choose Remote Buddy Mic.";
 
 "onboarding.step.welcome" = "Welcome";
 "onboarding.step.remoteAvailability" = "Remote Model";
@@ -1030,7 +1030,7 @@
 "onboarding.voice_tool.guide.open_voice_buddy.detail" = "Open Voice Buddy → General to configure its trigger key, matching recording mode, and microphone input source.";
 "onboarding.voice_tool.guide.configure_voice_buddy" = "Set the Trigger and Recording Mode";
 "onboarding.voice_tool.guide.screenshot.voicebuddy_setting_fn" = "In Voice Buddy → General → Shortcuts and Recording, set the trigger to “%@” and match the recording mode selected here.";
-"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_mic" = "In Voice Buddy → General → Audio & Feedback, select Remote Buddy Mic as the Microphone input source.";
+"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_mic" = "In Voice Buddy → General → Audio & Feedback, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 
 "diagnostics.logs.open_failed" = "Unable to open the log file";
 "diagnostics.logs.open_failed.detail" = "Check that your Library/Logs/RemoteBuddy folder is writable, then try again.";
@@ -1318,7 +1318,7 @@
 "onboarding.voice_tool.guide.open_chatterfly.detail" = "Install and start Tencent Chatterfly, leave it running in the background, then open Settings.";
 "onboarding.voice_tool.guide.configure_chatterfly" = "Configure the global voice shortcut";
 "onboarding.voice_tool.guide.screenshot.chatterfly_settings" = "In Tencent Chatterfly → Settings → Voice Settings, set the Voice Input shortcut to “%@” and enable the global shortcut option. Hold to talk and release to finish.";
-"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "In Tencent Chatterfly → Settings → Audio Settings → Microphone, select Remote Buddy Mic.";
+"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "In Tencent Chatterfly → Settings → Audio Settings → Microphone, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 
 // Per-device Connection usage tips
 "connection.device_guide.title" = "Usage Tips";

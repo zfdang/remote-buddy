@@ -975,7 +975,6 @@
 "settings.driver.reload_help" = "如果安装驱动后仍未检测到 Remote Buddy Mic，请重启 Mac，或查看安装说明。";
 "settings.integration.title" = "输入法与语音工具集成";
 "settings.integration.faq_link" = "输入法生态与模式转换 (FAQ) ↗";
-"settings.integration.introduction" = "查看当前生效的语音触发方式、输入工具与麦克风选择建议；如需更换或测试，请通过向导完成。";
 "settings.integration.current" = "当前集成工具";
 "settings.integration.other_title" = "其他工具";
 "settings.integration.configure" = "通过向导修改语音键与输入工具";
@@ -988,13 +987,6 @@
 "settings.integration.bypass_switch_detail.weixin" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在微信输入法设置中开启“快捷键全局生效”。";
 "settings.integration.bypass_switch_title.doubao" = "已开启“全局唤起语音”";
 "settings.integration.bypass_switch_detail.doubao" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在豆包输入法设置中开启“全局唤起语音”。";
-"settings.integration.microphone_title" = "输入工具麦克风选择";
-"settings.integration.microphone_auto_title" = "自动检测 / 自动选择";
-"settings.integration.microphone_recommended_badge" = "优先推荐";
-"settings.integration.microphone_auto_detail" = "支持自动选麦时首选。不用遥控器时仍可用电脑麦克风正常输入；用遥控器时也能切换收音，互不影响。";
-"settings.integration.microphone_virtual_title" = "Remote Buddy Mic";
-"settings.integration.microphone_fallback_badge" = "无自动选项时使用";
-"settings.integration.microphone_virtual_detail" = "无自动选项或自动失效时手动选用。固定后，不用遥控器时将无法通过电脑麦克风正常语音输入。";
 
 "remote.device.illustration" = "遥控器示意图";
 

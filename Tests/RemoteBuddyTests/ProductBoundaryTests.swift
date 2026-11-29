@@ -378,19 +378,11 @@ struct ProductBoundaryTests {
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
         let keys = [
             "settings.integration.title",
-            "settings.integration.introduction",
             "settings.integration.current",
             "settings.integration.configure",
             "settings.integration.supported_tools",
             "settings.integration.active_badge",
             "settings.integration.shortcut_title",
-            "settings.integration.microphone_title",
-            "settings.integration.microphone_auto_title",
-            "settings.integration.microphone_recommended_badge",
-            "settings.integration.microphone_auto_detail",
-            "settings.integration.microphone_virtual_title",
-            "settings.integration.microphone_fallback_badge",
-            "settings.integration.microphone_virtual_detail",
             "onboarding.voice_tool.voice_buddy.website",
         ]
         for language in [AppLanguage.english, .simplifiedChinese] {

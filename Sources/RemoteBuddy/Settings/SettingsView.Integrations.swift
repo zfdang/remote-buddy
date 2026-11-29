@@ -15,9 +15,6 @@ extension SettingsView {
             )
         } content: {
             VStack(alignment: .leading, spacing: 12) {
-                Text(localization.text("settings.integration.introduction"))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .top, spacing: 14) {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: 10) {
@@ -54,30 +51,6 @@ extension SettingsView {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(localization.text("settings.integration.microphone_title"))
-                            .font(.headline)
-                        HStack(alignment: .top, spacing: 14) {
-                            microphoneSelectionColumn(
-                                titleKey: "settings.integration.microphone_auto_title",
-                                badgeKey: "settings.integration.microphone_recommended_badge",
-                                badgeColor: colorScheme == .dark
-                                    ? .green
-                                    : Color(red: 0.08, green: 0.48, blue: 0.20),
-                                detailKey: "settings.integration.microphone_auto_detail"
-                            )
-                            Divider()
-                            microphoneSelectionColumn(
-                                titleKey: "settings.integration.microphone_virtual_title",
-                                badgeKey: "settings.integration.microphone_fallback_badge",
-                                badgeColor: .secondary,
-                                detailKey: "settings.integration.microphone_virtual_detail"
-                            )
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
                 HStack(spacing: 20) {
                     Rectangle()
                         .fill(Color.primary.opacity(0.18))
@@ -178,31 +151,5 @@ extension SettingsView {
         default:
             return localization.text("settings.integration.bypass_switch_detail")
         }
-    }
-
-    private func microphoneSelectionColumn(
-        titleKey: String,
-        badgeKey: String,
-        badgeColor: Color,
-        detailKey: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(localization.text(titleKey))
-                    .font(.system(size: 13, weight: .semibold))
-                Text(localization.text(badgeKey))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(badgeColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2.5)
-                    .background(badgeColor.opacity(0.14), in: Capsule())
-            }
-            Text(localization.text(detailKey))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

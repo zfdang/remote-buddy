@@ -978,7 +978,6 @@
 "settings.driver.reload_help" = "If Remote Buddy Mic is still missing after installation, restart your Mac or follow the installation guide.";
 "settings.integration.title" = "Input Method & Voice Tool Integration";
 "settings.integration.faq_link" = "Input Tools & Modes FAQ ↗";
-"settings.integration.introduction" = "View your active voice trigger, input tool, and microphone guidance. Use the guide to switch tools or test voice input.";
 "settings.integration.current" = "Current Input Tool";
 "settings.integration.other_title" = "Other Tools";
 "settings.integration.configure" = "Change Voice Key & Input Tool in Guide";
@@ -991,13 +990,6 @@
 "settings.integration.bypass_switch_detail.weixin" = "When enabled, Remote Buddy will no longer proactively switch macOS input sources, avoiding focus loss in apps like Antigravity. Please ensure \"Global shortcut\" is enabled in WeChat Input Method settings.";
 "settings.integration.bypass_switch_title.doubao" = "\"Global Voice Activation\" Enabled";
 "settings.integration.bypass_switch_detail.doubao" = "When enabled, Remote Buddy will no longer proactively switch macOS input sources, avoiding focus loss in apps like Antigravity. Please ensure \"Global voice activation\" is enabled in Doubao Input Method settings.";
-"settings.integration.microphone_title" = "Voice Tool Microphone Selection";
-"settings.integration.microphone_auto_title" = "Auto Detect / Automatic";
-"settings.integration.microphone_recommended_badge" = "Recommended";
-"settings.integration.microphone_auto_detail" = "Recommended when available. Dictation still works with your Mac mic when not using the remote, and switches smoothly to remote audio.";
-"settings.integration.microphone_virtual_title" = "Remote Buddy Mic";
-"settings.integration.microphone_fallback_badge" = "Fallback";
-"settings.integration.microphone_virtual_detail" = "Use only when no automatic option exists (or auto-detect fails). Once locked, dictation will not work when not using the remote.";
 
 "remote.device.illustration" = "Remote control illustration";
 

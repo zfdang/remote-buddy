@@ -8,67 +8,35 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
     case waveform
 
     var id: Self { self }
-    var titleKey: String { "about.preferences.status_bar_icon_style.\(rawValue)" }
 
+    private static let resourceDirectory = "MenuBarIcons"
     private static let canvas = NSSize(width: 22, height: 22)
 
-    @MainActor
-    func templateImage() -> NSImage? {
-        let image: NSImage?
-        switch self {
-        case .buddy:
-            image = Self.buddyArtwork() ?? Self.symbolImage("mic")
-        case .remote:
-            image = Self.remoteImage()
-        case .microphone:
-            image = Self.symbolImage("mic")
-        case .waveform:
-            image = Self.symbolImage("waveform")
+    func title(for locale: Locale, in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment) -> String {
+        let languages = locale.identifier == AppLanguage.simplifiedChinese.rawValue ? ["chs", "eng"] : ["eng"]
+        for language in languages {
+            guard let url = bundle.url(forResource: "\(rawValue).\(language)", withExtension: "txt",
+                                       subdirectory: Self.resourceDirectory),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !title.isEmpty { return title }
         }
-        image?.isTemplate = true
+        return rawValue.capitalized
+    }
+
+    @MainActor
+    func templateImage(in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment) -> NSImage? {
+        let image = NSImage(size: Self.canvas)
+        for suffix in ["", "@2x"] {
+            guard let url = bundle.url(forResource: rawValue + suffix, withExtension: "png", subdirectory: Self.resourceDirectory),
+                  let data = try? Data(contentsOf: url),
+                  let bitmap = NSBitmapImageRep(data: data) else { continue }
+            bitmap.size = Self.canvas
+            image.addRepresentation(bitmap)
+        }
+        guard !image.representations.isEmpty else { return nil }
+        image.isTemplate = true
         return image
-    }
-
-    @MainActor
-    static func buddyArtwork() -> NSImage? {
-        let resource = "StatusIconTemplate"
-        let image = NSImage(named: NSImage.Name(resource))?.copy() as? NSImage
-            ?? RemoteBuddyResourceBundle.mainOrDevelopment.url(forResource: resource, withExtension: "png")
-                .flatMap(NSImage.init(contentsOf:))
-        image?.size = canvas
-        return image
-    }
-
-    @MainActor
-    private static func symbolImage(_ name: String) -> NSImage? {
-        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 16, weight: .medium)) else { return nil }
-        return NSImage(size: canvas, flipped: false) { rect in
-            symbol.draw(in: NSRect(
-                x: rect.midX - symbol.size.width / 2, y: rect.midY - symbol.size.height / 2,
-                width: symbol.size.width, height: symbol.size.height
-            ))
-            return true
-        }
-    }
-
-    @MainActor
-    private static func remoteImage() -> NSImage {
-        NSImage(size: canvas, flipped: false) { _ in
-            let outline = NSBezierPath(roundedRect: NSRect(x: 6.2, y: 2.5, width: 9.6, height: 17),
-                                       xRadius: 4.8, yRadius: 4.8)
-            outline.windingRule = .evenOdd
-            outline.appendOval(in: NSRect(x: 7.9, y: 11.4, width: 6.2, height: 6.2))
-            outline.appendOval(in: NSRect(x: 10, y: 13.5, width: 2, height: 2))
-            for x in [8.5, 11.7] {
-                for y in [5.0, 8.2] {
-                    outline.appendOval(in: NSRect(x: x, y: y, width: 1.8, height: 1.8))
-                }
-            }
-            NSColor.black.setFill()
-            outline.fill()
-            return true
-        }
     }
 }
 
@@ -115,6 +83,7 @@ enum StatusItemPresentation: String, Equatable {
             image = hourglass
         } else {
             image = iconStyle.templateImage()
+                ?? NSImage(systemSymbolName: "mic", accessibilityDescription: description)
         }
         image?.accessibilityDescription = description
         button.image = image
@@ -126,7 +95,7 @@ enum StatusItemPresentation: String, Equatable {
 
     @MainActor
     private static func streamingStatusImage(description: String) -> NSImage? {
-        let baseArtwork = StatusItemIconStyle.buddyArtwork()
+        let baseArtwork = StatusItemIconStyle.buddy.templateImage()
             ?? NSImage(systemSymbolName: "mic.fill", accessibilityDescription: description)
         guard let baseArtwork else { return nil }
         let canvasSize = NSSize(width: 22, height: 22)

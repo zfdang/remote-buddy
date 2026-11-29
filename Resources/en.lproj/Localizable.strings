@@ -518,10 +518,6 @@
 "about.preferences.show_status_bar_icon" = "Show app icon in the menu bar";
 "about.preferences.show_status_bar_icon_help" = "If both Dock and menu bar icons are hidden, launch Remote Buddy again to open Settings.";
 "about.preferences.status_bar_icon_style" = "Menu bar icon style";
-"about.preferences.status_bar_icon_style.remote" = "Remote";
-"about.preferences.status_bar_icon_style.buddy" = "Buddy (Default)";
-"about.preferences.status_bar_icon_style.microphone" = "Microphone";
-"about.preferences.status_bar_icon_style.waveform" = "Waveform";
 "about.preferences.app_icon" = "App Icon";
 "about.preferences.app_icon_help" = "Choose the icon shown in the Dock, app switcher, and Settings.";
 "about.preferences.app_icon_standard" = "Remote Buddy";

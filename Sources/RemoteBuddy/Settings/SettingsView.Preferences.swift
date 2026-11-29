@@ -207,7 +207,7 @@ extension SettingsView {
                     selection: $settings.statusItemIconStyle
                 ) {
                     ForEach(StatusItemIconStyle.allCases) { style in
-                        Text(localization.text(style.titleKey)).tag(style)
+                        Text(verbatim: style.title(for: localization.locale)).tag(style)
                     }
                 }
                 .labelsHidden()

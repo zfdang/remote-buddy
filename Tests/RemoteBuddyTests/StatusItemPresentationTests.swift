@@ -33,6 +33,28 @@ struct StatusItemPresentationTests {
         #expect(AppSettings(defaults: defaults).statusItemIconStyle == .buddy)
     }
 
+    @Test @MainActor func everyMenuBarStyleHasTwoImageScalesAndLocalizedNames() throws {
+        let resources = RemoteBuddyResourceBundle.mainOrDevelopment
+        let english = Locale(identifier: "en")
+        let chinese = Locale(identifier: "zh-Hans")
+        for style in StatusItemIconStyle.allCases {
+            let image = try #require(style.templateImage(in: resources))
+            #expect(image.isTemplate)
+            let bitmaps = image.representations.compactMap { $0 as? NSBitmapImageRep }
+            #expect(bitmaps.count == 2)
+            #expect(Set(bitmaps.map(\.pixelsWide)) == [22, 44])
+            #expect(bitmaps.allSatisfy { $0.pixelsWide == $0.pixelsHigh && $0.size == NSSize(width: 22, height: 22) })
+            for (suffix, locale) in [("eng", english), ("chs", chinese)] {
+                let url = try #require(resources.url(forResource: "\(style.rawValue).\(suffix)", withExtension: "txt",
+                                                      subdirectory: "MenuBarIcons"))
+                let title = try String(contentsOf: url, encoding: .utf8)
+                #expect(!title.isEmpty && !title.contains(where: \.isNewline))
+                #expect(style.title(for: locale, in: resources) == title)
+            }
+            #expect(style.title(for: Locale(identifier: "fr"), in: resources) == style.title(for: english, in: resources))
+        }
+    }
+
     @Test @MainActor func alternateStylesRemainDistinctAndKeepTheirGlyphWhileRecording() throws {
         _ = NSApplication.shared
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)

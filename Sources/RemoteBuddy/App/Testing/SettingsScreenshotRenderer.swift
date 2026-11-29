@@ -148,8 +148,8 @@ enum SettingsScreenshotRenderer {
             chromecastScreenshotProfileID = chromecastID
             settings.selectRemoteProfile(xiaomiID)
             remoteCardSystemNames = [
-                xiaomiID: language == .simplifiedChinese ? "书房遥控器" : "Study Remote",
-                chromecastID: language == .simplifiedChinese ? "客厅 G9N9N" : "Living Room G9N9N",
+                xiaomiID: "小米蓝牙语音遥控器",
+                chromecastID: "Chromecast Remote",
             ]
             remoteCardBatteryLevels = [
                 xiaomiID: 78,

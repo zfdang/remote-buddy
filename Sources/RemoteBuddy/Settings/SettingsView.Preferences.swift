@@ -236,16 +236,17 @@ extension SettingsView {
         return Button {
             selectSection(section)
         } label: {
-            VStack(spacing: 5) {
-                HStack(spacing: 7) {
-                    Image(systemName: section.systemImage)
-                        .foregroundStyle(tint)
-                    Text(localization.text(titleKey))
-                        .font(.headline)
-                    Image(systemName: ready ? "checkmark.circle.fill" : (optional ? "circle" : "exclamationmark.circle.fill"))
-                        .font(.caption)
-                        .foregroundStyle(tint)
-                }
+            VStack(spacing: 6) {
+                Image(systemName: section.systemImage)
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 34)
+                Text(localization.text(titleKey))
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: ready ? "checkmark.circle.fill" : (optional ? "circle" : "exclamationmark.circle.fill"))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
                 Text(status)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

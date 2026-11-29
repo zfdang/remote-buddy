@@ -148,8 +148,8 @@ enum SettingsScreenshotRenderer {
             chromecastScreenshotProfileID = chromecastID
             settings.selectRemoteProfile(xiaomiID)
             remoteCardSystemNames = [
-                xiaomiID: "小米蓝牙语音遥控器",
-                chromecastID: "Chromecast Remote",
+                xiaomiID: language == .simplifiedChinese ? "书房遥控器" : "Study Remote",
+                chromecastID: language == .simplifiedChinese ? "客厅 G9N9N" : "Living Room G9N9N",
             ]
             remoteCardBatteryLevels = [
                 xiaomiID: 78,
@@ -165,12 +165,6 @@ enum SettingsScreenshotRenderer {
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_VOICE_TOOL"
         ].flatMap(OnboardingVoiceTool.init(rawValue:)) {
             settings.setOnboardingVoiceTool(voiceTool)
-            if voiceTool == .doubao {
-                settings.bypassInputSourceSwitching = true
-                settings.voiceKeyMode = .shortcut(
-                    CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.control, .shift], keyLabel: "V")
-                )
-            }
         }
         if usesChromecast {
             let identifier = chromecastScreenshotProfileID

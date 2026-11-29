@@ -11,6 +11,7 @@ struct SettingsView: View {
     @ObservedObject var loginItemService: LoginItemService
     @ObservedObject var updateInformation: UpdateInformationStore
     @EnvironmentObject var localization: LocalizationStore
+    @Environment(\.colorScheme) var colorScheme
 
     let installAvailableUpdate: (AvailableUpdateInformation) -> Void
     let refreshUpdateInformation: () -> Void

@@ -80,10 +80,6 @@ extension OnboardingView {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if tool.requiresInputSourceSelection {
-                inputSourceSwitchStatus(for: tool)
-            }
-
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), spacing: 8, alignment: .top),
@@ -183,45 +179,6 @@ extension OnboardingView {
         case .microphoneIntegration:
             AnyView(externalToolMicrophoneConfigurationCard)
         }
-    }
-
-    private func inputSourceSwitchStatus(for tool: OnboardingVoiceTool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: inputSourceSwitchResult == .selected ? "checkmark.circle.fill" : "keyboard.badge.ellipsis")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(inputSourceSwitchResult == .selected ? Color.green : Color.accentColor)
-
-            Text(inputSourceSwitchStatusText(for: tool))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 8)
-
-            if inputSourceSwitchResult == .unavailable || inputSourceSwitchResult == .failed {
-                onboardingActionButton(id: "input-source.activate") {
-                    activateSelectedInputMethod()
-                } label: {
-                    Text(verbatim: localization.text(
-                        inputSourceSwitchResult == .failed
-                            ? "onboarding.voice_tool.switch.retry"
-                            : "onboarding.voice_tool.switch.select"
-                    ))
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if inputSourceSwitchResult == .notSelected {
-                onboardingActionButton(id: "input-source.activate") {
-                    activateSelectedInputMethod()
-                } label: {
-                    Text(verbatim: localization.text("onboarding.voice_tool.switch.select"))
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .padding(12)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
     }
 
     func onboardingGuideScreenshot(resourceName: String) -> some View {
@@ -570,7 +527,6 @@ extension OnboardingView {
         )
         selectedInputMethodGuideStep = nil
         viewedInputMethodGuideSteps.removeAll()
-        refreshSelectedInputMethodStatus()
         refreshSystemFunctionKeyUsage()
         stageCurrentDocumentedPairingPlanIfPossible()
     }

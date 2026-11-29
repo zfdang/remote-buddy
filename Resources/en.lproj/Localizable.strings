@@ -647,13 +647,6 @@
 "onboarding.voice_tool.guide.select_microphone.detail" = "In the voice tool’s microphone settings, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.release_system_fn" = "Check the System Fn Setting";
 "onboarding.voice_tool.guide.image_missing" = "The setup image is missing from this installation. Install the latest complete package.";
-"onboarding.voice_tool.switch.selected" = "%1$@ is currently selected.";
-"onboarding.voice_tool.switch.not_selected" = "%1$@ is installed but is not the current macOS input source. Remote Buddy will not change it automatically here.";
-"onboarding.voice_tool.switch.unavailable" = "%1$@ was not found. Install and enable it in macOS Input Sources first.";
-"onboarding.voice_tool.switch.failed" = "Could not switch to %1$@. You can select it manually in macOS Input Sources.";
-"onboarding.voice_tool.switch.waiting" = "Choose a voice app. Remote Buddy will not change your macOS input source just because you selected this option.";
-"onboarding.voice_tool.switch.select" = "Select Input Source";
-"onboarding.voice_tool.switch.retry" = "Try Again";
 "onboarding.voice_tool.system_fn.ready" = "The macOS Fn action is set to Do Nothing";
 "onboarding.voice_tool.system_fn.conflict" = "The macOS Fn action needs to be changed";
 "onboarding.voice_tool.system_fn.detail" = "Open System Settings → Keyboard and set “Press Fn/Globe key to” to “Do Nothing.”";

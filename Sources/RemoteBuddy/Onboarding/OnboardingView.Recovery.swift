@@ -14,7 +14,6 @@ extension OnboardingView {
         switch step {
         case .voiceTool:
             refreshVoiceToolAvailability()
-            refreshSelectedInputMethodStatus()
             refreshSystemFunctionKeyUsage()
         case .remoteAvailability:
             preselectDefaultRemoteIfNeeded()

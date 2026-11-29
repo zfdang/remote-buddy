@@ -228,7 +228,6 @@ struct VoiceTriggerConfigurationTests {
         let store = LocalizationStore(settings: settings, resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
         let view = OnboardingView(
             model: BridgeAppModel(settings: settings, initialAudioDevices: []),
-            allowsInputSourceSwitching: false,
             allowsHardwareMonitoring: false,
             interactionProbe: probe,
             permissionOverrides: .allGranted
@@ -264,7 +263,6 @@ struct VoiceTriggerConfigurationTests {
         let probe = OnboardingInteractionProbe(openURL: { _ in })
         let view = OnboardingView(
             model: BridgeAppModel(settings: settings, initialAudioDevices: []),
-            allowsInputSourceSwitching: false,
             allowsHardwareMonitoring: false,
             systemFunctionKeyAvailableOverride: true,
             voiceToolAvailabilityOverride: [.chatterfly: availability],

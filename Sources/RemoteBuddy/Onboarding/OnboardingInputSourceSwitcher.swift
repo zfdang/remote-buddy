@@ -67,18 +67,6 @@ enum OnboardingInputSourceSwitcher {
         return isRunning ? .running : .notRunning
     }
 
-    static func selectionState(
-        for voiceTool: OnboardingVoiceTool
-    ) -> OnboardingInputSourceSwitchResult {
-        guard let inputSourceID = voiceTool.preferredInputSourceID else {
-            return .notApplicable
-        }
-        guard inputSource(withID: inputSourceID, includeAllInstalled: true) != nil else {
-            return .unavailable
-        }
-        return isSelected(voiceTool) ? .selected : .notSelected
-    }
-
     @discardableResult
     static func launchApplication(
         for voiceTool: OnboardingVoiceTool,
@@ -135,13 +123,6 @@ enum OnboardingInputSourceSwitcher {
             return hasApplication(bundleIdentifier) ? .available : .notInstalled
         }
         return availability(for: voiceTool)
-    }
-
-    static func selectIfNeeded(
-        _ voiceTool: OnboardingVoiceTool
-    ) -> OnboardingInputSourceSwitchResult {
-        guard voiceTool.preferredInputSourceID != nil else { return .notApplicable }
-        return isSelected(voiceTool) ? .selected : select(voiceTool)
     }
 
     static func isInputSourceAvailable(

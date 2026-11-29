@@ -62,7 +62,9 @@ extension SettingsView {
                             microphoneSelectionColumn(
                                 titleKey: "settings.integration.microphone_auto_title",
                                 badgeKey: "settings.integration.microphone_recommended_badge",
-                                badgeColor: .green,
+                                badgeColor: colorScheme == .dark
+                                    ? .green
+                                    : Color(red: 0.08, green: 0.48, blue: 0.20),
                                 detailKey: "settings.integration.microphone_auto_detail"
                             )
                             Divider()
@@ -184,20 +186,21 @@ extension SettingsView {
         badgeColor: Color,
         detailKey: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 8) {
                 Text(localization.text(titleKey))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(localization.text(badgeKey))
-                    .font(.caption2.weight(.semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(badgeColor)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(badgeColor.opacity(0.12), in: Capsule())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(badgeColor.opacity(0.14), in: Capsule())
             }
             Text(localization.text(detailKey))
-                .font(.caption)
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+                .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

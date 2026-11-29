@@ -646,13 +646,6 @@
 "onboarding.voice_tool.guide.select_microphone.detail" = "在输入工具的麦克风设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.release_system_fn" = "检查系统 Fn 设置";
 "onboarding.voice_tool.guide.image_missing" = "当前安装包缺少设置图片，请安装最新的完整安装包。";
-"onboarding.voice_tool.switch.selected" = "当前已经选择 %1$@。";
-"onboarding.voice_tool.switch.not_selected" = "%1$@ 已安装，但当前不是 macOS 输入法。这里不会因为你选择了它就自动切换。";
-"onboarding.voice_tool.switch.unavailable" = "未检测到 %1$@，请先安装并在系统输入法中启用。";
-"onboarding.voice_tool.switch.failed" = "无法切换到 %1$@，你可以在 macOS 输入法设置中手动选择。";
-"onboarding.voice_tool.switch.waiting" = "请选择语音工具。仅仅选择这里的选项，不会自动修改 macOS 当前输入法。";
-"onboarding.voice_tool.switch.select" = "选择此输入法";
-"onboarding.voice_tool.switch.retry" = "重试";
 "onboarding.voice_tool.system_fn.ready" = "系统已释放 Fn";
 "onboarding.voice_tool.system_fn.conflict" = "系统仍在使用 Fn";
 "onboarding.voice_tool.system_fn.detail" = "打开系统设置 → 键盘，把“按下 Fn/地球键时”改为“不执行任何操作”。";

@@ -241,7 +241,6 @@ enum OnboardingScreenshotRenderer {
                 } else {
                     OnboardingView(
                         model: model,
-                        allowsInputSourceSwitching: false,
                         allowsHardwareMonitoring: false,
                         systemFunctionKeyAvailableOverride: systemFunctionKeyAvailable,
                         voiceToolAvailabilityOverride: [

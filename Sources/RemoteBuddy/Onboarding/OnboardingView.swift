@@ -9,7 +9,6 @@ struct OnboardingView: View {
     @EnvironmentObject var localization: LocalizationStore
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.colorSchemeContrast) var colorSchemeContrast
-    let allowsInputSourceSwitching: Bool
     let allowsHardwareMonitoring: Bool
     let systemFunctionKeyAvailableOverride: Bool?
     let voiceToolAvailabilityOverride: [OnboardingVoiceTool: OnboardingVoiceToolAvailability]?
@@ -40,7 +39,6 @@ struct OnboardingView: View {
     @State var manualTranscriptInputObserved = false
     @State var nonTextVoiceToolConfirmed = false
     @State var lastRecordedFailure: FirstUseFailureReason?
-    @State var inputSourceSwitchResult: OnboardingInputSourceSwitchResult = .notApplicable
     @State var voiceToolAvailability: [OnboardingVoiceTool: OnboardingVoiceToolAvailability] = [:]
     @State var voiceToolRuntimeState: [OnboardingVoiceTool: OnboardingVoiceToolRuntimeState] = [:]
     @State var systemFunctionKeyUsage = OnboardingSystemFunctionKeyUsage.current
@@ -67,7 +65,6 @@ struct OnboardingView: View {
 
     init(
         model: BridgeAppModel,
-        allowsInputSourceSwitching: Bool = true,
         allowsHardwareMonitoring: Bool = true,
         systemFunctionKeyAvailableOverride: Bool? = nil,
         voiceToolAvailabilityOverride: [OnboardingVoiceTool: OnboardingVoiceToolAvailability]? = nil,
@@ -80,7 +77,6 @@ struct OnboardingView: View {
         self.model = model
 
         settings = model.settings
-        self.allowsInputSourceSwitching = allowsInputSourceSwitching
         self.allowsHardwareMonitoring = allowsHardwareMonitoring
         self.systemFunctionKeyAvailableOverride = systemFunctionKeyAvailableOverride
         self.voiceToolAvailabilityOverride = voiceToolAvailabilityOverride
@@ -148,7 +144,6 @@ struct OnboardingView: View {
             switch settings.onboardingStep {
             case .voiceTool:
                 refreshVoiceToolAvailability()
-                refreshSelectedInputMethodStatus()
                 refreshSystemFunctionKeyUsage()
             case .voiceTest:
                 requestTranscriptFocus()

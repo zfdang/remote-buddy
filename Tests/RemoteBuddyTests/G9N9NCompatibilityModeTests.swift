@@ -452,7 +452,6 @@ struct G9N9NCompatibilityModeTests {
         let probe = OnboardingInteractionProbe(openURL: { _ in })
         let view = OnboardingView(
             model: model,
-            allowsInputSourceSwitching: false,
             allowsHardwareMonitoring: false,
             interactionProbe: probe,
             permissionOverrides: .allGranted

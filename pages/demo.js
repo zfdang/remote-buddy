@@ -146,7 +146,7 @@ button.addEventListener('blur', stop);
         windowTitle: '输入工具 · 首次使用向导',
         src: 'assets/screenshots/wizard-tool-zh.jpg?v=261128screens',
         alt: '首次使用向导：输入工具选择与图文分步设置指引，包含微信输入法、豆包、腾讯Chatterfly 等工具',
-        desc: '选择输入法或语音工具（含微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等），按右侧图文步骤配置语音热键与麦克风。麦克风优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic；需系统输入法切换的工具可一键切换。'
+        desc: '选择输入法或语音工具（含微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等），按右侧图文步骤配置语音热键与麦克风。麦克风优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。'
       },
       {
         title: '第 7 步 · 语音测试',

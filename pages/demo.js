@@ -55,8 +55,8 @@ button.addEventListener('blur', stop);
         badge: '多设备管理',
         windowTitle: '遥控器连接 · Remote Buddy',
         src: 'assets/screenshots/connection-zh.jpg?v=261129screens',
-        alt: 'Remote Buddy 遥控器连接界面：已添加的小米与 G9N9N 遥控器、设备名称区分、电量、麦克风增益、G9N9N 智能切换/按住说话选择及各机型使用指南',
-        desc: '查看已添加遥控器的蓝牙名称、连接状态、电量、按键接入方式与设备参数，为每台设备单独调节麦克风增益（0–24 dB）；可切换 G9N9N 语音键触发方式，并直接查阅各机型语音限制与状态灯等使用指南。'
+        alt: 'Remote Buddy 遥控器连接界面：G9N9N 实机连接，显示蓝牙名称、电量、麦克风增益、语音键模式和 HID 版本',
+        desc: '实机画面展示一台已连接的 G9N9N。可调节麦克风增益、切换智能免提或按住说话，也可查看 HID 版本、固件和使用提示。'
       },
       {
         title: '输入法集成',
@@ -182,7 +182,7 @@ button.addEventListener('blur', stop);
         badge: 'Multi-device',
         windowTitle: 'Devices · Remote Buddy',
         src: 'assets/screenshots/connection-en.jpg?v=261129screens',
-        alt: 'Remote Buddy Devices interface: Xiaomi and G9N9N remotes, Bluetooth device names, battery level, microphone gain, G9N9N Smart Toggle / Hold to Talk switch, and usage tips',
+        alt: 'Remote Buddy Devices interface example: Xiaomi and G9N9N remotes, Bluetooth device names, battery level, microphone gain, G9N9N Smart Toggle / Hold to Talk switch, and usage tips',
         desc: 'Check Bluetooth device names, connection status, battery level, button integration path, and hardware details for each remote, and set per-device microphone gain (0–24 dB). Switch G9N9N voice button mode and review model-specific voice limits and LED indicators.'
       },
       {

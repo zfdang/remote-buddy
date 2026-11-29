@@ -610,7 +610,7 @@
 "onboarding.voice_tool.typeless.detail" = "Use Typeless for voice typing.";
 "onboarding.voice_tool.other.title" = "Other Voice App";
 "onboarding.voice_tool.other.detail" = "Use another voice typing tool, voice assistant, or standalone recorder.";
-"onboarding.voice_tool.other.setup_detail" = "Supports voice typing tools, or assistants and recorders such as Siri and WeType AI Recorder that do not insert text into fields. In the tool, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic. If it has no microphone settings, select Remote Buddy Mic in System Settings → Sound → Input. Test the voice shortcut.";
+"onboarding.voice_tool.other.setup_detail" = "Works with voice typing apps as well as assistants and recorders (such as Siri or WeType AI Recorder) that do not insert text into fields. If the app has no microphone setting, choose Remote Buddy Mic in System Settings → Sound → Input.";
 "onboarding.voice_tool.status.not_installed" = "Not installed";
 "onboarding.voice_tool.runtime.not_running" = "%@ is not running. Remote Buddy already tried to open it in the background; choose “Reopen” before testing again.";
 "onboarding.voice_tool.runtime.unknown" = "Choose “Reopen” to start %@ before testing again.";

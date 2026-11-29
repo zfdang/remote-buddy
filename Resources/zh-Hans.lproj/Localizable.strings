@@ -610,7 +610,7 @@
 "onboarding.voice_tool.typeless.detail" = "在 Typeless 中使用语音键输入。";
 "onboarding.voice_tool.other.title" = "其他语音工具";
 "onboarding.voice_tool.other.detail" = "用于其他语音输入工具、语音助手或独立录音软件。";
-"onboarding.voice_tool.other.setup_detail" = "支持语音输入工具，或系统 Siri、微信 AI 录音笔等不向输入框写入文字的工具。在工具内优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。工具没有选麦设置时，可在系统声音输入中选择 Remote Buddy Mic。请测试语音快捷键。";
+"onboarding.voice_tool.other.setup_detail" = "兼容语音输入工具，以及系统 Siri、微信 AI 录音笔等不向输入框写入文字的工具；若工具本身没有选麦设置，可在「系统设置 → 声音 → 输入」中选择 Remote Buddy Mic。";
 "onboarding.voice_tool.status.not_installed" = "尚未安装";
 "onboarding.voice_tool.runtime.not_running" = "%@ 尚未运行。遥控搭子已尝试在后台打开；请点击“重新打开”后再测试。";
 "onboarding.voice_tool.runtime.unknown" = "请点击“重新打开”，启动 %@ 后再测试。";

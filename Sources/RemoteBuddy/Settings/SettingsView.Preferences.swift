@@ -13,11 +13,12 @@ extension SettingsView {
                 Text(localization.text("settings.overview.title"))
                     .font(.title3.weight(.semibold))
                 let overview = overviewState
-                HStack(spacing: 10) {
-                    overviewCard(number: 1, titleKey: "settings.section.permissions", status: overview.permissionsSummary(using: localization), ready: overview.permissionsReady, section: .permissions)
-                    overviewCard(number: 2, titleKey: "settings.overview.remote", status: remoteSummary, ready: overview.remoteReady, section: .connection)
-                    overviewCard(number: 3, titleKey: "settings.overview.integration", status: overview.integrationSummary(using: localization), ready: overview.integrationReady, optional: !overview.integrationMissing, section: .integration)
+                HStack(spacing: 14) {
+                    overviewCard(titleKey: "settings.section.permissions", status: overview.permissionsSummary(using: localization), ready: overview.permissionsReady, section: .permissions)
+                    overviewCard(titleKey: "settings.overview.remote", status: remoteSummary, ready: overview.remoteReady, section: .connection)
+                    overviewCard(titleKey: "settings.overview.integration", status: overview.integrationSummary(using: localization), ready: overview.integrationReady, optional: !overview.integrationMissing, section: .integration)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.bottom, 16)
 
@@ -228,37 +229,43 @@ extension SettingsView {
             : SettingsOverviewState.localizedList(names, locale: localization.locale)
     }
 
-    private func overviewCard(number: Int, titleKey: String, status: String, ready: Bool, optional: Bool = false, section: SettingsSection) -> some View {
-        let tint: Color = ready ? .green : (optional ? .secondary : .orange)
+    private func overviewCard(titleKey: String, status: String, ready: Bool, optional: Bool = false, section: SettingsSection) -> some View {
+        let readyTint = colorScheme == .dark ? Color.green : Color(red: 0.08, green: 0.48, blue: 0.20)
+        let warningTint = colorScheme == .dark ? Color.orange : Color(red: 0.78, green: 0.38, blue: 0.0)
+        let tint: Color = ready ? readyTint : (optional ? .secondary : warningTint)
         return Button {
             selectSection(section)
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("\(number)")
-                        .font(.caption.weight(.bold))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    Image(systemName: section.systemImage)
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(tint)
-                        .frame(width: 26, height: 26)
-                        .background(tint.opacity(0.12), in: Circle())
+                        .frame(width: 38, height: 38)
+                        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Spacer(minLength: 0)
                     Image(systemName: ready ? "checkmark.circle.fill" : (optional ? "circle" : "exclamationmark.circle.fill"))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(tint)
                 }
-                Text(localization.text(titleKey))
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(status)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(localization.text(titleKey))
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(status)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
-            .padding(12)
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: .infinity, minHeight: 118, maxHeight: .infinity, alignment: .topLeading)
+            .padding(16)
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 12).stroke(tint.opacity(0.3), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(tint.opacity(colorScheme == .dark ? 0.35 : 0.28), lineWidth: 1)
             }
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

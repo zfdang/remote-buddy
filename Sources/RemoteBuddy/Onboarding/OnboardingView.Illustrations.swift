@@ -21,41 +21,46 @@ extension OnboardingView {
 
             GeometryReader { geometry in
                 ScrollView(.vertical, showsIndicators: false) {
-                    Group {
-                        if settings.onboardingStep == .voiceTool,
-                           settings.onboardingVoiceTool != .unselected {
-                            inputMethodGuide(for: settings.onboardingVoiceTool)
-                                .frame(maxWidth: 440)
-                                .padding(.horizontal, 28)
-                        } else if settings.onboardingStep == .voiceTool {
-                            welcomeIllustration
-                        } else if settings.onboardingStep == .permissions {
-                            VStack(spacing: 24) {
-                                remotePhotoPlaceholder
-                                Image(systemName: "mic.fill")
-                                    .font(.system(size: 44)).foregroundStyle(Color.accentColor)
-                                sideStatusPanel
-                            }
-                            .padding(.horizontal, 28)
-                        } else if settings.onboardingStep == .remoteAvailability {
-                            selectedDeviceIllustration
-                        } else if settings.onboardingStep == .complete {
-                            completeIllustration
-                        } else {
-                            selectedControlIllustration
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .padding(.top, 12)
-                    .padding(.bottom, centerRightPaneContent ? 12 : 16)
-                    .frame(
-                        minHeight: centerRightPaneContent ? geometry.size.height : 0,
-                        alignment: centerRightPaneContent ? .center : .top
-                    )
+                    rightPaneBody
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .padding(.top, 12)
+                        .padding(.bottom, centerRightPaneContent ? 12 : 16)
+                        .frame(
+                            minHeight: centerRightPaneContent ? geometry.size.height : 0,
+                            alignment: centerRightPaneContent ? .center : .top
+                        )
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var rightPaneBody: some View {
+        switch settings.onboardingStep {
+        case .voiceTool:
+            if settings.onboardingVoiceTool != .unselected {
+                inputMethodGuide(for: settings.onboardingVoiceTool)
+                    .frame(maxWidth: 440)
+                    .padding(.horizontal, 28)
+            } else {
+                welcomeIllustration
+            }
+        case .permissions:
+            VStack(spacing: 24) {
+                remotePhotoPlaceholder
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 44)).foregroundStyle(Color.accentColor)
+                sideStatusPanel
+            }
+            .padding(.horizontal, 28)
+        case .remoteAvailability:
+            selectedDeviceIllustration
+        case .complete:
+            completeIllustration
+        case .remote, .voiceTrigger, .voiceTest, .controls:
+            selectedControlIllustration
+        }
     }
 
     private var centerRightPaneContent: Bool {

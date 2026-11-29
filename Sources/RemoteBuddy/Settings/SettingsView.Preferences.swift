@@ -13,14 +13,14 @@ extension SettingsView {
                 Text(localization.text("settings.overview.title"))
                     .font(.title3.weight(.semibold))
                 let overview = overviewState
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     overviewCard(titleKey: "settings.section.permissions", status: overview.permissionsSummary(using: localization), ready: overview.permissionsReady, section: .permissions)
                     overviewCard(titleKey: "settings.overview.remote", status: remoteSummary, ready: overview.remoteReady, section: .connection)
                     overviewCard(titleKey: "settings.overview.integration", status: overview.integrationSummary(using: localization), ready: overview.integrationReady, optional: !overview.integrationMissing, section: .integration)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 6)
 
             GlassPanel {
                 HStack(spacing: 18) {
@@ -236,31 +236,25 @@ extension SettingsView {
         return Button {
             selectSection(section)
         } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top) {
+            VStack(spacing: 5) {
+                HStack(spacing: 7) {
                     Image(systemName: section.systemImage)
-                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(tint)
-                        .frame(width: 38, height: 38)
-                        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Spacer(minLength: 0)
-                    Image(systemName: ready ? "checkmark.circle.fill" : (optional ? "circle" : "exclamationmark.circle.fill"))
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(tint)
-                }
-                VStack(alignment: .leading, spacing: 5) {
                     Text(localization.text(titleKey))
                         .font(.headline)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(status)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: ready ? "checkmark.circle.fill" : (optional ? "circle" : "exclamationmark.circle.fill"))
+                        .font(.caption)
+                        .foregroundStyle(tint)
                 }
+                Text(status)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 118, maxHeight: .infinity, alignment: .topLeading)
-            .padding(16)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(tint.opacity(colorScheme == .dark ? 0.35 : 0.28), lineWidth: 1)

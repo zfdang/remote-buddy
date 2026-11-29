@@ -28,17 +28,12 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 
 ## What can it do?
 
-- Use a remote's microphone for voice input, without reaching for the keyboard. G9N9N defaults to **Smart Toggle** (hands-free tap) alongside Hold-to-Talk; tested T1 units and G9N9N `0x0110 / FW 26.2` exceed the 60-second limit via `MIC_EXTEND` keepalive (configurable auto-stop cap, ~5 min by default), while some compatible G9N9N batches such as `0x011B` (`zhuhai_jieli`) ignore keepalive and stop silently around ~60.6s (see the compatibility guide).
-- Map supported remote buttons to keyboard shortcuts, application actions, or common phrases: supports **Application** scope overrides per frontmost app while keeping global defaults for other keys (G9N9N defaults map Mute to `Return` / long-press Send `Command+Return` globally and ship with Safari / Chrome browser presets for scroll, Back/Forward, Reload `Command+R`, and Close `Command+W`); includes expanded system, basic, and app presets with shortcut badges, category filtering, independent single/double/long-press actions, and individual trigger reset. Common phrases work on configurable keys (including the G9N9N Power button), preserve authored whitespace/newlines, support mixed languages, and stay unchanged when switching UI language.
-- Configure the recommended `Ctrl+Shift+R`, `Fn`, or a custom voice shortcut with hold-to-talk or tap-to-toggle behavior for your input tool, with an optional "Bypass Input Source Switching" toggle for global-shortcut IMEs.
-- Optional app integrations preserve your selected editable input in WeChat, Antigravity, ChatGPT, Claude, DeepSeek, and WorkBuddy, locating the conversation input only when needed, with individual and bulk switches.
-- Set up permissions, the microphone driver, device connection, and input integration in one guide; Connection settings support friendly device labels/short identifiers for multi-remote setups and display the hardware **HID version** to help distinguish batches, and the status bar menu adds a **System Default Microphone** submenu below **Open Settings…** to inspect and switch macOS's default input device live (for everyday use, configure the microphone inside your voice tool).
+- **Pick up the remote and speak.** Dictate with your preferred input method or voice tool while you lean back, step away from your desk, or speak softly into the remote. On a G9N9N, tap once to start hands-free dictation and tap again to stop. You can also hold to talk and release to stop.
+- **Browse and reply one-handed.** Use the arrow keys to scroll or go back and forward in Safari or Chrome. Switch to a chat or AI app and the same button can send a message or insert a saved phrase. On supported buttons, single, double, and long presses can each do something different.
+- **Find the conversation box before you speak.** Enable this for WeChat, ChatGPT, Claude, DeepSeek, WorkBuddy, or the Antigravity desktop app. If you’ve already selected a text field, dictation stays there. Otherwise, Remote Buddy tries to focus the current conversation box.
+- **Keep one remote at your desk and another by the couch.** The setup guide walks you through connecting a remote, choosing a voice tool, and trying a sentence. You can connect multiple remotes, give each a name, and set its buttons and microphone level separately.
 
-Each newly added remote starts with its model defaults. Saved custom mappings belong to that device; mappings from other devices or before pairing are not copied.
-
-Remote Buddy does not collect usage statistics, save recordings or transcript history, or upload logs. Recognition and text cleanup are handled by your selected input tool, with that tool's own network and privacy settings.
-
-Enabling any app integration makes Remote Buddy send the Fn hold trigger for all foreground apps, requiring Accessibility permission so focus can finish first. Only enabled foreground apps have their focus adjusted. Focusing is optional: if it fails, voice input continues and you can use Command+V to paste the result if needed. Disable all integrations to restore the original trigger behavior. Antigravity integration targets the Agent desktop app, not the separate Antigravity IDE.
+Remote Buddy processes remote audio on your Mac. It doesn’t save recordings or transcript history or collect usage statistics. It doesn’t upload logs. Your chosen voice tool handles recognition, and its settings determine whether it goes online.
 
 ## How does it work?
 

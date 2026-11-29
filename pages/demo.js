@@ -38,7 +38,7 @@ button.addEventListener('blur', stop);
         title: '通用设置',
         badge: '偏好设置',
         windowTitle: '通用设置 · Remote Buddy',
-        src: 'assets/screenshots/general-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/general-zh.jpg?v=261129screens',
         alt: 'Remote Buddy 通用设置界面：三项状态概览、向导入口与分组偏好',
         desc: '查看权限与麦克风、遥控器连接和输入法集成三项状态，点击卡片直达对应设置。下方可重新运行向导，或调整应用显示、启动行为和语言。'
       },
@@ -62,7 +62,7 @@ button.addEventListener('blur', stop);
         title: '输入法集成',
         badge: '语音工具',
         windowTitle: '输入法与语音工具集成 · Remote Buddy',
-        src: 'assets/screenshots/integration-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/integration-zh.jpg?v=261129screens',
         alt: 'Remote Buddy 输入法与语音工具集成界面：当前语音触发方式及微信输入法、豆包、腾讯Chatterfly、Voice Buddy 等受支持语音工具列表',
         desc: '查看当前语音触发方式（热键与点按模式）和已选择的输入工具，支持微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等；通过向导调整热键、配置工具并完成语音测试生效。'
       },
@@ -144,7 +144,7 @@ button.addEventListener('blur', stop);
         title: '第 6 步 · 输入工具',
         badge: '向导 · 工具设置',
         windowTitle: '输入工具 · 首次使用向导',
-        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261129screens',
         alt: '首次使用向导：输入工具选择与图文分步设置指引，包含微信输入法、豆包、腾讯Chatterfly 等工具',
         desc: '选择输入法或语音工具（含微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等），按右侧图文步骤配置语音热键与麦克风。麦克风优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。'
       },
@@ -165,7 +165,7 @@ button.addEventListener('blur', stop);
         title: 'General Settings',
         badge: 'Preferences',
         windowTitle: 'General Settings · Remote Buddy',
-        src: 'assets/screenshots/general-en.jpg?v=261128screens',
+        src: 'assets/screenshots/general-en.jpg?v=261129screens',
         alt: 'Remote Buddy General Settings interface: three status cards, setup wizard entry, and grouped preferences',
         desc: 'Review permissions & microphone, connected remotes, and input integration in three status cards. Open settings from each card, restart setup, or adjust display, launch, and language preferences.'
       },
@@ -189,7 +189,7 @@ button.addEventListener('blur', stop);
         title: 'Voice Tools',
         badge: 'Integrations',
         windowTitle: 'Voice Tools Integration · Remote Buddy',
-        src: 'assets/screenshots/integration-en.jpg?v=261128screens',
+        src: 'assets/screenshots/integration-en.jpg?v=261129screens',
         alt: 'Remote Buddy Voice Tools interface: current voice trigger and supported tools including WeType, Doubao, Tencent Chatterfly, and Voice Buddy',
         desc: 'Review the active voice trigger shortcut, tap mode, and selected tool (supporting WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, Typeless, macOS Dictation, and more), then launch the wizard to customize hotkeys and verify with a voice test.'
       },
@@ -271,7 +271,7 @@ button.addEventListener('blur', stop);
         title: 'Step 6 · Input Tool',
         badge: 'Wizard · Tool Setup',
         windowTitle: 'Input Tool · Setup Wizard',
-        src: 'assets/screenshots/wizard-tool-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-tool-en.jpg?v=261129screens',
         alt: 'Setup Wizard: Voice input tool selection (WeType, Doubao, Tencent Chatterfly, Voice Buddy, etc.) with visual step-by-step setup guides',
         desc: 'Choose your input method or voice tool (WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, Typeless, macOS Dictation, or other tools) and follow the guided steps on the right to configure your voice shortcut and microphone. Choose automatic microphone selection if available, or Remote Buddy Mic otherwise.'
       },

@@ -258,8 +258,8 @@
         <p>两种选择在日常使用中的差异与优劣如下：</p>
         <ul>
           <li><strong>方式一：选择「自动检测 / 自动选择」（强烈推荐）</strong><br>
-          <strong>优势：</strong>不使用遥控器时（例如直接用电脑键盘快捷键发起语音输入），输入工具仍会正常使用电脑自带或外接麦克风，<strong>日常原本的键盘语音输入完全不受影响</strong>；当拿起遥控器按下语音键时，Remote Buddy 会按需把遥控器音频送入 <code>Remote Buddy Mic</code>，支持自动选麦的工具（如豆包输入法、微信输入法、macOS 听写等）可自动切换收音，轻松实现键盘与遥控器交替输入。<br>
-          <strong>局限：</strong>依赖输入工具自身支持自动切换音频输入；在环境噪音较大或同时存在其他持续录音设备时，个别工具可能会误判到其他正在发声的麦克风。如遇自动检测无反应，可改选 <code>Remote Buddy Mic</code>。</li>
+          <strong>优势：</strong>实测豆包输入法选择「自动检测」后，用键盘开始语音输入时可使用电脑麦克风，用遥控器开始时可使用遥控器麦克风，无需手动切换。<br>
+          <strong>其他工具：</strong>在 macOS 听写中，先将「麦克风来源」设为「自动」，再用遥控器试说一句。如果收不到遥控器的声音，手动选择 <code>Remote Buddy Mic</code>。</li>
           <li><strong>方式二：手动指定 <code>Remote Buddy Mic</code>（无自动选项时的备选）</strong><br>
           <strong>优势：</strong>音频输入源唯一锁定到遥控器虚拟麦克风，不受电脑上其他麦克风干扰，在不支持自动选麦的工具中也稳定可用。<br>
           <strong>劣势：</strong>Remote Buddy 仅在遥控器收音期间向 <code>Remote Buddy Mic</code> 输出音频（平时保持空闲）。因此，一旦把输入工具固定设为 <code>Remote Buddy Mic</code>，<strong>在不使用遥控器时（直接用电脑键盘发起语音输入）将无法收到你的声音，不能正常工作</strong>，需要改回自动或电脑麦克风才能恢复。</li>

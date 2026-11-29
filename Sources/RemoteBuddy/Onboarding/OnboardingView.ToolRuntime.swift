@@ -105,12 +105,16 @@ extension OnboardingView {
     }
 
     var voiceTestStatusText: String {
-        localization.text(Self.voiceTestStatusKey(toolReady: selectedVoiceToolRuntimeReady,
+        let key = Self.voiceTestStatusKey(toolReady: selectedVoiceToolRuntimeReady,
             manualInput: manualTranscriptInputObserved, result: voiceAttempt.result,
             sessionStarted: voiceSessionStarted, samplesReceived: voiceSamplesReceived,
             sessionEnded: voiceSessionEnded, nonTextConfirmed: nonTextResponseConfirmed && !transcriptionAppeared,
             audioDelivery: voiceTestChecks.audioDelivery,
-            runtimePermissionIssue: model.runtimePermissionIssue))
+            runtimePermissionIssue: model.runtimePermissionIssue)
+        if key == "onboarding.voice_test.receiving" {
+            return LocalizedMessage(key, arguments: [recoveryVoiceFinishInstruction()]).text(using: localization)
+        }
+        return localization.text(key)
     }
 
     static func voiceTestStatusKey(toolReady: Bool, manualInput: Bool, result: FirstUseVoiceAttemptResult,

@@ -10,7 +10,9 @@ extension OnboardingView {
     }
 
     var voiceTestContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let failure = failureReason
+        let runtimeStatus = selectedVoiceToolRuntimeReady ? nil : selectedVoiceToolRuntimeStatusText
+        return VStack(alignment: .leading, spacing: 8) {
             onboardingTitle("onboarding.voice_test.title")
             Text(verbatim: localization.text("onboarding.voice_test.detail"))
                 .font(.system(size: 14))
@@ -83,17 +85,11 @@ extension OnboardingView {
             }
             .frame(minHeight: 84, maxHeight: 92)
 
-            HStack(spacing: 12) {
-                Image(systemName: voiceSamplesReceived ? "waveform.circle.fill" : "waveform")
-                    .font(.system(size: 24))
-                    .foregroundStyle(voiceSamplesReceived ? Color.accentColor : Color.secondary)
-                Text(voiceTestStatusText)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if failure == nil && runtimeStatus == nil {
+                voiceTestProgress
             }
 
-            if !selectedVoiceToolRuntimeReady, let runtimeStatus = selectedVoiceToolRuntimeStatusText {
+            if let runtimeStatus {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Color.red)
@@ -126,7 +122,21 @@ extension OnboardingView {
                 .accessibilityIdentifier("onboarding.voice-test.non-text-confirm")
             }
 
-            onboardingGainCard
+            if failure != .voiceAudioDeliveryFailed && failure != .voiceNoSamples {
+                onboardingGainCard
+            }
+        }
+    }
+
+    private var voiceTestProgress: some View {
+        HStack(spacing: 12) {
+            Image(systemName: voiceSamplesReceived ? "waveform.circle.fill" : "waveform")
+                .font(.system(size: 24))
+                .foregroundStyle(voiceSamplesReceived ? Color.accentColor : Color.secondary)
+            Text(voiceTestStatusText)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

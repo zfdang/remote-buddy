@@ -397,6 +397,9 @@ extension OnboardingView {
     }
 
     private func recoveryTitleKey(for failure: FirstUseFailureReason) -> String {
+        if failure == .voiceAudioDeliveryFailed, voiceTestChecks.audioDelivery == .interrupted {
+            return "onboarding.voice_test.audio_interrupted"
+        }
         if failure == .voiceSessionNotEnded, settings.onboardingControlSource == .t1Remote {
             return "onboarding.recovery.voice.session_not_ended.t1_title"
         }
@@ -452,14 +455,24 @@ extension OnboardingView {
                 "onboarding.recovery.voice.session_not_ended.detail",
                 arguments: [recoveryVoiceFinishInstruction(using: activeLocalization)]
             ).text(using: activeLocalization)
+        case .voiceAudioDeliveryFailed:
+            let detailKey = transcriptionAppeared
+                ? "onboarding.recovery.voice.audio_delivery_failed.detail.with_text"
+                : "onboarding.recovery.voice.audio_delivery_failed.detail"
+            let retryHint = activeLocalization.text("onboarding.recovery.voice.audio_delivery_failed.retry_hint")
+            return [activeLocalization.text(detailKey), retryHint].joined(separator: "\n\n")
         case .voiceExternalToolNoCommit:
             let toolName = activeLocalization.text(settings.onboardingVoiceTool.titleKey)
             let micName = selectedAudioDevice?.name ?? BuddyMicrophoneDevicePolicy.deviceName
             let shortcutText = recoveryShortcutDisplayName(using: activeLocalization)
-            return LocalizedMessage(
+            let detail = LocalizedMessage(
                 "onboarding.recovery.voice.external_tool_no_commit.detail",
                 arguments: [toolName, micName, shortcutText]
             ).text(using: activeLocalization)
+            if externalToolGlobalVoiceConfirmationRequired {
+                return detail + " " + activeLocalization.text("onboarding.recovery.voice.external_tool_no_commit.global_hint")
+            }
+            return detail
         default:
             return activeLocalization.text(recoveryDetailKey(for: failure))
         }
@@ -499,7 +512,7 @@ extension OnboardingView {
         }
     }
 
-    private func recoveryVoiceFinishInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
+    func recoveryVoiceFinishInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
         let loc = overrideLocalization ?? localization
         if settings.onboardingControlSource == .t1Remote {
             return loc.text("onboarding.recovery.voice.finish.toggle")

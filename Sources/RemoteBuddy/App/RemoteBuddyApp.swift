@@ -361,8 +361,9 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
 
     private func observeModel() {
         StatusItemPresentation.publisher(model: model)
+        .combineLatest(model.settings.$statusItemIconStyle.removeDuplicates())
         .receive(on: RunLoop.main)
-        .sink { [weak self] presentation in
+        .sink { [weak self] presentation, _ in
             // Consume the published snapshot, not properties that @Published has yet to set.
             self?.statusItemPresentation = presentation
             self?.refreshStatusItemPresentation()

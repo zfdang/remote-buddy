@@ -364,7 +364,7 @@ extension RemoteBuddyAppDelegate {
             statusItemPresentation.descriptionKey,
             arguments: [localization.text("app.name")]
         ).text(using: localization)
-        statusItemPresentation.apply(to: button, description: description)
+        statusItemPresentation.apply(to: button, description: description, iconStyle: model.settings.statusItemIconStyle)
         button.setAccessibilityCustomActions([
             NSAccessibilityCustomAction(
                 name: localization.text("status_item.accessibility.show_menu"),

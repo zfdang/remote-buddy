@@ -56,6 +56,7 @@ final class AppSettings: ObservableObject {
         static let appIconIdentifier = "appIconIdentifier"
         static let showDockIcon = "showDockIcon"
         static let showStatusBarIcon = "showStatusBarIcon"
+        static let statusItemIconStyle = "statusItemIconStyle"
         static let openMainWindowAtLaunch = "openMainWindowAtLaunch"
         static let receiveUpdateNotifications = "receiveUpdateNotifications"
         static let diagnosticLoggingEnabled = AppLogger.diagnosticLoggingEnabledKey
@@ -257,6 +258,10 @@ final class AppSettings: ObservableObject {
 
     @Published var showStatusBarIcon: Bool {
         didSet { defaults.set(showStatusBarIcon, forKey: Keys.showStatusBarIcon) }
+    }
+
+    @Published var statusItemIconStyle: StatusItemIconStyle {
+        didSet { defaults.set(statusItemIconStyle.rawValue, forKey: Keys.statusItemIconStyle) }
     }
 
     @Published var openMainWindowAtLaunch: Bool {
@@ -607,6 +612,8 @@ final class AppSettings: ObservableObject {
         showStatusBarIcon = defaults.object(forKey: Keys.showStatusBarIcon) == nil
             ? true
             : defaults.bool(forKey: Keys.showStatusBarIcon)
+        statusItemIconStyle = defaults.string(forKey: Keys.statusItemIconStyle)
+            .flatMap(StatusItemIconStyle.init(rawValue:)) ?? .buddy
         openMainWindowAtLaunch = defaults.object(forKey: Keys.openMainWindowAtLaunch) == nil
             ? true
             : defaults.bool(forKey: Keys.openMainWindowAtLaunch)

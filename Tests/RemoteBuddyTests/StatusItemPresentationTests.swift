@@ -19,6 +19,41 @@ struct StatusItemPresentationTests {
         #expect(StatusItemPresentation.resolve(physicalConnected: true, isStreaming: false) == .connected)
     }
 
+    @Test @MainActor func menuBarIconPreferenceDefaultsToBuddyAndRestoresTheSelection() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.statusItemIconStyle == .buddy)
+
+        for style in StatusItemIconStyle.allCases {
+            settings.statusItemIconStyle = style
+            #expect(AppSettings(defaults: defaults).statusItemIconStyle == style)
+        }
+        defaults.set("unknown-style", forKey: "statusItemIconStyle")
+        #expect(AppSettings(defaults: defaults).statusItemIconStyle == .buddy)
+    }
+
+    @Test @MainActor func alternateStylesRemainDistinctAndKeepTheirGlyphWhileRecording() throws {
+        _ = NSApplication.shared
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        let button = try #require(item.button)
+        var idleArtwork: Set<Data> = []
+
+        for style in StatusItemIconStyle.allCases where style != .buddy {
+            StatusItemPresentation.connected.apply(to: button, description: "Connected", iconStyle: style)
+            let glyph = try #require(button.image?.tiffRepresentation)
+            #expect(idleArtwork.insert(glyph).inserted)
+
+            for state in [StatusItemPresentation.disconnected, .preparing, .streaming] {
+                state.apply(to: button, description: state.rawValue, iconStyle: style)
+                #expect(button.image?.tiffRepresentation == glyph)
+                #expect(button.image?.isTemplate == true)
+                #expect(button.appearsDisabled == (state == .disconnected))
+                #expect(button.toolTip == state.rawValue)
+            }
+        }
+    }
+
     @Test func preparingIsVisibleBeforeStreamingAndClearsOnCancellation() {
         let connected = CurrentValueSubject<Bool, Never>(true)
         let streaming = CurrentValueSubject<Bool, Never>(false)

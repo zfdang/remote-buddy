@@ -125,6 +125,8 @@ extension SettingsView {
                             .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
                             .toggleStyle(.switch)
                         }
+                        Divider()
+                        statusItemIconPreferenceRow
                         if appIconCatalog.options.count > 1 {
                             Divider()
                             appIconPreferenceRow
@@ -190,7 +192,33 @@ extension SettingsView {
         }
     }
 
-    private func preferenceRow<Control: View>(symbol: String, titleKey: String, detailKey: String, @ViewBuilder control: () -> Control) -> some View {
+    private var statusItemIconPreferenceRow: some View {
+        preferenceRow(symbol: "circle.lefthalf.filled", titleKey: "about.preferences.status_bar_icon_style") {
+            HStack(spacing: 8) {
+                if let preview = settings.statusItemIconStyle.templateImage() {
+                    Image(nsImage: preview)
+                        .renderingMode(.template)
+                        .frame(width: 22, height: 22)
+                        .foregroundStyle(.primary)
+                        .accessibilityHidden(true)
+                }
+                Picker(
+                    localization.text("about.preferences.status_bar_icon_style"),
+                    selection: $settings.statusItemIconStyle
+                ) {
+                    ForEach(StatusItemIconStyle.allCases) { style in
+                        Text(localization.text(style.titleKey)).tag(style)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .accessibilityIdentifier("general-status-item-icon-style")
+            }
+        }
+    }
+
+    private func preferenceRow<Control: View>(symbol: String, titleKey: String, detailKey: String? = nil, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.title3)
@@ -198,10 +226,12 @@ extension SettingsView {
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(localization.text(titleKey)).font(.subheadline.weight(.semibold))
-                Text(localization.text(detailKey))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let detailKey {
+                    Text(localization.text(detailKey))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 20)
             control()

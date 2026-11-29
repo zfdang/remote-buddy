@@ -517,6 +517,11 @@
 "about.preferences.show_dock_icon_help" = "关闭后仍可通过菜单栏图标打开遥控搭子。";
 "about.preferences.show_status_bar_icon" = "在菜单栏中显示应用图标";
 "about.preferences.show_status_bar_icon_help" = "如果 Dock 和菜单栏图标都已关闭，可再次启动遥控搭子来打开设置。";
+"about.preferences.status_bar_icon_style" = "菜单栏图标样式";
+"about.preferences.status_bar_icon_style.remote" = "遥控器";
+"about.preferences.status_bar_icon_style.buddy" = "搭子（默认）";
+"about.preferences.status_bar_icon_style.microphone" = "麦克风";
+"about.preferences.status_bar_icon_style.waveform" = "声波";
 "about.preferences.app_icon" = "应用图标";
 "about.preferences.app_icon_help" = "选择在 Dock、应用切换器和设置窗口中显示的图标。";
 "about.preferences.app_icon_standard" = "Remote Buddy";

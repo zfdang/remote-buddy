@@ -183,12 +183,12 @@ extension OnboardingView {
                       voiceAttempt.attemptID == attemptID,
                       voiceAttempt.phase == .awaitingTranscript,
                       voiceSessionEnded,
-                      !manualTranscriptInputObserved,
-                      transcriptionAppeared || nonTextResponseConfirmed else {
+                      !manualTranscriptInputObserved else {
                     return
                 }
                 refreshVoiceAttemptObservableState(atDeadline: false)
-                if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice {
+                if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice,
+                   transcriptionAppeared || nonTextResponseConfirmed {
                     finishVoiceAttempt(result: .passed)
                 }
             })

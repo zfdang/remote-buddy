@@ -109,12 +109,14 @@ extension OnboardingView {
             manualInput: manualTranscriptInputObserved, result: voiceAttempt.result,
             sessionStarted: voiceSessionStarted, samplesReceived: voiceSamplesReceived,
             sessionEnded: voiceSessionEnded, nonTextConfirmed: nonTextResponseConfirmed && !transcriptionAppeared,
+            audioDelivery: voiceTestChecks.audioDelivery,
             runtimePermissionIssue: model.runtimePermissionIssue))
     }
 
     static func voiceTestStatusKey(toolReady: Bool, manualInput: Bool, result: FirstUseVoiceAttemptResult,
                                    sessionStarted: Bool, samplesReceived: Bool, sessionEnded: Bool,
                                    nonTextConfirmed: Bool = false,
+                                   audioDelivery: OnboardingVoiceTestChecks.AudioDelivery? = nil,
                                    runtimePermissionIssue: RuntimePermissionIssue? = nil) -> String {
         if !toolReady { return "onboarding.voice_test.tool_not_running" }
         if manualInput { return "onboarding.voice_test.manual_input" }
@@ -127,10 +129,20 @@ extension OnboardingView {
             result: result,
             runtimePermissionIssue: runtimePermissionIssue
         ) {
+            if failure == .voiceAudioDeliveryFailed, audioDelivery == .interrupted {
+                return "onboarding.voice_test.audio_interrupted"
+            }
             return "onboarding.recovery.\(failure.rawValue).title"
         }
+        if sessionStarted && !sessionEnded && !samplesReceived {
+            return "onboarding.voice_test.waiting_samples"
+        }
         if !sessionEnded && (sessionStarted || samplesReceived) { return "onboarding.voice_test.receiving" }
-        if sessionEnded && samplesReceived { return "onboarding.voice_test.waiting_text" }
+        if sessionEnded && samplesReceived {
+            return audioDelivery == .pending
+                ? "onboarding.voice_test.waiting_audio_delivery"
+                : "onboarding.voice_test.waiting_text"
+        }
         if runtimePermissionIssue?.isPostEventAccessRestricted == true {
             return "onboarding.recovery.\(FirstUseFailureReason.postEventAccessRestricted.rawValue).title"
         }

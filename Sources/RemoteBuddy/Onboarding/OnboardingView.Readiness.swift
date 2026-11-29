@@ -32,6 +32,9 @@ extension OnboardingView {
     }
 
     var canContinue: Bool {
+        if settings.onboardingStep == .voiceTest {
+            return voiceTestChecks.canContinue
+        }
         let policyAllowsContinue = OnboardingFlowPolicy.canContinue(
             from: settings.onboardingStep,
             voiceTool: settings.onboardingVoiceTool,
@@ -42,16 +45,21 @@ extension OnboardingView {
             selectedDevice: settings.onboardingDevice,
             capabilities: capabilities
         )
-        if settings.onboardingStep == .voiceTest {
-            return policyAllowsContinue && settings.isTestingVoiceTrigger &&
-                voiceAttempt.result == .passed &&
-                (verifiedTranscriptionAppeared || nonTextResponseConfirmed) &&
-                selectedVoiceToolRuntimeReady
-        }
         return policyAllowsContinue &&
             (settings.onboardingStep != .voiceTool ||
                 (voiceToolSelectionIsValid &&
                     proposedPairingPlan != nil))
+    }
+
+    var voiceTestChecks: OnboardingVoiceTestChecks {
+        OnboardingVoiceTestChecks(
+            recordingCompleted: voiceSessionStarted && voiceSessionEnded,
+            samplesReceived: voiceSamplesReceived,
+            attempt: voiceAttempt,
+            responseObserved: verifiedTranscriptionAppeared || nonTextResponseConfirmed,
+            voiceToolReady: selectedVoiceToolRuntimeReady,
+            trialActive: settings.isTestingVoiceTrigger
+        )
     }
 
     var visibleVoiceTools: [OnboardingVoiceTool] {

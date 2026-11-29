@@ -317,6 +317,39 @@ struct OnboardingCapabilities: Equatable {
     var testedRemoteButtonCount = 0
 }
 
+struct OnboardingVoiceTestChecks {
+    enum AudioDelivery: Equatable {
+        case pending
+        case delivered
+        case interrupted
+        case incomplete
+    }
+
+    let recordingCompleted: Bool
+    let samplesReceived: Bool
+    let attempt: FirstUseVoiceAttemptDiagnostic
+    let responseObserved: Bool
+    let voiceToolReady: Bool
+    let trialActive: Bool
+
+    var audioDelivery: AudioDelivery {
+        guard attempt.phase != .idle else { return .pending }
+        let delivery = attempt.audioDelivery.result
+        if delivery.isConfirmedFailure { return .interrupted }
+        if attempt.result == .audioDeliveryFailed { return .incomplete }
+        if delivery == .deliveredToSelectedDevice { return .delivered }
+        return .pending
+    }
+
+    var recognitionVerified: Bool {
+        responseObserved && voiceToolReady && trialActive && attempt.result == .passed
+    }
+
+    var canContinue: Bool {
+        recordingCompleted && samplesReceived && audioDelivery == .delivered && recognitionVerified
+    }
+}
+
 enum OnboardingAudioSelectionPolicy {
     private static let supportedUIDs = [BuddyMicrophoneDevicePolicy.deviceUID]
 

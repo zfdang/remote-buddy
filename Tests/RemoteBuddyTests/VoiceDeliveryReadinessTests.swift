@@ -47,6 +47,47 @@ struct VoiceDeliveryReadinessTests {
         #expect(terminal(value, final: false) == .audioDeliveryFailed)
     }
 
+    @Test @MainActor func voiceTestChecksRequireFullDeliveryAndVerifiedRecognition() {
+        var delivery = attempt()
+        var voiceAttempt = FirstUseVoiceAttemptDiagnostic(phase: .awaitingTranscript, audioDelivery: delivery)
+
+        func checks(toolReady: Bool = true, trialActive: Bool = true, responseObserved: Bool = true) -> OnboardingVoiceTestChecks {
+            OnboardingVoiceTestChecks(
+                recordingCompleted: true, samplesReceived: true, attempt: voiceAttempt,
+                responseObserved: responseObserved, voiceToolReady: toolReady, trialActive: trialActive
+            )
+        }
+
+        #expect(checks().audioDelivery == .pending)
+        #expect(!checks().canContinue)
+
+        delivery.outputAtObservation.pendingBuffers = 0
+        delivery.outputAtObservation.pendingSamples = 0
+        delivery.outputAtObservation.counters.playedSamples = delivery.receivedSamples
+        voiceAttempt.audioDelivery = delivery
+        #expect(checks().audioDelivery == .delivered)
+        #expect(!checks().recognitionVerified)
+
+        voiceAttempt.phase = .failed
+        voiceAttempt.result = .audioDeliveryFailed
+        voiceAttempt.audioDelivery.enqueueFailures = 2
+        #expect(checks().audioDelivery == .interrupted)
+        #expect(!checks().canContinue)
+        #expect(OnboardingView.voiceTestStatusKey(
+            toolReady: true, manualInput: false, result: voiceAttempt.result,
+            sessionStarted: true, samplesReceived: true, sessionEnded: true,
+            audioDelivery: checks().audioDelivery
+        ) == "onboarding.voice_test.audio_interrupted")
+
+        voiceAttempt.audioDelivery = delivery
+        voiceAttempt.phase = .passed
+        voiceAttempt.result = .passed
+        #expect(checks().canContinue)
+        #expect(!checks(toolReady: false).recognitionVerified)
+        #expect(!checks(trialActive: false).canContinue)
+        #expect(!checks(responseObserved: false).canContinue)
+    }
+
     @Test func incompleteAndPendingPlaybackCannotPassAtDeadline() {
         var value = attempt()
         #expect(terminal(value, final: true) == .audioDeliveryFailed)

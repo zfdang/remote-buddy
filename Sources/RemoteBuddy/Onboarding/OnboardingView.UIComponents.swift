@@ -33,14 +33,12 @@ extension OnboardingView {
                 sideCheck("onboarding.side.button_received", isComplete: !observedRemoteButtons.isEmpty)
             }
         case .voiceTest:
+            let checks = voiceTestChecks
             sidePanel(titleKey: "onboarding.side.voice_test") {
-                sideCheck("onboarding.side.voice_key", isComplete: voiceSessionStarted && voiceSessionEnded)
-                sideCheck("onboarding.side.samples", isComplete: voiceSamplesReceived)
-                sideCheck(
-                    "onboarding.side.audio_ready",
-                    isComplete: onboardingAudioReady
-                )
-                sideCheck("onboarding.side.transcript", isComplete: verifiedTranscriptionAppeared || nonTextResponseConfirmed)
+                sideCheck("onboarding.side.voice_key", isComplete: checks.recordingCompleted)
+                sideCheck("onboarding.side.samples", isComplete: checks.samplesReceived)
+                voiceAudioDeliveryCheck(checks.audioDelivery)
+                sideCheck("onboarding.side.recognition_verified", isComplete: checks.recognitionVerified)
             }
         case .controls:
             sidePanel(titleKey: "onboarding.side.controls") {
@@ -72,11 +70,63 @@ extension OnboardingView {
         }
     }
 
+    private func voiceAudioDeliveryCheck(_ delivery: OnboardingVoiceTestChecks.AudioDelivery) -> some View {
+        let state: SideCheckState
+        switch delivery {
+        case .pending:
+            state = .pending
+        case .delivered:
+            state = .complete
+        case .interrupted, .incomplete:
+            state = .failed
+        }
+        return sideCheck(
+            "onboarding.side.audio_delivered",
+            state: state,
+            accessibilityValueKey: delivery == .interrupted ? "onboarding.voice_test.audio_interrupted" : nil
+        )
+    }
+
+    private enum SideCheckState {
+        case pending
+        case complete
+        case failed
+
+        var symbol: String {
+            switch self {
+            case .pending: "circle"
+            case .complete: "checkmark.circle.fill"
+            case .failed: "exclamationmark.circle.fill"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .pending: .accentColor.opacity(0.65)
+            case .complete: .green
+            case .failed: .orange
+            }
+        }
+
+        var accessibilityValueKey: String {
+            switch self {
+            case .pending: "onboarding.side.check.pending"
+            case .complete: "onboarding.side.check.complete"
+            case .failed: "onboarding.side.check.failed"
+            }
+        }
+    }
+
     private func sideCheck(_ titleKey: String, isComplete: Bool) -> some View {
+        sideCheck(titleKey, state: isComplete ? .complete : .pending)
+    }
+
+    private func sideCheck(_ titleKey: String, state: SideCheckState, accessibilityValueKey: String? = nil) -> some View {
         HStack(spacing: 9) {
-            Image(systemName: isComplete ? "checkmark.circle.fill" : "circle")
+            Image(systemName: state.symbol)
                 .font(.system(size: 16))
-                .foregroundStyle(isComplete ? Color.green : Color.accentColor.opacity(0.65))
+                .foregroundStyle(state.tint)
+                .accessibilityHidden(true)
             Text(localization.text(titleKey))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
@@ -86,7 +136,7 @@ extension OnboardingView {
         .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 9))
         .accessibilityElement(children: .combine)
-        .accessibilityValue(localization.text(isComplete ? "permission.status.enabled" : "permission.status.pending"))
+        .accessibilityValue(localization.text(accessibilityValueKey ?? state.accessibilityValueKey))
     }
 
     func onboardingActionButton<Label: View>(

@@ -347,6 +347,20 @@
           <li><strong>辅助功能权限（Accessibility）：</strong>用于模拟键盘修饰键与快捷键、调度常用语面板以及智能探测聚焦目标窗口的输入框。</li>
           <li><strong>输入监控权限（Input Monitoring）：</strong>用于直接捕获特定遥控器发出的 HID 物理按键事件，确保在后台时依然能稳定响应遥控器操作。</li>
         </ul>
+        <p>使用 macOS 27.3 Beta 2？<a class="text-link" href="#macos-27-3-beta-2-shortcuts">查看这一版的快捷键设置方法</a>。</p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="macos-27-3-beta-2-shortcuts">
+      <summary><span class="troubleshooting-question">macOS 27.3 Beta 2 无法录入或触发语音快捷键，怎么办？</span></summary>
+      <div class="troubleshooting-body">
+        <p>Apple 在 macOS 27.3 Beta 2 调整了「设备控制和数据访问」，将其拆分为「辅助功能」（Accessibility）和 <strong>System &amp; App Protection Override</strong>。普通应用发送系统按键所用的权限归到后者。输入监控仍是单独的权限，用于读取按键。Apple 技术支持也确认，Beta 2 中有一个会影响按键发送权限的问题。<a class="text-link" href="https://developer.apple.com/news/?id=oqng0zjk">Apple 权限变更公告</a> · <a class="text-link" href="https://developer.apple.com/forums/thread/857997">Apple 技术支持说明</a></p>
+        <ol>
+          <li><strong>先设置快捷键。</strong> 打开遥控搭子的「输入法集成 → 通过向导修改语音键与输入工具」。在「自定义语音热键」弹窗里，用鼠标点选屏幕键盘上的修饰键和主键，再点「使用此热键」。这一步可以跳过「点击录入快捷键」，无需启用实体键盘录入。</li>
+          <li><strong>再测试是否能触发。</strong> 确认微信输入法里的语音快捷键和向导设置一致。先用电脑键盘确认能唤起微信语音输入，再回到向导点一下测试框，用遥控器语音键试一次。</li>
+          <li><strong>键盘能唤起，但遥控器不行。</strong> 在「系统设置 → 隐私与安全性 → System &amp; App Protection Override」查看遥控搭子的授权请求。如果系统让你选择目标 App，先只授权需要使用的 App，然后重启遥控搭子并重试。设置语音快捷键无需开启「完全磁盘访问权限」。<a class="text-link" href="https://support.apple.com/en-us/149699">Apple 授权操作说明</a></li>
+        </ol>
+        <p>屏幕键盘可以保存组合键，实际发送仍取决于系统授权。若授权后问题仍在，请提供「关于本机」里的 macOS 完整版本及构建号、遥控搭子版本和报错截图。如果已到「语音测试」，可点「复制设置诊断」一起发来。</p>
       </div>
     </details>
 

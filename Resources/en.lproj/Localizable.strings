@@ -1008,7 +1008,7 @@
 "onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "Open System Settings → Keyboard → Dictation. Turn on Dictation and confirm the system privacy prompt. Add the languages you speak and wait for any language downloads to finish.";
 "onboarding.voice_tool.guide.configure_dictation" = "Set the Dictation shortcut to Press 🌐 Twice";
 "onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "In Dictation → Shortcut, choose Press 🌐 Twice. Holding the remote sends two Fn taps to start Dictation; releasing it sends one Fn tap after the audio finishes to stop Dictation. Keep the system 🌐 key assigned to Dictation.";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "In System Settings → Keyboard → Dictation → Microphone source, choose Automatic. If unavailable, choose Remote Buddy Mic.";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "In System Settings → Keyboard → Dictation → Microphone source, try Automatic and test with your remote. If Automatic is unavailable or Dictation does not hear the remote, select Remote Buddy Mic. The screenshot shows manual selection.";
 
 "onboarding.step.welcome" = "Welcome";
 "onboarding.step.remoteAvailability" = "Remote Model";

@@ -1005,7 +1005,7 @@
 "onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "打开“系统设置 → 键盘 → 听写”，打开听写，并确认系统隐私提示。在“语言”中加入你要说的语言；如果系统需要下载语言支持，请等待下载完成。";
 "onboarding.voice_tool.guide.configure_dictation" = "把听写快捷键设为按两下 🌐 键";
 "onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "在“听写 → 快捷键”中选择“按两下 🌐 键”。按住遥控器时连按两次 Fn 开始听写，松开并送完音频后按一次 Fn 结束。请保留系统 🌐 键的听写功能。";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "在「系统设置 → 键盘 → 听写 → 麦克风来源」中选「自动」。没有自动选项时，选 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "在「系统设置 → 键盘 → 听写 → 麦克风来源」中先选「自动」，用遥控器试说一句。如果没有自动选项或听写收不到遥控器声音，请手动选择 Remote Buddy Mic。截图展示的是手动选择。";
 
 "onboarding.step.welcome" = "欢迎";
 "onboarding.step.remoteAvailability" = "选择遥控器型号";

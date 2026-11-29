@@ -148,7 +148,7 @@ enum RuntimePermissionIssue: Equatable {
         case .inputMonitoringPermissionDenied:
             return "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
         case .postEventAccessRestricted:
-            return "x-apple.systempreferences:com.apple.preference.security?Privacy"
+            return KeyboardPermissionSettings.current.postEventSettingsURL
         case .bluetoothUnavailable:
             return "x-apple.systempreferences:com.apple.BluetoothSettings"
         }

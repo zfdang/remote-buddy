@@ -376,11 +376,11 @@ struct RuntimePermissionDiagnosticsTests {
             "onboarding.remote.input_not_permitted.detail",
             "onboarding.remote.bluetooth_unavailable.detail",
             "onboarding.recovery.permission.post_event_restricted.title",
-            "onboarding.recovery.permission.post_event_restricted.detail",
-            "onboarding.recovery.permission.post_event_restricted.detail.with_restart",
             "permission.post_event_restricted.banner.title",
-            "permission.post_event_restricted.banner.detail",
-            "permission.post_event_restricted.banner.detail.with_restart"
+            "permission.post_event.title",
+            "permission.post_event.setup.accessibility",
+            "permission.post_event.setup.device_control",
+            "permission.post_event.setup.split"
         ]
 
         for key in keys {
@@ -393,21 +393,11 @@ struct RuntimePermissionDiagnosticsTests {
             #expect(en != zh)
         }
 
-        let detailKeys = [
-            "onboarding.recovery.permission.post_event_restricted.detail",
-            "onboarding.recovery.permission.post_event_restricted.detail.with_restart",
-            "permission.post_event_restricted.banner.detail",
-            "permission.post_event_restricted.banner.detail.with_restart"
-        ]
-        for key in detailKeys {
-            store.select(.english)
-            let en = store.text(key)
-            #expect(en.contains("System & App Protection Override"))
-            #expect(en.contains("Accessibility"))
-            store.select(.simplifiedChinese)
-            let zh = store.text(key)
-            #expect(zh.contains("System & App Protection Override"))
-            #expect(zh.contains("辅助功能"))
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            store.select(language)
+            let splitDetail = store.text("permission.post_event.setup.split")
+            #expect(splitDetail.contains("Override System Protections"))
+            #expect(splitDetail.contains("Bypass System Protections"))
         }
     }
 
@@ -424,8 +414,7 @@ struct RuntimePermissionDiagnosticsTests {
         #expect(restricted == .postEventAccessRestricted)
         #expect(restricted?.diagnosticIdentifier == "post_event_access_restricted")
         #expect(
-            restricted?.preferredPrivacySettingsURLString ==
-                "x-apple.systempreferences:com.apple.preference.security?Privacy"
+            restricted?.preferredPrivacySettingsURLString == KeyboardPermissionSettings.current.postEventSettingsURL
         )
 
         #expect(
@@ -541,7 +530,7 @@ struct RuntimePermissionDiagnosticsTests {
                 capabilities: grantedCapabilities,
                 hasSelectedAudioUID: true,
                 runtimePermissionIssue: restrictedIssue
-            ).failureReason == .postEventAccessRestricted
+            ).failureReason == nil
         )
         #expect(
             FirstUseDiagnosticContext(
@@ -550,7 +539,7 @@ struct RuntimePermissionDiagnosticsTests {
                 capabilities: grantedCapabilities,
                 hasSelectedAudioUID: true,
                 runtimePermissionIssue: restrictedIssue
-            ).failureReason == .postEventAccessRestricted
+            ).failureReason == .controlsNotConfirmed
         )
 
         var voiceAttempt = FirstUseVoiceAttemptDiagnostic()

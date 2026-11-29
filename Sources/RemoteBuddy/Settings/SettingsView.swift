@@ -40,6 +40,7 @@ struct SettingsView: View {
     @State var bluetoothAuthorization: CBManagerAuthorization
     @State var inputMonitoringGranted: Bool
     @State var accessibilityGranted: Bool
+    @State var postEventAccessGranted: Bool
     @State var integrationToolAvailability: OnboardingVoiceToolAvailability
     @State var isRepositoryLinkCopied = false
     @State var isShowingRestoreAllDefaultsAlert = false
@@ -83,6 +84,9 @@ struct SettingsView: View {
         _bluetoothAuthorization = State(initialValue: permissionOverrides?.bluetooth ?? CBManager.authorization)
         _inputMonitoringGranted = State(initialValue: permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted)
         _accessibilityGranted = State(initialValue: permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted)
+        _postEventAccessGranted = State(
+            initialValue: permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+        )
         _integrationToolAvailability = State(initialValue: permissionOverrides == nil
             ? OnboardingInputSourceSwitcher.integrationAvailability(for: model.settings.onboardingVoiceTool)
             : .available)

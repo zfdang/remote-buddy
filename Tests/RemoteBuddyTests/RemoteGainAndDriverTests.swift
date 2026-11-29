@@ -78,7 +78,7 @@ struct RemoteGainAndDriverTests {
     }
 
     @Test func driverStepRequiresAConfiguredOutput() {
-        var capabilities = OnboardingCapabilities(bluetoothGranted: true, inputMonitoringGranted: true, accessibilityGranted: true, microphoneDriverInstalled: true, audioOutputSelected: true)
+        var capabilities = OnboardingCapabilities(bluetoothGranted: true, inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true, microphoneDriverInstalled: true, audioOutputSelected: true)
         #expect(!OnboardingFlowPolicy.canContinue(from: .permissions, voiceTool: .unselected,
             controlMethod: .physicalRemote, capabilities: capabilities))
         capabilities.audioReady = true

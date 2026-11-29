@@ -27,9 +27,7 @@ extension OnboardingView {
             appLanguage: localization.locale.identifier,
             controlSource: settings.onboardingControlSource,
             voiceBinding: settings.stagedVoiceToolBinding ?? settings.verifiedVoiceToolBinding,
-            postEventAccessGranted: permissionOverrides?.postEventAccess ??
-                permissionOverrides?.accessibility ??
-                KeyboardInjector.isPostEventAccessGranted,
+            postEventAccessGranted: postEventAccessGranted,
             g9n9nBluetoothLogRecoveryEnabled: settings.g9n9nBluetoothLogRecoveryEnabled,
             bluetoothLoggingProfileStatus: model.bluetoothLoggingProfileStatus,
             btleServerLogRedactedObserved: model.btleServerLogRedactedObserved

@@ -16,6 +16,7 @@ extension OnboardingView {
             bluetoothGranted: bluetoothAuthorization == .allowedAlways,
             inputMonitoringGranted: inputMonitoringGranted,
             accessibilityGranted: accessibilityGranted,
+            postEventAccessGranted: postEventAccessGranted,
             remoteConnected: selectedControlConnected,
             remoteButtonObserved: !observedRemoteButtons.isEmpty,
             microphoneDriverInstalled: microphoneDriverInstalled,
@@ -43,6 +44,7 @@ extension OnboardingView {
             voiceKeyMode: settings.selectedVoiceTrigger.voiceKeyMode,
             voiceToolSetupReady: voiceToolBlockingHintKey == nil && proposedPairingPlan != nil,
             selectedDevice: settings.onboardingDevice,
+            requiresMicrophoneSetup: settings.onboardingPurpose.requiresMicrophoneSetup,
             capabilities: capabilities
         )
         return policyAllowsContinue &&
@@ -147,6 +149,7 @@ extension OnboardingView {
             controlMethod: settings.onboardingControlMethod,
             capabilities: capabilities,
             hasSelectedAudioUID: !settings.selectedAudioDeviceUID.isEmpty,
+            requiresMicrophoneSetup: settings.onboardingPurpose.requiresMicrophoneSetup,
             voiceAttempt: settings.onboardingStep == .voiceTest ? voiceAttempt : nil,
             remoteInput: remoteInputDiagnostic,
             runtimePermissionIssue: model.runtimePermissionIssue

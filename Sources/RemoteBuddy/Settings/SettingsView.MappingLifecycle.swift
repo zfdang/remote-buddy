@@ -13,6 +13,7 @@ extension SettingsView {
         bluetoothAuthorization = permissionOverrides?.bluetooth ?? CBManager.authorization
         inputMonitoringGranted = permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted
         accessibilityGranted = permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted
+        postEventAccessGranted = permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
         if permissionOverrides == nil {
             integrationToolAvailability = OnboardingInputSourceSwitcher.integrationAvailability(
                 for: settings.onboardingVoiceTool

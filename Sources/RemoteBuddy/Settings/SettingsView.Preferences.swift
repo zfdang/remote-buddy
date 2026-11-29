@@ -245,6 +245,7 @@ extension SettingsView {
             bluetoothGranted: bluetoothAuthorization == .allowedAlways,
             inputMonitoringGranted: inputMonitoringGranted,
             accessibilityGranted: accessibilityGranted,
+            postEventAccessGranted: postEventAccessGranted,
             audioDevices: model.audioDevices, profiles: settings.remoteDeviceProfiles,
             connectedIDs: model.connectedRemoteProfileIDs,
             integrationTool: settings.onboardingVoiceTool,

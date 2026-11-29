@@ -510,10 +510,10 @@ struct VoiceTriggerConfigurationTests {
             settings.voiceKeyMode = .rightOption
             settings.completeOnboarding()
             SettingsPageBehavior.beginIntegrationSetup(tool: .typeless, settings: settings)
-            #expect(settings.onboardingStep == .voiceTrigger)
+            #expect(settings.onboardingStep == .permissions)
             #expect(settings.voiceKeyMode == .rightOption)
             #expect(!settings.voiceFnTapModeEnabled)
-            #expect(OnboardingPurpose.integration.previousStep(before: .voiceTrigger) == nil)
+            #expect(OnboardingPurpose.integration.previousStep(before: .voiceTrigger) == .permissions)
             #expect(OnboardingPurpose.integration.nextStep(after: .voiceTrigger) == .voiceTool)
         }
     }

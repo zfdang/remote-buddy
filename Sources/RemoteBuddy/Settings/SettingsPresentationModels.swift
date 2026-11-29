@@ -274,7 +274,7 @@ enum SettingsPageBehavior {
         settings.onboardingControlSource = .unselected
         settings.onboardingRemoteAvailability = .unselected
         settings.onboardingCompletedVersion = 0
-        settings.onboardingStep = .remoteAvailability
+        settings.setOnboardingStep(.permissions)
     }
 
     @MainActor static func beginIntegrationSetup(tool: OnboardingVoiceTool, settings: AppSettings) {
@@ -285,9 +285,7 @@ enum SettingsPageBehavior {
             ? .integration : .initialSetup
         settings.onboardingCompletedVersion = 0
         settings.setOnboardingVoiceTool(tool)
-        let start: OnboardingStep = settings.onboardingPurpose == .integration ? .voiceTrigger
-            : (settings.canDismissOnboarding ? .remoteAvailability : .permissions)
-        settings.setOnboardingStep(start)
+        settings.setOnboardingStep(.permissions)
     }
 
     static func showsReconnectAction(for profile: RemoteDeviceProfile) -> Bool {

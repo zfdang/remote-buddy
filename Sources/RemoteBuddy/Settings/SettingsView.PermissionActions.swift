@@ -99,9 +99,7 @@ extension SettingsView {
             bluetoothGranted: bluetoothPermissionState == .granted,
             inputMonitoringGranted: inputMonitoringGranted,
             accessibilityGranted: accessibilityGranted,
-            postEventAccessGranted: permissionOverrides?.postEventAccess ??
-                permissionOverrides?.accessibility ??
-                KeyboardInjector.isPostEventAccessGranted,
+            postEventAccessGranted: postEventAccessGranted,
             remoteConnected: model.isConnected,
             remoteModel: remoteModelDesc,
             virtualMicrophoneReady: virtualMicReady,

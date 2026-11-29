@@ -314,7 +314,8 @@ extension OnboardingView {
     }
 
     func recoveryCard(for failure: FirstUseFailureReason) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let showRecoveryActions = settings.onboardingStep == .permissions || !failure.isPermissionFailure
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "wrench.and.screwdriver.fill")
                     .font(.system(size: 18, weight: .semibold))
@@ -333,21 +334,23 @@ extension OnboardingView {
             }
 
             HStack(spacing: 10) {
-                onboardingActionButton(id: "recovery.\(failure.rawValue)") {
-                    performRecovery(for: failure)
-                } label: {
-                    Text(localization.text(recoveryActionKey(for: failure)))
-                        .font(.system(size: 13, weight: .semibold))
-                }
-                .buttonStyle(.borderedProminent)
-
-                if (failure == .permissionDesynced || failure == .postEventAccessRestricted), canOfferPermissionRelaunch {
-                    onboardingActionButton(id: "recovery.\(failure.rawValue).restart") {
-                        isPermissionRelaunchConfirmationPresented = true
+                if showRecoveryActions {
+                    onboardingActionButton(id: "recovery.\(failure.rawValue)") {
+                        performRecovery(for: failure)
                     } label: {
-                        Text(localization.text("permission.desync.action.restart"))
+                        Text(localization.text(recoveryActionKey(for: failure)))
+                            .font(.system(size: 13, weight: .semibold))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+
+                    if (failure == .permissionDesynced || failure == .postEventAccessRestricted), canOfferPermissionRelaunch {
+                        onboardingActionButton(id: "recovery.\(failure.rawValue).restart") {
+                            isPermissionRelaunchConfirmationPresented = true
+                        } label: {
+                            Text(localization.text("permission.desync.action.restart"))
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
 
                 onboardingActionButton(id: "diagnostics.copy") {
@@ -379,8 +382,7 @@ extension OnboardingView {
     func shouldShowStandaloneRecoveryCard(_ failure: FirstUseFailureReason) -> Bool {
         // The first page owns inline permission and microphone recovery actions.
         if settings.onboardingStep == .permissions &&
-           failure != .permissionDesynced &&
-           failure != .postEventAccessRestricted {
+           failure != .permissionDesynced {
             return false
         }
         if settings.onboardingStep == .remote,
@@ -424,9 +426,7 @@ extension OnboardingView {
                 : "onboarding.recovery.permission.desynced.detail"
         }
         if failure == .postEventAccessRestricted {
-            return canOfferPermissionRelaunch
-                ? "onboarding.recovery.permission.post_event_restricted.detail.with_restart"
-                : "onboarding.recovery.permission.post_event_restricted.detail"
+            return KeyboardPermissionSettings.current.postEventSetupDetailKey
         }
         guard failure == .remoteNotFound else {
             return "onboarding.recovery.\(failure.rawValue).detail"

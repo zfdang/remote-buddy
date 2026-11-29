@@ -43,7 +43,7 @@ struct OnboardingSessionTests {
             #expect(settings.onboardingPurpose == .initialSetup)
             settings.dismissOnboarding()
             #expect(!settings.isOnboardingComplete)
-            #expect(settings.onboardingStep == .remoteAvailability)
+            #expect(settings.onboardingStep == .permissions)
         }
     }
 
@@ -148,7 +148,7 @@ struct OnboardingSessionTests {
             #expect(settings.onboardingControlSource == .unselected)
             SettingsPageBehavior.beginIntegrationSetup(tool: .weixin, settings: settings)
             #expect(settings.onboardingPurpose == .initialSetup)
-            #expect(settings.onboardingStep == .remoteAvailability)
+            #expect(settings.onboardingStep == .permissions)
             #expect(settings.canDismissOnboarding)
         }
     }
@@ -172,30 +172,29 @@ struct OnboardingSessionTests {
 
     @Test func shortenedFlowsNavigateOnlyThroughTheirOwnSteps() {
         let device = OnboardingPurpose.addDevice
-        #expect(device.steps == [.remoteAvailability, .remote, .controls, .complete])
-        #expect(device.previousStep(before: .remoteAvailability) == nil)
+        #expect(device.steps == [.permissions, .remoteAvailability, .remote, .controls, .complete])
+        #expect(device.previousStep(before: .remoteAvailability) == .permissions)
         #expect(device.nextStep(after: .controls) == .complete)
         #expect(device.previousStep(before: .complete) == .controls)
-        #expect(device.progress(at: .remoteAvailability) == 0)
-        #expect(device.progress(at: .controls) == 2.0 / 3.0)
+        #expect(device.progress(at: .permissions) == 0)
+        #expect(device.progress(at: .controls) == 3.0 / 4.0)
         #expect(device.progress(at: .complete) == 1)
         let integration = OnboardingPurpose.integration
-        #expect(integration.steps == [.voiceTrigger, .voiceTool, .voiceTest, .complete])
-        #expect(integration.previousStep(before: .voiceTrigger) == nil)
+        #expect(integration.steps == [.permissions, .voiceTrigger, .voiceTool, .voiceTest, .complete])
+        #expect(integration.previousStep(before: .voiceTrigger) == .permissions)
         #expect(integration.previousStep(before: .voiceTool) == .voiceTrigger)
         #expect(integration.nextStep(after: .voiceTool) == .voiceTest)
         #expect(integration.previousStep(before: .complete) == .voiceTest)
         #expect(integration.nextStep(after: .complete) == nil)
-        #expect(integration.progress(at: .voiceTest) == 2.0 / 3.0)
+        #expect(integration.progress(at: .voiceTest) == 3.0 / 4.0)
         #expect(OnboardingPurpose.initialSetup.steps == OnboardingStep.visibleCases)
     }
 
-    @Test func repairingLostPrerequisiteExpandsFlowWithoutLosingExit() throws {
+    @Test func additionalDevicePermissionStepPreservesFlowAndExit() throws {
         try withSettings { settings in
             settings.completeOnboarding()
             SettingsPageBehavior.beginDeviceSetup(settings: settings)
-            settings.setOnboardingStep(.permissions)
-            #expect(settings.onboardingPurpose == .initialSetup)
+            #expect(settings.onboardingPurpose == .addDevice)
             #expect(settings.onboardingStep == .permissions)
             #expect(settings.canDismissOnboarding)
             settings.dismissOnboarding()
@@ -242,8 +241,7 @@ struct OnboardingSessionTests {
 
             // Switching from an earlier .integration completion to adding a device must still return to .connection.
             SettingsPageBehavior.beginDeviceSetup(settings: settings)
-            settings.setOnboardingStep(.permissions)
-            #expect(settings.onboardingPurpose == .initialSetup)
+            #expect(settings.onboardingPurpose == .addDevice)
             settings.dismissOnboarding()
             #expect(settings.completedOnboardingDestination == .connection)
         }

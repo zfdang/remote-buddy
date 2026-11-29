@@ -16,7 +16,9 @@ extension OnboardingView {
                             .foregroundStyle(current ? Color.white : Color.secondary)
                             .frame(width: 25, height: 25)
                             .background(current ? Color.accentColor : Color.primary.opacity(0.07), in: Circle())
-                        Text(localization.text("onboarding.step.\(step.rawValue)"))
+                        let stepTitleKey = step == .permissions && !settings.onboardingPurpose.requiresMicrophoneSetup
+                            ? "onboarding.side.permissions_only" : "onboarding.step.\(step.rawValue)"
+                        Text(localization.text(stepTitleKey))
                             .font(.system(size: 11, weight: current ? .semibold : .regular))
                             .foregroundStyle(current ? Color.primary : Color.secondary)
                             .multilineTextAlignment(.center)

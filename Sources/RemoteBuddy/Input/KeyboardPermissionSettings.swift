@@ -1,0 +1,50 @@
+import Foundation
+
+enum KeyboardPermissionSettings {
+    case sharedAccessibility
+    case sharedDeviceControl
+    case split
+
+    static var current: Self {
+        resolve(
+            version: ProcessInfo.processInfo.operatingSystemVersion,
+            build: FirstUseDiagnosticSnapshot.systemBuild
+        )
+    }
+
+    static func resolve(version: OperatingSystemVersion, build: String) -> Self {
+        if version.majorVersion < 27 { return .sharedAccessibility }
+        // macOS 27.3 beta 1 shares the product version with beta 2.
+        if version.majorVersion == 27,
+           version.minorVersion < 3 || build == "26C5035r" {
+            return .sharedDeviceControl
+        }
+        return .split
+    }
+
+    var accessibilityTitleKey: String {
+        switch self {
+        case .sharedAccessibility: "permission.accessibility.title"
+        case .sharedDeviceControl: "permission.accessibility.device_control.title"
+        case .split: "permission.accessibility.split.title"
+        }
+    }
+
+    var postEventSettingsURL: String {
+        switch self {
+        case .sharedAccessibility, .sharedDeviceControl:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        case .split:
+            // Open the parent pane. Apple does not document a link to the subpane.
+            "x-apple.systempreferences:com.apple.preference.security?Privacy"
+        }
+    }
+
+    var postEventSetupDetailKey: String {
+        switch self {
+        case .sharedAccessibility: "permission.post_event.setup.accessibility"
+        case .sharedDeviceControl: "permission.post_event.setup.device_control"
+        case .split: "permission.post_event.setup.split"
+        }
+    }
+}

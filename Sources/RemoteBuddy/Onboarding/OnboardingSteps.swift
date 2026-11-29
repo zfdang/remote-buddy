@@ -56,10 +56,12 @@ enum OnboardingPurpose: String, Codable {
     var steps: [OnboardingStep] {
         switch self {
         case .initialSetup: return OnboardingStep.visibleCases
-        case .addDevice: return [.remoteAvailability, .remote, .controls, .complete]
-        case .integration: return [.voiceTrigger, .voiceTool, .voiceTest, .complete]
+        case .addDevice: return [.permissions, .remoteAvailability, .remote, .controls, .complete]
+        case .integration: return [.permissions, .voiceTrigger, .voiceTool, .voiceTest, .complete]
         }
     }
+
+    var requiresMicrophoneSetup: Bool { self != .addDevice }
 
     func previousStep(before step: OnboardingStep) -> OnboardingStep? {
         guard let index = steps.firstIndex(of: step), index > 0 else { return nil }

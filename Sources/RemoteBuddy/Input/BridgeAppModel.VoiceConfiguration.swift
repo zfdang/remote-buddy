@@ -235,6 +235,7 @@ extension BridgeAppModel {
     }
 
     func requestNextHIDPermissionIfNeeded() {
+        guard settings.isOnboardingComplete || settings.onboardingStep == .permissions else { return }
         let request = nextHIDPermissionRequest(
             permissionSnapshot: HIDPermissionSnapshot(
                 inputMonitoringGranted: HIDRemoteMonitor.isInputMonitoringGranted,
@@ -254,6 +255,15 @@ extension BridgeAppModel {
     func requestInputMonitoringPermission() {
         _ = HIDRemoteMonitor.requestInputMonitoringAccess()
         openPrivacyPane("Privacy_ListenEvent")
+    }
+
+    func requestPostEventPermission() {
+        let permissions = KeyboardPermissionSettings.current
+        guard permissions == .split else {
+            requestAccessibilityPermission()
+            return
+        }
+        openPrivacyPane("Privacy")
     }
 
     func requestAccessibilityPermission() {

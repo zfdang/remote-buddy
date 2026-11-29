@@ -23,6 +23,16 @@ enum FirstUseFailureReason: String, Codable, Equatable {
     case voiceExternalToolNoCommit = "voice.external_tool_no_commit"
     case controlsNotConfirmed = "controls.not_confirmed"
 
+    var isPermissionFailure: Bool {
+        switch self {
+        case .bluetoothPermissionDenied, .inputMonitoringPermissionDenied, .accessibilityPermissionDenied,
+             .postEventAccessRestricted, .permissionDesynced:
+            return true
+        default:
+            return false
+        }
+    }
+
     var recoveryStep: OnboardingStep {
         switch self {
         case .bluetoothPermissionDenied,
@@ -231,6 +241,7 @@ struct FirstUseDiagnosticContext: Equatable {
     let controlMethod: OnboardingControlMethod
     let capabilities: OnboardingCapabilities
     let hasSelectedAudioUID: Bool
+    let requiresMicrophoneSetup: Bool
     let voiceAttempt: FirstUseVoiceAttemptDiagnostic?
     let remoteInput: FirstUseRemoteInputDiagnostic
     let runtimePermissionIssue: RuntimePermissionIssue?
@@ -241,6 +252,7 @@ struct FirstUseDiagnosticContext: Equatable {
         controlMethod: OnboardingControlMethod = .physicalRemote,
         capabilities: OnboardingCapabilities,
         hasSelectedAudioUID: Bool,
+        requiresMicrophoneSetup: Bool = true,
         voiceAttempt: FirstUseVoiceAttemptDiagnostic? = nil,
         remoteInput: FirstUseRemoteInputDiagnostic = FirstUseRemoteInputDiagnostic(),
         runtimePermissionIssue: RuntimePermissionIssue? = nil
@@ -250,6 +262,7 @@ struct FirstUseDiagnosticContext: Equatable {
         self.controlMethod = controlMethod
         self.capabilities = capabilities
         self.hasSelectedAudioUID = hasSelectedAudioUID
+        self.requiresMicrophoneSetup = requiresMicrophoneSetup
         self.voiceAttempt = voiceAttempt
         self.remoteInput = remoteInput
         self.runtimePermissionIssue = runtimePermissionIssue
@@ -260,12 +273,16 @@ struct FirstUseDiagnosticContext: Equatable {
            runtimePermissionIssue?.isPermissionDesynced == true {
             return .permissionDesynced
         }
-        if [.controls, .voiceTrigger, .voiceTest].contains(step),
-           runtimePermissionIssue?.isPostEventAccessRestricted == true {
+        guard [.remote, .controls, .voiceTrigger, .voiceTest].contains(step) else { return nil }
+        if let failure = OnboardingFlowPolicy.missingRuntimePermission(
+            controlMethod: controlMethod, capabilities: capabilities
+        ) {
+            return failure
+        }
+        if step == .voiceTest, runtimePermissionIssue?.isPostEventAccessRestricted == true {
             return .postEventAccessRestricted
         }
-        guard [.remote, .controls, .voiceTrigger, .voiceTest].contains(step) else { return nil }
-        return OnboardingFlowPolicy.missingRuntimePermission(controlMethod: controlMethod, capabilities: capabilities)
+        return nil
     }
 
     var failureReason: FirstUseFailureReason? {
@@ -274,19 +291,13 @@ struct FirstUseDiagnosticContext: Equatable {
         case .voiceTool, .remoteAvailability:
             return nil
         case .permissions:
-            if !capabilities.bluetoothGranted {
-                return .bluetoothPermissionDenied
+            if let failure = OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) {
+                return failure
             }
-            if !capabilities.inputMonitoringGranted {
-                return .inputMonitoringPermissionDenied
-            }
-            if !capabilities.accessibilityGranted { return .accessibilityPermissionDenied }
             if runtimePermissionIssue?.isPermissionDesynced == true {
                 return .permissionDesynced
             }
-            if runtimePermissionIssue?.isPostEventAccessRestricted == true {
-                return .postEventAccessRestricted
-            }
+            guard requiresMicrophoneSetup else { return nil }
             if !hasSelectedAudioUID { return .audioNoOutputDevice }
             if !capabilities.audioOutputSelected { return .audioSelectedDeviceMissing }
             if !capabilities.audioReady {
@@ -558,7 +569,7 @@ struct FirstUseDiagnosticSnapshot {
         return token.isEmpty ? "unknown" : token
     }
 
-    private static var systemBuild: String {
+    static let systemBuild: String = {
         var size = 0
         guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else {
             return "unknown"
@@ -569,7 +580,7 @@ struct FirstUseDiagnosticSnapshot {
         }
         guard result == 0 else { return "unknown" }
         return String(cString: buffer)
-    }
+    }()
 
     static var runningUnderRosetta: String {
         if let translated = sysctlInt32("sysctl.proc_translated") {

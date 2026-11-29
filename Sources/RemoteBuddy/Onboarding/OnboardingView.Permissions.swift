@@ -6,8 +6,11 @@ import SwiftUI
 extension OnboardingView {
     var permissionsContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            onboardingTitle("onboarding.permissions.title")
-            Text(verbatim: localization.text("onboarding.permissions.detail"))
+            let needsMicrophone = settings.onboardingPurpose.requiresMicrophoneSetup
+            let keyboardPermissions = KeyboardPermissionSettings.current
+            onboardingTitle(needsMicrophone ? "onboarding.permissions.title" : "onboarding.side.permissions_only")
+            Text(verbatim: localization.text(needsMicrophone
+                ? "onboarding.permissions.detail" : "onboarding.permissions.detail.permissions_only"))
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
 
@@ -17,7 +20,7 @@ extension OnboardingView {
                         id: "permission.bluetooth",
                         icon: "antenna.radiowaves.left.and.right",
                         titleKey: "permission.bluetooth.title",
-                        detailKey: "onboarding.permissions.bluetooth.detail",
+                        detailKey: "permission.bluetooth.description",
                         granted: bluetoothAuthorization == .allowedAlways,
                         action: requestBluetoothPermission
                     )
@@ -27,7 +30,7 @@ extension OnboardingView {
                         id: "permission.input-monitoring",
                         icon: "keyboard",
                         titleKey: "permission.input_monitoring.title",
-                        detailKey: "onboarding.permissions.input.detail",
+                        detailKey: "permission.input_monitoring.description",
                         granted: inputMonitoringGranted,
                         action: requestInputMonitoringPermission
                     )
@@ -35,13 +38,25 @@ extension OnboardingView {
                 permissionRow(
                     id: "permission.accessibility",
                     icon: "hand.point.up.left",
-                    titleKey: "permission.accessibility.title",
-                    detailKey: "onboarding.permissions.accessibility.detail",
+                    titleKey: keyboardPermissions.accessibilityTitleKey,
+                    detailKey: "permission.accessibility.description",
                     granted: accessibilityGranted,
                     action: requestAccessibilityPermission
                 )
+                permissionRow(
+                    id: "permission.post-event",
+                    icon: "command",
+                    titleKey: "permission.post_event.title",
+                    detailKey: postEventAccessGranted
+                        ? "permission.post_event.description"
+                        : keyboardPermissions.postEventSetupDetailKey,
+                    granted: postEventAccessGranted,
+                    action: requestPostEventPermission
+                )
             }
-            microphoneSetupContent
+            if needsMicrophone {
+                microphoneSetupContent
+            }
 
         }
     }
@@ -53,6 +68,8 @@ extension OnboardingView {
         if bluetoothAuthorization != bluetooth { bluetoothAuthorization = bluetooth }
         if inputMonitoringGranted != input { inputMonitoringGranted = input }
         if accessibilityGranted != accessibility { accessibilityGranted = accessibility }
+        let postEvent = permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+        if postEventAccessGranted != postEvent { postEventAccessGranted = postEvent }
         if permissionOverrides == nil {
             model.refreshRuntimePermissionDiagnosis(
                 trigger: "onboarding_permission_refresh",
@@ -139,6 +156,14 @@ extension OnboardingView {
     func requestAccessibilityPermission() {
         guard interactionProbe == nil else { return }
         model.requestAccessibilityPermission()
+    }
+
+    private func requestPostEventPermission() {
+        if interactionProbe != nil || postEventAccessGranted {
+            openPrivacySecuritySettings(urlString: KeyboardPermissionSettings.current.postEventSettingsURL)
+        } else {
+            model.requestPostEventPermission()
+        }
     }
 
     private func openBluetoothPrivacySettings() {

@@ -1,8 +1,45 @@
+import Foundation
 import Testing
 @testable import RemoteBuddy
 
 @Suite("Onboarding permission regression")
 struct OnboardingPermissionRegressionTests {
+    @Test func setupRequiresBothAccessibilityAndGlobalShortcutPermission() {
+        var capabilities = OnboardingCapabilities(bluetoothGranted: true,
+            inputMonitoringGranted: true, accessibilityGranted: true,
+            microphoneDriverInstalled: true, audioReady: true, audioOutputSelected: true)
+        #expect(!OnboardingFlowPolicy.canContinue(from: .permissions, voiceTool: .unselected,
+            capabilities: capabilities))
+        #expect(FirstUseDiagnosticContext(step: .permissions, capabilities: capabilities,
+            hasSelectedAudioUID: true).failureReason == .postEventAccessRestricted)
+
+        capabilities.postEventAccessGranted = true
+        #expect(OnboardingFlowPolicy.canContinue(from: .permissions, voiceTool: .unselected,
+            capabilities: capabilities))
+        capabilities.audioReady = false
+        #expect(OnboardingFlowPolicy.canContinue(from: .permissions, voiceTool: .unselected,
+            requiresMicrophoneSetup: false, capabilities: capabilities))
+        capabilities.accessibilityGranted = false
+        #expect(FirstUseDiagnosticContext(step: .permissions, capabilities: capabilities,
+            hasSelectedAudioUID: true).failureReason == .accessibilityPermissionDenied)
+    }
+
+    @Test(arguments: [
+        (15, 8, "24H241", KeyboardPermissionSettings.sharedAccessibility),
+        (27, 2, "26B123", KeyboardPermissionSettings.sharedDeviceControl),
+        (27, 3, "26C5035r", KeyboardPermissionSettings.sharedDeviceControl),
+        (27, 3, "26C5047e", KeyboardPermissionSettings.split),
+        (27, 3, "26C100", KeyboardPermissionSettings.split),
+    ])
+    func permissionPaneRoutesByMacOSRelease(
+        major: Int, minor: Int, build: String, expected: KeyboardPermissionSettings
+    ) {
+        let version = OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
+        let result = KeyboardPermissionSettings.resolve(version: version, build: build)
+        #expect(result == expected)
+        #expect(result.postEventSettingsURL.hasSuffix(expected == .split ? "?Privacy" : "?Privacy_Accessibility"))
+    }
+
     @Test func buttonReportsCannotPassSetupWithoutTheVoiceConnection() {
         var capabilities = OnboardingCapabilities(bluetoothGranted: true,
             inputMonitoringGranted: true, accessibilityGranted: true,

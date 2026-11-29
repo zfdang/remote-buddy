@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 extension SettingsView {
     var inlinePermissionsSection: some View {
+        let keyboardPermissions = KeyboardPermissionSettings.current
         let bluetoothAction = SettingsPageBehavior.permissionAction(
             for: .bluetooth,
             isGranted: bluetoothPermissionState == .granted
@@ -51,7 +52,7 @@ extension SettingsView {
 
             permissionRow(
                 symbol: "accessibility",
-                title: localization.text("permission.accessibility.title"),
+                title: localization.text(keyboardPermissions.accessibilityTitleKey),
                 detail: localization.text("permission.accessibility.description"),
                 state: accessibilityGranted ? .granted : .pending,
                 actionTitle: localization.text(accessibilityAction.titleKey)
@@ -61,20 +62,31 @@ extension SettingsView {
                 }
             }
 
-            if let runtimeIssue = model.runtimePermissionIssue,
-               runtimeIssue.isPermissionDesynced || runtimeIssue.isPostEventAccessRestricted {
+            Divider().padding(.leading, 48)
+
+            permissionRow(
+                symbol: "command",
+                title: localization.text("permission.post_event.title"),
+                detail: localization.text(postEventAccessGranted
+                    ? "permission.post_event.description"
+                    : keyboardPermissions.postEventSetupDetailKey),
+                state: postEventAccessGranted ? .granted : .pending,
+                actionTitle: localization.text("permission.action.open_settings")
+            ) {
+                if postEventAccessGranted {
+                    openSettingsURL(keyboardPermissions.postEventSettingsURL)
+                } else {
+                    model.requestPostEventPermission()
+                }
+            }
+
+            if let runtimeIssue = model.runtimePermissionIssue, runtimeIssue.isPermissionDesynced {
                 Divider().padding(.leading, 48)
                 VStack(alignment: .leading, spacing: 8) {
                     Label {
-                        let detailKey = if runtimeIssue.isPostEventAccessRestricted {
-                            model.canRelaunchApplication
-                                ? "permission.post_event_restricted.banner.detail.with_restart"
-                                : "permission.post_event_restricted.banner.detail"
-                        } else {
-                            model.canRelaunchApplication
-                                ? "permission.desync.banner.detail.with_restart"
-                                : "permission.desync.banner.detail"
-                        }
+                        let detailKey = model.canRelaunchApplication
+                            ? "permission.desync.banner.detail.with_restart"
+                            : "permission.desync.banner.detail"
                         Text(localization.text(detailKey))
                             .font(.system(size: 12))
                             .fixedSize(horizontal: false, vertical: true)

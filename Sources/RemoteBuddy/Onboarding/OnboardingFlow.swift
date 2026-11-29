@@ -303,6 +303,7 @@ struct OnboardingCapabilities: Equatable {
     var bluetoothGranted = false
     var inputMonitoringGranted = false
     var accessibilityGranted = false
+    var postEventAccessGranted = false
     var remoteConnected = false
     var remoteButtonObserved = false
     var microphoneDriverInstalled = false
@@ -455,6 +456,7 @@ enum OnboardingFlowPolicy {
         voiceKeyMode: VoiceKeyMode = .function,
         voiceToolSetupReady: Bool = false,
         selectedDevice: RemoteSetupDevice? = nil,
+        requiresMicrophoneSetup: Bool = true,
         capabilities: OnboardingCapabilities
     ) -> Bool {
         if [.remote, .controls, .voiceTrigger, .voiceTest].contains(step),
@@ -467,13 +469,9 @@ enum OnboardingFlowPolicy {
         case .remoteAvailability:
             return selectedDevice?.canStartSetup == true
         case .permissions:
-            // Environment setup must work before a control device is selected.
-            return capabilities.bluetoothGranted &&
-                capabilities.inputMonitoringGranted &&
-                capabilities.accessibilityGranted &&
-                capabilities.microphoneDriverInstalled &&
-                capabilities.audioOutputSelected &&
-                capabilities.audioReady
+            return missingSetupPermission(capabilities: capabilities) == nil &&
+                (!requiresMicrophoneSetup ||
+                    (capabilities.microphoneDriverInstalled && capabilities.audioOutputSelected && capabilities.audioReady))
         case .remote:
             return capabilities.remoteConnected && capabilities.remoteButtonObserved
         case .voiceTrigger:
@@ -491,6 +489,13 @@ enum OnboardingFlowPolicy {
         case .complete:
             return true
         }
+    }
+
+    static func missingSetupPermission(capabilities: OnboardingCapabilities) -> FirstUseFailureReason? {
+        if let failure = missingRuntimePermission(controlMethod: .physicalRemote, capabilities: capabilities) {
+            return failure
+        }
+        return capabilities.postEventAccessGranted ? nil : .postEventAccessRestricted
     }
 
     static func missingRuntimePermission(controlMethod: OnboardingControlMethod,

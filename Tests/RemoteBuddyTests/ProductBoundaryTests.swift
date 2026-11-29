@@ -284,7 +284,7 @@ struct ProductBoundaryTests {
         #expect(settings.onboardingVoiceTool == .voiceBuddy)
         #expect(settings.onboardingControlSource == .chromecastRemote)
         #expect(settings.onboardingPurpose == .integration)
-        #expect(settings.onboardingStep == .voiceTrigger)
+        #expect(settings.onboardingStep == .permissions)
         #expect(!settings.isOnboardingComplete)
         let restored = AppSettings(defaults: defaults)
         #expect(restored.onboardingVoiceTool == .voiceBuddy)
@@ -539,8 +539,8 @@ struct ProductBoundaryTests {
         let ready = OnboardingCapabilities(
             bluetoothGranted: true,
             inputMonitoringGranted: true,
-            accessibilityGranted: true, microphoneDriverInstalled: true,
-            audioReady: true, audioOutputSelected: true
+            accessibilityGranted: true, postEventAccessGranted: true,
+            microphoneDriverInstalled: true, audioReady: true, audioOutputSelected: true
         )
         #expect(OnboardingFlowPolicy.canContinue(
             from: .permissions, voiceTool: .unselected, remoteAvailability: .unselected,
@@ -549,7 +549,8 @@ struct ProductBoundaryTests {
         for keyPath in [
             \OnboardingCapabilities.bluetoothGranted,
             \OnboardingCapabilities.inputMonitoringGranted,
-            \OnboardingCapabilities.accessibilityGranted
+            \OnboardingCapabilities.accessibilityGranted,
+            \OnboardingCapabilities.postEventAccessGranted
         ] {
             var missing = ready
             missing[keyPath: keyPath] = false
@@ -562,7 +563,7 @@ struct ProductBoundaryTests {
     @Test func permissionsStepRequiresDriverAndPreparedAudio() {
         var ready = OnboardingCapabilities(
             bluetoothGranted: true, inputMonitoringGranted: true,
-            accessibilityGranted: true, audioReady: true, audioOutputSelected: true
+            accessibilityGranted: true, postEventAccessGranted: true, audioReady: true, audioOutputSelected: true
         )
         #expect(!OnboardingFlowPolicy.canContinue(
             from: .permissions, voiceTool: .unselected, capabilities: ready

@@ -49,8 +49,6 @@ extension OnboardingView {
         case .permissions:
             VStack(spacing: 24) {
                 remotePhotoPlaceholder
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 44)).foregroundStyle(Color.accentColor)
                 sideStatusPanel
             }
             .padding(.horizontal, 28)

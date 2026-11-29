@@ -6,11 +6,11 @@ import Testing
 @Suite("Settings overview")
 struct SettingsOverviewTests {
     private func state(bluetooth: Bool = true, input: Bool = true, accessibility: Bool = true,
-                       driver: Bool = true, profiles: [RemoteDeviceProfile] = [], ids: Set<UUID> = [],
+                       postEvent: Bool = true, driver: Bool = true, profiles: [RemoteDeviceProfile] = [], ids: Set<UUID> = [],
                        tool: OnboardingVoiceTool = .unselected,
                        availability: OnboardingVoiceToolAvailability = .available) -> SettingsOverviewState {
         SettingsOverviewState(bluetoothGranted: bluetooth, inputMonitoringGranted: input,
-            accessibilityGranted: accessibility,
+            accessibilityGranted: accessibility, postEventAccessGranted: postEvent,
             audioDevices: driver ? [AudioDeviceInfo(id: 111, uid: BuddyMicrophoneDevicePolicy.deviceUID,
                 name: BuddyMicrophoneDevicePolicy.deviceName)] : [],
             profiles: profiles, connectedIDs: ids,
@@ -21,9 +21,10 @@ struct SettingsOverviewTests {
         #expect(state().permissionsReady)
         #expect(state(driver: false).missingRequirementKeys == ["settings.driver.title"])
         #expect(!state(driver: false).permissionsReady)
-        #expect(state(bluetooth: false, input: false, accessibility: false, driver: false)
+        #expect(state(bluetooth: false, input: false, accessibility: false, postEvent: false, driver: false)
             .missingRequirementKeys == ["permission.bluetooth.title", "permission.input_monitoring.title",
-                "permission.accessibility.title", "settings.driver.title"])
+                KeyboardPermissionSettings.current.accessibilityTitleKey, "permission.post_event.title", "settings.driver.title"])
+        #expect(state(postEvent: false).missingRequirementKeys == ["permission.post_event.title"])
     }
 
     @Test func connectedNamesExcludeDisconnectedAndUnregisteredDevices() {

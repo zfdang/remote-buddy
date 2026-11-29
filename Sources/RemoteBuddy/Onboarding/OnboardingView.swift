@@ -22,6 +22,7 @@ struct OnboardingView: View {
     @State var bluetoothAuthorization: CBManagerAuthorization
     @State var inputMonitoringGranted: Bool
     @State var accessibilityGranted: Bool
+    @State var postEventAccessGranted: Bool
     @State var observedRemoteButtons = Set<RemoteButton>()
     @State var remoteInputDiagnostic = FirstUseRemoteInputDiagnostic()
     @State var requestedRemoteConnectionRecovery = false
@@ -91,6 +92,9 @@ struct OnboardingView: View {
         _bluetoothAuthorization = State(initialValue: permissionOverrides?.bluetooth ?? CBManager.authorization)
         _inputMonitoringGranted = State(initialValue: permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted)
         _accessibilityGranted = State(initialValue: permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted)
+        _postEventAccessGranted = State(
+            initialValue: permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+        )
         _observedRemoteProfileID = State(initialValue: model.settings.selectedRemoteProfileID)
     }
 
@@ -125,7 +129,7 @@ struct OnboardingView: View {
         }
         .task(id: settings.onboardingStep) { @MainActor in
             while !Task.isCancelled {
-                let ready = bluetoothAuthorization == .allowedAlways && inputMonitoringGranted && accessibilityGranted
+                let ready = OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) == nil
                 do { try await Task.sleep(for: .seconds(ready ? 5 : 1)) }
                 catch { return }
                 guard !Task.isCancelled else { return }

@@ -250,7 +250,7 @@ struct CompatibleRemoteBindingTests {
             settings.completeOnboarding()
             let original = settings.remoteDeviceProfiles
             SettingsPageBehavior.beginDeviceSetup(settings: settings)
-            #expect(settings.onboardingStep == .remoteAvailability)
+            #expect(settings.onboardingStep == .permissions)
             #expect(settings.onboardingPurpose == .addDevice)
             #expect(settings.canDismissOnboarding)
             #expect(!settings.isOnboardingComplete)

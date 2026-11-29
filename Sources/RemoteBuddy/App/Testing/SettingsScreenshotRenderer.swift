@@ -99,7 +99,7 @@ enum SettingsScreenshotRenderer {
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_PERMISSIONS"
         ] {
         case "missing", "denied":
-            SystemPermissionOverrides(bluetooth: .denied, inputMonitoring: false, accessibility: false)
+            SystemPermissionOverrides(bluetooth: .denied, inputMonitoring: false, accessibility: false, postEventAccess: false)
         default:
             .allGranted
         }

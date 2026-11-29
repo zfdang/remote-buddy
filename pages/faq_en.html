@@ -352,17 +352,10 @@
     </details>
 
     <details class="troubleshooting-card" id="macos-27-3-beta-2-shortcuts">
-      <summary><span class="troubleshooting-question">Can't record or trigger a voice shortcut on macOS 27.3 Beta 2?</span></summary>
+      <summary><span class="troubleshooting-question">How do I enable the remote’s voice shortcut on macOS 27.3 Beta 2?</span></summary>
       <div class="troubleshooting-body">
-        <p>Apple split Device Control and Data Access into Accessibility and <strong>System &amp; App Protection Override</strong> in macOS 27.3 Beta 2. The latter covers posting keystrokes from general-purpose apps. Input Monitoring remains a separate permission for reading input. Apple Developer Technical Support also identified a Beta 2 issue affecting permission to post events. <a class="text-link" href="https://developer.apple.com/news/?id=oqng0zjk">Apple's permission changes</a> · <a class="text-link" href="https://developer.apple.com/forums/thread/857997">Apple's technical explanation</a></p>
-        <ol>
-          <li><strong>Set the shortcut.</strong> Open <strong>Input Method Integration</strong> in Remote Buddy and start the setup guide. In <strong>Custom Voice Shortcut</strong>, click the modifier keys and main key on the on-screen keyboard, then click <strong>Use This Shortcut</strong>. This lets you set the combination without using <strong>Click to Record a Shortcut</strong>.</li>
-          <li><strong>Test the trigger.</strong> Make sure the same voice shortcut is set in WeType and in the Remote Buddy guide. Use your computer keyboard to confirm that the shortcut opens WeType voice input. Then click the guide's test field and try the remote's voice button.</li>
-          <li><strong>If the keyboard works but the remote doesn't.</strong> Open <strong>System Settings → Privacy &amp; Security → System &amp; App Protection Override</strong> and check for a request from Remote Buddy. Remote Buddy posts global keystrokes. In a WeType test on Beta 2 (build <code>26C5047e</code>), the remote failed to trigger voice input even with WeType selected and allowed at any time. System-wide access restored it. <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/268">Test report #268</a>
-            <p>If you're comfortable granting system-wide access, choose <strong>Bypass System Protections</strong> in that pane and follow the prompts to <strong>Allow System &amp; App Protection Override</strong>. Restart Remote Buddy and try again. This is a broad permission that allows the app to control your Mac and other apps. <a class="text-link" href="https://support.apple.com/en-us/149699">Apple's permission guide</a></p>
-          </li>
-        </ol>
-        <p>The on-screen keyboard can save the combination. Sending it still depends on macOS permissions. If the problem persists, send your full macOS version and build number from About This Mac, your Remote Buddy version, and a screenshot. If you reached the voice test, include the output from <strong>Copy Setup Diagnostics</strong>.</p>
+        <p>Permissions changed in macOS 27.3 Beta 2. Remote Buddy needs system-wide System &amp; App Protection Override in addition to Accessibility. Per-app access is insufficient for the remote’s global voice shortcut.</p>
+        <p>Open <strong>System Settings → Privacy &amp; Security → System &amp; App Protection Override</strong>. For Remote Buddy, choose <strong>Bypass System Protections</strong>, confirm <strong>Allow System &amp; App Protection Override</strong>, then restart Remote Buddy. <a class="text-link" href="https://support.apple.com/en-us/149699">Apple’s permission guide</a></p>
       </div>
     </details>
 

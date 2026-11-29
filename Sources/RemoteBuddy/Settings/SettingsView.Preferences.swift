@@ -63,6 +63,36 @@ extension SettingsView {
                     }
                 }
 
+                aboutSection(titleKey: "settings.general.display_group") {
+                    VStack(spacing: 0) {
+                        preferenceRow(symbol: "dock.rectangle", titleKey: "about.preferences.show_dock_icon", detailKey: "about.preferences.show_dock_icon_help") {
+                            Toggle("", isOn: Binding(
+                                get: { settings.showDockIcon },
+                                set: { setDockIconVisible($0) }
+                            ))
+                            .labelsHidden()
+                            .accessibilityLabel(localization.text("about.preferences.show_dock_icon"))
+                            .toggleStyle(.switch)
+                        }
+                        Divider()
+                        preferenceRow(symbol: "menubar.rectangle", titleKey: "about.preferences.show_status_bar_icon", detailKey: "about.preferences.show_status_bar_icon_help") {
+                            Toggle("", isOn: Binding(
+                                get: { settings.showStatusBarIcon },
+                                set: { setStatusBarIconVisible($0) }
+                            ))
+                            .labelsHidden()
+                            .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
+                            .toggleStyle(.switch)
+                        }
+                        Divider()
+                        statusItemIconPreferenceRow
+                        if appIconCatalog.options.count > 1 {
+                            Divider()
+                            appIconPreferenceRow
+                        }
+                    }
+                }
+
                 aboutSection(titleKey: "settings.general.action_feedback.title") {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 14) {
@@ -101,36 +131,6 @@ extension SettingsView {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 4)
-                    }
-                }
-
-                aboutSection(titleKey: "settings.general.display_group") {
-                    VStack(spacing: 0) {
-                        preferenceRow(symbol: "dock.rectangle", titleKey: "about.preferences.show_dock_icon", detailKey: "about.preferences.show_dock_icon_help") {
-                            Toggle("", isOn: Binding(
-                                get: { settings.showDockIcon },
-                                set: { setDockIconVisible($0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("about.preferences.show_dock_icon"))
-                            .toggleStyle(.switch)
-                        }
-                        Divider()
-                        preferenceRow(symbol: "menubar.rectangle", titleKey: "about.preferences.show_status_bar_icon", detailKey: "about.preferences.show_status_bar_icon_help") {
-                            Toggle("", isOn: Binding(
-                                get: { settings.showStatusBarIcon },
-                                set: { setStatusBarIconVisible($0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
-                            .toggleStyle(.switch)
-                        }
-                        Divider()
-                        statusItemIconPreferenceRow
-                        if appIconCatalog.options.count > 1 {
-                            Divider()
-                            appIconPreferenceRow
-                        }
                     }
                 }
 

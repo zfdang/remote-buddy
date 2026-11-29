@@ -18,10 +18,14 @@
 
 网页 `pages/assets/screenshots` 的中英文界面与向导 JPEG 截图已由 `scripts/generate-website-screenshots.py` 统一从当前源码的 Debug App 渲染生成（`1380px` 宽度，4:4:4 高质量 JPEG）；设备选择截图同步展示 GY3LE 和 Siri Remote 尚不支持。渲染使用隔离设置与示例设备、权限及驱动状态，不读取个人设置；G9N9N 按键页展示型号默认映射及适用应用栏，向导语音热键页展示当前默认热键 `Ctrl (^) + Shift (⇧) + R`。渲染画面用于说明界面，不构成硬件或语音验收证据。
 
-README 使用的三张应用截图 `readme-connection.jpg`、`readme-integration.jpg` 和 `readme-mapping.jpg`（`1280px` 宽度，4:4:4 JPEG，README 中按宽度 640 显示）亦由 `scripts/generate-website-screenshots.py` 同步从最新的中文 Debug App 渲染生成（于 2026-11-28 刷新），以保持文档与当前界面一致。
+中文官网的 `connection-zh.jpg` 和 README 的 `readme-connection.jpg` 来自维护者于 2026-11-29 提供的截图，展示实机连接的 G9N9N（HID 0x0110，固件 26.2）。
 
 腾讯Chatterfly 的两张浅色向导截图由维护者于 2026-11-18 提供，分别展示语音快捷键与全局可用设置、Remote Buddy Mic 选择。设置截图裁去含商标与账号的侧栏，最长边不超过 1600 像素，以压缩 JPEG 保存；深色界面回退到同一浅色截图。网页的 `integration-*`、`wizard-tool-*` 与 README 的 `readme-integration.jpg` 于 2026-11-18 使用当前源码的 Debug App 重新渲染以包含腾讯Chatterfly。
 
 豆包和微信输入法的两张选麦截图由维护者于 2026-11-29 提供，裁取设置区域，保留原图中标出的「自动检测」和 Remote Buddy Mic。
 
 Typeless 的中英文快捷键设置与选麦设置共四张浅色截图由维护者于 2026-11-29 提供，最长边缩放至 1600 像素以压缩 JPEG 保存（`typeless-settings-{zh,en}-light.jpg` 与 `typeless-input-microphone-{zh,en}-light.jpg`），深色界面回退到对应语言的浅色截图。
+
+中文官网和 README 的输入法集成图（`integration-zh.jpg`、`readme-integration.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示已开启「全局唤起语音」的豆包配置。
+
+中文官网和 README 的按键映射图（`mapping-zh.jpg`、`readme-mapping.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。

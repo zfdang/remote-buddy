@@ -59,7 +59,6 @@ def render_onboarding(bin_path: Path, language: str, output_tmp: Path):
     subprocess.run([str(bin_path)], cwd=ROOT, env=env, check=True)
 
 MAX_RETINA_WIDTH = 1380
-README_IMAGE_WIDTH = 1280
 
 
 def save_jpeg(src: Path, dst: Path, max_width: int = MAX_RETINA_WIDTH):
@@ -100,18 +99,22 @@ def main():
             render_settings(bin_path, lang_code, Path(tmp_settings_dir))
             for _, raw_filename, target_id in SETTINGS_SECTIONS:
                 source_file = Path(tmp_settings_dir) / raw_filename
+                if lang_suffix == "zh" and target_id == "mapping":
+                    continue
                 target_file = OUTPUT_DIR / f"{target_id}-{lang_suffix}.jpg"
                 print(f"Saving {target_file.name}...")
                 save_jpeg(source_file, target_file)
 
-            # Include all G9N9N media buttons, both connection cards, Xiaomi common phrases, and an active voice tool.
+            # Keep the Chinese connection, voice tool, and mapping captures. Render the other gallery views.
             section_overrides = [
                 ("mapping", "mapping", 1050, "0", "1", ""),
                 ("connection", "connection", 960, "1", "1", ""),
                 ("commonPhrases", "phrases", 772, "1", "0", ""),
-                ("integration", "integration", 772, "1", "1", "weixin"),
+                ("integration", "integration", 772, "1", "1", "doubao"),
             ]
             for section, target_id, height, cards, chromecast, voice_tool in section_overrides:
+                if lang_suffix == "zh" and section in {"connection", "integration", "mapping"}:
+                    continue
                 overrides = {
                     "REMOTE_BUDDY_SETTINGS_SCREENSHOT_SECTION": section,
                     "REMOTE_BUDDY_SETTINGS_SCREENSHOT_REMOTE_CARDS": cards,
@@ -123,10 +126,6 @@ def main():
                 render_settings(bin_path, lang_code, Path(tmp_settings_dir), overrides)
                 raw_png = Path(tmp_settings_dir) / f"{section}-1020x{height}.png"
                 save_jpeg(raw_png, OUTPUT_DIR / f"{target_id}-{lang_suffix}.jpg")
-                if lang_suffix == "zh" and target_id in {"connection", "integration", "mapping"}:
-                    readme_target = OUTPUT_DIR / f"readme-{target_id}.jpg"
-                    print(f"Saving {readme_target.name}...")
-                    save_jpeg(raw_png, readme_target, max_width=README_IMAGE_WIDTH)
 
             for variant, overrides in integration_variants():
                 render_settings(bin_path, lang_code, Path(tmp_settings_dir), overrides)

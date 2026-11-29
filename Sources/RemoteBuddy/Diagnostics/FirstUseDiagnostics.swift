@@ -255,7 +255,7 @@ struct FirstUseDiagnosticContext: Equatable {
         self.runtimePermissionIssue = runtimePermissionIssue
     }
 
-    var failureReason: FirstUseFailureReason? {
+    var runtimePermissionFailureReason: FirstUseFailureReason? {
         if [.remote, .controls, .voiceTrigger, .voiceTest].contains(step),
            runtimePermissionIssue?.isPermissionDesynced == true {
             return .permissionDesynced
@@ -264,11 +264,12 @@ struct FirstUseDiagnosticContext: Equatable {
            runtimePermissionIssue?.isPostEventAccessRestricted == true {
             return .postEventAccessRestricted
         }
-        if [.remote, .controls, .voiceTrigger, .voiceTest].contains(step),
-           let permission = OnboardingFlowPolicy.missingRuntimePermission(
-               controlMethod: controlMethod, capabilities: capabilities) {
-            return permission
-        }
+        guard [.remote, .controls, .voiceTrigger, .voiceTest].contains(step) else { return nil }
+        return OnboardingFlowPolicy.missingRuntimePermission(controlMethod: controlMethod, capabilities: capabilities)
+    }
+
+    var failureReason: FirstUseFailureReason? {
+        if let permission = runtimePermissionFailureReason { return permission }
         switch step {
         case .voiceTool, .remoteAvailability:
             return nil

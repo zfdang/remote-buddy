@@ -331,6 +331,7 @@ struct OnboardingVoiceTestChecks {
     let responseObserved: Bool
     let voiceToolReady: Bool
     let trialActive: Bool
+    let runtimePermissionFailure: FirstUseFailureReason?
 
     var audioDelivery: AudioDelivery {
         guard attempt.phase != .idle else { return .pending }
@@ -342,7 +343,8 @@ struct OnboardingVoiceTestChecks {
     }
 
     var recognitionVerified: Bool {
-        responseObserved && voiceToolReady && trialActive && attempt.result == .passed
+        responseObserved && voiceToolReady && trialActive &&
+            runtimePermissionFailure == nil && attempt.result == .passed
     }
 
     var canContinue: Bool {

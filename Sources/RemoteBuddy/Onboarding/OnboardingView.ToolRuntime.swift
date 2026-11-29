@@ -120,7 +120,7 @@ extension OnboardingView {
     static func voiceTestStatusKey(toolReady: Bool, manualInput: Bool, result: FirstUseVoiceAttemptResult,
                                    sessionStarted: Bool, samplesReceived: Bool, sessionEnded: Bool,
                                    nonTextConfirmed: Bool = false,
-                                   audioDelivery: OnboardingVoiceTestChecks.AudioDelivery? = nil,
+                                   audioDelivery: OnboardingVoiceTestChecks.AudioDelivery = .pending,
                                    runtimePermissionIssue: RuntimePermissionIssue? = nil) -> String {
         if !toolReady { return "onboarding.voice_test.tool_not_running" }
         if manualInput { return "onboarding.voice_test.manual_input" }
@@ -133,19 +133,17 @@ extension OnboardingView {
             result: result,
             runtimePermissionIssue: runtimePermissionIssue
         ) {
-            if failure == .voiceAudioDeliveryFailed, audioDelivery == .interrupted {
-                return "onboarding.voice_test.audio_interrupted"
-            }
             return "onboarding.recovery.\(failure.rawValue).title"
         }
+        if audioDelivery == .interrupted { return "onboarding.voice_test.audio_interrupted" }
         if sessionStarted && !sessionEnded && !samplesReceived {
             return "onboarding.voice_test.waiting_samples"
         }
         if !sessionEnded && (sessionStarted || samplesReceived) { return "onboarding.voice_test.receiving" }
         if sessionEnded && samplesReceived {
-            return audioDelivery == .pending
-                ? "onboarding.voice_test.waiting_audio_delivery"
-                : "onboarding.voice_test.waiting_text"
+            return audioDelivery == .delivered
+                ? "onboarding.voice_test.waiting_text"
+                : "onboarding.voice_test.waiting_audio_delivery"
         }
         if runtimePermissionIssue?.isPostEventAccessRestricted == true {
             return "onboarding.recovery.\(FirstUseFailureReason.postEventAccessRestricted.rawValue).title"

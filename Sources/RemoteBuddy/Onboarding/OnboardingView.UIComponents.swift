@@ -35,10 +35,11 @@ extension OnboardingView {
         case .voiceTest:
             let checks = voiceTestChecks
             sidePanel(titleKey: "onboarding.side.voice_test") {
-                sideCheck("onboarding.side.voice_key", isComplete: checks.recordingCompleted)
-                sideCheck("onboarding.side.samples", isComplete: checks.samplesReceived)
+                sideCheck("onboarding.side.voice_key", state: checks.recordingCompleted ? .complete : .pending)
+                sideCheck("onboarding.side.samples", state: checks.samplesReceived ? .complete : .pending)
                 voiceAudioDeliveryCheck(checks.audioDelivery)
-                sideCheck("onboarding.side.recognition_verified", isComplete: checks.recognitionVerified)
+                sideCheck("onboarding.side.recognition_verified", state: checks.recognitionVerified
+                    ? .complete : (checks.runtimePermissionFailure == nil ? .pending : .failed))
             }
         case .controls:
             sidePanel(titleKey: "onboarding.side.controls") {
@@ -118,7 +119,11 @@ extension OnboardingView {
     }
 
     private func sideCheck(_ titleKey: String, isComplete: Bool) -> some View {
-        sideCheck(titleKey, state: isComplete ? .complete : .pending)
+        sideCheck(
+            titleKey,
+            state: isComplete ? .complete : .pending,
+            accessibilityValueKey: isComplete ? "permission.status.enabled" : "permission.status.pending"
+        )
     }
 
     private func sideCheck(_ titleKey: String, state: SideCheckState, accessibilityValueKey: String? = nil) -> some View {

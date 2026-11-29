@@ -58,7 +58,8 @@ extension OnboardingView {
             attempt: voiceAttempt,
             responseObserved: verifiedTranscriptionAppeared || nonTextResponseConfirmed,
             voiceToolReady: selectedVoiceToolRuntimeReady,
-            trialActive: settings.isTestingVoiceTrigger
+            trialActive: settings.isTestingVoiceTrigger,
+            runtimePermissionFailure: diagnosticContext.runtimePermissionFailureReason
         )
     }
 

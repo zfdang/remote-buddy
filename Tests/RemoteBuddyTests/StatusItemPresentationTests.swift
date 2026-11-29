@@ -23,6 +23,7 @@ struct StatusItemPresentationTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         #expect(settings.statusItemIconStyle == .buddy)
+        #expect(StatusItemIconStyle.allCases.first == settings.statusItemIconStyle)
 
         for style in StatusItemIconStyle.allCases {
             settings.statusItemIconStyle = style

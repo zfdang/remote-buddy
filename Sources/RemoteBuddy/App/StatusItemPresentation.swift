@@ -2,8 +2,8 @@ import AppKit
 import Combine
 
 enum StatusItemIconStyle: String, CaseIterable, Identifiable {
-    case remote
     case buddy
+    case remote
     case microphone
     case waveform
 
@@ -16,10 +16,10 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
     func templateImage() -> NSImage? {
         let image: NSImage?
         switch self {
-        case .remote:
-            image = Self.remoteImage()
         case .buddy:
             image = Self.buddyArtwork() ?? Self.symbolImage("mic")
+        case .remote:
+            image = Self.remoteImage()
         case .microphone:
             image = Self.symbolImage("mic")
         case .waveform:

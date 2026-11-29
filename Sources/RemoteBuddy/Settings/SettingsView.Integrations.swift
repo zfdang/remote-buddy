@@ -14,37 +14,64 @@ extension SettingsView {
                 linkAccessibilityIdentifier: "integration.faq-link"
             )
         } content: {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(localization.text("settings.integration.introduction"))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(localization.text("settings.integration.shortcut_title")).font(.headline)
-                        voiceTriggerStatus
+                HStack(alignment: .top, spacing: 14) {
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(localization.text("settings.integration.shortcut_title"))
+                                .font(.headline)
+                            voiceTriggerStatus
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(localization.text("settings.integration.current")).font(.headline)
-                        Text(localization.text(settings.onboardingVoiceTool.titleKey))
-                            .font(.title3.weight(.medium))
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(localization.text("settings.integration.current"))
+                                .font(.headline)
+                            Text(localization.text(settings.onboardingVoiceTool.titleKey))
+                                .font(.title3.weight(.medium))
 
-                        if settings.onboardingVoiceTool.preferredInputSourceID != nil {
-                            Divider()
-                                .padding(.vertical, 2)
-                            Toggle(isOn: $settings.bypassInputSourceSwitching) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(bypassSwitchTitle)
-                                        .font(.body)
-                                    Text(bypassSwitchDetail)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
+                            if settings.onboardingVoiceTool.preferredInputSourceID != nil {
+                                Divider()
+                                    .padding(.vertical, 2)
+                                Toggle(isOn: $settings.bypassInputSourceSwitching) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(bypassSwitchTitle)
+                                            .font(.body)
+                                        Text(bypassSwitchDetail)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
+                                .toggleStyle(.switch)
                             }
-                            .toggleStyle(.switch)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(localization.text("settings.integration.microphone_title"))
+                            .font(.headline)
+                        HStack(alignment: .top, spacing: 14) {
+                            microphoneSelectionColumn(
+                                titleKey: "settings.integration.microphone_auto_title",
+                                badgeKey: "settings.integration.microphone_recommended_badge",
+                                badgeColor: .green,
+                                detailKey: "settings.integration.microphone_auto_detail"
+                            )
+                            Divider()
+                            microphoneSelectionColumn(
+                                titleKey: "settings.integration.microphone_virtual_title",
+                                badgeKey: "settings.integration.microphone_fallback_badge",
+                                badgeColor: .secondary,
+                                detailKey: "settings.integration.microphone_virtual_detail"
+                            )
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,7 +93,7 @@ extension SettingsView {
                         .fill(Color.primary.opacity(0.18))
                         .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 4)
                 Text(localization.text("settings.integration.supported_tools"))
                     .font(.headline)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
@@ -149,5 +176,30 @@ extension SettingsView {
         default:
             return localization.text("settings.integration.bypass_switch_detail")
         }
+    }
+
+    private func microphoneSelectionColumn(
+        titleKey: String,
+        badgeKey: String,
+        badgeColor: Color,
+        detailKey: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(localization.text(titleKey))
+                    .font(.subheadline.weight(.semibold))
+                Text(localization.text(badgeKey))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(badgeColor)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(badgeColor.opacity(0.12), in: Capsule())
+            }
+            Text(localization.text(detailKey))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

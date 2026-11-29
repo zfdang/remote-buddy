@@ -67,6 +67,13 @@ for lang, entries in localized_entries_by_lang.items():
 
 names = set(re.findall(r'\.screenshot\("([\w-]+)"\)', source))
 names.update(re.findall(r'onboardingGuideScreenshot\(\s*resourceName: "([\w-]+)"', source))
+mic_map_match = re.search(
+    r'var microphoneGuideScreenshotResourceName:\s*String\?\s*\{(.*?)\n    \}',
+    source,
+    re.DOTALL,
+)
+assert mic_map_match, 'Missing microphoneGuideScreenshotResourceName in onboarding sources'
+names.update(re.findall(r'case \.\w+:\s*"([\w-]+)"', mic_map_match.group(1)))
 files = []
 def image_path(name, appearance):
     return next((path for extension in ('jpg', 'jpeg', 'png')
@@ -100,21 +107,32 @@ def dimensions(path):
         offset += length
     raise AssertionError(f'JPEG has no image dimensions: {path}')
 
+light_only_names = {
+    'doubao-menu', 'doubao-settings', 'doubao-input-microphone',
+    'weixin-input-menu', 'weixin-input-settings', 'weixin-input-microphone',
+    'voicebuddy-setting-fn', 'voicebuddy-setting-mic',
+    'chatterfly-settings', 'chatterfly-input-microphone',
+    'typeless-settings', 'typeless-input-microphone',
+    'macos-dictation-enable', 'macos-dictation-shortcut', 'macos-dictation-microphone',
+}
 for name in sorted(names):
     light = image_path(name, 'light')
-    assert light is not None, f'Missing light screenshot: {name}'
-    files.append(light)
-    dark = image_path(name, 'dark')
-    # New local captures are light only; the view falls back to that real capture.
-    if dark is not None or name not in {
-        'doubao-menu', 'doubao-settings', 'doubao-input-microphone',
-        'weixin-input-menu', 'weixin-input-settings', 'weixin-input-microphone',
-        'voicebuddy-setting-fn', 'voicebuddy-setting-mic',
-        'chatterfly-settings', 'chatterfly-input-microphone',
-        'macos-dictation-enable', 'macos-dictation-shortcut', 'macos-dictation-microphone',
-    }:
-        assert dark is not None, f'Missing dark screenshot: {name}'
-        files.append(dark)
+    if light is not None:
+        files.append(light)
+        dark = image_path(name, 'dark')
+        # New local captures are light only; the view falls back to that real capture.
+        if dark is not None or name not in light_only_names:
+            assert dark is not None, f'Missing dark screenshot: {name}'
+            files.append(dark)
+        continue
+    localized_lights = [image_path(f'{name}-{lang}', 'light') for lang in ('zh', 'en')]
+    assert all(path is not None for path in localized_lights), f'Missing light screenshot: {name}'
+    files.extend(localized_lights)
+    for lang in ('zh', 'en'):
+        dark = image_path(f'{name}-{lang}', 'dark')
+        if dark is not None or name not in light_only_names:
+            assert dark is not None, f'Missing dark screenshot: {name}-{lang}'
+            files.append(dark)
 # Product catalog and button-mapping resources are required even while adapters remain planned.
 catalog = (app_sources / 'Devices/RemoteSetupDevice.swift').read_text()
 device_catalog = (app_sources / 'Devices/XiaomiRemoteCatalog.swift').read_text()

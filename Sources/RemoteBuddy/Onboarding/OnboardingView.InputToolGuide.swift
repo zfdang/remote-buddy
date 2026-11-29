@@ -153,16 +153,7 @@ extension OnboardingView {
             }
 
             if let selectedIndex {
-                switch steps[selectedIndex].content {
-                case let .screenshot(resourceName):
-                    onboardingGuideScreenshot(resourceName: resourceName)
-                case let .instruction(systemImage, detailKey):
-                    onboardingGuideInstruction(systemImage: systemImage, detailKey: detailKey)
-                case .systemFunctionKey:
-                    systemFunctionKeyInstruction
-                case .microphoneIntegration:
-                    externalToolMicrophoneConfigurationCard
-                }
+                inputMethodGuideStepContent(steps[selectedIndex].content)
             } else {
                 Text(verbatim: localization.text("onboarding.voice_tool.guide.select_step"))
                     .font(.system(size: 13, weight: .medium))
@@ -176,6 +167,21 @@ extension OnboardingView {
         .overlay {
             RoundedRectangle(cornerRadius: 14)
                 .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+        }
+    }
+
+    private func inputMethodGuideStepContent(
+        _ content: OnboardingInputMethodGuideStep.Content
+    ) -> AnyView {
+        switch content {
+        case let .screenshot(resourceName):
+            AnyView(onboardingGuideScreenshot(resourceName: resourceName))
+        case let .instruction(systemImage, detailKey):
+            AnyView(onboardingGuideInstruction(systemImage: systemImage, detailKey: detailKey))
+        case .systemFunctionKey:
+            AnyView(systemFunctionKeyInstruction)
+        case .microphoneIntegration:
+            AnyView(externalToolMicrophoneConfigurationCard)
         }
     }
 
@@ -219,100 +225,27 @@ extension OnboardingView {
     }
 
     func onboardingGuideScreenshot(resourceName: String) -> some View {
-        let captionKey = "onboarding.voice_tool.guide.screenshot." +
-            resourceName.replacingOccurrences(of: "-", with: "_")
-        let shortcutName = voiceToolGuideShortcutDisplayName
-        return VStack(alignment: .leading, spacing: 8) {
-            if let image = onboardingGuideImage(resourceName: resourceName) {
-                onboardingGuidePreview(image: image, resourceName: resourceName)
-                    .frame(height: 260)
-                    .frame(maxWidth: .infinity)
-                    // Guide pictures are informational; clicks belong to the surrounding controls.
-                    .allowsHitTesting(false)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.primary.opacity(0.10), lineWidth: 1)
-                    }
-            } else {
-                Text(verbatim: localization.text("onboarding.voice_tool.guide.image_missing"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-                    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-            }
-            Group {
-                Text(Self.highlightedGuideText(
-                    voiceToolGuideText(captionKey),
-                    highlighting: shortcutName,
+        OnboardingGuideScreenshotView(
+            image: onboardingGuideImage(resourceName: resourceName),
+            caption: Self.highlightedGuideText(
+                voiceToolGuideText(
+                    "onboarding.voice_tool.guide.screenshot." +
+                        resourceName.replacingOccurrences(of: "-", with: "_")
+                ),
+                highlighting: voiceToolGuideShortcutDisplayName,
+                fontSize: 12
+            ),
+            missingImageText: localization.text("onboarding.voice_tool.guide.image_missing"),
+            exampleBadgeText: localization.text("onboarding.voice_tool.guide.screenshot.example_badge"),
+            shortcutNotice: Self.screenshotShortcutNotice(for: resourceName).map {
+                Self.highlightedGuideText(
+                    voiceToolGuideText($0.localizationKey),
+                    highlighting: voiceToolGuideShortcutDisplayName,
                     fontSize: 12
-                ))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let notice = Self.screenshotShortcutNotice(for: resourceName) {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                        .padding(.top, 1)
-                    Text(Self.highlightedGuideText(
-                        voiceToolGuideText(notice.localizationKey),
-                        highlighting: shortcutName,
-                        fontSize: 12
-                    ))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.red.opacity(0.24), lineWidth: 1)
-                }
-            }
-        }
-    }
-
-    private func onboardingGuidePreview(image: NSImage, resourceName: String) -> some View {
-        GeometryReader { geometry in
-            let fittedRect = Self.aspectFitRect(imageSize: image.size, in: geometry.size)
-            ZStack(alignment: .topLeading) {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-
-                if let callout = Self.screenshotShortcutCallout(for: resourceName) {
-                    let anchorWidth = fittedRect.width * callout.trailingX
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: 3) {
-                            Text(verbatim: localization.text("onboarding.voice_tool.guide.screenshot.example_badge"))
-                                .font(.system(size: 9.5, weight: .bold))
-                                .multilineTextAlignment(.trailing)
-                                .lineSpacing(1)
-                                .fixedSize(horizontal: true, vertical: true)
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 8.5, weight: .bold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Color.red.opacity(0.92), in: RoundedRectangle(cornerRadius: 5))
-                        .shadow(color: Color.black.opacity(0.20), radius: 2, y: 1)
-                    }
-                    .frame(width: anchorWidth, alignment: .trailing)
-                    .position(
-                        x: fittedRect.minX + anchorWidth / 2,
-                        y: fittedRect.minY + fittedRect.height * callout.centerY
-                    )
-                }
-            }
-        }
+                )
+            },
+            callout: Self.screenshotShortcutCallout(for: resourceName)
+        )
     }
 
     private func onboardingGuideInstruction(
@@ -437,10 +370,7 @@ extension OnboardingView {
                 OnboardingInputMethodGuideStep(
                     id: 2,
                     titleKey: "onboarding.voice_tool.guide.configure_typeless",
-                    content: .instruction(
-                        systemImage: "hand.tap.fill",
-                        detailKey: "onboarding.voice_tool.guide.configure_typeless.detail"
-                    )
+                    content: .screenshot("typeless-settings")
                 ),
             ]
         case .chatterfly:
@@ -551,6 +481,8 @@ extension OnboardingView {
             .init(trailingX: 0.700, centerY: 0.262)
         case "voicebuddy-setting-fn":
             .init(trailingX: 0.832, centerY: 0.348)
+        case "typeless-settings":
+            .init(trailingX: 0.695, centerY: 0.298)
         default:
             nil
         }
@@ -580,7 +512,8 @@ extension OnboardingView {
              "weixin-input-settings",
              "bageshuo-settings",
              "chatterfly-settings",
-             "voicebuddy-setting-fn":
+             "voicebuddy-setting-fn",
+             "typeless-settings":
             .configureShortcut
         default:
             nil
@@ -620,7 +553,9 @@ extension OnboardingView {
 
     private func onboardingGuideImage(resourceName: String) -> NSImage? {
         guard let url = RemoteBuddyResourceBundle.onboardingImageURL(
-            named: resourceName, isDark: colorScheme == .dark,
+            named: resourceName,
+            isDark: colorScheme == .dark,
+            locale: localization.locale,
             in: RemoteBuddyResourceBundle.mainOrDevelopment
         ) else {
             return nil
@@ -670,6 +605,109 @@ enum OnboardingGuideScreenshotShortcutNotice: Equatable {
         switch self {
         case .configureShortcut:
             "onboarding.voice_tool.guide.screenshot.example_notice"
+        }
+    }
+}
+
+private struct OnboardingGuideScreenshotView: View {
+    let image: NSImage?
+    let caption: AttributedString
+    let missingImageText: String
+    let exampleBadgeText: String
+    let shortcutNotice: AttributedString?
+    let callout: OnboardingGuideScreenshotShortcutCallout?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let image {
+                OnboardingGuidePreviewView(
+                    image: image,
+                    exampleBadgeText: exampleBadgeText,
+                    callout: callout
+                )
+                .frame(height: 260)
+                .frame(maxWidth: .infinity)
+                // Guide pictures are informational; clicks belong to the surrounding controls.
+                .allowsHitTesting(false)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.primary.opacity(0.10), lineWidth: 1)
+                }
+            } else {
+                Text(verbatim: missingImageText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+            }
+            Text(caption)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let shortcutNotice {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.red)
+                        .padding(.top, 1)
+                    Text(shortcutNotice)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.red.opacity(0.24), lineWidth: 1)
+                }
+            }
+        }
+    }
+}
+
+private struct OnboardingGuidePreviewView: View {
+    let image: NSImage
+    let exampleBadgeText: String
+    let callout: OnboardingGuideScreenshotShortcutCallout?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let fittedRect = OnboardingView.aspectFitRect(imageSize: image.size, in: geometry.size)
+            ZStack(alignment: .topLeading) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+
+                if let callout {
+                    let anchorWidth = fittedRect.width * callout.trailingX
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HStack(spacing: 3) {
+                            Text(verbatim: exampleBadgeText)
+                                .font(.system(size: 9.5, weight: .bold))
+                                .multilineTextAlignment(.trailing)
+                                .lineSpacing(1)
+                                .fixedSize(horizontal: true, vertical: true)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 8.5, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.red.opacity(0.92), in: RoundedRectangle(cornerRadius: 5))
+                        .shadow(color: Color.black.opacity(0.20), radius: 2, y: 1)
+                    }
+                    .frame(width: anchorWidth, alignment: .trailing)
+                    .position(
+                        x: fittedRect.minX + anchorWidth / 2,
+                        y: fittedRect.minY + fittedRect.height * callout.centerY
+                    )
+                }
+            }
         }
     }
 }

@@ -88,10 +88,10 @@ Bluetooth pairing alone does not establish compatibility: the remote must use a 
 
 | Tool | Integration |
 | --- | --- |
-| [WeType / WeChat Input Method](https://z.weixin.qq.com/) | Dedicated setup entry with virtual microphone and voice shortcut |
-| [Doubao Input Method](https://shurufa.doubao.com/) | Dedicated setup entry with hold and tap behavior |
+| [WeType / WeChat Input Method](https://z.weixin.qq.com/) | Dedicated setup entry with voice shortcut and microphone setup (prefer Auto Detect if available; otherwise Remote Buddy Mic) |
+| [Doubao Input Method](https://shurufa.doubao.com/) | Dedicated setup entry with hold and tap behavior (choosing Auto Detect lets you alternate between keyboard and remote dictation) |
 | [Tencent Chatterfly](https://chatterfly.tencent.com/) | Hold-to-talk only; enable global voice shortcuts, use automatic microphone selection if available (otherwise select Remote Buddy Mic), and verify with the guide |
-| [Voice Buddy](https://myvoicebuddy.com/en.html) | 100% local offline AI voice input & polish tool on Apple Silicon, supporting Hold and Toggle modes with virtual microphone and `Fn` trigger |
+| [Voice Buddy](https://myvoicebuddy.com/en.html) | 100% local offline AI voice input & polish tool on Apple Silicon, supporting Hold and Toggle modes with automatic microphone selection (or Remote Buddy Mic) and `Fn` trigger |
 | [NetEase Bageshuo](https://bug.youdao.com/) | Dedicated setup entry with voice shortcut and microphone configuration |
 | Typeless | Configure its voice shortcut and start/stop behavior |
 | macOS Dictation | Built in, no third-party app; set the shortcut to Press 🌐 Twice. Holding the remote presses Fn twice to start, and releasing it presses Fn once to stop |

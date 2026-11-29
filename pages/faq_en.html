@@ -251,6 +251,23 @@
       </div>
     </details>
 
+    <details class="troubleshooting-card" id="microphone-selection-comparison">
+      <summary><span class="troubleshooting-question">Should I choose "Auto Detect / Automatic" or "Remote Buddy Mic" in my input tool? What are the pros and cons?</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>Recommendation: Whenever your voice input tool supports "Auto Detect" or "Automatic" microphone selection, choose the automatic option first. Only select <code>Remote Buddy Mic</code> manually when an automatic option is unavailable (or if auto-detection fails to pick up remote audio).</strong></p>
+        <p>Here is how the two choices compare in everyday use:</p>
+        <ul>
+          <li><strong>Option 1: Auto Detect / Automatic (Strongly Recommended)</strong><br>
+          <strong>Pros:</strong> When you are <strong>not using the remote</strong> (for example, triggering dictation directly from your Mac keyboard), your input tool still uses your computer's built-in or external microphone and <strong>continues working normally</strong>. When you press the remote's voice button, Remote Buddy streams remote audio into <code>Remote Buddy Mic</code> on demand, allowing tools with automatic selection (such as Doubao, WeType, or macOS Dictation) to alternate seamlessly between keyboard and remote dictation.<br>
+          <strong>Cons / Caveats:</strong> Relies on the input tool supporting automatic input switching; in noisy environments or when another active microphone is capturing simultaneously, a tool might occasionally pick the other microphone instead. If auto-detection does not respond to your remote, switch to <code>Remote Buddy Mic</code> manually.</li>
+          <li><strong>Option 2: Manually Selecting <code>Remote Buddy Mic</code> (Fallback when Automatic is Unavailable)</strong><br>
+          <strong>Pros:</strong> Locks the input tool exclusively to the remote's virtual microphone, avoiding interference from other microphones and working reliably in tools that lack an automatic option.<br>
+          <strong>Cons:</strong> Remote Buddy only streams audio to <code>Remote Buddy Mic</code> while a remote voice session is active. As a result, once your input tool is locked to <code>Remote Buddy Mic</code>, <strong>dictation will not hear your voice or work normally when you are not using the remote</strong> (such as triggering voice typing from your keyboard), until you switch the tool back to automatic or your computer microphone.</li>
+        </ul>
+        <p><strong>Note:</strong> In both cases, you normally do <strong>not</strong> need to change macOS's <strong>System Default Microphone</strong>—only tools without their own microphone setting (such as Siri) require selecting <code>Remote Buddy Mic</code> in <strong>System Settings → Sound → Input</strong>.</p>
+      </div>
+    </details>
+
     <details class="troubleshooting-card" id="input-tool-hold-vs-tap">
       <summary><span class="troubleshooting-question">What do "Hold" vs "Tap" mean in Input Tool Settings, and how do they differ from remote gestures?</span></summary>
       <div class="troubleshooting-body">

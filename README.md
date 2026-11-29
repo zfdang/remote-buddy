@@ -88,10 +88,10 @@ Remote Buddy 接收遥控器音频，解码后送入虚拟麦克风并将语音�
 
 | 输入工具 | 集成方式 |
 | --- | --- |
-| [微信输入法](https://z.weixin.qq.com/) | 专用配置向导入口，配合虚拟麦克风与语音快捷键 |
-| [豆包输入法](https://shurufa.doubao.com/) | 专用配置向导入口，支持按住与点按触发设置 |
+| [微信输入法](https://z.weixin.qq.com/) | 专用配置向导入口，配置语音快捷键与麦克风（优先选「自动检测」，没有自动选项时选 Remote Buddy Mic） |
+| [豆包输入法](https://shurufa.doubao.com/) | 专用配置向导入口，支持按住与点按触发设置（麦克风选「自动检测」可交替使用键盘和遥控器输入） |
 | [腾讯Chatterfly](https://chatterfly.tencent.com/) | 仅按住说话，开启快捷键全局可用；麦克风优先自动选择，没有该选项时选 Remote Buddy Mic；按向导实际验证 |
-| [Voice Buddy（语音搭子）](https://myvoicebuddy.com/) | 100% 本地离线 AI 语音输入与润色工具，支持按住说话与点按切换，配合虚拟麦克风与 `Fn` 触发 |
+| [Voice Buddy（语音搭子）](https://myvoicebuddy.com/) | 100% 本地离线 AI 语音输入与润色工具，支持按住说话与点按切换，配合自动选麦（或 Remote Buddy Mic）与 `Fn` 触发 |
 | [网易叭哥说](https://bug.youdao.com/) | 专用配置向导入口，配置语音快捷键与麦克风 |
 | Typeless | 配置其语音快捷键及开始／结束行为 |
 | macOS 听写 | 系统自带，无需安装第三方工具；快捷键设为“按两下 🌐 键”，按住遥控器时连按两次 Fn 开始，松开后按一次 Fn 结束 |

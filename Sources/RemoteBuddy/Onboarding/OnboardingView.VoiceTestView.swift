@@ -93,6 +93,28 @@ extension OnboardingView {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if !selectedVoiceToolRuntimeReady, let runtimeStatus = selectedVoiceToolRuntimeStatusText {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.red)
+                    Text(runtimeStatus)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    onboardingActionButton(id: "voice-tool.reopen") {
+                        openSelectedVoiceTool()
+                    } label: {
+                        Text(verbatim: localization.text("onboarding.voice_tool.runtime.reopen"))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+            }
+
             if settings.onboardingVoiceTool.supportsNonTextConfirmation {
                 Toggle(isOn: $nonTextVoiceToolConfirmed) {
                     Text(localization.text("onboarding.voice_test.non_text_confirm"))
@@ -163,62 +185,39 @@ extension OnboardingView {
         )
     }
 
+    private var microphoneGuideScreenshotResourceName: String? {
+        switch settings.onboardingVoiceTool {
+        case .weixin: "weixin-input-microphone"
+        case .doubao: "doubao-input-microphone"
+        case .bageshuo: "bageshuo-input-microphone"
+        case .chatterfly: "chatterfly-input-microphone"
+        case .voiceBuddy: "voicebuddy-setting-mic"
+        case .typeless: "typeless-input-microphone"
+        case .macosDictation: "macos-dictation-microphone"
+        case .other, .unselected: nil
+        }
+    }
+
     var externalToolMicrophoneConfigurationCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Label(localization.text("onboarding.voice_test.microphone_confirmation.title"),
                   systemImage: "mic.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
 
-            Text(LocalizedMessage(
-                "onboarding.voice_tool.guide.microphone_detail",
-                arguments: [
-                    localization.text(settings.onboardingVoiceTool.titleKey),
-                    selectedAudioDevice?.name ?? BuddyMicrophoneDevicePolicy.deviceName,
-                ]
-            ).text(using: localization))
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if let runtimeStatus = selectedVoiceToolRuntimeStatusText {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: selectedVoiceToolRuntimeReady ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(selectedVoiceToolRuntimeReady ? Color.green : Color.red)
-                    Text(runtimeStatus)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(selectedVoiceToolRuntimeReady ? Color.secondary : Color.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !selectedVoiceToolRuntimeReady {
-                        onboardingActionButton(id: "voice-tool.reopen") {
-                            openSelectedVoiceTool()
-                        } label: {
-                            Text(verbatim: localization.text("onboarding.voice_tool.runtime.reopen"))
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
-                }
-            }
-
-            if settings.onboardingVoiceTool == .weixin {
-                onboardingGuideScreenshot(
-                    resourceName: "weixin-input-microphone"
-                )
-            } else if settings.onboardingVoiceTool == .doubao {
-                onboardingGuideScreenshot(
-                    resourceName: "doubao-input-microphone"
-                )
-            } else if settings.onboardingVoiceTool == .bageshuo {
-                onboardingGuideScreenshot(
-                    resourceName: "bageshuo-input-microphone"
-                )
-            } else if settings.onboardingVoiceTool == .chatterfly {
-                onboardingGuideScreenshot(resourceName: "chatterfly-input-microphone")
-            } else if settings.onboardingVoiceTool == .voiceBuddy {
-                onboardingGuideScreenshot(resourceName: "voicebuddy-setting-mic")
-            } else if settings.onboardingVoiceTool == .macosDictation {
-                onboardingGuideScreenshot(resourceName: "macos-dictation-microphone")
+            if let resourceName = microphoneGuideScreenshotResourceName {
+                onboardingGuideScreenshot(resourceName: resourceName)
+            } else {
+                Text(LocalizedMessage(
+                    "onboarding.voice_tool.guide.microphone_detail",
+                    arguments: [
+                        localization.text(settings.onboardingVoiceTool.titleKey),
+                        selectedAudioDevice?.name ?? BuddyMicrophoneDevicePolicy.deviceName,
+                    ]
+                ).text(using: localization))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
         }

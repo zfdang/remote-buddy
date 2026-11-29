@@ -6,13 +6,30 @@ import Foundation
 /// only considered when the executable has no localized resources (the normal
 /// `swift run` layout).
 enum RemoteBuddyResourceBundle {
-    static func onboardingImageURL(named name: String, isDark: Bool, in bundle: Bundle) -> URL? {
+    static func onboardingImageURL(
+        named name: String,
+        isDark: Bool,
+        locale: Locale? = nil,
+        in bundle: Bundle
+    ) -> URL? {
         let appearances = isDark ? ["dark", "light"] : ["light"]
-        for appearance in appearances {
-            for format in ["jpg", "jpeg", "png"] {
-                if let url = bundle.url(forResource: "\(name)-\(appearance)",
-                                        withExtension: format, subdirectory: "Onboarding") {
-                    return url
+        let languageSuffix: String? = switch locale?.identifier {
+        case AppLanguage.simplifiedChinese.rawValue: "zh"
+        case AppLanguage.english.rawValue: "en"
+        default: nil
+        }
+        let baseNames = if let languageSuffix {
+            ["\(name)-\(languageSuffix)", name]
+        } else {
+            [name, "\(name)-zh", "\(name)-en"]
+        }
+        for baseName in baseNames {
+            for appearance in appearances {
+                for format in ["jpg", "jpeg", "png"] {
+                    if let url = bundle.url(forResource: "\(baseName)-\(appearance)",
+                                            withExtension: format, subdirectory: "Onboarding") {
+                        return url
+                    }
                 }
             }
         }

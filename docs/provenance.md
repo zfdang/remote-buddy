@@ -23,3 +23,5 @@ README 使用的三张应用截图 `readme-connection.jpg`、`readme-integration
 腾讯Chatterfly 的两张浅色向导截图由维护者于 2026-11-18 提供，分别展示语音快捷键与全局可用设置、Remote Buddy Mic 选择。设置截图裁去含商标与账号的侧栏，最长边不超过 1600 像素，以压缩 JPEG 保存；深色界面回退到同一浅色截图。网页的 `integration-*`、`wizard-tool-*` 与 README 的 `readme-integration.jpg` 于 2026-11-18 使用当前源码的 Debug App 重新渲染以包含腾讯Chatterfly。
 
 豆包和微信输入法的两张选麦截图由维护者于 2026-11-29 提供，裁取设置区域，保留原图中标出的「自动检测」和 Remote Buddy Mic。
+
+Typeless 的中英文快捷键设置与选麦设置共四张浅色截图由维护者于 2026-11-29 提供，最长边缩放至 1600 像素以压缩 JPEG 保存（`typeless-settings-{zh,en}-light.jpg` 与 `typeless-input-microphone-{zh,en}-light.jpg`），深色界面回退到对应语言的浅色截图。

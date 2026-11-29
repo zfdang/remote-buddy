@@ -63,15 +63,15 @@ button.addEventListener('blur', stop);
         badge: '语音工具',
         windowTitle: '输入法与语音工具集成 · Remote Buddy',
         src: 'assets/screenshots/integration-zh.jpg?v=261129screens',
-        alt: 'Remote Buddy 输入法与语音工具集成界面：当前语音触发方式及微信输入法、豆包、腾讯Chatterfly、Voice Buddy 等受支持语音工具列表',
-        desc: '查看当前语音触发方式（热键与点按模式）和已选择的输入工具，支持微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等；通过向导调整热键、配置工具并完成语音测试生效。'
+        alt: 'Remote Buddy 输入法与语音工具集成界面：以豆包为当前工具，并开启全局唤起语音',
+        desc: '图中以豆包输入法为例，已开启「全局唤起语音」。可以通过向导更换语音热键或输入工具，然后试说一句验证。'
       },
       {
         title: '按键映射',
         badge: '核心按键映射',
         windowTitle: '按键映射 · Remote Buddy',
-        src: 'assets/screenshots/mapping-zh.jpg?v=261128screens',
-        alt: 'Remote Buddy 按键映射设置界面：支持按适用应用单独覆盖默认按键，并可视化配置单击、双击、长按与自定义快捷键',
+        src: 'assets/screenshots/mapping-zh.jpg?v=261129screens',
+        alt: 'Remote Buddy 按键映射设置界面：Chrome 预设已选中，展示滚动、前进后退、刷新和关闭窗口等按键设置',
         desc: '点击遥控器按键即可配置单击、双击或长按动作，并支持按“适用应用”单独覆盖按键（G9N9N 内置 Safari / Chrome 浏览器预设，其余按键沿用默认）。每台遥控器独立保存配置，也可锁定当前选中按键。'
       },
       {
@@ -190,8 +190,8 @@ button.addEventListener('blur', stop);
         badge: 'Integrations',
         windowTitle: 'Voice Tools Integration · Remote Buddy',
         src: 'assets/screenshots/integration-en.jpg?v=261129screens',
-        alt: 'Remote Buddy Voice Tools interface: current voice trigger and supported tools including WeType, Doubao, Tencent Chatterfly, and Voice Buddy',
-        desc: 'Review the active voice trigger shortcut, tap mode, and selected tool (supporting WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, Typeless, macOS Dictation, and more), then launch the wizard to customize hotkeys and verify with a voice test.'
+        alt: 'Remote Buddy Voice Tools interface: Doubao selected with global voice activation enabled',
+        desc: 'Doubao is selected with global voice activation enabled. Use the setup guide to change the shortcut or voice tool and test dictation.'
       },
       {
         title: 'Button Mapping',

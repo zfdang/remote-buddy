@@ -165,6 +165,12 @@ enum SettingsScreenshotRenderer {
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_VOICE_TOOL"
         ].flatMap(OnboardingVoiceTool.init(rawValue:)) {
             settings.setOnboardingVoiceTool(voiceTool)
+            if voiceTool == .doubao {
+                settings.bypassInputSourceSwitching = true
+                settings.voiceKeyMode = .shortcut(
+                    CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.control, .shift], keyLabel: "V")
+                )
+            }
         }
         if usesChromecast {
             let identifier = chromecastScreenshotProfileID

@@ -33,7 +33,8 @@ struct BluetoothDiscoveryPromotionTests {
         let settings = AppSettings(defaults: defaults)
         settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
         let model = BridgeAppModel(settings: settings)
-        #expect(model.shouldDiscoverNewBluetoothRemotes)
+        // An empty profile list alone must not enroll system-paired hardware.
+        #expect(!model.shouldDiscoverNewBluetoothRemotes)
         _ = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         #expect(!model.shouldDiscoverNewBluetoothRemotes)
         settings.onboardingCompletedVersion = 0
@@ -45,13 +46,25 @@ struct BluetoothDiscoveryPromotionTests {
         #expect(!model.shouldDiscoverNewBluetoothRemotes)
     }
 
-    @Test(arguments: ["step", "completion", "profile"])
+    @Test func freshInstallWithoutProfilesDoesNotDiscoverUntilUserReachesDeviceStep() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let model = BridgeAppModel(settings: settings)
+        // Mirrors a reinstall: no profiles, onboarding incomplete, default step.
+        #expect(settings.remoteDeviceProfiles.isEmpty)
+        #expect(!settings.isOnboardingComplete)
+        #expect(settings.onboardingStep == .permissions)
+        #expect(!model.shouldDiscoverNewBluetoothRemotes)
+        settings.onboardingStep = .remote
+        #expect(model.shouldDiscoverNewBluetoothRemotes)
+    }
+
+    @Test(arguments: ["step", "completion"])
     func settingsPublisherStopsDiscoveryAfterValuesAreCommitted(change: String) async throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
-        settings.onboardingCompletedVersion = change == "profile" ? AppSettings.currentOnboardingVersion : 0
+        settings.onboardingCompletedVersion = 0
         settings.onboardingStep = .controls
-        if change != "profile" { _ = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003) }
         let model = BridgeAppModel(settings: settings)
         let discovery = BluetoothRemoteBridge(settings: settings, delegate: model)
         model.connections.discoveryBridge = discovery
@@ -61,8 +74,7 @@ struct BluetoothDiscoveryPromotionTests {
         #expect(model.shouldDiscoverNewBluetoothRemotes)
         switch change {
         case "step": settings.onboardingStep = .voiceTest
-        case "completion": settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
-        default: _ = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        default: settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
         }
         #expect(!model.shouldDiscoverNewBluetoothRemotes)
         try await Task.sleep(for: .milliseconds(20))
@@ -177,9 +189,13 @@ struct BluetoothDiscoveryPromotionTests {
         model.completeOnboardingSetup()
         #expect(!model.shouldDiscoverNewBluetoothRemotes)
 
-        // Removing the final remaining profiles re-enables discovery automatically.
+        // Removing the final profiles must not re-enroll system-paired remotes.
+        // Discovery resumes only when the user re-enters a device step.
         #expect(model.removeRemoteDevice(replacementProfile))
         #expect(model.removeRemoteDevice(keptProfile))
+        #expect(!model.shouldDiscoverNewBluetoothRemotes)
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        settings.setOnboardingStep(.remote)
         #expect(model.shouldDiscoverNewBluetoothRemotes)
 
         // Reconnect action appears only for profiles backed by a Bluetooth identifier.

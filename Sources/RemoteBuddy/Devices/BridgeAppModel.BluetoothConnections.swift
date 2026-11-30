@@ -33,9 +33,15 @@ extension BridgeAppModel {
     }
 
     var shouldDiscoverNewBluetoothRemotes: Bool {
-        settings.remoteDeviceProfiles.isEmpty ||
-            (!settings.isOnboardingComplete &&
-                [.remoteAvailability, .remote, .controls].contains(settings.onboardingStep))
+        // A remote may only enter the list through an explicit user action:
+        // the device step of the wizard, or the Add Device page (both put the
+        // wizard on a device step). An empty profile list is not itself a
+        // request — on a fresh install the wizard starts on permissions, where
+        // adopting a system-paired remote would silently register it before
+        // the user ever chose to add a device. Removing the last remote also
+        // must not re-enroll system-paired hardware on its own.
+        guard !settings.isOnboardingComplete else { return false }
+        return [.remoteAvailability, .remote, .controls].contains(settings.onboardingStep)
     }
 
     func synchronizeBluetoothDiscovery() {

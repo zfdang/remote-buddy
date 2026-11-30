@@ -24,7 +24,6 @@ ONBOARDING_STEPS = [
     ("03-remote.png", "wizard-remote"),
     ("04-controls.png", "wizard-controls"),
     ("05-voice-trigger.png", "wizard-driver"),
-    ("06-voice-tool.png", "wizard-tool"),
     ("07-voice-test.png", "wizard-test"),
 ]
 
@@ -49,13 +48,15 @@ def render_settings(bin_path: Path, language: str, output_tmp: Path, extra_env=N
     env.update(extra_env or {})
     subprocess.run([str(bin_path)], cwd=ROOT, env=env, check=True)
 
-def render_onboarding(bin_path: Path, language: str, output_tmp: Path):
+def render_onboarding(bin_path: Path, language: str, output_tmp: Path, extra_env=None):
     env = os.environ.copy()
     env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_DIR"] = str(output_tmp)
     env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_LANGUAGE"] = language
     env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_APPEARANCE"] = "light"
     env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_CONTROL_SOURCE"] = "chromecast_remote"
     env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_DEVICE"] = "chromecastG9N9N"
+    env["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_VOICE_TOOL"] = "wispr_flow"
+    env.update(extra_env or {})
     subprocess.run([str(bin_path)], cwd=ROOT, env=env, check=True)
 
 MAX_RETINA_WIDTH = 1380
@@ -105,15 +106,15 @@ def main():
                 print(f"Saving {target_file.name}...")
                 save_jpeg(source_file, target_file)
 
-            # Keep the Chinese connection, voice tool, and mapping captures. Render the other gallery views.
+            # Keep the maintainer's Chinese connection and mapping captures.
             section_overrides = [
                 ("mapping", "mapping", 1050, "0", "1", ""),
                 ("connection", "connection", 960, "1", "1", ""),
                 ("commonPhrases", "phrases", 772, "1", "0", ""),
-                ("integration", "integration", 772, "1", "1", "doubao"),
+                ("integration", "integration", 772, "1", "1", "wispr_flow"),
             ]
             for section, target_id, height, cards, chromecast, voice_tool in section_overrides:
-                if lang_suffix == "zh" and section in {"connection", "integration", "mapping"}:
+                if lang_suffix == "zh" and section in {"connection", "mapping"}:
                     continue
                 overrides = {
                     "REMOTE_BUDDY_SETTINGS_SCREENSHOT_SECTION": section,
@@ -139,6 +140,14 @@ def main():
                 target_file = OUTPUT_DIR / f"{target_id}-{lang_suffix}.jpg"
                 print(f"Saving {target_file.name}...")
                 save_jpeg(source_file, target_file)
+
+            # Leave room for the full tool list and the Wispr Flow shortcut guide.
+            render_onboarding(bin_path, lang_code, Path(tmp_onboarding_dir), {
+                "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_SIZE": "1120x1050",
+                "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_GUIDE_STEP": "1",
+            })
+            save_jpeg(Path(tmp_onboarding_dir) / "06-voice-tool.png",
+                      OUTPUT_DIR / f"wizard-tool-{lang_suffix}.jpg")
 
     print("Screenshots generation complete!")
 

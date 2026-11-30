@@ -20,7 +20,7 @@
 
 中文官网的 `connection-zh.jpg` 和 README 的 `readme-connection.jpg` 来自维护者于 2026-11-29 提供的截图，展示实机连接的 G9N9N（HID 0x0110，固件 26.2）。
 
-腾讯Chatterfly 的两张浅色向导截图由维护者于 2026-11-18 提供，分别展示语音快捷键与全局可用设置、Remote Buddy Mic 选择。设置截图裁去含商标与账号的侧栏，最长边不超过 1600 像素，以压缩 JPEG 保存；深色界面回退到同一浅色截图。网页的 `integration-*`、`wizard-tool-*` 与 README 的 `readme-integration.jpg` 于 2026-11-18 使用当前源码的 Debug App 重新渲染以包含腾讯Chatterfly。
+腾讯Chatterfly 的两张浅色向导截图由维护者于 2026-11-18 提供，分别展示语音快捷键与全局可用设置、Remote Buddy Mic 选择。设置截图裁去含商标与账号的侧栏，最长边不超过 1600 像素，以压缩 JPEG 保存；深色界面回退到同一浅色截图。
 
 豆包和微信输入法的两张选麦截图由维护者于 2026-11-29 提供，裁取设置区域，保留原图中标出的「自动检测」和 Remote Buddy Mic。
 
@@ -28,6 +28,6 @@ Typeless 的中英文快捷键设置与选麦设置共四张浅色截图由维�
 
 Wispr Flow 的快捷键与选麦截图由维护者于 2026-11-30 提供，保留原图标注，最长边不超过 1600 像素，以压缩 JPEG 保存（`wispr-flow-settings-light.jpg` 与 `wispr-flow-input-microphone-light.jpg`）。中英文向导在浅色和深色界面共用这两张英文截图。
 
-中文官网和 README 的输入法集成图（`integration-zh.jpg`、`readme-integration.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示已开启「全局唤起语音」的豆包配置。
+2026-11-30 更新了官网的中英文界面与向导截图。`integration-{zh,en}.jpg` 和 `wizard-tool-{zh,en}.jpg` 从当前 Remote Buddy 源码渲染，展示选中 Wispr Flow 的设置页和快捷键指引。两份 README 使用各自语言的官网输入法集成图。
 
 中文官网和 README 的按键映射图（`mapping-zh.jpg`、`readme-mapping.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。

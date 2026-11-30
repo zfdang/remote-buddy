@@ -18,7 +18,7 @@ Remote Buddy（遥控搭子）把遥控器变成电脑上的语音输入按钮�
 
 ### 输入法集成
 
-<img src="pages/assets/screenshots/readme-integration.jpg" alt="输入法集成" width="640">
+<img src="pages/assets/screenshots/integration-zh.jpg" alt="输入法集成，当前工具为 Wispr Flow" width="640">
 
 ---
 

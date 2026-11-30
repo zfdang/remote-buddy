@@ -38,7 +38,7 @@ button.addEventListener('blur', stop);
         title: '通用设置',
         badge: '偏好设置',
         windowTitle: '通用设置 · Remote Buddy',
-        src: 'assets/screenshots/general-zh.jpg?v=261129screens',
+        src: 'assets/screenshots/general-zh.jpg?v=261130screens',
         alt: 'Remote Buddy 通用设置界面：三项状态概览、向导入口与分组偏好',
         desc: '查看权限与麦克风、遥控器连接和输入法集成三项状态，点击卡片直达对应设置。下方可重新运行向导，或调整应用显示、启动行为和语言。'
       },
@@ -46,9 +46,9 @@ button.addEventListener('blur', stop);
         title: '权限与麦克风',
         badge: '权限与驱动',
         windowTitle: '权限与麦克风 · Remote Buddy',
-        src: 'assets/screenshots/permissions-zh.jpg?v=261128screens',
-        alt: 'Remote Buddy 权限与麦克风界面：蓝牙、输入监控、辅助功能权限与虚拟麦克风驱动状态',
-        desc: '检查蓝牙、输入监控和辅助功能权限，以及 Remote Buddy Mic 驱动状态。缺少权限或驱动时，按页面提示处理。'
+        src: 'assets/screenshots/permissions-zh.jpg?v=261130screens',
+        alt: 'Remote Buddy 权限与麦克风界面：蓝牙、输入监控、辅助功能、发送全局快捷键与虚拟麦克风驱动状态',
+        desc: '检查蓝牙、输入监控、辅助功能和发送全局快捷键的权限，以及 Remote Buddy Mic 驱动状态。缺少权限或驱动时，按页面提示处理。'
       },
       {
         title: '遥控器连接',
@@ -62,9 +62,9 @@ button.addEventListener('blur', stop);
         title: '输入法集成',
         badge: '语音工具',
         windowTitle: '输入法与语音工具集成 · Remote Buddy',
-        src: 'assets/screenshots/integration-zh.jpg?v=261129screens',
-        alt: 'Remote Buddy 输入法与语音工具集成界面：以豆包为当前工具，并开启全局唤起语音',
-        desc: '图中以豆包输入法为例，已开启「全局唤起语音」。可以通过向导更换语音热键或输入工具，然后试说一句验证。'
+        src: 'assets/screenshots/integration-zh.jpg?v=261130screens',
+        alt: 'Remote Buddy 输入法与语音工具集成界面：当前工具为 Wispr Flow',
+        desc: '这里显示当前输入工具、语音热键和触发方式。图中选用了 Wispr Flow，点击配置可打开向导，检查快捷键、麦克风并试说一句。'
       },
       {
         title: '按键映射',
@@ -78,7 +78,7 @@ button.addEventListener('blur', stop);
         title: '常用语编辑',
         badge: '常用语库管理',
         windowTitle: '常用语调整 · Remote Buddy',
-        src: 'assets/screenshots/phrases-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/phrases-zh.jpg?v=261130screens',
         alt: 'Remote Buddy 常用语调整界面：小米遥控器按键分配、常用语库与短语编辑管理',
         desc: '编辑常用语列表，为方向键、确定键及功能键分配短语。在常用语面板中用遥控器选择要输入的内容。'
       },
@@ -86,7 +86,7 @@ button.addEventListener('blur', stop);
         title: '应用集成',
         badge: '可选自动聚焦',
         windowTitle: '应用集成 · Remote Buddy',
-        src: 'assets/screenshots/application-integration-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/application-integration-zh.jpg?v=261130screens',
         alt: '应用集成界面：微信、Antigravity、ChatGPT、Claude、DeepSeek Harness 和 WorkBuddy 的开关与输入位置说明',
         desc: '分别或批量开启集成，优先保留选中的输入框，需要时再定位对话输入框。聚焦失败仍可继续语音，必要时用 Command+V 粘贴结果。'
       },
@@ -94,7 +94,7 @@ button.addEventListener('blur', stop);
         title: '关于搭子',
         badge: '版本与更新',
         windowTitle: '关于搭子 · Remote Buddy',
-        src: 'assets/screenshots/about-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/about-zh.jpg?v=261130screens',
         alt: 'Remote Buddy 关于界面：应用版本、测试版与软件更新检查、诊断与本地日志、官网与 GitHub 下载链接',
         desc: '集中查看当前版本、切换测试版（Preview）接收开关、检查软件更新、复制诊断信息或打开本地日志，并提供官网与 GitHub Releases 双下载入口。'
       }
@@ -104,15 +104,15 @@ button.addEventListener('blur', stop);
         title: '第 1 步 · 权限与麦克风',
         badge: '向导 · 权限与驱动',
         windowTitle: '权限与麦克风 · 首次使用向导',
-        src: 'assets/screenshots/wizard-permissions-zh.jpg?v=261128screens',
-        alt: '首次使用向导：蓝牙、输入监控、辅助功能权限及虚拟麦克风驱动检查',
-        desc: '按提示授予蓝牙、输入监控和辅助功能权限，并检查 Remote Buddy Mic 虚拟麦克风驱动与音频输出。左下角可切换中文或英文。'
+        src: 'assets/screenshots/wizard-permissions-zh.jpg?v=261130screens',
+        alt: '首次使用向导：系统权限与虚拟麦克风驱动检查',
+        desc: '在这一步检查系统权限和 Remote Buddy Mic 虚拟麦克风驱动。左下角可切换中文或英文。也可跳过首次向导，之后在通用设置中重新运行。'
       },
       {
         title: '第 2 步 · 设备类型',
         badge: '向导 · 设备准备',
         windowTitle: '设备类型 · 首次使用向导',
-        src: 'assets/screenshots/wizard-source-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-source-zh.jpg?v=261130screens',
         alt: '首次使用向导：遥控器型号列表与选中的 Chromecast Voice Remote（G9N9N）实拍图',
         desc: '选择遥控器型号，查看右侧的设备外观。各型号的适配进度见下方“支持范围”。'
       },
@@ -120,15 +120,15 @@ button.addEventListener('blur', stop);
         title: '第 3 步 · 连接遥控器',
         badge: '向导 · 蓝牙配对',
         windowTitle: '连接遥控器 · 首次使用向导',
-        src: 'assets/screenshots/wizard-remote-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-remote-zh.jpg?v=261130screens',
         alt: '首次使用向导：连接遥控器步骤，图解配对按键与实时连接检测',
-        desc: '按提示完成蓝牙配对。只有一台匹配设备时会自动选中，按 OK 键确认连接；若遇短报文丢弃批次，可按需展开蓝牙日志全键兼容选项。'
+        desc: '按提示完成蓝牙配对，再按一个非语音键确认连接。G9N9N 可先试 OK 键，遇到短报文丢弃的批次时可展开蓝牙日志全键兼容选项。'
       },
       {
         title: '第 4 步 · 按键测试',
         badge: '向导 · 按键反馈',
         windowTitle: '按键测试 · 首次使用向导',
-        src: 'assets/screenshots/wizard-controls-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-controls-zh.jpg?v=261130screens',
         alt: '首次使用向导：普通按键测试清单与实时检测状态',
         desc: '按三个不同的普通按键，确认向导收到输入。G9N9N 同样逐个测试普通按键。'
       },
@@ -136,7 +136,7 @@ button.addEventListener('blur', stop);
         title: '第 5 步 · 语音热键',
         badge: '向导 · 热键与模式',
         windowTitle: '选择语音热键 · 首次使用向导',
-        src: 'assets/screenshots/wizard-driver-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-driver-zh.jpg?v=261130screens',
         alt: '首次使用向导：选择发送给输入工具的语音热键（Ctrl+Shift+R、Fn/地球键或自定义快捷键）及点按模式',
         desc: '选择发送给输入工具的语音热键（默认推荐 Ctrl+Shift+R，也支持 Fn/地球键、预设与自定义快捷键），并设置按住说话或点按模式，通过后续语音测试后生效。'
       },
@@ -144,15 +144,15 @@ button.addEventListener('blur', stop);
         title: '第 6 步 · 输入工具',
         badge: '向导 · 工具设置',
         windowTitle: '输入工具 · 首次使用向导',
-        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261129screens',
-        alt: '首次使用向导：输入工具选择与图文分步设置指引，包含微信输入法、豆包、腾讯Chatterfly 等工具',
-        desc: '选择输入法或语音工具（含微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless、macOS 听写等），按右侧图文步骤配置语音热键与麦克风。麦克风优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。'
+        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261130screens',
+        alt: '首次使用向导：选中 Wispr Flow，右侧展示英文快捷键设置截图',
+        desc: '输入工具列表中，Wispr Flow 排在 Typeless 后面。右侧向导展示如何设置 Push to talk。麦克风先试 Auto-detect，收不到遥控器声音时选 Remote Buddy Mic。'
       },
       {
         title: '第 7 步 · 语音测试',
         badge: '向导 · 语音测试',
         windowTitle: '语音测试 · 首次使用向导',
-        src: 'assets/screenshots/wizard-test-zh.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-test-zh.jpg?v=261130screens',
         alt: '首次使用向导：语音测试输入框、麦克风增益与检测状态',
         desc: '按住语音键说一句话，松开后检查输入工具返回的文字。需要时调整麦克风增益。图中为等待试说的状态。'
       }
@@ -165,7 +165,7 @@ button.addEventListener('blur', stop);
         title: 'General Settings',
         badge: 'Preferences',
         windowTitle: 'General Settings · Remote Buddy',
-        src: 'assets/screenshots/general-en.jpg?v=261129screens',
+        src: 'assets/screenshots/general-en.jpg?v=261130screens',
         alt: 'Remote Buddy General Settings interface: three status cards, setup wizard entry, and grouped preferences',
         desc: 'Review permissions & microphone, connected remotes, and input integration in three status cards. Open settings from each card, restart setup, or adjust display, launch, and language preferences.'
       },
@@ -173,15 +173,15 @@ button.addEventListener('blur', stop);
         title: 'Permissions & Microphone',
         badge: 'Permissions & Driver',
         windowTitle: 'Permissions & Microphone · Remote Buddy',
-        src: 'assets/screenshots/permissions-en.jpg?v=261128screens',
-        alt: 'Remote Buddy Permissions interface: Bluetooth, Input Monitoring, Accessibility permissions and virtual microphone driver status',
-        desc: 'Check Bluetooth, Input Monitoring, and Accessibility permissions, plus the Remote Buddy Mic driver. Follow the page’s instructions if anything is missing.'
+        src: 'assets/screenshots/permissions-en.jpg?v=261130screens',
+        alt: 'Remote Buddy Permissions interface: Bluetooth, Input Monitoring, Accessibility, Send Global Shortcuts, and virtual microphone status',
+        desc: 'Check Bluetooth, Input Monitoring, Accessibility, and Send Global Shortcuts permissions, plus the Remote Buddy Mic driver. Follow the page’s instructions if anything is missing.'
       },
       {
         title: 'Devices',
         badge: 'Multi-device',
         windowTitle: 'Devices · Remote Buddy',
-        src: 'assets/screenshots/connection-en.jpg?v=261129screens',
+        src: 'assets/screenshots/connection-en.jpg?v=261130screens',
         alt: 'Remote Buddy Devices interface example: Xiaomi and G9N9N remotes, Bluetooth device names, battery level, microphone gain, G9N9N Smart Toggle / Hold to Talk switch, and usage tips',
         desc: 'Check Bluetooth device names, connection status, battery level, button integration path, and hardware details for each remote, and set per-device microphone gain (0–24 dB). Switch G9N9N voice button mode and review model-specific voice limits and LED indicators.'
       },
@@ -189,15 +189,15 @@ button.addEventListener('blur', stop);
         title: 'Voice Tools',
         badge: 'Integrations',
         windowTitle: 'Voice Tools Integration · Remote Buddy',
-        src: 'assets/screenshots/integration-en.jpg?v=261129screens',
-        alt: 'Remote Buddy Voice Tools interface: Doubao selected with global voice activation enabled',
-        desc: 'Doubao is selected with global voice activation enabled. Use the setup guide to change the shortcut or voice tool and test dictation.'
+        src: 'assets/screenshots/integration-en.jpg?v=261130screens',
+        alt: 'Remote Buddy Voice Tools interface with Wispr Flow selected',
+        desc: 'See the current voice tool, shortcut, and trigger mode. This example uses Wispr Flow. Open the setup guide to check the shortcut and microphone, then try a sentence.'
       },
       {
         title: 'Button Mapping',
         badge: 'Core Mapping',
         windowTitle: 'Button Mapping · Remote Buddy',
-        src: 'assets/screenshots/mapping-en.jpg?v=261128screens',
+        src: 'assets/screenshots/mapping-en.jpg?v=261130screens',
         alt: 'Remote Buddy Button Mapping interface: All Applications defaults and per-app overrides for single, double, and long-press actions',
         desc: 'Click a remote button to configure its single, double, or long-press action, or add Application overrides while keeping defaults for other keys (G9N9N ships with Safari and Chrome browser presets). Each remote saves its own layout independently.'
       },
@@ -205,7 +205,7 @@ button.addEventListener('blur', stop);
         title: 'Common Phrases',
         badge: 'Phrase Editor',
         windowTitle: 'Common Phrases · Remote Buddy',
-        src: 'assets/screenshots/phrases-en.jpg?v=261128screens',
+        src: 'assets/screenshots/phrases-en.jpg?v=261130screens',
         alt: 'Remote Buddy Common Phrases interface: Xiaomi remote button assignments and custom phrase library editor',
         desc: 'Edit phrase lists and assign phrases to the directional pad, OK, and extra remote buttons. Use the remote to choose text from the phrase panel.'
       },
@@ -213,7 +213,7 @@ button.addEventListener('blur', stop);
         title: 'App Integrations',
         badge: 'Optional Focus',
         windowTitle: 'App Integrations · Remote Buddy',
-        src: 'assets/screenshots/application-integration-en.jpg?v=261128screens',
+        src: 'assets/screenshots/application-integration-en.jpg?v=261130screens',
         alt: 'App integrations: switches for WeChat, Antigravity, ChatGPT, Claude, DeepSeek Harness, and WorkBuddy, selected-input behavior, and voice-key guidance',
         desc: 'Keep your selected text box, or locate the conversation input when needed. Enable apps individually or together. Voice continues if focus fails; use Command+V to paste the result if needed.'
       },
@@ -221,7 +221,7 @@ button.addEventListener('blur', stop);
         title: 'About Remote Buddy',
         badge: 'Version & Updates',
         windowTitle: 'About Remote Buddy · Remote Buddy',
-        src: 'assets/screenshots/about-en.jpg?v=261128screens',
+        src: 'assets/screenshots/about-en.jpg?v=261130screens',
         alt: 'Remote Buddy About interface: version, preview updates switch, software update check, diagnostics and logs, website and GitHub download links',
         desc: 'Check the current version, toggle preview updates, check for software updates, copy diagnostics or open local logs, and access both direct website downloads and GitHub Releases.'
       }
@@ -231,15 +231,15 @@ button.addEventListener('blur', stop);
         title: 'Step 1 · Permissions & Mic',
         badge: 'Wizard · System & Driver',
         windowTitle: 'Permissions & Microphone · Setup Wizard',
-        src: 'assets/screenshots/wizard-permissions-en.jpg?v=261128screens',
-        alt: 'Setup Wizard: System permissions check for Bluetooth, Input Monitoring, Accessibility, and virtual microphone driver',
-        desc: 'Follow the prompts to grant Bluetooth, Input Monitoring, and Accessibility permissions, and verify the Remote Buddy Mic driver and audio output. Switch between English and Chinese at the bottom left.'
+        src: 'assets/screenshots/wizard-permissions-en.jpg?v=261130screens',
+        alt: 'Setup Wizard: system permissions and virtual microphone driver check',
+        desc: 'Review system permissions and the Remote Buddy Mic driver here. Switch between English and Chinese at the bottom left. You can also skip initial setup and run the wizard later from General Settings.'
       },
       {
         title: 'Step 2 · Device Type',
         badge: 'Wizard · Device Choice',
         windowTitle: 'Control Source · Setup Wizard',
-        src: 'assets/screenshots/wizard-source-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-source-en.jpg?v=261130screens',
         alt: 'Setup Wizard: remote model list with the selected Chromecast Voice Remote (G9N9N) photograph',
         desc: 'Choose a remote model and view its appearance on the right. See Compatibility below for each model’s support status.'
       },
@@ -247,15 +247,15 @@ button.addEventListener('blur', stop);
         title: 'Step 3 · Connect Remote',
         badge: 'Wizard · Pairing',
         windowTitle: 'Connect Remote · Setup Wizard',
-        src: 'assets/screenshots/wizard-remote-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-remote-en.jpg?v=261130screens',
         alt: 'Setup Wizard: Remote pairing illustration and live connection status check',
-        desc: 'Follow the Bluetooth pairing instructions. A single matching device is selected automatically; press OK to confirm, or expand the optional Bluetooth Log Compatibility option if short reports are dropped.'
+        desc: 'Follow the Bluetooth pairing instructions, then press a button other than Voice to confirm the connection. Try OK first on a G9N9N, and expand Bluetooth Log Compatibility if short reports are dropped.'
       },
       {
         title: 'Step 4 · Button Test',
         badge: 'Wizard · Button Check',
         windowTitle: 'Button Test · Setup Wizard',
-        src: 'assets/screenshots/wizard-controls-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-controls-en.jpg?v=261130screens',
         alt: 'Setup Wizard: ordinary button checklist with live detection status',
         desc: 'Press three different ordinary buttons to check that input arrives. For G9N9N, test individual ordinary buttons in the same way.'
       },
@@ -263,7 +263,7 @@ button.addEventListener('blur', stop);
         title: 'Step 5 · Voice Trigger',
         badge: 'Wizard · Hotkey & Mode',
         windowTitle: 'Voice Trigger · Setup Wizard',
-        src: 'assets/screenshots/wizard-driver-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-driver-en.jpg?v=261130screens',
         alt: 'Setup Wizard: choose voice shortcut (Control+Shift+R, Fn/Globe, or custom shortcut) and tap/hold mode',
         desc: 'Pick the voice shortcut sent to your input tool (Control+Shift+R recommended by default, alongside Fn/Globe, presets, or custom hotkeys) and choose Hold or Tap Mode. New settings take effect once the voice test passes.'
       },
@@ -271,15 +271,15 @@ button.addEventListener('blur', stop);
         title: 'Step 6 · Input Tool',
         badge: 'Wizard · Tool Setup',
         windowTitle: 'Input Tool · Setup Wizard',
-        src: 'assets/screenshots/wizard-tool-en.jpg?v=261129screens',
-        alt: 'Setup Wizard: Voice input tool selection (WeType, Doubao, Tencent Chatterfly, Voice Buddy, etc.) with visual step-by-step setup guides',
-        desc: 'Choose your input method or voice tool (WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, Typeless, macOS Dictation, or other tools) and follow the guided steps on the right to configure your voice shortcut and microphone. Choose automatic microphone selection if available, or Remote Buddy Mic otherwise.'
+        src: 'assets/screenshots/wizard-tool-en.jpg?v=261130screens',
+        alt: 'Setup Wizard: Wispr Flow selected with an English shortcut settings screenshot on the right',
+        desc: 'Wispr Flow appears after Typeless. The guide on the right shows how to set up Push to talk. Try Auto-detect for the microphone, or select Remote Buddy Mic if Flow misses audio from the remote.'
       },
       {
         title: 'Step 7 · Voice Test',
         badge: 'Wizard · Speech Test',
         windowTitle: 'Voice Test · Setup Wizard',
-        src: 'assets/screenshots/wizard-test-en.jpg?v=261128screens',
+        src: 'assets/screenshots/wizard-test-en.jpg?v=261130screens',
         alt: 'Setup Wizard: voice test text field, microphone gain, and test status',
         desc: 'Hold the voice button, speak, then release and check the text returned by your input tool. Adjust microphone gain if needed. The screenshot shows the waiting state.'
       }

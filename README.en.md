@@ -18,7 +18,7 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 
 ### Voice tool integration
 
-<img src="pages/assets/screenshots/readme-integration.jpg" alt="Voice tool integration" width="640">
+<img src="pages/assets/screenshots/integration-en.jpg" alt="Voice tool integration with Wispr Flow selected" width="640">
 
 ---
 

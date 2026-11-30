@@ -463,6 +463,9 @@ enum OnboardingFlowPolicy {
            missingRuntimePermission(controlMethod: controlMethod, capabilities: capabilities) != nil {
             return false
         }
+        if step == .voiceTest, !capabilities.postEventAccessGranted {
+            return false
+        }
         switch step {
         case .voiceTool:
             return voiceTool != .unselected && voiceToolSetupReady

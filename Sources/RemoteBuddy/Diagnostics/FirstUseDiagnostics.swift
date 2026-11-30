@@ -279,7 +279,8 @@ struct FirstUseDiagnosticContext: Equatable {
         ) {
             return failure
         }
-        if step == .voiceTest, runtimePermissionIssue?.isPostEventAccessRestricted == true {
+        if step == .voiceTest,
+           !capabilities.postEventAccessGranted || runtimePermissionIssue?.isPostEventAccessRestricted == true {
             return .postEventAccessRestricted
         }
         return nil

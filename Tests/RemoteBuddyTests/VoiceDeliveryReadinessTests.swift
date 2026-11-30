@@ -115,7 +115,8 @@ struct VoiceDeliveryReadinessTests {
         }
 
         var permissions = OnboardingCapabilities(
-            bluetoothGranted: true, inputMonitoringGranted: true, accessibilityGranted: true
+            bluetoothGranted: true, inputMonitoringGranted: true,
+            accessibilityGranted: true, postEventAccessGranted: true
         )
         #expect(results(granted: permissions).1.canContinue)
 
@@ -213,7 +214,8 @@ struct VoiceDeliveryReadinessTests {
         ) == .audioDeliveryFailed)
 
         let noNonTextCaps = OnboardingCapabilities(
-            bluetoothGranted: true, inputMonitoringGranted: true, accessibilityGranted: true,
+            bluetoothGranted: true, inputMonitoringGranted: true,
+            accessibilityGranted: true, postEventAccessGranted: true,
             voiceSessionStarted: true, voiceSamplesReceived: true, voiceSessionEnded: true,
             transcriptionAppeared: false, manualTranscriptInputObserved: false, nonTextResponseConfirmed: true
         )

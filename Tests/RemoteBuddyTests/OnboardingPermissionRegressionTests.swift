@@ -78,4 +78,28 @@ struct OnboardingPermissionRegressionTests {
         #expect(OnboardingFlowPolicy.recoveryStep(from: step, voiceTool: .other,
             capabilities: capabilities, hasSelectedAudioUID: true) == .permissions)
     }
+
+    @Test func voiceTestReportsMissingPostEventPermissionEvenWithoutRuntimeIssue() {
+        var capabilities = OnboardingCapabilities(
+            bluetoothGranted: true,
+            inputMonitoringGranted: true,
+            accessibilityGranted: true,
+            postEventAccessGranted: false,
+            voiceSessionStarted: true,
+            voiceSamplesReceived: true,
+            voiceSessionEnded: true,
+            transcriptionAppeared: true
+        )
+        let restrictedContext = FirstUseDiagnosticContext(
+            step: .voiceTest,
+            capabilities: capabilities,
+            hasSelectedAudioUID: true,
+            runtimePermissionIssue: .bluetoothUnavailable(statusKey: BluetoothStatusKeys.off)
+        )
+        #expect(restrictedContext.failureReason == .postEventAccessRestricted)
+        #expect(!OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .other, capabilities: capabilities))
+
+        capabilities.postEventAccessGranted = true
+        #expect(OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .other, capabilities: capabilities))
+    }
 }

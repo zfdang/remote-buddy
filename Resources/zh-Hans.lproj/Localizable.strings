@@ -1292,6 +1292,7 @@
 "shortcut.keyboard.choose" = "选择快捷键…";
 
 "voice.keyboard.fn_replaced" = "Fn 仅支持单独使用，已替换之前选择的按键。";
+"voice.keyboard.matches_base_voice" = "该快捷键与基础语音键相同，临时切换到它没有效果，请选择其他按键。";
 
 "onboarding.voice_tool.use_fn" = "改用 Fn/地球键";
 

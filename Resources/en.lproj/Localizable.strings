@@ -1290,6 +1290,7 @@
 "shortcut.keyboard.choose" = "Choose Shortcut…";
 
 "voice.keyboard.fn_replaced" = "Fn is standalone only. This selection replaced the previously selected keys.";
+"voice.keyboard.matches_base_voice" = "This matches your base voice shortcut. A temporary switch to the same shortcut has no effect, so choose a different key.";
 
 "onboarding.voice_tool.use_fn" = "Use Fn/Globe";
 

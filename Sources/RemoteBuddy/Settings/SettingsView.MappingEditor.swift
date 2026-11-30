@@ -131,6 +131,7 @@ extension SettingsView {
             KeyboardShortcutEditor(
                 shortcut: configured.action == action ? configured.shortcut : nil,
                 purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
+                baseVoiceMode: action == .toggleTemporaryVoiceShortcut ? settings.voiceKeyMode : nil,
                 onSelect: { shortcut in
                     setMappingShortcut(shortcut, action: action, for: button, trigger: trigger)
                     shortcutCaptureTarget = nil

@@ -113,6 +113,30 @@ struct VoiceShortcutKeyboardTests {
         #expect(selection.key == nil)
     }
 
+    @Test func temporarySwitchHintFlagsOnlyShortcutsMatchingTheBaseVoiceMode() throws {
+        // Standalone modifier base: matching side is a no-op switch.
+        let rightOptionBase = VoiceKeyMode.rightOption
+        #expect(shortcutMatchesBaseVoiceMode(
+            StandaloneKeyboardModifier.rightOption.shortcut, rightOptionBase))
+        #expect(!shortcutMatchesBaseVoiceMode(
+            StandaloneKeyboardModifier.leftOption.shortcut, rightOptionBase))
+        #expect(!shortcutMatchesBaseVoiceMode(nil, rightOptionBase))
+
+        // Chord base: the exact same chord matches, a different one does not.
+        let chordBase = VoiceKeyMode.suggestedShortcut
+        guard case let .shortcut(chord) = chordBase else {
+            Issue.record("Expected a chord base mode")
+            return
+        }
+        #expect(shortcutMatchesBaseVoiceMode(chord, chordBase))
+        var different = ShortcutKeyboardSelection(shortcut: chord)
+        different.toggle(.leftShift)
+        #expect(!shortcutMatchesBaseVoiceMode(different.shortcut, chordBase))
+
+        // A base mode that is not configured must never produce a hint.
+        #expect(!shortcutMatchesBaseVoiceMode(chord, nil))
+    }
+
     @Test func rawValueShortcutParsingResolvesLabelsOffMainThreadWithoutEventLookup() async {
         let restored = await Task.detached {
             (

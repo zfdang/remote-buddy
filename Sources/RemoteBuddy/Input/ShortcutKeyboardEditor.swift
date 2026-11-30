@@ -5,6 +5,13 @@ enum ShortcutKeyboardPurpose {
     case voice, mapping
 }
 
+/// Whether a drafted temporary-switch shortcut would resolve to the same
+/// voice mode as the current base shortcut (a no-op switch).
+func shortcutMatchesBaseVoiceMode(_ shortcut: CustomKeyboardShortcut?, _ base: VoiceKeyMode?) -> Bool {
+    guard let base, let shortcut, let mode = VoiceKeyMode(configuredShortcut: shortcut) else { return false }
+    return mode == base
+}
+
 /// A draft key selection that retains the side of each modifier.
 struct ShortcutKeyboardSelection {
     private(set) var modifiers: [StandaloneKeyboardModifier] = []
@@ -113,6 +120,9 @@ enum ShortcutKeyboardKey: Identifiable {
 
 struct KeyboardShortcutEditor: View {
     let purpose: ShortcutKeyboardPurpose
+    /// When the drafted shortcut resolves to this mode, show a note explaining
+    /// that the mapped button will switch back to the base voice key.
+    let baseVoiceMode: VoiceKeyMode?
     let onSelect: (CustomKeyboardShortcut) -> Void
     let onCancel: () -> Void
     @EnvironmentObject private var localization: LocalizationStore
@@ -121,13 +131,20 @@ struct KeyboardShortcutEditor: View {
     @State private var errorKey: String?
     @State private var replacedFnSelection = false
 
-    init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice, onSelect: @escaping (CustomKeyboardShortcut) -> Void,
+    init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
+         baseVoiceMode: VoiceKeyMode? = nil,
+         onSelect: @escaping (CustomKeyboardShortcut) -> Void,
          onCancel: @escaping () -> Void) {
         let selection = ShortcutKeyboardSelection(shortcut: shortcut)
         _selection = State(initialValue: selection)
         self.purpose = purpose
+        self.baseVoiceMode = baseVoiceMode
         self.onSelect = onSelect
         self.onCancel = onCancel
+    }
+
+    private var matchesBaseVoiceMode: Bool {
+        shortcutMatchesBaseVoiceMode(selection.shortcut, baseVoiceMode)
     }
 
     var body: some View {
@@ -170,7 +187,8 @@ struct KeyboardShortcutEditor: View {
                     .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
             }
             if let hint = errorKey ?? selection.validationHintKey(for: purpose)
-                ?? (replacedFnSelection ? "voice.keyboard.fn_replaced" : nil) {
+                ?? (replacedFnSelection ? "voice.keyboard.fn_replaced" : nil)
+                ?? (matchesBaseVoiceMode ? "voice.keyboard.matches_base_voice" : nil) {
                 Text(localization.text(hint)).font(.caption).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }

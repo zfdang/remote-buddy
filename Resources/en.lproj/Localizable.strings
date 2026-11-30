@@ -1006,7 +1006,7 @@
 "settings.integration.supported_tools" = "Supported Voice Tools";
 "settings.integration.active_badge" = "Current";
 "settings.integration.shortcut_title" = "Voice trigger";
-"settings.integration.temporary_voice_shortcut" = "%1$@ (%2$@)";
+"settings.integration.temporary_voice_shortcut" = "Temporary shortcut: %@";
 "voice_shortcut.switched" = "Voice shortcut: %@";
 "settings.integration.bypass_switch_title" = "\"Global Shortcut\" Enabled";
 "settings.integration.bypass_switch_detail" = "When enabled, Remote Buddy will no longer proactively switch macOS input sources, avoiding focus loss in apps like Antigravity. Please ensure global voice shortcut is enabled in input method settings.";

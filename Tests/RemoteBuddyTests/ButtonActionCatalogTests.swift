@@ -38,8 +38,8 @@ struct ButtonActionCatalogTests {
 
         store.select(.simplifiedChinese)
         #expect(ButtonAction.toggleTemporaryVoiceShortcut.displayName(using: store) == "临时切换语音键快捷键")
-        let overrideLabel = LocalizedMessage("settings.integration.temporary_voice_shortcut", arguments: ["A", "B"])
-        #expect(overrideLabel.text(using: store) == "A（B）")
+        let overrideLabel = LocalizedMessage("settings.integration.temporary_voice_shortcut", arguments: ["Ctrl + Shift + N"])
+        #expect(overrideLabel.text(using: store) == "临时快捷键：Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.displayName(using: store) == "切换应用")
         #expect(ButtonAction.appSwitcher.shortcutDisplayLabel == "⌘Tab")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "切换应用 (⌘Tab)")
@@ -58,7 +58,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.tab.detailedDisplayName(using: store) == "切换焦点 (⇥)")
 
         store.select(.english)
-        #expect(overrideLabel.text(using: store) == "A (B)")
+        #expect(overrideLabel.text(using: store) == "Temporary shortcut: Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "App Switcher (⌘Tab)")
         #expect(ButtonAction.missionControl.detailedDisplayName(using: store) == "Mission Control (⌃↑)")
         #expect(ButtonAction.notificationCenter.detailedDisplayName(using: store) == "Notification Center (fn N)")

@@ -32,6 +32,7 @@ extension BridgeAppModel {
             id: configured.applicationProfileID
         )
         let localization = LocalizationStore(settings: settings)
+        let localizationSnapshot = localization.snapshot
         let actionName = configured.feedbackDisplayName(
             using: localization,
             customApplicationName: applicationProfile?.displayName
@@ -60,14 +61,18 @@ extension BridgeAppModel {
         }
         let isAsyncFocusInput = (configured.action == .focusInput)
         let isAsyncAppLaunch = sender == nil && canOpenApp
-        let isAsyncFeedback = isAsyncFocusInput || isAsyncAppLaunch
+        let isAsyncScript = sender == nil && configured.action == .runScript
+        let isAsyncFeedback = isAsyncFocusInput || isAsyncAppLaunch || isAsyncScript
         let feedbackGate = ActionFeedbackCompletionGate()
         let presentsSuccess = !settings.hideAllActionFeedback
             && !settings.hideSuccessActionFeedback
             && configured.showsActionSuccessFeedback
         let presentsFailure = !settings.hideAllActionFeedback
-        let record: @MainActor @Sendable (ActionFeedbackResult, ActionFeedbackActionHandlers?) -> Void = {
-            [weak self] result, extraHandlers in
+        let record: @MainActor @Sendable (
+            ActionFeedbackResult,
+            ActionFeedbackActionHandlers?,
+            String?
+        ) -> Void = { [weak self] result, extraHandlers, detailOverride in
             guard let self, feedbackGate.take() else { return }
             let now = DispatchTime.now().uptimeNanoseconds
             let elapsedMs = Int((now >= startedAt ? now - startedAt : 0) / 1_000_000)
@@ -79,13 +84,14 @@ extension BridgeAppModel {
                 result: result,
                 elapsedMilliseconds: elapsedMs,
                 presentsSuccess: presentsSuccess,
-                presentsFailure: presentsFailure
+                presentsFailure: presentsFailure,
+                detailOverride: detailOverride
             )
             self.actionFeedbackCenter.record(event, strings: feedbackStrings, handlers: handlers)
         }
 
         guard !audio.suspensionState.isSuspended else {
-            record(.failure(.notStarted), nil)
+            record(.failure(.notStarted), nil, nil)
             return false
         }
         if let presetApp = configured.action.presetApplication, sender == nil {
@@ -93,7 +99,7 @@ extension BridgeAppModel {
                 presetApp,
                 applicationURL: presetApplicationURL
             ) != nil else {
-                record(.failure(.targetMissing), nil)
+                record(.failure(.targetMissing), nil, nil)
                 return false
             }
         }
@@ -101,26 +107,33 @@ extension BridgeAppModel {
             guard let profile = applicationProfile,
                 customApplicationURL(profile) != nil
             else {
-                record(.failure(.targetMissing), nil)
+                record(.failure(.targetMissing), nil, nil)
                 return false
             }
         }
         if configured.action == .openURL {
             guard CustomActionURLPolicy.validatedURL(from: configured.urlString) != nil else {
-                record(.failure(.configurationUnavailable), nil)
+                record(.failure(.configurationUnavailable), nil, nil)
+                return false
+            }
+        }
+        if configured.action == .runScript {
+            guard CustomScriptPathPolicy.validatedPath(from: configured.scriptPath) != nil else {
+                let detail = ScriptCommandFailureReason.invalidPath.localizedDetail(using: localizationSnapshot)
+                record(.failure(.configurationUnavailable), nil, detail)
                 return false
             }
         }
         if configured.action == .customShortcut, configured.shortcut == nil {
-            record(.failure(.configurationUnavailable), nil)
+            record(.failure(.configurationUnavailable), nil, nil)
             return false
         }
         if configured.action.requiresNonSecureInput, secureInputEnabled() {
-            record(.failure(.shortcutNotDelivered), nil)
+            record(.failure(.shortcutNotDelivered), nil, nil)
             return false
         }
         if configured.action.requiresAccessibilityForAction, !accessibilityTrusted() {
-            record(.failure(.permissionDenied), nil)
+            record(.failure(.permissionDenied), nil, nil)
             return false
         }
 
@@ -145,7 +158,7 @@ extension BridgeAppModel {
                     )
                 }
                 if isAsyncFocusInput {
-                    record(succeeded ? .success : .failure(.executionFailed), nil)
+                    record(succeeded ? .success : .failure(.executionFailed), nil, nil)
                 }
             }
             let launchCompletion = dispatchCompletion { [weak self] succeeded in
@@ -158,8 +171,37 @@ extension BridgeAppModel {
                 if isAsyncAppLaunch {
                     record(
                         succeeded ? .success : .failure(.executionFailed),
-                        succeeded ? nil : failureHandlers()
+                        succeeded ? nil : failureHandlers(),
+                        nil
                     )
+                }
+            }
+            let scriptCompletion: @Sendable (ScriptCommandResult) -> Void = { result in
+                let finish: @MainActor () -> Void = {
+                    switch result {
+                    case .success:
+                        record(.success, nil, nil)
+                    case let .failure(reason):
+                        let detail = reason.localizedDetail(using: localizationSnapshot)
+                        let kind: ActionFeedbackFailureKind = {
+                            switch reason {
+                            case .invalidPath, .missingDirectoryEntry, .notExecutable:
+                                return .configurationUnavailable
+                            case .timedOut:
+                                // Use executionFailed with timeout detail; ActionFeedbackResult.timedOut
+                                // is reserved for the center's own operation timeout path.
+                                return .executionFailed
+                            case .launchFailed, .nonZeroExit:
+                                return .executionFailed
+                            }
+                        }()
+                        record(.failure(kind), failureHandlers(), detail)
+                    }
+                }
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated(finish)
+                } else {
+                    DispatchQueue.main.async(execute: finish)
                 }
             }
             let handled: Bool
@@ -176,6 +218,8 @@ extension BridgeAppModel {
                     customApplicationURL: customApplicationURL,
                     customApplicationOpener: customApplicationOpener,
                     urlString: configured.urlString,
+                    scriptPath: configured.scriptPath,
+                    scriptCompletion: scriptCompletion,
                     focusInputCompletion: focusCompletion,
                     accessibilityTrusted: accessibilityTrusted,
                     secureInputEnabled: secureInputEnabled
@@ -192,18 +236,21 @@ extension BridgeAppModel {
                 guard self != nil else { return }
                 let ok = sendAction(requestID)
                 if !ok {
-                    record(.failure(.executionFailed), failureHandlers())
+                    record(.failure(.executionFailed), failureHandlers(), nil)
                 } else if !isAsyncFeedback {
-                    record(.success, nil)
+                    record(.success, nil, nil)
                 }
             }
             return true
         }
         let handled = sendAction(nil)
         if !handled {
-            record(.failure(.executionFailed), failureHandlers())
+            // runScript validation/launch failures already recorded via scriptCompletion.
+            if !isAsyncScript {
+                record(.failure(.executionFailed), failureHandlers(), nil)
+            }
         } else if !isAsyncFeedback {
-            record(.success, nil)
+            record(.success, nil, nil)
         }
         return handled
     }

@@ -47,6 +47,7 @@ final class AppSettings: ObservableObject {
         static let buttonShortcuts = "buttonShortcuts"
         static let buttonApplicationProfileIDs = "buttonApplicationProfileIDs"
         static let buttonURLs = "buttonURLs"
+        static let buttonScriptPaths = "buttonScriptPaths"
         static let secondaryButtonBindings = "secondaryButtonBindings"
         static let applicationButtonProfiles = ApplicationButtonProfiles.defaultsKey
         static let customApplicationProfiles = "customApplicationProfiles"
@@ -128,6 +129,7 @@ final class AppSettings: ObservableObject {
                 var parsedShortcuts = mappings.parsedButtonShortcuts
                 var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                 var parsedURLs = mappings.parsedButtonURLs
+                var parsedScriptPaths = mappings.parsedButtonScriptPaths
                 var parsedSecondary = mappings.parsedSecondaryButtonBindings
                 if trigger == .singleClick {
                     parsedBindings[button] = configured.action
@@ -146,6 +148,11 @@ final class AppSettings: ObservableObject {
                     } else {
                         parsedURLs.removeValue(forKey: button)
                     }
+                    if let scriptPath = CustomScriptPathPolicy.normalizedInput(configured.scriptPath) {
+                        parsedScriptPaths[button] = scriptPath
+                    } else {
+                        parsedScriptPaths.removeValue(forKey: button)
+                    }
                 } else {
                     var secondary = parsedSecondary[button] ?? [:]
                     secondary[trigger] = configured
@@ -156,6 +163,7 @@ final class AppSettings: ObservableObject {
                     buttonShortcuts: parsedShortcuts,
                     buttonApplicationProfileIDs: parsedAppIDs,
                     buttonURLs: parsedURLs,
+                    buttonScriptPaths: parsedScriptPaths,
                     secondaryButtonBindings: parsedSecondary,
                     applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
                 )
@@ -178,6 +186,11 @@ final class AppSettings: ObservableObject {
                     buttonURLs[button] = url
                 } else {
                     buttonURLs.removeValue(forKey: button)
+                }
+                if let scriptPath = CustomScriptPathPolicy.normalizedInput(configured.scriptPath) {
+                    buttonScriptPaths[button] = scriptPath
+                } else {
+                    buttonScriptPaths.removeValue(forKey: button)
                 }
             } else {
                 var secondary = secondaryButtonBindings[button] ?? [:]
@@ -212,6 +225,13 @@ final class AppSettings: ObservableObject {
     @Published var buttonURLs: [RemoteButton: String] {
         didSet {
             saveButtonURLs()
+            saveSelectedRemoteProfileMappings()
+        }
+    }
+
+    @Published var buttonScriptPaths: [RemoteButton: String] {
+        didSet {
+            saveButtonScriptPaths()
             saveSelectedRemoteProfileMappings()
         }
     }
@@ -471,7 +491,7 @@ final class AppSettings: ObservableObject {
         switch key {
         case "remoteDeviceProfiles": "remote_profiles"
         case "buttonBindings", "buttonShortcuts", "buttonApplicationProfileIDs",
-             "buttonURLs", "secondaryButtonBindings", "applicationButtonProfiles":
+             "buttonURLs", "buttonScriptPaths", "secondaryButtonBindings", "applicationButtonProfiles":
             "button_mapping"
         case "customApplicationProfiles": "custom_apps"
         case "onboarding.stagedVoiceBinding": "onboarding"
@@ -562,6 +582,21 @@ final class AppSettings: ObservableObject {
             )
         } else {
             buttonURLs = [:]
+        }
+
+        if let decoded = Self.decodeSetting(
+            [String: String].self,
+            forKey: Keys.buttonScriptPaths,
+            from: defaults,
+            corrupted: &corruptedKeys
+        ) {
+            buttonScriptPaths = Dictionary(
+                uniqueKeysWithValues: decoded.compactMap { key, value in
+                    RemoteButton(rawValue: key).map { ($0, value) }
+                }
+            )
+        } else {
+            buttonScriptPaths = [:]
         }
 
         let shouldSeedSecondaryBindings = defaults.object(forKey: Keys.secondaryButtonBindings) == nil &&
@@ -700,6 +735,7 @@ final class AppSettings: ObservableObject {
                 buttonShortcuts = selected.mappings.parsedButtonShortcuts
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
+                buttonScriptPaths = selected.mappings.parsedButtonScriptPaths
                 secondaryButtonBindings = selected.mappings.parsedSecondaryButtonBindings
                 applicationButtonProfiles = selected.mappings.parsedApplicationButtonProfiles
             }

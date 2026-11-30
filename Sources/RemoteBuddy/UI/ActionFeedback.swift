@@ -86,6 +86,8 @@ struct ActionFeedbackEvent: Sendable {
     let presentsSuccess: Bool
     let presentsFailure: Bool
     let actionOverride: ActionFeedbackAction?
+    /// When set, replaces the default localized failure detail for this event.
+    let detailOverride: String?
 
     init(
         operationID: String,
@@ -98,7 +100,8 @@ struct ActionFeedbackEvent: Sendable {
         timestamp: Date = Date(),
         presentsSuccess: Bool = true,
         presentsFailure: Bool = true,
-        actionOverride: ActionFeedbackAction? = nil
+        actionOverride: ActionFeedbackAction? = nil,
+        detailOverride: String? = nil
     ) {
         self.operationID = operationID
         self.actionID = actionID
@@ -111,6 +114,7 @@ struct ActionFeedbackEvent: Sendable {
         self.presentsSuccess = presentsSuccess
         self.presentsFailure = presentsFailure
         self.actionOverride = actionOverride
+        self.detailOverride = detailOverride
     }
 }
 
@@ -556,7 +560,7 @@ final class ActionFeedbackCenter: ObservableObject {
             : (kind.flatMap { strings.contexts[$0] } ?? "")
         let detail = isTimeout
             ? strings.timeoutDetail
-            : (kind.flatMap { strings.details[$0] } ?? "")
+            : (event.detailOverride ?? kind.flatMap { strings.details[$0] } ?? "")
         let stepText: String?
         if let index = event.stepIndex, let count = event.stepCount {
             stepText = strings.format(strings.stepOfFormat, String(index), String(count))
@@ -714,7 +718,7 @@ extension ConfiguredButtonAction {
     var showsActionSuccessFeedback: Bool {
         guard action != .disabled, !action.isAppInternal else { return false }
         switch action {
-        case .appSwitcher, .directPassthrough, .repeatSingleClick,
+        case .appSwitcher, .directPassthrough, .repeatSingleClick, .runScript,
              .arrowUp, .arrowDown, .arrowLeft, .arrowRight,
              .scrollUp, .scrollDown,
              .volumeUp, .volumeDown,
@@ -740,6 +744,9 @@ extension ConfiguredButtonAction {
         case .openURL:
             return CustomActionURLPolicy.summaryLabel(for: urlString)
                 ?? action.displayName(using: localization)
+        case .runScript:
+            return CustomScriptPathPolicy.summaryLabel(for: scriptPath)
+                ?? action.displayName(using: localization)
         default:
             return action.displayName(using: localization)
         }
@@ -751,7 +758,7 @@ extension ButtonAction {
         guard !isAppInternal, self != .disabled else { return false }
         if presetApplication != nil { return false }
         switch self {
-        case .openCustomApplication, .openURL:
+        case .openCustomApplication, .openURL, .runScript:
             return false
         default:
             return true

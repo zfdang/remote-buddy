@@ -24,17 +24,20 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var shortcut: CustomKeyboardShortcut?
     var applicationProfileID: UUID?
     var urlString: String?
+    var scriptPath: String?
 
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
         applicationProfileID: UUID? = nil,
-        urlString: String? = nil
+        urlString: String? = nil,
+        scriptPath: String? = nil
     ) {
         self.action = action
         self.shortcut = shortcut
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
+        self.scriptPath = scriptPath
     }
 
     static let disabled = ConfiguredButtonAction(action: .disabled, shortcut: nil)
@@ -46,7 +49,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
             action: action,
             shortcut: action == .customShortcut ? shortcut : nil,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
-            urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil
+            urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
+            scriptPath: action == .runScript ? CustomScriptPathPolicy.normalizedInput(scriptPath) : nil
         )
     }
 }
@@ -228,6 +232,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     // Custom & passthrough
     case customShortcut
     case openURL
+    case runScript
     case repeatSingleClick
     case directPassthrough = "direct_passthrough"
 
@@ -287,6 +292,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .brightnessDown: return localization.text("action.brightness_down")
         case .customShortcut: return localization.text("action.custom_shortcut")
         case .openURL: return localization.text("action.open_url")
+        case .runScript: return localization.text("action.run_script")
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .openRemoteBuddy: return localization.text("action.open_remote_mic")
@@ -414,7 +420,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
             return .commonPhrases
         case .openCustomApplication:
             return .applications
-        case .customShortcut, .openURL, .repeatSingleClick:
+        case .customShortcut, .openURL, .runScript, .repeatSingleClick:
             return .custom
         default:
             preconditionFailure("Unhandled non-preset ButtonAction category: \(self)")

@@ -45,6 +45,13 @@ extension AppSettings {
         encodeAndSave(raw, forKey: Keys.buttonURLs)
     }
 
+    func saveButtonScriptPaths() {
+        let raw = Dictionary(
+            uniqueKeysWithValues: buttonScriptPaths.map { ($0.key.rawValue, $0.value) }
+        )
+        encodeAndSave(raw, forKey: Keys.buttonScriptPaths)
+    }
+
     func saveSecondaryBindings() {
         let raw = Dictionary(uniqueKeysWithValues: secondaryButtonBindings.map { button, bindings in
             (
@@ -65,6 +72,7 @@ extension AppSettings {
             buttonShortcuts: buttonShortcuts,
             buttonApplicationProfileIDs: buttonApplicationProfileIDs,
             buttonURLs: buttonURLs,
+            buttonScriptPaths: buttonScriptPaths,
             secondaryButtonBindings: secondaryButtonBindings,
             applicationButtonProfiles: applicationButtonProfiles
         )

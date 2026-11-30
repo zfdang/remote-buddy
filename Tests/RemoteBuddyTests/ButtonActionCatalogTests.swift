@@ -241,4 +241,79 @@ struct ButtonActionCatalogTests {
         #expect(double.action == .openURL)
         #expect(double.urlString == "shortcuts://run-shortcut?name=Combo")
     }
+
+    @Test @MainActor func runScriptActionValidatesPersistsAndSkipsAccessibility() throws {
+        #expect(ButtonAction.runScript.category == .custom)
+        #expect(ButtonAction.runScript.requiresNonSecureInput == false)
+        #expect(ButtonAction.runScript.requiresAccessibilityForAction == false)
+        #expect(ConfiguredButtonAction(action: .runScript, shortcut: nil, scriptPath: "/tmp/x.sh")
+            .showsActionSuccessFeedback == false)
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("remote-buddy-run-script-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let scriptURL = directory.appendingPathComponent("ok.sh")
+        try "#!/bin/sh\nexit 0\n".write(to: scriptURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+        let entryURL = directory.appendingPathComponent("run.sh")
+        try "#!/bin/sh\nexit 0\n".write(to: entryURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: entryURL.path)
+
+        #expect(CustomScriptPathPolicy.validatedPath(from: " \(scriptURL.path) ") == scriptURL.path)
+        #expect(CustomScriptPathPolicy.summaryLabel(for: scriptURL.path) == "ok.sh")
+        #expect(CustomScriptPathPolicy.validatedPath(from: "relative/path.sh") == nil)
+        #expect(CustomScriptPathPolicy.validatedPath(from: directory.path) == directory.path)
+        #expect(CustomScriptPathPolicy.resolvedExecutable(from: directory.path)?.executable == entryURL.path)
+        #expect(CustomScriptPathPolicy.validatedPath(from: nil) == nil)
+
+        var completed: [ScriptCommandResult] = []
+        #expect(KeyboardInjector.send(
+            .runScript,
+            scriptPath: scriptURL.path,
+            scriptRunner: { path, completion in
+                #expect(path == scriptURL.path)
+                completion(.success)
+                return true
+            },
+            scriptCompletion: { completed.append($0) },
+            accessibilityTrusted: { false }
+        ))
+        #expect(completed == [.success])
+
+        #expect(!KeyboardInjector.send(
+            .runScript,
+            scriptPath: "/tmp/does-not-exist-\(UUID().uuidString).sh",
+            accessibilityTrusted: { true }
+        ))
+
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(profileID)
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .runScript, shortcut: nil, scriptPath: scriptURL.path),
+            for: .input,
+            trigger: .singleClick,
+            profileID: profileID
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .runScript, shortcut: nil, scriptPath: "~/scripts/backup.sh"),
+            for: .input,
+            trigger: .doubleClick,
+            profileID: profileID
+        )
+
+        let reloaded = AppSettings(defaults: defaults)
+        let single = reloaded.configuredAction(for: .input, trigger: .singleClick)
+        let double = reloaded.configuredAction(for: .input, trigger: .doubleClick)
+        #expect(single.action == .runScript)
+        #expect(single.scriptPath == scriptURL.path)
+        #expect(double.action == .runScript)
+        #expect(double.scriptPath == "~/scripts/backup.sh")
+        #expect(single.normalizedForAction().urlString == nil)
+        #expect(ConfiguredButtonAction(action: .runScript, shortcut: nil, urlString: "https://x", scriptPath: scriptURL.path)
+            .normalizedForAction().urlString == nil)
+    }
 }

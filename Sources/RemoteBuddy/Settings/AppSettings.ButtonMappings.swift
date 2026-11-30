@@ -168,6 +168,7 @@ extension AppSettings {
                     buttonShortcuts = [:]
                     buttonApplicationProfileIDs = [:]
                     buttonURLs = [:]
+                    buttonScriptPaths = [:]
                     secondaryButtonBindings = [:]
                     applicationButtonProfiles = [:]
                 }
@@ -238,6 +239,17 @@ extension AppSettings {
         return profile.mappings.parsedButtonURLs[button]
     }
 
+    func scriptPath(for button: RemoteButton) -> String? {
+        buttonScriptPaths[button]
+    }
+
+    func scriptPath(for button: RemoteButton, profileID: UUID?) -> String? {
+        guard let profileID, profileID != selectedRemoteProfileID,
+              let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
+        else { return scriptPath(for: button) }
+        return profile.mappings.parsedButtonScriptPaths[button]
+    }
+
     func allowsHoldRepeat(
         for button: RemoteButton,
         profileID: UUID? = nil,
@@ -272,7 +284,7 @@ extension AppSettings {
     private func defaultSecondaryAction(
         for button: RemoteButton, trigger: ButtonTrigger, singleClick: ButtonAction?
     ) -> ConfiguredButtonAction {
-        guard trigger == .longPress, singleClick != .openURL,
+        guard trigger == .longPress, singleClick != .openURL, singleClick != .runScript,
               [.up, .down, .left, .right, .power, .volumeUp, .volumeDown].contains(button)
         else { return .disabled }
         return ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)
@@ -361,7 +373,8 @@ extension AppSettings {
                     action: bindings[button] ?? .disabled,
                     shortcut: shortcuts[button],
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
-                    urlString: profile.mappings.parsedButtonURLs[button]
+                    urlString: profile.mappings.parsedButtonURLs[button],
+                    scriptPath: profile.mappings.parsedButtonScriptPaths[button]
                 )
             }
             return profile.mappings.parsedSecondaryButtonBindings[button]?[trigger] ??
@@ -377,7 +390,8 @@ extension AppSettings {
                 action: buttonBindings[button] ?? .disabled,
                 shortcut: buttonShortcuts[button],
                 applicationProfileID: applicationProfileID(for: button),
-                urlString: urlString(for: button)
+                urlString: urlString(for: button),
+                scriptPath: scriptPath(for: button)
             )
         }
         return secondaryButtonBindings[button]?[trigger] ??
@@ -445,6 +459,7 @@ extension AppSettings {
             buttonShortcuts = profile.mappings.parsedButtonShortcuts
             buttonApplicationProfileIDs = profile.mappings.parsedButtonApplicationProfileIDs
             buttonURLs = profile.mappings.parsedButtonURLs
+            buttonScriptPaths = profile.mappings.parsedButtonScriptPaths
             secondaryButtonBindings = profile.mappings.parsedSecondaryButtonBindings
             applicationButtonProfiles = profile.mappings.parsedApplicationButtonProfiles
         }
@@ -766,11 +781,13 @@ extension AppSettings {
         let shortcut = bindings[trigger]?.shortcut
         let applicationProfileID = bindings[trigger]?.applicationProfileID
         let urlString = bindings[trigger]?.urlString
+        let scriptPath = bindings[trigger]?.scriptPath
         bindings[trigger] = ConfiguredButtonAction(
             action: action,
             shortcut: shortcut,
             applicationProfileID: applicationProfileID,
-            urlString: urlString
+            urlString: urlString,
+            scriptPath: scriptPath
         )
         secondaryButtonBindings[button] = bindings.isEmpty ? nil : bindings
     }
@@ -789,6 +806,24 @@ extension AppSettings {
             return
         }
         binding.urlString = normalized
+        bindings[trigger] = binding
+        secondaryButtonBindings[button] = bindings
+    }
+
+    func setScriptPath(
+        _ scriptPath: String?,
+        for button: RemoteButton,
+        trigger: ButtonTrigger
+    ) {
+        let normalized = CustomScriptPathPolicy.normalizedInput(scriptPath)
+        guard trigger != .singleClick else {
+            buttonScriptPaths[button] = normalized
+            return
+        }
+        guard var bindings = secondaryButtonBindings[button], var binding = bindings[trigger] else {
+            return
+        }
+        binding.scriptPath = normalized
         bindings[trigger] = binding
         secondaryButtonBindings[button] = bindings
     }
@@ -834,6 +869,7 @@ extension AppSettings {
             buttonShortcuts = [:]
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
+            buttonScriptPaths = [:]
             secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
         }
         saveSelectedRemoteProfileMappings()
@@ -964,6 +1000,7 @@ extension AppSettings {
             buttonShortcuts: mappings.parsedButtonShortcuts,
             buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
             buttonURLs: mappings.parsedButtonURLs,
+            buttonScriptPaths: mappings.parsedButtonScriptPaths,
             secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
             applicationButtonProfiles: appProfiles
         )

@@ -98,13 +98,15 @@ struct ActionFeedbackTests {
                 actionID: "commandPaste",
                 actionName: "Paste (Secret Title)",
                 result: .failure(.permissionDenied),
-                elapsedMilliseconds: 12
+                elapsedMilliseconds: 12,
+                detailOverride: "custom failure detail"
             ),
             strings: strings
         )
         #expect(ActionFeedbackCenter.defaultFailureDuration == 8)
         #expect(center.presentation?.kind == .failure)
         #expect(center.presentation?.action == .openSystemSettings)
+        #expect(center.presentation?.detail == "custom failure detail")
 
         // Subsequent success while a failure is visible is suppressed.
         center.record(
@@ -204,6 +206,7 @@ struct ActionFeedbackTests {
         #expect(!ConfiguredButtonAction(action: .volumeUp, shortcut: nil).showsActionSuccessFeedback)
         #expect(!ConfiguredButtonAction(action: .appSwitcher, shortcut: nil).showsActionSuccessFeedback)
         #expect(!ConfiguredButtonAction(action: .openCommonPhrases, shortcut: nil).showsActionSuccessFeedback)
+        #expect(!ConfiguredButtonAction(action: .runScript, shortcut: nil).showsActionSuccessFeedback)
     }
 
     @Test @MainActor func settingsTogglesPersistAndControlActionFeedbackVisibility() throws {

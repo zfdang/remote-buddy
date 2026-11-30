@@ -296,6 +296,7 @@ extension AppSettings {
                 buttonShortcuts: mappings.parsedButtonShortcuts,
                 buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
                 buttonURLs: mappings.parsedButtonURLs,
+                buttonScriptPaths: mappings.parsedButtonScriptPaths,
                 secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
                 applicationButtonProfiles: profiles
             )

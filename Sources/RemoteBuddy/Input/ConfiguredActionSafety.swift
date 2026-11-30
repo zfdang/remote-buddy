@@ -16,7 +16,7 @@ extension ButtonAction {
              .volumeUp, .volumeDown, .volumeMute, .brightnessUp, .brightnessDown,
              .playPause, .previousCommandLeft, .nextCommandRight,
              .toggleLongRecording, .openCommonPhrases, .openCustomApplication, .openURL,
-             .repeatSingleClick:
+             .runScript, .repeatSingleClick:
             return false
         default:
             preconditionFailure("Unhandled non-preset ButtonAction safety classification: \(self)")

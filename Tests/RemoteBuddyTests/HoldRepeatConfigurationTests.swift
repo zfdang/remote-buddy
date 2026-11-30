@@ -81,6 +81,19 @@ struct HoldRepeatConfigurationTests {
         }
     }
 
+    @Test func runScriptDoesNotInheritDefaultHoldRepeat() throws {
+        try withSettings { settings in
+            settings.setBaseBinding(
+                .init(action: .runScript, shortcut: nil, scriptPath: "/usr/bin/true"),
+                for: .up,
+                trigger: .singleClick,
+                profileID: nil
+            )
+            #expect(settings.defaultAction(for: .up, trigger: .longPress) == .disabled)
+            #expect(!settings.allowsHoldRepeat(for: .up))
+        }
+    }
+
     @Test(arguments: RemoteButton.xiaomiCases)
     func everyPhysicalButtonCanRepeatAndStopsOnRelease(button: RemoteButton) throws {
         try withSettings { settings in

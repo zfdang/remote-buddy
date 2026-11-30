@@ -11,6 +11,13 @@ struct OpenURLTestFeedback: Equatable {
     let succeeded: Bool
 }
 
+struct RunScriptTestFeedback: Equatable {
+    let button: RemoteButton
+    let trigger: ButtonTrigger
+    let scriptPath: String
+    let failureDetail: String?
+}
+
 extension SettingsView {
     func mappingTriggerEditor(
         _ button: RemoteButton,
@@ -100,6 +107,14 @@ extension SettingsView {
 
                     if currentCategory == .custom, configured.action == .openURL {
                         inlineURLEditor(
+                            button: button,
+                            trigger: trigger,
+                            configured: configured
+                        )
+                    }
+
+                    if currentCategory == .custom, configured.action == .runScript {
+                        inlineScriptEditor(
                             button: button,
                             trigger: trigger,
                             configured: configured
@@ -399,6 +414,119 @@ extension SettingsView {
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    @ViewBuilder
+    private func inlineScriptEditor(
+        button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction
+    ) -> some View {
+        let rawInput = configured.scriptPath ?? ""
+        let trimmed = CustomScriptPathPolicy.normalizedInput(rawInput)
+        let validatedPath = CustomScriptPathPolicy.validatedPath(from: rawInput)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(localization.text("run_script.input_title"))
+                .font(.system(size: 14, weight: .semibold))
+
+            TextField(
+                localization.text("run_script.placeholder"),
+                text: Binding(
+                    get: { configured.scriptPath ?? "" },
+                    set: { setMappingScriptPath($0, for: button, trigger: trigger) }
+                )
+            )
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 13))
+            .accessibilityIdentifier("button-mapping.run-script-field")
+
+            if trimmed != nil && validatedPath == nil {
+                Label(localization.text("run_script.invalid_hint"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if runScriptTestFeedback?.button == button,
+                      runScriptTestFeedback?.trigger == trigger,
+                      runScriptTestFeedback?.scriptPath == rawInput,
+                      let failureDetail = runScriptTestFeedback?.failureDetail {
+                Label(failureDetail, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(localization.text("run_script.help"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Button(localization.text("run_script.choose_path")) {
+                    chooseScriptPath(for: button, trigger: trigger)
+                }
+                .compatibilityButtonStyle(.standard)
+
+                Spacer()
+
+                Button(localization.text("common.action.clear")) {
+                    runScriptTestFeedback = nil
+                    setMappingScriptPath(nil, for: button, trigger: trigger)
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(trimmed == nil)
+
+                Button(localization.text("run_script.test")) {
+                    runScriptTest(for: button, trigger: trigger, configured: configured, rawInput: rawInput)
+                }
+                .compatibilityButtonStyle(.prominent)
+                .disabled(validatedPath == nil)
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func chooseScriptPath(for button: RemoteButton, trigger: ButtonTrigger) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.treatsFilePackagesAsDirectories = true
+        panel.message = localization.text("run_script.choose_path_message")
+        panel.prompt = localization.text("run_script.choose_path")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        runScriptTestFeedback = nil
+        setMappingScriptPath(url.path, for: button, trigger: trigger)
+    }
+
+    private func runScriptTest(
+        for button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction,
+        rawInput: String
+    ) {
+        runScriptTestFeedback = nil
+        _ = ScriptCommandRunner.run(path: configured.scriptPath) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    runScriptTestFeedback = RunScriptTestFeedback(
+                        button: button,
+                        trigger: trigger,
+                        scriptPath: rawInput,
+                        failureDetail: nil
+                    )
+                case let .failure(reason):
+                    runScriptTestFeedback = RunScriptTestFeedback(
+                        button: button,
+                        trigger: trigger,
+                        scriptPath: rawInput,
+                        failureDetail: reason.localizedDetail(using: localization)
+                    )
+                }
+            }
+        }
     }
 
     @ViewBuilder

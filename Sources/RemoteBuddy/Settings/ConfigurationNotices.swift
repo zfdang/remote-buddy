@@ -27,6 +27,7 @@ enum CorruptedSettingsNotice {
         "buttonShortcuts": buttonMappingItemKey,
         "buttonApplicationProfileIDs": buttonMappingItemKey,
         "buttonURLs": buttonMappingItemKey,
+        "buttonScriptPaths": buttonMappingItemKey,
         "secondaryButtonBindings": buttonMappingItemKey,
         "applicationButtonProfiles": buttonMappingItemKey,
         "customApplicationProfiles": customApplicationItemKey,

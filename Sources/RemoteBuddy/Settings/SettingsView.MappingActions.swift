@@ -183,6 +183,10 @@ extension SettingsView {
             return CustomActionURLPolicy.summaryLabel(for: configured.urlString)
                 ?? localization.text("open_url.not_configured")
         }
+        if configured.action == .runScript {
+            return CustomScriptPathPolicy.summaryLabel(for: configured.scriptPath)
+                ?? localization.text("run_script.not_configured")
+        }
         if detailed {
             return configured.action.detailedDisplayName(using: localization)
         }

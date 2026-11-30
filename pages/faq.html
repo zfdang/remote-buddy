@@ -524,8 +524,9 @@
   function openTargetDetails() {
     if (!location.hash) return;
     var target = document.getElementById(location.hash.slice(1));
-    if (target && target.tagName === "DETAILS") {
-      target.open = true;
+    var details = target && (target.tagName === "DETAILS" ? target : target.closest("details"));
+    if (details) {
+      details.open = true;
       target.scrollIntoView();
     }
   }

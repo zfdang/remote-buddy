@@ -227,10 +227,12 @@
       <div class="troubleshooting-body">
         <p><strong>On the remote, the gesture starts and stops recording.</strong> With hold-to-talk, hold the voice button while speaking and release it to stop. With hands-free toggle, tap once to start and again to stop. G9N9N Smart Toggle uses the length of the press to choose either gesture. T1 supports hands-free toggle, and Xiaomi remotes require hold-to-talk. See <a class="text-link" href="#hardware-voice-modes">which remotes support hands-free recording</a>.</p>
         <p><strong>In the input tool, the mode determines how the shortcut is interpreted.</strong> Match the shortcut and its mode in the Input Method Integration wizard. When your input tool supports hold-to-talk, use that mode and leave Tap Mode off in the wizard. If the tool uses a tap-to-toggle shortcut, enable Tap Mode as directed by the wizard.</p>
-        <ul>
-          <li><strong>Tap on the remote, hold in the input tool:</strong> Remote Buddy holds the shortcut from the first tap until the second tap.</li>
-          <li><strong>Hold on the remote, tap in the input tool:</strong> Remote Buddy triggers the shortcut at the start and end of recording. For macOS Dictation, follow the wizard’s instructions to set the shortcut to “Press 🌐 Twice.”</li>
-        </ul>
+        <p><strong>The two modes can differ. Remote Buddy translates between them automatically.</strong></p>
+        <ol>
+          <li><strong>Tap-to-toggle on a T1, hold-to-talk in Doubao.</strong> Tap the T1 voice button once and Remote Buddy holds down Doubao’s voice shortcut. You can let go of the remote and keep speaking. When you tap the button again, Remote Buddy releases the shortcut so Doubao stops recording and inserts the text.</li>
+          <li><strong>Hold-to-talk on a Xiaomi remote, tap-to-toggle in Typeless.</strong> When you hold down the remote’s voice button, Remote Buddy taps the Typeless shortcut once to start recording. When you release the voice button, Remote Buddy taps the shortcut again to stop recording and let Typeless transcribe.</li>
+        </ol>
+        <p>You can also use hold-to-talk on the remote with macOS Dictation. Set its shortcut to “Press 🌐 Twice” as shown in the wizard. Remote Buddy presses 🌐 twice at the start and once at the end.</p>
       </div>
     </details>
 

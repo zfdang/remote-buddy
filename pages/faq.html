@@ -237,6 +237,22 @@
       </div>
     </details>
 
+    <details class="troubleshooting-card" id="temporary-voice-shortcut">
+      <summary><span class="troubleshooting-question">怎么临时切换语音键发送的快捷键？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>先在相应的输入工具里设好两条不同的快捷键，并用电脑键盘试一下。</strong>遥控搭子只负责切换语音键发送哪一条。两条快捷键都应能用同一种<a class="text-link" href="#input-tool-hold-vs-tap">按住或点按方式</a>触发，切换时沿用输入法集成里的设置。</p>
+        <ol>
+          <li>在 macOS 版遥控搭子的「输入法集成」向导中，将常用的快捷键设为原热键。</li>
+          <li>在「按键映射」中选一个普通键，打开「自定义动作」，选择<strong>「临时切换语音键快捷键」</strong>，录入另一条已在输入工具里设好的快捷键。</li>
+          <li>按一下这个普通键切到备用热键，再按一下恢复。切换时不开麦。接着按语音键，遥控搭子才会开麦并发送当前热键。切换期间，「输入法集成」会在原热键上方显示「临时快捷键」。</li>
+        </ol>
+        <ul>
+          <li><strong>在 Chatterfly 的语音输入和指令模式之间切换。</strong>在 Chatterfly 的语音设置中，分别为「语音输入」和「指令模式」配置快捷键，并开启「快捷键全局可用」。在遥控搭子里把语音输入键设为原热键，把指令模式键设为备用。想下指令时，先按切换键，再按语音键说话。想继续听写时，再按一次切换键。</li>
+          <li><strong>在微信输入法和豆包输入法之间切换。</strong>先在微信输入法里设置语音快捷键并开启「快捷键全局生效」，再在豆包输入法里设置另一条语音快捷键并开启「全局唤起语音」。按<a class="text-link" href="#microphone-selection-comparison">选麦说明</a>分别配置两边的麦克风。以微信输入法为常用工具时，在遥控搭子里集成微信输入法，开启页内「已开启“快捷键全局生效”」开关，让遥控搭子跳过 macOS 输入源切换。将豆包的快捷键录成备用热键。切换后按语音键用豆包听写，再切回来就用微信输入法听写。</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="troubleshooting-card" id="choose-voice-shortcut">
       <summary><span class="troubleshooting-question">为什么建议尽量不用 Fn 作为语音热键？推荐用什么？</span></summary>
       <div class="troubleshooting-body">
@@ -300,6 +316,7 @@
             <ul>
               <li><strong>自定义快捷键：</strong>录制 Mac 上的任意单个按键或组合键（例如编辑器命令、录屏、全局触发键）。</li>
               <li><strong>打开网址 / URL Scheme：</strong>填写网页链接（如 <code>https://...</code>）或应用协议（如苹果原生<strong>「快捷指令」</strong>的 <code>shortcuts://run-shortcut?name=名称</code>），一键打开页面或执行多步快捷指令组合动作。</li>
+              <li><strong>临时切换语音键快捷键：</strong>让普通键在原热键和备用热键之间切换。每次按语音键时使用当前选中的热键。查看<a class="text-link" href="#temporary-voice-shortcut">设置步骤和使用示例</a>。</li>
             </ul>
           </li>
           <li><strong>原样透传（支持方向键映射的型号可选）：</strong>作为纯方向键直接按下/抬起，0 延迟响应，适合视频播放器长按倍速或光标持续移动（T1 遥控器方向键已固定为系统原生输入）。</li>

@@ -740,9 +740,8 @@ struct VoiceInputActivationTests {
         let (model, _) = makeModel()
         let settings = model.settings
         settings.temporaryVoiceKeyMode = .leftCommand
-        model.toggleTemporaryVoiceShortcut(.rightOption) {
-            Issue.record("A switch queued before verification must not be applied")
-        }
+        var applied: Bool?
+        model.toggleTemporaryVoiceShortcut(.rightOption) { applied = $0 }
         #expect(model.pendingTemporaryVoiceShortcut != nil)
         #expect(settings.effectiveVoiceKeyMode == .leftCommand)
 
@@ -755,8 +754,30 @@ struct VoiceInputActivationTests {
 
         #expect(settings.temporaryVoiceKeyMode == nil)
         #expect(model.pendingTemporaryVoiceShortcut == nil)
+        #expect(applied == false)
         #expect(settings.voiceKeyMode == .suggestedShortcut)
         #expect(settings.effectiveVoiceKeyMode == .suggestedShortcut)
+    }
+
+    @Test func repeatedTemporaryVoiceShortcutPressesOnlyReportAppliedChanges() {
+        let (model, _) = makeModel()
+        model.started = true
+        defer { model.started = false }
+        model.isStreaming = true
+        var applied: [Bool] = []
+        var refreshes = 0
+
+        model.toggleTemporaryVoiceShortcut(.rightOption) { applied.append($0) }
+        #expect(applied.isEmpty)
+        model.toggleTemporaryVoiceShortcut(.rightOption) { applied.append($0) }
+        #expect(applied == [false, false])
+        #expect(model.pendingTemporaryVoiceShortcut == nil)
+
+        model.toggleTemporaryVoiceShortcut(.rightOption) { applied.append($0) }
+        model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: { refreshes += 1 })
+        #expect(applied == [false, false, true])
+        #expect(refreshes == 1)
+        #expect(model.settings.effectiveVoiceKeyMode == .rightOption)
     }
 
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {

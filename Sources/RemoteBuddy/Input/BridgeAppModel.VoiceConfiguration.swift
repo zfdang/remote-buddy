@@ -159,8 +159,10 @@ extension BridgeAppModel {
 
     func verifyOnboardingVoiceBinding() {
         guard settings.stagedVoiceToolBinding != nil else { return }
+        let pendingChange = pendingTemporaryVoiceShortcut
         pendingTemporaryVoiceShortcut = nil
         settings.verifyOnboardingVoiceBinding()
+        pendingChange?.completion(false)
     }
 
     var canRefreshHIDMappingsNow: Bool {
@@ -178,9 +180,10 @@ extension BridgeAppModel {
                 settings.temporaryVoiceKeyMode = change.mode
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
-                change.didApply()
+                change.completion(true)
                 return
             }
+            change.completion(false)
         }
         if pendingVoiceToolMappingRefresh {
             pendingVoiceToolMappingRefresh = false
@@ -196,14 +199,21 @@ extension BridgeAppModel {
         flushPendingHIDServiceMappingRefreshIfNeeded(applyMappings: applyMappings)
     }
 
-    func toggleTemporaryVoiceShortcut(_ target: VoiceKeyMode, didApply: @escaping () -> Void) {
-        let selected = if let pendingTemporaryVoiceShortcut {
-            pendingTemporaryVoiceShortcut.mode
+    func toggleTemporaryVoiceShortcut(_ target: VoiceKeyMode, completion: @escaping (Bool) -> Void) {
+        let previousChange = pendingTemporaryVoiceShortcut
+        let selected = if let previousChange {
+            previousChange.mode
         } else {
             settings.temporaryVoiceKeyMode
         }
         let next = selected == target || target == settings.voiceKeyMode ? nil : target
-        pendingTemporaryVoiceShortcut = (next, didApply)
+        let willChange = next != settings.temporaryVoiceKeyMode
+        pendingTemporaryVoiceShortcut = willChange ? (next, completion) : nil
+        previousChange?.completion(false)
+        guard willChange else {
+            completion(false)
+            return
+        }
         flushPendingVoiceToolMappingRefresh()
     }
     var requiresOrderedVoiceFn: Bool {

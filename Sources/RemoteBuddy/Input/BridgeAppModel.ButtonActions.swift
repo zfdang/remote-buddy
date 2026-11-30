@@ -104,7 +104,9 @@ extension BridgeAppModel {
                 record(.failure(.configurationUnavailable), nil)
                 return false
             }
-            toggleTemporaryVoiceShortcut(target) { record(.success, nil) }
+            toggleTemporaryVoiceShortcut(target) { applied in
+                record(applied ? .success : .cancelled, nil)
+            }
             return true
         }
         if let presetApp = configured.action.presetApplication, sender == nil {

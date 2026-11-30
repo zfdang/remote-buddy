@@ -305,11 +305,7 @@ extension AppSettings {
         let previousTool = onboardingReturnConfiguration?.voiceTool
         completedOnboardingDestination = onboardingReturnConfiguration?.returnSection
             ?? onboardingPurpose.completionDestination
-        let confirmedProfiles = confirmedTransientOnboardingProfile().map { [$0] } ?? []
-        for profileID in unconfirmedTransientRemoteProfileIDs() {
-            _ = removeRemoteProfile(profileID, rememberAsForgotten: false)
-        }
-        unforgetRemotes(confirmedProfiles)
+        finalizeTransientOnboardingRemotes()
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
         recordFirstUseEvent(.completed, step: .complete)
         onboardingStep = .complete
@@ -318,6 +314,33 @@ extension AppSettings {
             (previousTool != nil && previousTool != onboardingVoiceTool) {
             bypassInputSourceSwitching = false
         }
+    }
+
+    func skipOnboarding() {
+        guard !isOnboardingComplete, !canDismissOnboarding else { return }
+        let skippedStep = onboardingStep
+        discardOnboardingVoiceTrial()
+        onboardingVoiceTrigger = nil
+        if verifiedVoiceToolBinding == nil {
+            onboardingVoiceTool = .unselected
+            bypassInputSourceSwitching = false
+            onboardingPreferredGesture = nil
+        }
+        finalizeTransientOnboardingRemotes()
+        synchronizeOnboardingRemoteWithSelectedProfile()
+        completedOnboardingDestination = .general
+        onboardingPurpose = .initialSetup
+        onboardingStep = .complete
+        onboardingCompletedVersion = Self.currentOnboardingVersion
+        AppLogger.shared.write("ONBOARDING skipped step=\(skippedStep.rawValue)")
+    }
+
+    private func finalizeTransientOnboardingRemotes() {
+        let confirmedProfiles = confirmedTransientOnboardingProfile().map { [$0] } ?? []
+        for profileID in unconfirmedTransientRemoteProfileIDs() {
+            _ = removeRemoteProfile(profileID, rememberAsForgotten: false)
+        }
+        unforgetRemotes(confirmedProfiles)
     }
 
     func restartOnboarding() {

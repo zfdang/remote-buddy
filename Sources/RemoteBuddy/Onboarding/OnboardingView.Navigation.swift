@@ -175,8 +175,7 @@ extension OnboardingView {
     func pauseIncompleteSetup() {
         guard !settings.isOnboardingComplete, !settings.canDismissOnboarding,
               !model.isVoiceConfigurationBusy else { return }
-        settings.discardOnboardingVoiceTrial()
-        onPauseSetup()
+        model.skipOnboardingSetup()
     }
 
     func continueFlow() {

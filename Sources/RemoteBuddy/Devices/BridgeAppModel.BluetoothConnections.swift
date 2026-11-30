@@ -264,10 +264,23 @@ extension BridgeAppModel {
     }
 
     func completeOnboardingSetup() {
+        finalizeOnboardingSetup {
+            settings.completeOnboarding()
+        }
+    }
+
+    func skipOnboardingSetup() {
+        guard !settings.isOnboardingComplete, !settings.canDismissOnboarding else { return }
+        finalizeOnboardingSetup {
+            settings.skipOnboarding()
+        }
+    }
+
+    private func finalizeOnboardingSetup(_ updateSettings: () -> Void) {
         for profileID in settings.unconfirmedTransientRemoteProfileIDs() {
             _ = performRemoveRemoteDevice(profileID, discardingSetupCandidate: true)
         }
-        settings.completeOnboarding()
+        updateSettings()
         applyHIDSettings()
         refreshRemoteDiscovery()
     }

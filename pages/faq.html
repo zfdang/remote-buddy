@@ -192,17 +192,12 @@
     <details class="troubleshooting-card" id="microphone-selection-comparison">
       <summary><span class="troubleshooting-question">输入工具里的麦克风该选「自动检测 / 自动选择」还是「Remote Buddy Mic」？两者有什么优劣？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>核心建议：如果目标输入工具支持「自动检测」或「自动选择」，优先推荐选择自动；只有在工具没有自动选项（或自动检测无法正常收音）时，才手动选择 <code>Remote Buddy Mic</code>。</strong></p>
-        <p>两种选择在日常使用中的差异与优劣如下：</p>
+        <p><strong>先试「自动检测／自动选择」，连接蓝牙耳机后再确认一次实际收音来源。</strong></p>
         <ul>
-          <li><strong>方式一：选择「自动检测 / 自动选择」（强烈推荐）</strong><br>
-          <strong>优势：</strong>实测豆包输入法选择「自动检测」后，用键盘开始语音输入时可使用电脑麦克风，用遥控器开始时可使用遥控器麦克风，无需手动切换。<br>
-          <strong>其他工具：</strong>在 macOS 听写中，先将「麦克风来源」设为「自动」，再用遥控器试说一句。如果收不到遥控器的声音，手动选择 <code>Remote Buddy Mic</code>。</li>
-          <li><strong>方式二：手动指定 <code>Remote Buddy Mic</code>（无自动选项时的备选）</strong><br>
-          <strong>优势：</strong>音频输入源唯一锁定到遥控器虚拟麦克风，不受电脑上其他麦克风干扰，在不支持自动选麦的工具中也稳定可用。<br>
-          <strong>劣势：</strong>Remote Buddy 仅在遥控器收音期间向 <code>Remote Buddy Mic</code> 输出音频（平时保持空闲）。因此，一旦把输入工具固定设为 <code>Remote Buddy Mic</code>，<strong>在不使用遥控器时（直接用电脑键盘发起语音输入）将无法收到你的声音，不能正常工作</strong>，需要改回自动或电脑麦克风才能恢复。</li>
+          <li><strong>自动选麦：</strong>实测豆包选择「自动检测」后，键盘发起语音可用电脑麦克风，遥控器发起语音可用遥控器麦克风。但自动选择取决于输入工具和当前设备。连接带麦克风的蓝牙耳机后，输入工具可能选中耳机麦克风，即使用遥控器按下语音键，它也可能在收耳机的声音。耳机麦克风启用期间，耳机的播放音质也可能下降。<a class="text-link" href="https://support.apple.com/en-ie/102217">Apple 对蓝牙耳机音质变化的说明（英文）</a></li>
+          <li><strong>手动选 <code>Remote Buddy Mic</code>：</strong>在耳机保持连接时，用遥控器试说一句。如果工具显示当前麦克风，可以直接核对。若选中了耳机麦克风、收不到遥控器的声音，或工具没有自动选项，请在输入工具里选 <code>Remote Buddy Mic</code> 后重试。耳机仍可作为播放设备。固定选麦后，虚拟麦克风只在遥控器收音时有声音。要改用键盘发起语音并从电脑或耳机收音，请把输入工具切回自动或选中相应麦克风。</li>
         </ul>
-        <p><strong>补充说明：</strong>无论选用哪种方式，通常都<strong>无需修改 macOS 的「系统默认麦克风」</strong>；只有极少数本身不提供选麦设置的系统级工具（如系统 Siri），才需要在「系统设置 → 声音 → 输入」中切换。</p>
+        <p>macOS 听写也可以先试「自动」，收不到遥控器的声音时再手动选择 <code>Remote Buddy Mic</code>。如果工具没有自己的选麦设置、只跟随系统输入，再到「系统设置 → 声音 → 输入」选择麦克风。</p>
       </div>
     </details>
   </section>

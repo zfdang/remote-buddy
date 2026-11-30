@@ -192,17 +192,12 @@
     <details class="troubleshooting-card" id="microphone-selection-comparison">
       <summary><span class="troubleshooting-question">Should I choose "Auto Detect / Automatic" or "Remote Buddy Mic" in my input tool? What are the pros and cons?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Recommendation: Whenever your voice input tool supports "Auto Detect" or "Automatic" microphone selection, choose the automatic option first. Only select <code>Remote Buddy Mic</code> manually when an automatic option is unavailable (or if auto-detection fails to pick up remote audio).</strong></p>
-        <p>Here is how the two choices compare in everyday use:</p>
+        <p><strong>Try Auto Detect or Automatic first, then recheck the microphone source after connecting Bluetooth headphones.</strong></p>
         <ul>
-          <li><strong>Option 1: Auto Detect / Automatic (Strongly Recommended)</strong><br>
-          <strong>Benefit:</strong> With Auto Detect selected in Doubao, we verified that keyboard dictation can use the Mac microphone and remote dictation can use the remote microphone without changing settings.<br>
-          <strong>Other tools:</strong> In macOS Dictation, try Automatic for the microphone source and speak into the remote. If Dictation does not pick up audio from the remote, select <code>Remote Buddy Mic</code>.</li>
-          <li><strong>Option 2: Manually Selecting <code>Remote Buddy Mic</code> (Fallback when Automatic is Unavailable)</strong><br>
-          <strong>Pros:</strong> Locks the input tool exclusively to the remote's virtual microphone, avoiding interference from other microphones and working reliably in tools that lack an automatic option.<br>
-          <strong>Cons:</strong> Remote Buddy only streams audio to <code>Remote Buddy Mic</code> while a remote voice session is active. As a result, once your input tool is locked to <code>Remote Buddy Mic</code>, <strong>dictation will not hear your voice or work normally when you are not using the remote</strong> (such as triggering voice typing from your keyboard), until you switch the tool back to automatic or your computer microphone.</li>
+          <li><strong>Automatic selection:</strong> In Doubao, we verified that keyboard-triggered voice input can use the Mac microphone and remote-triggered voice input can use the remote’s microphone. The choice depends on the input tool and the devices connected. After you connect Bluetooth headphones with a microphone, the tool may pick the headset mic and keep using it even when you start voice input with the remote. Playback quality can also drop while the headset mic is in use. <a class="text-link" href="https://support.apple.com/en-ie/102217">Apple’s explanation of Bluetooth headphone audio quality</a></li>
+          <li><strong>Manually select <code>Remote Buddy Mic</code>:</strong> With the headphones connected, speak a test sentence using the remote. Check the active microphone if the tool displays it. If it picked the headset mic, misses the remote’s audio, or offers no automatic option, select <code>Remote Buddy Mic</code> in the input tool and try again. You can keep the headphones as your playback device. The virtual mic carries audio only during remote recording. To start voice input from the keyboard and use the Mac or headset mic, switch the input tool back to Automatic or select the appropriate microphone.</li>
         </ul>
-        <p><strong>Note:</strong> In both cases, you normally do <strong>not</strong> need to change macOS's <strong>System Default Microphone</strong>—only tools without their own microphone setting (such as Siri) require selecting <code>Remote Buddy Mic</code> in <strong>System Settings → Sound → Input</strong>.</p>
+        <p>For macOS Dictation, try Automatic first and select <code>Remote Buddy Mic</code> if it misses the remote’s audio. If a tool has no microphone setting and follows the system input, choose the microphone under System Settings → Sound → Input.</p>
       </div>
     </details>
   </section>

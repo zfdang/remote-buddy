@@ -751,7 +751,7 @@ extension ButtonAction {
         guard !isAppInternal, self != .disabled else { return false }
         if presetApplication != nil { return false }
         switch self {
-        case .openCustomApplication, .openURL:
+        case .openCustomApplication, .openURL, .toggleTemporaryVoiceShortcut:
             return false
         default:
             return true

@@ -219,6 +219,7 @@
 "action.focus_input" = "聚焦输入框";
 "action.open_custom_application" = "打开自定义 APP";
 "action.open_url" = "打开网址 / URL Scheme";
+"action.toggle_temporary_voice_shortcut" = "临时切换语音键快捷键";
 "open_url.input_title" = "目标网址或 URL Scheme";
 "open_url.placeholder" = "https://example.com 或 shortcuts://run-shortcut?name=快捷指令名称";
 "open_url.help" = "支持网页链接（https://）或应用协议（如 shortcuts://run-shortcut?name=...）。可借由系统「快捷指令」实现安全的多步组合动作。";
@@ -1002,6 +1003,8 @@
 "settings.integration.supported_tools" = "支持的语音工具";
 "settings.integration.active_badge" = "当前使用";
 "settings.integration.shortcut_title" = "语音触发方式";
+"settings.integration.temporary_voice_shortcut" = "%1$@（%2$@）";
+"voice_shortcut.switched" = "当前语音键快捷键：%@";
 "settings.integration.bypass_switch_title" = "已开启“快捷键全局生效”";
 "settings.integration.bypass_switch_detail" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在输入法设置中开启全局语音快捷键。";
 "settings.integration.bypass_switch_title.weixin" = "已开启“快捷键全局生效”";

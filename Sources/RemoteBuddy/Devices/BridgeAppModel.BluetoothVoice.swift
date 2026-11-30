@@ -321,6 +321,12 @@ extension BridgeAppModel {
     }
 
     func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {
+        defer {
+            if pendingTemporaryVoiceShortcut != nil {
+                // The bridge may still report pending work until its stop callback returns.
+                DispatchQueue.main.async { [weak self] in self?.flushPendingVoiceToolMappingRefresh() }
+            }
+        }
         guard let identifier = bridge.deviceIdentifier else { return }
         if (identifier == voiceSession.activeDeviceIdentifier && pendingVoiceKeyActivationOwner == .bluetooth) ||
             voiceSession.pendingStart.identifier == identifier {

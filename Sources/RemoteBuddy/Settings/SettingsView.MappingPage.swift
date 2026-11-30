@@ -35,10 +35,14 @@ extension SettingsView {
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
 
-    func setMappingShortcut(_ shortcut: CustomKeyboardShortcut?, for button: RemoteButton, trigger: ButtonTrigger) {
+    func setMappingShortcut(
+        _ shortcut: CustomKeyboardShortcut?,
+        action: ButtonAction = .customShortcut,
+        for button: RemoteButton, trigger: ButtonTrigger
+    ) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
         configured.shortcut = shortcut
-        if shortcut != nil { configured.action = .customShortcut }
+        if shortcut != nil { configured.action = action }
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
 
@@ -336,7 +340,14 @@ extension SettingsView {
 
     var voiceTriggerStatus: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(settings.voiceKeyMode.displayName(using: localization), systemImage: "keyboard")
+            let original = settings.voiceKeyMode
+            let effective = settings.isTestingVoiceTrigger ? original : settings.effectiveVoiceKeyMode
+            let originalName = original.displayName(using: localization)
+            let text = effective == original ? originalName : LocalizedMessage(
+                "settings.integration.temporary_voice_shortcut",
+                arguments: [effective.displayName(using: localization), originalName]
+            ).text(using: localization)
+            Label(text, systemImage: "keyboard")
             Label(localization.text(settings.voiceFnTapModeEnabled
                 ? "settings.integration.tap_enabled" : "settings.integration.tap_disabled"),
                 systemImage: "hand.tap")

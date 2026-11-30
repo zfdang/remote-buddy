@@ -73,7 +73,8 @@ extension SettingsView {
                         installedBundleIdentifiers: installedBundleIdentifiers,
                         onSelect: { action in
                             applicationShortcutCaptureProfileID = nil
-                            if action == .customShortcut {
+                            if action.usesShortcutConfiguration {
+                                shortcutCaptureAction = action
                                 shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
                             } else {
                                 setMappingAction(action, for: button, trigger: trigger)
@@ -90,7 +91,7 @@ extension SettingsView {
                         )
                     }
 
-                    if currentCategory == .custom, configured.action == .customShortcut {
+                    if currentCategory == .custom, configured.action.usesShortcutConfiguration {
                         inlineShortcutEditor(
                             button: button,
                             trigger: trigger,
@@ -126,10 +127,15 @@ extension SettingsView {
             get: { shortcutCaptureTarget == ShortcutEditingTarget(button: button, trigger: trigger) },
             set: { if !$0 { shortcutCaptureTarget = nil } }
         )) {
-            KeyboardShortcutEditor(shortcut: configured.shortcut, purpose: .mapping, onSelect: { shortcut in
-                setMappingShortcut(shortcut, for: button, trigger: trigger)
-                shortcutCaptureTarget = nil
-            }, onCancel: { shortcutCaptureTarget = nil })
+            let action = shortcutCaptureAction
+            KeyboardShortcutEditor(
+                shortcut: configured.action == action ? configured.shortcut : nil,
+                purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
+                onSelect: { shortcut in
+                    setMappingShortcut(shortcut, action: action, for: button, trigger: trigger)
+                    shortcutCaptureTarget = nil
+                }, onCancel: { shortcutCaptureTarget = nil }
+            )
         }
     }
 
@@ -310,6 +316,7 @@ extension SettingsView {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(localization.text("shortcut.keyboard.choose")) {
                 applicationShortcutCaptureProfileID = nil
+                shortcutCaptureAction = configured.action
                 shortcutCaptureTarget = target
             }
             .compatibilityButtonStyle(.standard)

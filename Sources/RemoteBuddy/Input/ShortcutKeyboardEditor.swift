@@ -55,8 +55,7 @@ struct ShortcutKeyboardSelection {
     func canUse(for purpose: ShortcutKeyboardPurpose) -> Bool {
         guard let shortcut else { return false }
         if purpose == .mapping { return true }
-        if let modifier = shortcut.standaloneModifier { return VoiceKeyMode(standaloneModifier: modifier) != nil }
-        return VoiceKeyMode.supportsShortcut(shortcut)
+        return VoiceKeyMode(configuredShortcut: shortcut) != nil
     }
 
     func validationHintKey(for purpose: ShortcutKeyboardPurpose) -> String? {

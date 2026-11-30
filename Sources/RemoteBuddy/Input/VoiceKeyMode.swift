@@ -131,6 +131,16 @@ enum VoiceKeyMode: Hashable, RawRepresentable, Codable, CaseIterable, Identifiab
 }
 
 extension VoiceKeyMode {
+    init?(configuredShortcut: CustomKeyboardShortcut) {
+        if let modifier = configuredShortcut.standaloneModifier {
+            self.init(standaloneModifier: modifier)
+        } else if Self.supportsShortcut(configuredShortcut) {
+            self = .shortcut(configuredShortcut)
+        } else {
+            return nil
+        }
+    }
+
     init?(standaloneModifier: StandaloneKeyboardModifier) {
         switch standaloneModifier {
         case .function: self = .function

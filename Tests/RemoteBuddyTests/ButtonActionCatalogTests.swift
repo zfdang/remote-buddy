@@ -37,6 +37,9 @@ struct ButtonActionCatalogTests {
         let store = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         store.select(.simplifiedChinese)
+        #expect(ButtonAction.toggleTemporaryVoiceShortcut.displayName(using: store) == "临时切换语音键快捷键")
+        let overrideLabel = LocalizedMessage("settings.integration.temporary_voice_shortcut", arguments: ["A", "B"])
+        #expect(overrideLabel.text(using: store) == "A（B）")
         #expect(ButtonAction.appSwitcher.displayName(using: store) == "切换应用")
         #expect(ButtonAction.appSwitcher.shortcutDisplayLabel == "⌘Tab")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "切换应用 (⌘Tab)")
@@ -55,6 +58,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.tab.detailedDisplayName(using: store) == "切换焦点 (⇥)")
 
         store.select(.english)
+        #expect(overrideLabel.text(using: store) == "A (B)")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "App Switcher (⌘Tab)")
         #expect(ButtonAction.missionControl.detailedDisplayName(using: store) == "Mission Control (⌃↑)")
         #expect(ButtonAction.notificationCenter.detailedDisplayName(using: store) == "Notification Center (fn N)")
@@ -108,6 +112,21 @@ struct ButtonActionCatalogTests {
                 _ = action.category
             }
         }
+    }
+
+    @Test func temporaryVoiceShortcutKeepsItsPayloadWhenTheMappingIsSaved() throws {
+        let mapping = ConfiguredButtonAction(
+            action: .toggleTemporaryVoiceShortcut,
+            shortcut: .init(keyCode: 15, modifierFlags: [.control, .command], keyLabel: "R"),
+            urlString: "https://example.com"
+        )
+        let normalized = mapping.normalizedForAction()
+        let restored = try JSONDecoder().decode(
+            ConfiguredButtonAction.self, from: JSONEncoder().encode(normalized)
+        )
+        #expect(restored.action.category == .custom)
+        #expect(restored.shortcut == mapping.shortcut)
+        #expect(restored.urlString == nil)
     }
 
     @Test func presetApplicationsSupportAlternateBundleIdentifiersAndNewEntries() {

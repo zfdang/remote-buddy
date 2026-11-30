@@ -79,13 +79,8 @@ struct VoiceTriggerPicker: View {
     }
 
     private func accept(_ shortcut: CustomKeyboardShortcut) {
-        if let modifier = shortcut.standaloneModifier,
-           let mode = VoiceKeyMode(standaloneModifier: modifier) {
-            onSelect(mode)
-            editing = false
-        } else if VoiceKeyMode.supportsShortcut(shortcut) {
-            onSelect(.shortcut(shortcut))
-            editing = false
-        }
+        guard let mode = VoiceKeyMode(configuredShortcut: shortcut) else { return }
+        onSelect(mode)
+        editing = false
     }
 }

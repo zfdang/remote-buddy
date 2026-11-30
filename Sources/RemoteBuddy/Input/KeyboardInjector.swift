@@ -438,6 +438,8 @@ enum KeyboardInjector {
                         "modifier_flags=\(eventFlags.rawValue) standalone=false"
                 )
             }
+        case .toggleTemporaryVoiceShortcut:
+            return false
         case .focusInput, .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .directPassthrough:
             break
         default:

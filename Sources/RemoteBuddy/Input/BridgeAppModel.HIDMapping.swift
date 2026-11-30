@@ -89,7 +89,7 @@ extension BridgeAppModel {
 
         let canFallbackVoiceKeyMode = Self.canFallbackVoiceKeyMode(
             isStreaming: isStreaming,
-            allowVoiceKeyModeFallback: allowVoiceKeyModeFallback
+            allowVoiceKeyModeFallback: allowVoiceKeyModeFallback && settings.temporaryVoiceKeyMode == nil
         )
         var powerKeySuppressed: Bool
         if requiresOrderedVoiceFn {
@@ -187,8 +187,8 @@ extension BridgeAppModel {
                 )
             }
         } else {
-            if requestedFnTapMode {
-                if !settings.isTestingVoiceTrigger { settings.voiceFnTapModeEnabled = false }
+            if requestedFnTapMode, !settings.isTestingVoiceTrigger, settings.temporaryVoiceKeyMode == nil {
+                settings.voiceFnTapModeEnabled = false
             }
             voiceFnTapSession.setEnabled(false)
             powerKeySuppressed = applyVoiceFunctionMapping(

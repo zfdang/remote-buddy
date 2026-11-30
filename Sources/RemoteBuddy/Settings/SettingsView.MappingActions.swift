@@ -175,6 +175,13 @@ extension SettingsView {
         if configured.action == .customShortcut, let shortcut = configured.shortcut {
             return shortcut.visualDisplayName(using: localization)
         }
+        if configured.action == .toggleTemporaryVoiceShortcut, let shortcut = configured.shortcut {
+            if detailed {
+                let title = configured.action.displayName(using: localization)
+                return "\(title) · \(shortcut.detailedDisplayName(using: localization))"
+            }
+            return "⇄ \(shortcut.visualDisplayName(using: localization))"
+        }
         if configured.action == .openCustomApplication {
             return settings.customApplicationProfile(id: configured.applicationProfileID)?.displayName
                 ?? localization.text("custom_application.not_configured")

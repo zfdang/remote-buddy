@@ -72,10 +72,18 @@ extension BridgeAppModel {
             let now = DispatchTime.now().uptimeNanoseconds
             let elapsedMs = Int((now >= startedAt ? now - startedAt : 0) / 1_000_000)
             let handlers = extraHandlers ?? ActionFeedbackActionHandlers(retry: retryHandler)
+            let displayName: String
+            if configured.action == .toggleTemporaryVoiceShortcut, result == .success {
+                displayName = LocalizedMessage("voice_shortcut.switched", arguments: [
+                    self.settings.effectiveVoiceKeyMode.displayName(using: localization),
+                ]).text(using: localization)
+            } else {
+                displayName = actionName
+            }
             let event = ActionFeedbackEvent(
                 operationID: operationID,
                 actionID: configured.action.rawValue,
-                actionName: actionName,
+                actionName: displayName,
                 result: result,
                 elapsedMilliseconds: elapsedMs,
                 presentsSuccess: presentsSuccess,
@@ -87,6 +95,17 @@ extension BridgeAppModel {
         guard !audio.suspensionState.isSuspended else {
             record(.failure(.notStarted), nil)
             return false
+        }
+        if configured.action == .toggleTemporaryVoiceShortcut {
+            guard let shortcut = configured.shortcut,
+                  let target = VoiceKeyMode(configuredShortcut: shortcut),
+                  !settings.isTestingVoiceTrigger,
+                  settings.onboardingVoiceTool != .macosDictation else {
+                record(.failure(.configurationUnavailable), nil)
+                return false
+            }
+            toggleTemporaryVoiceShortcut(target) { record(.success, nil) }
+            return true
         }
         if let presetApp = configured.action.presetApplication, sender == nil {
             guard KeyboardInjector.resolvePresetApplicationURL(

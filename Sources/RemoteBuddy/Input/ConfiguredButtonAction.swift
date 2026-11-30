@@ -44,7 +44,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
     func normalizedForAction() -> ConfiguredButtonAction {
         ConfiguredButtonAction(
             action: action,
-            shortcut: action == .customShortcut ? shortcut : nil,
+            shortcut: action.usesShortcutConfiguration ? shortcut : nil,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil
         )
@@ -228,6 +228,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     // Custom & passthrough
     case customShortcut
     case openURL
+    case toggleTemporaryVoiceShortcut
     case repeatSingleClick
     case directPassthrough = "direct_passthrough"
 
@@ -287,6 +288,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .brightnessDown: return localization.text("action.brightness_down")
         case .customShortcut: return localization.text("action.custom_shortcut")
         case .openURL: return localization.text("action.open_url")
+        case .toggleTemporaryVoiceShortcut: return localization.text("action.toggle_temporary_voice_shortcut")
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .openRemoteBuddy: return localization.text("action.open_remote_mic")
@@ -414,7 +416,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
             return .commonPhrases
         case .openCustomApplication:
             return .applications
-        case .customShortcut, .openURL, .repeatSingleClick:
+        case .customShortcut, .openURL, .toggleTemporaryVoiceShortcut, .repeatSingleClick:
             return .custom
         default:
             preconditionFailure("Unhandled non-preset ButtonAction category: \(self)")
@@ -423,6 +425,10 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
 
     var isAppInternal: Bool {
         self == .toggleLongRecording || self == .openCommonPhrases
+    }
+
+    var usesShortcutConfiguration: Bool {
+        self == .customShortcut || self == .toggleTemporaryVoiceShortcut
     }
 
     static func pickerActions(

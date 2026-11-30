@@ -166,6 +166,16 @@ extension BridgeAppModel {
 
     func flushPendingVoiceToolMappingRefresh(applyMappings: (() -> Void)? = nil) {
         guard canRefreshHIDMappingsNow else { return }
+        if let change = pendingTemporaryVoiceShortcut, !isVoiceConfigurationBusy {
+            pendingTemporaryVoiceShortcut = nil
+            if !settings.isTestingVoiceTrigger, settings.onboardingVoiceTool != .macosDictation {
+                settings.temporaryVoiceKeyMode = change.mode
+                pendingVoiceToolMappingRefresh = false
+                if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
+                change.didApply()
+                return
+            }
+        }
         if pendingVoiceToolMappingRefresh {
             pendingVoiceToolMappingRefresh = false
             if applyMappings == nil {
@@ -178,6 +188,17 @@ extension BridgeAppModel {
             return
         }
         flushPendingHIDServiceMappingRefreshIfNeeded(applyMappings: applyMappings)
+    }
+
+    func toggleTemporaryVoiceShortcut(_ target: VoiceKeyMode, didApply: @escaping () -> Void) {
+        let selected = if let pendingTemporaryVoiceShortcut {
+            pendingTemporaryVoiceShortcut.mode
+        } else {
+            settings.temporaryVoiceKeyMode
+        }
+        let next = selected == target || target == settings.voiceKeyMode ? nil : target
+        pendingTemporaryVoiceShortcut = (next, didApply)
+        flushPendingVoiceToolMappingRefresh()
     }
     var requiresOrderedVoiceFn: Bool {
         (settings.effectiveVoiceKeyMode == .function && !settings.effectiveVoiceFnTapModeEnabled &&
@@ -207,10 +228,11 @@ extension BridgeAppModel {
             AppLogger.shared.write("VOICE FN TAP cleanup blocked reason=accessibility_unavailable")
             return
         }
-        AppLogger.shared.write("VOICE FN TAP failed reason=\(failure.rawValue) fallback=hardware_fn")
+        let fallback = settings.temporaryVoiceKeyMode == nil ? "hardware_fn" : "preserve_integrated_settings"
+        AppLogger.shared.write("VOICE FN TAP failed reason=\(failure.rawValue) fallback=\(fallback)")
         if settings.isTestingVoiceTrigger {
             settings.discardOnboardingVoiceTrial()
-        } else {
+        } else if settings.temporaryVoiceKeyMode == nil {
             settings.voiceFnTapModeEnabled = false
         }
         voiceFnTapSession.setEnabled(false)

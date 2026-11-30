@@ -219,6 +219,7 @@
 "action.focus_input" = "Focus Input Field";
 "action.open_custom_application" = "Open Custom App";
 "action.open_url" = "Open URL / URL Scheme";
+"action.toggle_temporary_voice_shortcut" = "Temporarily Switch Voice Shortcut";
 "open_url.input_title" = "Target URL or URL Scheme";
 "open_url.placeholder" = "https://example.com or shortcuts://run-shortcut?name=MyShortcut";
 "open_url.help" = "Supports web URLs (https://) and app schemes such as shortcuts://run-shortcut?name=..., letting you run Apple Shortcuts for safe multi-step workflows.";
@@ -1005,6 +1006,8 @@
 "settings.integration.supported_tools" = "Supported Voice Tools";
 "settings.integration.active_badge" = "Current";
 "settings.integration.shortcut_title" = "Voice trigger";
+"settings.integration.temporary_voice_shortcut" = "%1$@ (%2$@)";
+"voice_shortcut.switched" = "Voice shortcut: %@";
 "settings.integration.bypass_switch_title" = "\"Global Shortcut\" Enabled";
 "settings.integration.bypass_switch_detail" = "When enabled, Remote Buddy will no longer proactively switch macOS input sources, avoiding focus loss in apps like Antigravity. Please ensure global voice shortcut is enabled in input method settings.";
 "settings.integration.bypass_switch_title.weixin" = "\"Global Shortcut\" Enabled";

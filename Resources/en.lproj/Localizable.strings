@@ -653,7 +653,7 @@
 "onboarding.voice_tool.guide.screenshot.typeless_settings" = "In Typeless → Settings → Shortcuts → Dictate, set the shortcut to “%@” (press-to-start/stop mode; remote tap conversion follows the current pairing plan).";
 "onboarding.voice_tool.guide.screenshot.typeless_input_microphone" = "In Typeless → Settings → Microphone, choose Auto-detect. If unavailable, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.open_wispr_flow" = "Open Wispr Flow";
-"onboarding.voice_tool.guide.open_wispr_flow.detail" = "Open Wispr Flow and leave it running in the background. To follow the screenshots, set App Language to English in Settings → General.";
+"onboarding.voice_tool.guide.open_wispr_flow.detail" = "Open Wispr Flow and leave it running in the background.";
 "onboarding.voice_tool.guide.configure_wispr_flow" = "Set the Wispr Flow Voice Shortcut";
 "onboarding.voice_tool.guide.screenshot.wispr_flow_settings" = "In Wispr Flow → Settings → General, click Change next to Shortcuts and set Push to talk to “%@”. Hold the shortcut to dictate and release it to finish.";
 "onboarding.voice_tool.guide.screenshot.wispr_flow_input_microphone" = "In Wispr Flow → Settings → General, click Change next to Microphone. Try Auto-detect first. If Flow uses the wrong microphone or the voice test does not pick up remote audio, choose Remote Buddy Mic.";

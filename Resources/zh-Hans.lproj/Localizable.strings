@@ -652,7 +652,7 @@
 "onboarding.voice_tool.guide.screenshot.typeless_settings" = "在 Typeless → 设置 → 快捷键 → 语音输入中，将快捷键设为“%@”（按一下开始、再按一下结束模式；遥控器点按转换以当前方案为准）。";
 "onboarding.voice_tool.guide.screenshot.typeless_input_microphone" = "在 Typeless → 设置 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.open_wispr_flow" = "打开 Wispr Flow";
-"onboarding.voice_tool.guide.open_wispr_flow.detail" = "启动 Wispr Flow 并保持它在后台运行。为便于对照截图，请在 Settings → General 中将 App Language 设为 English。";
+"onboarding.voice_tool.guide.open_wispr_flow.detail" = "启动 Wispr Flow 并保持它在后台运行。";
 "onboarding.voice_tool.guide.configure_wispr_flow" = "设置 Wispr Flow 语音快捷键";
 "onboarding.voice_tool.guide.screenshot.wispr_flow_settings" = "在 Wispr Flow → Settings → General 中，点击 Shortcuts 旁的 Change，将 Push to talk 设为“%@”。按住快捷键说话，松开结束。";
 "onboarding.voice_tool.guide.screenshot.wispr_flow_input_microphone" = "在 Wispr Flow → Settings → General 中，点击 Microphone 旁的 Change。先试用 Auto-detect。如果 Wispr Flow 选错麦克风，或语音测试收不到遥控器声音，请直接选择 Remote Buddy Mic。";

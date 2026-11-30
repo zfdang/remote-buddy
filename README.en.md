@@ -91,7 +91,7 @@ Bluetooth pairing alone does not establish compatibility: the remote must use a 
 | [Voice Buddy](https://myvoicebuddy.com/en.html) | 100% local offline AI voice input & polish tool on Apple Silicon, supporting Hold and Toggle modes with automatic microphone selection (or Remote Buddy Mic) and `Fn` trigger |
 | [NetEase Bageshuo](https://bug.youdao.com/) | Dedicated setup entry with voice shortcut and microphone configuration |
 | Typeless | Configure its voice shortcut and start/stop behavior |
-| Wispr Flow | Configure the Push to talk shortcut in English settings. Try Auto-detect for the microphone, or select Remote Buddy Mic if needed |
+| Wispr Flow | Configure the Push to talk shortcut. Try Auto-detect for the microphone, or select Remote Buddy Mic if needed |
 | macOS Dictation | Built in, no third-party app; set the shortcut to Press 🌐 Twice. Holding the remote presses Fn twice to start, and releasing it presses Fn once to stop |
 | Other voice-input tools | Configure a custom shortcut under Other Tools |
 

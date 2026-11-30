@@ -409,7 +409,7 @@
 "permission.post_event.description" = "Send simulated keystrokes to start voice input and run mapped keyboard shortcuts.";
 "permission.post_event.setup.accessibility" = "Enable Remote Buddy in System Settings → Privacy & Security → Accessibility. Both keyboard permissions use this setting.";
 "permission.post_event.setup.device_control" = "Enable Remote Buddy in System Settings → Privacy & Security → Device Control and Data Access. Both keyboard permissions use this setting.";
-"permission.post_event.setup.split" = "In System Settings → Privacy & Security → System & App Protection Override, add Remote Buddy with + if needed. Choose Override System Protections (also called Bypass System Protections) and confirm system-wide access. Restart Remote Buddy if needed.";
+"permission.post_event.setup.split" = "macOS 27.3 cannot grant keystroke-sending permission on its own. In System Settings → Privacy & Security → System & App Protection Override, add Remote Buddy with + if needed and choose Override System Protections (also called Bypass System Protections). This grants control of the whole Mac; Remote Buddy uses it only to simulate keystrokes and does nothing else. Restart Remote Buddy if needed.";
 "onboarding.permissions.detail.permissions_only" = "Complete the four permission checks before continuing.";
 "onboarding.side.permissions_only" = "Permissions";
 "permissions.upgrade_identity_help" = "If access was lost after an update, keep Remote Buddy in Applications and grant the missing permission again.";

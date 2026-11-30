@@ -409,7 +409,7 @@
 "permission.post_event.description" = "模拟按键以唤起语音输入，或执行遥控器映射的键盘快捷键。";
 "permission.post_event.setup.accessibility" = "前往「系统设置 → 隐私与安全性 → 辅助功能」，为遥控搭子开启权限。这两项权限共用此设置。";
 "permission.post_event.setup.device_control" = "前往「系统设置 → 隐私与安全性 → 设备控制和数据访问」，为遥控搭子开启权限。这两项权限共用此设置。";
-"permission.post_event.setup.split" = "前往「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」。如未列出遥控搭子，点「＋」添加。选择「Override System Protections」（也称「Bypass System Protections／绕过系统保护」），确认系统范围授权。必要时重启遥控搭子。";
+"permission.post_event.setup.split" = "macOS 27.3 无法单独授予「发送全局快捷键」的权限。前往「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」，如未列出遥控搭子，点「＋」添加，选择「Override System Protections」（也称「Bypass System Protections／绕过系统保护」）。此项会授予整台 Mac 的控制权；遥控搭子只用它模拟按键，不会做其他事情。必要时重启遥控搭子。";
 "onboarding.permissions.detail.permissions_only" = "先完成四项权限检查，再继续。";
 "onboarding.side.permissions_only" = "权限检查";
 "permissions.upgrade_identity_help" = "如果升级后权限失效，请将遥控搭子保留在“应用程序”中，并重新授予缺失的权限。";

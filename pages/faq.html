@@ -4,25 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>常见问答 (FAQ) · Remote Buddy 遥控搭子</title>
-  <meta name="description" content="Remote Buddy（遥控搭子）使用常见问答：遥控器选购推荐、点按免提与按住说话区别、为什么有的遥控器只能长按、60秒录音物理上限原理解析、按键直通模式、按应用按键映射、常用语设置、应用集成、输入法长按点按转换、Fn热键排障以及 Windows 平台安装与使用指南。">
+  <meta name="description" content="遥控搭子常见问答，涵盖 macOS 安装、权限与虚拟麦克风、遥控器连接、输入法集成、语音触发、按键映射、常用语、应用集成和 Windows 设置。">
   <meta name="theme-color" content="#203a68">
   <link rel="canonical" href="https://remote.zfdang.com/faq.html">
   <link rel="alternate" hreflang="zh-CN" href="https://remote.zfdang.com/faq.html">
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/faq_en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/faq.html">
   <link rel="icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="style.css?v=261123win">
+  <link rel="stylesheet" href="style.css?v=261130faq">
 </head>
 <body>
 <header class="nav wrap device-nav">
   <a class="brand" href="index.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>遥控搭子</small></span></a>
   <nav aria-label="页面导航">
-    <a href="#hardware">硬件选购</a>
-    <a href="#voice-buttons">按键与语音</a>
-    <a href="#integrations">应用集成</a>
-    <a href="#input-methods">输入法与转换</a>
-    <a href="#troubleshooting">排障与安全</a>
-    <a href="#windows-guide">Windows 指南</a>
     <a class="nav-home" href="index.html">返回首页</a>
     <span class="language-switch" aria-label="语言"><b aria-current="page">中文</b><a href="faq_en.html" lang="en">English</a></span>
   </nav>
@@ -32,13 +26,94 @@
   <div class="downloads-head">
     <p class="eyebrow">使用指南 · 常见问答</p>
     <h1 class="section-title">常见问答 (FAQ)</h1>
-    <p class="lead-sub">汇总 Remote Buddy（遥控搭子）在硬件选购、语音触发、按键映射与按应用覆盖、按键直通、常用语面板、应用集成、输入法生态、常见疑难排障以及 Windows 平台安装配置方面的完整解答。</p>
+    <p class="lead-sub">从设置权限、连接遥控器到配置语音输入、按键和应用集成，按主题查找对应的操作步骤。</p>
+    <nav class="faq-topics" aria-label="FAQ 目录">
+      <a href="#troubleshooting">macOS 安装</a>
+      <a href="#permissions-microphone">权限与麦克风</a>
+      <a href="#hardware">遥控器连接与选购</a>
+      <a href="#input-methods">输入法集成</a>
+      <a href="#voice-buttons">语音触发</a>
+      <a href="#button-mapping">按键映射</a>
+      <a href="#common-phrases">常用语</a>
+      <a href="#integrations">应用集成</a>
+      <a href="#windows-guide">Windows 指南</a>
+    </nav>
   </div>
 
-  <!-- 一、硬件支持与选购推荐 -->
+  <section class="troubleshooting" id="troubleshooting" aria-labelledby="cat-troubleshooting-title">
+    <h2 class="section-title" id="cat-troubleshooting-title">macOS 安装</h2>
+
+    <details class="troubleshooting-card" id="macos-gatekeeper">
+      <summary><span class="troubleshooting-question">下载 macOS 安装包（.pkg）后提示“无法打开……无法验证开发者”或“包含恶意软件”怎么办？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>这是 macOS 对未经过 Apple 商业公证的开源安装包触发的正常 Gatekeeper 防护提示。</strong>Remote Buddy 为 GPL-3.0-only 开源免费软件，当前未购买收费的 Apple Developer ID 商业开发者证书及向苹果官方服务器提交公证（Notarization），因此通过浏览器下载的 <code>.pkg</code>（包含主安装包与通用卸载包）在直接双击时会被系统拦截。只要你确认包体来自官网镜像（<code>remote.zfdang.com</code>）或官方仓库 <a class="text-link" href="https://github.com/zfdang/remote-buddy/releases">zfdang/remote-buddy Releases ↗</a>，即可放心通过以下任一方式放行安装：</p>
+        <ol>
+          <li><strong>方法一：访达右键「打开」（推荐，适用于多数 macOS 版本）</strong><br>在「访达（Finder）」的「下载」目录中，<strong>按住 <code>Control</code> 键点击（或鼠标右键）</strong><code>.pkg</code> 文件并选择<strong>「打开」</strong>，随后在弹出的确认框中点击<strong>「打开」</strong>即可进入安装向导。（注：macOS 15 Sequoia 及更新系统若右键仍不显示“打开”按钮，请改用下方方法二。）</li>
+          <li><strong>方法二：在「系统设置」中放行（通用，支持 macOS 14 / 15 及以上）</strong><br>先关闭刚才的双击拦截弹窗，打开 Mac 的<strong>「系统设置」→「隐私与安全性」</strong>，向下滚动到<strong>「安全性」</strong>区域，找到“已阻止使用 <code>Remote_Buddy_...pkg</code>……”的提示并点击右侧<strong>「仍要打开」</strong>，输入开机密码或触控 ID 授权后即可继续安装。</li>
+          <li><strong>方法三：终端命令移除隔离属性（命令行用户）</strong><br>在「终端」中运行以下命令清除下载文件的 Quarantine 隔离标记，之后即可直接双击 <code>.pkg</code> 安装（如安装卸载包或特定文件名，请替换为实际文件名）：<br><code>xattr -d com.apple.quarantine ~/Downloads/Remote_Buddy_*.pkg</code></li>
+        </ol>
+        <p>以上放行操作仅需在初次安装时执行一次，安装完成后日常使用和虚拟麦克风驱动运行不会再重复触发此提示。</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="troubleshooting" id="permissions-microphone" aria-labelledby="cat-permissions-title">
+    <h2 class="section-title" id="cat-permissions-title">权限与麦克风</h2>
+
+    <details class="troubleshooting-card" id="macos-permissions">
+      <summary><span class="troubleshooting-question">遥控搭子需要哪些 macOS 权限？</span></summary>
+      <div class="troubleshooting-body">
+        <p>在设置向导第一步，或在遥控搭子的「权限与麦克风」页面检查以下四项：</p>
+        <ul>
+          <li><strong>蓝牙：</strong>连接遥控器，并接收遥控器麦克风传来的声音。</li>
+          <li><strong>输入监控：</strong>读取遥控器的实体按键。</li>
+          <li><strong>辅助功能（无障碍）：</strong>定位和聚焦前台 App 的输入框，操作界面控件。</li>
+          <li><strong>发送全局快捷键：</strong>模拟键盘按键，触发语音输入或执行映射的快捷键。</li>
+        </ul>
+        <p>旧版 macOS 的最后两项共用一个系统设置入口。使用 macOS 27.3 Beta 2 时，请按<a class="text-link" href="#macos-27-3-beta-2-shortcuts">系统范围授权步骤</a>操作。</p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="macos-27-3-beta-2-shortcuts">
+      <summary><span class="troubleshooting-question">macOS 27.3 Beta 2 怎么开启遥控器语音快捷键？</span></summary>
+      <div class="troubleshooting-body">
+        <p>macOS 27.3 Beta 2 改了权限。除了「无障碍」，遥控搭子还需要「系统与 App 保护覆盖」的系统范围授权。逐个 App 授权无法启用遥控器的全局语音快捷键。</p>
+        <p>打开「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」，如未列出遥控搭子，点 <strong>＋</strong> 添加。选择 <strong>Override System Protections</strong>（也称 <strong>Bypass System Protections／绕过系统保护</strong>），确认 <strong>Allow System &amp; App Protection Override</strong>，然后重启遥控搭子。 <a class="text-link" href="https://support.apple.com/en-us/149699">Apple 授权说明</a></p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="virtual-microphone">
+      <summary><span class="troubleshooting-question">找不到 Remote Buddy Mic，怎么办？它如何处理音频？</span></summary>
+      <div class="troubleshooting-body">
+        <p><code>Remote Buddy Mic</code> 是随 macOS 安装包装好的虚拟麦克风。遥控搭子通过它把遥控器的语音交给你选的输入工具。遥控搭子不采集使用统计，不保存录音或识别文字，不上传日志。语音识别遵循所选工具自己的隐私设置。</p>
+        <ol>
+          <li>打开遥控搭子的「权限与麦克风」，在「虚拟麦克风驱动」中点「刷新音频设备」。</li>
+          <li>仍未检测到时，点「打开驱动安装说明」，按提示检查安装。安装后仍未显示时，重启 Mac 再刷新。</li>
+          <li>看到 <code>Remote Buddy Mic</code> 后，按<a class="text-link" href="#microphone-selection-comparison">输入工具的选麦建议</a>完成设置。</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="microphone-selection-comparison">
+      <summary><span class="troubleshooting-question">输入工具里的麦克风该选「自动检测 / 自动选择」还是「Remote Buddy Mic」？两者有什么优劣？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>核心建议：如果目标输入工具支持「自动检测」或「自动选择」，优先推荐选择自动；只有在工具没有自动选项（或自动检测无法正常收音）时，才手动选择 <code>Remote Buddy Mic</code>。</strong></p>
+        <p>两种选择在日常使用中的差异与优劣如下：</p>
+        <ul>
+          <li><strong>方式一：选择「自动检测 / 自动选择」（强烈推荐）</strong><br>
+          <strong>优势：</strong>实测豆包输入法选择「自动检测」后，用键盘开始语音输入时可使用电脑麦克风，用遥控器开始时可使用遥控器麦克风，无需手动切换。<br>
+          <strong>其他工具：</strong>在 macOS 听写中，先将「麦克风来源」设为「自动」，再用遥控器试说一句。如果收不到遥控器的声音，手动选择 <code>Remote Buddy Mic</code>。</li>
+          <li><strong>方式二：手动指定 <code>Remote Buddy Mic</code>（无自动选项时的备选）</strong><br>
+          <strong>优势：</strong>音频输入源唯一锁定到遥控器虚拟麦克风，不受电脑上其他麦克风干扰，在不支持自动选麦的工具中也稳定可用。<br>
+          <strong>劣势：</strong>Remote Buddy 仅在遥控器收音期间向 <code>Remote Buddy Mic</code> 输出音频（平时保持空闲）。因此，一旦把输入工具固定设为 <code>Remote Buddy Mic</code>，<strong>在不使用遥控器时（直接用电脑键盘发起语音输入）将无法收到你的声音，不能正常工作</strong>，需要改回自动或电脑麦克风才能恢复。</li>
+        </ul>
+        <p><strong>补充说明：</strong>无论选用哪种方式，通常都<strong>无需修改 macOS 的「系统默认麦克风」</strong>；只有极少数本身不提供选麦设置的系统级工具（如系统 Siri），才需要在「系统设置 → 声音 → 输入」中切换。</p>
+      </div>
+    </details>
+  </section>
+
   <section class="troubleshooting" id="hardware" aria-labelledby="cat-hardware-title">
-    <p class="eyebrow">硬件兼容</p>
-    <h2 class="section-title" id="cat-hardware-title">一、硬件支持与选购推荐</h2>
+    <h2 class="section-title" id="cat-hardware-title">遥控器连接与选购</h2>
 
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Remote Buddy 支持哪些遥控器？</span></summary>
@@ -63,26 +138,38 @@
     </details>
 
     <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">Remote Buddy 有 Windows 版本吗？与 macOS 版有什么区别？</span></summary>
+      <summary><span class="troubleshooting-question">遥控器如何重新配对或清除绑定？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>有。Remote Buddy 拥有独立的 Windows 开源版本，代码托管于独立的开源仓库：<a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows ↗</a>。</strong></p>
-        <p>两个版本的核心特性与区别如下：</p>
+        <p>当需要更换电脑或遇到蓝牙连接状态异常时，可按各机型方法重置与配对：</p>
         <ol>
-          <li><strong>技术栈与架构：</strong>macOS 版使用原生 Swift / AppKit 开发，针对 CoreAudio 与 IOHID 系统深度优化；Windows 版采用原生 <strong>C# / .NET 10 LTS (WPF)</strong> 构建，自包含单文件绿色免安装发布（无需预装 .NET 运行库）。</li>
-          <li><strong>麦克风驱动：</strong>macOS 版内嵌了自主研发的 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，随安装包一站式装好；Windows 版因内核驱动强制签名机制，<strong>需配合微软 WHQL 认证的第三方虚拟声卡 <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver ↗</a></strong>（软件向导内置一键下载与安装入口，会优先从官网镜像下载并支持 VB-Audio 官网回退）。</li>
-          <li><strong>按键与型号支持：</strong>两个版本均完整实现 ATVV 语音协议状态机与首尾音防护时序。已验证 <strong>Google Chromecast 遥控器（G9N9N）</strong>、<strong>小米蓝牙语音遥控器 2 / 2 Pro</strong> 与 <strong>T1 飞鼠遥控器</strong>，支持单击、长按、双击触发快捷键、媒体控制或常用文本。</li>
-          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端（支持通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（默认 <code>Ctrl + Alt + V</code>）等全局语音工具。</li>
+          <li><strong>Google G9N9N：</strong>
+            <ul>
+              <li><strong>重新配对广播</strong>：同时长按正面的<strong>「返回（Back）」与「主页（Home）」键约 3 秒</strong>，直到机身底部的白色指示灯开始慢闪呼吸，进入蓝牙广播配对状态；在 Mac「系统设置 → 蓝牙」中忽略旧记录并重新配对。</li>
+              <li><strong>出厂重置（Hard Reset）</strong>：若蓝牙死锁，取出两节 AAA 电池，<strong>按住正面的「主页键」不松手</strong>同时装回电池，继续保持按住直到指示灯由常亮变为脉冲闪烁后再松开，遥控器即可完全重置并自动进入待配对状态。（注：遥控器本体上<strong>没有</strong>圆形物理按键，请勿与 Chromecast 电视棒机身上的按钮混淆）。</li>
+            </ul>
+          </li>
+          <li><strong>小米蓝牙遥控器 2 / 2 Pro（RC001 / RC003）：</strong>
+            <ul>
+              <li><strong>重新配对广播</strong>：靠近设备（建议 10~20 厘米），<strong>同时长按「主页键」与「菜单键」约 3~5 秒</strong>，听到滴声或指示灯快闪即进入配对状态；在 Mac 蓝牙中搜索并连接。</li>
+              <li><strong>清除旧绑定 / 复位</strong>：在原设备的蓝牙列表中点击“忽略/删除此设备”；RC001 电池版可取下电池断电复位，RC003 2 Pro 充电版若无响应可插入底部 Type-C 充电线唤醒并重新长按配对。</li>
+            </ul>
+          </li>
+          <li><strong>T1 飞鼠键盘语音遥控器（T1-Remote）：</strong>
+            <ul>
+              <li><strong>蓝牙直连配对</strong>：<strong>同时长按「主页键（Home）」与「返回键（Back）」</strong>，直到指示灯由快闪转为<strong>慢闪</strong>，进入蓝牙广播配对状态（配对 Mac 必须使用蓝牙直连 <code>T1-Remote</code>，勿插 2.4G 接收器）。</li>
+              <li><strong>异常复位</strong>：取下电池断电数秒后再装入（内置锂电款插侧面 Type-C 充电复位），重新执行 <code>Home + Back</code> 配对。</li>
+            </ul>
+          </li>
         </ol>
-        <p>如果你使用的是 Windows 电脑，可直接前往 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a>（或 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases 页面 ↗</a>）获取压缩包，详细安装与配置步骤请参阅下方 <a class="text-link" href="#windows-guide">六、Windows 平台安装与使用指南 ↓</a>。</p>
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="hardware-voice-modes">
       <summary><span class="troubleshooting-question">为什么有的遥控器不支持点按免提模式，而只能按住说话？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>根本原因在于遥控器内部的硬件电路与蓝牙音频传输协议设计：</strong></p>
         <p><strong>硬件电平与麦克风供电紧耦合（如小米遥控器）：</strong>专为电视盒子设计的遥控器，为了最大程度省电，将麦克风供电与语音按键的物理按下深度绑定——只有当你的手指按住物理键时，硬件电路才给麦克风通电并建立蓝牙推流；一旦手指松开，遥控器硬件芯片会立刻切断麦克风供电并终止音频发送。由于其固件不支持通过电脑下发指令来“远程开启并维持麦克风”，因此无论软件如何控制，松手后遥控器都无法再采集到任何声音。</p>
-        <p><strong>为什么修改输入法设置也无效？</strong>不少用户尝试在微信输入法或豆包输入法中将设置改为“点按开始 / 点按结束”，发现依然无法点按免提。这是因为输入法的设置仅改变了电脑软件自身的等待状态，无法改变蓝牙遥控器芯片的物理断电行为。遥控器松手即停止推流，输入法自然也就收不到声音。</p>
+        <p>输入工具的按键设置只影响软件如何响应热键。手势和工具的配置方式见<a class="text-link" href="#input-tool-hold-vs-tap">长按与点按</a>。</p>
         <p><strong>哪些遥控器能支持点按免提？</strong><br><strong>Google G9N9N：</strong>支持高级全双工双向控制指令。Remote Buddy 可以在你短按一下后，通过蓝牙指令让遥控器持续供电收音（底部白灯常亮），直到再次点按才发指令让其休眠。<br><strong>T1 飞鼠遥控器：</strong>出厂固件原生设计即为“按一下开麦推流、再按一下关麦断流”的免提逻辑，无需手指持续按压。</p>
       </div>
     </details>
@@ -103,36 +190,82 @@
     </details>
   </section>
 
-  <!-- 二、语音触发与按键模式 -->
-  <section class="troubleshooting" id="voice-buttons" aria-labelledby="cat-voice-title">
-    <p class="eyebrow">操作逻辑</p>
-    <h2 class="section-title" id="cat-voice-title">二、语音触发与按键模式</h2>
+  <section class="troubleshooting" id="input-methods" aria-labelledby="cat-input-title">
+    <h2 class="section-title" id="cat-input-title">输入法集成</h2>
+    <p>语音热键怎么选、长按和点按怎么配合？查看<a class="text-link" href="#voice-buttons">语音触发</a>。</p>
 
     <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">按键模式（点按免提）与长按模式（按住说话）的区别是什么？</span></summary>
+      <summary><span class="troubleshooting-question">目前为止支持哪些输入法和语音工具？</span></summary>
       <div class="troubleshooting-body">
-        <p>Remote Buddy 提供了两种核心的语音触发范式，并在 G9N9N 上实现了两者的智能融合：</p>
-        <p><strong>1. 长按模式（按住说话 / Hold to Talk）：</strong><br>按住语音键时麦克风开始收音并触发输入工具；松开按键时立即停止录音并触发文本上屏。适合微信回复短消息、单句搜索、灵感备忘录等日常高频片段输入，操作最符合对讲机直觉。</p>
-        <p><strong>2. 按键模式（点按免提 / Hands-Free Toggle）：</strong><br>按一下语音键开启收音，此时双手可以完全脱离遥控器自由打字或查阅资料；整段讲话完毕后，再按一下语音键结束并上屏。非常适合持续几分钟的会议发言、长文听写口述等场景。</p>
-        <p><strong>3. G9N9N 独有的“智能切换模式”（默认推荐）：</strong><br>系统会自动根据你的按压时长做出精准裁决：如果按下时间小于 0.7 秒松手，自动判定为点按免提（持续收音，直至下次点按结束）；如果按下超过 0.7 秒，则自动转为按住说话（松手立即结束）。无需进设置切换，兼得两家之长。</p>
-        <p><strong>注意区分「遥控器按键方式」与「输入工具自身的长按 / 点按设置」：</strong>以上介绍的是<strong>遥控器端</strong>的触发方式；至于它与微信输入法、豆包等输入工具设置中的「长按模式 / 免按模式」如何配合，以及为什么向导中的「点按热键模式」默认保持关闭，请参阅 <a class="text-link" href="#input-tool-hold-vs-tap">第四节：输入工具设置中的“长按”与“点按”是什么意思？它和遥控器的长按、点按有什么区别？ →</a></p>
+        <p>Remote Buddy 原生兼容所有支持<strong>全局快捷键触发</strong>且支持<strong>选择麦克风（或跟随系统声音输入）</strong>的 macOS 语音软件——不仅限于语音输入法，也包括语音助手和独立录音工具。内置官方适配的工具列表（按软件中的适配顺序排列）如下：</p>
+        <p><strong>1. 微信输入法（WeType）：</strong>微信官方输入法，支持在输入法设置中配置语音快捷键，并可开启“快捷键全局生效”实现免切输入法极速唤起。</p>
+        <p><strong>2. 豆包输入法（Doubao）：</strong>字节跳动推出的 AI 语音输入利器，识别准确度极高，具备大模型智能润色与“全局唤起语音”功能。</p>
+        <p><strong>3. 腾讯 Chatterfly：</strong>通过全局语音快捷键，在腾讯 Chatterfly 中按住说话、松开结束。</p>
+        <p><strong>4. Voice Buddy（语音搭子）：同系列自研离线推荐</strong><br>基于 Apple Silicon 神经引擎实现 100% 本地离线 AI 语音输入与润色，声音与文字全程不上传云端，零隐私泄露风险，毫秒级响应，与 Remote Buddy 开箱即用完美协同。</p>
+        <p><strong>5. 网易叭哥说（Bageshuo）：</strong>网易 AI 语音输入工具，主打端到端极速语音上屏与大模型内容润色修正。</p>
+        <p><strong>6. Typeless：</strong>按向导设置全局语音快捷键，使用点按模式。</p>
+        <p><strong>7. macOS 听写（Apple Dictation）：免安装系统自带</strong><br>系统原生内置，无需安装第三方软件，在 Apple Silicon 设备上可离线运行。请按向导将快捷键设为连按两次 Fn／地球键。</p>
+        <p><strong>8. 其他语音工具（Other Voice App）：</strong>支持任意第三方语音输入工具，以及系统 Siri、微信 AI 录音笔、独立录音软件等<strong>不向输入框回填文字</strong>的语音助手或录音工具。</p>
+        <p>配置语音工具时，让应用与向导使用相同的热键，并核对<a class="text-link" href="#microphone-selection-comparison">麦克风来源</a>和<a class="text-link" href="#input-tool-hold-vs-tap">长按／点按模式</a>。工具只收音、不向输入框写入文字时，在向导里选择「其他语音工具」，实测唤醒和收音后勾选「该工具不会向输入框写入文字」。</p>
       </div>
     </details>
 
     <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">为什么强烈建议避免使用 Fn 键作为语音热键？推荐使用什么热键？</span></summary>
+      <summary><span class="troubleshooting-question">微信和豆包输入法里的全局语音快捷键选项有什么用？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>核心原因：Fn / 地球键（🌐）是 macOS 系统与各类桌面应用中最容易发生冲突的单键。</strong></p>
+        <p><strong>背景与默认行为：</strong>微信输入法和豆包输入法在 macOS 上属于系统输入源（Input Source）。在默认情况下，如果你当前处于系统自带英文（ABC）或其它输入法，按下遥控器语音键时，Remote Buddy 会主动调用系统接口将输入法切换为微信输入法或豆包，以确保能够唤起语音输入。</p>
+        <p><strong>为什么提供该选项？</strong><br>
+        在某些对焦点极其敏感的应用（例如 <strong>Antigravity、VS Code、终端（Terminal）或部分代码编辑器</strong>）中，系统层面的输入法切换（TIS 切换）可能导致正在编辑的输入框瞬间<strong>丢失光标焦点</strong>，或者引起轻微界面卡顿。<br>
+        而微信输入法和豆包输入法客户端自身都支持后台全局监听唤起：
+        </p>
         <ul>
-          <li><strong>极易被第三方应用抢占：</strong>许多常用的桌面应用（最典型的如桌面端微信）会在后台静默注册全局 Fn 监听。一旦被占用，遥控器发出的 Fn 信号会被微信率先拦截，导致你选择的第三方语音输入工具根本收不到信号。</li>
-          <li><strong>容易触发 macOS 系统原生行为：</strong>在 macOS 默认设置中，按下 🌐 键通常用于“显示表情符号与符号”或“切换输入源”，经常导致屏幕弹出 Emoji 面板或打字法被切走。</li>
-          <li><strong>排查繁琐成本高：</strong>单键冲突非常隐蔽，一旦遇到语音失灵，用户往往需要在 macOS 系统设置、微信快捷键以及其他后台软件中逐个排查，排错体验很差。</li>
+          <li><strong>微信输入法：</strong>在设置中支持「快捷键全局生效」（无需切换输入法，按下快捷键全局弹出语音浮窗）。</li>
+          <li><strong>豆包输入法：</strong>在设置中支持「全局唤起语音」。</li>
         </ul>
-        <p><strong>官方推荐实践：</strong></p>
-        <p>在 Remote Buddy 与你的输入工具中，<strong>强烈建议改用不易冲突的自定义多修饰组合键（例如 <code>Ctrl (⌃) + Option (⌥) + V</code>）</strong>作为语音热键：</p>
-        <p>多修饰组合键拥有极高的全局唯一性，几乎不会被系统功能或日常应用程序占用，无需任何繁琐的系统排查设置即可获得长期稳定、开箱即用的触发体验！</p>
+        <p><strong>选项的作用与效果：</strong></p>
+        <ol>
+          <li><strong>跳过输入法切换，彻底杜绝丢焦：</strong>在 Remote Buddy 的「输入法集成」中开启该开关后，Remote Buddy 将<strong>完全不再主动切换 macOS 系统输入法</strong>，直接向系统派发语音快捷键。这彻底解决了 Antigravity、VS Code 等编辑器中的光标失焦问题。</li>
+          <li><strong>零延迟极速唤起：</strong>由于省去了系统输入法上下文切换的等待时间，语音唤起更灵敏、零卡顿。</li>
+        </ol>
+        <p><strong>重要使用前提：</strong><br>
+        开启此选项前，<strong>务必确保已在对应输入法客户端内部开启了全局快捷键</strong>：<br>
+        • <strong>微信输入法：</strong>打开微信键盘设置 → 快捷键 → 勾选<strong>「快捷键全局生效」</strong>。<br>
+        • <strong>豆包输入法：</strong>打开豆包输入法设置 → 语音输入 → 开启<strong>「全局唤起语音」</strong>。<br>
+        <em>注意：若输入法本身未开启全局功能，而在 Remote Buddy 中开启了此选项，当系统处于英文 ABC 时按遥控器可能无法呼出语音。</em>
+        </p>
       </div>
     </details>
+  </section>
+
+  <section class="troubleshooting" id="voice-buttons" aria-labelledby="cat-voice-title">
+    <h2 class="section-title" id="cat-voice-title">语音触发</h2>
+    <p>想配置遥控器上的其他按键？查看<a class="text-link" href="#button-mapping">按键映射</a>。</p>
+
+    <details class="troubleshooting-card" id="input-tool-hold-vs-tap">
+      <summary><span class="troubleshooting-question">遥控器和输入工具里的「长按」「点按」怎么配合？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>遥控器端决定怎样收音。</strong>按住说话是按住语音键收音、松手结束。点按免提是按一下开始、再按一下结束。G9N9N 的「智能切换」会根据按住时间判断两种手势，T1 支持点按免提，小米遥控器需要按住说话。各型号的限制见<a class="text-link" href="#hardware-voice-modes">遥控器连接与选购</a>。</p>
+        <p><strong>输入工具端决定怎样接收语音快捷键。</strong>在「输入法集成」向导里，设置与输入工具相同的语音热键和触发模式。工具支持长按时优先用长按，并在向导中保持「点按模式」关闭。工具使用点按快捷键时，按向导启用「点按模式」。</p>
+        <ul>
+          <li><strong>遥控器点按，输入工具长按：</strong>第一次点按开始收音，遥控搭子一直按住语音快捷键，直到你第二次点按结束。</li>
+          <li><strong>遥控器长按，输入工具点按：</strong>遥控搭子在开始和结束收音时各触发一次快捷键。macOS 听写请按向导设置为「按两下 🌐 键」。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="fn-voice-shortcut">
+      <summary><span class="troubleshooting-question">Fn／地球键触发不了语音，或者弹出了表情面板，怎么办？</span></summary>
+      <div class="troubleshooting-body">
+        <p>给第三方语音工具设置热键时，优先用组合键，例如 <code>Ctrl (⌃) + Option (⌥) + V</code>，并让输入工具和遥控搭子的向导使用同一个组合键。</p>
+        <p>如果要继续用 Fn／地球键触发第三方工具，请在 Mac 的「系统设置 → 键盘」中把「按下 🌐 键时」设为「不执行任何操作」。如果桌面端微信占用了 Fn，在「微信 → 设置 → 快捷键」中修改冲突的那一项。</p>
+        <p>如果使用的是 macOS 自带听写，请在「系统设置 → 键盘 → 听写 → 快捷键」按向导设置为「按两下 🌐 键」。</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="troubleshooting" id="button-mapping" aria-labelledby="cat-mapping-title">
+    <h2 class="section-title" id="cat-mapping-title">按键映射</h2>
+    <p>普通输入框可以使用，但密码框里没有反应？查看<a class="text-link" href="#secure-input">安全输入的限制</a>。</p>
 
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">“按键映射”里每个按键都可以设置哪些动作？有什么常见的设置例子？</span></summary>
@@ -197,209 +330,6 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">“常用语（Common Phrases）”有什么用处？如何设置和唤出？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>功能定位：</strong>用于高频固定文本的一键快速粘贴。例如你的个人邮箱、收件地址、常用客服话术、终端长命令、代码 Snippet 等，无需每次重复打字或语音念出。</p>
-        <p><strong>设置与唤出方式：</strong></p>
-        <ol>
-          <li>打开 Remote Buddy「按键映射」界面，点击任意按键的触发格（单击、双击或长按），切换到<strong>「常用语」</strong>动作分类，点击<strong>「调整常用语」</strong>进入常用语管理面板。</li>
-          <li>在常用语管理面板中，可以编辑词条内容、设定简短标签，并将常用语直接分配绑定给遥控器上的实体按键（方向键、OK 键以及当前遥控器支持的功能键）。</li>
-          <li>在按键映射网格中，将任意按键的单击、双击或长按设置为<strong>「常用语」</strong>动作。</li>
-        </ol>
-        <p><strong>使用与独占保护机制：</strong>按下常用语唤出键后，屏幕中央会浮现常用语按键面板，展示各个按键绑定的词条。此时遥控器的按键会被常用语面板独占处理，按下对应按键即可将绑定的文本自动粘贴（通过虚拟按键模拟 <code>Command+V</code>）到当前输入框中。常用语面板关闭后，各按键立即恢复正常的映射或直通功能，互不影响。</p>
-      </div>
-    </details>
-  </section>
-
-  <!-- 三、应用集成与核心作用 -->
-  <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">
-    <p class="eyebrow">高效协同</p>
-    <h2 class="section-title" id="cat-integrations-title">三、应用集成与核心作用</h2>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">“应用集成”是干什么用的？它有什么作用？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>核心作用：</strong>「应用集成」的作用是<strong>在支持的应用程序处于当前前台窗口时，按下语音键自动将光标定位到对话输入框中</strong>，避免因当前焦点不在输入框上而导致无法输入文字。</p>
-        <p><strong>具体工作场景与原理：</strong></p>
-        <ul>
-          <li><strong>解决丢焦痛点，免除手动拿鼠标点击：</strong>在日常使用中，当你打开微信聊天窗口、ChatGPT、Antigravity、Claude、DeepSeek 或 WorkBuddy 时，经常会先用鼠标滚轮翻看历史消息或点击其他区域，此时<strong>光标焦点并不在输入框中</strong>。如果没有应用集成，直接按遥控器说话，识别出的文字会因为没有受焦的输入框而打在空气中。</li>
-          <li><strong>按下语音键自动智能对焦：</strong>开启对应应用集成后，按下遥控器语音键的瞬间，Remote Buddy 会通过 macOS Accessibility 辅助功能树，自动寻找并聚焦到该窗口的主消息输入框；如果你的光标本来就已经在某个输入框内，则会优先沿用当前选中的输入框。</li>
-        </ul>
-      </div>
-    </details>
-  </section>
-
-  <!-- 四、输入法生态与模式转换 -->
-  <section class="troubleshooting" id="input-methods" aria-labelledby="cat-input-title">
-    <p class="eyebrow">输入工具</p>
-    <h2 class="section-title" id="cat-input-title">四、输入法生态与模式转换</h2>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">目前为止支持哪些输入法和语音工具？</span></summary>
-      <div class="troubleshooting-body">
-        <p>Remote Buddy 原生兼容所有支持<strong>全局快捷键触发</strong>且支持<strong>选择麦克风（或跟随系统声音输入）</strong>的 macOS 语音软件——不仅限于语音输入法，也包括语音助手和独立录音工具。内置官方适配的工具列表（按软件中的适配顺序排列）如下：</p>
-        <p><strong>1. 微信输入法（WeType）：</strong>微信官方输入法，支持在输入法设置中配置语音快捷键，并可开启“快捷键全局生效”实现免切输入法极速唤起。</p>
-        <p><strong>2. 豆包输入法（Doubao）：</strong>字节跳动推出的 AI 语音输入利器，识别准确度极高，具备大模型智能润色与“全局唤起语音”功能。</p>
-        <p><strong>3. 腾讯 Chatterfly：</strong>通过全局语音快捷键，在腾讯 Chatterfly 中按住说话、松开结束。</p>
-        <p><strong>4. Voice Buddy（语音搭子）：同系列自研离线推荐</strong><br>基于 Apple Silicon 神经引擎实现 100% 本地离线 AI 语音输入与润色，声音与文字全程不上传云端，零隐私泄露风险，毫秒级响应，与 Remote Buddy 开箱即用完美协同。</p>
-        <p><strong>5. 网易叭哥说（Bageshuo）：</strong>网易 AI 语音输入工具，主打端到端极速语音上屏与大模型内容润色修正。</p>
-        <p><strong>6. Typeless：</strong>新一代极简现代跨平台智能语音输入工具，支持全局语音快捷键按住说话。</p>
-        <p><strong>7. macOS 听写（Apple Dictation）：免安装系统自带</strong><br>系统原生内置，无需安装第三方软件，在 Apple Silicon 设备上可离线运行。默认快捷键通常为连按两次 Fn（或系统自定义热键）。</p>
-        <p><strong>8. 其他语音工具（Other Voice App）：</strong>支持任意第三方语音输入工具，以及系统 Siri、微信 AI 录音笔、独立录音软件等<strong>不向输入框回填文字</strong>的语音助手或录音工具。</p>
-        <p><strong>通用配置原则：</strong>① <strong>麦克风：</strong>在工具自身的麦克风设置中优先选「自动检测」或「自动选择」，没有自动选项时再选 <code>Remote Buddy Mic</code>（无需修改 macOS 系统默认麦克风）；仅当工具不支持单独选麦（如系统 Siri）时，再在「系统设置 → 声音 → 输入」中选择 <code>Remote Buddy Mic</code>。② <strong>快捷键：</strong>让 Remote Buddy 向导中的语音热键及触发模式（长按 / 点按）与该工具的全局语音快捷键保持一致。③ <strong>不向向导回填文字的工具：</strong>若所选工具不会向输入框写入文字，在向导中选择「其他语音工具」并实测确认按下语音键可正常唤醒与收音后，勾选“该工具不会向输入框写入文字”即可直接完成向导配置，无需文字回填到测试框中。</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card" id="microphone-selection-comparison">
-      <summary><span class="troubleshooting-question">输入工具里的麦克风该选「自动检测 / 自动选择」还是「Remote Buddy Mic」？两者有什么优劣？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>核心建议：如果目标输入工具支持「自动检测」或「自动选择」，优先推荐选择自动；只有在工具没有自动选项（或自动检测无法正常收音）时，才手动选择 <code>Remote Buddy Mic</code>。</strong></p>
-        <p>两种选择在日常使用中的差异与优劣如下：</p>
-        <ul>
-          <li><strong>方式一：选择「自动检测 / 自动选择」（强烈推荐）</strong><br>
-          <strong>优势：</strong>实测豆包输入法选择「自动检测」后，用键盘开始语音输入时可使用电脑麦克风，用遥控器开始时可使用遥控器麦克风，无需手动切换。<br>
-          <strong>其他工具：</strong>在 macOS 听写中，先将「麦克风来源」设为「自动」，再用遥控器试说一句。如果收不到遥控器的声音，手动选择 <code>Remote Buddy Mic</code>。</li>
-          <li><strong>方式二：手动指定 <code>Remote Buddy Mic</code>（无自动选项时的备选）</strong><br>
-          <strong>优势：</strong>音频输入源唯一锁定到遥控器虚拟麦克风，不受电脑上其他麦克风干扰，在不支持自动选麦的工具中也稳定可用。<br>
-          <strong>劣势：</strong>Remote Buddy 仅在遥控器收音期间向 <code>Remote Buddy Mic</code> 输出音频（平时保持空闲）。因此，一旦把输入工具固定设为 <code>Remote Buddy Mic</code>，<strong>在不使用遥控器时（直接用电脑键盘发起语音输入）将无法收到你的声音，不能正常工作</strong>，需要改回自动或电脑麦克风才能恢复。</li>
-        </ul>
-        <p><strong>补充说明：</strong>无论选用哪种方式，通常都<strong>无需修改 macOS 的「系统默认麦克风」</strong>；只有极少数本身不提供选麦设置的系统级工具（如系统 Siri），才需要在「系统设置 → 声音 → 输入」中切换。</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card" id="input-tool-hold-vs-tap">
-      <summary><span class="troubleshooting-question">输入工具设置中的“长按”与“点按”是什么意思？它和遥控器的长按、点按有什么区别？</span></summary>
-      <div class="troubleshooting-body">
-        <p>很多用户容易将<strong>「遥控器的按键手势」</strong>与<strong>「输入工具的触发模式」</strong>混为一谈。实际上它们是完全独立的两个层级，<strong>彼此并没有直接绑定关系，Remote Buddy 在中间负责全自动转换与状态调度</strong>：</p>
-        <p><strong>两者的本质区别：</strong><br>
-        1. <strong>遥控器端的长按 / 点按：</strong>描述的是你的手指在遥控器实体硬件上的物理操作习惯（是喜欢按住说话、还是喜欢按一下松手免提说话）。<br>
-        2. <strong>输入工具端的长按 / 点按：</strong>描述的是你所使用的输入法软件（如系统听写、豆包、微信键盘等）<strong>自身接收快捷键的逻辑规则</strong>。</p>
-        <p><strong>Remote Buddy 是如何实现两端双向转换的？（转换原理与举例）</strong></p>
-        <ul>
-          <li><strong>例子 1：遥控器是点按免提，而输入工具只支持长按模式</strong><br>
-          <em>转换方法：</em>当你在遥控器上按一下语音键时，Remote Buddy 收到启动信号，立即在系统底层向输入工具发送快捷键的 <code>KeyDown</code>（持续按住不放），输入工具以为你一直按着键盘快捷键，开始持续收音；此时你双手脱离遥控器自由说话；说完后你再次按一下遥控器，Remote Buddy 收到结束信号，立即向系统底层发送快捷键的 <code>KeyUp</code>（松开按键），输入工具收到松开事件停止收音并上屏文字。</li>
-          <li><strong>例子 2：遥控器只支持长按（如小米），而输入工具只支持点按模式（如系统听写）</strong><br>
-          <em>转换方法：</em>当你按住遥控器语音键时，Remote Buddy 会向系统模拟发送一次完整的快捷键敲击（<code>KeyDown + KeyUp</code>）唤醒输入工具开始收音；当你说话完毕松开遥控器按键时，Remote Buddy 捕捉到物理抬起信号，自动再向系统模拟发送一次完整的快捷键敲击（<code>KeyDown + KeyUp</code>），通知输入工具结束录音并转录。</li>
-        </ul>
-        <p><strong>官方推荐配置：输入工具一律推荐设为「长按模式」！</strong></p>
-        <p>在支持自定义快捷键触发方式的输入工具（如豆包、微信键盘、Voice Buddy 等）中，<strong>我们强烈推荐将输入工具设置为「长按模式」（按住说话 / Hold to Talk）</strong>：</p>
-        <ol>
-          <li><strong>状态绝对确定，绝不串台翻转：</strong>点按模式是“开关翻转（Toggle）”，同一个快捷键按一下是开、再按一下是关。一旦输入工具偶发卡顿或丢焦，就可能出现“本该停止却重新开始”的状态颠倒；而长按模式是明确的“电平信号”——<code>KeyDown</code> 绝对代表正在录音，<code>KeyUp</code> 绝对代表结束上屏，逻辑最严密、容错率最高。</li>
-          <li><strong>遥控器端自由随心：</strong>只要输入工具设为长按模式，你在遥控器端可以根据个人喜好随意选择按住说话或免提点按（在 G9N9N 上还可以使用智能切换混合双打），Remote Buddy 都会精准保持快捷键的按住与释放，体验最为稳定顺畅！</li>
-        </ol>
-        <p><strong>一句话配置技巧：</strong>在第三方输入工具软件里尽量设为「长按模式（按住说话）」，而在 Remote Buddy 中保持默认的<strong>「点按模式：已关闭」</strong>（即向导中不要开启“点按触发模式”开关）；而在物理遥控器上，你想按住说就按住说、想免提点按就免提点按，中间转换全由 Remote Buddy 自动搞定！</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">微信输入法和豆包输入法下的「已开启“快捷键全局生效”」选项是干什么用的？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>背景与默认行为：</strong>微信输入法和豆包输入法在 macOS 上属于系统输入源（Input Source）。在默认情况下，如果你当前处于系统自带英文（ABC）或其它输入法，按下遥控器语音键时，Remote Buddy 会主动调用系统接口将输入法切换为微信输入法或豆包，以确保能够唤起语音输入。</p>
-        <p><strong>为什么提供该选项？</strong><br>
-        在某些对焦点极其敏感的应用（例如 <strong>Antigravity、VS Code、终端（Terminal）或部分代码编辑器</strong>）中，系统层面的输入法切换（TIS 切换）可能导致正在编辑的输入框瞬间<strong>丢失光标焦点</strong>，或者引起轻微界面卡顿。<br>
-        而微信输入法和豆包输入法客户端自身都支持后台全局监听唤起：
-        </p>
-        <ul>
-          <li><strong>微信输入法：</strong>在设置中支持「快捷键全局生效」（无需切换输入法，按下快捷键全局弹出语音浮窗）。</li>
-          <li><strong>豆包输入法：</strong>在设置中支持「全局唤起语音」。</li>
-        </ul>
-        <p><strong>选项的作用与效果：</strong></p>
-        <ol>
-          <li><strong>跳过输入法切换，彻底杜绝丢焦：</strong>在 Remote Buddy 的「输入法集成」中开启该开关后，Remote Buddy 将<strong>完全不再主动切换 macOS 系统输入法</strong>，直接向系统派发语音快捷键。这彻底解决了 Antigravity、VS Code 等编辑器中的光标失焦问题。</li>
-          <li><strong>零延迟极速唤起：</strong>由于省去了系统输入法上下文切换的等待时间，语音唤起更灵敏、零卡顿。</li>
-        </ol>
-        <p><strong>重要使用前提：</strong><br>
-        开启此选项前，<strong>务必确保已在对应输入法客户端内部开启了全局快捷键</strong>：<br>
-        • <strong>微信输入法：</strong>打开微信键盘设置 → 快捷键 → 勾选<strong>「快捷键全局生效」</strong>。<br>
-        • <strong>豆包输入法：</strong>打开豆包输入法设置 → 语音输入 → 开启<strong>「全局唤起语音」</strong>。<br>
-        <em>注意：若输入法本身未开启全局功能，而在 Remote Buddy 中开启了此选项，当系统处于英文 ABC 时按遥控器可能无法呼出语音。</em>
-        </p>
-      </div>
-    </details>
-  </section>
-
-  <!-- 五、权限、安全与疑难排障 -->
-  <section class="troubleshooting" id="troubleshooting" aria-labelledby="cat-troubleshooting-title">
-    <p class="eyebrow">疑难排障</p>
-    <h2 class="section-title" id="cat-troubleshooting-title">五、权限、安全与疑难排障</h2>
-
-    <details class="troubleshooting-card" id="macos-gatekeeper">
-      <summary><span class="troubleshooting-question">下载 macOS 安装包（.pkg）后提示“无法打开……无法验证开发者”或“包含恶意软件”怎么办？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>这是 macOS 对未经过 Apple 商业公证的开源安装包触发的正常 Gatekeeper 防护提示。</strong>Remote Buddy 为 GPL-3.0-only 开源免费软件，当前未购买收费的 Apple Developer ID 商业开发者证书及向苹果官方服务器提交公证（Notarization），因此通过浏览器下载的 <code>.pkg</code>（包含主安装包与通用卸载包）在直接双击时会被系统拦截。只要你确认包体来自官网镜像（<code>remote.zfdang.com</code>）或官方仓库 <a class="text-link" href="https://github.com/zfdang/remote-buddy/releases">zfdang/remote-buddy Releases ↗</a>，即可放心通过以下任一方式放行安装：</p>
-        <ol>
-          <li><strong>方法一：访达右键「打开」（推荐，适用于多数 macOS 版本）</strong><br>在「访达（Finder）」的「下载」目录中，<strong>按住 <code>Control</code> 键点击（或鼠标右键）</strong><code>.pkg</code> 文件并选择<strong>「打开」</strong>，随后在弹出的确认框中点击<strong>「打开」</strong>即可进入安装向导。（注：macOS 15 Sequoia 及更新系统若右键仍不显示“打开”按钮，请改用下方方法二。）</li>
-          <li><strong>方法二：在「系统设置」中放行（通用，支持 macOS 14 / 15 及以上）</strong><br>先关闭刚才的双击拦截弹窗，打开 Mac 的<strong>「系统设置」→「隐私与安全性」</strong>，向下滚动到<strong>「安全性」</strong>区域，找到“已阻止使用 <code>Remote_Buddy_...pkg</code>……”的提示并点击右侧<strong>「仍要打开」</strong>，输入开机密码或触控 ID 授权后即可继续安装。</li>
-          <li><strong>方法三：终端命令移除隔离属性（命令行用户）</strong><br>在「终端」中运行以下命令清除下载文件的 Quarantine 隔离标记，之后即可直接双击 <code>.pkg</code> 安装（如安装卸载包或特定文件名，请替换为实际文件名）：<br><code>xattr -d com.apple.quarantine ~/Downloads/Remote_Buddy_*.pkg</code></li>
-        </ol>
-        <p>以上放行操作仅需在初次安装时执行一次，安装完成后日常使用和虚拟麦克风驱动运行不会再重复触发此提示。</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">为什么软件需要“辅助功能”、“输入监控”和“麦克风驱动”权限？会泄露隐私吗？</span></summary>
-      <div class="troubleshooting-body">
-        <p><strong>我们承诺：Remote Buddy 100% 纯本地运行、零遥测、不保存任何音频或文字，代码完全以 GPL-3.0-only 开源在 GitHub，绝不泄露隐私。</strong></p>
-        <p>各项权限的具体作用：</p>
-        <ul>
-          <li><strong>麦克风音频驱动（Remote Buddy Mic）：</strong>这是系统级的 CoreAudio HAL 虚拟驱动。遥控器传来的蓝牙原始压缩音频经本地解码后，送入该虚拟驱动，让 macOS 认为连接了一只真实的专业物理麦克风。驱动源码随主程序完全开源。</li>
-          <li><strong>辅助功能权限（Accessibility）：</strong>用于模拟键盘修饰键与快捷键、调度常用语面板以及智能探测聚焦目标窗口的输入框。</li>
-          <li><strong>输入监控权限（Input Monitoring）：</strong>用于直接捕获特定遥控器发出的 HID 物理按键事件，确保在后台时依然能稳定响应遥控器操作。</li>
-        </ul>
-        <p>使用 macOS 27.3 Beta 2？<a class="text-link" href="#macos-27-3-beta-2-shortcuts">查看这一版的快捷键设置方法</a>。</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card" id="macos-27-3-beta-2-shortcuts">
-      <summary><span class="troubleshooting-question">macOS 27.3 Beta 2 怎么开启遥控器语音快捷键？</span></summary>
-      <div class="troubleshooting-body">
-        <p>macOS 27.3 Beta 2 改了权限。除了「无障碍」，遥控搭子还需要「系统与 App 保护覆盖」的系统范围授权。逐个 App 授权无法启用遥控器的全局语音快捷键。</p>
-        <p>打开「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」，如未列出遥控搭子，点 <strong>＋</strong> 添加。选择 <strong>Override System Protections</strong>（也称 <strong>Bypass System Protections／绕过系统保护</strong>），确认 <strong>Allow System &amp; App Protection Override</strong>，然后重启遥控搭子。 <a class="text-link" href="https://support.apple.com/en-us/149699">Apple 授权说明</a></p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">语音正常，按键却没反应？先检查 Karabiner-Elements 等按键工具的设备占用。</span></summary>
-      <div class="troubleshooting-body">
-        <p>这类工具可能独占遥控器，导致遥控搭子收不到按键。典型表现是普通按键无法执行已配置的动作，而蓝牙连接或语音仍然正常。小米遥控器的默认映射中，主页键切换应用、TV 键播放/暂停、电源键退格、返回键发送 Escape。</p>
-        <ol>
-          <li>在 Karabiner-Elements 中打开 <strong>Devices（设备）</strong>，找到你的遥控器，例如“小米蓝牙语音遥控器”。</li>
-          <li>关闭<strong>这只遥控器</strong>的 <strong>Modify events</strong>，把它交给遥控搭子处理。其他键盘的设置可以保留。</li>
-          <li>重新连接遥控器，或重启遥控搭子，再到“按键映射”检查连接状态，测试主页键、TV 键、电源键与返回键。</li>
-        </ol>
-        <p>若仍提示“设备被其他输入工具占用”，可重启 Karabiner-Elements 后再试；同时检查遥控搭子的输入监控与辅助功能权限。</p>
-        <a class="text-link" href="https://karabiner-elements.pqrs.org/docs/manual/configuration/configure-devices/">Karabiner 官方设备设置说明 ↗</a>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">选择 Fn 键触发语音，却没反应或被微信截获？检查微信全局快捷键占用。</span></summary>
-      <div class="troubleshooting-body">
-        <p>macOS 版微信（WeChat App）可能在后台注册了全局 <strong>Fn</strong> 快捷键（例如全局语音输入或其他功能热键）。一旦被微信占用，按下遥控器发送的 <strong>Fn</strong> 会先被微信拦截，导致你选择的第三方语音输入工具（如豆包、微信输入法、腾讯Chatterfly、Typeless 等）无法收到触发信号。</p>
-        <ol>
-          <li>打开桌面端<strong>微信 → 设置 → 快捷键</strong>（部分版本在聊天/通用设置内）。</li>
-          <li>检查是否存在占用 <strong>Fn</strong>（或 <strong>🌐 地球键</strong>）的全局快捷键，尤其是语音输入相关热键。</li>
-          <li>如有冲突，请更换或<strong>仅清除冲突的 Fn 快捷键</strong>（无需修改微信其他快捷键）。</li>
-          <li>返回目标输入工具或遥控搭子的向导测试页，重新按下遥控器语音键试说一句。</li>
-        </ol>
-        <p>如果无法取消微信对 Fn 的占用，也可以在“输入法集成 → 语音热键”中改用 <strong>Ctrl (⌃) + Option (⌥) + V</strong> 等其他组合快捷键。</p>
-      </div>
-    </details>
-
-    <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">选择 Fn 键作为语音热键，系统设置里务必设为“不执行任何操作（Do Nothing）”。</span></summary>
-      <div class="troubleshooting-body">
-        <p>若你在遥控搭子中选择 <strong>Fn/地球键</strong> 给第三方语音工具使用，但按下语音键时屏幕却弹出表情符号面板、切换系统输入法或触发系统听写，通常是因为 macOS 系统先行拦截并消费了 Fn 按键。</p>
-        <ol>
-          <li>打开 macOS <strong>系统设置（System Settings）→ 键盘（Keyboard）</strong>。</li>
-          <li>找到 <strong>按下 🌐 键时（Press 🌐 key to）</strong> 下拉菜单，将其设为 <strong>不执行任何操作（Do Nothing）</strong>。</li>
-          <li>如在其它软件中不希望按 Fn 弹出表情或切换输入法，改完后系统即会直接放行 Fn 给语音输入工具使用。</li>
-        </ol>
-        <p>注意：如果你选择的工具本身就是 <strong>macOS 听写</strong>，则<strong>不要</strong>禁用系统 🌐 键——请保留系统听写设置，并按向导说明在“听写 → 快捷键”中选择“按两下 🌐 键”。</p>
-      </div>
-    </details>
-
     <details class="troubleshooting-card" id="system-shortcuts">
       <summary><span class="troubleshooting-question">为什么设置“调度中心”、“通知中心”、“显示桌面”或“聚焦搜索”等系统动作后不生效？</span></summary>
       <div class="troubleshooting-body">
@@ -420,6 +350,38 @@
     </details>
 
     <details class="troubleshooting-card">
+      <summary><span class="troubleshooting-question">语音正常，按键却没反应？先检查 Karabiner-Elements 等按键工具的设备占用。</span></summary>
+      <div class="troubleshooting-body">
+        <p>这类工具可能独占遥控器，导致遥控搭子收不到按键。典型表现是普通按键无法执行已配置的动作，而蓝牙连接或语音仍然正常。小米遥控器的默认映射中，主页键切换应用、TV 键播放/暂停、电源键退格、返回键发送 Escape。</p>
+        <ol>
+          <li>在 Karabiner-Elements 中打开 <strong>Devices（设备）</strong>，找到你的遥控器，例如“小米蓝牙语音遥控器”。</li>
+          <li>关闭<strong>这只遥控器</strong>的 <strong>Modify events</strong>，把它交给遥控搭子处理。其他键盘的设置可以保留。</li>
+          <li>重新连接遥控器，或重启遥控搭子，再到“按键映射”检查连接状态，测试主页键、TV 键、电源键与返回键。</li>
+        </ol>
+        <p>若仍提示“设备被其他输入工具占用”，可重启 Karabiner-Elements 后再试；同时检查遥控搭子的输入监控与辅助功能权限。</p>
+        <a class="text-link" href="https://karabiner-elements.pqrs.org/docs/manual/configuration/configure-devices/">Karabiner 官方设备设置说明 ↗</a>
+      </div>
+    </details>
+  </section>
+
+  <section class="troubleshooting" id="common-phrases" aria-labelledby="cat-phrases-title">
+    <h2 class="section-title" id="cat-phrases-title">常用语</h2>
+
+    <details class="troubleshooting-card">
+      <summary><span class="troubleshooting-question">“常用语（Common Phrases）”有什么用处？如何设置和唤出？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>功能定位：</strong>用于高频固定文本的一键快速粘贴。例如你的个人邮箱、收件地址、常用客服话术、终端长命令、代码 Snippet 等，无需每次重复打字或语音念出。</p>
+        <p><strong>设置与唤出方式：</strong></p>
+        <ol>
+          <li>打开 Remote Buddy「按键映射」界面，点击任意按键的触发格（单击、双击或长按），切换到<strong>「常用语」</strong>动作分类，点击<strong>「调整常用语」</strong>进入常用语管理面板。</li>
+          <li>在常用语管理面板中，可以编辑词条内容、设定简短标签，并将常用语直接分配绑定给遥控器上的实体按键（方向键、OK 键以及当前遥控器支持的功能键）。</li>
+          <li>在按键映射网格中，将任意按键的单击、双击或长按设置为<strong>「常用语」</strong>动作。</li>
+        </ol>
+        <p><strong>使用与独占保护机制：</strong>按下常用语唤出键后，屏幕中央会浮现常用语按键面板，展示各个按键绑定的词条。此时遥控器的按键会被常用语面板独占处理，按下对应按键即可将绑定的文本自动粘贴（通过虚拟按键模拟 <code>Command+V</code>）到当前输入框中。常用语面板关闭后，各按键立即恢复正常的映射或直通功能，互不影响。</p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="secure-input">
       <summary><span class="troubleshooting-question">为什么在密码框或安全终端（如 iTerm2、1Password）中按键或常用语无法粘贴？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>这是完全正常的操作系统安全行为，而非软件故障。</strong></p>
@@ -427,39 +389,41 @@
         <p>此时 Remote Buddy 的模拟按键与常用语粘贴会被系统静默保护拦截。只需将光标移出密码框或切回普通文本窗口，所有功能便会自动恢复正常。</p>
       </div>
     </details>
+  </section>
+
+  <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">
+    <h2 class="section-title" id="cat-integrations-title">应用集成</h2>
 
     <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">遥控器如何重新配对或清除绑定？</span></summary>
+      <summary><span class="troubleshooting-question">“应用集成”是干什么用的？它有什么作用？</span></summary>
       <div class="troubleshooting-body">
-        <p>当需要更换电脑或遇到蓝牙连接状态异常时，可按各机型方法重置与配对：</p>
-        <ol>
-          <li><strong>Google G9N9N：</strong>
-            <ul>
-              <li><strong>重新配对广播</strong>：同时长按正面的<strong>「返回（Back）」与「主页（Home）」键约 3 秒</strong>，直到机身底部的白色指示灯开始慢闪呼吸，进入蓝牙广播配对状态；在 Mac「系统设置 → 蓝牙」中忽略旧记录并重新配对。</li>
-              <li><strong>出厂重置（Hard Reset）</strong>：若蓝牙死锁，取出两节 AAA 电池，<strong>按住正面的「主页键」不松手</strong>同时装回电池，继续保持按住直到指示灯由常亮变为脉冲闪烁后再松开，遥控器即可完全重置并自动进入待配对状态。（注：遥控器本体上<strong>没有</strong>圆形物理按键，请勿与 Chromecast 电视棒机身上的按钮混淆）。</li>
-            </ul>
-          </li>
-          <li><strong>小米蓝牙遥控器 2 / 2 Pro（RC001 / RC003）：</strong>
-            <ul>
-              <li><strong>重新配对广播</strong>：靠近设备（建议 10~20 厘米），<strong>同时长按「主页键」与「菜单键」约 3~5 秒</strong>，听到滴声或指示灯快闪即进入配对状态；在 Mac 蓝牙中搜索并连接。</li>
-              <li><strong>清除旧绑定 / 复位</strong>：在原设备的蓝牙列表中点击“忽略/删除此设备”；RC001 电池版可取下电池断电复位，RC003 2 Pro 充电版若无响应可插入底部 Type-C 充电线唤醒并重新长按配对。</li>
-            </ul>
-          </li>
-          <li><strong>T1 飞鼠键盘语音遥控器（T1-Remote）：</strong>
-            <ul>
-              <li><strong>蓝牙直连配对</strong>：<strong>同时长按「主页键（Home）」与「返回键（Back）」</strong>，直到指示灯由快闪转为<strong>慢闪</strong>，进入蓝牙广播配对状态（配对 Mac 必须使用蓝牙直连 <code>T1-Remote</code>，勿插 2.4G 接收器）。</li>
-              <li><strong>异常复位</strong>：取下电池断电数秒后再装入（内置锂电款插侧面 Type-C 充电复位），重新执行 <code>Home + Back</code> 配对。</li>
-            </ul>
-          </li>
-        </ol>
+        <p><strong>核心作用：</strong>「应用集成」的作用是<strong>在支持的应用程序处于当前前台窗口时，按下语音键自动将光标定位到对话输入框中</strong>，避免因当前焦点不在输入框上而导致无法输入文字。</p>
+        <p><strong>具体工作场景与原理：</strong></p>
+        <ul>
+          <li><strong>解决丢焦痛点，免除手动拿鼠标点击：</strong>在日常使用中，当你打开微信聊天窗口、ChatGPT、Antigravity、Claude、DeepSeek 或 WorkBuddy 时，经常会先用鼠标滚轮翻看历史消息或点击其他区域，此时<strong>光标焦点并不在输入框中</strong>。如果没有应用集成，直接按遥控器说话，识别出的文字会因为没有受焦的输入框而打在空气中。</li>
+          <li><strong>按下语音键自动智能对焦：</strong>开启对应应用集成后，按下遥控器语音键的瞬间，Remote Buddy 会通过 macOS Accessibility 辅助功能树，自动寻找并聚焦到该窗口的主消息输入框；如果你的光标本来就已经在某个输入框内，则会优先沿用当前选中的输入框。</li>
+        </ul>
       </div>
     </details>
   </section>
 
-  <!-- 六、Windows 平台安装与使用指南 -->
   <section class="troubleshooting" id="windows-guide" aria-labelledby="cat-windows-title">
-    <p class="eyebrow">WINDOWS 平台</p>
-    <h2 class="section-title" id="cat-windows-title">六、Windows 平台安装与使用指南</h2>
+    <h2 class="section-title" id="cat-windows-title">Windows 指南</h2>
+
+    <details class="troubleshooting-card">
+      <summary><span class="troubleshooting-question">Remote Buddy 有 Windows 版本吗？与 macOS 版有什么区别？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>有。Remote Buddy 拥有独立的 Windows 开源版本，代码托管于独立的开源仓库：<a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows ↗</a>。</strong></p>
+        <p>两个版本的核心特性与区别如下：</p>
+        <ol>
+          <li><strong>技术栈与架构：</strong>macOS 版使用原生 Swift / AppKit 开发，针对 CoreAudio 与 IOHID 系统深度优化；Windows 版采用原生 <strong>C# / .NET 10 LTS (WPF)</strong> 构建，自包含单文件绿色免安装发布（无需预装 .NET 运行库）。</li>
+          <li><strong>麦克风驱动：</strong>macOS 版内嵌了自主研发的 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，随安装包一站式装好；Windows 版因内核驱动强制签名机制，<strong>需配合微软 WHQL 认证的第三方虚拟声卡 <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver ↗</a></strong>（软件向导内置一键下载与安装入口，会优先从官网镜像下载并支持 VB-Audio 官网回退）。</li>
+          <li><strong>按键与型号支持：</strong>两个版本均完整实现 ATVV 语音协议状态机与首尾音防护时序。已验证 <strong>Google Chromecast 遥控器（G9N9N）</strong>、<strong>小米蓝牙语音遥控器 2 / 2 Pro</strong> 与 <strong>T1 飞鼠遥控器</strong>，支持单击、长按、双击触发快捷键、媒体控制或常用文本。</li>
+          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端（支持通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（默认 <code>Ctrl + Alt + V</code>）等全局语音工具。</li>
+        </ol>
+        <p>如果你使用 Windows，可前往 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a>或 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases ↗</a>获取安装文件。</p>
+      </div>
+    </details>
 
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Windows 版下载完成后如何安装与开始使用？</span></summary>

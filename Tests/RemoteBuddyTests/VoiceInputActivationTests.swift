@@ -736,6 +736,29 @@ struct VoiceInputActivationTests {
         #expect(model.settings.effectiveVoiceKeyMode == .function)
     }
 
+    @Test func verifyingIntegrationClearsActiveAndPendingTemporaryVoiceShortcuts() throws {
+        let (model, _) = makeModel()
+        let settings = model.settings
+        settings.temporaryVoiceKeyMode = .leftCommand
+        model.toggleTemporaryVoiceShortcut(.rightOption) {
+            Issue.record("A switch queued before verification must not be applied")
+        }
+        #expect(model.pendingTemporaryVoiceShortcut != nil)
+        #expect(settings.effectiveVoiceKeyMode == .leftCommand)
+
+        let plan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: .weixin, controlSource: .xiaomiRemote, selectedShortcut: .suggestedShortcut
+        ))
+        settings.beginOnboardingVoiceTrial(plan)
+        settings.setOnboardingStep(.voiceTest)
+        model.verifyOnboardingVoiceBinding()
+
+        #expect(settings.temporaryVoiceKeyMode == nil)
+        #expect(model.pendingTemporaryVoiceShortcut == nil)
+        #expect(settings.voiceKeyMode == .suggestedShortcut)
+        #expect(settings.effectiveVoiceKeyMode == .suggestedShortcut)
+    }
+
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {
         var time: TimeInterval = 0
         var queued: (() -> Void)?

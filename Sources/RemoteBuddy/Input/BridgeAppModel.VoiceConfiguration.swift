@@ -157,6 +157,12 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
 
+    func verifyOnboardingVoiceBinding() {
+        guard settings.stagedVoiceToolBinding != nil else { return }
+        pendingTemporaryVoiceShortcut = nil
+        settings.verifyOnboardingVoiceBinding()
+    }
+
     var canRefreshHIDMappingsNow: Bool {
         started && !isTerminating && !audio.suspensionState.suspendsHIDMonitoring &&
             !isStreaming && !voiceSession.isActive && !hasPendingBluetoothVoiceWork &&

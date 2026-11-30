@@ -184,7 +184,7 @@ extension OnboardingView {
             stageCurrentDocumentedPairingPlanIfPossible()
         }
         if settings.onboardingStep == .voiceTest {
-            settings.verifyOnboardingVoiceBinding()
+            model.verifyOnboardingVoiceBinding()
         }
         if settings.onboardingStep != .voiceTest {
             settings.recordFirstUseEvent(.passed, step: settings.onboardingStep)

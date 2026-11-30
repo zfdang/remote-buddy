@@ -263,6 +263,7 @@ extension AppSettings {
         guard let stagedVoiceToolBinding else { return }
         let previousTool = verifiedVoiceToolBinding?.tool ?? onboardingVoiceTool
         let verified = stagedVoiceToolBinding.verified(at: date)
+        temporaryVoiceKeyMode = nil
         voiceKeyMode = verified.shortcut
         voiceFnTapModeEnabled = verified.gestureMode == .toggle
         onboardingVoiceTrigger = nil

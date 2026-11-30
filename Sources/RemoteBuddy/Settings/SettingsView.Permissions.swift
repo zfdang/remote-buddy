@@ -7,7 +7,12 @@ import UniformTypeIdentifiers
 extension SettingsView {
     var permissionsPage: some View {
         settingsPage {
-            PageHeader(title: localization.text("settings.permissions.page_title"))
+            PageHeader(
+                title: localization.text("settings.permissions.page_title"),
+                linkTitle: localization.text("settings.permissions.faq_link"),
+                linkDestination: AppLinks.permissionsFAQ(for: localization.locale),
+                linkAccessibilityIdentifier: "permissions.faq-link"
+            )
         } content: {
             VStack(alignment: .leading, spacing: 14) {
                 Text(localization.text("settings.permissions.introduction"))

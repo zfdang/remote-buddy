@@ -11,7 +11,7 @@ extension SettingsView {
                 PageHeader(
                     title: localization.text("connection.page.title"),
                     linkTitle: localization.text("connection.action.device_comparison"),
-                    linkDestination: AppLinks.devices(for: localization.locale),
+                    linkDestination: AppLinks.hardwareFAQ(for: localization.locale),
                     linkAccessibilityIdentifier: "connection.device-comparison-link"
                 )
                 Spacer()

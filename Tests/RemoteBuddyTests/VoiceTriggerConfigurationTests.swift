@@ -217,12 +217,25 @@ struct VoiceTriggerConfigurationTests {
         }
     }
 
-    @Test @MainActor func voiceTriggerStepExposesFAQLink() async throws {
+    @Test(arguments: [
+        (OnboardingPurpose.initialSetup, OnboardingStep.permissions, "permissions.faq", "permissions-microphone"),
+        (OnboardingPurpose.initialSetup, .remoteAvailability, "remote-availability.faq", "hardware"),
+        (OnboardingPurpose.initialSetup, .voiceTrigger, "voice-trigger.faq", "input-methods"),
+        (OnboardingPurpose.addDevice, .permissions, "permissions.faq", "permissions-microphone"),
+        (OnboardingPurpose.addDevice, .remoteAvailability, "remote-availability.faq", "hardware"),
+        (OnboardingPurpose.integration, .permissions, "permissions.faq", "permissions-microphone"),
+        (OnboardingPurpose.integration, .voiceTrigger, "voice-trigger.faq", "input-methods"),
+    ])
+    @MainActor func setupStepsLinkToTheMatchingFAQChapter(
+        purpose: OnboardingPurpose, step: OnboardingStep, actionID: String, chapter: String
+    ) async throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         settings.applicationLanguage = .simplifiedChinese
         settings.setOnboardingControlSource(.xiaomiRemote)
-        settings.setOnboardingStep(.voiceTrigger)
+        settings.onboardingPurpose = purpose
+        settings.setOnboardingStep(step)
+        #expect(settings.onboardingPurpose == purpose)
         var openedURLs: [URL] = []
         let probe = OnboardingInteractionProbe(openURL: { openedURLs.append($0) })
         let store = LocalizationStore(settings: settings, resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
@@ -239,16 +252,11 @@ struct VoiceTriggerConfigurationTests {
         window.contentViewController = controller
         defer { window.close() }
         window.contentView?.layoutSubtreeIfNeeded()
-        try await waitForTestCondition("voice trigger page registers FAQ link") {
-            probe.actions["voice-trigger.faq"] != nil
+        try await waitForTestCondition("setup step registers FAQ link") {
+            probe.actions[actionID] != nil
         }
-        probe.invoke("voice-trigger.faq")
-        #expect(openedURLs == [AppLinks.voiceButtonsFAQ(for: store.locale)])
-
-        store.select(.english)
-        #expect(store.text("onboarding.voice_trigger.faq_link") == "Voice Shortcuts & Trigger Modes FAQ ↗")
-        store.select(.simplifiedChinese)
-        #expect(store.text("onboarding.voice_trigger.faq_link") == "查看语音热键与触发模式说明 (FAQ) ↗")
+        probe.invoke(actionID)
+        #expect(openedURLs.map(\.absoluteString) == ["https://remote.zfdang.com/faq.html#\(chapter)"])
     }
 
     @Test(arguments: [OnboardingVoiceToolAvailability.notInstalled, .available])

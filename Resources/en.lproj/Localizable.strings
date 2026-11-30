@@ -365,7 +365,7 @@
 "audio.compatibility.help" = "Install the compatible microphone and select it here. The device is named Remote Buddy Mic.";
 "audio.compatibility.help_plain" = "If your voice typing app receives no audio, select the compatible microphone included with the installer. Existing audio devices are not replaced.";
 "button_mapping.page.title" = "Button Mapping";
-"button_mapping.faq_link" = "Voice & Buttons FAQ ↗";
+"button_mapping.faq_link" = "Button Mapping FAQ ↗";
 "button_mapping.t1.subtitle" = "Click Back, Home, Menu, Mute, Volume, or Power to customize; press and release Voice to start talking, then press again to stop (OK, arrows, air mouse, and back keyboard keep default system input)";
 "t1.remote.keyboard_airmouse_note" = "Back, Home, Menu, Mute, Volume, and Power support single, double, and long-press mapping. OK, direction keys, air mouse movement, and the back QWERTY keyboard keep default system input (typing and cursor control).";
 "common.status.enabled" = "Enabled";
@@ -980,6 +980,7 @@
 // Independent setup sections.
 "settings.section.integration" = "Integration";
 "settings.permissions.page_title" = "Permissions & Microphone";
+"settings.permissions.faq_link" = "Permissions & Microphone FAQ ↗";
 "settings.permissions.introduction" = "Check system permissions and the virtual microphone driver before connecting a device or configuring input tools.";
 "settings.permissions.privacy_title" = "Privacy and data handling";
 "settings.permissions.privacy_detail" = "Remote Buddy does not collect usage statistics, save transcript history or audio recordings, or upload logs. The virtual microphone delivers remote audio to your input tool. That tool provides speech recognition and follows its own privacy settings.";
@@ -989,7 +990,7 @@
 "settings.driver.missing" = "Compatible microphone not detected";
 "settings.driver.reload_help" = "If Remote Buddy Mic is still missing after installation, restart your Mac or follow the installation guide.";
 "settings.integration.title" = "Input Method & Voice Tool Integration";
-"settings.integration.faq_link" = "Input Tools & Modes FAQ ↗";
+"settings.integration.faq_link" = "Voice Triggers & Input Method FAQ ↗";
 "settings.integration.current" = "Current Input Tool";
 "settings.integration.other_title" = "Other Tools";
 "settings.integration.configure" = "Change Voice Key & Input Tool in Guide";
@@ -1190,7 +1191,7 @@
 
 // Foreground application integration at voice start
 "application_integration.title" = "App Integrations";
-"application_integration.faq_link" = "Integration & Benefits FAQ ↗";
+"application_integration.faq_link" = "App Integrations FAQ ↗";
 "application_integration.introduction" = "Voice input uses the text box you have selected. If none is selected, it helps you find the conversation input in the current app.";
 "application_integration.supported" = "Supported apps";
 "application_integration.enable_all" = "Enable All";
@@ -1226,7 +1227,9 @@
 "connection.voice_key.custom_unsupported" = "Choose a regular key with Control, Shift, Option, or Command. For a standalone modifier, use Fn, left/right Command, or left/right Option. Chords containing Fn are not supported.";
 "onboarding.voice_tool.selected_trigger_help" = "Choose the shortcut to send to your input tool.";
 "onboarding.voice_tool.trigger_incompatible" = "macOS Dictation requires Fn/Globe. Use Fn or choose another tool.";
-"onboarding.voice_trigger.faq_link" = "Voice Shortcuts & Trigger Modes FAQ ↗";
+"onboarding.permissions.faq_link" = "Permissions FAQ ↗";
+"onboarding.control_source.faq_link" = "Remote Support FAQ ↗";
+"onboarding.voice_trigger.faq_link" = "Voice Shortcuts FAQ ↗";
 "voice_button.status.custom_enabled" = "Custom voice shortcut enabled";
 "voice_button.status.custom_pressed" = "Voice shortcut held; releases after audio ends";
 "voice_button.status.custom_released" = "Voice shortcut released";
@@ -1295,7 +1298,7 @@
 
 "connection.empty.title" = "No remotes added";
 "connection.empty.detail" = "Click Add Device in the top-right corner to connect your remote.";
-"connection.action.device_comparison" = "Compare & Buy Remotes ↗";
+"connection.action.device_comparison" = "Supported Remotes & Buying Guide ↗";
 
 "onboarding.remote.chromecast.single_waiting_detail" = "Press OK on its own first for native Full Support. If single presses do not register, enable Bluetooth log key recovery below and install the logging profile.";
 "onboarding.remote.chromecast.full_ready_detail" = "Single-key report received: native Full Support active (Voice key and all 14 buttons work).";

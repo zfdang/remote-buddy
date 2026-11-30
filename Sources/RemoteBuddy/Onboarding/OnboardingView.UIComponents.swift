@@ -197,6 +197,18 @@ extension OnboardingView {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    func onboardingTitle(_ key: String, faqID: String, faqTitleKey: String, faqDestination: URL) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            onboardingTitle(key)
+            Spacer(minLength: 12)
+            onboardingLink(id: faqID, destination: faqDestination) {
+                Text(localization.text(faqTitleKey))
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+    }
+
     func permissionRow(
         id: String,
         icon: String,

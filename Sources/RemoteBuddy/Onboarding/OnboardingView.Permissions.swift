@@ -8,7 +8,12 @@ extension OnboardingView {
         VStack(alignment: .leading, spacing: 12) {
             let needsMicrophone = settings.onboardingPurpose.requiresMicrophoneSetup
             let keyboardPermissions = KeyboardPermissionSettings.current
-            onboardingTitle(needsMicrophone ? "onboarding.permissions.title" : "onboarding.side.permissions_only")
+            onboardingTitle(
+                needsMicrophone ? "onboarding.permissions.title" : "onboarding.side.permissions_only",
+                faqID: "permissions.faq",
+                faqTitleKey: "onboarding.permissions.faq_link",
+                faqDestination: AppLinks.permissionsFAQ(for: localization.locale)
+            )
             Text(verbatim: localization.text(needsMicrophone
                 ? "onboarding.permissions.detail" : "onboarding.permissions.detail.permissions_only"))
                 .font(.system(size: 14))

@@ -29,12 +29,6 @@ enum AppLinks {
         string: "https://myvoicebuddy.com/en.html"
     )!
 
-    static func devices(for locale: Locale) -> URL {
-        URL(string: locale.identifier.lowercased().hasPrefix("zh")
-            ? "https://remote.zfdang.com/device.html"
-            : "https://remote.zfdang.com/device_en.html")!
-    }
-
     static func g9n9nCompatibilityGuide(for locale: Locale) -> URL {
         URL(string: locale.identifier.lowercased().hasPrefix("zh")
             ? "https://remote.zfdang.com/g9n9n-compatibility.html"
@@ -52,8 +46,16 @@ enum AppLinks {
         faqSection("input-methods", for: locale)
     }
 
-    static func voiceButtonsFAQ(for locale: Locale) -> URL {
-        faqSection("voice-buttons", for: locale)
+    static func hardwareFAQ(for locale: Locale) -> URL {
+        faqSection("hardware", for: locale)
+    }
+
+    static func permissionsFAQ(for locale: Locale) -> URL {
+        faqSection("permissions-microphone", for: locale)
+    }
+
+    static func buttonMappingFAQ(for locale: Locale) -> URL {
+        faqSection("button-mapping", for: locale)
     }
 
     static func applicationIntegrationFAQ(for locale: Locale) -> URL {

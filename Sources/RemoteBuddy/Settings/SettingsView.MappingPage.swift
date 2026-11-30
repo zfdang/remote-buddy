@@ -72,7 +72,7 @@ extension SettingsView {
             PageHeader(
                 title: localization.text("button_mapping.page.title"),
                 linkTitle: localization.text("button_mapping.faq_link"),
-                linkDestination: AppLinks.voiceButtonsFAQ(for: localization.locale),
+                linkDestination: AppLinks.buttonMappingFAQ(for: localization.locale),
                 linkAccessibilityIdentifier: "button-mapping.faq-link"
             )
             .fixedSize(horizontal: true, vertical: false)

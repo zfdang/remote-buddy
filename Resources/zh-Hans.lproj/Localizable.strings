@@ -365,7 +365,7 @@
 "audio.compatibility.help" = "安装兼容麦克风后在这里选中。设备名称为 Remote Buddy Mic。";
 "audio.compatibility.help_plain" = "如果常用的语音工具收不到声音，可选择随安装包提供的兼容麦克风；已有音频设备不会被替换。";
 "button_mapping.page.title" = "按键映射";
-"button_mapping.faq_link" = "语音触发与按键模式 (FAQ) ↗";
+"button_mapping.faq_link" = "按键映射 (FAQ) ↗";
 "button_mapping.t1.subtitle" = "点击返回、主页、菜单、静音、音量或电源键自定义；语音键按一下松开开始说话，再按一下结束（确认、方向键、飞鼠与背面全键盘保持系统默认输入）";
 "t1.remote.keyboard_airmouse_note" = "返回、主页、菜单、静音、音量与电源键支持单击、双击与长按映射；确认、方向键、空中飞鼠与背面 QWERTY 全键盘保持系统默认输入（直接打字和移动鼠标）。";
 "common.status.enabled" = "已启用";
@@ -977,6 +977,7 @@
 // Independent setup sections.
 "settings.section.integration" = "输入法集成";
 "settings.permissions.page_title" = "权限与麦克风";
+"settings.permissions.faq_link" = "权限与麦克风 (FAQ) ↗";
 "settings.permissions.introduction" = "先确认权限和麦克风驱动，再连接设备、配置输入工具。";
 "settings.permissions.privacy_title" = "隐私与数据处理";
 "settings.permissions.privacy_detail" = "遥控搭子不采集使用统计，不保存语音识别文本和录音，不上传日志。虚拟麦克风将遥控器音频传给你选择的输入工具。语音识别由该工具提供，遵循它自己的隐私设置。";
@@ -986,7 +987,7 @@
 "settings.driver.missing" = "未检测到兼容麦克风";
 "settings.driver.reload_help" = "如果安装驱动后仍未检测到 Remote Buddy Mic，请重启 Mac，或查看安装说明。";
 "settings.integration.title" = "输入法与语音工具集成";
-"settings.integration.faq_link" = "输入法生态与模式转换 (FAQ) ↗";
+"settings.integration.faq_link" = "语音键触发与输入法集成 (FAQ) ↗";
 "settings.integration.current" = "当前集成工具";
 "settings.integration.other_title" = "其他工具";
 "settings.integration.configure" = "通过向导修改语音键与输入工具";
@@ -1192,7 +1193,7 @@
 
 // Foreground application integration at voice start
 "application_integration.title" = "应用集成";
-"application_integration.faq_link" = "应用集成与核心作用 (FAQ) ↗";
+"application_integration.faq_link" = "应用集成 (FAQ) ↗";
 "application_integration.introduction" = "开始语音输入时，优先使用你选中的输入框；如果还没选中，就帮你定位到当前应用的对话输入框。";
 "application_integration.supported" = "支持的应用";
 "application_integration.enable_all" = "全部开启";
@@ -1228,7 +1229,9 @@
 "connection.voice_key.custom_unsupported" = "请选择带 Control、Shift、Option 或 Command 的普通按键组合；单独修饰键请使用 Fn、左右 Command 或左右 Option。组合键暂不支持 Fn。";
 "onboarding.voice_tool.selected_trigger_help" = "选择要发送给输入工具的热键。";
 "onboarding.voice_tool.trigger_incompatible" = "macOS 听写需要 Fn/地球键，请改用 Fn 或选择其他工具。";
-"onboarding.voice_trigger.faq_link" = "查看语音热键与触发模式说明 (FAQ) ↗";
+"onboarding.permissions.faq_link" = "权限与麦克风 FAQ ↗";
+"onboarding.control_source.faq_link" = "硬件支持 FAQ ↗";
+"onboarding.voice_trigger.faq_link" = "语音热键 FAQ ↗";
 "voice_button.status.custom_enabled" = "已启用自定义语音组合键";
 "voice_button.status.custom_pressed" = "语音组合键已按下；收音结束后释放";
 "voice_button.status.custom_released" = "语音组合键已释放";
@@ -1297,7 +1300,7 @@
 
 "connection.empty.title" = "尚未添加遥控器";
 "connection.empty.detail" = "点击右上角“添加新设备”，连接你的遥控器。";
-"connection.action.device_comparison" = "设备对比与选购指南 ↗";
+"connection.action.device_comparison" = "硬件支持与选购推荐 (FAQ) ↗";
 
 "onboarding.remote.chromecast.single_waiting_detail" = "先单独按一次确定（OK）键即可完成原生完全支持检测；如果单按无反应，请开启下方蓝牙日志全键兼容并安装描述文件。";
 "onboarding.remote.chromecast.full_ready_detail" = "已收到单键输入：当前 G9N9N 处于原生完全支持模式，支持全部 14 颗普通按键与语音键。";

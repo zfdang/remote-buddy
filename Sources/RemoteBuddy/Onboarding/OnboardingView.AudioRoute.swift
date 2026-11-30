@@ -50,22 +50,18 @@ extension OnboardingView {
 
     var voiceTriggerContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            onboardingTitle("onboarding.voice_trigger.title")
+            onboardingTitle(
+                "onboarding.voice_trigger.title",
+                faqID: "voice-trigger.faq",
+                faqTitleKey: "onboarding.voice_trigger.faq_link",
+                faqDestination: AppLinks.inputMethodsFAQ(for: localization.locale)
+            )
             Text(localization.text("onboarding.voice_tool.selected_trigger_help"))
                 .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 8) {
-                VoiceTriggerPicker(
-                    selection: settings.selectedVoiceTrigger.voiceKeyMode,
-                    onSelect: { settings.selectOnboardingVoiceTrigger($0) }
-                )
-                onboardingLink(
-                    id: "voice-trigger.faq",
-                    destination: AppLinks.voiceButtonsFAQ(for: localization.locale)
-                ) {
-                    Text(localization.text("onboarding.voice_trigger.faq_link"))
-                        .font(.system(size: 12))
-                }
-            }
+            VoiceTriggerPicker(
+                selection: settings.selectedVoiceTrigger.voiceKeyMode,
+                onSelect: { settings.selectOnboardingVoiceTrigger($0) }
+            )
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(localization.text("connection.voice_fn_tap.enabled"), isOn: Binding(
                     get: { settings.selectedVoiceTrigger.voiceFnTapModeEnabled },

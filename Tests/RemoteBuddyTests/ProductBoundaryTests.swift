@@ -516,18 +516,22 @@ struct ProductBoundaryTests {
         #expect(OnboardingRemotePhotoKind.resolve(source: .chromecastRemote,
             selectedModel: .rc003, selectedDevice: .xiaomi)
             == .bundled(resourceName: RemoteSetupDevice.chromecastG9N9N.illustrationResource))
-        #expect(AppLinks.devices(for: Locale(identifier: "zh_CN")).absoluteString
-            == "https://remote.zfdang.com/device.html")
-        #expect(AppLinks.devices(for: Locale(identifier: "en_US")).absoluteString
-            == "https://remote.zfdang.com/device_en.html")
+        #expect(AppLinks.hardwareFAQ(for: Locale(identifier: "zh_CN")).absoluteString
+            == "https://remote.zfdang.com/faq.html#hardware")
+        #expect(AppLinks.hardwareFAQ(for: Locale(identifier: "en_US")).absoluteString
+            == "https://remote.zfdang.com/faq_en.html#hardware")
+        #expect(AppLinks.permissionsFAQ(for: Locale(identifier: "zh_CN")).absoluteString
+            == "https://remote.zfdang.com/faq.html#permissions-microphone")
+        #expect(AppLinks.permissionsFAQ(for: Locale(identifier: "en_US")).absoluteString
+            == "https://remote.zfdang.com/faq_en.html#permissions-microphone")
         #expect(AppLinks.inputMethodsFAQ(for: Locale(identifier: "zh_CN")).absoluteString
             == "https://remote.zfdang.com/faq.html#input-methods")
         #expect(AppLinks.inputMethodsFAQ(for: Locale(identifier: "en_US")).absoluteString
             == "https://remote.zfdang.com/faq_en.html#input-methods")
-        #expect(AppLinks.voiceButtonsFAQ(for: Locale(identifier: "zh_CN")).absoluteString
-            == "https://remote.zfdang.com/faq.html#voice-buttons")
-        #expect(AppLinks.voiceButtonsFAQ(for: Locale(identifier: "en_US")).absoluteString
-            == "https://remote.zfdang.com/faq_en.html#voice-buttons")
+        #expect(AppLinks.buttonMappingFAQ(for: Locale(identifier: "zh_CN")).absoluteString
+            == "https://remote.zfdang.com/faq.html#button-mapping")
+        #expect(AppLinks.buttonMappingFAQ(for: Locale(identifier: "en_US")).absoluteString
+            == "https://remote.zfdang.com/faq_en.html#button-mapping")
         #expect(AppLinks.applicationIntegrationFAQ(for: Locale(identifier: "zh_CN")).absoluteString
             == "https://remote.zfdang.com/faq.html#integrations")
         #expect(AppLinks.applicationIntegrationFAQ(for: Locale(identifier: "en_US")).absoluteString

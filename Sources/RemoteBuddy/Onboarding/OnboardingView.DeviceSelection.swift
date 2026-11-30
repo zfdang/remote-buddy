@@ -6,20 +6,18 @@ import SwiftUI
 extension OnboardingView {
     var remoteAvailabilityContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            onboardingTitle("onboarding.control_source.title")
+            onboardingTitle(
+                "onboarding.control_source.title",
+                faqID: "remote-availability.faq",
+                faqTitleKey: "onboarding.control_source.faq_link",
+                faqDestination: AppLinks.hardwareFAQ(for: localization.locale)
+            )
             Text(localization.text("onboarding.control_source.detail"))
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(RemoteSetupDevice.allCases) { device in
                 deviceSelectionCard(device)
-            }
-            if settings.onboardingDevice == .chromecastG9N9N {
-                Link(
-                    localization.text("connection.g9n9n.compatibility_doc_link"),
-                    destination: AppLinks.g9n9nCompatibilityGuide(for: localization.locale)
-                )
-                .font(.system(size: 12))
             }
         }
     }

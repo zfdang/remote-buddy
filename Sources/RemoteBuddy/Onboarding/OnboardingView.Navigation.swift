@@ -123,13 +123,13 @@ extension OnboardingView {
                     .accessibilityIdentifier("onboarding.dismiss")
                 }
                 if settings.onboardingStep != .complete && !settings.canDismissOnboarding {
-                    onboardingActionButton(id: "pause", action: pauseIncompleteSetup) {
-                        Text(localization.text("onboarding.action.pause"))
+                    onboardingActionButton(id: "skip", action: skipIncompleteSetup) {
+                        Text(localization.text("onboarding.action.skip"))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .disabled(model.isVoiceConfigurationBusy)
-                    .accessibilityIdentifier("onboarding.pause")
+                    .accessibilityIdentifier("onboarding.skip")
                 }
                 onboardingActionButton(id: "continue", action: continueFlow) {
                     Text(localization.text(primaryActionKey))
@@ -172,7 +172,7 @@ extension OnboardingView {
         }
     }
 
-    func pauseIncompleteSetup() {
+    func skipIncompleteSetup() {
         guard !settings.isOnboardingComplete, !settings.canDismissOnboarding,
               !model.isVoiceConfigurationBusy else { return }
         model.skipOnboardingSetup()

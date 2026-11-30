@@ -61,7 +61,7 @@ struct OnboardingPauseTests {
         .voiceTool,
         .voiceTest,
     ])
-    func setUpLaterSkipsWizardIntoMainSettingsAndClearsUnverifiedState(step: OnboardingStep) throws {
+    func skipSetupSkipsWizardIntoMainSettingsAndClearsUnverifiedState(step: OnboardingStep) throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         settings.setOnboardingControlSource(.xiaomiRemote)
@@ -79,13 +79,17 @@ struct OnboardingPauseTests {
         let view = OnboardingView(model: model, permissionOverrides: .allGranted)
 
         model.isStreaming = true
-        view.pauseIncompleteSetup()
+        view.skipIncompleteSetup()
         #expect(!settings.isOnboardingComplete)
         #expect(settings.onboardingStep == step)
+        #expect(settings.firstUseEvents.isEmpty)
 
         model.isStreaming = false
-        view.pauseIncompleteSetup()
+        view.skipIncompleteSetup()
 
+        #expect(settings.firstUseEvents.count == 1)
+        #expect(settings.firstUseEvents.last?.kind == .skipped)
+        #expect(settings.firstUseEvents.last?.step == step)
         #expect(settings.isOnboardingComplete)
         #expect(settings.onboardingStep == .complete)
         #expect(settings.completedOnboardingDestination == .general)
@@ -115,7 +119,7 @@ struct OnboardingPauseTests {
         ))
     }
 
-    @Test func setUpLaterKeepsPairedRemoteAndAllowsResumingWizardFromSettings() throws {
+    @Test func skipSetupKeepsPairedRemoteAndAllowsResumingWizardFromSettings() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let pairedID = UUID()
@@ -132,9 +136,11 @@ struct OnboardingPauseTests {
 
         let model = BridgeAppModel(settings: settings)
         let view = OnboardingView(model: model, permissionOverrides: .allGranted)
-        view.pauseIncompleteSetup()
+        view.skipIncompleteSetup()
 
         #expect(settings.isOnboardingComplete)
+        #expect(settings.firstUseEvents.last?.kind == .skipped)
+        #expect(settings.firstUseEvents.last?.step == .voiceTool)
         #expect(settings.remoteDeviceProfiles.map(\.id) == [pairedProfileID])
         #expect(settings.selectedRemoteProfileID == pairedProfileID)
         #expect(settings.onboardingControlSource == .xiaomiRemote)
@@ -146,5 +152,38 @@ struct OnboardingPauseTests {
         model.dismissOnboardingSetup()
         #expect(settings.isOnboardingComplete)
         #expect(settings.selectedRemoteProfileID == pairedProfileID)
+    }
+
+    @Test func skipSetupPreservesVerifiedVoiceConfiguration() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.setOnboardingControlSource(.xiaomiRemote)
+        settings.setOnboardingVoiceTool(.weixin)
+        settings.bypassInputSourceSwitching = true
+        let plan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: .weixin, controlSource: .xiaomiRemote
+        ))
+        settings.beginOnboardingVoiceTrial(plan)
+        settings.verifyOnboardingVoiceBinding()
+        let verified = try #require(settings.verifiedVoiceToolBinding)
+        settings.onboardingVoiceTrigger = VoiceTriggerConfiguration(
+            voiceKeyMode: .leftCommand, voiceFnTapModeEnabled: false
+        )
+        settings.setOnboardingPreferredGesture(.hold)
+        settings.setOnboardingStep(.controls)
+
+        let model = BridgeAppModel(settings: settings)
+        let view = OnboardingView(model: model, permissionOverrides: .allGranted)
+        view.skipIncompleteSetup()
+
+        #expect(settings.isOnboardingComplete)
+        #expect(settings.onboardingVoiceTool == .weixin)
+        #expect(settings.verifiedVoiceToolBinding == verified)
+        #expect(settings.bypassInputSourceSwitching)
+        #expect(settings.onboardingPreferredGesture == .hold)
+        #expect(settings.onboardingVoiceTrigger == nil)
+        #expect(settings.stagedVoiceToolBinding == nil)
+        #expect(settings.firstUseEvents.last?.kind == .skipped)
+        #expect(settings.firstUseEvents.last?.step == .controls)
     }
 }

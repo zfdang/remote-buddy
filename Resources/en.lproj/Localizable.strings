@@ -1179,7 +1179,7 @@
 "remote.remove.confirm_title" = "Remove this device?";
 "remote.remove.confirm_detail" = "Remove %@ and its saved button settings and gain from Remote Buddy, and stop automatically connecting to it. macOS Bluetooth pairing is not removed. Choosing Add Device may rediscover previously removed remotes.";
 
-"onboarding.action.pause" = "Set Up Later";
+"onboarding.action.skip" = "Skip Setup";
 
 "common.action.quitting" = "Quitting…";
 

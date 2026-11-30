@@ -332,7 +332,7 @@ extension AppSettings {
         onboardingPurpose = .initialSetup
         onboardingStep = .complete
         onboardingCompletedVersion = Self.currentOnboardingVersion
-        AppLogger.shared.write("ONBOARDING skipped step=\(skippedStep.rawValue)")
+        recordFirstUseEvent(.skipped, step: skippedStep)
     }
 
     private func finalizeTransientOnboardingRemotes() {

@@ -1181,7 +1181,7 @@
 "remote.remove.confirm_title" = "删除此设备？";
 "remote.remove.confirm_detail" = "将删除“%@”及其在遥控搭子中的按键设置和增益，并停止自动连接。不会删除 macOS 蓝牙配对；使用“添加设备”时，之前删除的设备可能再次被发现。";
 
-"onboarding.action.pause" = "稍后设置";
+"onboarding.action.skip" = "跳过设置";
 
 "common.action.quitting" = "正在退出…";
 

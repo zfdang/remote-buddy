@@ -337,6 +337,7 @@ enum FirstUseEventKind: String, Codable {
     case retry
     case recovered
     case completed
+    case skipped
 }
 
 struct FirstUseEvent: Codable, Equatable {

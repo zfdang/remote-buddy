@@ -250,6 +250,7 @@ enum OnboardingScreenshotRenderer {
                             .voiceBuddy: allVoiceToolsUnavailable ? .notInstalled : .available,
                             .bageshuo: allVoiceToolsUnavailable ? .notInstalled : .available,
                             .typeless: allVoiceToolsUnavailable ? .notInstalled : .available,
+                            .wisprFlow: allVoiceToolsUnavailable ? .notInstalled : .available,
                             .other: .unknown,
                         ],
                         initialInputMethodGuideStep: requestedGuideStep,

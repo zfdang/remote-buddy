@@ -70,20 +70,16 @@ extension OnboardingView {
     }
 
     var allRecognizedVoiceToolsUnavailable: Bool {
-        [OnboardingVoiceTool.weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless].allSatisfy {
-            voiceToolAvailability[$0] == .notInstalled
-        }
+        visibleVoiceTools
+            .filter { VoiceToolAdapterProfile.profile(for: $0).installationProbe != .none }
+            .allSatisfy { voiceToolAvailability[$0] == .notInstalled }
     }
 
     private var voiceToolSelectionIsValid: Bool {
-        switch settings.onboardingVoiceTool {
-        case .unselected:
-            return false
-        case .macosDictation, .other:
-            return true
-        case .weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless:
-            return voiceToolAvailability[settings.onboardingVoiceTool] == .available
-        }
+        let tool = settings.onboardingVoiceTool
+        guard tool != .unselected else { return false }
+        return VoiceToolAdapterProfile.profile(for: tool).installationProbe == .none ||
+            voiceToolAvailability[tool] == .available
     }
 
     var voiceToolRequiresHoldConfirmation: Bool {

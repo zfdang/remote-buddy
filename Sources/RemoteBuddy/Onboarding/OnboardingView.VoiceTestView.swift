@@ -203,6 +203,7 @@ extension OnboardingView {
         case .chatterfly: "chatterfly-input-microphone"
         case .voiceBuddy: "voicebuddy-setting-mic"
         case .typeless: "typeless-input-microphone"
+        case .wisprFlow: "wispr-flow-input-microphone"
         case .macosDictation: "macos-dictation-microphone"
         case .other, .unselected: nil
         }

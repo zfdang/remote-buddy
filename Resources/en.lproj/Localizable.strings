@@ -609,7 +609,7 @@
 "onboarding.action.open_app" = "Open Remote Buddy";
 "onboarding.voice_tool.title" = "Which app do you use for voice typing?";
 "onboarding.voice_tool.detail" = "Choose an input tool and follow the setup steps on the right.";
-"onboarding.voice_tool.none_detected" = "No installed WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, or Typeless was found. You can still choose Other Voice App after installing and starting a voice input tool.";
+"onboarding.voice_tool.none_detected" = "No installed WeType, Doubao, Tencent Chatterfly, Voice Buddy, NetEase Bageshuo, Typeless, or Wispr Flow was found. You can still choose Other Voice App after installing and starting a voice input tool.";
 "onboarding.voice_tool.unselected.title" = "Not Selected";
 "onboarding.voice_tool.unselected.detail" = "No voice app selected yet.";
 "onboarding.voice_tool.doubao.title" = "Doubao";
@@ -618,6 +618,8 @@
 "onboarding.voice_tool.weixin.detail" = "Use WeType for voice typing.";
 "onboarding.voice_tool.typeless.title" = "Typeless";
 "onboarding.voice_tool.typeless.detail" = "Use Typeless for voice typing.";
+"onboarding.voice_tool.wispr_flow.title" = "Wispr Flow";
+"onboarding.voice_tool.wispr_flow.detail" = "Use Wispr Flow for push-to-talk dictation.";
 "onboarding.voice_tool.other.title" = "Other Voice App";
 "onboarding.voice_tool.other.detail" = "Use another voice typing tool, voice assistant, or standalone recorder.";
 "onboarding.voice_tool.other.setup_detail" = "Works with voice typing apps as well as assistants and recorders (such as Siri or WeType AI Recorder) that do not insert text into fields. If the app has no microphone setting, choose Remote Buddy Mic in System Settings → Sound → Input.";
@@ -650,6 +652,11 @@
 "onboarding.voice_tool.guide.configure_typeless" = "Set the Typeless Voice Shortcut";
 "onboarding.voice_tool.guide.screenshot.typeless_settings" = "In Typeless → Settings → Shortcuts → Dictate, set the shortcut to “%@” (press-to-start/stop mode; remote tap conversion follows the current pairing plan).";
 "onboarding.voice_tool.guide.screenshot.typeless_input_microphone" = "In Typeless → Settings → Microphone, choose Auto-detect. If unavailable, choose Remote Buddy Mic.";
+"onboarding.voice_tool.guide.open_wispr_flow" = "Open Wispr Flow";
+"onboarding.voice_tool.guide.open_wispr_flow.detail" = "Open Wispr Flow and leave it running in the background. To follow the screenshots, set App Language to English in Settings → General.";
+"onboarding.voice_tool.guide.configure_wispr_flow" = "Set the Wispr Flow Voice Shortcut";
+"onboarding.voice_tool.guide.screenshot.wispr_flow_settings" = "In Wispr Flow → Settings → General, click Change next to Shortcuts and set Push to talk to “%@”. Hold the shortcut to dictate and release it to finish.";
+"onboarding.voice_tool.guide.screenshot.wispr_flow_input_microphone" = "In Wispr Flow → Settings → General, click Change next to Microphone. Try Auto-detect first. If Flow uses the wrong microphone or the voice test does not pick up remote audio, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.open_other" = "Open your voice app";
 "onboarding.voice_tool.guide.open_other.detail" = "Start the app you want to use and confirm that it supports voice typing.";
 "onboarding.voice_tool.guide.configure_other" = "Match the Voice Shortcut";
@@ -1321,7 +1328,7 @@
 "onboarding.voice_tool.chatterfly.title" = "Tencent Chatterfly";
 "onboarding.voice_tool.chatterfly.detail" = "Hold to talk and release to finish in Tencent Chatterfly using its global voice shortcut.";
 "onboarding.voice_tool.chatterfly.website" = "Explore Tencent Chatterfly and request early access ↗";
-"onboarding.voice_tool.hold_required" = "Tencent Chatterfly integration requires hold-to-talk. Turn off tap mode to continue.";
+"onboarding.voice_tool.hold_required" = "This integration uses hold-to-talk. Turn off tap mode to continue.";
 "onboarding.voice_tool.enable_hold" = "Use hold-to-talk";
 "onboarding.voice_tool.guide.open_chatterfly" = "Open Tencent Chatterfly";
 "onboarding.voice_tool.guide.open_chatterfly.detail" = "Install and start Tencent Chatterfly, leave it running in the background, then open Settings.";

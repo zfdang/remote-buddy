@@ -8,6 +8,7 @@ enum OnboardingVoiceTool: String, CaseIterable, Codable, Identifiable {
     case voiceBuddy = "voice_buddy"
     case bageshuo
     case typeless
+    case wisprFlow = "wispr_flow"
     case macosDictation = "macos_dictation"
     case other
 
@@ -27,7 +28,7 @@ enum OnboardingVoiceTool: String, CaseIterable, Codable, Identifiable {
             return "com.bytedance.inputmethod.doubaoime.pinyin"
         case .weixin:
             return "com.tencent.inputmethod.wetype.pinyin"
-        case .unselected, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .macosDictation, .other:
+        case .unselected, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .wisprFlow, .macosDictation, .other:
             return nil
         }
     }
@@ -42,6 +43,8 @@ enum OnboardingVoiceTool: String, CaseIterable, Codable, Identifiable {
             return "com.bageshuo"
         case .typeless:
             return "now.typeless.desktop"
+        case .wisprFlow:
+            return "com.electron.wispr-flow"
         case .unselected, .doubao, .weixin, .macosDictation, .other:
             return nil
         }
@@ -108,6 +111,15 @@ struct VoiceToolAdapterProfile: Equatable {
                 recommendedMode: .toggle,
                 installationProbe: .applicationBundle,
                 evidenceState: .verified
+            )
+        case .wisprFlow:
+            return Self(
+                tool: tool,
+                supportedModes: [.hold],
+                defaultShortcutByMode: [.hold: .suggestedShortcut],
+                recommendedMode: .hold,
+                installationProbe: .applicationBundle,
+                evidenceState: .pending
             )
         case .macosDictation:
             return Self(

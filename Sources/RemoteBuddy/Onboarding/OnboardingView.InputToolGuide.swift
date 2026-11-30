@@ -217,6 +217,22 @@ extension OnboardingView {
                     content: .screenshot("typeless-settings")
                 ),
             ]
+        case .wisprFlow:
+            toolSteps = [
+                OnboardingInputMethodGuideStep(
+                    id: 1,
+                    titleKey: "onboarding.voice_tool.guide.open_wispr_flow",
+                    content: .instruction(
+                        systemImage: "waveform.path",
+                        detailKey: "onboarding.voice_tool.guide.open_wispr_flow.detail"
+                    )
+                ),
+                OnboardingInputMethodGuideStep(
+                    id: 2,
+                    titleKey: "onboarding.voice_tool.guide.configure_wispr_flow",
+                    content: .screenshot("wispr-flow-settings")
+                ),
+            ]
         case .chatterfly:
             toolSteps = [
                 OnboardingInputMethodGuideStep(
@@ -327,6 +343,8 @@ extension OnboardingView {
             .init(trailingX: 0.832, centerY: 0.348)
         case "typeless-settings":
             .init(trailingX: 0.695, centerY: 0.298)
+        case "wispr-flow-settings":
+            .init(trailingX: 0.283, centerY: 0.259)
         default:
             nil
         }
@@ -357,7 +375,8 @@ extension OnboardingView {
              "bageshuo-settings",
              "chatterfly-settings",
              "voicebuddy-setting-fn",
-             "typeless-settings":
+             "typeless-settings",
+             "wispr-flow-settings":
             .configureShortcut
         default:
             nil

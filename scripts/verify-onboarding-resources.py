@@ -113,6 +113,7 @@ light_only_names = {
     'voicebuddy-setting-fn', 'voicebuddy-setting-mic',
     'chatterfly-settings', 'chatterfly-input-microphone',
     'typeless-settings', 'typeless-input-microphone',
+    'wispr-flow-settings', 'wispr-flow-input-microphone',
     'macos-dictation-enable', 'macos-dictation-shortcut', 'macos-dictation-microphone',
 }
 for name in sorted(names):

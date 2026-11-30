@@ -169,6 +169,7 @@ extension OnboardingView {
         case .voiceBuddy: return "waveform.circle.fill"
         case .bageshuo: return "waveform.and.mic"
         case .typeless: return "waveform.badge.mic"
+        case .wisprFlow: return "waveform.path"
         case .macosDictation: return "mic.fill"
         case .other: return "ellipsis.circle.fill"
         case .unselected: return "circle"

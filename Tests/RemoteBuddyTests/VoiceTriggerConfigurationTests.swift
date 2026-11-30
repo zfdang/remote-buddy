@@ -548,6 +548,7 @@ struct VoiceTriggerConfigurationTests {
                 "bageshuo-settings",
                 "chatterfly-settings",
                 "voicebuddy-setting-fn",
+                "wispr-flow-settings",
             ] {
                 #expect(OnboardingView.screenshotShortcutNotice(for: resource) == .configureShortcut)
                 let callout = try #require(OnboardingView.screenshotShortcutCallout(for: resource))
@@ -558,6 +559,7 @@ struct VoiceTriggerConfigurationTests {
                 "doubao-menu",
                 "weixin-input-menu",
                 "weixin-input-microphone",
+                "wispr-flow-input-microphone",
                 "weixin-app-shortcuts",
                 "macos-dictation-shortcut",
                 "system-fn",

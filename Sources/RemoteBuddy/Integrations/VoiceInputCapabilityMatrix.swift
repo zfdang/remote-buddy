@@ -22,11 +22,10 @@ extension RemoteModel {
 
 extension OnboardingVoiceTool {
     /// 是否支持「长按收音」（按住说话、松手结束）。
-    /// 已知工具里 Typeless、网易叭哥说与 macOS 听写不支持；微信输入法、豆包输入法、腾讯Chatterfly 与 Voice Buddy 支持。
     var supportsHoldVoiceRecording: Bool {
         switch self {
         case .typeless, .bageshuo, .macosDictation: return false
-        case .weixin, .doubao, .chatterfly, .voiceBuddy, .unselected, .other: return true
+        case .weixin, .doubao, .chatterfly, .voiceBuddy, .wisprFlow, .unselected, .other: return true
         }
     }
 }

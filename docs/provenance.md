@@ -26,6 +26,8 @@
 
 Typeless 的中英文快捷键设置与选麦设置共四张浅色截图由维护者于 2026-11-29 提供，最长边缩放至 1600 像素以压缩 JPEG 保存（`typeless-settings-{zh,en}-light.jpg` 与 `typeless-input-microphone-{zh,en}-light.jpg`），深色界面回退到对应语言的浅色截图。
 
+Wispr Flow 的快捷键与选麦截图由维护者于 2026-11-30 提供，保留原图标注，最长边不超过 1600 像素，以压缩 JPEG 保存（`wispr-flow-settings-light.jpg` 与 `wispr-flow-input-microphone-light.jpg`）。中英文向导在浅色和深色界面共用这两张英文截图。
+
 中文官网和 README 的输入法集成图（`integration-zh.jpg`、`readme-integration.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示已开启「全局唤起语音」的豆包配置。
 
 中文官网和 README 的按键映射图（`mapping-zh.jpg`、`readme-mapping.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。

@@ -41,6 +41,17 @@ struct ProductBoundaryTests {
                 #expect(image.size.width > 0 && image.size.height > 0)
             }
         }
+        for name in ["wispr-flow-settings", "wispr-flow-input-microphone"] {
+            for language in [AppLanguage.simplifiedChinese, .english] {
+                for isDark in [false, true] {
+                    let url = try #require(RemoteBuddyResourceBundle.onboardingImageURL(
+                        named: name, isDark: isDark, locale: Locale(identifier: language.rawValue), in: bundle
+                    ))
+                    #expect(url.lastPathComponent == "\(name)-light.jpg")
+                    #expect(NSImage(contentsOf: url) != nil)
+                }
+            }
+        }
     }
 
     @Test func referencedLocalizationKeysExistInAllSupportedLanguages() throws {
@@ -360,6 +371,31 @@ struct ProductBoundaryTests {
         )?.path == "/Applications/Chatterfly.app")
     }
 
+    @Test func wisprFlowDetectsTheDesktopAppAndUsesTheSelectedHoldShortcut() throws {
+        let tool = OnboardingVoiceTool.wisprFlow
+        #expect(tool.applicationBundleIdentifier == "com.electron.wispr-flow")
+        #expect(tool.preferredInputSourceID == nil)
+        #expect(OnboardingVoiceToolRuntimePolicy.requiresRunningApplication(for: tool))
+        #expect(VoiceToolAdapterProfile.profile(for: tool).supportedModes == [.hold])
+        #expect(OnboardingInputSourceSwitcher.integrationAvailability(
+            for: tool, hasApplication: { $0 == "com.electron.wispr-flow" }
+        ) == .available)
+        #expect(OnboardingInputSourceSwitcher.integrationAvailability(
+            for: tool, hasApplication: { _ in false }
+        ) == .notInstalled)
+
+        let shortcut = VoiceKeyMode.shortcut(CustomKeyboardShortcut(
+            keyCode: 13, modifierFlags: [.control, .shift], keyLabel: "W"
+        ))
+        let plan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: tool, controlSource: .chromecastRemote, selectedShortcut: shortcut
+        ))
+        #expect(plan.binding.shortcut == shortcut)
+        #expect(plan.binding.gestureMode == .hold)
+        #expect(plan.binding.validationState == .staged)
+        #expect(!plan.fnTapModeEnabled)
+    }
+
     @Test func globalVoiceDiagnosticsIncludeChatterflyAndDoubaoOnly() {
         for tool in OnboardingVoiceTool.allCases {
             #expect(OnboardingVoiceTestConfigurationPolicy.requiresGlobalVoiceConfirmation(for: tool)
@@ -369,7 +405,7 @@ struct ProductBoundaryTests {
 
     @Test func integrationCatalogIncludesUninstalledToolsInConsistentOrder() {
         #expect(OnboardingVoiceToolVisibilityPolicy.tools == [
-            .weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .macosDictation, .other,
+            .weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .wisprFlow, .macosDictation, .other,
         ])
     }
 
@@ -588,7 +624,7 @@ struct ProductBoundaryTests {
         #expect(!OnboardingFlowPolicy.canContinue(
             from: .voiceTool, voiceTool: .unselected, capabilities: passed
         ))
-        for tool in [OnboardingVoiceTool.weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .other] {
+        for tool in [OnboardingVoiceTool.weixin, .doubao, .chatterfly, .voiceBuddy, .bageshuo, .typeless, .wisprFlow, .other] {
             #expect(!OnboardingFlowPolicy.canContinue(
                 from: .voiceTool, voiceTool: tool, capabilities: OnboardingCapabilities()
             ))

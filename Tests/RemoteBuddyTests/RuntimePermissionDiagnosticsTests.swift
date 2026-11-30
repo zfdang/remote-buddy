@@ -376,6 +376,7 @@ struct RuntimePermissionDiagnosticsTests {
             "onboarding.remote.input_not_permitted.detail",
             "onboarding.remote.bluetooth_unavailable.detail",
             "onboarding.recovery.permission.post_event_restricted.title",
+            "onboarding.recovery.action.back_to_permissions",
             "permission.post_event_restricted.banner.title",
             "permission.post_event.title",
             "permission.post_event.setup.accessibility",

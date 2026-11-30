@@ -342,15 +342,23 @@ extension OnboardingView {
                             .font(.system(size: 13, weight: .semibold))
                     }
                     .buttonStyle(.borderedProminent)
-
-                    if (failure == .permissionDesynced || failure == .postEventAccessRestricted), canOfferPermissionRelaunch {
-                        onboardingActionButton(id: "recovery.\(failure.rawValue).restart") {
-                            isPermissionRelaunchConfirmationPresented = true
-                        } label: {
-                            Text(localization.text("permission.desync.action.restart"))
-                        }
-                        .buttonStyle(.bordered)
+                } else {
+                    onboardingActionButton(id: "recovery.permissions") {
+                        returnToPermissionsStep()
+                    } label: {
+                        Text(localization.text("onboarding.recovery.action.back_to_permissions"))
+                            .font(.system(size: 13, weight: .semibold))
                     }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                if (failure == .permissionDesynced || failure == .postEventAccessRestricted), canOfferPermissionRelaunch {
+                    onboardingActionButton(id: "recovery.\(failure.rawValue).restart") {
+                        isPermissionRelaunchConfirmationPresented = true
+                    } label: {
+                        Text(localization.text("permission.desync.action.restart"))
+                    }
+                    .buttonStyle(.bordered)
                 }
 
                 onboardingActionButton(id: "diagnostics.copy") {
@@ -408,7 +416,7 @@ extension OnboardingView {
         return "onboarding.recovery.\(failure.rawValue).title"
     }
 
-    private var canOfferPermissionRelaunch: Bool {
+    var canOfferPermissionRelaunch: Bool {
         model.canRelaunchApplication && interactionProbe == nil
     }
 

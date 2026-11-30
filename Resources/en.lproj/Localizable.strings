@@ -796,6 +796,7 @@
 "onboarding.recovery.permission.accessibility_denied.detail" = "Remote Buddy needs this permission to find and interact with controls such as the active text field.";
 "onboarding.recovery.permission.accessibility_denied.action" = "Allow Actions";
 "onboarding.recovery.permission.post_event_restricted.title" = "Permission to send global shortcuts is missing";
+"onboarding.recovery.action.back_to_permissions" = "Back to Permissions";
 "permission.post_event_restricted.banner.title" = "Global key simulation is restricted by macOS";
 "onboarding.recovery.permission.desynced.title" = "System permissions may need to be refreshed";
 "onboarding.recovery.permission.desynced.detail" = "macOS rejected Bluetooth or remote button access even though permissions look enabled. Open Privacy & Security Settings to toggle Bluetooth, Input Monitoring, and Accessibility off and back on, then recheck.";

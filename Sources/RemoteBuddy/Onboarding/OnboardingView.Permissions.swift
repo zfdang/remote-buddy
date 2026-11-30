@@ -58,6 +58,17 @@ extension OnboardingView {
                     granted: postEventAccessGranted,
                     action: requestPostEventPermission
                 )
+                if !postEventAccessGranted && accessibilityGranted && canOfferPermissionRelaunch {
+                    HStack {
+                        onboardingActionButton(id: "permission.post-event.restart") {
+                            isPermissionRelaunchConfirmationPresented = true
+                        } label: {
+                            Text(localization.text("permission.desync.action.restart"))
+                        }
+                        .buttonStyle(.bordered)
+                        Spacer(minLength: 0)
+                    }
+                }
             }
             if needsMicrophone {
                 microphoneSetupContent

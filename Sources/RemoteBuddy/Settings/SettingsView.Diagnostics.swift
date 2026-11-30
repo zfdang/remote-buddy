@@ -80,6 +80,18 @@ extension SettingsView {
                 }
             }
 
+            if !postEventAccessGranted && accessibilityGranted && model.canRelaunchApplication &&
+               model.runtimePermissionIssue?.isPermissionDesynced != true {
+                HStack {
+                    Spacer()
+                    Button(localization.text("permission.desync.action.restart")) {
+                        isPermissionRelaunchConfirmationPresented = true
+                    }
+                    .compatibilityButtonStyle(.standard)
+                }
+                .padding(.bottom, 8)
+            }
+
             if let runtimeIssue = model.runtimePermissionIssue, runtimeIssue.isPermissionDesynced {
                 Divider().padding(.leading, 48)
                 VStack(alignment: .leading, spacing: 8) {
@@ -111,7 +123,7 @@ extension SettingsView {
             }
 
             if settings.isOnboardingComplete,
-               !inputMonitoringGranted || !accessibilityGranted {
+               !inputMonitoringGranted || !accessibilityGranted || !postEventAccessGranted {
                 Divider().padding(.leading, 48)
                 Label(localization.text("permissions.upgrade_identity_help"), systemImage: "arrow.triangle.2.circlepath")
                     .font(.system(size: 12))

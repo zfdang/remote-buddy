@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import RemoteBuddy
 
@@ -101,5 +103,46 @@ struct OnboardingPermissionRegressionTests {
 
         capabilities.postEventAccessGranted = true
         #expect(OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .other, capabilities: capabilities))
+    }
+
+    @Test @MainActor func laterStepPermissionFailureOffersBackToPermissionsWithoutOpeningSettings() async throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.setOnboardingControlSource(.xiaomiRemote)
+        settings.setOnboardingVoiceTool(.weixin)
+        settings.setOnboardingStep(.voiceTest)
+        var openedURLs: [URL] = []
+        let probe = OnboardingInteractionProbe(openURL: { openedURLs.append($0) })
+        let store = LocalizationStore(settings: settings, resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
+        let overrides = SystemPermissionOverrides(
+            bluetooth: .allowedAlways,
+            inputMonitoring: true,
+            accessibility: true,
+            postEventAccess: false
+        )
+        let view = OnboardingView(
+            model: BridgeAppModel(settings: settings, initialAudioDevices: []),
+            allowsHardwareMonitoring: false,
+            interactionProbe: probe,
+            permissionOverrides: overrides
+        )
+        let controller = NSHostingController(rootView: view.environmentObject(store))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 850),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        defer { window.close() }
+        window.contentView?.layoutSubtreeIfNeeded()
+        try await waitForTestCondition("later step registers back-to-permissions recovery button") {
+            probe.actions["recovery.permissions"] != nil
+        }
+        #expect(probe.actions["recovery.permission.post_event_restricted"] == nil)
+        probe.invoke("recovery.permissions")
+        #expect(settings.onboardingStep == .permissions)
+        #expect(openedURLs.isEmpty)
     }
 }

@@ -218,4 +218,19 @@ extension OnboardingView {
         settings.setOnboardingStep(previous)
     }
 
+    func returnToPermissionsStep() {
+        AppLogger.shared.write(
+            "ONBOARDING NAVIGATION from=\(settings.onboardingStep.rawValue) " +
+                "to=permissions reason=permission_recovery"
+        )
+        if settings.stagedVoiceToolBinding != nil {
+            settings.discardOnboardingVoiceTrial()
+            model.applyHIDSettings()
+        }
+        if settings.onboardingPurpose != .integration {
+            model.removeUncommittedOnboardingRemotes()
+        }
+        settings.setOnboardingStep(.permissions)
+    }
+
 }

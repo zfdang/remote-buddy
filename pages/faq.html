@@ -236,10 +236,19 @@
       </div>
     </details>
 
+    <details class="troubleshooting-card" id="choose-voice-shortcut">
+      <summary><span class="troubleshooting-question">为什么建议尽量不用 Fn 作为语音热键？推荐用什么？</span></summary>
+      <div class="troubleshooting-body">
+        <p>Fn／地球键经常已有用途。macOS 可以用它切换输入法、打开表情面板或启动系统听写，桌面端微信等应用也可能把它用作全局快捷键。发生冲突时，按遥控器语音键可能会触发这些动作，或者让目标输入工具收不到热键。<a class="text-link" href="https://support.apple.com/en-hk/guide/mac-help/kbdm162/27/mac/27">Apple 键盘设置说明（英文）</a></p>
+        <p><strong>第三方语音工具优先选组合键</strong>，例如 <code>Ctrl + Shift + R</code> 或 <code>Ctrl + Option + V</code>。在遥控搭子向导和输入工具里设成同一组键，再用遥控器试说一句。</p>
+        <p>使用 macOS 自带听写时，按向导设置为「按两下 🌐 键」。已经在用 Fn、遇到冲突时，查看<a class="text-link" href="#fn-voice-shortcut">Fn／地球键排查步骤</a>。</p>
+      </div>
+    </details>
+
     <details class="troubleshooting-card" id="fn-voice-shortcut">
       <summary><span class="troubleshooting-question">Fn／地球键触发不了语音，或者弹出了表情面板，怎么办？</span></summary>
       <div class="troubleshooting-body">
-        <p>给第三方语音工具设置热键时，优先用组合键，例如 <code>Ctrl (⌃) + Option (⌥) + V</code>，并让输入工具和遥控搭子的向导使用同一个组合键。</p>
+        <p>如果输入工具支持组合键，可以<a class="text-link" href="#choose-voice-shortcut">改用组合键</a>来避开 Fn 冲突。</p>
         <p>如果要继续用 Fn／地球键触发第三方工具，请在 Mac 的「系统设置 → 键盘」中把「按下 🌐 键时」设为「不执行任何操作」。如果桌面端微信占用了 Fn，在「微信 → 设置 → 快捷键」中修改冲突的那一项。</p>
         <p>如果使用的是 macOS 自带听写，请在「系统设置 → 键盘 → 听写 → 快捷键」按向导设置为「按两下 🌐 键」。</p>
       </div>

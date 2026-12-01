@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -42,5 +43,18 @@ class CheckoutTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('usage:', result.stderr.lower())
             self.assertNotIn('Traceback', result.stderr)
+
+
+class SparklePinTests(unittest.TestCase):
+    def test_release_asset_manifest_matches_swiftpm_and_notice(self):
+        root = Path(__file__).resolve().parent.parent
+        asset = json.loads((root / 'scripts/sparkle-release-asset.json').read_text())
+        pins = json.loads((root / 'Package.resolved').read_text())['pins']
+        version = next(pin['state']['version'] for pin in pins if pin['identity'] == 'sparkle')
+        self.assertEqual(asset['version'], version)
+        self.assertIn(f'github.com/sparkle-project/Sparkle", exact: "{version}"', (root / 'Package.swift').read_text())
+        self.assertIn(f'pinned Sparkle {version} distribution', (root / 'THIRD_PARTY_NOTICES.md').read_text())
+        self.assertRegex(asset['sha256'], r'^[a-f0-9]{64}$')
+        self.assertGreater(asset['assetID'], 0)
 
 if __name__ == '__main__': unittest.main()

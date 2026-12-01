@@ -71,19 +71,25 @@ jobs:
           path: |
             ~/Library/Caches/org.swift.swiftpm/artifacts
             .build/buddy-driver
-          key: ${{ runner.os }}-${{ matrix.arch }}-deps-v1-${{ hashFiles('Package.resolved', 'Package.swift', 'scripts/build-driver.sh', 'third_party/blackhole/device-usb.patch') }}
+          key: ${{ runner.os }}-${{ matrix.arch }}-deps-v1-${{ hashFiles('Package.resolved', 'Package.swift', 'scripts/sparkle-release-asset.json', 'scripts/build-driver.sh', 'third_party/blackhole/device-usb.patch') }}
       - name: Pre-populate Sparkle binary package cache
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           target_dir="$HOME/Library/Caches/org.swift.swiftpm/artifacts"
           mkdir -p "$target_dir"
-          cached_file="$target_dir/https___github_com_sparkle_project_Sparkle_releases_download_2_10_1_Sparkle_for_Swift_Package_Manager_zip"
-          expected_sha="4c2e48a3e50ebcc2c88a58a4c7264a1a99c3c31857ce754357afb9cdb323022a"
+          read -r version asset_id expected_sha < <(python3 -c '
+          import json
+          from pathlib import Path
+          asset = json.loads(Path("scripts/sparkle-release-asset.json").read_text())
+          print(asset["version"], asset["assetID"], asset["sha256"])
+          ')
+          cache_version="$(tr . _ <<< "$version")"
+          cached_file="$target_dir/https___github_com_sparkle_project_Sparkle_releases_download_${cache_version}_Sparkle_for_Swift_Package_Manager_zip"
           if [[ ! -f "$cached_file" ]] || ! shasum -a 256 "$cached_file" | grep -q "$expected_sha"; then
             echo "Pre-fetching Sparkle binary package via GitHub API..."
             rm -f "$cached_file"
-            gh api repos/sparkle-project/Sparkle/releases/assets/673946482 -H "Accept: application/octet-stream" > "$cached_file"
+            gh api "repos/sparkle-project/Sparkle/releases/assets/$asset_id" -H "Accept: application/octet-stream" > "$cached_file"
             if ! shasum -a 256 "$cached_file" | grep -q "$expected_sha"; then
               echo "Warning: Sparkle cache pre-fetch failed verification; removing corrupted cache file." >&2
               rm -f "$cached_file"

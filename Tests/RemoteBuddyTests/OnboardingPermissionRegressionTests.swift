@@ -44,6 +44,8 @@ struct OnboardingPermissionRegressionTests {
         (15, 8, "24H241", KeyboardPermissionSettings.sharedAccessibility),
         (27, 2, "26B123", KeyboardPermissionSettings.sharedDeviceControl),
         (27, 3, "26C5035r", KeyboardPermissionSettings.sharedDeviceControl),
+        (27, 3, " 26c5035r\n", KeyboardPermissionSettings.sharedDeviceControl),
+        (27, 3, "26C5035R", KeyboardPermissionSettings.sharedDeviceControl),
         (27, 3, "26C5047e", KeyboardPermissionSettings.split),
         (27, 3, "26C100", KeyboardPermissionSettings.split),
     ])

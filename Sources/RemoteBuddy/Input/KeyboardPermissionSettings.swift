@@ -29,8 +29,10 @@ enum KeyboardPermissionSettings {
     static func resolve(version: OperatingSystemVersion, build: String) -> Self {
         if version.majorVersion < 27 { return .sharedAccessibility }
         // macOS 27.3 beta 1 shares the product version with beta 2.
+        let normalizedBuild = build.trimmingCharacters(in: .whitespacesAndNewlines)
         if version.majorVersion == 27,
-           version.minorVersion < 3 || build == "26C5035r" {
+           version.minorVersion < 3
+            || normalizedBuild.caseInsensitiveCompare("26C5035r") == .orderedSame {
             return .sharedDeviceControl
         }
         return .split

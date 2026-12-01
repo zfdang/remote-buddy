@@ -418,6 +418,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         }
     }
 
+    @Sendable
     private static func makeLogProcess() -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/log")

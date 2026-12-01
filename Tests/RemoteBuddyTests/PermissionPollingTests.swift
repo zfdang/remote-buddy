@@ -23,6 +23,19 @@ struct PermissionPollingTests {
         #expect(!BluetoothPermissionPrompt.awaitsDecision(.restricted))
     }
 
+    @Test func onboardingPollsOnlyForPendingPermissionsOrStepMonitoring() {
+        #expect(OnboardingPermissionPollingPolicy.interval(step: .permissions, source: .unselected,
+            permissionsReady: false) == 1)
+        #expect(OnboardingPermissionPollingPolicy.interval(step: .permissions, source: .unselected,
+            permissionsReady: true) == nil)
+        #expect(OnboardingPermissionPollingPolicy.interval(step: .controls, source: .chromecastRemote,
+            permissionsReady: true) == 5)
+        #expect(OnboardingPermissionPollingPolicy.interval(step: .voiceTool, source: .unselected,
+            permissionsReady: true) == 5)
+        #expect(OnboardingPermissionPollingPolicy.interval(step: .voiceTest, source: .chromecastRemote,
+            permissionsReady: true) == nil)
+    }
+
     @Test func subscribersShareOneTimerAndLastCancellationStopsIt() {
         let clock = ControlledTestScheduler()
         var granted = true

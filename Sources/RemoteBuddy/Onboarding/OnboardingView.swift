@@ -4,6 +4,12 @@ import CoreBluetooth
 import SwiftUI
 
 struct OnboardingView: View {
+    private struct PermissionRefreshContext: Equatable {
+        let step: OnboardingStep
+        let source: OnboardingControlSource
+        let permissionsReady: Bool
+    }
+
     @ObservedObject var model: BridgeAppModel
     @ObservedObject var settings: AppSettings
     @EnvironmentObject var localization: LocalizationStore
@@ -124,15 +130,20 @@ struct OnboardingView: View {
             prepareForStep(settings.onboardingStep)
             refreshSecureInputState()
         }
-        .task(id: settings.onboardingStep) { @MainActor in
+        .task(id: PermissionRefreshContext(step: settings.onboardingStep,
+            source: settings.onboardingControlSource, permissionsReady: OnboardingFlowPolicy.missingSetupPermission(
+                capabilities: capabilities) == nil)) { @MainActor in
             while !Task.isCancelled {
-                let ready = OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) == nil
-                do { try await Task.sleep(for: .seconds(ready ? 5 : 1)) }
+                let step = settings.onboardingStep
+                let permissionsReady = OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) == nil
+                guard let interval = OnboardingPermissionPollingPolicy.interval(step: step,
+                    source: settings.onboardingControlSource, permissionsReady: permissionsReady) else { return }
+                do { try await Task.sleep(for: .seconds(interval)) }
                 catch { return }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, settings.onboardingStep == step else { return }
                 refreshPermissionStates()
                 refreshSecureInputState()
-                if settings.onboardingStep == .voiceTool { refreshSystemFunctionKeyUsage() }
+                if step == .voiceTool { refreshSystemFunctionKeyUsage() }
             }
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)

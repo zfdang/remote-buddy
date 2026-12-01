@@ -807,8 +807,6 @@ struct ApplicationButtonProfileTests {
         #expect(settings.applicationButtonProfiles[safari]?.name == "Safari")
         #expect(settings.applicationButtonProfiles[chrome]?.name == "Chrome")
 
-        let expectedLeft = CustomKeyboardShortcut(keyCode: 33, modifierFlags: .command, keyLabel: "[")
-        let expectedRight = CustomKeyboardShortcut(keyCode: 30, modifierFlags: .command, keyLabel: "]")
         var front: String? = safari
         settings.frontmostApplicationBundleIdentifier = { front }
 
@@ -818,11 +816,9 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .up, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
             #expect(settings.configuredAction(for: .down, trigger: .singleClick, profileID: g9n9nID).action == .scrollDown)
             #expect(settings.configuredAction(for: .down, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
-            #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID)
-                == ConfiguredButtonAction(action: .customShortcut, shortcut: expectedLeft))
+            #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .left, trigger: .longPress, profileID: g9n9nID).action == .disabled)
-            #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID)
-                == ConfiguredButtonAction(action: .customShortcut, shortcut: expectedRight))
+            #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .right, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .commandRefresh)
             #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .disabled)
@@ -841,6 +837,7 @@ struct ApplicationButtonProfileTests {
 
         let clock = ControlledTestScheduler()
         var performed: [ConfiguredButtonAction] = []
+        var directKeyEvents: [(code: CGKeyCode, down: Bool)] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
             profileID: g9n9nID,
@@ -850,7 +847,12 @@ struct ApplicationButtonProfileTests {
                 performed.append(configured)
                 return true
             },
-            diagnosticLogger: { _ in }
+            diagnosticLogger: { _ in },
+            appSwitcherKeyStatePoster: { code, down, _ in
+                directKeyEvents.append((code, down))
+                return true
+            },
+            appSwitcherHardwareFlags: { [] }
         )
         monitor.connectSimulatedDevice(fingerprint: "google", profileID: g9n9nID)
         defer { monitor.disconnectSimulatedDevice() }
@@ -872,31 +874,42 @@ struct ApplicationButtonProfileTests {
         front = safari
         tap(3) // up
         tap(4) // down
-        tap(5) // left
-        tap(6) // right
+        tap(5) // left -> direct passthrough (keyCode 123)
+        tap(6) // right -> direct passthrough (keyCode 124)
         tap(14) // youtube -> reload
         tap(15) // netflix -> close
         front = chrome
+        tap(5) // left -> direct passthrough in Chrome
+        tap(6) // right -> direct passthrough in Chrome
         tap(14) // youtube -> reload in Chrome
         tap(15) // netflix -> close in Chrome
         front = notes
         tap(3) // up in Notes
         tap(14) // youtube in Notes
 
-        #expect(performed.count == 10)
+        #expect(performed.count == 8)
         #expect(performed[0].action == .scrollUp)
         #expect(performed[1].action == .scrollDown)
-        #expect(performed[2] == ConfiguredButtonAction(action: .customShortcut, shortcut: expectedLeft))
-        #expect(performed[3] == ConfiguredButtonAction(action: .customShortcut, shortcut: expectedRight))
+        #expect(performed[2].action == .commandRefresh)
+        #expect(performed[3].action == .commandClose)
         #expect(performed[4].action == .commandRefresh)
         #expect(performed[5].action == .commandClose)
-        #expect(performed[6].action == .commandRefresh)
-        #expect(performed[7].action == .commandClose)
-        #expect(performed[8].action == .arrowUp)
-        #expect(performed[9].action == .previousCommandLeft)
+        #expect(performed[6].action == .arrowUp)
+        #expect(performed[7].action == .previousCommandLeft)
 
-        // Holding Up in Safari repeats scrollUp; holding Left fires ⌘[ once without repeating history back.
+        #expect(directKeyEvents.count == 8)
+        #expect(directKeyEvents[0].code == 123 && directKeyEvents[0].down)
+        #expect(directKeyEvents[1].code == 123 && !directKeyEvents[1].down)
+        #expect(directKeyEvents[2].code == 124 && directKeyEvents[2].down)
+        #expect(directKeyEvents[3].code == 124 && !directKeyEvents[3].down)
+        #expect(directKeyEvents[4].code == 123 && directKeyEvents[4].down)
+        #expect(directKeyEvents[5].code == 123 && !directKeyEvents[5].down)
+        #expect(directKeyEvents[6].code == 124 && directKeyEvents[6].down)
+        #expect(directKeyEvents[7].code == 124 && !directKeyEvents[7].down)
+
+        // Holding Up in Safari repeats scrollUp; holding Left uses direct passthrough (single keyDown on press, keyUp on release).
         performed.removeAll()
+        directKeyEvents.removeAll()
         front = safari
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
@@ -914,19 +927,23 @@ struct ApplicationButtonProfileTests {
         #expect(performed.allSatisfy { $0.action == .scrollUp })
 
         performed.removeAll()
+        directKeyEvents.removeAll()
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 5, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         clock.advance(to: clock.now + HIDRemoteTiming.repeatStartMilliseconds + 250)
+        #expect(directKeyEvents.count == 1)
+        #expect(directKeyEvents[0].code == 123 && directKeyEvents[0].down)
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 0, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
-        #expect(performed.count == 1)
-        #expect(performed[0] == ConfiguredButtonAction(action: .customShortcut, shortcut: expectedLeft))
+        #expect(performed.isEmpty)
+        #expect(directKeyEvents.count == 2)
+        #expect(directKeyEvents[1].code == 123 && !directKeyEvents[1].down)
     }
 
     @Test func legacyChromecastMigrationSeedsBrowsersOnceAndRespectsUserDeletion() throws {
@@ -1075,7 +1092,7 @@ struct ApplicationButtonProfileTests {
         #expect(monitor.status != LocalizedMessage("button_mapping.error.filter_unavailable"))
         sendIndex(nil)
 
-        // In Safari (overridden left -> ⌘[), unseized G9N9N without filter safely pauses rather than double-firing.
+        // In Safari (overridden left -> directPassthrough), unseized G9N9N without filter safely pauses rather than double-firing.
         front = AppSettings.defaultChromecastSafariBundleID
         sendIndex(5) // left
         #expect(!monitor.nativePassthroughUsages.contains(RemoteButton.left.hidUsage))

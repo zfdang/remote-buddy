@@ -889,23 +889,15 @@ extension AppSettings {
             trigger: .singleClick
         )
         profile.setAction(
-            ConfiguredButtonAction(
-                action: .customShortcut,
-                shortcut: CustomKeyboardShortcut(keyCode: 33, modifierFlags: .command, keyLabel: "[")
-            ),
+            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
             for: .left,
             trigger: .singleClick
         )
-        profile.setAction(ConfiguredButtonAction.disabled, for: .left, trigger: .longPress)
         profile.setAction(
-            ConfiguredButtonAction(
-                action: .customShortcut,
-                shortcut: CustomKeyboardShortcut(keyCode: 30, modifierFlags: .command, keyLabel: "]")
-            ),
+            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
             for: .right,
             trigger: .singleClick
         )
-        profile.setAction(ConfiguredButtonAction.disabled, for: .right, trigger: .longPress)
         profile.setAction(
             ConfiguredButtonAction(action: .commandRefresh, shortcut: nil),
             for: .youtube,

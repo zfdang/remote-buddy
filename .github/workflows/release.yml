@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON((github.event_name == 'push' && github.ref == 'refs/heads/main') && '["arm64", "x86_64"]' || '["arm64"]') }}
+        arch: [arm64, x86_64]
     env:
       BUILD_ARCH: ${{ matrix.arch }}
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -179,14 +179,15 @@ jobs:
         run: python3 scripts/release-signing-keychain.py setup
       - name: Build app, driver, and standalone uninstaller
         env:
-          CONFIGURATION: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'release' || 'debug' }}
-          APP_BUILD_SCRATCH_PATH: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('{0}/.build/app-{1}', github.workspace, matrix.arch) || format('{0}/.build', github.workspace) }}
+          CONFIGURATION: release
+          APP_BUILD_SCRATCH_PATH: ${{ format('{0}/.build/app-{1}', github.workspace, matrix.arch) }}
         run: |
           scripts/build-app.sh
           scripts/build-driver.sh
           python3 scripts/test-driver-identity.py
           if [[ "$BUILD_ARCH" == arm64 ]]; then scripts/build-uninstaller.sh; fi
           test "$(lipo -archs 'dist/Remote Buddy.app/Contents/MacOS/RemoteBuddy')" = "$BUILD_ARCH"
+          test "$(lipo -archs 'dist/Remote Buddy.app/Contents/XPCServices/ClipboardSnapshotService.xpc/Contents/MacOS/ClipboardSnapshotService')" = "$BUILD_ARCH"
           test "$(lipo -archs dist/RemoteBuddyMic.driver/Contents/MacOS/RemoteBuddyMic)" = "$BUILD_ARCH"
       - name: Verify fixed release signing identity
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -195,7 +196,7 @@ jobs:
         run: |
           scripts/build-release-package.sh
           scripts/verify-release-package.sh
-          if [[ "$BUILD_ARCH" == arm64 && "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then scripts/build-release-sources.sh; fi
+          if [[ "$BUILD_ARCH" == arm64 ]]; then scripts/build-release-sources.sh; fi
       - name: Download shared release changelog
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

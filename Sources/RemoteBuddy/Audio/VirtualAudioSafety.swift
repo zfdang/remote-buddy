@@ -6,14 +6,12 @@ import Foundation
 enum AudioEngineSafety {
     enum Failure: Error { case objectiveCException }
 
-    /// Swift errors and AVFoundation exceptions require separate boundaries.
-    static func perform(_ operation: @escaping () throws -> Void) throws {
-        var swiftError: Error?
-        let succeeded = RemoteBuddyTryAudioOperation {
-            do { try operation() } catch { swiftError = error }
+    static func start(_ engine: AVAudioEngine) throws {
+        var error: NSError?
+        guard RemoteBuddyTryStartAudioEngine(engine, &error) else {
+            if let error { throw error }
+            throw Failure.objectiveCException
         }
-        guard succeeded else { throw Failure.objectiveCException }
-        if let swiftError { throw swiftError }
     }
 }
 
@@ -24,17 +22,11 @@ enum AudioPlayerNodeSafety {
 
     static func schedule(_ player: AVAudioPlayerNode, buffer: AVAudioPCMBuffer,
                          completion: @escaping @Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void) -> Bool {
-        RemoteBuddyTryAudioOperation {
-            player.scheduleBuffer(buffer, at: nil, options: [],
-                completionCallbackType: .dataPlayedBack, completionHandler: completion)
-        }
+        RemoteBuddyTryScheduleAudioPlayerBuffer(player, buffer, completion)
     }
 
     static func reset(_ player: AVAudioPlayerNode) -> Bool {
-        RemoteBuddyTryAudioOperation {
-            player.stop()
-            player.reset()
-        }
+        RemoteBuddyTryResetAudioPlayerNode(player)
     }
 }
 

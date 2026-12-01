@@ -9,18 +9,18 @@ struct AudioEngineExceptionTests {
         #expect(AudioFixtureCatchesCppException())
     }
 
-    @Test func catchesObjectiveCExceptionsAndPreservesSwiftErrors() {
-        #expect(throws: AudioEngineSafety.Failure.self) {
-            try AudioEngineSafety.perform {
-                NSException(name: .invalidArgumentException, reason: "Simulated device format change").raise()
-            }
+    @Test func catchesObjectiveCExceptionsFromTypedPlayerOperations() {
+        #expect(AudioFixtureCatchesObjectiveCException())
+    }
+
+    @Test func preservesNSErrorReturnedByEngineStart() {
+        do {
+            try AudioEngineSafety.start(AudioFixtureFailingStartEngine())
+            Issue.record("Expected the engine's start error")
+        } catch {
+            let error = error as NSError
+            #expect(error.domain == "test.audio.start")
+            #expect(error.code == 73)
         }
-        enum StartFailure: Error { case unavailable }
-        #expect(throws: StartFailure.self) {
-            try AudioEngineSafety.perform { throw StartFailure.unavailable }
-        }
-        var completed = false
-        #expect(throws: Never.self) { try AudioEngineSafety.perform { completed = true } }
-        #expect(completed)
     }
 }

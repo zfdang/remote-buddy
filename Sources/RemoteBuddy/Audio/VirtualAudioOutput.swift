@@ -74,10 +74,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
             cleanupPlayer = nil
             lock.unlock()
             if let player {
-                _ = RemoteBuddyTryAudioOperation { player.stop() }
+                _ = RemoteBuddyTryStopAudioPlayerNode(player)
             }
             if let engine {
-                _ = RemoteBuddyTryAudioOperation { engine.stop() }
+                _ = RemoteBuddyTryStopAudioEngine(engine)
             }
         }
     }
@@ -328,8 +328,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
         var accepted = false
         defer {
             if !accepted {
-                _ = RemoteBuddyTryAudioOperation { player.stop() }
-                _ = RemoteBuddyTryAudioOperation { engine.stop() }
+                _ = RemoteBuddyTryStopAudioPlayerNode(player)
+                _ = RemoteBuddyTryStopAudioEngine(engine)
             }
         }
 
@@ -424,34 +424,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         recordStage("build_graph")
         let (engine, player) = try audioGraphFactory()
         telemetry.recordGraph(engine: engine, player: player)
-        var outputUnit: AudioUnit?
-        let setupSucceeded = RemoteBuddyTryAudioOperation {
-            engine.attach(player)
-            outputUnit = engine.outputNode.audioUnit
-        }
-
+        let attached = RemoteBuddyTryAttachAudioPlayer(engine, player)
         recordStage("open_output_unit")
-        guard setupSucceeded, let outputUnit else {
+        guard attached, let outputUnit = RemoteBuddyAudioEngineOutputUnit(engine) else {
             throw AudioGraphConfigurationFailure(
                 status: LocalizedMessage("audio.output.core_audio_open_failed"),
                 log: "AUDIO CONFIGURE failed reason=no_output_unit queue=audio_output " +
                     "elapsed_ms=\(elapsedMilliseconds()) target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))}"
             )
         }
-        var deviceID = device.id
         recordStage("select_device")
-        var result: OSStatus = -1
-        let succeeded = RemoteBuddyTryAudioOperation {
-            result = AudioUnitSetProperty(
-                outputUnit,
-                kAudioOutputUnitProperty_CurrentDevice,
-                kAudioUnitScope_Global,
-                0,
-                &deviceID,
-                UInt32(MemoryLayout<AudioDeviceID>.size)
-            )
-        }
-        guard succeeded && result == noErr else {
+        let result = RemoteBuddySelectAudioUnitDevice(outputUnit, device.id)
+        guard result == noErr else {
             throw AudioGraphConfigurationFailure(
                 status: LocalizedMessage("audio.output.select_failed", arguments: [String(result)]),
                 log: "AUDIO CONFIGURE failed reason=set_current_device " +
@@ -462,16 +446,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
 
-        try AudioEngineSafety.perform {
-            recordStage("connect_mixer")
-            engine.connect(player, to: engine.mainMixerNode, format: self.sourceFormat)
-            guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-            recordStage("prepare_engine")
-            engine.prepare()
-            guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-            recordStage("start_engine")
-            try engine.start()
+        recordStage("connect_mixer")
+        guard RemoteBuddyTryConnectAudioPlayer(engine, player, sourceFormat) else {
+            throw AudioEngineSafety.Failure.objectiveCException
         }
+        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
+        recordStage("prepare_engine")
+        guard RemoteBuddyTryPrepareAudioEngine(engine) else {
+            throw AudioEngineSafety.Failure.objectiveCException
+        }
+        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
+        recordStage("start_engine")
+        try AudioEngineSafety.start(engine)
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
 
         return BuiltAudioGraph(engine: engine, player: player, device: device)
@@ -487,15 +473,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     private func makeBuffer(samples: [Int16]) -> AVAudioPCMBuffer? {
         guard !samples.isEmpty else { return nil }
-        var buffer: AVAudioPCMBuffer?
-        let succeeded = RemoteBuddyTryAudioOperation {
-            buffer = AVAudioPCMBuffer(
-                pcmFormat: self.sourceFormat,
-                frameCapacity: AVAudioFrameCount(samples.count)
-            )
-        }
-        guard succeeded,
-              let buffer,
+        guard let buffer = RemoteBuddyCreatePCMBuffer(sourceFormat, AVAudioFrameCount(samples.count)),
               let channel = buffer.floatChannelData?[0]
         else { return nil }
 
@@ -640,8 +618,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
         removeEngineConfigurationObserver()
-        if let player { _ = RemoteBuddyTryAudioOperation { player.stop() } }
-        if let engine { _ = RemoteBuddyTryAudioOperation { engine.stop() } }
+        if let player { _ = RemoteBuddyTryStopAudioPlayerNode(player) }
+        if let engine { _ = RemoteBuddyTryStopAudioEngine(engine) }
         player = nil
         engine = nil
         updateOutputState {
@@ -731,21 +709,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
     private func currentOutputDevice() -> AudioDeviceInfo? {
-        guard let outputUnit = engine?.outputNode.audioUnit else { return nil }
+        guard let engine, let outputUnit = RemoteBuddyAudioEngineOutputUnit(engine) else { return nil }
         var deviceID = AudioDeviceID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        var result: OSStatus = -1
-        let succeeded = RemoteBuddyTryAudioOperation {
-            result = AudioUnitGetProperty(
-            outputUnit,
-            kAudioOutputUnitProperty_CurrentDevice,
-            kAudioUnitScope_Global,
-            0,
-            &deviceID,
-            &size
-            )
-        }
-        guard succeeded && result == noErr else { return nil }
+        guard RemoteBuddyReadAudioUnitDevice(outputUnit, &deviceID) else { return nil }
         return CoreAudioDeviceCatalog.deviceInfo(for: deviceID)
     }
 

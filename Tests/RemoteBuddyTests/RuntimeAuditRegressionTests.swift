@@ -1,7 +1,6 @@
 import AppKit
 import Carbon
 import CoreBluetooth
-import AudioExceptionGuard
 import Testing
 @testable import RemoteBuddy
 
@@ -80,14 +79,6 @@ struct RuntimeAuditRegressionTests {
         #expect(RemoteHIDReportParser.usages(reportID: 1, data: Data([1])) == nil)
         #expect(RemoteHIDReportParser.usages(reportID: 1, data: Data([2, 0x42, 0])) == nil)
         #expect(RemoteHIDReportParser.usages(reportID: 2, data: Data([1, 0x42, 0])) == nil)
-    }
-
-    @Test func objectiveCExceptionsBecomeAudioFailureResults() {
-        #expect(RemoteBuddyTryAudioOperation {})
-        let accepted = RemoteBuddyTryAudioOperation {
-            NSException(name: .invalidArgumentException, reason: "simulated audio failure", userInfo: nil).raise()
-        }
-        #expect(!accepted)
     }
 
     @Test func blockedBluetoothWritesResumeInOrderAndResetDiscardsStaleWork() {

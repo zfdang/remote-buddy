@@ -1,4 +1,5 @@
 #import <AVFAudio/AVFAudio.h>
+#import <AudioToolbox/AudioToolbox.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -6,9 +7,24 @@ NS_ASSUME_NONNULL_BEGIN
 extern "C" {
 #endif
 
-FOUNDATION_EXPORT BOOL RemoteBuddyTryAudioOperation(void (^operation)(void));
-
 FOUNDATION_EXPORT BOOL RemoteBuddyTryPlayAudioPlayerNode(AVAudioPlayerNode *player);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryStopAudioPlayerNode(AVAudioPlayerNode *player);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryResetAudioPlayerNode(AVAudioPlayerNode *player);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryScheduleAudioPlayerBuffer(
+    AVAudioPlayerNode *player, AVAudioPCMBuffer *buffer, AVAudioPlayerNodeCompletionHandler completion);
+
+FOUNDATION_EXPORT AudioUnit _Nullable RemoteBuddyAudioEngineOutputUnit(AVAudioEngine *engine);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryAttachAudioPlayer(AVAudioEngine *engine, AVAudioPlayerNode *player);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryConnectAudioPlayer(
+    AVAudioEngine *engine, AVAudioPlayerNode *player, AVAudioFormat *format);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryPrepareAudioEngine(AVAudioEngine *engine);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryStartAudioEngine(
+    AVAudioEngine *engine, NSError * _Nullable * _Nonnull error);
+FOUNDATION_EXPORT BOOL RemoteBuddyTryStopAudioEngine(AVAudioEngine *engine);
+FOUNDATION_EXPORT AVAudioPCMBuffer * _Nullable RemoteBuddyCreatePCMBuffer(
+    AVAudioFormat *format, AVAudioFrameCount capacity);
+FOUNDATION_EXPORT OSStatus RemoteBuddySelectAudioUnitDevice(AudioUnit unit, AudioDeviceID device);
+FOUNDATION_EXPORT BOOL RemoteBuddyReadAudioUnitDevice(AudioUnit unit, AudioDeviceID *device);
 
 #ifdef __cplusplus
 }

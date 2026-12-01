@@ -215,13 +215,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.hidFingerprint = try container.decodeIfPresent(String.self, forKey: .hidFingerprint)
         self.gainDB = try container.decodeIfPresent(Double.self, forKey: .gainDB)
         self.compatibleHIDBinding = try container.decodeIfPresent(RemoteHIDBinding.self, forKey: .compatibleHIDBinding)
-        // Tolerate retired input modes (e.g. legacy "two_key_compatibility") per-profile
-        // instead of failing decoding of the entire remoteDeviceProfiles array.
-        if let rawMode = try container.decodeIfPresent(String.self, forKey: .g9n9nInputMode) {
-            self.g9n9nInputMode = G9N9NInputMode(rawValue: rawMode)
-        } else {
-            self.g9n9nInputMode = nil
-        }
+        self.g9n9nInputMode = try container.decodeIfPresent(G9N9NInputMode.self, forKey: .g9n9nInputMode)
         self.g9n9nVoiceButtonMode = try container.decodeIfPresent(
             G9N9NVoiceButtonMode.self,
             forKey: .g9n9nVoiceButtonMode

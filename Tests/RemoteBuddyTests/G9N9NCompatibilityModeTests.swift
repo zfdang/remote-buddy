@@ -486,59 +486,6 @@ struct G9N9NCompatibilityModeTests {
         #expect(settings.onboardingStep == .remote)
     }
 
-    @Test func legacyTwoKeyProfileJSONUpgradesSingleFieldWithoutCorruptingMultiDeviceConfig() throws {
-        let defaults = EphemeralUserDefaults()
-
-        let baselineProfiles: [RemoteDeviceProfile] = [
-            RemoteDeviceProfile(
-                model: .rc003,
-                customName: "Living Room Xiaomi",
-                bluetoothIdentifier: UUID(),
-                hidFingerprint: "fp-xiaomi",
-                mappings: {
-                    var m = AppSettings.defaultMappings(for: .rc003)
-                    m.buttonBindings[RemoteButton.ok.rawValue] = .commandReturn
-                    return m
-                }()
-            ),
-            RemoteDeviceProfile(
-                model: .chromecastVoiceRemote,
-                customName: "Legacy G9N9N",
-                bluetoothIdentifier: UUID(),
-                hidFingerprint: "fp-g9n9n",
-                g9n9nInputMode: .full,
-                mappings: {
-                    var m = AppSettings.defaultMappings(for: .chromecastVoiceRemote)
-                    m.buttonBindings[RemoteButton.youtube.rawValue] = .escape
-                    return m
-                }()
-            ),
-            RemoteDeviceProfile(
-                model: .appleSiriRemoteA2854,
-                customName: "Desk Siri",
-                bluetoothIdentifier: UUID(),
-                mappings: AppSettings.defaultMappings(for: .appleSiriRemoteA2854)
-            ),
-        ]
-        let encoded = try JSONEncoder().encode(baselineProfiles)
-        var jsonArray = try #require(try JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])
-        jsonArray[1]["g9n9nInputMode"] = "two_key_compatibility"
-        let legacyData = try JSONSerialization.data(withJSONObject: jsonArray)
-        defaults.set(legacyData, forKey: "remoteDeviceProfiles")
-
-        let reloaded = AppSettings(defaults: defaults)
-        reloaded.frontmostApplicationBundleIdentifier = { nil }
-        #expect(reloaded.corruptedSettingKeys.isEmpty)
-        #expect(defaults.data(forKey: "remoteDeviceProfiles.corrupt") == nil)
-        #expect(reloaded.remoteDeviceProfiles.count == 3)
-        #expect(reloaded.remoteDeviceProfiles[0].customName == "Living Room Xiaomi")
-        #expect(reloaded.action(for: .ok, profileID: reloaded.remoteDeviceProfiles[0].id) == .commandReturn)
-        #expect(reloaded.remoteDeviceProfiles[1].g9n9nInputMode == nil)
-        #expect(reloaded.remoteDeviceProfiles[1].effectiveG9N9NInputMode == .full)
-        #expect(reloaded.action(for: .youtube, profileID: reloaded.remoteDeviceProfiles[1].id) == .escape)
-        #expect(reloaded.remoteDeviceProfiles[2].customName == "Desk Siri")
-    }
-
     @Test func bluetoothLogRecoveryLifecycleRequiresConfirmedProfileAndPreservesRedactedPause() async throws {
         let defaults = EphemeralUserDefaults()
 

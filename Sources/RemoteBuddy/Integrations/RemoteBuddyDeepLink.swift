@@ -53,7 +53,3 @@ struct RemoteBuddyDeepLinkRequest: Equatable {
         return value.lowercased()
     }
 }
-
-extension Notification.Name {
-    static let remoteBuddyDeepLinkReceived = Notification.Name("remotebuddy.deepLink.received")
-}

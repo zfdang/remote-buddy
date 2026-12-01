@@ -475,6 +475,28 @@ struct BTLEServerReportLogTests {
         #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: Data()))
     }
 
+    @Test func stoppingLogSourceClosesThePipeAndReapsTheChild() throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["15"]
+        let started = DispatchSemaphore(value: 0)
+        let source = BTLEServerReportLogSource(peripherals: [], diagnosticLogger: {
+            if $0 == "HID BTLE_LOG started" { started.signal() }
+        }, onReport: { _ in Issue.record("Unexpected report from the fixture process") },
+            makeProcess: { child })
+        defer { source.stop() }
+        source.start()
+        try #require(started.wait(timeout: .now() + 2) == .success)
+        let output = try #require((child.standardOutput as? Pipe)?.fileHandleForReading)
+        source.stop()
+        let deadline = Date().addingTimeInterval(2)
+        while child.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        #expect(!child.isRunning)
+        #expect(output.readabilityHandler == nil)
+    }
+
     @Test @MainActor func openingProfileHandsOffTheBundledResource() throws {
         let expected = try #require(BluetoothLoggingProfileService.bundledProfileURL())
         var opened: [URL] = []

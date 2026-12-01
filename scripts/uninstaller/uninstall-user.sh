@@ -4,7 +4,7 @@ set -euo pipefail
 [[ "$(/usr/bin/id -u)" != 0 ]] || { echo 'Run the uninstaller from your own account.' >&2; exit 1; }
 case "${1:-}" in
 prepare)
-    for executable in RemoteBuddy VoiceInputBuddy; do
+    executable=RemoteBuddy
     /usr/bin/pkill -u "$(/usr/bin/id -u)" -x "$executable" || true
     for _ in {1..50}; do
         /usr/bin/pgrep -u "$(/usr/bin/id -u)" -x "$executable" >/dev/null || break
@@ -20,16 +20,8 @@ prepare)
     if /usr/bin/pgrep -u "$(/usr/bin/id -u)" -x "$executable" >/dev/null; then
         echo 'Quit the app before uninstalling.' >&2; exit 1
     fi
-    done
-    for product in new old; do
     app='/Applications/Remote Buddy.app'
     identifier=com.zfdang.remote-buddy
-    executable=RemoteBuddy
-    if [[ "$product" == old ]]; then
-        app='/Applications/Voice Input Buddy.app'
-        identifier=com.zfdang.voice-input-buddy
-        executable=VoiceInputBuddy
-    fi
     if [[ -d "$app" ]]; then
         source "$(dirname "$0")/installation-common.sh"
         buddy_check_bundle "$app" "$identifier"
@@ -43,11 +35,9 @@ prepare)
             fi
         fi
     fi
-    done
     ;;
 cleanup)
     /usr/bin/defaults delete com.zfdang.remote-buddy >/dev/null 2>&1 || true
-    /usr/bin/defaults delete com.zfdang.voice-input-buddy >/dev/null 2>&1 || true
     source "$(dirname "$0")/installation-common.sh"
     buddy_cleanup_user_data "$HOME"
     ;;

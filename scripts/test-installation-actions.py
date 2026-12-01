@@ -184,7 +184,7 @@ class InstallationActionsTests(unittest.TestCase):
                                   'test', str(self.library), str(self.root)], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(other.exists())
-        self.assertFalse((self.root / 'Library/Logs/VoiceInputBuddy').exists())
+        self.assertTrue((self.root / 'Library/Logs/VoiceInputBuddy').exists())
         self.assertFalse((self.root / 'Library/Logs/RemoteBuddy').exists())
         self.assertFalse((self.root / 'Library/Preferences/com.zfdang.remote-buddy.plist').exists())
 
@@ -205,7 +205,7 @@ class InstallationActionsTests(unittest.TestCase):
                 self.assertTrue(app.exists())
                 self.assertTrue(driver.exists())
 
-    def test_uninstaller_removes_both_generations_and_rejects_foreign_old_bundle(self):
+    def test_uninstaller_ignores_other_generation_and_rejects_foreign_current_bundle(self):
         staging = self.root / 'both'; staging.mkdir()
         shutil.copy2(self.library, staging / self.library.name)
         paths = [('/Applications/Remote Buddy.app', 'new.app', 'com.zfdang.remote-buddy'),
@@ -223,14 +223,15 @@ class InstallationActionsTests(unittest.TestCase):
             tool.write_text('#!/bin/bash\n' + body + '\n'); tool.chmod(0o755)
             source = source.replace(original, str(tool))
         script = staging / 'uninstall-system.sh'; script.write_text(source)
-        info = self.root / 'old.app/Contents/Info.plist'
+        info = self.root / 'new.app/Contents/Info.plist'
         info.write_bytes(plistlib.dumps({'CFBundleIdentifier': 'com.example.foreign'}))
         self.assertNotEqual(subprocess.run(['bash', str(script)], capture_output=True).returncode, 0)
         self.assertTrue(all((self.root / name).exists() for _, name, _ in paths))
-        info.write_bytes(plistlib.dumps({'CFBundleIdentifier': 'com.zfdang.voice-input-buddy'}))
+        info.write_bytes(plistlib.dumps({'CFBundleIdentifier': 'com.zfdang.remote-buddy'}))
         result = subprocess.run(['bash', str(script)], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(all(not (self.root / name).exists() for _, name, _ in paths))
+        self.assertTrue(all(not (self.root / name).exists() for _, name, _ in paths[:2]))
+        self.assertTrue(all((self.root / name).exists() for _, name, _ in paths[2:]))
 
     def test_removed_driver_reports_restart_without_failing_when_daemon_already_exited(self):
         app = self.bundle(self.root / 'test.app', 'com.zfdang.remote-buddy')

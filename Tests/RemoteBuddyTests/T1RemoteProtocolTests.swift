@@ -954,8 +954,8 @@ struct T1RemoteProtocolTests {
         // [P2] Outside T1 onboarding, rear-keyboard Enter/arrow usages must not switch selectedRemoteProfileID away from Xiaomi.
         t1Monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: okReport)
         #expect(settings.selectedRemoteProfileID == xiaomiProfile.id)
-        #expect(model.activeRemoteButtons.isEmpty)
-        #expect(model.lastRemoteButtonPress == nil)
+        #expect(model.remoteInput.activeRemoteButtons.isEmpty)
+        #expect(model.remoteInput.lastRemoteButtonPress == nil)
         t1Monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: releaseReport)
 
         // [P3] During T1 onboarding, even for an already-bound T1 monitor whose own profileID did not change,
@@ -966,10 +966,10 @@ struct T1RemoteProtocolTests {
 
         t1Monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: okReport)
         #expect(settings.selectedRemoteProfileID == t1Profile.id)
-        #expect(model.activeRemoteButtons == [.ok])
-        #expect(model.lastRemoteButtonPress == .ok)
+        #expect(model.remoteInput.activeRemoteButtons == [.ok])
+        #expect(model.remoteInput.lastRemoteButtonPress == .ok)
         t1Monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: releaseReport)
-        #expect(model.activeRemoteButtons.isEmpty)
+        #expect(model.remoteInput.activeRemoteButtons.isEmpty)
     }
 
     @Test @MainActor func t1DirectionalAndOKPassthroughTemporarilyInterceptedForCommonPhrases() throws {

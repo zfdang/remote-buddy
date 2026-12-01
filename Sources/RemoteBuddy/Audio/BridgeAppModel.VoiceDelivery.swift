@@ -20,16 +20,16 @@ extension BridgeAppModel {
     }
 
     func resetCurrentVoiceSampleReceipt() {
-        guard hasReceivedCurrentVoiceSamples else { return }
-        hasReceivedCurrentVoiceSamples = false
+        guard remoteInput.hasReceivedCurrentVoiceSamples else { return }
+        remoteInput.hasReceivedCurrentVoiceSamples = false
     }
 
     func publishCurrentVoiceSampleReceiptIfNeeded(sampleCount: Int) {
         guard VoiceSamplePresentationPolicy.shouldPublishReceipt(
-            hasReceivedSamples: hasReceivedCurrentVoiceSamples,
+            hasReceivedSamples: remoteInput.hasReceivedCurrentVoiceSamples,
             sampleCount: sampleCount
         ) else { return }
-        hasReceivedCurrentVoiceSamples = true
+        remoteInput.hasReceivedCurrentVoiceSamples = true
     }
 
     func voiceAudioDeliveryDiagnosticSnapshot() -> VoiceAudioDeliveryDiagnostic {

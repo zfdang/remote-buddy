@@ -141,7 +141,8 @@ struct RemoteMappingCanvas: View {
     @EnvironmentObject private var localization: LocalizationStore
 
     @Binding var selectedButton: RemoteButton
-    let activeButtons: Set<RemoteButton>
+    let remoteInput: RemoteInputPresentation
+    @State var activeButtons: Set<RemoteButton> = []
     let voiceActive: Bool
     let actionSummary: (RemoteButton, ButtonTrigger) -> String
     var actionHelpSummary: ((RemoteButton, ButtonTrigger) -> String)? = nil
@@ -212,6 +213,7 @@ struct RemoteMappingCanvas: View {
             }
         }
         .frame(height: canvasHeight)
+        .onReceive(remoteInput.$activeRemoteButtons.removeDuplicates()) { activeButtons = $0 }
     }
 
     private func hasAnyOverride(for button: RemoteButton) -> Bool {

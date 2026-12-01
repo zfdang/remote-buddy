@@ -17,6 +17,15 @@ struct RemoteButtonObservation: Equatable {
     }
 }
 
+/// Transient input events are consumed by the mapping canvas and onboarding.
+@MainActor
+final class RemoteInputPresentation: ObservableObject {
+    @Published var activeRemoteButtons = Set<RemoteButton>()
+    @Published var lastRemoteButtonPress: RemoteButton?
+    @Published var lastObservedRemoteButtonReport: RemoteButtonObservation?
+    @Published var hasReceivedCurrentVoiceSamples = false
+}
+
 @MainActor
 final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     static let longRecordingOpenTimeout: TimeInterval = 5
@@ -27,6 +36,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
 
     let connections = BluetoothConnectionRegistry()
     let voiceSession = VoiceSessionRuntime()
+    let remoteInput = RemoteInputPresentation()
     let audio: AudioRuntime
 
     let settings: AppSettings
@@ -50,9 +60,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     @Published var isStreaming = false
     @Published var isConnected = false
     @Published var isVoiceTriggerEnabled = false
-    @Published var activeRemoteButtons = Set<RemoteButton>()
-    @Published var lastRemoteButtonPress: RemoteButton?
-    @Published var lastObservedRemoteButtonReport: RemoteButtonObservation?
     @Published var connectedRemoteProfileIDs = Set<UUID>()
     @Published var remoteBatteryLevels: [UUID: Int] = [:]
     @Published var remotePowerStates: [UUID: RemotePowerState] = [:]
@@ -68,7 +75,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     /// The last configuration of the selected output succeeded. Idle release stops
     /// the engine but keeps this result; a failed configuration or stop clears it.
     @Published var isAudioOutputVerified = false
-    @Published var hasReceivedCurrentVoiceSamples = false
     @Published var activeVoiceSource: RemoteInputSource?
     @Published var voiceShortcutStatus = LocalizedMessage("voice_button.status.preparing")
     @Published var voiceKeyCompatibilityWarning: VoiceKeyCompatibilityWarning?

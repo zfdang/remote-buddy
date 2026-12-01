@@ -195,17 +195,17 @@ struct OnboardingView: View {
 
     private var remoteObservedContent: some View {
         lifecycleContent
-        .onReceive(model.$lastObservedRemoteButtonReport.compactMap { $0 }) { observation in
+        .onReceive(model.remoteInput.$lastObservedRemoteButtonReport.compactMap { $0 }) { observation in
             handleObservedRemoteReport(observation)
             interactionProbe?.lastHandledRemoteReport = observation
         }
         .onChange(of: settings.selectedRemoteProfileID) { _, _ in
             resetRemoteInputProofIfSelectedProfileChanged()
         }
-        .onReceive(model.$activeRemoteButtons) { buttons in
+        .onReceive(model.remoteInput.$activeRemoteButtons) { buttons in
             handleObservedRemoteButtons(buttons)
         }
-        .onReceive(model.$lastRemoteButtonPress.compactMap { $0 }) { button in
+        .onReceive(model.remoteInput.$lastRemoteButtonPress.compactMap { $0 }) { button in
             handleObservedRemoteButtonPress(button)
         }
         .onReceive(model.$isStreaming) { isStreaming in
@@ -223,7 +223,7 @@ struct OnboardingView: View {
                 break
             }
         }
-        .onReceive(model.$hasReceivedCurrentVoiceSamples.removeDuplicates()) { hasReceivedSamples in
+        .onReceive(model.remoteInput.$hasReceivedCurrentVoiceSamples.removeDuplicates()) { hasReceivedSamples in
             guard settings.onboardingStep == .voiceTest,
                   hasReceivedSamples,
                   selectedControlAcceptsVoice(model.activeVoiceSource) else { return }

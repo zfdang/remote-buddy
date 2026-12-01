@@ -99,7 +99,7 @@ extension SettingsView {
             }
             RemoteMappingCanvas(
                 selectedButton: $selectedRemoteButton,
-                activeButtons: model.activeRemoteButtons,
+                remoteInput: model.remoteInput,
                 voiceActive: model.isStreaming,
                 actionSummary: { button, trigger in mappingActionSummary(for: button, trigger: trigger) },
                 actionHelpSummary: { button, trigger in mappingActionSummary(for: button, trigger: trigger, detailed: true) },
@@ -123,12 +123,13 @@ extension SettingsView {
                     return settings.isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger)
                 }
             )
-            .onReceive(model.$activeRemoteButtons) { buttons in
-                selectedRemoteButton = MappingSelectionPolicy.selection(
+            .onReceive(model.remoteInput.$activeRemoteButtons.removeDuplicates()) { buttons in
+                let selection = MappingSelectionPolicy.selection(
                     current: selectedRemoteButton,
                     activeButtons: buttons,
                     isLocked: isMappingSelectionLocked
                 )
+                if selection != selectedRemoteButton { selectedRemoteButton = selection }
             }
         }
     }

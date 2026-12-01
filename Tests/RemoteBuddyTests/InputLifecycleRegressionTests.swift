@@ -46,11 +46,11 @@ struct InputLifecycleRegressionTests {
         var resets = 0
         monitor.onInputReset = { _ in resets += 1 }
         model.hidMonitors["test"] = monitor
-        model.activeRemoteButtons = [.right]
+        model.remoteInput.activeRemoteButtons = [.right]
         model.hidEventSuppressor.onSystemDisabled?()
         #expect(resets == 1)
         #expect(model.hidMonitors.isEmpty)
-        #expect(model.activeRemoteButtons.isEmpty)
+        #expect(model.remoteInput.activeRemoteButtons.isEmpty)
         #expect(model.hidMonitoringInterrupted)
         // UI messages can change independently; recovery uses the explicit interruption flag.
         model.hidStatus = LocalizedMessage("button_mapping.status.disabled")

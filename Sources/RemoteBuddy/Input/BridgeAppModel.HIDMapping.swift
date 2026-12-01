@@ -502,8 +502,8 @@ extension BridgeAppModel {
         discoveryHIDMonitor?.stop()
         hidMonitors.removeAll()
         discoveryHIDMonitor = nil
-        activeRemoteButtons = []
-        lastObservedRemoteButtonReport = nil
+        remoteInput.activeRemoteButtons = []
+        remoteInput.lastObservedRemoteButtonReport = nil
         synchronizeBTLEServerLogSource()
     }
 
@@ -986,7 +986,7 @@ extension BridgeAppModel {
         }
         monitor.onActiveButtons = { [weak self] profileID, buttons in
             guard let self, profileID == self.settings.selectedRemoteProfileID else { return }
-            self.activeRemoteButtons = buttons
+            self.remoteInput.activeRemoteButtons = buttons
         }
         monitor.onObservedButtonReport = { [weak self, weak monitor] profileID, buttons in
             guard let self, !buttons.isEmpty else { return }
@@ -1007,7 +1007,7 @@ extension BridgeAppModel {
                     )
                 }
             }
-            self.lastObservedRemoteButtonReport = RemoteButtonObservation(
+            self.remoteInput.lastObservedRemoteButtonReport = RemoteButtonObservation(
                 profileID: profileID,
                 buttons: buttons,
                 origin: origin
@@ -1034,7 +1034,7 @@ extension BridgeAppModel {
             ) else { return nil }
             self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
             self.selectRemoteProfile(resolvedProfileID)
-            self.lastRemoteButtonPress = button
+            self.remoteInput.lastRemoteButtonPress = button
             let reportingModel = self.settings.remoteDeviceProfiles
                 .first(where: { $0.id == resolvedProfileID })?.model ?? monitor.reportedModel
             let suppressConfiguredAction = OnboardingControlValidationPolicy
@@ -1068,10 +1068,10 @@ extension BridgeAppModel {
             if inT1ControlOnboarding {
                 self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
                 self.selectRemoteProfile(resolvedProfileID)
-                self.lastRemoteButtonPress = button
+                self.remoteInput.lastRemoteButtonPress = button
             } else if resolvedProfileID == self.settings.selectedRemoteProfileID {
                 self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
-                self.lastRemoteButtonPress = button
+                self.remoteInput.lastRemoteButtonPress = button
             }
             return resolvedProfileID
         }

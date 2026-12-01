@@ -202,7 +202,7 @@ struct SystemSleepAudioTests {
             configuredMonitor.onInputReset = { _ in monitorResets += 1 }
             var discoveryResets = 0
             discoveryMonitor.onInputReset = { _ in discoveryResets += 1 }
-            model.activeRemoteButtons = [.right]
+            model.remoteInput.activeRemoteButtons = [.right]
 
             model.scheduleHIDMappingRecoveryIfNeeded()
             #expect(model.hidMappingRecoveryWorkItem == nil) // matched services exist
@@ -215,7 +215,7 @@ struct SystemSleepAudioTests {
             #expect(model.discoveryHIDMonitor == nil)
             #expect(!model.hidEventSuppressor.isRunning)
             #expect(!model.preferredInputSourceMonitor.isMonitoring)
-            #expect(model.activeRemoteButtons.isEmpty)
+            #expect(model.remoteInput.activeRemoteButtons.isEmpty)
             #expect(model.hidMonitoringInterrupted)
 
             // Attempted HID start, discovery, or recovery scheduling during sleep must remain inert.

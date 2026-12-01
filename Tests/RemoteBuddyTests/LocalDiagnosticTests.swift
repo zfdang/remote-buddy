@@ -300,4 +300,21 @@ struct LocalDiagnosticTests {
             #expect(english != chinese)
         }
     }
+
+    @Test func diagnosticRedactorRedactsHomePathsWithSpacedUsernames() {
+        #expect(DiagnosticRedactor.redactedLogText("/Users/Jane Doe/Desktop/a.txt") == "[private-path]")
+        #expect(DiagnosticRedactor.redactedLogText("file:///Users/Jane Doe/Documents/my file.txt") == "[private-path]")
+        #expect(
+            DiagnosticRedactor.redactedLogText("open path=/Users/Jane Doe/file.txt code=42")
+                == "open path=[private-path] code=42"
+        )
+        #expect(
+            DiagnosticRedactor.redactedLogText("home=/Users/Jane Doe code=1")
+                == "home=[private-path] code=1"
+        )
+        #expect(
+            DiagnosticRedactor.redactedLogText("src=/Users/Jane Doe/a.txt dst=/Users/Bob Smith/b.txt ok=true")
+                == "src=[private-path] dst=[private-path] ok=true"
+        )
+    }
 }

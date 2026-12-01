@@ -15,7 +15,7 @@ enum DiagnosticRedactor {
     ]
 
     private static let sensitivePatterns = [
-        (#"(?i)(?:file://)?/(?:Users|home)/[^/\s"'<>]+(?:/[^\r\n"'<>]*?)?(?=\s+[\w.]+[=:]|["'<>\r\n]|$)"#, "[private-path]"),
+        (#"(?i)(?:file://)?/(?:Users|home)/[^/\r\n"'<>]+?(?:/[^\r\n"'<>]*?)?(?=\s+[\w.]+[=:]|["'<>\r\n]|$)"#, "[private-path]"),
         (#"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b"#, "[private-uuid]"),
         (#"(?i)(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])"#, "[private-address]")
     ].compactMap { pattern, replacement in

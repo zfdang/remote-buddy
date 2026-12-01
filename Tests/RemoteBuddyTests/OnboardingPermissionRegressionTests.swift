@@ -162,4 +162,35 @@ struct OnboardingPermissionRegressionTests {
         #expect(settings.onboardingStep == .permissions)
         #expect(openedURLs.isEmpty)
     }
+
+    @Test @MainActor func splitMacOSDefersInlinePostEventRestartUntilStep4Interaction() {
+        #expect(!OnboardingView.shouldOfferInlinePostEventRestart(
+            keyboardPermissions: .split,
+            accessibilityGranted: true,
+            postEventAccessGranted: false,
+            canOfferPermissionRelaunch: true,
+            hasRequestedPostEventPermission: false
+        ))
+        #expect(OnboardingView.shouldOfferInlinePostEventRestart(
+            keyboardPermissions: .split,
+            accessibilityGranted: true,
+            postEventAccessGranted: false,
+            canOfferPermissionRelaunch: true,
+            hasRequestedPostEventPermission: true
+        ))
+        #expect(OnboardingView.shouldOfferInlinePostEventRestart(
+            keyboardPermissions: .sharedDeviceControl,
+            accessibilityGranted: true,
+            postEventAccessGranted: false,
+            canOfferPermissionRelaunch: true,
+            hasRequestedPostEventPermission: false
+        ))
+        #expect(OnboardingView.shouldOfferInlinePostEventRestart(
+            keyboardPermissions: .sharedAccessibility,
+            accessibilityGranted: true,
+            postEventAccessGranted: false,
+            canOfferPermissionRelaunch: true,
+            hasRequestedPostEventPermission: false
+        ))
+    }
 }

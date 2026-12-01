@@ -69,6 +69,7 @@ struct OnboardingView: View {
     @State var buttonHelpExpanded = false
     @State var microphonePreparationInProgress = false
     @State var isPermissionRelaunchConfirmationPresented = false
+    @State var hasRequestedPostEventPermission = false
 
     init(
         model: BridgeAppModel,

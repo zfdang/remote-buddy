@@ -58,7 +58,13 @@ extension OnboardingView {
                     permissionRow(id: row.id, icon: row.icon, titleKey: row.titleKey,
                         detailKey: row.detailKey, granted: row.granted, action: row.action)
                     if row.id == "permission.post-event",
-                       !postEventAccessGranted && accessibilityGranted && canOfferPermissionRelaunch {
+                       Self.shouldOfferInlinePostEventRestart(
+                        keyboardPermissions: KeyboardPermissionSettings.current,
+                        accessibilityGranted: accessibilityGranted,
+                        postEventAccessGranted: postEventAccessGranted,
+                        canOfferPermissionRelaunch: canOfferPermissionRelaunch,
+                        hasRequestedPostEventPermission: hasRequestedPostEventPermission
+                       ) {
                         HStack {
                             onboardingActionButton(id: "permission.post-event.restart") {
                                 isPermissionRelaunchConfirmationPresented = true
@@ -184,7 +190,24 @@ extension OnboardingView {
         model.requestAccessibilityPermission()
     }
 
+    static func shouldOfferInlinePostEventRestart(
+        keyboardPermissions: KeyboardPermissionSettings,
+        accessibilityGranted: Bool,
+        postEventAccessGranted: Bool,
+        canOfferPermissionRelaunch: Bool,
+        hasRequestedPostEventPermission: Bool
+    ) -> Bool {
+        guard !postEventAccessGranted, accessibilityGranted, canOfferPermissionRelaunch else {
+            return false
+        }
+        if keyboardPermissions == .split {
+            return hasRequestedPostEventPermission
+        }
+        return true
+    }
+
     private func requestPostEventPermission() {
+        hasRequestedPostEventPermission = true
         if interactionProbe != nil || postEventAccessGranted {
             openPrivacySecuritySettings(urlString: KeyboardPermissionSettings.current.postEventSettingsURL)
         } else {

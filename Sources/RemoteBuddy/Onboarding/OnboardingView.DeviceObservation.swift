@@ -237,7 +237,7 @@ extension OnboardingView {
         guard let model = settings.selectedRemoteProfile?.model else { return false }
         switch settings.onboardingControlSource {
         case .xiaomiRemote:
-            return !model.usesPrivateAdapter && !model.isATVVRemote
+            return !model.isAppleSiriRemote && !model.isATVVRemote
         case .t1Remote:
             return model.isT1Remote
         case .siriRemote:

@@ -107,7 +107,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
                 guard let model = settings.remoteDeviceProfiles.first(where: {
                     $0.id == profileID
                 })?.model else { return false }
-                return !model.usesPrivateAdapter && !model.isATVVRemote
+                return !model.isAppleSiriRemote && !model.isATVVRemote
             }
         case .t1Remote:
             return connectedRemoteProfileIDs.contains { id in

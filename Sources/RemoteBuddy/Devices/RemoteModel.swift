@@ -71,11 +71,6 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         isChromecastRemote || isT1Remote
     }
 
-    /// Siri uses a separate adapter; public ATVV remotes share the native pipeline.
-    var usesPrivateAdapter: Bool {
-        isAppleSiriRemote
-    }
-
     /// 按 DIS 型号串识别型号。规则集中在 `XiaomiRemoteCatalog`——这里不再单独写名单。
     static func identified(by modelNumber: String) -> RemoteModel? {
         XiaomiRemoteCatalog.entry(matchingDISModelNumber: modelNumber)?.model

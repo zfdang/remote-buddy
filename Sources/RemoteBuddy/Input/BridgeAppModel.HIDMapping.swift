@@ -373,7 +373,7 @@ extension BridgeAppModel {
         let allowedLocationIDs: Set<UInt32>? = voiceFunctionMapper.powerSuppressedLocationIDs
         let targets = settings.remoteDeviceProfiles.compactMap { profile -> HIDMonitorTargetConfiguration? in
             // Siri keeps a separate adapter. Xiaomi and G9N9N share the public HID engine.
-            guard !profile.model.usesPrivateAdapter,
+            guard !profile.model.isAppleSiriRemote,
                   let fingerprint = profile.hidFingerprint
             else { return nil }
             return HIDMonitorTargetConfiguration(

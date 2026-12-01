@@ -264,10 +264,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var hidMonitoringInterrupted = false
     var hidMonitors: [String: HIDRemoteMonitor] = [:]
     var discoveryHIDMonitor: HIDRemoteMonitor?
-    var selectedRemoteVoiceCapabilities: RemoteVoiceCapabilities {
-        .resolve(model: settings.selectedRemoteProfile?.model, declared: [])
-    }
-
     /// Google readiness derives from the shared public Bluetooth bridges.
     var connectedChromecastProfileIDs = Set<UUID>()
     struct HIDMonitorTargetConfiguration: Equatable {

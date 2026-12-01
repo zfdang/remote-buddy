@@ -85,7 +85,7 @@ public enum ClipboardSnapshot {
         let flags = SecCSFlags()
         guard SecStaticCodeCreateWithPath(url as CFURL, flags, &code) == errSecSuccess,
               let code,
-              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), nil) == errSecSuccess,
+              SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess,
               SecCodeCopyDesignatedRequirement(code, flags, &requirement) == errSecSuccess,
               let requirement,
               SecRequirementCopyString(requirement, flags, &text) == errSecSuccess,

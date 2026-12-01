@@ -121,7 +121,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                     if let failure { self.finish(failure, completion); return }
                     let originalCount = self.board.changeCount
                     if let owned = self.restoration, owned.lease == originalCount {
-                        self.submit(text, saved: owned.written, originalCount: originalCount,
+                        self.submit(text, token: token, saved: owned.written, originalCount: originalCount,
                             validate: validate, canSubmit: canSubmit, completion: completion)
                         return
                     }
@@ -151,7 +151,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                             guard let saved, self.board.changeCount == originalCount else {
                                 self.finish("clipboard_write_failed", completion); return
                             }
-                            self.submit(text, saved: saved, originalCount: originalCount, validate: validate, canSubmit: canSubmit, completion: completion)
+                            self.submit(text, token: token, saved: saved, originalCount: originalCount, validate: validate, canSubmit: canSubmit, completion: completion)
                         }
                     }
                 }
@@ -188,7 +188,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
         }
     }
 
-    private func submit(_ text: String, saved: Snapshot, originalCount: Int, validate: @escaping Validation,
+    private func submit(_ text: String, token: UInt64, saved: Snapshot, originalCount: Int, validate: @escaping Validation,
                         canSubmit: @escaping () -> Bool, completion: @escaping (String?) -> Void) {
         nonisolated(unsafe) let canSubmit = canSubmit
         nonisolated(unsafe) let completion = completion
@@ -196,6 +196,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
         // phrase on the pasteboard. No AX IPC is performed while we own it.
         validate { failure in
             Self.onMain {
+                guard self.busy, self.generation == token else { return }
                 guard self.board.changeCount == originalCount else { self.finish("paste_failed", completion); return }
                 guard failure == nil, canSubmit() else { self.finish(failure ?? "target_changed", completion); return }
                 guard self.board.changeCount == originalCount else { self.finish("paste_failed", completion); return }

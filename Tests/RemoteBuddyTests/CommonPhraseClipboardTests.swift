@@ -600,4 +600,54 @@ struct CommonPhraseClipboardTests {
         #expect(CommonPhraseInserter.prefersPaste(bundleIdentifier: "example.browser", electron: false, webContent: true))
         #expect(!CommonPhraseInserter.prefersPaste(bundleIdentifier: "example.native", electron: false, webContent: false))
     }
+
+    @Test func staleSubmitValidationCannotWriteOrPasteUnderNewerGeneration() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        var validateCalls = 0
+        var delayedSubmitValidation: ((String?) -> Void)?
+        var pendingReads: [() -> Void] = []
+        var postedCount = 0
+        let writer = CommonPhraseClipboardPaste(
+            board: board,
+            modifierFlags: { [] },
+            readClipboard: { pendingReads.append($0) },
+            postPaste: {
+                postedCount += 1
+                return true
+            }
+        )
+
+        var firstResults: [String?] = []
+        writer.paste("stale phrase", validate: { callback in
+            validateCalls += 1
+            if validateCalls == 1 {
+                callback(nil)
+            } else {
+                delayedSubmitValidation = callback
+                callback("target_changed")
+            }
+        }, canSubmit: { true }) { firstResults.append($0) }
+        #expect(pendingReads.count == 1)
+        pendingReads[0]()
+        #expect(firstResults == ["target_changed"])
+        #expect(delayedSubmitValidation != nil)
+
+        // Start a newer paste while board.changeCount is still equal to originalCount.
+        var secondResult: String?
+        writer.paste("fresh phrase", validate: { $0(nil) }, canSubmit: { true }) { secondResult = $0 }
+        #expect(pendingReads.count == 2)
+
+        // Late invocation of the superseded submit validation must be ignored completely.
+        delayedSubmitValidation?(nil)
+        #expect(postedCount == 0)
+        #expect(firstResults == ["target_changed"])
+        #expect(board.string(forType: .string) == "original")
+
+        pendingReads[1]()
+        #expect(secondResult == nil)
+        #expect(postedCount == 1)
+        #expect(board.string(forType: .string) == "fresh phrase")
+    }
 }

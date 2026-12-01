@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import RemoteBuddy
 
@@ -784,5 +785,45 @@ struct BTLEServerReportLogTests {
         )
         #expect(fallbackCalls == 1)
         #expect(resolved == .installed)
+    }
+
+    @Test func oversizedLineIsTruncatedWithoutDroppingSubsequentReports() throws {
+        let validLine = #"{"subsystem":"com.apple.bluetooth","process":"BTLEServer","timestamp":"2026-11-20 10:00:00.000000+0800","eventMessage":"Updated input report for ID #2: <private>"}"#
+        let script = """
+        import sys, time
+        sys.stdout.write('x' * (300 * 1024))
+        sys.stdout.flush()
+        time.sleep(0.05)
+        sys.stdout.write('\\n' + sys.argv[1] + '\\n')
+        sys.stdout.flush()
+        time.sleep(2.0)
+        """
+        let truncated = DispatchSemaphore(value: 0)
+        let observed = DispatchSemaphore(value: 0)
+        let capturedReportID = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
+        let source = BTLEServerReportLogSource(
+            peripherals: [remote],
+            diagnosticLogger: { message in
+                if message == "HID BTLE_LOG line_truncated" {
+                    truncated.signal()
+                }
+            },
+            onReport: { _ in },
+            onRedactedReport: { observation in
+                capturedReportID.withLock { $0 = observation.reportID }
+                observed.signal()
+            },
+            makeProcess: {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+                process.arguments = ["-c", script, validLine]
+                return process
+            }
+        )
+        defer { source.stop() }
+        source.start()
+        try #require(truncated.wait(timeout: .now() + 5) == .success)
+        try #require(observed.wait(timeout: .now() + 5) == .success)
+        #expect(capturedReportID.withLock { $0 } == 2)
     }
 }

@@ -360,11 +360,13 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private let diagnosticLogger: @Sendable (String) -> Void
     private let queue = DispatchQueue(label: "RemoteBuddy.BTLEServerReportLog")
     private let makeProcess: @Sendable () -> Process
+    private static let maxLineBufferBytes = 256 * 1_024
     private var process: Process?
     private var output: FileHandle?
     private var stopped = true
     private var attributor = BTLEServerReportLog.Attributor()
     private var buffer = Data()
+    private var discardingOversizedLine = false
     private var restartCount = 0
 
     init(
@@ -382,7 +384,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     }
 
     deinit {
-        Self.release(process: process, output: output)
+        Self.release(process: process, output: output, queue: queue)
     }
 
     func updatePeripherals(_ peripherals: Set<UUID>) {
@@ -407,11 +409,12 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self else { return }
             self.stopped = true
-            Self.release(process: self.process, output: self.output)
+            Self.release(process: self.process, output: self.output, queue: self.queue)
             self.process = nil
             self.output = nil
             self.attributor = BTLEServerReportLog.Attributor()
             self.buffer.removeAll()
+            self.discardingOversizedLine = false
         }
     }
 
@@ -425,16 +428,27 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         return process
     }
 
-    private static func release(process: Process?, output: FileHandle?) {
+    private static func release(process: Process?, output: FileHandle?, queue: DispatchQueue) {
         output?.readabilityHandler = nil
         try? output?.close()
         guard let process else { return }
-        process.terminationHandler = nil
-        guard process.isRunning else { return }
+        guard process.isRunning else {
+            process.terminationHandler = nil
+            return
+        }
+        let pid = process.processIdentifier
+        let exited = OSAllocatedUnfairLock(initialState: false)
+        process.terminationHandler = { _ in
+            exited.withLock { $0 = true }
+        }
         process.terminate()
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .milliseconds(150)) {
-            if process.isRunning {
-                _ = Darwin.kill(process.processIdentifier, SIGKILL)
+        if !process.isRunning {
+            exited.withLock { $0 = true }
+        }
+        guard pid > 0, !exited.withLock({ $0 }) else { return }
+        queue.asyncAfter(deadline: .now() + .milliseconds(150)) {
+            if !exited.withLock({ $0 }) {
+                _ = Darwin.kill(pid, SIGKILL)
             }
         }
     }
@@ -454,6 +468,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         buffer.removeAll()
+        discardingOversizedLine = false
         attributor = BTLEServerReportLog.Attributor()
         output.readabilityHandler = { [weak self] handle in
             guard let chunk = try? handle.read(upToCount: 16 * 1_024), !chunk.isEmpty else {
@@ -474,7 +489,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             self.output = output
             diagnosticLogger("HID BTLE_LOG started")
         } catch {
-            Self.release(process: process, output: output)
+            Self.release(process: process, output: output, queue: queue)
             try? pipe.fileHandleForWriting.close()
             diagnosticLogger("HID BTLE_LOG launch_failed " + AppLogger.errorFields(error))
         }
@@ -482,7 +497,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
 
     private func processDidExit(streamID: UUID) {
         guard state.withLock({ $0.id == streamID }) else { return }
-        Self.release(process: process, output: output)
+        Self.release(process: process, output: output, queue: queue)
         process = nil
         output = nil
         restartCount += 1
@@ -496,10 +511,22 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
 
     private func consume(_ chunk: Data, streamID: UUID) {
         guard state.withLock({ $0.id == streamID }), process != nil else { return }
-        buffer.append(chunk)
+        var remaining = chunk[...]
+        if discardingOversizedLine {
+            guard let newline = remaining.firstIndex(of: 0x0A) else { return }
+            remaining = remaining[remaining.index(after: newline)...]
+            discardingOversizedLine = false
+        }
+        if !remaining.isEmpty {
+            buffer.append(contentsOf: remaining)
+        }
         while state.withLock({ $0.id == streamID }), let newline = buffer.firstIndex(of: 0x0A) {
             let lineData = buffer[buffer.startIndex..<newline]
             buffer.removeSubrange(buffer.startIndex...newline)
+            guard lineData.count <= Self.maxLineBufferBytes else {
+                diagnosticLogger("HID BTLE_LOG line_truncated")
+                continue
+            }
             guard let line = String(data: lineData, encoding: .utf8),
                   let parsed = BTLEServerReportLog.parse(ndjsonLine: line)
             else { continue }
@@ -519,6 +546,11 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
                     onRedactedReport(observation)
                 }
             }
+        }
+        if buffer.count > Self.maxLineBufferBytes {
+            buffer.removeAll(keepingCapacity: false)
+            discardingOversizedLine = true
+            diagnosticLogger("HID BTLE_LOG line_truncated")
         }
     }
 }

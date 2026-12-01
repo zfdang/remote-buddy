@@ -18,7 +18,8 @@ if not root.is_dir() or root.is_symlink():
     raise SystemExit('Expected a real bundle directory')
 magic = {bytes.fromhex(value) for value in
          ['feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', 'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca']}
-for directory, dirs, files in os.walk(root, topdown=False, followlinks=False):
+nested_code = []
+for directory, _, files in os.walk(root, followlinks=False):
     path = Path(directory)
     for name in sorted(files):
         file = path / name
@@ -27,9 +28,14 @@ for directory, dirs, files in os.walk(root, topdown=False, followlinks=False):
         with file.open('rb') as stream:
             is_macho = stream.read(4) in magic
         if is_macho:
-            sys.stdout.buffer.write(os.fsencode(file) + b'\0')
+            nested_code.append((file, False))
     if path != root and not path.is_symlink() and path.suffix in {'.app', '.framework', '.xpc', '.appex', '.bundle', '.driver'}:
-        sys.stdout.buffer.write(os.fsencode(path) + b'\0')
+        nested_code.append((path, True))
+
+# codesign can recognize a Mach-O as its enclosing bundle's main executable.
+# A nested bundle at the same depth must already be sealed before that happens.
+for path, _ in sorted(nested_code, key=lambda item: (-len(item[0].parts), not item[1], item[0])):
+    sys.stdout.buffer.write(os.fsencode(path) + b'\0')
 PY
 while IFS= read -r -d '' nested; do
     codesign "${options[@]}" "$nested"

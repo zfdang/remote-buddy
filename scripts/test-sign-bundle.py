@@ -2,8 +2,10 @@
 """Verify nested signing order, identity, symlinks and failure propagation."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -49,6 +51,38 @@ class SigningTests(unittest.TestCase):
                 env=dict(env, SIGNING_TEST_FAIL=str(executable)), capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn(str(app), [json.loads(line)[-1] for line in log.read_text().splitlines()])
+
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'requires Apple clang and codesign')
+    def test_unsigned_intel_app_signs_after_its_embedded_xpc_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = root / 'Example.app'
+            helper = app / 'Contents/XPCServices/ExampleHelper.xpc'
+            source = root / 'fixture.c'
+            source.write_text('int main(void) { return 0; }\n')
+            for bundle, name, kind in [(app, 'Example', 'APPL'), (helper, 'ExampleHelper', 'XPC!')]:
+                executable = bundle / 'Contents/MacOS' / name
+                executable.parent.mkdir(parents=True)
+                info = {
+                    'CFBundleExecutable': name,
+                    'CFBundleIdentifier': 'org.example.' + name.lower(),
+                    'CFBundlePackageType': kind,
+                    'CFBundleVersion': '1',
+                }
+                if kind == 'XPC!':
+                    info['XPCService'] = {'ServiceType': 'Application'}
+                (bundle / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+                subprocess.run(['/usr/bin/xcrun', 'clang', '-arch', 'x86_64', '-Wl,-no_adhoc_codesign',
+                                str(source), '-o', str(executable)], check=True, capture_output=True)
+                self.assertNotEqual(subprocess.run(['/usr/bin/codesign', '--display', str(executable)],
+                                                  capture_output=True).returncode, 0)
+
+            env = {**os.environ, 'CODE_SIGN_IDENTITY': '-', 'CODE_SIGN_KEYCHAIN': ''}
+            result = subprocess.run(['bash', str(SCRIPT), str(app)], capture_output=True, text=True, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)],
+                           check=True, capture_output=True)
 
 if __name__ == '__main__':
     unittest.main()

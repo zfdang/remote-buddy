@@ -23,7 +23,7 @@ struct ActionFeedbackTests {
             failureDuration: 8,
             mergeWindow: 2,
             log: { logs.append($0) },
-            pasteboardWriter: { _ in }
+            pasteboardWriter: { _ in true }
         )
         let strings = makeStrings()
 
@@ -84,7 +84,7 @@ struct ActionFeedbackTests {
             failureDuration: 8,
             mergeWindow: 2,
             log: { _ in },
-            pasteboardWriter: { copied.append($0) }
+            pasteboardWriter: { copied.append($0); return true }
         )
         center.configureStandardActions(
             openSystemSettings: { openedSettings += 1 },
@@ -164,6 +164,16 @@ struct ActionFeedbackTests {
         #expect(center.presentation == nil)
     }
 
+    @Test @MainActor func failedClipboardWriteDoesNotShowCopiedFeedback() {
+        let writer = ActionFeedbackCenter(log: { _ in }, pasteboardWriter: { _ in false })
+        writer.record(.init(operationID: "copy-failed", actionID: "commandPaste", actionName: "Paste",
+            result: .failure(.permissionDenied), elapsedMilliseconds: 12), strings: makeStrings())
+
+        writer.copyDiagnostics()
+        #expect(writer.presentation?.diagnostics != nil)
+        #expect(writer.copiedPresentationID == nil)
+    }
+
     @Test func layoutAndScreenResolverChooseLargestIntersection() {
         let visibleFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = ActionFeedbackLayout.origin(visibleFrame: visibleFrame, panelSize: CGSize(width: 300, height: 80))
@@ -214,7 +224,7 @@ struct ActionFeedbackTests {
         #expect(settings.hideSuccessActionFeedback)
 
         // Default behavior hides discrete action successes while continuing to surface failures.
-        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in })
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         model.actionFeedbackCenter = center
 
@@ -285,7 +295,7 @@ struct ActionFeedbackTests {
         let center = ActionFeedbackCenter(
             now: Date.init,
             log: { recordedLogs.append($0) },
-            pasteboardWriter: { _ in }
+            pasteboardWriter: { _ in true }
         )
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         model.actionFeedbackCenter = center
@@ -379,7 +389,7 @@ struct ActionFeedbackTests {
         settings.hideSuccessActionFeedback = false
         settings.voiceFnTapModeEnabled = fnTapModeEnabled
 
-        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in })
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
         center.configureStandardActions(openSystemSettings: {}, reselectAction: {})
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         model.actionFeedbackCenter = center
@@ -469,7 +479,7 @@ struct ActionFeedbackTests {
     }
 
     @Test @MainActor func coordinatorReusesHostingViewAndSkipsDuplicateVoiceOverOnCopyUpdate() {
-        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in })
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
         var announcements: [String] = []
         let coordinator = ActionFeedbackWindowCoordinator(
             center: center,

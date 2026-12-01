@@ -263,7 +263,7 @@ final class ActionFeedbackCenter: ObservableObject {
     private let mergeWindow: TimeInterval
     private let copiedDuration: TimeInterval
     private let log: (String) -> Void
-    private let pasteboardWriter: (String) -> Void
+    private let pasteboardWriter: @MainActor (String) -> Bool
 
     private var lastPresented: LastPresented?
     private var dismissTask: Task<Void, Never>?
@@ -283,10 +283,10 @@ final class ActionFeedbackCenter: ObservableObject {
         mergeWindow: TimeInterval = 2,
         copiedDuration: TimeInterval = 2,
         log: @escaping (String) -> Void = { AppLogger.shared.write($0) },
-        pasteboardWriter: @escaping (String) -> Void = { text in
+        pasteboardWriter: @escaping @MainActor (String) -> Bool = { text in
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
-            pasteboard.setString(text, forType: .string)
+            return pasteboard.setString(text, forType: .string)
         }
     ) {
         self.now = now
@@ -423,7 +423,7 @@ final class ActionFeedbackCenter: ObservableObject {
               presentation.kind == .failure,
               let diagnostics = presentation.diagnostics
         else { return }
-        pasteboardWriter(diagnostics)
+        guard pasteboardWriter(diagnostics) else { return }
         copiedPresentationID = presentation.id
         copyResetTask?.cancel()
         let presentationID = presentation.id

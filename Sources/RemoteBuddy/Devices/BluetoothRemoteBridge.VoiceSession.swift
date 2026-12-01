@@ -365,9 +365,10 @@ extension BluetoothRemoteBridge {
                 AppLogger.shared.write("ATVV STREAM_START ignored_not_ready")
                 return
             }
+            var candidate = capabilities
             if bytes.count >= 3 {
                 let codec = bytes[2]
-                capabilities = ATVVCapabilities(
+                candidate = ATVVCapabilities(
                     version: capabilities.version,
                     codecs: capabilities.codecs,
                     interaction: bytes[1],
@@ -376,11 +377,12 @@ extension BluetoothRemoteBridge {
                     sampleRate: codec == 0x02 ? 16_000 : 8_000
                 )
             }
-            guard ATVVProtocol.supportsAudio(sampleRate: capabilities.sampleRate) else {
+            guard ATVVProtocol.supportsAudio(sampleRate: candidate.sampleRate) else {
                 rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_8khz_codec"))
                 return
             }
-            deviceInformation.capabilities = capabilities
+            capabilities = candidate
+            deviceInformation.capabilities = candidate
             let incomingInteraction: UInt8? = bytes.count >= 2 ? bytes[1] : nil
             let explicitSessionID: UInt8? = bytes.count >= 4 ? bytes[3] : nil
             let receivedSessionID = explicitSessionID ?? sessionID

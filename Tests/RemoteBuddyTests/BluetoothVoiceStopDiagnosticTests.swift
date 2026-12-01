@@ -94,6 +94,19 @@ struct BluetoothVoiceStopDiagnosticTests {
         #expect(logs[1].contains("session=2 reason=remote_notification"))
     }
 
+    @Test func rejectedStartPacketLeavesNegotiatedCapabilitiesIntact() {
+        let delegate = Delegate()
+        let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate, allowsT1Remote: true)
+        defer { bridge.stop() }
+        bridge.simulateT1ReadyStateForTesting()
+        let previous = bridge.capabilities
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x7F, 0x99, 0x01]))
+        #expect(bridge.capabilities.selectedCodec == previous.selectedCodec)
+        #expect(bridge.capabilities.interaction == previous.interaction)
+        #expect(bridge.capabilities.sampleRate == previous.sampleRate)
+    }
+
     @Test func rejectUnsupportedAudioResetsVoiceState() async {
         let defaults = EphemeralUserDefaults()
         let delegate = Delegate()

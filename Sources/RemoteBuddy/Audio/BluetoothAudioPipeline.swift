@@ -131,8 +131,12 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
             }
             lock.withLock { if generation == token { fragmentBytes = decoder.pendingByteCount } }
             deliver { [self] in
-                guard isCurrent(token) else { return }
-                lock.withLock { pendingBytes -= data.count }
+                let shouldDeliver = lock.withLock {
+                    guard generation == token else { return false }
+                    pendingBytes -= data.count
+                    return true
+                }
+                guard shouldDeliver else { return }
                 for samples in batches {
                     guard isCurrent(token) else { return }
                     onDecoded(samples)

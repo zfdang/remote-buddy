@@ -102,6 +102,30 @@ struct BluetoothAudioPipelineTests {
         deliveries.run()
     }
 
+    @Test func staleDeliveryCannotReturnCapacityReservedByTheNewConnection() {
+        let queue = DispatchQueue(label: "test.audio.backlog.generation")
+        let deliveries = AudioDeliveries()
+        let pipeline = BluetoothAudioPipeline(queue: queue, maximumPendingBytes: 120, deliver: deliveries.enqueue)
+        let bytes = Data(repeating: 0x11, count: 120)
+        #expect(pipeline.beginStream {})
+        #expect(pipeline.append(bytes, frameSize: 120, gainDB: 0) { _ in Issue.record("Stale audio delivered") })
+        queue.sync {}
+
+        pipeline.reset()
+        let workerGate = DispatchSemaphore(value: 0)
+        queue.async { workerGate.wait() }
+        #expect(pipeline.beginStream {})
+        #expect(pipeline.append(bytes, frameSize: 120, gainDB: 0) { _ in })
+        deliveries.run()
+        #expect(!pipeline.append(bytes, frameSize: 120, gainDB: 0) { _ in })
+        workerGate.signal()
+        queue.sync {}
+        deliveries.run()
+        #expect(pipeline.append(bytes, frameSize: 120, gainDB: 0) { _ in })
+        queue.sync {}
+        deliveries.run()
+    }
+
     @Test func endStreamFlushesResidualPartialFrame() {
         let queue = DispatchQueue(label: "test.audio.tail")
         let deliveries = AudioDeliveries()

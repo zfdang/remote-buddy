@@ -24,7 +24,7 @@ extension OnboardingView {
                 granted: bluetoothAuthorization == .allowedAlways, action: requestBluetoothPermission),
             SetupPermissionRow(id: "permission.accessibility", icon: "hand.point.up.left",
                 titleKey: keyboardPermissions.accessibilityTitleKey,
-                detailKey: "permission.accessibility.description",
+                detailKey: keyboardPermissions.accessibilityDetailKey,
                 granted: accessibilityGranted, action: requestAccessibilityPermission),
             SetupPermissionRow(id: "permission.input-monitoring", icon: "keyboard",
                 titleKey: "permission.input_monitoring.title",

@@ -379,6 +379,7 @@ struct RuntimePermissionDiagnosticsTests {
             "onboarding.recovery.action.back_to_permissions",
             "permission.post_event_restricted.banner.title",
             "permission.post_event.title",
+            "permission.accessibility.description.shared",
             "permission.post_event.setup.accessibility",
             "permission.post_event.setup.device_control",
             "permission.post_event.setup.split"

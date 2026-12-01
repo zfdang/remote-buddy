@@ -40,6 +40,16 @@ enum KeyboardPermissionSettings {
         }
     }
 
+    /// Before macOS 27.3 beta 2 the keyboard permissions share one privacy
+    /// pane, so the row should say that sending shortcuts uses it too. The
+    /// split configuration grants keystrokes through a separate override.
+    var accessibilityDetailKey: String {
+        switch self {
+        case .sharedAccessibility, .sharedDeviceControl: "permission.accessibility.description.shared"
+        case .split: "permission.accessibility.description"
+        }
+    }
+
     var postEventSetupDetailKey: String {
         switch self {
         case .sharedAccessibility: "permission.post_event.setup.accessibility"

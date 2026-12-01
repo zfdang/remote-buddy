@@ -190,7 +190,7 @@ jobs:
         run: |
           scripts/build-app.sh
           scripts/build-driver.sh
-          python3 scripts/test-driver-identity.py
+          python3 scripts/verify-driver-identity.py
           if [[ "$BUILD_ARCH" == arm64 ]]; then scripts/build-uninstaller.sh; fi
           test "$(lipo -archs 'dist/Remote Buddy.app/Contents/MacOS/RemoteBuddy')" = "$BUILD_ARCH"
           test "$(lipo -archs 'dist/Remote Buddy.app/Contents/XPCServices/ClipboardSnapshotService.xpc/Contents/MacOS/ClipboardSnapshotService')" = "$BUILD_ARCH"

@@ -41,20 +41,20 @@ extension VirtualAudioOutput {
             deadline: maximumDelay.map { now + max(0, $0) },
             completion: completion
         )
-        let shouldCompleteImmediately = pendingVoiceBufferCount == 0
         let wasWaiting = !drainRequests.isEmpty
+        let shouldCompleteImmediately = pendingVoiceBufferCount == 0 && !wasWaiting
         let pendingBuffers = pendingVoiceBufferCount
         let pendingSamples = pendingVoiceSampleCount
         let generation: UInt64?
-        if shouldCompleteImmediately {
-            // A completion already waiting for the main queue owns the zero-pending transition.
-            // Append to it instead of flushing a newly queued session or invoking early.
+        if !shouldCompleteImmediately {
             drainRequests.append(request)
-            generation = nil
-        } else {
+        }
+        if pendingBuffers > 0 {
             drainGeneration &+= 1
-            drainRequests.append(request)
             generation = drainGeneration
+        } else {
+            // An existing completion owns the zero-pending transition.
+            generation = nil
         }
         let deadlines = drainRequests.compactMap(\.deadline)
         let sharedDeadline = deadlines.count == drainRequests.count ? deadlines.max() : nil
@@ -67,14 +67,9 @@ extension VirtualAudioOutput {
                 "joined_existing=\(wasWaiting)"
         )
 
-        if shouldCompleteImmediately && !wasWaiting {
-            playbackLock.lock()
-            let requests = drainRequests
-            drainRequests.removeAll(keepingCapacity: true)
-            drainGeneration &+= 1
-            playbackLock.unlock()
+        if shouldCompleteImmediately {
             completeDrainRequests(
-                requests,
+                [request],
                 outcome: .normal,
                 phase: "completed",
                 result: "normal",

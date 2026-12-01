@@ -33,6 +33,26 @@ struct SessionRecoveryTests {
         #expect(completions == 1)
     }
 
+    @Test func emptyDrainCannotTakeARequestThatArrivesAfterItsDecision() {
+        let clock = ControlledTestScheduler()
+        var startNextDrain: (() -> Void)?
+        let output = VirtualAudioOutput(logger: { message in
+            guard message.contains("source=empty phase=requested"),
+                  let start = startNextDrain else { return }
+            startNextDrain = nil
+            start()
+        }, uptime: { Double(clock.now) / 1_000 }, scheduleDrainDeadline: clock.voiceSchedule)
+        var results: [VirtualAudioDrainOutcome] = []
+        startNextDrain = {
+            output.registerPendingVoiceBuffer()
+            output.endSessionAfterDraining(source: "next") { results.append($0) }
+        }
+        output.endSessionAfterDraining(source: "empty") { results.append($0) }
+        #expect(results == [.normal])
+        clock.advance(to: 750)
+        #expect(results == [.normal, .forced])
+    }
+
     @Test func aShorterJoiningDrainCannotCutOffTheOriginalTail() {
         let clock = ControlledTestScheduler()
         let output = VirtualAudioOutput(logger: { _ in }, uptime: { Double(clock.now) / 1_000 },

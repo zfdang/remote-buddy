@@ -733,6 +733,9 @@ extension BridgeAppModel {
             if !audio.suspensionState.isSuspended { voiceFnTapSession.resume() }
             if shouldReapplyHIDSettings {
                 applyHIDSettings()
+                if let identifier = bluetoothIdentifier(for: bridge) {
+                    btleServerReportLogSource?.notifyPeripheralReconnected(identifier)
+                }
                 scheduleHIDMappingRecoveryIfNeeded()
             }
         } else {

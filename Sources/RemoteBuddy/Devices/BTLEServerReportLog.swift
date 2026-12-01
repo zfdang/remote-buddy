@@ -404,21 +404,38 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     }
 
     func updatePeripherals(_ peripherals: Set<UUID>) {
-        targetPeripherals.withLock { $0 = peripherals }
+        let previous = targetPeripherals.withLock { current in
+            let old = current
+            current = peripherals
+            return old
+        }
+        let hasAddedPeripheral = !peripherals.subtracting(previous).isEmpty
         queue.async { [weak self] in
             guard let self else { return }
             self.attributor.prunePeripherals(keeping: peripherals)
-            if !peripherals.isEmpty,
-               self.circuitOpen,
-               !self.stopped,
-               self.process == nil,
-               self.state.withLock({ $0.requested }) {
-                self.circuitOpen = false
-                self.consecutiveQuickFailures = 0
-                self.restartCount = 0
-                self.launch()
+            if hasAddedPeripheral {
+                self.resetCircuitAndRelaunchIfOpen()
             }
         }
+    }
+
+    func notifyPeripheralReconnected(_ identifier: UUID) {
+        guard targetPeripherals.withLock({ $0.contains(identifier) }) else { return }
+        queue.async { [weak self] in
+            self?.resetCircuitAndRelaunchIfOpen()
+        }
+    }
+
+    private func resetCircuitAndRelaunchIfOpen() {
+        guard circuitOpen,
+              !stopped,
+              process == nil,
+              state.withLock({ $0.requested })
+        else { return }
+        circuitOpen = false
+        consecutiveQuickFailures = 0
+        restartCount = 0
+        launch()
     }
 
     func start() {

@@ -829,8 +829,11 @@ struct BTLEServerReportLogTests {
 
     @Test func circuitBreakerStopsRepeatedQuickFailuresAndResetsOnReconnectOrRestart() throws {
         let launchCount = OSAllocatedUnfairLock(initialState: 0)
-        let circuitOpened = DispatchSemaphore(value: 0)
-        let relaunchedAfterReset = DispatchSemaphore(value: 0)
+        let circuitOpenCount = OSAllocatedUnfairLock(initialState: 0)
+        let firstCircuitOpened = DispatchSemaphore(value: 0)
+        let secondCircuitOpened = DispatchSemaphore(value: 0)
+        let relaunchedAfterReconnect = DispatchSemaphore(value: 0)
+        let relaunchedAfterPeripheralAdd = DispatchSemaphore(value: 0)
         let logs = OSAllocatedUnfairLock(initialState: [String]())
 
         let source = BTLEServerReportLogSource(
@@ -838,7 +841,15 @@ struct BTLEServerReportLogTests {
             diagnosticLogger: { message in
                 logs.withLock { $0.append(message) }
                 if message == "HID BTLE_LOG circuit_open failures=3" {
-                    circuitOpened.signal()
+                    let count = circuitOpenCount.withLock { count in
+                        count += 1
+                        return count
+                    }
+                    if count == 1 {
+                        firstCircuitOpened.signal()
+                    } else if count == 2 {
+                        secondCircuitOpened.signal()
+                    }
                 }
             },
             onReport: { _ in },
@@ -848,7 +859,10 @@ struct BTLEServerReportLogTests {
                     return count
                 }
                 if count >= 4 {
-                    relaunchedAfterReset.signal()
+                    relaunchedAfterReconnect.signal()
+                }
+                if count >= 7 {
+                    relaunchedAfterPeripheralAdd.signal()
                 }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/false")
@@ -861,12 +875,26 @@ struct BTLEServerReportLogTests {
         defer { source.stop() }
         source.start()
 
-        try #require(circuitOpened.wait(timeout: .now() + 5) == .success)
+        try #require(firstCircuitOpened.wait(timeout: .now() + 5) == .success)
         Thread.sleep(forTimeInterval: 0.1)
         #expect(launchCount.withLock { $0 } == 3)
         #expect(logs.withLock { $0.contains("HID BTLE_LOG circuit_open failures=3") })
 
+        // Unchanged target synchronization and unrelated peripheral events keep the circuit open.
         source.updatePeripherals([remote])
-        try #require(relaunchedAfterReset.wait(timeout: .now() + 5) == .success)
+        source.notifyPeripheralReconnected(UUID())
+        Thread.sleep(forTimeInterval: 0.1)
+        #expect(launchCount.withLock { $0 } == 3)
+
+        // Confirmed reconnect of a target peripheral resets the breaker and relaunches until tripping again.
+        source.notifyPeripheralReconnected(remote)
+        try #require(relaunchedAfterReconnect.wait(timeout: .now() + 5) == .success)
+        try #require(secondCircuitOpened.wait(timeout: .now() + 5) == .success)
+        Thread.sleep(forTimeInterval: 0.1)
+        #expect(launchCount.withLock { $0 } == 6)
+
+        // Adding a new target peripheral resets the breaker.
+        source.updatePeripherals([remote, UUID()])
+        try #require(relaunchedAfterPeripheralAdd.wait(timeout: .now() + 5) == .success)
     }
 }

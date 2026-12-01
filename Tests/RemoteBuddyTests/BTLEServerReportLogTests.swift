@@ -826,4 +826,47 @@ struct BTLEServerReportLogTests {
         try #require(observed.wait(timeout: .now() + 5) == .success)
         #expect(capturedReportID.withLock { $0 } == 2)
     }
+
+    @Test func circuitBreakerStopsRepeatedQuickFailuresAndResetsOnReconnectOrRestart() throws {
+        let launchCount = OSAllocatedUnfairLock(initialState: 0)
+        let circuitOpened = DispatchSemaphore(value: 0)
+        let relaunchedAfterReset = DispatchSemaphore(value: 0)
+        let logs = OSAllocatedUnfairLock(initialState: [String]())
+
+        let source = BTLEServerReportLogSource(
+            peripherals: [remote],
+            diagnosticLogger: { message in
+                logs.withLock { $0.append(message) }
+                if message == "HID BTLE_LOG circuit_open failures=3" {
+                    circuitOpened.signal()
+                }
+            },
+            onReport: { _ in },
+            makeProcess: {
+                let count = launchCount.withLock { count in
+                    count += 1
+                    return count
+                }
+                if count >= 4 {
+                    relaunchedAfterReset.signal()
+                }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/false")
+                return process
+            },
+            maxConsecutiveQuickFailures: 3,
+            quickFailureWindow: 10.0,
+            restartDelay: { _ in 0.01 }
+        )
+        defer { source.stop() }
+        source.start()
+
+        try #require(circuitOpened.wait(timeout: .now() + 5) == .success)
+        Thread.sleep(forTimeInterval: 0.1)
+        #expect(launchCount.withLock { $0 } == 3)
+        #expect(logs.withLock { $0.contains("HID BTLE_LOG circuit_open failures=3") })
+
+        source.updatePeripherals([remote])
+        try #require(relaunchedAfterReset.wait(timeout: .now() + 5) == .success)
+    }
 }

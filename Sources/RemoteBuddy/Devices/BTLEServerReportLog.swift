@@ -360,6 +360,10 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private let diagnosticLogger: @Sendable (String) -> Void
     private let queue = DispatchQueue(label: "RemoteBuddy.BTLEServerReportLog")
     private let makeProcess: @Sendable () -> Process
+    private let maxConsecutiveQuickFailures: Int
+    private let quickFailureWindow: TimeInterval
+    private let restartDelay: @Sendable (Int) -> TimeInterval
+    private let uptime: @Sendable () -> TimeInterval
     private static let maxLineBufferBytes = 256 * 1_024
     private var process: Process?
     private var output: FileHandle?
@@ -368,19 +372,30 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private var buffer = Data()
     private var discardingOversizedLine = false
     private var restartCount = 0
+    private var consecutiveQuickFailures = 0
+    private var lastLaunchUptime: TimeInterval?
+    private var circuitOpen = false
 
     init(
         peripherals: Set<UUID>,
         diagnosticLogger: @escaping @Sendable (String) -> Void,
         onReport: @escaping @Sendable (BTLEServerReportLog.AttributedReport) -> Void,
         onRedactedReport: @escaping @Sendable (BTLEServerReportLog.RedactedObservation) -> Void = { _ in },
-        makeProcess: @escaping @Sendable () -> Process = BTLEServerReportLogSource.makeLogProcess
+        makeProcess: @escaping @Sendable () -> Process = BTLEServerReportLogSource.makeLogProcess,
+        maxConsecutiveQuickFailures: Int = 5,
+        quickFailureWindow: TimeInterval = 10.0,
+        restartDelay: @escaping @Sendable (Int) -> TimeInterval = { min(30.0, Double($0)) },
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.targetPeripherals = OSAllocatedUnfairLock(initialState: peripherals)
         self.diagnosticLogger = diagnosticLogger
         self.onReport = onReport
         self.onRedactedReport = onRedactedReport
         self.makeProcess = makeProcess
+        self.maxConsecutiveQuickFailures = max(1, maxConsecutiveQuickFailures)
+        self.quickFailureWindow = max(0, quickFailureWindow)
+        self.restartDelay = restartDelay
+        self.uptime = uptime
     }
 
     deinit {
@@ -390,7 +405,18 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     func updatePeripherals(_ peripherals: Set<UUID>) {
         targetPeripherals.withLock { $0 = peripherals }
         queue.async { [weak self] in
-            self?.attributor.prunePeripherals(keeping: peripherals)
+            guard let self else { return }
+            self.attributor.prunePeripherals(keeping: peripherals)
+            if !peripherals.isEmpty,
+               self.circuitOpen,
+               !self.stopped,
+               self.process == nil,
+               self.state.withLock({ $0.requested }) {
+                self.circuitOpen = false
+                self.consecutiveQuickFailures = 0
+                self.restartCount = 0
+                self.launch()
+            }
         }
     }
 
@@ -400,6 +426,9 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             guard let self, self.state.withLock({ $0.requested }), self.stopped else { return }
             self.stopped = false
             self.restartCount = 0
+            self.consecutiveQuickFailures = 0
+            self.lastLaunchUptime = nil
+            self.circuitOpen = false
             self.launch()
         }
     }
@@ -415,6 +444,9 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             self.attributor = BTLEServerReportLog.Attributor()
             self.buffer.removeAll()
             self.discardingOversizedLine = false
+            self.consecutiveQuickFailures = 0
+            self.lastLaunchUptime = nil
+            self.circuitOpen = false
         }
     }
 
@@ -483,6 +515,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             guard let self else { return }
             self.queue.async { self.processDidExit(streamID: id) }
         }
+        lastLaunchUptime = uptime()
         do {
             try process.run()
             try? pipe.fileHandleForWriting.close()
@@ -493,6 +526,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             Self.release(process: process, output: output, queue: queue)
             try? pipe.fileHandleForWriting.close()
             diagnosticLogger("HID BTLE_LOG launch_failed " + AppLogger.errorFields(error))
+            handleStreamFailure(streamID: id, quickFailure: true)
         }
     }
 
@@ -501,11 +535,26 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         Self.release(process: process, output: output, queue: queue)
         process = nil
         output = nil
+        let elapsed = lastLaunchUptime.map { uptime() - $0 } ?? 0
+        handleStreamFailure(streamID: streamID, quickFailure: elapsed < quickFailureWindow)
+    }
+
+    private func handleStreamFailure(streamID: UUID, quickFailure: Bool) {
+        if quickFailure {
+            consecutiveQuickFailures += 1
+        } else {
+            consecutiveQuickFailures = 0
+        }
+        if consecutiveQuickFailures >= maxConsecutiveQuickFailures {
+            circuitOpen = true
+            diagnosticLogger("HID BTLE_LOG circuit_open failures=\(consecutiveQuickFailures)")
+            return
+        }
         restartCount += 1
-        let delay = min(30.0, Double(restartCount))
+        let delay = max(0, restartDelay(restartCount))
         diagnosticLogger("HID BTLE_LOG exited restart_in=\(Int(delay))s")
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.state.withLock({ $0.id == streamID }) else { return }
+            guard let self, self.state.withLock({ $0.id == streamID }), !self.circuitOpen else { return }
             self.launch()
         }
     }
@@ -537,6 +586,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             switch event {
             case let .report(attributed):
                 restartCount = 0
+                consecutiveQuickFailures = 0
                 DispatchQueue.main.async { [weak self, onReport] in
                     guard let self, self.state.withLock({ $0.id == streamID }) else { return }
                     onReport(attributed)

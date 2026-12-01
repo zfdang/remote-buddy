@@ -7,8 +7,11 @@ enum BoundedCommandRunner {
     static let maximumOutputBytes = 1_024 * 1_024
 
     static func run(executableURL: URL, arguments: [String], timeout: TimeInterval,
-        outputLimit: Int = maximumOutputBytes)
+        outputLimit: Int = maximumOutputBytes, isCancelled: () -> Bool = { false })
         -> KeyboardInjector.CmuxCommandResult {
+        guard !isCancelled() else {
+            return .init(terminationStatus: -1, standardOutput: Data(), timedOut: false)
+        }
         let process = Process()
         let output = Pipe()
         let completion = DispatchSemaphore(value: 0)
@@ -28,6 +31,9 @@ enum BoundedCommandRunner {
         guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else {
             return .init(terminationStatus: -1, standardOutput: Data(), timedOut: false)
         }
+        guard !isCancelled() else {
+            return .init(terminationStatus: -1, standardOutput: Data(), timedOut: false)
+        }
         do { try process.run() }
         catch { return .init(terminationStatus: -1, standardOutput: Data(), timedOut: false) }
         // Only the child owns the writing end now; EOF must not depend on this parent.
@@ -37,7 +43,7 @@ enum BoundedCommandRunner {
         var eof = false
         var exited = false
         var failed = false
-        while ProcessInfo.processInfo.systemUptime < deadline {
+        while !isCancelled(), ProcessInfo.processInfo.systemUptime < deadline {
             if !eof {
                 let count = Darwin.read(fd, &buffer, buffer.count)
                 if count > 0 {
@@ -52,7 +58,7 @@ enum BoundedCommandRunner {
                 }
             }
             if !exited { exited = completion.wait(timeout: .now()) == .success }
-            if eof && exited {
+            if eof && exited, !isCancelled() {
                 return .init(terminationStatus: process.terminationStatus, standardOutput: data, timedOut: false)
             }
             let remaining = deadline - ProcessInfo.processInfo.systemUptime
@@ -72,6 +78,6 @@ enum BoundedCommandRunner {
                 _ = completion.wait(timeout: .now() + .milliseconds(100))
             }
         }
-        return .init(terminationStatus: -1, standardOutput: Data(), timedOut: !failed)
+        return .init(terminationStatus: -1, standardOutput: Data(), timedOut: !failed && !isCancelled())
     }
 }

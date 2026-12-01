@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import os
 
 enum BluetoothLoggingProfileStatus: String, Equatable, Sendable {
     case unknown
@@ -11,6 +10,7 @@ enum BluetoothLoggingProfileStatus: String, Equatable, Sendable {
 enum BluetoothLoggingProfileService {
     static let profileResourceName = "RemoteBuddy-G9N9N-BluetoothLogging"
     static let profileSubdirectory = "Profiles"
+    static let profileFileName = "\(profileResourceName).mobileconfig"
 
     static func bundledProfileURL(
         in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment
@@ -201,29 +201,12 @@ enum BluetoothLoggingProfileService {
         return plist.keys.contains("_computerlevel") ? .notInstalled : .unknown
     }
 
-    private static func runProcess(
-        _ executablePath: String,
-        arguments: [String],
-        activeProcess: OSAllocatedUnfairLock<Process?>? = nil
-    ) -> Data? {
-        guard !Task.isCancelled else { return nil }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executablePath)
-        process.arguments = arguments
-        let stdout = Pipe()
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
-        activeProcess?.withLock { $0 = process }
-        defer { activeProcess?.withLock { if $0 === process { $0 = nil } } }
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        let data = stdout.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard !Task.isCancelled, process.terminationStatus == 0 else { return nil }
-        return data
+    private static func runProcess(_ executablePath: String, arguments: [String]) -> Data? {
+        let result = BoundedCommandRunner.run(executableURL: URL(fileURLWithPath: executablePath),
+            arguments: arguments, timeout: 5, outputLimit: 8 * 1_024 * 1_024,
+            isCancelled: { Task.isCancelled })
+        guard result.terminationStatus == 0, !Task.isCancelled else { return nil }
+        return result.standardOutput
     }
 
     static func resolveInstalledStatus(
@@ -245,28 +228,22 @@ enum BluetoothLoggingProfileService {
     }
 
     static func detectInstalledStatus() async -> BluetoothLoggingProfileStatus {
-        let activeProcess = OSAllocatedUnfairLock<Process?>(initialState: nil)
+        guard !Task.isCancelled else { return .unknown }
+        let worker = Task.detached(priority: .utility) {
+            resolveInstalledStatus(
+                systemProfilerData: {
+                    runProcess("/usr/sbin/system_profiler", arguments: ["SPConfigurationProfileDataType", "-xml"])
+                },
+                profilesData: {
+                    runProcess("/usr/bin/profiles", arguments: ["list", "-output", "stdout-xml"])
+                }
+            )
+        }
         return await withTaskCancellationHandler {
-            await Task.detached(priority: .utility) {
-                resolveInstalledStatus(
-                    systemProfilerData: {
-                        runProcess(
-                            "/usr/sbin/system_profiler",
-                            arguments: ["SPConfigurationProfileDataType", "-xml"],
-                            activeProcess: activeProcess
-                        )
-                    },
-                    profilesData: {
-                        runProcess(
-                            "/usr/bin/profiles",
-                            arguments: ["list", "-output", "stdout-xml"],
-                            activeProcess: activeProcess
-                        )
-                    }
-                )
-            }.value
+            let status = await worker.value
+            return Task.isCancelled ? .unknown : status
         } onCancel: {
-            activeProcess.withLock { $0 }?.terminate()
+            worker.cancel()
         }
     }
 

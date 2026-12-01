@@ -36,6 +36,25 @@ struct ReviewInputBoundaryTests {
         #expect(ProcessInfo.processInfo.systemUptime - start < 1.2)
     }
 
+    @Test func cancellationStopsCommandBeforeItsDeadline() {
+        let start = ProcessInfo.processInfo.systemUptime
+        let result = BoundedCommandRunner.run(executableURL: URL(fileURLWithPath: "/bin/sleep"),
+            arguments: ["3"], timeout: 3,
+            isCancelled: { ProcessInfo.processInfo.systemUptime - start >= 0.2 })
+        #expect(!result.timedOut)
+        #expect(result.terminationStatus == -1)
+        #expect(result.standardOutput.isEmpty)
+        #expect(ProcessInfo.processInfo.systemUptime - start < 1.2)
+    }
+
+    @Test func cancelledCommandDoesNotReturnOutput() {
+        let result = BoundedCommandRunner.run(executableURL: URL(fileURLWithPath: "/usr/bin/printf"),
+            arguments: ["fixture"], timeout: 1, isCancelled: { true })
+        #expect(result.terminationStatus == -1)
+        #expect(!result.timedOut)
+        #expect(result.standardOutput.isEmpty)
+    }
+
     @Test func phraseFileReadEnforcesLimitBeforeDecoding() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }

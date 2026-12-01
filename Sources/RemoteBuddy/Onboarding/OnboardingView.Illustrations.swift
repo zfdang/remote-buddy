@@ -67,8 +67,9 @@ extension OnboardingView {
 
     private var welcomeIllustration: some View {
         VStack(spacing: 24) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: AppIconCatalog.brandLogoImage())
                 .resizable()
+                .scaledToFit()
                 .frame(width: 118, height: 118)
                 .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
             Image(systemName: "waveform")

@@ -11,7 +11,7 @@ extension SettingsView {
                 .frame(height: SettingsPageBehavior.sidebarTopDragHeight)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
-                Image(nsImage: appIconCatalog.image(for: settings.appIconIdentifier))
+                Image(nsImage: appIconCatalog.brandLogoImage)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 44, height: 44)

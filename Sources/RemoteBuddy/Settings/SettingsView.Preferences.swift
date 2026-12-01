@@ -343,12 +343,11 @@ extension SettingsView {
 
     private var aboutHeroHeader: some View {
         VStack(spacing: 12) {
-            Image(nsImage: appIconCatalog.image(
-                for: settings.appIconIdentifier
-            ))
-            .resizable()
-            .frame(width: 80, height: 80)
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+            Image(nsImage: appIconCatalog.brandLogoImage)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 80, height: 80)
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
 
             VStack(spacing: 6) {
                 Text(localization.text("app.name"))

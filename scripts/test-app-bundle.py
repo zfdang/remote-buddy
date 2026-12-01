@@ -73,6 +73,7 @@ class AppBundleTests(unittest.TestCase):
         self.assertFalse((self.app / 'Contents/Resources/AppIcon.iconset').exists())
         self.assertFalse((self.app / 'Contents/Resources/AppIcon.png').exists())
         self.assertTrue((self.app / 'Contents/Resources/AppIcon.icns').exists())
+        self.assertTrue((self.app / 'Contents/Resources/AppBrandLogo.png').exists())
         self.assertFalse((self.app / 'Contents/Resources/RemoteIllustrations').exists())
         self.assertTrue((self.root / 'Resources/IconArtwork').is_dir())
         self.assertFalse((self.app / 'Contents/Resources/IconArtwork').exists())

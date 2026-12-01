@@ -30,9 +30,17 @@ struct AppIconOption: Identifiable {
 }
 
 struct AppIconCatalog {
-    let options: [AppIconOption]
+    static let brandLogoResourceName = "AppBrandLogo"
 
-    init(standardImage: NSImage, additionalOptions: [AppIconOption] = []) {
+    let options: [AppIconOption]
+    let brandLogoImage: NSImage
+
+    init(
+        standardImage: NSImage,
+        brandLogoImage: NSImage? = nil,
+        additionalOptions: [AppIconOption] = []
+    ) {
+        self.brandLogoImage = brandLogoImage ?? standardImage
         options = [
             AppIconOption(
                 id: .standard,
@@ -40,6 +48,19 @@ struct AppIconCatalog {
                 image: standardImage
             ),
         ] + additionalOptions.filter { $0.id != .standard }
+    }
+
+    @MainActor
+    static func brandLogoImage(
+        resourceBundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment
+    ) -> NSImage {
+        image(
+            named: brandLogoResourceName,
+            extension: "png",
+            in: resourceBundle
+        ) ?? NSApplication.shared.applicationIconImage ?? NSImage(
+            size: NSSize(width: 512, height: 512)
+        )
     }
 
     @MainActor
@@ -54,7 +75,15 @@ struct AppIconCatalog {
         ) ?? NSApplication.shared.applicationIconImage ?? NSImage(
             size: NSSize(width: 512, height: 512)
         )
-        return AppIconCatalog(standardImage: standardImage)
+        let brandLogo = image(
+            named: brandLogoResourceName,
+            extension: "png",
+            in: resourceBundle
+        ) ?? standardImage
+        return AppIconCatalog(
+            standardImage: standardImage,
+            brandLogoImage: brandLogo
+        )
     }
 
     func resolvedIdentifier(for requestedIdentifier: AppIconIdentifier) -> AppIconIdentifier {

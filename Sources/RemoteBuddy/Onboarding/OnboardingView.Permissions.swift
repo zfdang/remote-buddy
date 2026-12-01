@@ -138,18 +138,21 @@ extension OnboardingView {
         case .unselected:
             break
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            refreshSecureInputState()
-            let buttonReceived = settings.onboardingStep == .controls
-                ? !testedControlButtons.isEmpty
-                : !observedRemoteButtons.isEmpty
-            let result = buttonReceived
-                ? "button_received"
-                : (shouldShowSecureInputWarning ? "retry_required" : "unknown")
-            AppLogger.shared.write(
-                "ONBOARDING SECURE_INPUT phase=recovery_completed result=\(result)"
-            )
-        }
+        secureInputRecovery = .init(step: settings.onboardingStep, source: settings.onboardingControlSource)
+    }
+
+    func completeSecureInputRecovery(_ request: OnboardingSecureInputRecoveryRequest) async {
+        do { try await Task.sleep(for: .milliseconds(250)) }
+        catch { return }
+        guard !Task.isCancelled, secureInputRecovery == request,
+              request.matches(step: settings.onboardingStep, source: settings.onboardingControlSource)
+        else { return }
+
+        refreshSecureInputState()
+        let buttonReceived = request.step == .controls ? !testedControlButtons.isEmpty : !observedRemoteButtons.isEmpty
+        let result = buttonReceived ? "button_received" : (shouldShowSecureInputWarning ? "retry_required" : "unknown")
+        AppLogger.shared.write("ONBOARDING SECURE_INPUT phase=recovery_completed result=\(result)")
+        secureInputRecovery = nil
     }
 
     func requestBluetoothPermission() {

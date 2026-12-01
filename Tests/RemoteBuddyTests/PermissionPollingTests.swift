@@ -36,6 +36,14 @@ struct PermissionPollingTests {
             permissionsReady: true) == nil)
     }
 
+    @Test func secureInputRecoveryIsScopedToTheStepDeviceAndAttempt() {
+        let request = OnboardingSecureInputRecoveryRequest(step: .remote, source: .xiaomiRemote)
+        #expect(request.matches(step: .remote, source: .xiaomiRemote))
+        #expect(!request.matches(step: .controls, source: .xiaomiRemote))
+        #expect(!request.matches(step: .remote, source: .t1Remote))
+        #expect(request != OnboardingSecureInputRecoveryRequest(step: .remote, source: .xiaomiRemote))
+    }
+
     @Test func subscribersShareOneTimerAndLastCancellationStopsIt() {
         let clock = ControlledTestScheduler()
         var granted = true

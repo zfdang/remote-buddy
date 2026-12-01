@@ -30,6 +30,16 @@ enum OnboardingPermissionPollingPolicy {
     }
 }
 
+struct OnboardingSecureInputRecoveryRequest: Equatable {
+    let id = UUID()
+    let step: OnboardingStep
+    let source: OnboardingControlSource
+
+    func matches(step: OnboardingStep, source: OnboardingControlSource) -> Bool {
+        self.step == step && self.source == source
+    }
+}
+
 enum OnboardingSecureInputPolicy {
     static let warningDelay: TimeInterval = 3
 

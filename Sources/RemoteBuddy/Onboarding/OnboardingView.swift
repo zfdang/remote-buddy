@@ -61,6 +61,7 @@ struct OnboardingView: View {
     @State var voiceTranscriptDeadlineToken = UUID()
     @State var voiceTestTasks: [ScheduledOperation] = []
     @State var suppressConnectedPhysicalRemoteAutoRouteOnce = false
+    @State var secureInputRecovery: OnboardingSecureInputRecoveryRequest?
     @State var secureInputActive: Bool?
     @State var secureInputWaitStartedAtUptime: TimeInterval?
     @State var lastLoggedSecureInputState: Bool?
@@ -248,7 +249,14 @@ struct OnboardingView: View {
             guard !Task.isCancelled, settings.onboardingStep == step else { return }
             focusedStepTitle = step
         }
+        .task(id: secureInputRecovery) { @MainActor in
+            guard let request = secureInputRecovery else { return }
+            await completeSecureInputRecovery(request)
+        }
+        .onChange(of: settings.onboardingControlSource) { _, _ in secureInputRecovery = nil }
+        .onDisappear { secureInputRecovery = nil }
         .onChange(of: settings.onboardingStep) { _, step in
+            secureInputRecovery = nil
             cancelVoiceTestTasks()
             prepareForStep(step)
         }

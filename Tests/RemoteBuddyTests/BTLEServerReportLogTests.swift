@@ -475,6 +475,16 @@ struct BTLEServerReportLogTests {
         #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: Data()))
     }
 
+    @Test @MainActor func openingProfileHandsOffTheBundledResource() throws {
+        let expected = try #require(BluetoothLoggingProfileService.bundledProfileURL())
+        var opened: [URL] = []
+        #expect(BluetoothLoggingProfileService.openBundledProfileForInstallation(workspaceOpen: {
+            opened.append($0)
+            return true
+        }))
+        #expect(opened == [expected])
+    }
+
     @Test func bundledMobileconfigResourceIsValidAndScopedOnlyToBluetooth() throws {
         let url = try #require(BluetoothLoggingProfileService.bundledProfileURL())
         let data = try Data(contentsOf: url)

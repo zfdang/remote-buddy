@@ -11,7 +11,6 @@ enum BluetoothLoggingProfileStatus: String, Equatable, Sendable {
 enum BluetoothLoggingProfileService {
     static let profileResourceName = "RemoteBuddy-G9N9N-BluetoothLogging"
     static let profileSubdirectory = "Profiles"
-    static let profileFileName = "\(profileResourceName).mobileconfig"
 
     static func bundledProfileURL(
         in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment
@@ -281,18 +280,7 @@ enum BluetoothLoggingProfileService {
             AppLogger.shared.write("BTLE_LOG_PROFILE open_failed reason=resource_missing")
             return false
         }
-        let destinationURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(profileFileName)
-        do {
-            let data = try Data(contentsOf: sourceURL)
-            try data.write(to: destinationURL, options: .atomic)
-        } catch {
-            AppLogger.shared.write(
-                "BTLE_LOG_PROFILE open_failed reason=copy_failed error=\(error.localizedDescription)"
-            )
-            return false
-        }
-        let opened = workspaceOpen(destinationURL)
+        let opened = workspaceOpen(sourceURL)
         AppLogger.shared.write("BTLE_LOG_PROFILE open result=\(opened)")
         return opened
     }

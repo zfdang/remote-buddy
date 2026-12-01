@@ -1,5 +1,14 @@
 #!/bin/bash
 set -euo pipefail
+skip_tag_check=false
+if [[ "${1:-}" == --skip-tag-check ]]; then
+    skip_tag_check=true
+    shift
+fi
+if (( $# != 0 )); then
+    echo "Usage: $(basename "$0") [--skip-tag-check]" >&2
+    exit 2
+fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 source "$root/scripts/architecture.sh"
@@ -9,7 +18,7 @@ if [[ "$RELEASE_TAG" != "$expected_release_tag" ]]; then
     echo "RELEASE_TAG ($RELEASE_TAG) does not match HEAD release metadata ($expected_release_tag)." >&2
     exit 1
 fi
-if git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null && \
+if [[ "$skip_tag_check" == false ]] && git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null && \
    [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{}")" != "$(git rev-parse HEAD)" ]]; then
     echo "Existing tag $RELEASE_TAG does not point to HEAD." >&2
     exit 1

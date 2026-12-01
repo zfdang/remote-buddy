@@ -53,9 +53,9 @@ class ReleaseSourcesTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.run(['git', *args], cwd=self.root, check=True, capture_output=True)
 
-    def package(self):
-        return subprocess.run(['bash', 'scripts/build-release-sources.sh'], cwd=self.root,
-                              env={**os.environ, 'RELEASE_TAG': 'v26-10-11.001', 'BUILD_ARCH': 'arm64'}, capture_output=True, text=True)
+    def package(self, *arguments, tag='v26-10-11.001'):
+        return subprocess.run(['bash', 'scripts/build-release-sources.sh', *arguments], cwd=self.root,
+                              env={**os.environ, 'RELEASE_TAG': tag, 'BUILD_ARCH': 'arm64'}, capture_output=True, text=True)
 
     def test_clean_tree_includes_matching_sources_and_licenses(self):
         result = self.package()
@@ -68,6 +68,27 @@ class ReleaseSourcesTests(unittest.TestCase):
             for dep in ['BlackHole', 'Sparkle']:
                 self.assertEqual(files.extractfile(base + f'vendor/{dep}/LICENSE').read(), b'dependency license\n')
                 self.assertEqual(len(files.extractfile(base + f'vendor/{dep}.revision').read().strip()), 40)
+
+    def test_preview_archive_can_reuse_a_tag_name_without_relaxing_release_checks(self):
+        self.git('tag', 'v26-10-11.001')
+        (self.root / 'source.swift').write_text('reviewed source\n')
+        self.git('add', 'source.swift')
+        self.git('-c', 'user.name=Test Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'review')
+        result = self.package()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('does not point to HEAD', result.stderr)
+
+        result = self.package('--skip-tag-check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archive = self.root / 'dist/release/Remote_Buddy_v26-10-11.001_sources.tar.gz'
+        with tarfile.open(archive) as files:
+            self.assertEqual(files.extractfile('Remote_Buddy_v26-10-11.001/source.swift').read(), b'reviewed source\n')
+
+        result = self.package('--skip-tag-check', tag='v26-10-11.002')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('does not match HEAD release metadata', result.stderr)
+        (self.root / 'source.swift').write_text('dirty source\n')
+        self.assertIn('dirty working tree', self.package('--skip-tag-check').stderr)
 
     def test_imported_python_cache_does_not_block_source_archive(self):
         # Apple's local Python redirects caches to ~/Library/Caches; runners

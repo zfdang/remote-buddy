@@ -40,7 +40,6 @@ extension BridgeAppModel {
         requiresT1VoiceKeySuppression: Bool = false
     ) -> Bool {
         let needsNeutralization = mode != .function || fnTapModeEnabled || requiresOrderedFn
-        if !currentServicesMatchDesiredMapping, hasMatchingHIDServices { return true }
         if monitoringInterrupted || !monitoringConfigurationApplied { return true }
         if appliedPermissionSnapshot?.monitoringPermissions != currentPermissionSnapshot.monitoringPermissions {
             return true

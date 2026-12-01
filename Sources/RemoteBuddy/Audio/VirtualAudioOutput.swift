@@ -82,6 +82,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
     }
 
+    private struct DetachedAudioGraph: @unchecked Sendable {
+        let engine: AVAudioEngine?
+        let player: AVAudioPlayerNode?
+
+        var isEmpty: Bool { engine == nil && player == nil }
+
+        func stop() {
+            if let player { _ = RemoteBuddyTryStopAudioPlayerNode(player) }
+            if let engine { _ = RemoteBuddyTryStopAudioEngine(engine) }
+        }
+    }
+
     var engine: AVAudioEngine?
     var player: AVAudioPlayerNode?
     var engineConfigurationObserver: NSObjectProtocol?
@@ -106,6 +118,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     let logger: (String) -> Void
     let scheduleDrainDeadline: OperationScheduler
     let uptime: () -> TimeInterval
+    let drainReporter: VirtualAudioDrainReporter
     let engineQueue: DispatchQueue
     let engineQueueKey = DispatchSpecificKey<Void>()
     let engineStartCoordinator: AudioEngineStartCoordinator
@@ -159,6 +172,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     ) {
         self.logger = logger
         self.uptime = uptime
+        self.drainReporter = VirtualAudioDrainReporter(logger: logger, uptime: uptime)
         self.scheduleDrainDeadline = scheduleDrainDeadline
         self.engineQueue = engineQueue
         self.engineStartCoordinator = engineStartCoordinator
@@ -167,12 +181,27 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
     deinit {
-        // stop() deliberately queues work on the main-thread path; a weak queued
-        // teardown cannot run after destruction, so destruction uses synchronous ownership.
-        if DispatchQueue.getSpecific(key: engineQueueKey) != nil {
-            stopOnEngineQueue()
+        // Any queue work that acquired self has returned before deinit. Move
+        // hardware ownership and pending replies out without retaining self.
+        let graph = detachAudioGraph()
+        let requests = drainRequests
+        let contexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
+        let buffers = pendingVoiceBufferCount
+        let samples = pendingVoiceSampleCount
+        let reporter = drainReporter
+        let teardown: @Sendable () -> Void = {
+            for context in contexts {
+                AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
+            }
+            graph.stop()
+            reporter.complete(requests, outcome: .forced, phase: "completed",
+                result: "forced", reason: "output_stop", pendingBuffers: 0, pendingSamples: 0,
+                interruptedBuffers: buffers, interruptedSamples: samples)
+        }
+        if graph.isEmpty || DispatchQueue.getSpecific(key: engineQueueKey) != nil {
+            teardown()
         } else {
-            engineQueue.sync { stopOnEngineQueue() }
+            engineQueue.async(execute: teardown)
         }
     }
 
@@ -617,11 +646,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         for context in interruptedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
-        removeEngineConfigurationObserver()
-        if let player { _ = RemoteBuddyTryStopAudioPlayerNode(player) }
-        if let engine { _ = RemoteBuddyTryStopAudioEngine(engine) }
-        player = nil
-        engine = nil
+        detachAudioGraph().stop()
         updateOutputState {
             $0.selectedDevice = nil
             $0.actualDevice = nil
@@ -630,7 +655,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
             $0.engineRunning = false
             $0.playerPlaying = false
         }
-        completeDrainRequests(
+        drainReporter.complete(
             interruptedDrains,
             outcome: .forced,
             phase: "completed",
@@ -641,6 +666,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
             interruptedBuffers: interruptedBuffers,
             interruptedSamples: interruptedSamples
         )
+    }
+
+    private func detachAudioGraph() -> DetachedAudioGraph {
+        removeEngineConfigurationObserver()
+        let graph = DetachedAudioGraph(engine: engine, player: player)
+        engine = nil
+        player = nil
+        return graph
     }
 
     private func observeConfigurationChanges(for engine: AVAudioEngine) {

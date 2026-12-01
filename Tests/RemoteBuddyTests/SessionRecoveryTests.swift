@@ -109,6 +109,34 @@ struct SessionRecoveryTests {
         #expect(outcomes == [.forced])
     }
 
+    @Test func destroyingOutputDoesNotWaitForBusyEngineQueue() {
+        let queue = DispatchQueue(label: "test.audio.destroy.busy")
+        let releaseQueue = DispatchSemaphore(value: 0)
+        let queueBlocked = DispatchSemaphore(value: 0)
+        queue.async {
+            queueBlocked.signal()
+            releaseQueue.wait()
+        }
+        defer { releaseQueue.signal() }
+        let destroyed = DispatchSemaphore(value: 0)
+        let answered = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            var output: VirtualAudioOutput? = VirtualAudioOutput(logger: { _ in }, engineQueue: queue)
+            weak let observed = output
+            output?.registerPendingVoiceBuffer()
+            output?.endSessionAfterDraining(maximumDelay: nil) { outcome in
+                #expect(outcome == .forced)
+                answered.signal()
+            }
+            output = nil
+            #expect(observed == nil)
+            destroyed.signal()
+        }
+        #expect(queueBlocked.wait(timeout: .now() + 1) == .success)
+        #expect(destroyed.wait(timeout: .now() + 1) == .success)
+        #expect(answered.wait(timeout: .now() + 1) == .success)
+    }
+
     @Test func rejectionOnlyClearsItsOwnPendingAudio() {
         let pending = BluetoothPendingAudioStart()
         let owner = UUID()

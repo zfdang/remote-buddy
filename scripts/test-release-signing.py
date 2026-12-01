@@ -7,6 +7,7 @@ import io
 import os
 from pathlib import Path
 import subprocess
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -60,6 +61,9 @@ class ReleaseSigningTests(unittest.TestCase):
 
     def run_command(self, arguments, **kwargs):
         if arguments[0] == 'openssl':
+            if arguments[1] == 'pkcs12':
+                archive = Path(arguments[arguments.index('-in') + 1])
+                self.assertEqual(stat.S_IMODE(archive.stat().st_mode), 0o600)
             return self.real_run(arguments, **kwargs)
         self.commands.append(arguments)
         if arguments[1] == 'list-keychains' and '-s' not in arguments:
@@ -86,6 +90,19 @@ class ReleaseSigningTests(unittest.TestCase):
         self.assertEqual(self.commands[-1][1], 'delete-keychain')
         self.assertFalse((self.directory / 'state.json').exists())
         signing.cleanup(self.directory)  # always() is safe even after setup already cleaned up.
+
+    def test_rejects_existing_archive_and_public_signing_directory(self):
+        self.directory.mkdir(mode=0o755)
+        with self.assertRaisesRegex(RuntimeError, 'must be private'):
+            signing.setup(self.directory)
+        self.assertFalse((self.directory / 'identity.p12').exists())
+        self.directory.chmod(0o700)
+        archive = self.directory / 'identity.p12'
+        archive.write_bytes(b'existing archive')
+        with self.assertRaises(FileExistsError):
+            signing.setup(self.directory)
+        self.assertEqual(archive.read_bytes(), b'existing archive')
+        self.assertEqual(self.commands, [])
 
     def test_wrong_certificate_fails_before_any_keychain_changes(self):
         mock.patch.object(signing, 'CERTIFICATE', ROOT / 'scripts/signing/release-certificate.pem').start()

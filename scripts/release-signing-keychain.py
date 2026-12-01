@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import stat
 import subprocess
 import sys
 
@@ -64,11 +65,16 @@ def setup(directory):
         raise RuntimeError('Both macOS signing secrets are required for production releases')
     archive = base64.b64decode(encoded, validate=True)
     directory.mkdir(mode=0o700, exist_ok=True)
+    information = directory.lstat()
+    if (not stat.S_ISDIR(information.st_mode) or information.st_uid != os.geteuid()
+            or information.st_mode & 0o077):
+        raise RuntimeError('The temporary signing directory must be private')
     archive_file = directory / 'identity.p12'
-    archive_file.write_bytes(archive)
-    archive_file.chmod(0o600)
     keychain = str(directory / 'release.keychain-db')
+    descriptor = os.open(archive_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(archive)
         certificate = run(['openssl', 'pkcs12', '-in', str(archive_file), '-clcerts',
                            '-nokeys', '-passin', 'stdin'], input=(password + '\n').encode())
         identity = fingerprint(CERTIFICATE.read_bytes())

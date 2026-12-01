@@ -101,95 +101,35 @@ struct AudioEngineStartCoordinatorTests {
         #expect(tokenCancelledAfterUnblock.current == 1)
     }
 
-    @Test func coordinatorRunsCleanupOnIndependentQueueEvenWhileWorkRemainsBlocked() {
-        let workGate = DispatchSemaphore(value: 0)
+    @Test func coordinatorCleansUpExactlyOnceAfterBlockedWorkReturns() {
+        let queue = DispatchQueue(label: "test.audio.start.cleanup")
         let workStarted = DispatchSemaphore(value: 0)
-        let cleanupDone = DispatchSemaphore(value: 0)
-        defer { workGate.signal() }
-
-        let coordinator = AudioEngineStartCoordinator(timeout: 0.05)
+        let allowWorkToFinish = DispatchSemaphore(value: 0)
+        let cleanupCount = LockedIntBox()
+        let stages = LockedLogBox()
+        let coordinator = AudioEngineStartCoordinator(timeout: 0.05, queueFactory: { _, _ in queue })
         let outcome: AudioEngineStartOutcome<Int> = coordinator.run(
             operationID: 3,
             attempt: 1,
-            work: { _ in
+            work: { token in
                 workStarted.signal()
-                _ = workGate.wait(timeout: .now() + 5)
+                _ = allowWorkToFinish.wait(timeout: .now() + 5)
+                #expect(token.isCancelled)
+                stages.append("work finished")
                 return 7
             },
             cleanup: {
-                cleanupDone.signal()
+                cleanupCount.increment()
+                stages.append("cleanup")
             }
         )
-
         #expect(workStarted.wait(timeout: .now() + 1) == .success)
-        guard case .timedOut = outcome else {
-            Issue.record("Expected timedOut outcome")
-            return
-        }
-        // Assert cleanup completes while work is STILL blocked on `workGate` (no signal yet).
-        #expect(cleanupDone.wait(timeout: .now() + 1) == .success)
-    }
-
-    @Test func coordinatorRunsSecondCleanupAfterLateWorkBuildsGraphPostTimeout() {
-        let workStarted = DispatchSemaphore(value: 0)
-        let firstCleanupDone = DispatchSemaphore(value: 0)
-        let allowLateBuild = DispatchSemaphore(value: 0)
-        let lateCleanupDone = DispatchSemaphore(value: 0)
-        defer { allowLateBuild.signal() }
-
-        let lock = NSLock()
-        nonisolated(unsafe) var hasLateGraph = false
-        nonisolated(unsafe) var tornDownLateGraph = false
-        nonisolated(unsafe) var cleanupCalls = 0
-
-        let coordinator = AudioEngineStartCoordinator(timeout: 0.05)
-        let outcome: AudioEngineStartOutcome<Int> = coordinator.run(
-            operationID: 4,
-            attempt: 1,
-            work: { _ in
-                workStarted.signal()
-                _ = allowLateBuild.wait(timeout: .now() + 5)
-                lock.lock()
-                hasLateGraph = true
-                lock.unlock()
-                return 11
-            },
-            cleanup: {
-                lock.lock()
-                cleanupCalls += 1
-                let built = hasLateGraph
-                if built {
-                    tornDownLateGraph = true
-                }
-                let callNumber = cleanupCalls
-                lock.unlock()
-                if callNumber == 1 {
-                    firstCleanupDone.signal()
-                }
-                if built {
-                    lateCleanupDone.signal()
-                }
-            }
-        )
-
-        #expect(workStarted.wait(timeout: .now() + 1) == .success)
-        guard case .timedOut = outcome else {
-            Issue.record("Expected timedOut outcome")
-            return
-        }
-        #expect(firstCleanupDone.wait(timeout: .now() + 1) == .success)
-        lock.lock()
-        #expect(!tornDownLateGraph)
-        lock.unlock()
-
-        // Allow blocked work to finish creating the orphaned graph after timeout;
-        // late-completion safety net must re-run cleanup and tear it down.
-        allowLateBuild.signal()
-        #expect(lateCleanupDone.wait(timeout: .now() + 1) == .success)
-        lock.lock()
-        #expect(tornDownLateGraph)
-        #expect(cleanupCalls == 2)
-        lock.unlock()
+        if case .timedOut = outcome {} else { Issue.record("Expected timedOut outcome") }
+        #expect(cleanupCount.current == 0)
+        allowWorkToFinish.signal()
+        queue.sync {}
+        #expect(cleanupCount.current == 1)
+        #expect(stages.values == ["work finished", "cleanup"])
     }
 
     @Test func blockedAudioGraphBuildTimesOutBoundedlyAndKeepsQueueMoving() async {

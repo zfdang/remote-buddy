@@ -35,16 +35,13 @@ struct AudioEngineStartCoordinator {
 
     private let timeout: TimeInterval
     private let queueFactory: QueueFactory
-    private let cleanupQueue: DispatchQueue
 
     init(
         timeout: TimeInterval = Self.defaultTimeout,
-        queueFactory: @escaping QueueFactory = Self.makeQueue,
-        cleanupQueue: DispatchQueue = DispatchQueue.global(qos: .userInitiated)
+        queueFactory: @escaping QueueFactory = Self.makeQueue
     ) {
         self.timeout = timeout
         self.queueFactory = queueFactory
-        self.cleanupQueue = cleanupQueue
     }
 
     func run<Value>(
@@ -57,39 +54,33 @@ struct AudioEngineStartCoordinator {
         let queue = queueFactory(operationID, attempt)
         let semaphore = DispatchSemaphore(value: 0)
         let resultLock = NSLock()
-        nonisolated(unsafe) var outcome: AudioEngineStartOutcome<Value> = .failed(
-            AudioEngineStartError.cancelled
-        )
+        nonisolated(unsafe) var outcome: AudioEngineStartOutcome<Value>?
 
         nonisolated(unsafe) let work = work
         queue.async {
             let result: AudioEngineStartOutcome<Value>
             do {
-                let value = try work(token)
-                result = token.isCancelled ? .timedOut : .ready(value)
+                result = .ready(try work(token))
             } catch {
-                result = token.isCancelled ? .timedOut : .failed(error)
+                result = .failed(error)
             }
-            if token.isCancelled {
-                // Run cleanup once more after late work finishes in case the graph was
-                // constructed after the immediate off-queue timeout cleanup ran.
+            let abandoned = resultLock.withLock {
+                if token.isCancelled { return true }
+                outcome = result
+                semaphore.signal()
+                return false
+            }
+            if abandoned {
                 cleanup()
             }
-            resultLock.lock()
-            outcome = result
-            resultLock.unlock()
-            semaphore.signal()
         }
 
-        if semaphore.wait(timeout: .now() + timeout) == .timedOut {
+        _ = semaphore.wait(timeout: .now() + timeout)
+        return resultLock.withLock {
+            if let outcome { return outcome }
             token.cancel()
-            cleanupQueue.async(execute: cleanup)
             return .timedOut
         }
-
-        resultLock.lock()
-        defer { resultLock.unlock() }
-        return outcome
     }
 
     func start(

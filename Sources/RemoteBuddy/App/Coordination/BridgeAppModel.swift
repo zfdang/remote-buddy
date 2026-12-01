@@ -295,7 +295,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var pendingHIDServiceMappingRefresh = false
     var hidServiceMappingRefreshGeneration: UInt64 = 0
     var scheduleHIDServiceMappingRefresh: OperationScheduler = ScheduledOperation.mainQueue
-    private var terminationObserver: NSObjectProtocol?
     var completedUpdateHIDRecoveryWorkItem: DispatchWorkItem?
     var hidFilterRetryWorkItem: DispatchWorkItem?
     var hidFilterRetryToken: UUID?
@@ -398,13 +397,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             refreshBluetoothLoggingProfileStatus()
         }
         refreshRemoteDeviceNames(reason: .startup)
-        terminationObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop() }
-        }
         let version = Bundle.main.object(
             forInfoDictionaryKey: "CFBundleShortVersionString"
         ) as? String ?? "development"
@@ -414,9 +406,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     isolated deinit {
-        if let terminationObserver {
-            NotificationCenter.default.removeObserver(terminationObserver)
-        }
         cancelAllScheduledWork(reason: "deinit")
     }
 
@@ -501,10 +490,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         // longer allocates audio resources, so a delayed preparation-queue stop is unsafe.
         audio.output.stop()
         voiceFunctionMapper.restore()
-        if let terminationObserver {
-            NotificationCenter.default.removeObserver(terminationObserver)
-            self.terminationObserver = nil
-        }
         AppLogger.shared.write("APP STOP")
     }
 

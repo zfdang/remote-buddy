@@ -24,59 +24,61 @@ extension SettingsView {
             Text(localization.text("settings.permissions.title"))
                 .font(.title3.weight(.semibold))
 
-            permissionRow(
-                symbol: "antenna.radiowaves.left.and.right",
-                title: localization.text("permission.bluetooth.title"),
-                detail: localization.text("permission.bluetooth.description"),
-                state: bluetoothPermissionState,
-                actionTitle: localization.text("permission.bluetooth.open_settings")
-            ) {
-                performPermissionAction(bluetoothAction) {}
-            }
-
-            Divider().padding(.leading, 48)
-
-            permissionRow(
-                symbol: "keyboard",
-                title: localization.text("permission.input_monitoring.title"),
-                detail: localization.text("permission.input_monitoring.description"),
-                state: inputMonitoringGranted ? .granted : .pending,
-                actionTitle: localization.text(inputMonitoringAction.titleKey)
-            ) {
-                performPermissionAction(inputMonitoringAction) {
-                    model.requestInputMonitoringPermission()
+            ForEach(Array(SetupPermissionKind.displayOrder.enumerated()), id: \.element.id) { index, kind in
+                if index > 0 {
+                    Divider().padding(.leading, 48)
                 }
-            }
-
-            Divider().padding(.leading, 48)
-
-            permissionRow(
-                symbol: "accessibility",
-                title: localization.text(keyboardPermissions.accessibilityTitleKey),
-                detail: localization.text(keyboardPermissions.accessibilityDetailKey),
-                state: accessibilityGranted ? .granted : .pending,
-                actionTitle: localization.text(accessibilityAction.titleKey)
-            ) {
-                performPermissionAction(accessibilityAction) {
-                    model.requestAccessibilityPermission()
-                }
-            }
-
-            Divider().padding(.leading, 48)
-
-            permissionRow(
-                symbol: "command",
-                title: localization.text("permission.post_event.title"),
-                detail: localization.text(postEventAccessGranted
-                    ? "permission.post_event.description"
-                    : keyboardPermissions.postEventSetupDetailKey),
-                state: postEventAccessGranted ? .granted : .pending,
-                actionTitle: localization.text("permission.action.open_settings")
-            ) {
-                if postEventAccessGranted {
-                    openSettingsURL(keyboardPermissions.postEventSettingsURL)
-                } else {
-                    model.requestPostEventPermission()
+                switch kind {
+                case .bluetooth:
+                    permissionRow(
+                        symbol: "antenna.radiowaves.left.and.right",
+                        title: localization.text("permission.bluetooth.title"),
+                        detail: localization.text("permission.bluetooth.description"),
+                        state: bluetoothPermissionState,
+                        actionTitle: localization.text("permission.bluetooth.open_settings")
+                    ) {
+                        performPermissionAction(bluetoothAction) {}
+                    }
+                case .accessibility:
+                    permissionRow(
+                        symbol: "accessibility",
+                        title: localization.text(keyboardPermissions.accessibilityTitleKey),
+                        detail: localization.text(keyboardPermissions.accessibilityDetailKey),
+                        state: accessibilityGranted ? .granted : .pending,
+                        actionTitle: localization.text(accessibilityAction.titleKey)
+                    ) {
+                        performPermissionAction(accessibilityAction) {
+                            model.requestAccessibilityPermission()
+                        }
+                    }
+                case .inputMonitoring:
+                    permissionRow(
+                        symbol: "keyboard",
+                        title: localization.text("permission.input_monitoring.title"),
+                        detail: localization.text("permission.input_monitoring.description"),
+                        state: inputMonitoringGranted ? .granted : .pending,
+                        actionTitle: localization.text(inputMonitoringAction.titleKey)
+                    ) {
+                        performPermissionAction(inputMonitoringAction) {
+                            model.requestInputMonitoringPermission()
+                        }
+                    }
+                case .postEvent:
+                    permissionRow(
+                        symbol: "command",
+                        title: localization.text("permission.post_event.title"),
+                        detail: localization.text(postEventAccessGranted
+                            ? "permission.post_event.description"
+                            : keyboardPermissions.postEventSetupDetailKey),
+                        state: postEventAccessGranted ? .granted : .pending,
+                        actionTitle: localization.text("permission.action.open_settings")
+                    ) {
+                        if postEventAccessGranted {
+                            openSettingsURL(keyboardPermissions.postEventSettingsURL)
+                        } else {
+                            model.requestPostEventPermission()
+                        }
+                    }
                 }
             }
 

@@ -13,30 +13,33 @@ extension OnboardingView {
         let action: () -> Void
     }
 
-    /// Input monitoring triggers an automatic relaunch on macOS. Keeping it
-    /// before the global shortcut row lets that relaunch refresh the
-    /// post-event status, which otherwise stays stale until a manual restart.
     var setupPermissionRows: [SetupPermissionRow] {
         let keyboardPermissions = KeyboardPermissionSettings.current
-        return [
-            SetupPermissionRow(id: "permission.bluetooth", icon: "antenna.radiowaves.left.and.right",
-                titleKey: "permission.bluetooth.title", detailKey: "permission.bluetooth.description",
-                granted: bluetoothAuthorization == .allowedAlways, action: requestBluetoothPermission),
-            SetupPermissionRow(id: "permission.accessibility", icon: "hand.point.up.left",
-                titleKey: keyboardPermissions.accessibilityTitleKey,
-                detailKey: keyboardPermissions.accessibilityDetailKey,
-                granted: accessibilityGranted, action: requestAccessibilityPermission),
-            SetupPermissionRow(id: "permission.input-monitoring", icon: "keyboard",
-                titleKey: "permission.input_monitoring.title",
-                detailKey: "permission.input_monitoring.description",
-                granted: inputMonitoringGranted, action: requestInputMonitoringPermission),
-            SetupPermissionRow(id: "permission.post-event", icon: "command",
-                titleKey: "permission.post_event.title",
-                detailKey: postEventAccessGranted
-                    ? "permission.post_event.description"
-                    : keyboardPermissions.postEventSetupDetailKey,
-                granted: postEventAccessGranted, action: requestPostEventPermission),
-        ]
+        return SetupPermissionKind.displayOrder.map { kind in
+            switch kind {
+            case .bluetooth:
+                SetupPermissionRow(id: "permission.bluetooth", icon: "antenna.radiowaves.left.and.right",
+                    titleKey: "permission.bluetooth.title", detailKey: "permission.bluetooth.description",
+                    granted: bluetoothAuthorization == .allowedAlways, action: requestBluetoothPermission)
+            case .accessibility:
+                SetupPermissionRow(id: "permission.accessibility", icon: "hand.point.up.left",
+                    titleKey: keyboardPermissions.accessibilityTitleKey,
+                    detailKey: keyboardPermissions.accessibilityDetailKey,
+                    granted: accessibilityGranted, action: requestAccessibilityPermission)
+            case .inputMonitoring:
+                SetupPermissionRow(id: "permission.input-monitoring", icon: "keyboard",
+                    titleKey: "permission.input_monitoring.title",
+                    detailKey: "permission.input_monitoring.description",
+                    granted: inputMonitoringGranted, action: requestInputMonitoringPermission)
+            case .postEvent:
+                SetupPermissionRow(id: "permission.post-event", icon: "command",
+                    titleKey: "permission.post_event.title",
+                    detailKey: postEventAccessGranted
+                        ? "permission.post_event.description"
+                        : keyboardPermissions.postEventSetupDetailKey,
+                    granted: postEventAccessGranted, action: requestPostEventPermission)
+            }
+        }
     }
 
     var permissionsContent: some View {

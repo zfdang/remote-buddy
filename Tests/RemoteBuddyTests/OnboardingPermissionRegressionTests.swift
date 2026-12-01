@@ -193,4 +193,10 @@ struct OnboardingPermissionRegressionTests {
             hasRequestedPostEventPermission: false
         ))
     }
+
+    @Test func setupPermissionDisplayOrderMatchesAcrossOnboardingAndSettings() {
+        #expect(SetupPermissionKind.displayOrder == [
+            .bluetooth, .accessibility, .inputMonitoring, .postEvent,
+        ])
+    }
 }

@@ -27,6 +27,7 @@ final class LocalizedUpdateUserDriver: NSObject, SPUUserDriver, NSWindowDelegate
     private let currentVersion: UpdateDialogVersion
     private let presentsWindows: Bool
     private let activateApplication: @MainActor () -> Void
+    private let presentWindow: @MainActor (NSWindow) -> Void
     private var languageSubscription: AnyCancellable?
     private(set) var window: NSWindow?
     private var isPresented = false
@@ -87,11 +88,13 @@ final class LocalizedUpdateUserDriver: NSObject, SPUUserDriver, NSWindowDelegate
 
     init(localization: LocalizationStore, currentVersion: UpdateDialogVersion = .current(),
          presentsWindows: Bool = true,
-         activateApplication: @escaping @MainActor () -> Void = { NSApp.activate(ignoringOtherApps: true) }) {
+         activateApplication: @escaping @MainActor () -> Void = { NSApp.activate(ignoringOtherApps: true) },
+         presentWindow: @escaping @MainActor (NSWindow) -> Void = LocalizedUpdateUserDriver.presentWindowInForeground) {
         self.localization = localization
         self.currentVersion = currentVersion
         self.presentsWindows = presentsWindows
         self.activateApplication = activateApplication
+        self.presentWindow = presentWindow
         super.init()
         languageSubscription = localization.$locale
             .receive(on: RunLoop.main)
@@ -415,6 +418,10 @@ final class LocalizedUpdateUserDriver: NSObject, SPUUserDriver, NSWindowDelegate
         // Match Sparkle's standard driver: plain activate() can fail when a
         // background/menu-bar app needs confirmation after an asynchronous stage.
         activateApplication()
+        presentWindow(window)
+    }
+
+    private static func presentWindowInForeground(_ window: NSWindow) {
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()

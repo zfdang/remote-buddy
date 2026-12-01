@@ -10,6 +10,19 @@ struct UpdateDialogTests {
         LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()), resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
     }
 
+    private func makeOffscreenWindowDriver(
+        activateApplication: @escaping @MainActor () -> Void = {}
+    ) -> LocalizedUpdateUserDriver {
+        LocalizedUpdateUserDriver(
+            localization: localization(),
+            activateApplication: activateApplication,
+            presentWindow: { window in
+                window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+                window.orderBack(nil)
+            }
+        )
+    }
+
     @Test func checkingFollowsChosenLanguageAndCancellationIsDeliveredOnce() throws {
         let language = localization()
         language.select(.english)
@@ -66,8 +79,7 @@ struct UpdateDialogTests {
     func installationHandoffKeepsTheSameVisibleWindow(initialConsent: Bool) throws {
         _ = NSApplication.shared
         var activations = 0
-        let driver = LocalizedUpdateUserDriver(localization: localization(),
-            activateApplication: { activations += 1 })
+        let driver = makeOffscreenWindowDriver(activateApplication: { activations += 1 })
         defer { driver.dismissUpdateInstallation() }
         var choices: [SPUUserUpdateChoice] = []
         driver.showAvailableUpdate(.init(version: "v26-10-15.215", commitCount: "215")) { choices.append($0) }
@@ -107,8 +119,7 @@ struct UpdateDialogTests {
     @Test func hiddenProgressDoesNotReappearDuringAutomaticInstallation() throws {
         _ = NSApplication.shared
         var activations = 0
-        let driver = LocalizedUpdateUserDriver(localization: localization(),
-            activateApplication: { activations += 1 })
+        let driver = makeOffscreenWindowDriver(activateApplication: { activations += 1 })
         defer { driver.dismissUpdateInstallation() }
         driver.showAvailableUpdate(.init(version: "v26-10-15.215", commitCount: "215")) { _ in }
         driver.performAction(at: 2)
@@ -274,7 +285,7 @@ struct UpdateDialogTests {
 
     @Test func nativeCloseButtonCancelsDownloadAndHidesNoncancellableWork() throws {
         _ = NSApplication.shared
-        let driver = LocalizedUpdateUserDriver(localization: localization())
+        let driver = makeOffscreenWindowDriver()
         defer { driver.dismissUpdateInstallation() }
         var cancellations = 0
         driver.showUserInitiatedUpdateCheck { cancellations += 1 }
@@ -308,8 +319,7 @@ struct UpdateDialogTests {
     @Test func confirmationStagesRestoreTheWindowButProgressDoesNotStealFocus() throws {
         _ = NSApplication.shared
         var activations = 0
-        let driver = LocalizedUpdateUserDriver(localization: localization(),
-            activateApplication: { activations += 1 })
+        let driver = makeOffscreenWindowDriver(activateApplication: { activations += 1 })
         defer { driver.dismissUpdateInstallation() }
         driver.showDownloadInitiated {}
         let window = try #require(driver.window)
@@ -335,7 +345,7 @@ struct UpdateDialogTests {
 
     @Test func restartConfirmationFloatsUntilInstallationContinuesOrIsDeferred() throws {
         _ = NSApplication.shared
-        let driver = LocalizedUpdateUserDriver(localization: localization(), activateApplication: {})
+        let driver = makeOffscreenWindowDriver()
         defer { driver.dismissUpdateInstallation() }
         driver.showDownloadInitiated {}
         let panel = try #require(driver.window as? NSPanel)

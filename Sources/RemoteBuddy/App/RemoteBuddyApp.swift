@@ -9,7 +9,6 @@ import ServiceManagement
 enum RemoteBuddyApp {
     @MainActor
     static func main() {
-        if CommonPhraseClipboardPaste.runSnapshotHelperIfRequested() { return }
 #if DEBUG
         if LocalizedUpdateUserDriver.runPreviewIfRequested() { return }
 #endif

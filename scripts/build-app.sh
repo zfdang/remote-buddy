@@ -29,6 +29,7 @@ print(next(p["state"]["revision"] for p in pins if p["identity"].lower() == "spa
 }
 verify_sparkle_checkout
 swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --product RemoteBuddy
+swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --product ClipboardSnapshotService
 verify_sparkle_checkout
 bin="$(swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --show-bin-path)"
 destination="${APP_BUNDLE_DESTINATION:-$root/dist/Remote Buddy.app}"
@@ -38,6 +39,10 @@ trap 'rm -rf "$staging"' EXIT
 app="$staging/Remote Buddy.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$bin/RemoteBuddy" "$app/Contents/MacOS/RemoteBuddy"
+clipboard_service="$app/Contents/XPCServices/ClipboardSnapshotService.xpc/Contents"
+mkdir -p "$clipboard_service/MacOS"
+cp "$bin/ClipboardSnapshotService" "$clipboard_service/MacOS/"
+cp Sources/ClipboardSnapshotService/Info.plist "$clipboard_service/Info.plist"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp -R Resources/. "$app/Contents/Resources/"
 # Build source artwork is not a runtime resource; retain the compiled AppIcon.icns.

@@ -2,6 +2,7 @@
 """Exercise app assembly twice with a fixture compiler and signing failures."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,6 +26,9 @@ class AppBundleTests(unittest.TestCase):
         (self.root / 'Sources').mkdir()
         shutil.copytree(SOURCE / 'Sources/RemoteBuddy',
                         self.root / 'Sources/RemoteBuddy')
+        (self.root / 'Sources/ClipboardSnapshotService').mkdir()
+        shutil.copy2(SOURCE / 'Sources/ClipboardSnapshotService/Info.plist',
+                     self.root / 'Sources/ClipboardSnapshotService/Info.plist')
         for name in ['LICENSE', 'THIRD_PARTY_NOTICES.md']:
             shutil.copy2(SOURCE / name, self.root / name)
         self.toolbin = self.root / 'tools'
@@ -33,6 +37,7 @@ class AppBundleTests(unittest.TestCase):
         (self.compilerbin / 'Sparkle.framework').mkdir(parents=True)
         (self.compilerbin / 'Sparkle.framework/current').write_text('current framework')
         (self.compilerbin / 'RemoteBuddy').write_text('current executable')
+        (self.compilerbin / 'ClipboardSnapshotService').write_text('clipboard service')
         self.script(self.root / 'scripts/release-metadata.sh', "printf 'RELEASE_TAG=v26-10-11.001\\nRELEASE_BUNDLE_VERSION=26.10.11\\nRELEASE_COMMIT_COUNT=1\\nRELEASE_PACKAGE_VERSION=26.10.11.1\\n'\n")
         self.script(self.toolbin / 'swift', 'if [[ "$*" == *--show-bin-path* ]]; then printf "%s\\n" "$BUDDY_BUILD_FIXTURE_BIN"; fi\n')
         self.script(self.toolbin / 'lipo', 'cp "$2" "${@: -1}"\n')
@@ -84,6 +89,15 @@ class AppBundleTests(unittest.TestCase):
         self.assertFalse((self.app / 'Contents/Frameworks/Retired.framework').exists())
         self.assertTrue((self.app / 'Contents/Frameworks/Sparkle.framework/current').exists())
         self.assertEqual(list((self.root / 'dist').glob('.app-build.*')), [])
+
+    def test_embeds_application_scoped_clipboard_service(self):
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        service = self.app / 'Contents/XPCServices/ClipboardSnapshotService.xpc/Contents'
+        config = plistlib.loads((service / 'Info.plist').read_bytes())
+        self.assertEqual(config['CFBundleIdentifier'], 'com.zfdang.remote-buddy.clipboard-snapshot')
+        self.assertEqual(config['XPCService']['ServiceType'], 'Application')
+        self.assertTrue((service / 'MacOS' / config['CFBundleExecutable']).is_file())
 
     def test_failed_signing_preserves_previous_bundle(self):
         result = self.build()

@@ -14,10 +14,12 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "RemoteBuddy",
-            dependencies: ["AudioExceptionGuard", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["AudioExceptionGuard", "ClipboardSnapshotSupport", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/RemoteBuddy",
             swiftSettings: [.enableUpcomingFeature("StrictConcurrency")]
         ),
+        .target(name: "ClipboardSnapshotSupport"),
+        .executableTarget(name: "ClipboardSnapshotService", dependencies: ["ClipboardSnapshotSupport"], exclude: ["Info.plist"]),
         .target(
             name: "AudioExceptionGuard",
             path: "Sources/AudioExceptionGuard",

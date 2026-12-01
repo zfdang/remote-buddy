@@ -102,7 +102,7 @@ Updated input report for ID #2: <private>
    - 仅当开关开启、权限与设备就绪、存在已完成 `hidFingerprint` 绑定的非原生 G9N9N 目标、静态确认 `.installed` 且未处于 `<private>` 运行时暂停时，才允许启动 `/usr/bin/log stream`；停用时不仅递增代数（`btleServerReportLogGeneration`）并设置 `isActive` 丢弃排队回调，还会同步清理绑定监听器中由 `btle_log` 触发的持键状态、连发定时器与延迟单双击/长按计时器。
 2. **统一二元模式模型与退役影响**：
    - G9N9N 仅保留两种支持模式：**原生完全支持（`.full`）** 与 **蓝牙日志描述文件支持（`.bluetoothLogRecovery`）**。
-   - 若设备普通按键可通过公开 `IOHID` 完整识别，则始终走原生通道（并禁止 `btle_log` 对其重复触发）；原 `26.7 / 26.0` 「部分支持（方向键 + OK 发 Enter）」已退役——未安装 `.mobileconfig` 时非原生批次仅保留 ATVV 语音且无法通过单键向导验证；老配置中的 `"two_key_compatibility"` 在解码时单字段安全降回默认 `.full`，绝不导致整组 `remoteDeviceProfiles` 解码失败。
+   - 若设备普通按键可通过公开 `IOHID` 完整识别，则始终走原生通道（并禁止 `btle_log` 对其重复触发）；原 `26.7 / 26.0` 「部分支持（方向键 + OK 发 Enter）」已退役——未安装 `.mobileconfig` 时非原生批次仅保留 ATVV 语音且无法通过单键向导验证；遵循无历史遗留数据假设，不再保留 `"two_key_compatibility"` 等已退役模式的兼容解码回退，`remoteDeviceProfiles` 仅接受当前有效模式值（无效配置交由通用损坏备份与重置路径处理）。
 3. **无静默安装、无提权、不篡改证书信任**：
    - Remote Buddy 只负责把内置 `.mobileconfig` 复制到临时路径并通过 `NSWorkspace.shared.open` 交给 macOS 系统队列，以及引导跳转「设备管理」设置页。
    - 描述文件不进行自签名信任注入；用户可在安装前审查明文 XML 内容并自主确认。

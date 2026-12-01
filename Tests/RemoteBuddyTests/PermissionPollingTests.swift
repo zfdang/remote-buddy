@@ -16,6 +16,13 @@ struct PermissionPollingTests {
             hasRuntimeIssue: true))
     }
 
+    @Test func bluetoothPermissionRequestRetainsManagerOnlyWhileDecisionIsPending() {
+        #expect(BluetoothPermissionPrompt.awaitsDecision(.notDetermined))
+        #expect(!BluetoothPermissionPrompt.awaitsDecision(.allowedAlways))
+        #expect(!BluetoothPermissionPrompt.awaitsDecision(.denied))
+        #expect(!BluetoothPermissionPrompt.awaitsDecision(.restricted))
+    }
+
     @Test func subscribersShareOneTimerAndLastCancellationStopsIt() {
         let clock = ControlledTestScheduler()
         var granted = true

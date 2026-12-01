@@ -892,6 +892,10 @@
 "settings.corrupted.item.remote_device" = "遥控器设备配置";
 "settings.corrupted.item.other" = "其他设置";
 
+"settings.persistence_failed.title" = "部分设置未能保存";
+"settings.persistence_failed.summary" = "保存失败的项目：%1$@。";
+"settings.persistence_failed.detail" = "当前会话中的更改仍会生效，但未能写入磁盘。请重试更改相关设置；如果问题持续存在，请查看诊断日志。";
+
 "action.combination_action" = "组合动作";
 
 "button_mapping.editing_profile" = "正在编辑";

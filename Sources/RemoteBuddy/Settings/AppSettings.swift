@@ -451,6 +451,20 @@ final class AppSettings: ObservableObject {
     /// instead of looking like a first run.
     @Published private(set) var corruptedSettingKeys: [String] = []
 
+    /// Storage keys whose latest JSON encoding attempt failed. Surfaced inline in Settings
+    /// and cleared once a subsequent save for that key succeeds.
+    @Published private(set) var persistenceFailedSettingKeys: [String] = []
+
+    func recordPersistenceFailure(forKey key: String) {
+        if !persistenceFailedSettingKeys.contains(key) {
+            persistenceFailedSettingKeys.append(key)
+        }
+    }
+
+    func clearPersistenceFailure(forKey key: String) {
+        persistenceFailedSettingKeys.removeAll { $0 == key }
+    }
+
     /// Splits "never saved" from "saved but unreadable". Only the latter is a fault, and
     /// silently treating it as a first run is what let user configuration disappear.
     /// Static because callers run inside `init` before the instance is fully formed.

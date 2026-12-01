@@ -16,8 +16,10 @@ extension AppSettings {
         do {
             let data = try JSONEncoder().encode(value)
             defaults.set(data, forKey: key)
+            clearPersistenceFailure(forKey: key)
         } catch {
             AppLogger.shared.write("SETTINGS ERROR save failed for \(key): \(Self.describeEncodingError(error))")
+            recordPersistenceFailure(forKey: key)
         }
     }
 

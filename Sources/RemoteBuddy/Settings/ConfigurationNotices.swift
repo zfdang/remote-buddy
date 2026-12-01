@@ -29,7 +29,7 @@ enum CorruptedSettingsNotice {
         "remoteDeviceProfiles": remoteDeviceItemKey,
     ]
 
-    /// Deduplicated, order-stable localization keys naming what could not be decoded.
+    /// Deduplicated, order-stable localization keys naming what could not be decoded or saved.
     static func affectedItemKeys(for storageKeys: [String]) -> [String] {
         let matched = Set(storageKeys.map { itemKeysByStorageKey[$0] ?? otherItemKey })
         return itemKeyOrder.filter(matched.contains)
@@ -37,11 +37,31 @@ enum CorruptedSettingsNotice {
 
     static func summary(
         for storageKeys: [String],
+        summaryKey: String = Self.summaryKey,
         localize: (String) -> String
     ) -> String? {
         let itemKeys = affectedItemKeys(for: storageKeys)
         guard !itemKeys.isEmpty else { return nil }
         let list = itemKeys.map(localize).joined(separator: localize(separatorKey))
         return String(format: localize(summaryKey), list)
+    }
+}
+
+/// Formats `AppSettings.persistenceFailedSettingKeys` using the shared storage-key mapping so
+/// save failures reuse the exact user-facing labels without duplicating lookup tables.
+enum PersistenceFailureNotice {
+    static let titleKey = "settings.persistence_failed.title"
+    static let summaryKey = "settings.persistence_failed.summary"
+    static let detailKey = "settings.persistence_failed.detail"
+
+    static func summary(
+        for storageKeys: [String],
+        localize: (String) -> String
+    ) -> String? {
+        CorruptedSettingsNotice.summary(
+            for: storageKeys,
+            summaryKey: summaryKey,
+            localize: localize
+        )
     }
 }

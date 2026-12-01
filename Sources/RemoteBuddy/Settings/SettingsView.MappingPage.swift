@@ -159,6 +159,7 @@ extension SettingsView {
                                 .frame(height: 0)
                                 .id("mapping-page-top")
                             corruptedSettingsBanner
+                            persistenceFailureBanner
 
                             mappingApplicationScopeBar
 
@@ -220,27 +221,55 @@ extension SettingsView {
             for: settings.corruptedSettingKeys,
             localize: localization.text
         ) {
-            GlassPanel {
-                HStack(alignment: .top, spacing: 11) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.orange)
-                        .frame(width: 22)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(localization.text(CorruptedSettingsNotice.titleKey))
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(summary)
-                            .font(.system(size: 12))
-                        Text(localization.text(CorruptedSettingsNotice.recoveryKey))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        Text(localization.text(CorruptedSettingsNotice.nextStepKey))
+            settingsNoticeBanner(
+                titleKey: CorruptedSettingsNotice.titleKey,
+                summary: summary,
+                detailKeys: [
+                    CorruptedSettingsNotice.recoveryKey,
+                    CorruptedSettingsNotice.nextStepKey,
+                ]
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var persistenceFailureBanner: some View {
+        if let summary = PersistenceFailureNotice.summary(
+            for: settings.persistenceFailedSettingKeys,
+            localize: localization.text
+        ) {
+            settingsNoticeBanner(
+                titleKey: PersistenceFailureNotice.titleKey,
+                summary: summary,
+                detailKeys: [PersistenceFailureNotice.detailKey]
+            )
+        }
+    }
+
+    private func settingsNoticeBanner(
+        titleKey: String,
+        summary: String,
+        detailKeys: [String]
+    ) -> some View {
+        GlassPanel {
+            HStack(alignment: .top, spacing: 11) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(localization.text(titleKey))
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(summary)
+                        .font(.system(size: 12))
+                    ForEach(detailKeys, id: \.self) { detailKey in
+                        Text(localization.text(detailKey))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

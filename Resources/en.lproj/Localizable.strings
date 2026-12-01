@@ -895,6 +895,10 @@
 "settings.corrupted.item.remote_device" = "remote device profiles";
 "settings.corrupted.item.other" = "other settings";
 
+"settings.persistence_failed.title" = "Some settings could not be saved";
+"settings.persistence_failed.summary" = "Failed to save: %1$@.";
+"settings.persistence_failed.detail" = "Changes are active for this session, but could not be written to disk. Adjust the setting again or check the diagnostic log if this keeps happening.";
+
 "action.combination_action" = "Action Sequence";
 
 "button_mapping.editing_profile" = "Editing";

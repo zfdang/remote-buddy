@@ -96,6 +96,37 @@ struct RuntimeBoundaryTests {
         #expect(defaults.data(forKey: "buttonMappings.corrupt") == corrupt)
     }
 
+    @Test func encodingPersistenceFailureSurfacesNoticeAndClearsOnSuccessfulSave() {
+        struct UnencodableValue: Encodable {
+            struct MarkerError: Error {}
+            func encode(to encoder: Encoder) throws {
+                throw MarkerError()
+            }
+        }
+
+        let defaults = values()
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.persistenceFailedSettingKeys.isEmpty)
+
+        let english = LocalizationSnapshot(language: .english)
+        settings.encodeAndSave(UnencodableValue(), forKey: AppSettings.Keys.buttonMappings)
+        #expect(settings.persistenceFailedSettingKeys == [AppSettings.Keys.buttonMappings])
+        let notice = PersistenceFailureNotice.summary(
+            for: settings.persistenceFailedSettingKeys,
+            localize: { english.text($0) }
+        )
+        #expect(notice?.contains("remote button mappings") == true)
+
+        settings.setAction(.commandCopy, for: .right)
+        #expect(settings.persistenceFailedSettingKeys.isEmpty)
+        #expect(
+            PersistenceFailureNotice.summary(
+                for: settings.persistenceFailedSettingKeys,
+                localize: { english.text($0) }
+            ) == nil
+        )
+    }
+
     @Test func modelDestructionRemovesHALListenersWithoutExplicitStopAndNeverRemovesTwice() {
         for explicitlyStopped in [false, true] {
             let defaults = values()

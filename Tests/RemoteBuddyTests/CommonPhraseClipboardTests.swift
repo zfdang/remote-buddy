@@ -5,6 +5,38 @@ import Testing
 @Suite("Common phrase clipboard fallback")
 @MainActor
 struct CommonPhraseClipboardTests {
+    @Test func clipboardServiceLogsMissingAndUnsignedBundlesWithoutAPath() throws {
+        let bundle = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: bundle) }
+        var logs: [String] = []
+        #expect(ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) == nil)
+        let service = bundle.appendingPathComponent("Contents/XPCServices/ClipboardSnapshotService.xpc")
+        try FileManager.default.createDirectory(at: service, withIntermediateDirectories: true)
+        #expect(ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) == nil)
+        #expect(logs == [
+            "COMMON_PHRASES XPC failed reason=service_missing",
+            "COMMON_PHRASES XPC failed reason=peer_requirement_unavailable"
+        ])
+    }
+
+    @Test func clipboardServiceLogsTransportAndTimeoutWithoutPayload() {
+        var logs: [String] = []
+        let failure = NSError(domain: "clipboard.fixture", code: 42,
+            userInfo: [NSLocalizedDescriptionKey: "private clipboard fixture"])
+        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+            reply(.failure(failure))
+            reply(.success(nil))
+        } == nil)
+        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { _ in } == nil)
+        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+            reply(.success(nil))
+        } == nil)
+        #expect(logs == [
+            "COMMON_PHRASES XPC failed reason=connection_error error_domain=clipboard.fixture error_code=42",
+            "COMMON_PHRASES XPC failed reason=timeout"
+        ])
+    }
+
     @Test func defaultPasteRoutesShortcutDiagnosticsThroughInjectedLogger() {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

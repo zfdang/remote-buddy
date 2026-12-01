@@ -367,6 +367,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private static let maxLineBufferBytes = 256 * 1_024
     private var process: Process?
     private var output: FileHandle?
+    private var readSource: DispatchSourceRead?
     private var stopped = true
     private var attributor = BTLEServerReportLog.Attributor()
     private var buffer = Data()
@@ -399,7 +400,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     }
 
     deinit {
-        Self.release(process: process, output: output, queue: queue)
+        Self.release(process: process, output: output, readSource: readSource, queue: queue)
     }
 
     func updatePeripherals(_ peripherals: Set<UUID>) {
@@ -438,9 +439,10 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self else { return }
             self.stopped = true
-            Self.release(process: self.process, output: self.output, queue: self.queue)
+            Self.release(process: self.process, output: self.output, readSource: self.readSource, queue: self.queue)
             self.process = nil
             self.output = nil
+            self.readSource = nil
             self.attributor = BTLEServerReportLog.Attributor()
             self.buffer.removeAll()
             self.discardingOversizedLine = false
@@ -461,9 +463,18 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         return process
     }
 
-    private static func release(process: Process?, output: FileHandle?, queue: DispatchQueue) {
+    private static func release(
+        process: Process?,
+        output: FileHandle?,
+        readSource: DispatchSourceRead?,
+        queue: DispatchQueue
+    ) {
         output?.readabilityHandler = nil
-        try? output?.close()
+        if let readSource {
+            readSource.cancel()
+        } else {
+            try? output?.close()
+        }
         guard let process else { return }
         guard process.isRunning else {
             process.terminationHandler = nil
@@ -503,27 +514,33 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         buffer.removeAll()
         discardingOversizedLine = false
         attributor = BTLEServerReportLog.Attributor()
-        output.readabilityHandler = { [weak self] handle in
-            guard let chunk = try? handle.read(upToCount: 16 * 1_024), !chunk.isEmpty else {
-                handle.readabilityHandler = nil
-                return
-            }
-            guard let self else { return }
-            self.queue.async { self.consume(chunk, streamID: id) }
-        }
-        process.terminationHandler = { [weak self] _ in
-            guard let self else { return }
-            self.queue.async { self.processDidExit(streamID: id) }
-        }
         lastLaunchUptime = uptime()
         do {
             try process.run()
             try? pipe.fileHandleForWriting.close()
+            let fd = output.fileDescriptor
+            let currentFlags = fcntl(fd, F_GETFL)
+            if currentFlags >= 0 {
+                _ = fcntl(fd, F_SETFL, currentFlags | O_NONBLOCK)
+            }
+            let readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            readSource.setEventHandler { [weak self] in
+                self?.drainAvailableOutput(from: fd, streamID: id)
+            }
+            readSource.setCancelHandler {
+                try? output.close()
+            }
+            process.terminationHandler = { [weak self] _ in
+                guard let self else { return }
+                self.queue.async { self.processDidExit(streamID: id) }
+            }
             self.process = process
             self.output = output
+            self.readSource = readSource
+            readSource.resume()
             diagnosticLogger("HID BTLE_LOG started")
         } catch {
-            Self.release(process: process, output: output, queue: queue)
+            Self.release(process: process, output: output, readSource: nil, queue: queue)
             try? pipe.fileHandleForWriting.close()
             diagnosticLogger("HID BTLE_LOG launch_failed " + AppLogger.errorFields(error))
             handleStreamFailure(streamID: id, quickFailure: true)
@@ -532,11 +549,29 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
 
     private func processDidExit(streamID: UUID) {
         guard state.withLock({ $0.id == streamID }) else { return }
-        Self.release(process: process, output: output, queue: queue)
+        Self.release(process: process, output: output, readSource: readSource, queue: queue)
         process = nil
         output = nil
+        readSource = nil
         let elapsed = lastLaunchUptime.map { uptime() - $0 } ?? 0
         handleStreamFailure(streamID: streamID, quickFailure: elapsed < quickFailureWindow)
+    }
+
+    private func drainAvailableOutput(from fd: Int32, streamID: UUID) {
+        guard state.withLock({ $0.id == streamID }), process != nil, readSource != nil else { return }
+        var chunk = Data(count: 16 * 1_024)
+        let bytesRead = chunk.withUnsafeMutableBytes { rawBuffer -> Int in
+            guard let baseAddress = rawBuffer.baseAddress else { return -1 }
+            return Darwin.read(fd, baseAddress, rawBuffer.count)
+        }
+        if bytesRead > 0 {
+            chunk.count = bytesRead
+            consume(chunk, streamID: streamID)
+        } else if bytesRead == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+            readSource?.cancel()
+            readSource = nil
+            output = nil
+        }
     }
 
     private func handleStreamFailure(streamID: UUID, quickFailure: Bool) {

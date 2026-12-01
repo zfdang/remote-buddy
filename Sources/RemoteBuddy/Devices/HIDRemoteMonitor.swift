@@ -307,7 +307,11 @@ final class HIDRemoteMonitor {
         permissionPoll: HIDPermissionPoll = .shared,
         permissionSnapshot: @escaping () -> HIDPermissionSnapshot = { .current },
         runtimePermissions: @escaping () -> Bool = {
-            HIDRemoteMonitor.isInputMonitoringGranted && KeyboardInjector.isAccessibilityTrusted
+            HIDPermissionPoll.permissionsGranted(
+                inputMonitoring: HIDRemoteMonitor.isInputMonitoringGranted,
+                accessibility: KeyboardInjector.isAccessibilityTrusted,
+                postEventAccess: KeyboardInjector.isPostEventAccessGranted
+            )
         },
         nativeSuppressionAvailable: (() -> Bool)? = nil,
         actionPerformer: ((

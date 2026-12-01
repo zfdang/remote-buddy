@@ -48,10 +48,22 @@ final class HIDPermissionPoll: @unchecked Sendable {
     private var subscribers: [UUID: (Bool) -> Void] = [:]
     private var taskState: TaskState = .idle
 
+    static func permissionsGranted(
+        inputMonitoring: Bool,
+        accessibility: Bool,
+        postEventAccess: Bool
+    ) -> Bool {
+        inputMonitoring && accessibility && postEventAccess
+    }
+
     init(
         scheduler: HIDRemoteScheduling = DispatchHIDRemoteScheduler(),
         permissionEvaluator: @escaping () -> Bool = {
-            HIDRemoteMonitor.isInputMonitoringGranted && KeyboardInjector.isAccessibilityTrusted
+            HIDPermissionPoll.permissionsGranted(
+                inputMonitoring: HIDRemoteMonitor.isInputMonitoringGranted,
+                accessibility: KeyboardInjector.isAccessibilityTrusted,
+                postEventAccess: KeyboardInjector.isPostEventAccessGranted
+            )
         },
         logger: @escaping (String) -> Void = AppLogger.shared.write
     ) {

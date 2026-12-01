@@ -125,4 +125,19 @@ struct PermissionPollingTests {
         queue.acknowledge(success: true)
         #expect(clock.activeCount == 0)
     }
+
+    @Test func permissionsGrantedRequiresInputMonitoringAccessibilityAndPostEventAccess() {
+        #expect(HIDPermissionPoll.permissionsGranted(
+            inputMonitoring: true, accessibility: true, postEventAccess: true
+        ))
+        #expect(!HIDPermissionPoll.permissionsGranted(
+            inputMonitoring: true, accessibility: true, postEventAccess: false
+        ))
+        #expect(!HIDPermissionPoll.permissionsGranted(
+            inputMonitoring: true, accessibility: false, postEventAccess: true
+        ))
+        #expect(!HIDPermissionPoll.permissionsGranted(
+            inputMonitoring: false, accessibility: true, postEventAccess: true
+        ))
+    }
 }

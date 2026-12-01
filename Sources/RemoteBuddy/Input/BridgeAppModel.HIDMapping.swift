@@ -937,7 +937,11 @@ extension BridgeAppModel {
             ownsEventSuppressor: false,
             permissionSnapshot: permissionSnapshotProvider,
             runtimePermissions: runtimePermissions ?? {
-                HIDRemoteMonitor.isInputMonitoringGranted && KeyboardInjector.isAccessibilityTrusted
+                HIDPermissionPoll.permissionsGranted(
+                    inputMonitoring: HIDRemoteMonitor.isInputMonitoringGranted,
+                    accessibility: KeyboardInjector.isAccessibilityTrusted,
+                    postEventAccess: KeyboardInjector.isPostEventAccessGranted
+                )
             },
             actionPerformer: { [weak self] _, _, configured in
                 self?.performExternalConfiguredAction(configured) ?? false

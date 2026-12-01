@@ -207,11 +207,14 @@ extension KeyboardInjector {
                     gate.isCurrent(requestID) && applicationIsFrontmost(processIdentifier) &&
                         isAccessibilityTrusted && !SecureInputMonitor.isEnabled()
                 }
-                guard canContinue() else { finish(.unavailable); return }
+                guard canContinue(), ApplicationIntegration.matching(bundleIdentifier) == integration else {
+                    finish(.unavailable)
+                    return
+                }
                 var nextClickAttempted = clickAttempted
                 var didResync = false
                 let result = focusIntegratedComposer(integration, processIdentifier: processIdentifier,
-                    resyncFocusedComposer: resyncFocusedComposer,
+                    bundleIdentifier: bundleIdentifier, resyncFocusedComposer: resyncFocusedComposer,
                     clickAttempted: &nextClickAttempted, resynced: &didResync, canContinue: canContinue)
                 if result == .aborted {
                     finish(.aborted)
@@ -232,6 +235,7 @@ extension KeyboardInjector {
 
     private static func focusIntegratedComposer(_ integration: ApplicationIntegration,
                                                 processIdentifier: pid_t,
+                                                bundleIdentifier: String,
                                                 resyncFocusedComposer: Bool = false,
                                                 clickAttempted: inout Bool,
                                                 resynced: inout Bool,
@@ -257,7 +261,7 @@ extension KeyboardInjector {
             let keys = [kAXRoleAttribute, kAXSubroleAttribute, kAXEnabledAttribute, "AXEditable", "AXProtectedContent",
                         kAXIdentifierAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute]
             let attributes = AccessibilityMessaging.attributes(input, keys: keys)
-            let destination = integratedPreservationSnapshot(bundleIdentifier: integration.bundleIdentifier,
+            let destination = integratedPreservationSnapshot(bundleIdentifier: bundleIdentifier,
                 secureInputEnabled: SecureInputMonitor.isEnabled(), read: { attributes[$0] }, valueIsSettable: {
                     var settable = DarwinBoolean(false)
                     return AXUIElementIsAttributeSettable(input, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
@@ -358,7 +362,7 @@ extension KeyboardInjector {
         var scanTruncated = false
         let candidates = accessibilityTextCandidates(in: window, integration: integration,
             didScan: { scannedNodes = $0; scanTruncated = $1 })
-        AppLogger.shared.write("APP INTEGRATION scan bundle=\(integration.bundleIdentifier) candidates=\(candidates.count) " +
+        AppLogger.shared.write("APP INTEGRATION scan bundle=\(bundleIdentifier) candidates=\(candidates.count) " +
             "matches=\(candidates.filter { integratedComposerScore($0.snapshot, integration: integration, windowFrame: frame) != nil }.count) " +
             "nodes=\(scannedNodes) truncated=\(scanTruncated) " +
             "elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - scanStarted) * 1_000))")

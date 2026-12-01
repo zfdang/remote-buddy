@@ -71,7 +71,7 @@ button.addEventListener('blur', stop);
         badge: '核心按键映射',
         windowTitle: '按键映射 · Remote Buddy',
         src: 'assets/screenshots/mapping-zh.jpg?v=261129screens',
-        alt: 'Remote Buddy 按键映射设置界面：Chrome 预设已选中，展示滚动、前进后退、刷新和关闭窗口等按键设置',
+        alt: 'Remote Buddy 按键映射设置界面：Chrome 预设已选中，展示上下滚动、左右方向键透传、刷新和关闭窗口等按键设置',
         desc: '点击遥控器按键即可配置单击、双击或长按动作，并支持按“适用应用”单独覆盖按键（G9N9N 内置 Safari / Chrome 浏览器预设，其余按键沿用默认）。每台遥控器独立保存配置，也可锁定当前选中按键。'
       },
       {

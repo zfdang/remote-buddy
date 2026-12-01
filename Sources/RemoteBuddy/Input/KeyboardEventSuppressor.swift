@@ -40,6 +40,8 @@ final class KeyboardEventSuppressor {
     private var suppressedDowns = Set<RemoteNativeEvent>()
     private let permissionsGranted: () -> Bool
     private let uptime: () -> TimeInterval
+    private let secureInputEnabled: () -> Bool
+    private let logger: (String) -> Void
     private let tapOperations: TapOperations?
     private let releasePort: (CFMachPort?, CFRunLoopSource?) -> Bool
 
@@ -49,12 +51,16 @@ final class KeyboardEventSuppressor {
             HIDRemoteMonitor.isInputMonitoringGranted && KeyboardInjector.isAccessibilityTrusted
         },
         tapOperations: TapOperations? = nil,
-        releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release
+        releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release,
+        secureInputEnabled: @escaping () -> Bool = SecureInputMonitor.isEnabled,
+        logger: @escaping (String) -> Void = AppLogger.shared.write
     ) {
         self.permissionsGranted = permissionsGranted
         self.uptime = uptime
         self.tapOperations = tapOperations
         self.releasePort = releasePort
+        self.secureInputEnabled = secureInputEnabled
+        self.logger = logger
     }
 
     private func expireHeldEvents(at now: TimeInterval) {
@@ -71,10 +77,6 @@ final class KeyboardEventSuppressor {
     private var runLoopSource: CFRunLoopSource?
     /// Keeps the callback's `userInfo` object alive until the tap RunLoop drains.
     private var tapOwner: Unmanaged<KeyboardEventSuppressor>?
-    /// 最近 arm 过的事件（带过期时刻），仅用于诊断日志：只有与这些事件相关的
-    /// 未命中才值得记录，避免被无关键盘输入淹没。
-    private var recentArmed: [(event: RemoteNativeEvent, until: TimeInterval)] = []
-
     private var tapReady = false
     private(set) var didTapCreationFailDespitePermissions = false
     var isRunning: Bool {
@@ -160,7 +162,6 @@ final class KeyboardEventSuppressor {
         heldEventCounts.removeAll()
         heldUntil.removeAll()
         suppressedDowns.removeAll()
-        recentArmed.removeAll()
         lock.unlock()
         tapOperations?.stop()
         let port = eventTap
@@ -191,18 +192,13 @@ final class KeyboardEventSuppressor {
 
     func arm(nativeEvents: Set<RemoteNativeEvent>, edge: RemoteEventEdge) {
         guard !nativeEvents.isEmpty else { return }
-        // 诊断：留证「本次预定了什么」，便于与 miss 日志里系统真实事件对照。
-        AppLogger.shared.write(
-            "HID FILTER arm events=\(nativeEvents.map(Self.logToken).sorted().joined(separator: "+")) "
-                + "edge=\(edge == .down ? "down" : "up")"
-        )
+        if !secureInputEnabled() {
+            logger("HID FILTER arm events=\(nativeEvents.map(Self.logToken).sorted().joined(separator: "+")) "
+                + "edge=\(edge == .down ? "down" : "up")")
+        }
         let now = uptime()
         lock.lock()
         expireHeldEvents(at: now)
-        recentArmed.removeAll { $0.until <= now }
-        for nativeEvent in nativeEvents {
-            recentArmed.append((event: nativeEvent, until: now + 1.0))
-        }
         pendingEvents.removeAll { $0.expiresAt <= now }
         for nativeEvent in nativeEvents {
             switch edge {
@@ -280,7 +276,6 @@ final class KeyboardEventSuppressor {
         }
         expireHeldEvents(at: now)
         pendingEvents.removeAll { $0.expiresAt <= now }
-        recentArmed.removeAll { $0.until <= now }
         if let matchIndex = pendingEvents.firstIndex(where: {
             $0.event == descriptor.event && $0.edge == descriptor.edge
         }) {
@@ -295,29 +290,19 @@ final class KeyboardEventSuppressor {
             }
             lock.unlock()
             guard paired else { return false }
-            // 诊断：命中并吞掉——与 miss 日志对照即可判定「系统是否产生了该事件」。
-            AppLogger.shared.write(
-                "HID FILTER suppressed event=\(Self.logToken(descriptor.event)) "
-                    + "edge=\(descriptor.edge == .down ? "down" : "up") type=\(type.rawValue)"
-            )
+            if !secureInputEnabled() {
+                logger("HID FILTER suppressed event=\(Self.logToken(descriptor.event)) "
+                    + "edge=\(descriptor.edge == .down ? "down" : "up") type=\(type.rawValue)")
+            }
             return true
         }
         if descriptor.edge == .down {
             if !isRepeat {
-                let hadArmedState = heldEventCounts[descriptor.event] != nil ||
-                    suppressedDowns.contains(descriptor.event) ||
-                    pendingEvents.contains { $0.event == descriptor.event }
                 heldEventCounts.removeValue(forKey: descriptor.event)
                 heldUntil.removeValue(forKey: descriptor.event)
                 suppressedDowns.remove(descriptor.event)
                 pendingEvents.removeAll { $0.event == descriptor.event }
                 lock.unlock()
-                if hadArmedState {
-                    AppLogger.shared.write(
-                        "HID FILTER passed event=\(Self.logToken(descriptor.event)) "
-                            + "edge=down type=\(type.rawValue) reason=fresh_key_down"
-                    )
-                }
                 return false
             }
             let paired = suppressedDowns.contains(descriptor.event)
@@ -330,22 +315,7 @@ final class KeyboardEventSuppressor {
             lock.unlock()
             return true
         }
-        let pendingCount = pendingEvents.count
-        // 诊断范围（187 的教训：条件太窄会漏掉「系统事件与预定键码不同」的情况）：
-        //   1) 与预定键码一致但没被吞（窗口过期）；
-        //   2) 任意 systemDefined（媒体/音量类，我们关心的正是这些）；
-        //   3) 最近 1 秒内曾 arm 过（覆盖「系统产生的键码与我们预定的不同」）。
-        let armedExactly = recentArmed.contains { $0.event == descriptor.event && $0.until > now }
-        let isSystemDefined = type.rawValue == Self.systemDefinedEventTypeRawValue
-        let withinArmedWindow = !recentArmed.isEmpty
         lock.unlock()
-        if armedExactly || isSystemDefined || withinArmedWindow {
-            AppLogger.shared.write(
-                "HID FILTER miss type=\(type.rawValue) event=\(Self.logToken(descriptor.event)) "
-                    + "edge=\(descriptor.edge == .down ? "down" : "up") "
-                    + "armed=\(armedExactly) pending=\(pendingCount)"
-            )
-        }
         return false
     }
 

@@ -28,6 +28,28 @@ struct DiagnosticLogRetentionTests {
         #expect(!filter.handle(type: .keyDown, event: event))
     }
 
+    @Test func nativeFilterLogsOnlyMatchedEventsOutsideSecureInput() throws {
+        var secureInput = false
+        var logs: [String] = []
+        let filter = KeyboardEventSuppressor(uptime: { 0 }, secureInputEnabled: { secureInput },
+            logger: { logs.append($0) })
+        let unrelated = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 13, keyDown: false))
+        let mapped = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 38, keyDown: true))
+
+        filter.arm(nativeEvents: [.keyboard(keyCode: 38)], edge: .down)
+        logs.removeAll()
+        #expect(!filter.handle(type: .keyUp, event: unrelated))
+        #expect(logs.isEmpty)
+        #expect(filter.handle(type: .keyDown, event: mapped))
+        #expect(logs.count == 1)
+
+        secureInput = true
+        logs.removeAll()
+        filter.arm(nativeEvents: [.keyboard(keyCode: 38)], edge: .up)
+        #expect(filter.handle(type: .keyUp, event: mapped))
+        #expect(logs.isEmpty)
+    }
+
     @Test func oversizedRecordsReportOnceAndDoNotDisableLaterLogging() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

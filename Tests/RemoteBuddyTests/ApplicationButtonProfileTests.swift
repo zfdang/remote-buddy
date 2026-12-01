@@ -272,10 +272,10 @@ struct ApplicationButtonProfileTests {
         #expect(decoded[codex]?.buttons.isEmpty == true)
 
         let defaults = EphemeralUserDefaults()
-        defaults.set(Data("{invalid-json".utf8), forKey: AppSettings.Keys.applicationButtonProfiles)
+        defaults.set(Data("{invalid-json".utf8), forKey: AppSettings.Keys.buttonMappings)
 
         let settings = AppSettings(defaults: defaults)
-        #expect(settings.corruptedSettingKeys.contains(AppSettings.Keys.applicationButtonProfiles))
+        #expect(settings.corruptedSettingKeys.contains(AppSettings.Keys.buttonMappings))
         #expect(CorruptedSettingsNotice.affectedItemKeys(for: settings.corruptedSettingKeys)
             == [CorruptedSettingsNotice.buttonMappingItemKey])
     }

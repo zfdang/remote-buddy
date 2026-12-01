@@ -21,46 +21,8 @@ extension AppSettings {
         }
     }
 
-    func saveBindings() {
-        let raw = Dictionary(uniqueKeysWithValues: buttonBindings.map { ($0.key.rawValue, $0.value) })
-        encodeAndSave(raw, forKey: Keys.buttonBindings)
-    }
-
-    func saveShortcuts() {
-        let raw = Dictionary(uniqueKeysWithValues: buttonShortcuts.map { ($0.key.rawValue, $0.value) })
-        encodeAndSave(raw, forKey: Keys.buttonShortcuts)
-    }
-
-    func saveButtonApplicationProfileIDs() {
-        let raw = Dictionary(
-            uniqueKeysWithValues: buttonApplicationProfileIDs.map { ($0.key.rawValue, $0.value) }
-        )
-        encodeAndSave(raw, forKey: Keys.buttonApplicationProfileIDs)
-    }
-
-    func saveButtonURLs() {
-        let raw = Dictionary(
-            uniqueKeysWithValues: buttonURLs.map { ($0.key.rawValue, $0.value) }
-        )
-        encodeAndSave(raw, forKey: Keys.buttonURLs)
-    }
-
-    func saveSecondaryBindings() {
-        let raw = Dictionary(uniqueKeysWithValues: secondaryButtonBindings.map { button, bindings in
-            (
-                button.rawValue,
-                Dictionary(uniqueKeysWithValues: bindings.map { ($0.key.rawValue, $0.value) })
-            )
-        })
-        encodeAndSave(raw, forKey: Keys.secondaryButtonBindings)
-    }
-
-    func saveSelectedRemoteProfileMappings() {
-        guard !isLoadingRemoteProfile, !isResettingBindings,
-              let selectedRemoteProfileID,
-              let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID })
-        else { return }
-        remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
+    func saveButtonMappings() {
+        let mappings = RemoteDeviceMappings(
             buttonBindings: buttonBindings,
             buttonShortcuts: buttonShortcuts,
             buttonApplicationProfileIDs: buttonApplicationProfileIDs,
@@ -68,30 +30,17 @@ extension AppSettings {
             secondaryButtonBindings: secondaryButtonBindings,
             applicationButtonProfiles: applicationButtonProfiles
         )
+        if let selectedRemoteProfileID,
+           let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) {
+            if remoteDeviceProfiles[index].mappings != mappings {
+                remoteDeviceProfiles[index].mappings = mappings
+            }
+        } else {
+            encodeAndSave(mappings, forKey: Keys.buttonMappings)
+        }
     }
 
     func saveCustomApplicationProfiles() {
         encodeAndSave(customApplicationProfiles, forKey: Keys.customApplicationProfiles)
-    }
-
-    func saveRemoteDeviceProfiles() {
-        encodeAndSave(remoteDeviceProfiles, forKey: Keys.remoteDeviceProfiles)
-    }
-
-    func saveApplicationButtonProfiles() {
-        if applicationButtonProfiles.isEmpty {
-            defaults.removeObject(forKey: Keys.applicationButtonProfiles)
-            return
-        }
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let data = try encoder.encode(applicationButtonProfiles)
-            defaults.set(data, forKey: Keys.applicationButtonProfiles)
-        } catch {
-            AppLogger.shared.write(
-                "SETTINGS ERROR save failed for \(Keys.applicationButtonProfiles): \(Self.describeEncodingError(error))"
-            )
-        }
     }
 }

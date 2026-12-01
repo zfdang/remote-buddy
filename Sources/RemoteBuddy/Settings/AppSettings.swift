@@ -43,12 +43,7 @@ final class AppSettings: ObservableObject {
     enum Keys {
         static let disabledApplicationIntegrations = "disabledApplicationIntegrations"
         static let gainDB = "gainDB"
-        static let buttonBindings = "buttonBindings"
-        static let buttonShortcuts = "buttonShortcuts"
-        static let buttonApplicationProfileIDs = "buttonApplicationProfileIDs"
-        static let buttonURLs = "buttonURLs"
-        static let secondaryButtonBindings = "secondaryButtonBindings"
-        static let applicationButtonProfiles = ApplicationButtonProfiles.defaultsKey
+        static let buttonMappings = "buttonMappings"
         static let customApplicationProfiles = "customApplicationProfiles"
         static let remoteDeviceProfiles = "remoteDeviceProfiles"
         static let selectedRemoteProfileID = "selectedRemoteProfileID"
@@ -121,113 +116,96 @@ final class AppSettings: ObservableObject {
                 "action=\(configured.action.rawValue) profile_scoped=\(profileID != nil)"
         )
 
-        if let profileID, profileID != selectedRemoteProfileID {
-            if let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) {
-                let mappings = remoteDeviceProfiles[index].mappings
-                var parsedBindings = mappings.parsedButtonBindings
-                var parsedShortcuts = mappings.parsedButtonShortcuts
-                var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
-                var parsedURLs = mappings.parsedButtonURLs
-                var parsedSecondary = mappings.parsedSecondaryButtonBindings
-                if trigger == .singleClick {
-                    parsedBindings[button] = configured.action
-                    if let shortcut = configured.shortcut {
-                        parsedShortcuts[button] = shortcut
+        withMappingEdit {
+            if let profileID, profileID != selectedRemoteProfileID {
+                if let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) {
+                    let mappings = remoteDeviceProfiles[index].mappings
+                    var parsedBindings = mappings.parsedButtonBindings
+                    var parsedShortcuts = mappings.parsedButtonShortcuts
+                    var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
+                    var parsedURLs = mappings.parsedButtonURLs
+                    var parsedSecondary = mappings.parsedSecondaryButtonBindings
+                    if trigger == .singleClick {
+                        parsedBindings[button] = configured.action
+                        if let shortcut = configured.shortcut {
+                            parsedShortcuts[button] = shortcut
+                        } else {
+                            parsedShortcuts.removeValue(forKey: button)
+                        }
+                        if let appID = configured.applicationProfileID {
+                            parsedAppIDs[button] = appID
+                        } else {
+                            parsedAppIDs.removeValue(forKey: button)
+                        }
+                        if let url = CustomActionURLPolicy.normalizedInput(configured.urlString) {
+                            parsedURLs[button] = url
+                        } else {
+                            parsedURLs.removeValue(forKey: button)
+                        }
                     } else {
-                        parsedShortcuts.removeValue(forKey: button)
+                        var secondary = parsedSecondary[button] ?? [:]
+                        secondary[trigger] = configured
+                        parsedSecondary[button] = secondary
                     }
-                    if let appID = configured.applicationProfileID {
-                        parsedAppIDs[button] = appID
-                    } else {
-                        parsedAppIDs.removeValue(forKey: button)
-                    }
-                    if let url = CustomActionURLPolicy.normalizedInput(configured.urlString) {
-                        parsedURLs[button] = url
-                    } else {
-                        parsedURLs.removeValue(forKey: button)
-                    }
-                } else {
-                    var secondary = parsedSecondary[button] ?? [:]
-                    secondary[trigger] = configured
-                    parsedSecondary[button] = secondary
-                }
-                remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
-                    buttonBindings: parsedBindings,
-                    buttonShortcuts: parsedShortcuts,
-                    buttonApplicationProfileIDs: parsedAppIDs,
-                    buttonURLs: parsedURLs,
-                    secondaryButtonBindings: parsedSecondary,
-                    applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
-                )
-                saveRemoteDeviceProfiles()
-            }
-        } else {
-            if trigger == .singleClick {
-                buttonBindings[button] = configured.action
-                if let shortcut = configured.shortcut {
-                    buttonShortcuts[button] = shortcut
-                } else {
-                    buttonShortcuts.removeValue(forKey: button)
-                }
-                if let appID = configured.applicationProfileID {
-                    buttonApplicationProfileIDs[button] = appID
-                } else {
-                    buttonApplicationProfileIDs.removeValue(forKey: button)
-                }
-                if let url = CustomActionURLPolicy.normalizedInput(configured.urlString) {
-                    buttonURLs[button] = url
-                } else {
-                    buttonURLs.removeValue(forKey: button)
+                    remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
+                        buttonBindings: parsedBindings,
+                        buttonShortcuts: parsedShortcuts,
+                        buttonApplicationProfileIDs: parsedAppIDs,
+                        buttonURLs: parsedURLs,
+                        secondaryButtonBindings: parsedSecondary,
+                        applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
+                    )
                 }
             } else {
-                var secondary = secondaryButtonBindings[button] ?? [:]
-                secondary[trigger] = configured
-                secondaryButtonBindings[button] = secondary
+                if trigger == .singleClick {
+                    buttonBindings[button] = configured.action
+                    if let shortcut = configured.shortcut {
+                        buttonShortcuts[button] = shortcut
+                    } else {
+                        buttonShortcuts.removeValue(forKey: button)
+                    }
+                    if let appID = configured.applicationProfileID {
+                        buttonApplicationProfileIDs[button] = appID
+                    } else {
+                        buttonApplicationProfileIDs.removeValue(forKey: button)
+                    }
+                    if let url = CustomActionURLPolicy.normalizedInput(configured.urlString) {
+                        buttonURLs[button] = url
+                    } else {
+                        buttonURLs.removeValue(forKey: button)
+                    }
+                } else {
+                    var secondary = secondaryButtonBindings[button] ?? [:]
+                    secondary[trigger] = configured
+                    secondaryButtonBindings[button] = secondary
+                }
             }
+            pruneMatchingApplicationOverrides(for: button, trigger: trigger, profileID: profileID)
         }
-        pruneMatchingApplicationOverrides(for: button, trigger: trigger, profileID: profileID)
     }
 
     @Published var buttonBindings: [RemoteButton: ButtonAction] {
-        didSet {
-            saveBindings()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != buttonBindings { mappingDidChange() } }
     }
 
     @Published var buttonShortcuts: [RemoteButton: CustomKeyboardShortcut] {
-        didSet {
-            saveShortcuts()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != buttonShortcuts { mappingDidChange() } }
     }
 
     @Published var buttonApplicationProfileIDs: [RemoteButton: UUID] {
-        didSet {
-            saveButtonApplicationProfileIDs()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != buttonApplicationProfileIDs { mappingDidChange() } }
     }
 
     @Published var buttonURLs: [RemoteButton: String] {
-        didSet {
-            saveButtonURLs()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != buttonURLs { mappingDidChange() } }
     }
 
     @Published var secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]] {
-        didSet {
-            saveSecondaryBindings()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != secondaryButtonBindings { mappingDidChange() } }
     }
 
     @Published var applicationButtonProfiles: [String: ApplicationButtonProfile] {
-        didSet {
-            saveApplicationButtonProfiles()
-            saveSelectedRemoteProfileMappings()
-        }
+        didSet { if oldValue != applicationButtonProfiles { mappingDidChange() } }
     }
 
     @Published var customApplicationProfiles: [CustomApplicationProfile] {
@@ -332,7 +310,9 @@ final class AppSettings: ObservableObject {
     }
 
     private(set) var isLoadingRemoteProfile = false
-    private(set) var isResettingBindings = false
+    private var isEditingMappings = false
+    private var mappingNeedsPersistence = false
+    private var profilesNeedPersistence = false
 
     func withLoadingRemoteProfile<T>(_ block: () throws -> T) rethrows -> T {
         isLoadingRemoteProfile = true
@@ -340,10 +320,36 @@ final class AppSettings: ObservableObject {
         return try block()
     }
 
-    func withResettingBindings<T>(_ block: () throws -> T) rethrows -> T {
-        isResettingBindings = true
-        defer { isResettingBindings = false }
-        return try block()
+    func withMappingEdit(_ block: () -> Void) {
+        guard !isEditingMappings else { block(); return }
+        isEditingMappings = true
+        block()
+        if mappingNeedsPersistence {
+            mappingNeedsPersistence = false
+            saveButtonMappings()
+        }
+        isEditingMappings = false
+        if profilesNeedPersistence {
+            profilesNeedPersistence = false
+            saveRemoteDeviceProfiles()
+        }
+    }
+
+    func mappingDidChange() {
+        guard !isLoadingRemoteProfile else { return }
+        if isEditingMappings {
+            mappingNeedsPersistence = true
+        } else {
+            saveButtonMappings()
+        }
+    }
+
+    func saveRemoteDeviceProfiles() {
+        if isEditingMappings {
+            profilesNeedPersistence = true
+        } else {
+            encodeAndSave(remoteDeviceProfiles, forKey: Keys.remoteDeviceProfiles)
+        }
     }
 
     // Session-only routing: a fresh launch still opens the General page.
@@ -476,8 +482,7 @@ final class AppSettings: ObservableObject {
     static func diagnosticSettingCategory(_ key: String) -> String {
         switch key {
         case "remoteDeviceProfiles": "remote_profiles"
-        case "buttonBindings", "buttonShortcuts", "buttonApplicationProfileIDs",
-             "buttonURLs", "secondaryButtonBindings", "applicationButtonProfiles":
+        case Keys.buttonMappings:
             "button_mapping"
         case "customApplicationProfiles": "custom_apps"
         case "onboarding.stagedVoiceBinding": "onboarding"
@@ -512,85 +517,17 @@ final class AppSettings: ObservableObject {
             ? 10.0
             : Self.normalizedGain(defaults.double(forKey: Keys.gainDB))
 
-        if let decoded = Self.decodeSetting(
-            [String: ButtonAction].self,
-            forKey: Keys.buttonBindings,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) {
-            buttonBindings = Self.defaultBindings.merging(
-                Dictionary(uniqueKeysWithValues: decoded.compactMap { key, value in
-                    RemoteButton(rawValue: key).map { ($0, value) }
-                })
-            ) { _, saved in saved }
-        } else {
-            buttonBindings = Self.defaultBindings
-        }
-
-        if let decoded = Self.decodeSetting(
-            [String: CustomKeyboardShortcut].self,
-            forKey: Keys.buttonShortcuts,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) {
-            buttonShortcuts = Dictionary(uniqueKeysWithValues: decoded.compactMap { key, value in
-                RemoteButton(rawValue: key).map { ($0, value) }
-            })
-        } else {
-            buttonShortcuts = [:]
-        }
-
-        if let decoded = Self.decodeSetting(
-            [String: UUID].self,
-            forKey: Keys.buttonApplicationProfileIDs,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) {
-            buttonApplicationProfileIDs = Dictionary(
-                uniqueKeysWithValues: decoded.compactMap { key, value in
-                    RemoteButton(rawValue: key).map { ($0, value) }
-                }
-            )
-        } else {
-            buttonApplicationProfileIDs = [:]
-        }
-
-        if let decoded = Self.decodeSetting(
-            [String: String].self,
-            forKey: Keys.buttonURLs,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) {
-            buttonURLs = Dictionary(
-                uniqueKeysWithValues: decoded.compactMap { key, value in
-                    RemoteButton(rawValue: key).map { ($0, value) }
-                }
-            )
-        } else {
-            buttonURLs = [:]
-        }
-
-        let shouldSeedSecondaryBindings = defaults.object(forKey: Keys.secondaryButtonBindings) == nil &&
-            defaults.object(forKey: Keys.buttonBindings) == nil &&
+        let shouldSeedSecondaryBindings = defaults.object(forKey: Keys.buttonMappings) == nil &&
             defaults.object(forKey: Keys.remoteDeviceProfiles) == nil
-        if let decoded = Self.decodeSetting(
-            [String: [String: ConfiguredButtonAction]].self,
-            forKey: Keys.secondaryButtonBindings,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) {
-            secondaryButtonBindings = Dictionary(uniqueKeysWithValues: decoded.compactMap { buttonKey, bindings in
-                guard let button = RemoteButton(rawValue: buttonKey) else { return nil }
-                let parsed = Dictionary(uniqueKeysWithValues: bindings.compactMap { triggerKey, binding in
-                    ButtonTrigger(rawValue: triggerKey).map { ($0, binding) }
-                })
-                return parsed.isEmpty ? nil : (button, parsed)
-            })
-        } else {
-            // Seed the new long-press default only when no mappings have been saved.
-            // An absent OK binding in an existing configuration must stay disabled.
-            secondaryButtonBindings = shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:]
-        }
+        let mappings = Self.decodeSetting(RemoteDeviceMappings.self, forKey: Keys.buttonMappings,
+            from: defaults, corrupted: &corruptedKeys)
+        buttonBindings = Self.defaultBindings.merging(mappings?.parsedButtonBindings ?? [:]) { _, saved in saved }
+        buttonShortcuts = mappings?.parsedButtonShortcuts ?? [:]
+        buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
+        buttonURLs = mappings?.parsedButtonURLs ?? [:]
+        secondaryButtonBindings = mappings?.parsedSecondaryButtonBindings ??
+            (shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:])
+        applicationButtonProfiles = mappings?.parsedApplicationButtonProfiles ?? [:]
 
         customApplicationProfiles = Self.decodeSetting(
             [CustomApplicationProfile].self,
@@ -598,13 +535,6 @@ final class AppSettings: ObservableObject {
             from: defaults,
             corrupted: &corruptedKeys
         ) ?? []
-
-        applicationButtonProfiles = Self.decodeSetting(
-            [String: ApplicationButtonProfile].self,
-            forKey: Keys.applicationButtonProfiles,
-            from: defaults,
-            corrupted: &corruptedKeys
-        ) ?? [:]
 
         applicationLanguage = AppLanguage(
             rawValue: defaults.string(forKey: Keys.applicationLanguage) ?? ""
@@ -711,6 +641,6 @@ final class AppSettings: ObservableObject {
             }
         }
         corruptedSettingKeys = corruptedKeys
-        if shouldSeedSecondaryBindings { saveSecondaryBindings() }
+        if shouldSeedSecondaryBindings { saveButtonMappings() }
     }
 }

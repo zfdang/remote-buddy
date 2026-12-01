@@ -23,12 +23,7 @@ enum CorruptedSettingsNotice {
     ]
 
     private static let itemKeysByStorageKey: [String: String] = [
-        "buttonBindings": buttonMappingItemKey,
-        "buttonShortcuts": buttonMappingItemKey,
-        "buttonApplicationProfileIDs": buttonMappingItemKey,
-        "buttonURLs": buttonMappingItemKey,
-        "secondaryButtonBindings": buttonMappingItemKey,
-        "applicationButtonProfiles": buttonMappingItemKey,
+        AppSettings.Keys.buttonMappings: buttonMappingItemKey,
         "customApplicationProfiles": customApplicationItemKey,
         "remoteGainDB": otherItemKey,
         "remoteDeviceProfiles": remoteDeviceItemKey,

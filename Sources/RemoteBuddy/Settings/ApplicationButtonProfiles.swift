@@ -53,7 +53,6 @@ struct ApplicationButtonProfile: Codable, Equatable {
 }
 
 enum ApplicationButtonProfiles {
-    static let defaultsKey = "applicationButtonProfiles"
 
     static func displayName(bundleID: String, profile: ApplicationButtonProfile?) -> String {
         if let name = profile?.name, !name.isEmpty { return name }
@@ -194,14 +193,16 @@ extension AppSettings {
         button: RemoteButton,
         trigger: ButtonTrigger
     ) {
-        var profile = applicationButtonProfiles[bundleID] ?? ApplicationButtonProfile()
-        let normalized = action.normalizedForAction()
-        let inherited = applicationInheritedAction(bundleID: bundleID, button: button, trigger: trigger)
-            .normalizedForAction()
-        profile.setAction(normalized == inherited ? nil : normalized, for: button, trigger: trigger)
-        applicationButtonProfiles[bundleID] = profile
-        if trigger == .singleClick {
-            pruneRedundantLongPressOverride(bundleID: bundleID, button: button)
+        withMappingEdit {
+            var profile = applicationButtonProfiles[bundleID] ?? ApplicationButtonProfile()
+            let normalized = action.normalizedForAction()
+            let inherited = applicationInheritedAction(bundleID: bundleID, button: button, trigger: trigger)
+                .normalizedForAction()
+            profile.setAction(normalized == inherited ? nil : normalized, for: button, trigger: trigger)
+            applicationButtonProfiles[bundleID] = profile
+            if trigger == .singleClick {
+                pruneRedundantLongPressOverride(bundleID: bundleID, button: button)
+            }
         }
     }
 
@@ -211,11 +212,13 @@ extension AppSettings {
         button: RemoteButton,
         trigger: ButtonTrigger
     ) {
-        guard var profile = applicationButtonProfiles[bundleID] else { return }
-        profile.setAction(nil, for: button, trigger: trigger)
-        applicationButtonProfiles[bundleID] = profile
-        if trigger == .singleClick {
-            pruneRedundantLongPressOverride(bundleID: bundleID, button: button)
+        withMappingEdit {
+            guard var profile = applicationButtonProfiles[bundleID] else { return }
+            profile.setAction(nil, for: button, trigger: trigger)
+            applicationButtonProfiles[bundleID] = profile
+            if trigger == .singleClick {
+                pruneRedundantLongPressOverride(bundleID: bundleID, button: button)
+            }
         }
     }
 
@@ -299,7 +302,6 @@ extension AppSettings {
                 secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
                 applicationButtonProfiles: profiles
             )
-            saveRemoteDeviceProfiles()
             return
         }
         applicationButtonProfiles = profiles

@@ -171,6 +171,7 @@ extension AppSettings {
                     secondaryButtonBindings = [:]
                     applicationButtonProfiles = [:]
                 }
+                saveButtonMappings()
             }
         }
         remoteDeviceProfiles.removeAll { $0.id == profileID }
@@ -828,16 +829,15 @@ extension AppSettings {
     }
 
     func resetBindings() {
-        withResettingBindings {
+        withMappingEdit {
             let mappings = Self.defaultMappings(for: selectedRemoteProfile?.model ?? .unknown)
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
             secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
+            pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
         }
-        saveSelectedRemoteProfileMappings()
-        pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
         AppLogger.shared.write("SETTINGS MAPPING reset profile_scoped=\(selectedRemoteProfileID != nil)")
     }
 }

@@ -52,7 +52,7 @@ struct RemoteProfileInitializationTests {
             defaults.set(try JSONEncoder().encode([profile]), forKey: AppSettings.Keys.remoteDeviceProfiles)
             defaults.set(profile.id.uuidString, forKey: AppSettings.Keys.selectedRemoteProfileID)
         } else {
-            defaults.set(try JSONEncoder().encode(mappings.buttonBindings), forKey: AppSettings.Keys.buttonBindings)
+            defaults.set(try JSONEncoder().encode(mappings), forKey: AppSettings.Keys.buttonMappings)
         }
         let settings = AppSettings(defaults: defaults)
         #expect(settings.action(for: .home) == .showDesktop)
@@ -67,6 +67,29 @@ struct RemoteProfileInitializationTests {
         #expect(restored.action(for: .home) == .appSwitcher)
         #expect(restored.action(for: .tv) == .playPause)
         #expect(restored.configuredAction(for: .ok, trigger: .longPress).action == .commandReturn)
+    }
+
+    @Test func baseEditCommitsOneCompleteProfileSnapshot() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .rc001)
+        settings.selectRemoteProfile(id)
+        var saves: [RemoteDeviceMappings] = []
+        let observation = settings.$remoteDeviceProfiles.dropFirst().sink { profiles in
+            if let mappings = profiles.first(where: { $0.id == id })?.mappings {
+                saves.append(mappings)
+            }
+        }
+        let shortcut = StandaloneKeyboardModifier.rightCommand.shortcut
+        settings.setBaseBinding(.init(action: .customShortcut, shortcut: shortcut),
+            for: .right, trigger: .singleClick, profileID: id)
+        withExtendedLifetime(observation) {
+            #expect(saves.count == 1)
+            #expect(saves.first?.parsedButtonBindings[.right] == .customShortcut)
+            #expect(saves.first?.parsedButtonShortcuts[.right] == shortcut)
+        }
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.configuredBaseAction(for: .right, trigger: .singleClick, profileID: id).shortcut == shortcut)
     }
 
     @Test func emptyOrCorruptProfileStorageDoesNotInventADevice() throws {

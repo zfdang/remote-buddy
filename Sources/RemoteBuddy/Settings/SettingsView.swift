@@ -27,6 +27,8 @@ struct SettingsView: View {
     @State var selectedRemoteButton: RemoteButton = .ok
     @State var isMappingSelectionLocked = true
     @State var mappingEditingTarget: ShortcutEditingTarget?
+    @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteMic.bundleIdentifier]
+    @State private var presetInventoryRevision = 0
     @State var mappingActionFilter: MappingActionFilter = .basicKeys
     /// nil edits the selected remote's default mapping; a bundle ID edits that app's overrides.
     @State var mappingApplicationBundleID: String?
@@ -137,6 +139,17 @@ struct SettingsView: View {
             selectSection(section)
             model.requestedSettingsSection = nil
         }
+        .task(id: selectedSection == .mapping ? presetInventoryRevision : nil) { @MainActor in
+            guard selectedSection == .mapping, !Task.isCancelled else { return }
+            let query = Task.detached(priority: .utility) { PresetApplication.installedBundleIdentifiers }
+            let identifiers = await withTaskCancellationHandler {
+                await query.value
+            } onCancel: {
+                query.cancel()
+            }
+            guard !Task.isCancelled else { return }
+            installedPresetBundleIdentifiers = identifiers
+        }
         .task(id: selectedSection) { @MainActor in
             guard selectedSection == .general ||
                     selectedSection == .connection ||
@@ -151,6 +164,7 @@ struct SettingsView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if selectedSection == .mapping { presetInventoryRevision &+= 1 }
             refreshPermissionStates()
             loginItemService.refresh()
             if settings.g9n9nBluetoothLogRecoveryEnabled {

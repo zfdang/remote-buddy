@@ -18,7 +18,7 @@ extension SettingsView {
     ) -> some View {
         let configured = mappingConfiguration(for: button, trigger: trigger)
         let isDirectPassthroughActive = mappingConfiguration(for: button, trigger: .singleClick).action == .directPassthrough
-        let installedBundleIdentifiers = PresetApplication.installedBundleIdentifiers
+        let installedBundleIdentifiers = installedPresetBundleIdentifiers
         let visibleFilters = MappingActionFilter.visibleCases(for: button, trigger: trigger)
         let activeFilter = visibleFilters.contains(mappingActionFilter) ? mappingActionFilter : (visibleFilters.first ?? .basicKeys)
         let actions = ButtonAction.pickerActions(

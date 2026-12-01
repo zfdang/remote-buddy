@@ -363,6 +363,30 @@ struct InputLifecycleRegressionTests {
         #expect(captured.first?.keyCode == 7)
     }
 
+    @Test func duplicateModifierPressAndTwoSidedChordCannotCaptureAStandaloneKey() throws {
+        var captured: [CustomKeyboardShortcut] = []
+        let recorder = ShortcutCaptureMonitor(onCapture: { captured.append($0) },
+            modifierIsPressed: { _ in false }, dispatchCallback: { $0() })
+        func send(_ code: CGKeyCode, _ flags: CGEventFlags) throws {
+            let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+            event.type = .flagsChanged
+            event.flags = flags
+            #expect(recorder.handle(type: .flagsChanged, event: event))
+        }
+        let left = CGEventFlags.maskCommand.union(CGEventFlags(rawValue: 0x08))
+        let right = CGEventFlags.maskCommand.union(CGEventFlags(rawValue: 0x10))
+        try send(55, left)
+        try send(55, left)
+        #expect(captured.isEmpty)
+        try send(54, left.union(right))
+        try send(55, right)
+        try send(54, [])
+        #expect(captured.isEmpty)
+        try send(54, right)
+        try send(54, [])
+        #expect(captured == [StandaloneKeyboardModifier.rightCommand.shortcut])
+    }
+
     @Test func mediaReleasePassesAfterFreshMediaDown() throws {
         let filter = KeyboardEventSuppressor(uptime: { 0 })
         func event(_ state: Int) throws -> CGEvent {

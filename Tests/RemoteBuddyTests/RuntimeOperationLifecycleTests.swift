@@ -81,7 +81,7 @@ struct RuntimeOperationLifecycleTests {
         monitor.resetCaptureState()
         let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 55, keyDown: true))
         key.type = .flagsChanged
-        key.flags = .maskCommand
+        key.flags = .maskCommand.union(CGEventFlags(rawValue: 0x08))
         #expect(monitor.handle(type: .flagsChanged, event: key))
         key.flags = []
         #expect(monitor.handle(type: .flagsChanged, event: key))

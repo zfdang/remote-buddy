@@ -235,35 +235,41 @@ final class ShortcutCaptureMonitor: @unchecked Sendable {
             return true
         }
 
-        if pressedModifierKeyCodes.contains(keyCode) {
-            pressedModifierKeyCodes.remove(keyCode)
-            let shouldCapture = pressedModifierKeyCodes.isEmpty &&
-                !modifierChordDetected &&
-                standaloneModifierCandidate == modifier
-            if pressedModifierKeyCodes.isEmpty {
-                standaloneModifierCandidate = nil
-                modifierChordDetected = false
+        let oldKeys = pressedModifierKeyCodes
+        let flags = event.flags
+        let families = KeyboardHardwareModifierPolicy.modifierFamilies
+        var heldKeys = Set<UInt16>()
+        for family in families where flags.contains(family.flag) {
+            let sideBits = flags.intersection([family.leftBit, family.rightBit])
+            if sideBits.isEmpty {
+                if modifierIsPressed(family.leftKey) { heldKeys.insert(family.leftKey) }
+                if modifierIsPressed(family.rightKey) { heldKeys.insert(family.rightKey) }
+            } else {
+                if sideBits.contains(family.leftBit) { heldKeys.insert(family.leftKey) }
+                if sideBits.contains(family.rightBit) { heldKeys.insert(family.rightKey) }
             }
-            if shouldCapture {
-                didCapture = true
-            }
-            let generation = captureGeneration
-            lock.unlock()
-
-            if shouldCapture {
-                dispatchCapture(modifier.shortcut, generation: generation)
-            }
-            return true
         }
+        if flags.contains(.maskSecondaryFn) { heldKeys.insert(StandaloneKeyboardModifier.function.keyCode) }
+        pressedModifierKeyCodes = heldKeys
 
-        pressedModifierKeyCodes.insert(keyCode)
-        if pressedModifierKeyCodes.count == 1 && !modifierChordDetected {
-            standaloneModifierCandidate = modifier
-        } else {
+        let shouldCapture = heldKeys.isEmpty && oldKeys.contains(keyCode) &&
+            !modifierChordDetected && standaloneModifierCandidate == modifier
+        if heldKeys.isEmpty {
+            standaloneModifierCandidate = nil
+            modifierChordDetected = false
+        } else if heldKeys.count > 1 || !heldKeys.contains(keyCode) {
             standaloneModifierCandidate = nil
             modifierChordDetected = true
+        } else if oldKeys.isEmpty && !modifierChordDetected {
+            standaloneModifierCandidate = modifier
         }
+        if shouldCapture { didCapture = true }
+        let generation = captureGeneration
         lock.unlock()
+
+        if shouldCapture {
+            dispatchCapture(modifier.shortcut, generation: generation)
+        }
         return true
     }
 

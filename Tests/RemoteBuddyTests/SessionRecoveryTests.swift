@@ -67,14 +67,34 @@ struct SessionRecoveryTests {
         #expect(outcomes == [.forced, .forced])
     }
 
-    @Test func joiningAnUnlimitedDrainDoesNotArmAShorterDeadline() {
+    @Test(arguments: [false, true])
+    func mixedDrainRequestsKeepTheFiniteDeadline(unlimitedFirst: Bool) {
+        let clock = ControlledTestScheduler()
+        let output = VirtualAudioOutput(logger: { _ in }, uptime: { Double(clock.now) / 1_000 },
+            scheduleDrainDeadline: clock.voiceSchedule)
+        output.registerPendingVoiceBuffer()
+        var outcomes: [VirtualAudioDrainOutcome] = []
+        let deadlines: [TimeInterval?] = unlimitedFirst ? [nil, 0.75] : [0.75, nil]
+        output.endSessionAfterDraining(maximumDelay: deadlines[0]) { outcomes.append($0) }
+        clock.advance(to: 250)
+        output.endSessionAfterDraining(maximumDelay: deadlines[1]) { outcomes.append($0) }
+        let deadline: UInt64 = unlimitedFirst ? 1_000 : 750
+        clock.advance(to: deadline - 1)
+        #expect(outcomes.isEmpty)
+        clock.advance(to: deadline)
+        #expect(outcomes == [.forced, .forced])
+        clock.advance(to: 10_000)
+        #expect(outcomes == [.forced, .forced])
+    }
+
+    @Test func exclusivelyUntimedDrainRequestsWaitForCompletionOrCancellation() {
         let clock = ControlledTestScheduler()
         let output = VirtualAudioOutput(logger: { _ in }, uptime: { Double(clock.now) / 1_000 },
             scheduleDrainDeadline: clock.voiceSchedule)
         output.registerPendingVoiceBuffer()
         var outcomes: [VirtualAudioDrainOutcome] = []
         output.endSessionAfterDraining(maximumDelay: nil) { outcomes.append($0) }
-        output.endSessionAfterDraining(maximumDelay: 0.75) { outcomes.append($0) }
+        output.endSessionAfterDraining(maximumDelay: nil) { outcomes.append($0) }
         clock.advance(to: 10_000)
         #expect(outcomes.isEmpty)
         output.cancelPendingDrain()

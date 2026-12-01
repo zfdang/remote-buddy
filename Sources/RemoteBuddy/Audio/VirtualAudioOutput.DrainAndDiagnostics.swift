@@ -56,8 +56,9 @@ extension VirtualAudioOutput {
             // An existing completion owns the zero-pending transition.
             generation = nil
         }
-        let deadlines = drainRequests.compactMap(\.deadline)
-        let sharedDeadline = deadlines.count == drainRequests.count ? deadlines.max() : nil
+        // An untimed waiter adds no deadline of its own and cannot remove the
+        // fallback for other waiters sharing this playback.
+        let sharedDeadline = drainRequests.compactMap(\.deadline).max()
         playbackLock.unlock()
 
         logger(

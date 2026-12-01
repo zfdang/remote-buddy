@@ -6,6 +6,20 @@ import Testing
 
 @Suite("Onboarding permission regression")
 struct OnboardingPermissionRegressionTests {
+    @Test @MainActor func setupPermissionRowsPutInputMonitoringBeforeGlobalShortcut() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let view = OnboardingView(model: BridgeAppModel(settings: settings), allowsHardwareMonitoring: false,
+            permissionOverrides: .init(bluetooth: .allowedAlways, inputMonitoring: false,
+                accessibility: true, postEventAccess: false))
+
+        #expect(view.setupPermissionRows.map(\.id) == [
+            "permission.bluetooth", "permission.accessibility", "permission.input-monitoring", "permission.post-event",
+        ])
+        #expect(view.setupPermissionRows.map(\.granted) == [true, true, false, false])
+        #expect(view.setupPermissionRows[2].titleKey == "permission.input_monitoring.title")
+        #expect(view.setupPermissionRows.last?.titleKey == "permission.post_event.title")
+    }
+
     @Test func setupRequiresBothAccessibilityAndGlobalShortcutPermission() {
         var capabilities = OnboardingCapabilities(bluetoothGranted: true,
             inputMonitoringGranted: true, accessibilityGranted: true,

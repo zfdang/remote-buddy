@@ -4,10 +4,44 @@ import CoreBluetooth
 import SwiftUI
 
 extension OnboardingView {
+    struct SetupPermissionRow: Identifiable {
+        let id: String
+        let icon: String
+        let titleKey: String
+        let detailKey: String
+        let granted: Bool
+        let action: () -> Void
+    }
+
+    /// Input monitoring triggers an automatic relaunch on macOS. Keeping it
+    /// before the global shortcut row lets that relaunch refresh the
+    /// post-event status, which otherwise stays stale until a manual restart.
+    var setupPermissionRows: [SetupPermissionRow] {
+        let keyboardPermissions = KeyboardPermissionSettings.current
+        return [
+            SetupPermissionRow(id: "permission.bluetooth", icon: "antenna.radiowaves.left.and.right",
+                titleKey: "permission.bluetooth.title", detailKey: "permission.bluetooth.description",
+                granted: bluetoothAuthorization == .allowedAlways, action: requestBluetoothPermission),
+            SetupPermissionRow(id: "permission.accessibility", icon: "hand.point.up.left",
+                titleKey: keyboardPermissions.accessibilityTitleKey,
+                detailKey: "permission.accessibility.description",
+                granted: accessibilityGranted, action: requestAccessibilityPermission),
+            SetupPermissionRow(id: "permission.input-monitoring", icon: "keyboard",
+                titleKey: "permission.input_monitoring.title",
+                detailKey: "permission.input_monitoring.description",
+                granted: inputMonitoringGranted, action: requestInputMonitoringPermission),
+            SetupPermissionRow(id: "permission.post-event", icon: "command",
+                titleKey: "permission.post_event.title",
+                detailKey: postEventAccessGranted
+                    ? "permission.post_event.description"
+                    : keyboardPermissions.postEventSetupDetailKey,
+                granted: postEventAccessGranted, action: requestPostEventPermission),
+        ]
+    }
+
     var permissionsContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             let needsMicrophone = settings.onboardingPurpose.requiresMicrophoneSetup
-            let keyboardPermissions = KeyboardPermissionSettings.current
             onboardingTitle(
                 needsMicrophone ? "onboarding.permissions.title" : "onboarding.side.permissions_only",
                 faqID: "permissions.faq",
@@ -20,53 +54,20 @@ extension OnboardingView {
                 .foregroundStyle(.secondary)
 
             VStack(spacing: 10) {
-                if settings.onboardingControlMethod.requiresBluetoothPermission || settings.onboardingStep == .permissions {
-                    permissionRow(
-                        id: "permission.bluetooth",
-                        icon: "antenna.radiowaves.left.and.right",
-                        titleKey: "permission.bluetooth.title",
-                        detailKey: "permission.bluetooth.description",
-                        granted: bluetoothAuthorization == .allowedAlways,
-                        action: requestBluetoothPermission
-                    )
-                }
-                if settings.onboardingControlMethod.requiresInputMonitoringPermission || settings.onboardingStep == .permissions {
-                    permissionRow(
-                        id: "permission.input-monitoring",
-                        icon: "keyboard",
-                        titleKey: "permission.input_monitoring.title",
-                        detailKey: "permission.input_monitoring.description",
-                        granted: inputMonitoringGranted,
-                        action: requestInputMonitoringPermission
-                    )
-                }
-                permissionRow(
-                    id: "permission.accessibility",
-                    icon: "hand.point.up.left",
-                    titleKey: keyboardPermissions.accessibilityTitleKey,
-                    detailKey: "permission.accessibility.description",
-                    granted: accessibilityGranted,
-                    action: requestAccessibilityPermission
-                )
-                permissionRow(
-                    id: "permission.post-event",
-                    icon: "command",
-                    titleKey: "permission.post_event.title",
-                    detailKey: postEventAccessGranted
-                        ? "permission.post_event.description"
-                        : keyboardPermissions.postEventSetupDetailKey,
-                    granted: postEventAccessGranted,
-                    action: requestPostEventPermission
-                )
-                if !postEventAccessGranted && accessibilityGranted && canOfferPermissionRelaunch {
-                    HStack {
-                        onboardingActionButton(id: "permission.post-event.restart") {
-                            isPermissionRelaunchConfirmationPresented = true
-                        } label: {
-                            Text(localization.text("permission.desync.action.restart"))
+                ForEach(setupPermissionRows) { row in
+                    permissionRow(id: row.id, icon: row.icon, titleKey: row.titleKey,
+                        detailKey: row.detailKey, granted: row.granted, action: row.action)
+                    if row.id == "permission.post-event",
+                       !postEventAccessGranted && accessibilityGranted && canOfferPermissionRelaunch {
+                        HStack {
+                            onboardingActionButton(id: "permission.post-event.restart") {
+                                isPermissionRelaunchConfirmationPresented = true
+                            } label: {
+                                Text(localization.text("permission.desync.action.restart"))
+                            }
+                            .buttonStyle(.bordered)
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.bordered)
-                        Spacer(minLength: 0)
                     }
                 }
             }

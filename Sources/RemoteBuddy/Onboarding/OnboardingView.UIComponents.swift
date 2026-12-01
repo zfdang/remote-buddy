@@ -10,20 +10,9 @@ extension OnboardingView {
         case .permissions:
             let needsMicrophone = settings.onboardingPurpose.requiresMicrophoneSetup
             sidePanel(titleKey: needsMicrophone ? "onboarding.side.permissions" : "onboarding.side.permissions_only") {
-                if settings.onboardingControlMethod.requiresBluetoothPermission || settings.onboardingStep == .permissions {
-                    sideCheck(
-                        "permission.bluetooth.title",
-                        isComplete: bluetoothAuthorization == .allowedAlways
-                    )
+                ForEach(setupPermissionRows) { row in
+                    sideCheck(row.titleKey, isComplete: row.granted)
                 }
-                if settings.onboardingControlMethod.requiresInputMonitoringPermission || settings.onboardingStep == .permissions {
-                    sideCheck(
-                        "permission.input_monitoring.title",
-                        isComplete: inputMonitoringGranted
-                    )
-                }
-                sideCheck(KeyboardPermissionSettings.current.accessibilityTitleKey, isComplete: accessibilityGranted)
-                sideCheck("permission.post_event.title", isComplete: postEventAccessGranted)
                 if needsMicrophone {
                     sideCheck("onboarding.side.microphone", isComplete: onboardingAudioReady)
                 }

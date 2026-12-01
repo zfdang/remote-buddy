@@ -344,6 +344,48 @@ enum BTLEServerReportLog {
             }
         }
     }
+
+    struct LineBuffer {
+        static let maxLineBytes = 256 * 1_024
+        private var buffer = Data()
+        private var discardingOversizedLine = false
+
+        mutating func reset() {
+            buffer.removeAll(keepingCapacity: false)
+            discardingOversizedLine = false
+        }
+
+        mutating func append(
+            _ chunk: Data,
+            shouldContinue: () -> Bool = { true },
+            onTruncated: () -> Void,
+            onLine: (Data) -> Void
+        ) {
+            var remaining = chunk[...]
+            if discardingOversizedLine {
+                guard let newline = remaining.firstIndex(of: 0x0A) else { return }
+                remaining = remaining[remaining.index(after: newline)...]
+                discardingOversizedLine = false
+            }
+            if !remaining.isEmpty {
+                buffer.append(contentsOf: remaining)
+            }
+            while shouldContinue(), let newline = buffer.firstIndex(of: 0x0A) {
+                let lineData = buffer[buffer.startIndex..<newline]
+                buffer.removeSubrange(buffer.startIndex...newline)
+                guard lineData.count <= Self.maxLineBytes else {
+                    onTruncated()
+                    continue
+                }
+                onLine(Data(lineData))
+            }
+            if buffer.count > Self.maxLineBytes {
+                buffer.removeAll(keepingCapacity: false)
+                discardingOversizedLine = true
+                onTruncated()
+            }
+        }
+    }
 }
 
 /// Streams attributed reports from `/usr/bin/log stream`. Callbacks arrive on the main queue.
@@ -364,14 +406,12 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private let quickFailureWindow: TimeInterval
     private let restartDelay: @Sendable (Int) -> TimeInterval
     private let uptime: @Sendable () -> TimeInterval
-    private static let maxLineBufferBytes = 256 * 1_024
     private var process: Process?
     private var output: FileHandle?
     private var readSource: DispatchSourceRead?
     private var stopped = true
     private var attributor = BTLEServerReportLog.Attributor()
-    private var buffer = Data()
-    private var discardingOversizedLine = false
+    private var lineBuffer = BTLEServerReportLog.LineBuffer()
     private var restartCount = 0
     private var consecutiveQuickFailures = 0
     private var lastLaunchUptime: TimeInterval?
@@ -461,8 +501,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
             self.output = nil
             self.readSource = nil
             self.attributor = BTLEServerReportLog.Attributor()
-            self.buffer.removeAll()
-            self.discardingOversizedLine = false
+            self.lineBuffer.reset()
             self.consecutiveQuickFailures = 0
             self.lastLaunchUptime = nil
             self.circuitOpen = false
@@ -528,8 +567,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         let output = pipe.fileHandleForReading
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        buffer.removeAll()
-        discardingOversizedLine = false
+        lineBuffer.reset()
         attributor = BTLEServerReportLog.Attributor()
         lastLaunchUptime = uptime()
         do {
@@ -613,47 +651,32 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
 
     private func consume(_ chunk: Data, streamID: UUID) {
         guard state.withLock({ $0.id == streamID }), process != nil else { return }
-        var remaining = chunk[...]
-        if discardingOversizedLine {
-            guard let newline = remaining.firstIndex(of: 0x0A) else { return }
-            remaining = remaining[remaining.index(after: newline)...]
-            discardingOversizedLine = false
-        }
-        if !remaining.isEmpty {
-            buffer.append(contentsOf: remaining)
-        }
-        while state.withLock({ $0.id == streamID }), let newline = buffer.firstIndex(of: 0x0A) {
-            let lineData = buffer[buffer.startIndex..<newline]
-            buffer.removeSubrange(buffer.startIndex...newline)
-            guard lineData.count <= Self.maxLineBufferBytes else {
-                diagnosticLogger("HID BTLE_LOG line_truncated")
-                continue
-            }
-            guard let line = String(data: lineData, encoding: .utf8),
-                  let parsed = BTLEServerReportLog.parse(ndjsonLine: line)
-            else { continue }
-            let targets = targetPeripherals.withLock { $0 }
-            guard let event = attributor.accept(parsed, peripherals: targets) else { continue }
-            guard state.withLock({ $0.id == streamID }) else { return }
-            switch event {
-            case let .report(attributed):
-                restartCount = 0
-                consecutiveQuickFailures = 0
-                DispatchQueue.main.async { [weak self, onReport] in
-                    guard let self, self.state.withLock({ $0.id == streamID }) else { return }
-                    onReport(attributed)
-                }
-            case let .redacted(observation):
-                DispatchQueue.main.async { [weak self, onRedactedReport] in
-                    guard let self, self.state.withLock({ $0.id == streamID }) else { return }
-                    onRedactedReport(observation)
+        lineBuffer.append(
+            chunk,
+            shouldContinue: { state.withLock { $0.id == streamID } },
+            onTruncated: { diagnosticLogger("HID BTLE_LOG line_truncated") },
+            onLine: { lineData in
+                guard let line = String(data: lineData, encoding: .utf8),
+                      let parsed = BTLEServerReportLog.parse(ndjsonLine: line)
+                else { return }
+                let targets = targetPeripherals.withLock { $0 }
+                guard let event = attributor.accept(parsed, peripherals: targets) else { return }
+                guard state.withLock({ $0.id == streamID }) else { return }
+                switch event {
+                case let .report(attributed):
+                    restartCount = 0
+                    consecutiveQuickFailures = 0
+                    DispatchQueue.main.async { [weak self, onReport] in
+                        guard let self, self.state.withLock({ $0.id == streamID }) else { return }
+                        onReport(attributed)
+                    }
+                case let .redacted(observation):
+                    DispatchQueue.main.async { [weak self, onRedactedReport] in
+                        guard let self, self.state.withLock({ $0.id == streamID }) else { return }
+                        onRedactedReport(observation)
+                    }
                 }
             }
-        }
-        if buffer.count > Self.maxLineBufferBytes {
-            buffer.removeAll(keepingCapacity: false)
-            discardingOversizedLine = true
-            diagnosticLogger("HID BTLE_LOG line_truncated")
-        }
+        )
     }
 }

@@ -787,53 +787,118 @@ struct BTLEServerReportLogTests {
         #expect(resolved == .installed)
     }
 
-    @Test func oversizedLineIsTruncatedWithoutDroppingSubsequentReports() throws {
+    private func waitUntil(
+        timeout: Duration = .seconds(15),
+        _ label: String,
+        _ condition: () -> Bool
+    ) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while !condition(), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(condition(), "Timed out waiting for: \(label)")
+    }
+
+    @Test func lineBufferTruncatesOversizedLinesWithoutDroppingSubsequentReports() throws {
         let validLine = #"{"subsystem":"com.apple.bluetooth","process":"BTLEServer","timestamp":"2026-11-20 10:00:00.000000+0800","eventMessage":"Updated input report for ID #2: <private>"}"#
-        let script = """
-        import sys, time
-        sys.stdout.write('x' * (300 * 1024))
-        sys.stdout.flush()
-        time.sleep(0.05)
-        sys.stdout.write('\\n' + sys.argv[1] + '\\n')
-        sys.stdout.flush()
-        time.sleep(2.0)
-        """
-        let truncated = DispatchSemaphore(value: 0)
-        let observed = DispatchSemaphore(value: 0)
+        var lineBuffer = BTLEServerReportLog.LineBuffer()
+        var truncationCount = 0
+        var emittedLines: [String] = []
+
+        let oversizedChunk = Data(repeating: 0x78, count: 16 * 1_024)
+        for _ in 0..<19 {
+            lineBuffer.append(
+                oversizedChunk,
+                onTruncated: { truncationCount += 1 },
+                onLine: { data in
+                    if let line = String(data: data, encoding: .utf8) {
+                        emittedLines.append(line)
+                    }
+                }
+            )
+        }
+        lineBuffer.append(
+            Data("\n\(validLine)\n".utf8),
+            onTruncated: { truncationCount += 1 },
+            onLine: { data in
+                if let line = String(data: data, encoding: .utf8) {
+                    emittedLines.append(line)
+                }
+            }
+        )
+        #expect(truncationCount == 1)
+        #expect(emittedLines == [validLine])
+
+        lineBuffer.reset()
+        let singleChunkOversized = Data(repeating: 0x79, count: BTLEServerReportLog.LineBuffer.maxLineBytes + 64)
+            + Data("\n\(validLine)\n".utf8)
+        lineBuffer.append(
+            singleChunkOversized,
+            onTruncated: { truncationCount += 1 },
+            onLine: { data in
+                if let line = String(data: data, encoding: .utf8) {
+                    emittedLines.append(line)
+                }
+            }
+        )
+        #expect(truncationCount == 2)
+        #expect(emittedLines == [validLine, validLine])
+    }
+
+    @Test func oversizedLineIsTruncatedWithoutDroppingSubsequentReports() async throws {
+        let validLine = #"{"subsystem":"com.apple.bluetooth","process":"BTLEServer","timestamp":"2026-11-20 10:00:00.000000+0800","eventMessage":"Updated input report for ID #2: <private>"}"#
+        let inputPipe = Pipe()
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let truncated = OSAllocatedUnfairLock(initialState: false)
         let capturedReportID = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
         let source = BTLEServerReportLogSource(
             peripherals: [remote],
             diagnosticLogger: { message in
-                if message == "HID BTLE_LOG line_truncated" {
-                    truncated.signal()
+                if message == "HID BTLE_LOG started" {
+                    started.withLock { $0 = true }
+                } else if message == "HID BTLE_LOG line_truncated" {
+                    truncated.withLock { $0 = true }
                 }
             },
             onReport: { _ in },
             onRedactedReport: { observation in
                 capturedReportID.withLock { $0 = observation.reportID }
-                observed.signal()
             },
             makeProcess: {
                 let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-                process.arguments = ["-c", script, validLine]
+                process.executableURL = URL(fileURLWithPath: "/bin/cat")
+                process.standardInput = inputPipe
                 return process
             }
         )
-        defer { source.stop() }
+        defer {
+            try? inputPipe.fileHandleForWriting.close()
+            source.stop()
+        }
         source.start()
-        try #require(truncated.wait(timeout: .now() + 5) == .success)
-        try #require(observed.wait(timeout: .now() + 5) == .success)
-        #expect(capturedReportID.withLock { $0 } == 2)
+
+        try await waitUntil("BTLE log source started") {
+            started.withLock { $0 }
+        }
+
+        let writer = inputPipe.fileHandleForWriting
+        let payload = Data(repeating: 0x78, count: 300 * 1_024) + Data("\n\(validLine)\n".utf8)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? writer.write(contentsOf: payload)
+        }
+
+        try await waitUntil("oversized line truncated") {
+            truncated.withLock { $0 }
+        }
+        try await waitUntil("subsequent redacted report") {
+            capturedReportID.withLock { $0 == 2 }
+        }
     }
 
-    @Test func circuitBreakerStopsRepeatedQuickFailuresAndResetsOnReconnectOrRestart() throws {
+    @Test func circuitBreakerStopsRepeatedQuickFailuresAndResetsOnReconnectOrRestart() async throws {
         let launchCount = OSAllocatedUnfairLock(initialState: 0)
         let circuitOpenCount = OSAllocatedUnfairLock(initialState: 0)
-        let firstCircuitOpened = DispatchSemaphore(value: 0)
-        let secondCircuitOpened = DispatchSemaphore(value: 0)
-        let relaunchedAfterReconnect = DispatchSemaphore(value: 0)
-        let relaunchedAfterPeripheralAdd = DispatchSemaphore(value: 0)
         let logs = OSAllocatedUnfairLock(initialState: [String]())
 
         let source = BTLEServerReportLogSource(
@@ -841,29 +906,12 @@ struct BTLEServerReportLogTests {
             diagnosticLogger: { message in
                 logs.withLock { $0.append(message) }
                 if message == "HID BTLE_LOG circuit_open failures=3" {
-                    let count = circuitOpenCount.withLock { count in
-                        count += 1
-                        return count
-                    }
-                    if count == 1 {
-                        firstCircuitOpened.signal()
-                    } else if count == 2 {
-                        secondCircuitOpened.signal()
-                    }
+                    circuitOpenCount.withLock { $0 += 1 }
                 }
             },
             onReport: { _ in },
             makeProcess: {
-                let count = launchCount.withLock { count in
-                    count += 1
-                    return count
-                }
-                if count >= 4 {
-                    relaunchedAfterReconnect.signal()
-                }
-                if count >= 7 {
-                    relaunchedAfterPeripheralAdd.signal()
-                }
+                launchCount.withLock { $0 += 1 }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/false")
                 return process
@@ -875,26 +923,31 @@ struct BTLEServerReportLogTests {
         defer { source.stop() }
         source.start()
 
-        try #require(firstCircuitOpened.wait(timeout: .now() + 5) == .success)
-        Thread.sleep(forTimeInterval: 0.1)
+        try await waitUntil("first circuit open") {
+            circuitOpenCount.withLock { $0 >= 1 }
+        }
+        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 3)
         #expect(logs.withLock { $0.contains("HID BTLE_LOG circuit_open failures=3") })
 
         // Unchanged target synchronization and unrelated peripheral events keep the circuit open.
         source.updatePeripherals([remote])
         source.notifyPeripheralReconnected(UUID())
-        Thread.sleep(forTimeInterval: 0.1)
+        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 3)
 
         // Confirmed reconnect of a target peripheral resets the breaker and relaunches until tripping again.
         source.notifyPeripheralReconnected(remote)
-        try #require(relaunchedAfterReconnect.wait(timeout: .now() + 5) == .success)
-        try #require(secondCircuitOpened.wait(timeout: .now() + 5) == .success)
-        Thread.sleep(forTimeInterval: 0.1)
+        try await waitUntil("relaunched after reconnect and second circuit open") {
+            circuitOpenCount.withLock { $0 >= 2 }
+        }
+        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 6)
 
         // Adding a new target peripheral resets the breaker.
         source.updatePeripherals([remote, UUID()])
-        try #require(relaunchedAfterPeripheralAdd.wait(timeout: .now() + 5) == .success)
+        try await waitUntil("relaunched after adding target peripheral") {
+            launchCount.withLock { $0 >= 7 }
+        }
     }
 }

@@ -53,7 +53,7 @@ extension SettingsView {
             permissionRow(
                 symbol: "accessibility",
                 title: localization.text(keyboardPermissions.accessibilityTitleKey),
-                detail: localization.text("permission.accessibility.description"),
+                detail: localization.text(keyboardPermissions.accessibilityDetailKey),
                 state: accessibilityGranted ? .granted : .pending,
                 actionTitle: localization.text(accessibilityAction.titleKey)
             ) {

@@ -403,6 +403,21 @@ struct RuntimePermissionDiagnosticsTests {
         }
     }
 
+    @Test func sharedPostEventSetupCopyDoesNotAssumeAnOnboardingRow() {
+        let store = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
+        let keys = ["permission.post_event.setup.accessibility", "permission.post_event.setup.device_control"]
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            store.select(language)
+            for key in keys {
+                let detail = store.text(key)
+                #expect(!detail.localizedCaseInsensitiveContains("row above"))
+                #expect(!detail.localizedCaseInsensitiveContains("tap this row"))
+                #expect(!detail.contains("上一行"))
+                #expect(!detail.contains("点击本行"))
+            }
+        }
+    }
+
     @Test func diagnosisDetectsRestrictedPostEventAccessAndSnapshotTracksIt() {
         let restricted = RuntimePermissionDiagnosisPolicy.diagnose(
             bluetoothGranted: true,

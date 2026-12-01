@@ -303,6 +303,7 @@ final class AppLogger: PublicDiagnosticEventSink, @unchecked Sendable {
     func appendingRecentLog(to summary: String) -> String {
         dispatchPrecondition(condition: .notOnQueue(queue))
         return queue.sync {
+            let summary = DiagnosticRedactor.redactedLogText(summary)
             guard !recentRecords.isEmpty else { return summary }
             let orderedRecords = recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex]
             return summary + "\n\n### 最近运行日志 / Recent Runtime Log\n\n~~~text\n" +
@@ -384,7 +385,7 @@ final class AppLogger: PublicDiagnosticEventSink, @unchecked Sendable {
             let sequence = nextSequence
             let line = "\(formatter.string(from: date)) pid=\(metadata.processID) " +
                 "ver=\(metadata.version) build=\(metadata.build) seq=\(sequence) " +
-                "\(Self.singleLine(message))\n"
+                "\(Self.singleLine(DiagnosticRedactor.redactedLogText(message)))\n"
             let record = Data(line.utf8)
             guard UInt64(record.count) + UInt64(Self.fileHeader.count) <= maximumFileSize else {
                 if !oversizedRecordWasReported { reportFailure("log_record_too_large") }

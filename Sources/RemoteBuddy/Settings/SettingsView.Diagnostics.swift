@@ -43,7 +43,7 @@ extension SettingsView {
                     permissionRow(
                         symbol: "accessibility",
                         title: localization.text(keyboardPermissions.accessibilityTitleKey),
-                        detail: localization.text(keyboardPermissions.accessibilityDetailKey),
+                        detail: localization.text("permission.accessibility.description"),
                         state: accessibilityGranted ? .granted : .pending,
                         actionTitle: localization.text(accessibilityAction.titleKey)
                     ) {
@@ -67,9 +67,7 @@ extension SettingsView {
                     permissionRow(
                         symbol: "command",
                         title: localization.text("permission.post_event.title"),
-                        detail: localization.text(postEventAccessGranted
-                            ? "permission.post_event.description"
-                            : keyboardPermissions.postEventSetupDetailKey),
+                        detail: localization.text(keyboardPermissions.postEventDetailKey(granted: postEventAccessGranted)),
                         state: postEventAccessGranted ? .granted : .pending,
                         actionTitle: localization.text("permission.action.open_settings")
                     ) {

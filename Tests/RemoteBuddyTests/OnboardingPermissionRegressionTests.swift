@@ -56,9 +56,17 @@ struct OnboardingPermissionRegressionTests {
         let result = KeyboardPermissionSettings.resolve(version: version, build: build)
         #expect(result == expected)
         #expect(result.postEventSettingsURL.hasSuffix(expected == .split ? "?Privacy" : "?Privacy_Accessibility"))
-        #expect(result.accessibilityDetailKey == (expected == .split
-            ? "permission.accessibility.description"
-            : "permission.accessibility.description.shared"))
+        switch expected {
+        case .sharedAccessibility:
+            #expect(result.postEventDetailKey(granted: true) == "permission.post_event.granted.accessibility")
+            #expect(result.postEventDetailKey(granted: false) == "permission.post_event.setup.accessibility")
+        case .sharedDeviceControl:
+            #expect(result.postEventDetailKey(granted: true) == "permission.post_event.granted.device_control")
+            #expect(result.postEventDetailKey(granted: false) == "permission.post_event.setup.device_control")
+        case .split:
+            #expect(result.postEventDetailKey(granted: true) == "permission.post_event.granted.split")
+            #expect(result.postEventDetailKey(granted: false) == "permission.post_event.setup.split")
+        }
     }
 
     @Test func buttonReportsCannotPassSetupWithoutTheVoiceConnection() {

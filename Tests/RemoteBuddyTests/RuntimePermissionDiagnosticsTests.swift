@@ -379,7 +379,10 @@ struct RuntimePermissionDiagnosticsTests {
             "onboarding.recovery.action.back_to_permissions",
             "permission.post_event_restricted.banner.title",
             "permission.post_event.title",
-            "permission.accessibility.description.shared",
+            "permission.accessibility.description",
+            "permission.post_event.granted.accessibility",
+            "permission.post_event.granted.device_control",
+            "permission.post_event.granted.split",
             "permission.post_event.setup.accessibility",
             "permission.post_event.setup.device_control",
             "permission.post_event.setup.split"
@@ -397,6 +400,8 @@ struct RuntimePermissionDiagnosticsTests {
 
         for language in [AppLanguage.english, .simplifiedChinese] {
             store.select(language)
+            let grantedSplitDetail = store.text("permission.post_event.granted.split")
+            #expect(grantedSplitDetail.contains("Override System Protections"))
             let splitDetail = store.text("permission.post_event.setup.split")
             #expect(splitDetail.contains("Override System Protections"))
             #expect(splitDetail.contains("Bypass System Protections"))

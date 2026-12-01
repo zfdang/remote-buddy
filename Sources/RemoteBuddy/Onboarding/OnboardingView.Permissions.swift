@@ -22,9 +22,9 @@ extension OnboardingView {
                     titleKey: "permission.bluetooth.title", detailKey: "permission.bluetooth.description",
                     granted: bluetoothAuthorization == .allowedAlways, action: requestBluetoothPermission)
             case .accessibility:
-                SetupPermissionRow(id: "permission.accessibility", icon: "hand.point.up.left",
+                SetupPermissionRow(id: "permission.accessibility", icon: "accessibility",
                     titleKey: keyboardPermissions.accessibilityTitleKey,
-                    detailKey: keyboardPermissions.accessibilityDetailKey,
+                    detailKey: "permission.accessibility.description",
                     granted: accessibilityGranted, action: requestAccessibilityPermission)
             case .inputMonitoring:
                 SetupPermissionRow(id: "permission.input-monitoring", icon: "keyboard",
@@ -34,9 +34,7 @@ extension OnboardingView {
             case .postEvent:
                 SetupPermissionRow(id: "permission.post-event", icon: "command",
                     titleKey: "permission.post_event.title",
-                    detailKey: postEventAccessGranted
-                        ? "permission.post_event.description"
-                        : keyboardPermissions.postEventSetupDetailKey,
+                    detailKey: keyboardPermissions.postEventDetailKey(granted: postEventAccessGranted),
                     granted: postEventAccessGranted, action: requestPostEventPermission)
             }
         }

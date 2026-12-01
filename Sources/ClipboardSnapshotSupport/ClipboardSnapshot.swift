@@ -26,11 +26,33 @@ public enum ClipboardSnapshot {
 
     public typealias Contents = [[Value]]
 
-    public static func capture(_ board: NSPasteboard) -> Contents? {
-        if #available(macOS 15.4, *), board.accessBehavior == .alwaysDeny { return nil }
-        guard let items = board.pasteboardItems,
-              items.allSatisfy({ !$0.types.contains(transientType) && !$0.types.contains(concealedType) })
-        else { return nil }
+    public enum CaptureFailureReason: String, Codable, Sendable, Equatable {
+        case accessDenied = "access_denied"
+        case accessRequiresConfirmation = "access_ask"
+        case sensitiveContent = "sensitive_content"
+        case unavailable = "unavailable"
+        case oversized = "oversized"
+    }
+
+    public enum CaptureResult: Codable, Sendable {
+        case captured(Contents)
+        case failed(CaptureFailureReason)
+    }
+
+    public static func captureWithReason(_ board: NSPasteboard) -> CaptureResult {
+        if #available(macOS 15.4, *) {
+            switch board.accessBehavior {
+            case .alwaysDeny:
+                return .failed(.accessDenied)
+            case .ask:
+                return .failed(.accessRequiresConfirmation)
+            default:
+                break
+            }
+        }
+        guard let items = board.pasteboardItems else { return .failed(.unavailable) }
+        guard items.allSatisfy({ !$0.types.contains(transientType) && !$0.types.contains(concealedType) })
+        else { return .failed(.sensitiveContent) }
 
         let maximumBytes = 32 * 1_024 * 1_024
         var result: Contents = []
@@ -39,13 +61,19 @@ public enum ClipboardSnapshot {
             var values: [Value] = []
             for type in item.types {
                 // A partial snapshot would silently lose clipboard formats during restoration.
-                guard let data = item.data(forType: type), data.count <= maximumBytes - size else { return nil }
+                guard let data = item.data(forType: type) else { return .failed(.unavailable) }
+                guard data.count <= maximumBytes - size else { return .failed(.oversized) }
                 size += data.count
                 values.append(.init(type: type.rawValue, data: data))
             }
             result.append(values)
         }
-        return result
+        return .captured(result)
+    }
+
+    public static func capture(_ board: NSPasteboard) -> Contents? {
+        guard case let .captured(contents) = captureWithReason(board) else { return nil }
+        return contents
     }
 
     /// The enclosing app and the embedded service use their installed peer's

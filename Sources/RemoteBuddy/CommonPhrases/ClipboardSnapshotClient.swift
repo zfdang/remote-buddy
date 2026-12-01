@@ -8,17 +8,17 @@ enum ClipboardSnapshotClient {
     static func readGeneralClipboard(
         bundleURL: URL = Bundle.main.bundleURL,
         logger: (String) -> Void = AppLogger.shared.write
-    ) -> ClipboardSnapshot.Contents? {
+    ) -> ClipboardSnapshot.CaptureResult {
         let serviceURL = bundleURL.appendingPathComponent(
             "Contents/XPCServices/ClipboardSnapshotService.xpc", isDirectory: true
         )
         guard FileManager.default.fileExists(atPath: serviceURL.path) else {
             logger("COMMON_PHRASES XPC failed reason=service_missing")
-            return nil
+            return .failed(.unavailable)
         }
         guard let requirement = ClipboardSnapshot.peerRequirement(at: serviceURL) else {
             logger("COMMON_PHRASES XPC failed reason=peer_requirement_unavailable")
-            return nil
+            return .failed(.unavailable)
         }
         let connection = NSXPCConnection(serviceName: ClipboardSnapshot.serviceIdentifier)
         connection.setCodeSigningRequirement(requirement)
@@ -40,7 +40,7 @@ enum ClipboardSnapshotClient {
         timeout: TimeInterval,
         logger: (String) -> Void,
         sendRequest: (@escaping @Sendable (Result<Data?, Error>) -> Void) -> Void
-    ) -> ClipboardSnapshot.Contents? {
+    ) -> ClipboardSnapshot.CaptureResult {
         let signal = DispatchSemaphore(value: 0)
         let response = OSAllocatedUnfairLock<Result<Data?, Error>?>(initialState: nil)
         sendRequest { result in
@@ -54,21 +54,26 @@ enum ClipboardSnapshotClient {
         guard signal.wait(timeout: .now() + timeout) == .success,
               let result = response.withLock({ $0 }) else {
             logger("COMMON_PHRASES XPC failed reason=timeout")
-            return nil
+            return .failed(.unavailable)
         }
         switch result {
         case .success(nil):
-            return nil
+            logger("COMMON_PHRASES XPC failed reason=empty_response")
+            return .failed(.unavailable)
         case .success(let data?):
             do {
-                return try PropertyListDecoder().decode(ClipboardSnapshot.Contents.self, from: data)
+                let decoded = try PropertyListDecoder().decode(ClipboardSnapshot.CaptureResult.self, from: data)
+                if case let .failed(reason) = decoded {
+                    logger("COMMON_PHRASES XPC failed reason=\(reason.rawValue)")
+                }
+                return decoded
             } catch {
                 logger("COMMON_PHRASES XPC failed reason=invalid_response")
-                return nil
+                return .failed(.unavailable)
             }
         case .failure(let error):
             logger("COMMON_PHRASES XPC failed reason=connection_error " + AppLogger.errorFields(error))
-            return nil
+            return .failed(.unavailable)
         }
     }
 }

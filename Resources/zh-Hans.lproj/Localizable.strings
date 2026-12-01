@@ -965,6 +965,7 @@
 "common_phrases.error.input_unavailable" = "无法确认当前输入位置。请先点击目标输入框再试；部分非标准界面应用可能不支持 macOS 辅助功能定位。";
 "common_phrases.error.target_changed" = "输入目标已改变，请重新打开常用语。";
 "common_phrases.error.clipboard_write_failed" = "无法安全暂存或写入剪贴板。如系统询问，请允许剪贴板访问后重试。";
+"common_phrases.error.clipboard_permission_required" = "系统当前限制或每次询问剪贴板访问。请在「系统设置 → 隐私与安全性 → 从其他 App 粘贴」中将遥控搭子设为“允许”后重试。";
 "common_phrases.error.clipboard_restore_failed" = "粘贴后未能恢复剪贴板，请检查剪贴板内容。";
 "common_phrases.error.paste_failed" = "粘贴指令未能发送。请松开修饰键后重试，并确认辅助功能权限仍已开启。";
 "common_phrases.error.cancelled" = "插入已取消。";

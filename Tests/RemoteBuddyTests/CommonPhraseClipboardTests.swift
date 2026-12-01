@@ -9,31 +9,79 @@ struct CommonPhraseClipboardTests {
         let bundle = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: bundle) }
         var logs: [String] = []
-        #expect(ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) == nil)
+        guard case .failed(.unavailable) = ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) else {
+            Issue.record("Expected missing service failure")
+            return
+        }
         let service = bundle.appendingPathComponent("Contents/XPCServices/ClipboardSnapshotService.xpc")
         try FileManager.default.createDirectory(at: service, withIntermediateDirectories: true)
-        #expect(ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) == nil)
+        guard case .failed(.unavailable) = ClipboardSnapshotClient.readGeneralClipboard(bundleURL: bundle, logger: { logs.append($0) }) else {
+            Issue.record("Expected unavailable peer requirement failure")
+            return
+        }
         #expect(logs == [
             "COMMON_PHRASES XPC failed reason=service_missing",
             "COMMON_PHRASES XPC failed reason=peer_requirement_unavailable"
         ])
     }
 
-    @Test func clipboardServiceLogsTransportAndTimeoutWithoutPayload() {
+    @Test func clipboardServiceLogsTransportAndTimeoutWithoutPayload() throws {
         var logs: [String] = []
         let failure = NSError(domain: "clipboard.fixture", code: 42,
             userInfo: [NSLocalizedDescriptionKey: "private clipboard fixture"])
-        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+        let transportResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
             reply(.failure(failure))
             reply(.success(nil))
-        } == nil)
-        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { _ in } == nil)
-        #expect(ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+        }
+        guard case .failed(.unavailable) = transportResult else {
+            Issue.record("Expected transport failure")
+            return
+        }
+        let timeoutResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { _ in }
+        guard case .failed(.unavailable) = timeoutResult else {
+            Issue.record("Expected timeout failure")
+            return
+        }
+        let emptyResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
             reply(.success(nil))
-        } == nil)
+        }
+        guard case .failed(.unavailable) = emptyResult else {
+            Issue.record("Expected empty response failure")
+            return
+        }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let askData = try encoder.encode(CommonPhraseClipboardPaste.CaptureResult.failed(.accessRequiresConfirmation))
+        let sensitiveData = try encoder.encode(CommonPhraseClipboardPaste.CaptureResult.failed(.sensitiveContent))
+        let oversizedData = try encoder.encode(CommonPhraseClipboardPaste.CaptureResult.failed(.oversized))
+        let askResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+            reply(.success(askData))
+        }
+        guard case .failed(.accessRequiresConfirmation) = askResult else {
+            Issue.record("Expected accessRequiresConfirmation failure")
+            return
+        }
+        let sensitiveResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+            reply(.success(sensitiveData))
+        }
+        guard case .failed(.sensitiveContent) = sensitiveResult else {
+            Issue.record("Expected sensitiveContent failure")
+            return
+        }
+        let oversizedResult = ClipboardSnapshotClient.awaitSnapshot(timeout: 0, logger: { logs.append($0) }) { reply in
+            reply(.success(oversizedData))
+        }
+        guard case .failed(.oversized) = oversizedResult else {
+            Issue.record("Expected oversized failure")
+            return
+        }
         #expect(logs == [
             "COMMON_PHRASES XPC failed reason=connection_error error_domain=clipboard.fixture error_code=42",
-            "COMMON_PHRASES XPC failed reason=timeout"
+            "COMMON_PHRASES XPC failed reason=timeout",
+            "COMMON_PHRASES XPC failed reason=empty_response",
+            "COMMON_PHRASES XPC failed reason=access_ask",
+            "COMMON_PHRASES XPC failed reason=sensitive_content",
+            "COMMON_PHRASES XPC failed reason=oversized"
         ])
     }
 
@@ -649,5 +697,32 @@ struct CommonPhraseClipboardTests {
         #expect(secondResult == nil)
         #expect(postedCount == 1)
         #expect(board.string(forType: .string) == "fresh phrase")
+    }
+
+    @Test(arguments: [
+        CommonPhraseClipboardPaste.CaptureFailureReason.accessRequiresConfirmation,
+        .accessDenied,
+    ])
+    func clipboardAccessRestrictionFailsFastWithPermissionGuidance(reason: CommonPhraseClipboardPaste.CaptureFailureReason) {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        var logs: [String] = []
+        let writer = CommonPhraseClipboardPaste(
+            board: board,
+            modifierFlags: { [] },
+            logger: { logs.append($0) },
+            readClipboard: { $0() },
+            captureBoard: { _ in .failed(reason) },
+            postPaste: {
+                Issue.record("Must not paste when clipboard access requires permission")
+                return true
+            }
+        )
+        var result: String?
+        writer.paste("phrase", validate: { $0(nil) }, canSubmit: { true }) { result = $0 }
+        #expect(result == "clipboard_permission_required")
+        #expect(logs.contains("COMMON_PHRASES SNAPSHOT failed reason=\(reason.rawValue)"))
+        #expect(board.string(forType: .string) == "original")
     }
 }

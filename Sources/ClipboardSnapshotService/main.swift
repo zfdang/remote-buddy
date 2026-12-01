@@ -17,11 +17,12 @@ private final class SnapshotReader: NSObject, ClipboardSnapshotService {
                 if !finished.withLock({ $0 }) { _exit(EXIT_FAILURE) }
             }
             watchdog.resume()
-            let data = ClipboardSnapshot.capture(.general).flatMap { contents -> Data? in
+            let captureResult = ClipboardSnapshot.captureWithReason(.general)
+            let data: Data? = {
                 let encoder = PropertyListEncoder()
                 encoder.outputFormat = .binary
-                return try? encoder.encode(contents)
-            }
+                return try? encoder.encode(captureResult)
+            }()
             finished.withLock { $0 = true }
             watchdog.cancel()
             reply(data)

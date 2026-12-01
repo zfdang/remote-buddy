@@ -968,6 +968,7 @@
 "common_phrases.error.input_unavailable" = "The current input location could not be verified. Click the target input field and try again; some apps may not support macOS Accessibility field detection.";
 "common_phrases.error.target_changed" = "The input target changed. Open Common Phrases again.";
 "common_phrases.error.clipboard_write_failed" = "Could not safely save or write the clipboard. Allow clipboard access if prompted, then try again.";
+"common_phrases.error.clipboard_permission_required" = "Clipboard access is currently restricted or asks for confirmation. Set Remote Buddy to Allow in System Settings → Privacy & Security → Paste from Other Apps, then try again.";
 "common_phrases.error.clipboard_restore_failed" = "Could not restore the clipboard after pasting. Check your clipboard.";
 "common_phrases.error.paste_failed" = "The paste command could not be sent. Release modifier keys and retry, and confirm Accessibility permission is still enabled.";
 "common_phrases.error.cancelled" = "Insertion cancelled.";

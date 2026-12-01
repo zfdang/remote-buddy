@@ -23,4 +23,28 @@ struct AudioEngineExceptionTests {
             #expect(error.code == 73)
         }
     }
+
+    @Test func preservesObjectiveCAndCppExceptionDetailsAndGuardsNullPointers() {
+        do {
+            try AudioEngineSafety.start(AudioFixtureObjectiveCExceptionStartEngine())
+            Issue.record("Expected Objective-C exception error")
+        } catch {
+            let error = error as NSError
+            #expect(error.domain == "com.zfdang.remote-buddy.audio-exception")
+            #expect(error.code == 1)
+            #expect(error.localizedDescription.contains("Simulated start ObjC exception"))
+        }
+
+        do {
+            try AudioEngineSafety.start(AudioFixtureCppExceptionStartEngine())
+            Issue.record("Expected C++ exception error")
+        } catch {
+            let error = error as NSError
+            #expect(error.domain == "com.zfdang.remote-buddy.audio-exception")
+            #expect(error.code == 2)
+            #expect(error.localizedDescription.contains("Simulated start C++ exception"))
+        }
+
+        #expect(AudioFixtureHandlesNullOutputPointers())
+    }
 }

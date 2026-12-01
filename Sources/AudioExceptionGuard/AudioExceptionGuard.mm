@@ -2,8 +2,18 @@
 #import <os/log.h>
 #include <exception>
 
+static NSString *const RemoteBuddyAudioExceptionErrorDomain = @"com.zfdang.remote-buddy.audio-exception";
+
+static NSError *MakeAudioExceptionError(NSInteger code, NSString *description, NSDictionary * _Nullable extraInfo) {
+    NSMutableDictionary *userInfo = [NSMutableDictionary dictionaryWithObject:description forKey:NSLocalizedDescriptionKey];
+    if (extraInfo != nil) {
+        [userInfo addEntriesFromDictionary:extraInfo];
+    }
+    return [NSError errorWithDomain:RemoteBuddyAudioExceptionErrorDomain code:code userInfo:userInfo];
+}
+
 // Only blocks defined in this file may execute inside the exception boundary.
-static BOOL TryAudioOperation(void (NS_NOESCAPE ^operation)(void)) {
+static BOOL TryAudioOperationWithError(void (NS_NOESCAPE ^operation)(void), NSError * _Nullable * _Nullable outError) {
     try {
         @try {
             operation();
@@ -15,19 +25,44 @@ static BOOL TryAudioOperation(void (NS_NOESCAPE ^operation)(void)) {
                 exception.name,
                 exception.reason
             );
+            if (outError != nullptr) {
+                NSString *name = exception.name ?: @"NSException";
+                NSString *reason = exception.reason ?: @"";
+                NSString *description = reason.length > 0
+                    ? [NSString stringWithFormat:@"%@: %@", name, reason]
+                    : name;
+                *outError = MakeAudioExceptionError(1, description, @{
+                    @"ExceptionName": name,
+                    @"ExceptionReason": reason,
+                });
+            }
             return NO;
         }
     } catch (const std::exception &exception) {
+        const char *what = exception.what();
         os_log_error(
             OS_LOG_DEFAULT,
             "Audio operation threw C++ exception: %{public}s",
-            exception.what()
+            what
         );
+        if (outError != nullptr) {
+            NSString *description = (what != nullptr && what[0] != '\0')
+                ? [NSString stringWithUTF8String:what] ?: @"C++ std::exception"
+                : @"C++ std::exception";
+            *outError = MakeAudioExceptionError(2, description, nil);
+        }
         return NO;
     } catch (...) {
         os_log_error(OS_LOG_DEFAULT, "Audio operation threw unknown C++ exception");
+        if (outError != nullptr) {
+            *outError = MakeAudioExceptionError(3, @"Unknown C++ exception", nil);
+        }
         return NO;
     }
+}
+
+static BOOL TryAudioOperation(void (NS_NOESCAPE ^operation)(void)) {
+    return TryAudioOperationWithError(operation, nullptr);
 }
 
 BOOL RemoteBuddyTryPlayAudioPlayerNode(AVAudioPlayerNode *player) {
@@ -72,11 +107,14 @@ BOOL RemoteBuddyTryPrepareAudioEngine(AVAudioEngine *engine) {
     return TryAudioOperation(^{ [engine prepare]; });
 }
 
-BOOL RemoteBuddyTryStartAudioEngine(AVAudioEngine *engine, NSError **error) {
+BOOL RemoteBuddyTryStartAudioEngine(AVAudioEngine *engine, NSError * _Nullable * _Nullable error) {
     __block BOOL started = NO;
     __block NSError *startError = nil;
-    BOOL completed = TryAudioOperation(^{ started = [engine startAndReturnError:&startError]; });
-    *error = startError;
+    NSError *exceptionError = nil;
+    BOOL completed = TryAudioOperationWithError(^{ started = [engine startAndReturnError:&startError]; }, &exceptionError);
+    if (error != nullptr) {
+        *error = completed ? startError : (startError ?: exceptionError);
+    }
     return completed && started;
 }
 
@@ -99,7 +137,7 @@ OSStatus RemoteBuddySelectAudioUnitDevice(AudioUnit unit, AudioDeviceID device) 
     return status;
 }
 
-BOOL RemoteBuddyReadAudioUnitDevice(AudioUnit unit, AudioDeviceID *device) {
+BOOL RemoteBuddyReadAudioUnitDevice(AudioUnit _Nullable unit, AudioDeviceID * _Nullable device) {
     __block AudioDeviceID result = kAudioObjectUnknown;
     __block OSStatus status = -1;
     BOOL completed = TryAudioOperation(^{
@@ -110,6 +148,8 @@ BOOL RemoteBuddyReadAudioUnitDevice(AudioUnit unit, AudioDeviceID *device) {
     if (!completed || status != noErr) {
         return NO;
     }
-    *device = result;
+    if (device != nullptr) {
+        *device = result;
+    }
     return YES;
 }

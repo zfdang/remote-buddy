@@ -6,6 +6,9 @@ extern "C" {
 BOOL AudioFixtureCatchesCppException(void);
 BOOL AudioFixtureCatchesObjectiveCException(void);
 AVAudioEngine *AudioFixtureFailingStartEngine(void);
+AVAudioEngine *AudioFixtureObjectiveCExceptionStartEngine(void);
+AVAudioEngine *AudioFixtureCppExceptionStartEngine(void);
+BOOL AudioFixtureHandlesNullOutputPointers(void);
 #ifdef __cplusplus
 }
 #endif

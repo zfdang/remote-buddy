@@ -251,5 +251,39 @@ struct SessionRecoveryTests {
         #expect(context.failureReason == .bluetoothPermissionDenied)
     }
 
+    @Test func backgroundBufferDrainClaimsRequestsBeforeDeadlineCanForceTimeout() async {
+        let clock = ControlledTestScheduler()
+        let output = VirtualAudioOutput(
+            logger: { _ in },
+            uptime: { Double(clock.now) / 1_000 },
+            scheduleDrainDeadline: clock.voiceSchedule
+        )
+        output.registerPendingVoiceBuffer()
+        let generation = output.playbackGeneration
+        var outcomes: [VirtualAudioDrainOutcome] = []
+        output.endSessionAfterDraining(maximumDelay: 0.75) { outcomes.append($0) }
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                output.scheduledVoiceBufferDidFinish(
+                    sampleCount: 0,
+                    generation: generation,
+                    deliveryGeneration: 0
+                )
+                continuation.resume()
+            }
+        }
+
+        // Simulate the deadline firing and a new session starting before the main-queue callback drains.
+        output.registerPendingVoiceBuffer()
+        clock.advance(to: 750)
+        #expect(output.pendingVoiceBufferCountForDiagnostics == 1)
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(outcomes == [.normal])
+        #expect(output.pendingVoiceBufferCountForDiagnostics == 1)
+    }
 
 }

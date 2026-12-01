@@ -120,6 +120,14 @@ extension VirtualAudioOutput {
 
     func flushPlayer() {
         playbackLock.lock()
+        let interrupted = interruptPendingPlaybackLocked()
+        playbackLock.unlock()
+        completeInterruptedPlayback(interrupted, reason: "player_flush")
+    }
+
+    private func interruptPendingPlaybackLocked() -> (
+        contexts: [String], buffers: Int, samples: Int, drains: [DrainRequest]
+    ) {
         let interruptedContexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
         let interruptedBuffers = pendingVoiceBufferCount
         let interruptedSamples = pendingVoiceSampleCount
@@ -141,10 +149,31 @@ extension VirtualAudioOutput {
         let interruptedDrains = drainRequests
         drainRequests.removeAll(keepingCapacity: true)
         drainGeneration &+= 1
-        playbackLock.unlock()
-        for context in interruptedContexts {
+        return (interruptedContexts, interruptedBuffers, interruptedSamples, interruptedDrains)
+    }
+
+    private func completeInterruptedPlayback(
+        _ interrupted: (contexts: [String], buffers: Int, samples: Int, drains: [DrainRequest]),
+        reason: String
+    ) {
+        for context in interrupted.contexts {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
+        resetAndRestartPlayer()
+        drainReporter.complete(
+            interrupted.drains,
+            outcome: .forced,
+            phase: "completed",
+            result: "forced",
+            reason: reason,
+            pendingBuffers: 0,
+            pendingSamples: 0,
+            interruptedBuffers: interrupted.buffers,
+            interruptedSamples: interrupted.samples
+        )
+    }
+
+    private func resetAndRestartPlayer() {
         let restartPlayer: @Sendable () -> Void = { [weak self] in
             guard let self,
                   let player = self.player,
@@ -162,17 +191,6 @@ extension VirtualAudioOutput {
         } else {
             engineQueue.async(execute: restartPlayer)
         }
-        drainReporter.complete(
-            interruptedDrains,
-            outcome: .forced,
-            phase: "completed",
-            result: "forced",
-            reason: "player_flush",
-            pendingBuffers: 0,
-            pendingSamples: 0,
-            interruptedBuffers: interruptedBuffers,
-            interruptedSamples: interruptedSamples
-        )
     }
 
     func scheduledVoiceBufferDidFinish(
@@ -181,7 +199,7 @@ extension VirtualAudioOutput {
         deliveryGeneration: Int,
         isPreRoll: Bool = false
     ) {
-        var completionGeneration: UInt64?
+        var completedDrainRequests: [DrainRequest] = []
         var drainedContexts: [String] = []
         playbackLock.lock()
         guard generation == playbackGeneration else {
@@ -209,35 +227,18 @@ extension VirtualAudioOutput {
             drainedContexts = pendingDrainLogContexts
             pendingDrainLogContexts.removeAll()
             if !drainRequests.isEmpty {
-                completionGeneration = drainGeneration
+                completedDrainRequests = drainRequests
+                drainRequests.removeAll(keepingCapacity: true)
+                drainGeneration &+= 1
             }
         }
         playbackLock.unlock()
         for context in drainedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK drained \(context) pending_buffers=0")
         }
-        guard let completionGeneration else { return }
-        DispatchQueue.main.async { [weak self] in
-            self?.finishDrainedSessionIfNeeded(
-                generation: completionGeneration
-            )
-        }
-    }
-
-    func finishDrainedSessionIfNeeded(
-        generation: UInt64
-    ) {
-        playbackLock.lock()
-        let shouldFinish = generation == drainGeneration && pendingVoiceBufferCount == 0
-        let requests = shouldFinish ? drainRequests : []
-        if shouldFinish {
-            drainRequests.removeAll(keepingCapacity: true)
-            drainGeneration &+= 1
-        }
-        playbackLock.unlock()
-        guard shouldFinish else { return }
+        guard !completedDrainRequests.isEmpty else { return }
         drainReporter.complete(
-            requests,
+            completedDrainRequests,
             outcome: .normal,
             phase: "completed",
             result: "normal",
@@ -249,28 +250,13 @@ extension VirtualAudioOutput {
 
     func finishDrainIfNeeded(generation: UInt64) {
         playbackLock.lock()
-        let shouldFinish = generation == drainGeneration && !drainRequests.isEmpty
-        let requests = shouldFinish ? drainRequests : []
-        let pendingBuffers = pendingVoiceBufferCount
-        let pendingSamples = pendingVoiceSampleCount
-        if shouldFinish {
-            drainRequests.removeAll(keepingCapacity: true)
-            drainGeneration &+= 1
+        guard generation == drainGeneration, !drainRequests.isEmpty else {
+            playbackLock.unlock()
+            return
         }
+        let interrupted = interruptPendingPlaybackLocked()
         playbackLock.unlock()
-        guard shouldFinish else { return }
-        flushPlayer()
-        drainReporter.complete(
-            requests,
-            outcome: .forced,
-            phase: "completed",
-            result: "forced",
-            reason: "deadline",
-            pendingBuffers: 0,
-            pendingSamples: 0,
-            interruptedBuffers: pendingBuffers,
-            interruptedSamples: pendingSamples
-        )
+        completeInterruptedPlayback(interrupted, reason: "deadline")
     }
 
     private static func milliseconds(_ interval: TimeInterval?) -> Int {

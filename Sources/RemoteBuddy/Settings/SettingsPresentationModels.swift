@@ -489,3 +489,16 @@ enum MappingSelectionPolicy {
         return RemoteButton.allCases.first(where: activeButtons.contains) ?? current
     }
 }
+
+enum SettingsPermissionPollingPolicy {
+    static func needsPolling(
+        bluetoothGranted: Bool,
+        inputMonitoringGranted: Bool,
+        accessibilityGranted: Bool,
+        postEventAccessGranted: Bool,
+        hasRuntimeIssue: Bool
+    ) -> Bool {
+        !(bluetoothGranted && inputMonitoringGranted && accessibilityGranted && postEventAccessGranted) ||
+            hasRuntimeIssue
+    }
+}

@@ -93,6 +93,22 @@ struct SettingsView: View {
             : .available)
     }
 
+    private var showsPermissionStatus: Bool {
+        [.general, .connection, .permissions, .applicationIntegration].contains(selectedSection)
+    }
+
+    private var permissionPollingSection: SettingsSection? {
+        guard showsPermissionStatus, !SettingsVisualRenderingPolicy.isScreenshotHarness,
+              SettingsPermissionPollingPolicy.needsPolling(
+                bluetoothGranted: bluetoothAuthorization == .allowedAlways,
+                inputMonitoringGranted: inputMonitoringGranted,
+                accessibilityGranted: accessibilityGranted,
+                postEventAccessGranted: postEventAccessGranted,
+                hasRuntimeIssue: model.runtimePermissionIssue != nil)
+        else { return nil }
+        return selectedSection
+    }
+
     var body: some View {
         AdaptiveSettingsViewport(minimumSize: minimumContentSize) {
             settingsContent
@@ -151,16 +167,16 @@ struct SettingsView: View {
             installedPresetBundleIdentifiers = identifiers
         }
         .task(id: selectedSection) { @MainActor in
-            guard selectedSection == .general ||
-                    selectedSection == .connection ||
-                    selectedSection == .permissions ||
-                    selectedSection == .applicationIntegration,
-                  !SettingsVisualRenderingPolicy.isScreenshotHarness else { return }
+            guard showsPermissionStatus, !SettingsVisualRenderingPolicy.isScreenshotHarness else { return }
             model.refreshAudioDevices()
-            while !Task.isCancelled {
-                refreshPermissionStates()
+            refreshPermissionStates()
+        }
+        .task(id: permissionPollingSection) { @MainActor in
+            while permissionPollingSection != nil && !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
+                guard !Task.isCancelled else { return }
+                refreshPermissionStates()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

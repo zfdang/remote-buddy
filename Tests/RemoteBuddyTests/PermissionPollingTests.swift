@@ -4,6 +4,18 @@ import Testing
 
 @Suite("Shared permission polling")
 struct PermissionPollingTests {
+    @Test func settingsPollOnlyWhilePermissionOrRecoveryIsPending() {
+        #expect(!SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
+            inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true,
+            hasRuntimeIssue: false))
+        #expect(SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
+            inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: false,
+            hasRuntimeIssue: false))
+        #expect(SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
+            inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true,
+            hasRuntimeIssue: true))
+    }
+
     @Test func subscribersShareOneTimerAndLastCancellationStopsIt() {
         let clock = ControlledTestScheduler()
         var granted = true

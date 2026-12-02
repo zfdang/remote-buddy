@@ -367,7 +367,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
 
     var presetApplication: PresetApplication? {
         switch self {
-        case .openRemoteBuddy: return .remoteMic
+        case .openRemoteBuddy: return .remoteBuddy
         case .openCodex: return .codex
         case .openClaude: return .claude
         case .openChatGPT: return .chatGPT

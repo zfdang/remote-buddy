@@ -72,7 +72,7 @@ enum ApplicationFocusStrategy: Equatable {
 }
 
 enum PresetApplication: String, CaseIterable, Identifiable {
-    case remoteMic
+    case remoteBuddy
     case codex
     case claude
     case chatGPT
@@ -103,7 +103,7 @@ enum PresetApplication: String, CaseIterable, Identifiable {
     @MainActor
     func displayName(using localization: LocalizationStore) -> String {
         switch self {
-        case .remoteMic: return localization.text("app.name")
+        case .remoteBuddy: return localization.text("app.name")
         case .codex: return "Codex"
         case .claude: return "Claude"
         case .chatGPT: return "ChatGPT"
@@ -133,7 +133,7 @@ enum PresetApplication: String, CaseIterable, Identifiable {
 
     var bundleIdentifier: String {
         switch self {
-        case .remoteMic: return "com.zfdang.remote-buddy"
+        case .remoteBuddy: return "com.zfdang.remote-buddy"
         case .codex: return "com.openai.codex"
         case .claude: return "com.anthropic.claudefordesktop"
         case .chatGPT: return "com.openai.chat"
@@ -187,7 +187,7 @@ enum PresetApplication: String, CaseIterable, Identifiable {
     }
 
     static var installedBundleIdentifiers: Set<String> {
-        var identifiers: Set<String> = [remoteMic.bundleIdentifier]
+        var identifiers: Set<String> = [remoteBuddy.bundleIdentifier]
         for application in allCases {
             for bundleID in application.bundleIdentifiers {
                 if NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil {

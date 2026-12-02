@@ -4,7 +4,7 @@ import Foundation
 
 extension KeyboardInjector {
     static func defaultPresetApplicationURL(_ bundleIdentifier: String) -> URL? {
-        if bundleIdentifier == PresetApplication.remoteMic.bundleIdentifier {
+        if bundleIdentifier == PresetApplication.remoteBuddy.bundleIdentifier {
             return Bundle.main.bundleURL
         }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)

@@ -26,7 +26,7 @@ struct SettingsView: View {
     @State var selectedRemoteButton: RemoteButton = .ok
     @State var isMappingSelectionLocked = true
     @State var mappingEditingTarget: ShortcutEditingTarget?
-    @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteMic.bundleIdentifier]
+    @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteBuddy.bundleIdentifier]
     @State private var presetInventoryRevision = 0
     @State var mappingActionFilter: MappingActionFilter = .basicKeys
     /// nil edits the selected remote's default mapping; a bundle ID edits that app's overrides.

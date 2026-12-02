@@ -47,7 +47,7 @@ extension HIDRemoteMonitor {
         enabled: Bool
     ) -> Bool {
         guard enabled, action != .disabled else { return false }
-        guard frontmostBundleIdentifier == PresetApplication.remoteMic.bundleIdentifier else {
+        guard frontmostBundleIdentifier == PresetApplication.remoteBuddy.bundleIdentifier else {
             return true
         }
         return ![.arrowUp, .arrowDown, .arrowLeft, .arrowRight, .deleteBackward].contains(action)
@@ -100,7 +100,7 @@ extension HIDRemoteMonitor {
                   profileID: profileID,
                   applicationScope: applicationScope
               ),
-              frontmostBundleIdentifier() != PresetApplication.remoteMic.bundleIdentifier
+              frontmostBundleIdentifier() != PresetApplication.remoteBuddy.bundleIdentifier
         else { return false }
         return (button == .left && action == .arrowLeft) ||
             (button == .right && action == .arrowRight)

@@ -175,3 +175,12 @@ struct VoiceToolAdapterProfile: Equatable {
     }
 }
 
+extension OnboardingVoiceTool {
+    var supportsHoldVoiceRecording: Bool {
+        switch self {
+        case .typeless, .bageshuo, .macosDictation: return false
+        case .weixin, .doubao, .chatterfly, .voiceBuddy, .wisprFlow, .unselected, .other: return true
+        }
+    }
+}
+

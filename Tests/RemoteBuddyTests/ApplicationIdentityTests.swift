@@ -17,8 +17,8 @@ struct ApplicationIdentityTests {
         #expect(plist["CFBundleIdentifier"] as? String == ApplicationInstanceGuard.fallbackBundleIdentifier)
     }
 
-    @Test func presetApplicationRemoteMicBundleIdentifierMatchesInfoIdentifier() throws {
-        #expect(PresetApplication.remoteMic.bundleIdentifier == ApplicationInstanceGuard.fallbackBundleIdentifier)
+    @Test func presetApplicationRemoteBuddyBundleIdentifierMatchesInfoIdentifier() throws {
+        #expect(PresetApplication.remoteBuddy.bundleIdentifier == ApplicationInstanceGuard.fallbackBundleIdentifier)
     }
 
     @Test func shippedInfoPlistDisablesSparkleAutomaticChecks() throws {

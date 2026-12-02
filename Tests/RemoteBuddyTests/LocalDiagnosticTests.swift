@@ -9,13 +9,11 @@ struct LocalDiagnosticTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let log = directory.appendingPathComponent("runtime.log")
         let logger = AppLogger(logURL: log, reportFailure: { _ in })
-        let event = try #require(PublicDiagnosticEvent(component: "settings", action: "load",
-            phase: "completed", result: "loaded", reason: "remote_profiles", source: "app"))
-        logger.record(event)
+        let entry = "SETTINGS loaded category=remote_profiles count=1"
+        logger.write(entry)
         logger.flush()
         let text = try String(contentsOf: log, encoding: .utf8)
-        #expect(text.contains(event.canonicalLine))
-        #expect(PublicDiagnosticEvent.parse(event.canonicalLine) == event)
+        #expect(text.contains(entry))
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
         #expect(files == [".remotebuddy-diagnostic-log.lock", "runtime.log"])
     }
@@ -25,9 +23,7 @@ struct LocalDiagnosticTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let log = directory.appendingPathComponent("runtime.log")
         let logger = AppLogger(logURL: log, reportFailure: { _ in }, isEnabled: false)
-        let event = try #require(PublicDiagnosticEvent(component: "settings", action: "load",
-            phase: "completed", result: "loaded", reason: "remote_profiles", source: "app"))
-        logger.record(event)
+        logger.write("SETTINGS loaded category=remote_profiles count=1")
         logger.flush()
         #expect(!FileManager.default.fileExists(atPath: directory.path))
         #expect(logger.appendingRecentLog(to: "Summary") == "Summary")

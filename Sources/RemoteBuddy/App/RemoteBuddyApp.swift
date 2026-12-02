@@ -161,11 +161,16 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         model.onboardingWindowIsActive = { [weak self] in
             (self?.isSettingsWindowOpen ?? false) && NSApp.isActive
         }
-        if let environmentEvent = AppEnvironmentSnapshot.current(
-            settings: model.settings
-        ).publicEvent {
-            AppLogger.shared.record(environmentEvent)
-        }
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
+        let appBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "development"
+        let audioKind = FirstUseDiagnosticSnapshot.audioDeviceKind(for: model.settings.selectedAudioDeviceUID)
+        AppLogger.shared.write(
+            "APP LAUNCH version=\(appVersion) build=\(appBuild) " +
+                "os=\(FirstUseDiagnosticSnapshot.systemVersion) " +
+                "arch=\(FirstUseDiagnosticSnapshot.architecture) " +
+                "language=\(model.settings.applicationLanguage.rawValue) " +
+                "audio=\(audioKind) voice_tool=\(model.settings.onboardingVoiceTool.rawValue)"
+        )
         let currentBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         let completedUpdate = model.settings.recordLaunchAndDetectCompletedUpdate(
             currentBuild: currentBuild,

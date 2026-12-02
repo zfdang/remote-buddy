@@ -3,7 +3,7 @@ import Foundation
 import os
 import OSLog
 
-final class AppLogger: PublicDiagnosticEventSink, @unchecked Sendable {
+final class AppLogger: @unchecked Sendable {
     struct Metadata: Equatable {
         let processID: Int32
         let version: String
@@ -284,15 +284,6 @@ final class AppLogger: PublicDiagnosticEventSink, @unchecked Sendable {
             }
             self.appendRecord(message: "\(normalizedEvent) END", date: eventDate)
         }
-    }
-
-    /// Structured diagnostics use the same local-only log as other runtime messages.
-    func record(_ event: PublicDiagnosticEvent) {
-        write(event.canonicalLine)
-    }
-
-    func write(publicEvent: PublicDiagnosticEvent) {
-        record(publicEvent)
     }
 
     func flush() {

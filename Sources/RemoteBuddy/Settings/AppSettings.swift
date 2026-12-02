@@ -478,10 +478,6 @@ final class AppSettings: ObservableObject {
                 "SETTINGS decode_failed category=\(diagnosticSettingCategory(key)) " +
                 "bytes=\(data.count) reason=\(diagnosticDecodeReason(error))"
             )
-            if let event = PublicDiagnosticEvent(
-                component: "settings", action: "load", phase: "failed", result: "defaults_applied",
-                reason: "\(diagnosticSettingCategory(key))_\(diagnosticDecodeReason(error))", source: "app"
-            ) { AppLogger.shared.record(event) }
             return nil
         }
     }
@@ -621,10 +617,7 @@ final class AppSettings: ObservableObject {
                 _ = Self.seedDefaultApplicationProfilesIfNeeded(in: &profiles[index])
             }
             remoteDeviceProfiles = profiles
-            if let event = PublicDiagnosticEvent(
-                component: "settings", action: "load", phase: "completed", result: "loaded",
-                reason: "remote_profiles", source: "app"
-            ) { AppLogger.shared.record(event) }
+            AppLogger.shared.write("SETTINGS loaded category=remote_profiles count=\(profiles.count)")
             let savedID = defaults.string(forKey: Keys.selectedRemoteProfileID).flatMap(UUID.init(uuidString:))
             selectedRemoteProfileID = remoteDeviceProfiles.contains(where: { $0.id == savedID })
                 ? savedID

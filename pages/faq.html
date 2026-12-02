@@ -66,7 +66,7 @@
           <li><strong>技术栈与架构：</strong>macOS 版使用原生 Swift / AppKit 开发，针对 CoreAudio 与 IOHID 系统深度优化；Windows 版采用原生 <strong>C# / .NET 10 LTS (WPF)</strong> 构建，自包含单文件绿色免安装发布（无需预装 .NET 运行库）。</li>
           <li><strong>麦克风驱动：</strong>macOS 版内嵌了自主研发的 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，随安装包一站式装好；Windows 版因内核驱动强制签名机制，<strong>需配合微软 WHQL 认证的第三方虚拟声卡 <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver ↗</a></strong>（软件向导内置一键下载与安装入口，会优先从官网镜像下载并支持 VB-Audio 官网回退）。</li>
           <li><strong>按键与型号支持：</strong>两个版本均完整实现 ATVV 语音协议状态机与首尾音防护时序。已验证 <strong>Google Chromecast 遥控器（G9N9N）</strong>、<strong>小米蓝牙语音遥控器 2 / 2 Pro</strong> 与 <strong>T1 飞鼠遥控器</strong>，支持单击、长按、双击触发快捷键、媒体控制或常用文本。</li>
-          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端（支持通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（默认 <code>Ctrl + Alt + V</code>）等全局语音工具。</li>
+          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端（支持通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（Remote Buddy 预设为 <code>Ctrl + Alt + V</code>，单击切换）等全局语音工具。</li>
         </ol>
         <p>如果你使用 Windows，可前往 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a>或 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases ↗</a>获取安装文件。</p>
       </div>
@@ -455,7 +455,7 @@
           <li><strong>微信输入法（WeType）：</strong>打开微信输入法设置 →「语音输入」页，勾选<strong>「快捷键全局生效」</strong>并选择<strong>「按住说话」</strong>（默认快捷键推荐 <code>Ctrl + F5</code>）。在 Remote Buddy 中同样保持「按住说话」。</li>
           <li><strong>豆包输入法 / 客户端：</strong>打开豆包设置 →「语音输入」页，将「全局唤起语音」设为<strong>「持续模式」</strong>，确保豆包「长按模式」快捷键与 Remote Buddy <strong>完全一致（区分左右修饰键）</strong>（例如默认的右 Alt <code>RAlt</code>，或左 <code>Ctrl + Shift + D</code>）。请<strong>以管理员身份运行</strong> Remote Buddy 并选择「按住说话」，首次使用会自动准备已签名的 USB/IP 虚拟键盘驱动。</li>
           <li><strong>Windows 语音听写（Win + H）：</strong>Windows 10/11 原生内置，无需安装第三方软件。将 Windows 系统默认输入麦克风设为 <code>CABLE Output (VB-Audio Virtual Cable)</code>，向导中选择「Windows 语音听写」（快捷键 <code>Win + H</code>，单击切换开始与停止）。</li>
-          <li><strong>Typeless 及其他支持全局快捷键的语音工具：</strong>Typeless 默认语音快捷键为 <code>Ctrl + Alt + V</code>（按住说话）。其他工具请在 Remote Buddy 向导录入相同的全局快捷键，再用遥控器验证转写。</li>
+          <li><strong>Typeless 及其他支持全局快捷键的语音工具：</strong>Typeless 的听写快捷键按一次开始，再按一次结束，Windows 默认用右 Alt。Remote Buddy 的 Typeless 预设采用「单击切换」和 <code>Ctrl + Alt + V</code>。请让两边的热键一致，再用遥控器验证转写。其他工具也请在向导录入对应的全局快捷键。</li>
         </ul>
       </div>
     </details>

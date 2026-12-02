@@ -75,11 +75,6 @@ enum SettingsScreenshotRenderer {
         let settings = AppSettings(defaults: defaults)
         settings.applicationLanguage = language
         settings.completeOnboarding()
-        if let iconIdentifier = ProcessInfo.processInfo.environment[
-            "REMOTE_BUDDY_SETTINGS_SCREENSHOT_APP_ICON"
-        ] {
-            settings.appIconIdentifier = AppIconIdentifier(rawValue: iconIdentifier)
-        }
         var remoteCardSystemNames: [UUID: String] = [:]
         var remoteCardBatteryLevels: [UUID: Int] = [:]
         var remoteCardPowerStates: [UUID: RemotePowerState] = [:]
@@ -212,7 +207,6 @@ enum SettingsScreenshotRenderer {
         let localization = LocalizationStore(settings: settings, resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
 
         _ = NSApplication.shared
-        AppIconController().apply(settings.appIconIdentifier, source: "screenshot")
         let previousAppearance = NSApp.appearance
         NSApp.appearance = appearance
         defer { NSApp.appearance = previousAppearance }

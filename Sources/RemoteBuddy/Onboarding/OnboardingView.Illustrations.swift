@@ -67,7 +67,7 @@ extension OnboardingView {
 
     private var welcomeIllustration: some View {
         VStack(spacing: 24) {
-            Image(nsImage: AppIconCatalog.brandLogoImage())
+            Image(nsImage: AppBrandLogo.image())
                 .resizable()
                 .scaledToFit()
                 .frame(width: 118, height: 118)

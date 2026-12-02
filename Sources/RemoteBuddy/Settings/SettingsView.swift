@@ -17,7 +17,6 @@ struct SettingsView: View {
     let refreshUpdateInformation: () -> Void
     let setDockIconVisible: (Bool) -> Void
     let setStatusBarIconVisible: (Bool) -> Void
-    let appIconCatalog: AppIconCatalog
     private let minimumContentSize: CGSize
     let permissionOverrides: SystemPermissionOverrides?
 
@@ -54,7 +53,6 @@ struct SettingsView: View {
         refreshUpdateInformation: @escaping () -> Void = {},
         setDockIconVisible: @escaping (Bool) -> Void = { _ in },
         setStatusBarIconVisible: @escaping (Bool) -> Void = { _ in },
-        appIconCatalog: AppIconCatalog? = nil,
         initialSection: SettingsSection? = nil,
         initialMappingEditingButton: RemoteButton? = nil,
         initialMappingEditingTrigger: ButtonTrigger = .singleClick,
@@ -70,7 +68,6 @@ struct SettingsView: View {
         self.refreshUpdateInformation = refreshUpdateInformation
         self.setDockIconVisible = setDockIconVisible
         self.setStatusBarIconVisible = setStatusBarIconVisible
-        self.appIconCatalog = appIconCatalog ?? .live()
         self.minimumContentSize = minimumContentSize
         self.permissionOverrides = permissionOverrides
         _selectedSection = State(initialValue: SettingsPageBehavior.initialSection(

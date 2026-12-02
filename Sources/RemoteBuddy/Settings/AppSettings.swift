@@ -48,7 +48,6 @@ final class AppSettings: ObservableObject {
         static let remoteDeviceProfiles = "remoteDeviceProfiles"
         static let selectedRemoteProfileID = "selectedRemoteProfileID"
         static let applicationLanguage = "applicationLanguage"
-        static let appIconIdentifier = "appIconIdentifier"
         static let showDockIcon = "showDockIcon"
         static let showStatusBarIcon = "showStatusBarIcon"
         static let statusItemIconStyle = "statusItemIconStyle"
@@ -222,12 +221,6 @@ final class AppSettings: ObservableObject {
 
     @Published var applicationLanguage: AppLanguage {
         didSet { defaults.set(applicationLanguage.rawValue, forKey: Keys.applicationLanguage) }
-    }
-
-    @Published var appIconIdentifier: AppIconIdentifier {
-        didSet {
-            defaults.set(appIconIdentifier.rawValue, forKey: Keys.appIconIdentifier)
-        }
     }
 
     @Published var showDockIcon: Bool {
@@ -553,11 +546,6 @@ final class AppSettings: ObservableObject {
         applicationLanguage = AppLanguage(
             rawValue: defaults.string(forKey: Keys.applicationLanguage) ?? ""
         ) ?? .system
-        let storedAppIcon = AppIconIdentifier(
-            rawValue: defaults.string(forKey: Keys.appIconIdentifier)
-                ?? AppIconIdentifier.standard.rawValue
-        )
-        appIconIdentifier = storedAppIcon
         showDockIcon = defaults.bool(forKey: Keys.showDockIcon)
         showStatusBarIcon = defaults.object(forKey: Keys.showStatusBarIcon) == nil
             ? true

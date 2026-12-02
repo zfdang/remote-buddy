@@ -108,7 +108,6 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
     NSWindowDelegate, SPUUpdaterDelegate, NSMenuItemValidation
 {
     let model = BridgeAppModel()
-    lazy var appIconController = AppIconController()
     let updateInformation = UpdateInformationStore()
     lazy var localization = LocalizationStore(settings: model.settings)
     let termination = ApplicationTerminationCoordinator()
@@ -176,7 +175,6 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
             completedUpdateVersion = UpdateDialogVersion.current().version
         }
         observeUpdatePreferences()
-        observeAppIconPreference()
         configureUpdater()
         installTerminationSignalHandlers()
         configureApplicationMenu()
@@ -398,23 +396,5 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
                 }
             }
             .store(in: &subscriptions)
-    }
-
-    private func observeAppIconPreference() {
-        model.settings.$appIconIdentifier
-            .removeDuplicates()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] identifier in
-                self?.applyAppIcon(identifier, source: "preference")
-            }
-            .store(in: &subscriptions)
-    }
-
-    private func applyAppIcon(_ identifier: AppIconIdentifier, source: String) {
-        appIconController.apply(identifier, source: source)
-    }
-
-    func reapplyCurrentAppIcon(source: String) {
-        applyAppIcon(model.settings.appIconIdentifier, source: source)
     }
 }

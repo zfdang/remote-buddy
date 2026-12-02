@@ -86,10 +86,6 @@ extension SettingsView {
                         }
                         Divider()
                         statusItemIconPreferenceRow
-                        if appIconCatalog.options.count > 1 {
-                            Divider()
-                            appIconPreferenceRow
-                        }
                     }
                 }
 
@@ -343,7 +339,7 @@ extension SettingsView {
 
     private var aboutHeroHeader: some View {
         VStack(spacing: 12) {
-            Image(nsImage: appIconCatalog.brandLogoImage)
+            Image(nsImage: AppBrandLogo.image())
                 .resizable()
                 .scaledToFit()
                 .frame(width: 80, height: 80)

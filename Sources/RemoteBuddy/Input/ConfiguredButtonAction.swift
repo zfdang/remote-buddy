@@ -205,7 +205,6 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case openChatGPT
     case openDeepSeekHarness
     case openWorkBuddy
-    case openCmux
     case openCursor
     case openVSCode
     case openXcode
@@ -297,7 +296,6 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .openChatGPT: return localization.text("action.open_chatgpt")
         case .openDeepSeekHarness: return localization.text("action.open_deepseek_harness")
         case .openWorkBuddy: return localization.text("action.open_workbuddy")
-        case .openCmux: return localization.text("action.open_cmux")
         case .openCursor: return localization.text("action.open_cursor")
         case .openVSCode: return localization.text("action.open_vscode")
         case .openXcode: return localization.text("action.open_xcode")
@@ -373,7 +371,6 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .openChatGPT: return .chatGPT
         case .openDeepSeekHarness: return .deepSeekHarness
         case .openWorkBuddy: return .workBuddy
-        case .openCmux: return .cmux
         case .openCursor: return .cursor
         case .openVSCode: return .vsCode
         case .openXcode: return .xcode

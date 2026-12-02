@@ -220,30 +220,6 @@ struct KeyboardEventFilteringTests {
     }
 }
 
-@Suite("Product deep links")
-struct ProductDeepLinkTests {
-    @Test func registeredSchemeMatchesParser() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let data = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
-        let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        let types = try #require(plist["CFBundleURLTypes"] as? [[String: Any]])
-        let schemes = try #require(types.first?["CFBundleURLSchemes"] as? [String])
-        let scheme = try #require(schemes.first)
-        let url = try #require(URL(string: "\(scheme)://launch?source=external&status=ready"))
-        let request = try #require(RemoteBuddyDeepLinkRequest.parse(url))
-        #expect(request.source == "external")
-        #expect(request.status == .ready)
-    }
-
-    @Test func rejectsOtherAppsAndAmbiguousParameters() throws {
-        for value in ["sayall://launch", "unrelated-app://launch", "remote-buddy://launch?status=ready&status=failed",
-                      "remote-buddy://launch#fragment", "remote-buddy://other"] {
-            #expect(RemoteBuddyDeepLinkRequest.parse(try #require(URL(string: value))) == nil)
-        }
-    }
-}
-
 @Suite("Scheduled voice task lifetime")
 @MainActor
 struct ScheduledVoiceTaskLifetimeTests {

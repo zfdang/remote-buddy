@@ -1,6 +1,12 @@
 import Darwin
 import Foundation
 
+struct BoundedCommandResult: Equatable {
+    let terminationStatus: Int32
+    let standardOutput: Data
+    let timedOut: Bool
+}
+
 /// Runs only on worker queues. The deadline covers both process exit and stdout EOF.
 /// Nonblocking reads avoid waiting forever for a descendant that inherited the output pipe.
 enum BoundedCommandRunner {
@@ -8,7 +14,7 @@ enum BoundedCommandRunner {
 
     static func run(executableURL: URL, arguments: [String], timeout: TimeInterval,
         outputLimit: Int = maximumOutputBytes, isCancelled: () -> Bool = { false })
-        -> KeyboardInjector.CmuxCommandResult {
+        -> BoundedCommandResult {
         guard !isCancelled() else {
             return .init(terminationStatus: -1, standardOutput: Data(), timedOut: false)
         }

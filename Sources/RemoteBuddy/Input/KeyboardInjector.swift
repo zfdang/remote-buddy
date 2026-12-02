@@ -17,7 +17,6 @@ enum KeyboardInjector {
         @escaping @Sendable (pid_t?, Error?) -> Void
     ) -> Void
     typealias CustomApplicationFocuser = @Sendable (CustomApplicationProfile, pid_t, UInt64) -> Void
-    typealias CmuxCommandRunner = (URL, [String], TimeInterval) -> CmuxCommandResult
     typealias KeyPoster = (CGKeyCode, CGEventFlags) -> Void
     typealias KeyStatePoster = (CGKeyCode, Bool, CGEventFlags) -> Bool
     typealias ScrollPoster = (Int32) -> Void
@@ -73,12 +72,6 @@ enum KeyboardInjector {
             self.selectedContext = selectedContext
             self.hasWorkBuddyComposerControls = hasWorkBuddyComposerControls
         }
-    }
-
-    struct CmuxCommandResult: Equatable {
-        let terminationStatus: Int32
-        let standardOutput: Data
-        let timedOut: Bool
     }
 
     static let syntheticEventMarker: Int64 = 0x5849_414F

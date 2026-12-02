@@ -235,7 +235,6 @@
 "action.open_chatgpt" = "打开 ChatGPT";
 "action.open_deepseek_harness" = "打开 DeepSeek Harness";
 "action.open_workbuddy" = "打开 WorkBuddy";
-"action.open_cmux" = "打开 cmux";
 "action.open_wechat" = "打开微信";
 "action.open_cursor" = "打开 Cursor";
 "action.open_vscode" = "打开 VS Code";

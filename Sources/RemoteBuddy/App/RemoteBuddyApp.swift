@@ -291,19 +291,6 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         return true
     }
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard let request = urls.lazy.compactMap(RemoteBuddyDeepLinkRequest.parse).first(where: \.mayActivateSettings) else {
-            return
-        }
-        AppLogger.shared.write(
-            "DEEPLINK BUDDY source=\(request.source ?? "unknown") " +
-                "status=\(request.status?.rawValue ?? "none") " +
-                "reason=\(request.reason ?? "none")"
-        )
-        showSettings()
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
     private func installTerminationSignalHandlers() {
         for signalNumber in [SIGTERM, SIGINT] {
             signal(signalNumber, SIG_IGN)

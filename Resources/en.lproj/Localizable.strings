@@ -235,7 +235,6 @@
 "action.open_chatgpt" = "Open ChatGPT";
 "action.open_deepseek_harness" = "Open DeepSeek Harness";
 "action.open_workbuddy" = "Open WorkBuddy";
-"action.open_cmux" = "Open cmux";
 "action.open_wechat" = "Open WeChat";
 "action.open_cursor" = "Open Cursor";
 "action.open_vscode" = "Open VS Code";

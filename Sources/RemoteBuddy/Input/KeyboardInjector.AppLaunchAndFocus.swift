@@ -231,14 +231,6 @@ extension KeyboardInjector {
                 requestGate: focusRequests,
                 attempt: 0
             )
-        case .cmuxSurfaceAPI:
-            scheduleCmuxFocus(
-                applicationURL: applicationURL,
-                application: application,
-                processIdentifier: processIdentifier,
-                requestID: requestID,
-                attempt: 0
-            )
         }
     }
 
@@ -263,21 +255,6 @@ extension KeyboardInjector {
               let application = NSWorkspace.shared.frontmostApplication
         else { return false }
         let requestID = frontmostFocusRequests.begin()
-        if application.bundleIdentifier == PresetApplication.cmux.bundleIdentifier,
-           let applicationURL = NSWorkspace.shared.urlForApplication(
-               withBundleIdentifier: PresetApplication.cmux.bundleIdentifier
-           ) {
-            scheduleCmuxFocus(
-                applicationURL: applicationURL,
-                application: .cmux,
-                processIdentifier: application.processIdentifier,
-                requestID: requestID,
-                attempt: 0,
-                requestGate: frontmostFocusRequests,
-                completion: completion
-            )
-            return true
-        }
         scheduleAccessibilityComposerFocus(
             bundleIdentifier: application.bundleIdentifier ?? "unknown",
             processIdentifier: application.processIdentifier,
@@ -287,104 +264,6 @@ extension KeyboardInjector {
             completion: completion
         )
         return true
-    }
-
-    private static func scheduleCmuxFocus(
-        applicationURL: URL,
-        application: PresetApplication,
-        processIdentifier: pid_t,
-        requestID: UInt64,
-        attempt: Int,
-        clickAttempted: Bool = false,
-        requestGate: ApplicationFocusRequestGate = focusRequests,
-        completion: (@Sendable (Bool) -> Void)? = nil
-    ) {
-        let maximumAttempts = 4
-        let delay: DispatchTimeInterval = attempt == 0 ? .milliseconds(100) : .milliseconds(200)
-        focusQueue.asyncAfter(deadline: .now() + delay) {
-            guard requestGate.isCurrent(requestID) else { return }
-            let nextAttempt = attempt + 1
-            if !applicationIsFrontmost(processIdentifier) {
-                if nextAttempt < maximumAttempts {
-                    scheduleCmuxFocus(
-                        applicationURL: applicationURL,
-                        application: application,
-                        processIdentifier: processIdentifier,
-                        requestID: requestID,
-                        attempt: nextAttempt,
-                        clickAttempted: clickAttempted,
-                        requestGate: requestGate,
-                        completion: completion
-                    )
-                } else {
-                    completeComposerFocus(
-                        false,
-                        requestID: requestID,
-                        requestGate: requestGate,
-                        completion: completion
-                    )
-                }
-                return
-            }
-            let canContinue = {
-                requestGate.isCurrent(requestID) && applicationIsFrontmost(processIdentifier)
-            }
-            var nextClickAttempted = clickAttempted
-            let focused = focusCmux(
-                applicationURL: applicationURL,
-                canContinue: canContinue,
-                terminalFocuser: { _ in
-                    guard isAccessibilityTrusted else {
-                        AppLogger.shared.write(
-                            "APP FOCUS failed bundle=\(application.bundleIdentifier) method=cmux_accessibility reason=not_trusted"
-                        )
-                        return false
-                    }
-                    return focusCmuxTerminal(
-                        processIdentifier: processIdentifier,
-                        canContinue: canContinue,
-                        allowClickFallback: !nextClickAttempted,
-                        didAttemptClick: { nextClickAttempted = true },
-                        keyPoster: { postKey(code: $0, flags: $1) }
-                    )
-                }
-            )
-            if focused {
-                AppLogger.shared.write(
-                    "APP FOCUS succeeded bundle=\(application.bundleIdentifier) method=cmux_api_accessibility"
-                )
-                completeComposerFocus(
-                    true,
-                    requestID: requestID,
-                    requestGate: requestGate,
-                    completion: completion
-                )
-                return
-            }
-
-            if nextAttempt < maximumAttempts {
-                scheduleCmuxFocus(
-                    applicationURL: applicationURL,
-                    application: application,
-                    processIdentifier: processIdentifier,
-                    requestID: requestID,
-                    attempt: nextAttempt,
-                    clickAttempted: nextClickAttempted,
-                    requestGate: requestGate,
-                    completion: completion
-                )
-            } else if requestGate.isCurrent(requestID) {
-                AppLogger.shared.write(
-                    "APP FOCUS failed bundle=\(application.bundleIdentifier) method=cmux_accessibility reason=terminal_not_focused"
-                )
-                completeComposerFocus(
-                    false,
-                    requestID: requestID,
-                    requestGate: requestGate,
-                    completion: completion
-                )
-            }
-        }
     }
 
     private static func scheduleAccessibilityComposerFocus(

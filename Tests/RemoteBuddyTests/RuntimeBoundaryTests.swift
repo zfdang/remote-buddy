@@ -188,16 +188,12 @@ struct RuntimeBoundaryTests {
         #expect(!VirtualAudioRecoveryPolicy.shouldIgnoreDefaultSystemOutputChange(details: "properties=devices,default_system_output", configurationHealthy: true))
     }
 
-    @Test func unpairedDiscoveryDoesNotOwnVoiceSessionAndDeepLinksRejectUnknownSource() throws {
+    @Test func unpairedDiscoveryDoesNotOwnVoiceSession() {
         let device = UUID()
         #expect(!BluetoothVoiceDeviceOwnershipPolicy.matches(nil, active: nil))
         #expect(!BluetoothVoiceDeviceOwnershipPolicy.matches(nil, active: device))
         #expect(!BluetoothVoiceDeviceOwnershipPolicy.matches(UUID(), active: device))
         #expect(BluetoothVoiceDeviceOwnershipPolicy.matches(device, active: device))
-        for source in ["", "?source=invalid!name", "?source=external"] {
-            let request = try #require(RemoteBuddyDeepLinkRequest.parse(URL(string: "remote-buddy://launch" + source)!))
-            #expect(request.mayActivateSettings == (source == "?source=external"))
-        }
     }
 
     @Test func outputStopAnswersDrainAndRejectsLaterReservations() async {

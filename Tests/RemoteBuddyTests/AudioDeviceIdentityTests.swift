@@ -22,4 +22,12 @@ struct AudioDeviceIdentityTests {
         #expect(OnboardingAudioSelectionPolicy.isSupportedDevice(uid: owned.uid, name: owned.name))
         #expect(!OnboardingAudioSelectionPolicy.isSupportedDevice(uid: "BlackHole2ch_UID", name: "Renamed BlackHole"))
     }
+
+    @Test func classifiesDeviceUIDsAcrossAllDiagnosticKinds() {
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(nil) == .unavailable)
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "") == .unavailable)
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: BuddyMicrophoneDevicePolicy.deviceUID) == .buddyMic)
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "BlackHole2ch_UID") == .blackHole2ch)
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "unrelated-output") == .other)
+    }
 }

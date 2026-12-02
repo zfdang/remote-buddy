@@ -77,10 +77,15 @@ enum VirtualAudioDeviceLevelPolicy {
 extension VirtualAudioDeviceDiagnosticKind {
     static func classify(_ device: AudioDeviceInfo?) -> Self {
         guard let device else { return .unavailable }
-        if device.uid == BuddyMicrophoneDevicePolicy.deviceUID {
+        return classify(deviceUID: device.uid)
+    }
+
+    static func classify(deviceUID: String) -> Self {
+        guard !deviceUID.isEmpty else { return .unavailable }
+        if deviceUID == BuddyMicrophoneDevicePolicy.deviceUID {
             return .buddyMic
         }
-        if device.uid == "BlackHole2ch_UID" {
+        if deviceUID == "BlackHole2ch_UID" {
             return .blackHole2ch
         }
         return .other

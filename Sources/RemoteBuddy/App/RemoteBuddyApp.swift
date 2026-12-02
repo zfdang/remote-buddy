@@ -161,7 +161,7 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         model.onboardingWindowIsActive = { [weak self] in
             (self?.isSettingsWindowOpen ?? false) && NSApp.isActive
         }
-        let audioKind = Self.launchAudioDeviceKind(for: model.settings.selectedAudioDeviceUID)
+        let audioKind = VirtualAudioDeviceDiagnosticKind.classify(deviceUID: model.settings.selectedAudioDeviceUID).rawValue
         AppLogger.shared.write(
             "APP LAUNCH os=\(FirstUseDiagnosticSnapshot.systemVersion) " +
                 "arch=\(FirstUseDiagnosticSnapshot.architecture) " +
@@ -385,16 +385,5 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
                 }
             }
             .store(in: &subscriptions)
-    }
-
-    private static func launchAudioDeviceKind(for deviceUID: String) -> String {
-        guard !deviceUID.isEmpty else { return "not_configured" }
-        if deviceUID == BuddyMicrophoneDevicePolicy.deviceUID {
-            return "buddy_virtual"
-        }
-        if deviceUID.localizedCaseInsensitiveContains("blackhole") {
-            return "blackhole"
-        }
-        return "other"
     }
 }

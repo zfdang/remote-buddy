@@ -34,10 +34,19 @@ struct AppBrandLogoTests {
         }
     }
 
-    @Test @MainActor func cachesDefaultBrandLogoAcrossCalls() {
+    @Test @MainActor func cachesDefaultBrandLogoAcrossCalls() throws {
+        let expected = AppBrandLogo.image(in: RemoteBuddyResourceBundle.mainOrDevelopment)
         let first = AppBrandLogo.image()
         let second = AppBrandLogo.image()
         #expect(first === second)
+        #expect(first.size == expected.size)
+
+        let expectedBitmap = try #require(expected.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        let actualBitmap = try #require(first.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        #expect(actualBitmap.pixelsWide == expectedBitmap.pixelsWide)
+        #expect(actualBitmap.pixelsHigh == expectedBitmap.pixelsHigh)
+        let corner = try #require(actualBitmap.colorAt(x: 0, y: 0))
+        #expect(corner.alphaComponent == 0)
     }
 
     @Test @MainActor func fallsBackWhenBrandLogoResourceIsMissing() throws {

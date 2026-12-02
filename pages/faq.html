@@ -409,7 +409,7 @@
           <li><strong>以管理员身份运行主程序：</strong>进入解压目录，右键点击 <code>RemoteBuddy.App.exe</code>，选择<strong>「以管理员身份运行」</strong>并在 UAC 弹窗中确认。首次运行如遇到 Windows SmartScreen 提示，可点击「更多信息 → 仍要运行」。</li>
           <li><strong>安装 VB-CABLE 虚拟麦克风并重启电脑：</strong>首次打开会进入配置向导。第 2 步「检查虚拟麦克风驱动」如果检测到未安装，直接点击<strong>「安装 VB-CABLE」</strong>，程序会从官网镜像下载 <code>VBCABLE_Driver_Pack46.zip</code>（失败时自动回退 VB-Audio 官网）并校验 SHA-256，随后弹出官方安装器；在安装器中点击 <strong>Install Driver</strong>，完成后<strong>重启 Windows</strong> 让系统音频服务注册虚拟端点。</li>
           <li><strong>蓝牙配对并在应用内点击“连接”：</strong>先在 Windows 系统蓝牙设置中配对遥控器（或进入向导「连接遥控器」步骤扫描）。<strong>重要：</strong>即使 Windows 蓝牙已显示“已配对/已连接”，仍需在向导或「设备」页面点击该遥控器右侧的<strong>「连接」</strong>按钮，才能建立 ATVV 语音通道并开始按键检测。</li>
-          <li><strong>配置输入法麦克风与语音热键并验收：</strong>在输入法或语音工具设置中将录音麦克风选为 <code>CABLE Output (VB-Audio Virtual Cable)</code>，使语音热键与 Remote Buddy 向导一致，最后在向导中完成一次「语音转写验收」即可日常使用。</li>
+          <li><strong>配置输入法麦克风与语音热键并验收：</strong>在输入工具中可先尝试「自动检测」或「自动选择」麦克风，也可以手动选择 <code>CABLE Output (VB-Audio Virtual Cable)</code>。让语音热键与 Remote Buddy 一致，再用遥控器完成「语音转写验收」。</li>
         </ol>
       </div>
     </details>
@@ -425,7 +425,7 @@
         </ul>
         <p><strong>常见安装后排障：</strong></p>
         <ul>
-          <li><strong>装完 VB-CABLE 后电脑扬声器/耳机突然没声音：</strong>这是最常见现象——Windows 安装新声卡后有时会自动把系统默认<strong>播放输出设备</strong>切换为 <code>CABLE Input (VB-Audio Virtual Cable)</code>。只需点击任务栏右下角音量图标（或打开「系统 → 声音」），把默认<strong>输出设备</strong>改回你的物理扬声器或耳机即可恢复外放；同时不要更改输入法里选中的 <code>CABLE Output</code> 麦克风。</li>
+          <li><strong>装完 VB-CABLE 后电脑扬声器/耳机突然没声音：</strong>这是最常见现象——Windows 安装新声卡后有时会自动把系统默认<strong>播放输出设备</strong>切换为 <code>CABLE Input (VB-Audio Virtual Cable)</code>。只需点击任务栏右下角音量图标（或打开「系统 → 声音」），把默认<strong>输出设备</strong>改回你的物理扬声器或耳机即可恢复外放。</li>
           <li><strong>提示需要重启或设备未就绪：</strong>VB-CABLE 官方明确要求安装或更新后重启 Windows 以完成音频端点注册，请保存工作后重启电脑再检测。</li>
           <li><strong>检测到设备被禁用：</strong>在 Windows「声音设置 → 更多声音设置」中确认 <code>CABLE Input</code>（播放）和 <code>CABLE Output</code>（录制）均处于启用状态。</li>
         </ul>
@@ -450,12 +450,12 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Windows 上如何配置微信输入法、豆包输入法、Windows 语音听写和 Typeless？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>通用前置条件：</strong>确保已在目标输入法或 Windows 系统录音设置中选择 <code>CABLE Output (VB-Audio Virtual Cable)</code> 作为麦克风输入设备，且配置的语音快捷键与 Remote Buddy 向导一致。</p>
+        <p><strong>麦克风选择</strong>。如果输入工具支持自动检测或自动选择，可以先试用。自动模式收不到遥控器语音时，可手动选择 <code>CABLE Output (VB-Audio Virtual Cable)</code>。如果工具跟随 Windows 默认输入设备，请在使用遥控器时选用该录音端。语音快捷键需与 Remote Buddy 一致。</p>
         <ul>
-          <li><strong>微信输入法（WeType）：</strong>打开微信输入法设置 →「语音输入」页，勾选<strong>「快捷键全局生效」</strong>并选择<strong>「按住说话」</strong>（默认快捷键推荐 <code>Ctrl + F5</code>），将麦克风设为 <code>CABLE Output (VB-Audio Virtual Cable)</code>；在 Remote Buddy 中同样保持「按住说话」。</li>
-          <li><strong>豆包输入法 / 客户端：</strong>打开豆包设置 →「语音输入」页，将「全局唤起语音」设为<strong>「持续模式」</strong>，麦克风设为 <code>CABLE Output (VB-Audio Virtual Cable)</code>，确保豆包「长按模式」快捷键与 Remote Buddy <strong>完全一致（区分左右修饰键）</strong>（例如默认的右 Alt <code>RAlt</code>，或左 <code>Ctrl + Shift + D</code>）。请<strong>以管理员身份运行</strong> Remote Buddy 并选择「按住说话」，首次使用会自动准备已签名的 USB/IP 虚拟键盘驱动。</li>
+          <li><strong>微信输入法（WeType）：</strong>打开微信输入法设置 →「语音输入」页，勾选<strong>「快捷键全局生效」</strong>并选择<strong>「按住说话」</strong>（默认快捷键推荐 <code>Ctrl + F5</code>）。在 Remote Buddy 中同样保持「按住说话」。</li>
+          <li><strong>豆包输入法 / 客户端：</strong>打开豆包设置 →「语音输入」页，将「全局唤起语音」设为<strong>「持续模式」</strong>，确保豆包「长按模式」快捷键与 Remote Buddy <strong>完全一致（区分左右修饰键）</strong>（例如默认的右 Alt <code>RAlt</code>，或左 <code>Ctrl + Shift + D</code>）。请<strong>以管理员身份运行</strong> Remote Buddy 并选择「按住说话」，首次使用会自动准备已签名的 USB/IP 虚拟键盘驱动。</li>
           <li><strong>Windows 语音听写（Win + H）：</strong>Windows 10/11 原生内置，无需安装第三方软件。将 Windows 系统默认输入麦克风设为 <code>CABLE Output (VB-Audio Virtual Cable)</code>，向导中选择「Windows 语音听写」（快捷键 <code>Win + H</code>，单击切换开始与停止）。</li>
-          <li><strong>Typeless 及其他全球热键语音工具：</strong>Typeless 默认语音快捷键为 <code>Ctrl + Alt + V</code>（按住说话）；其他支持全局热键的工具只需在工具中选定 <code>CABLE Output</code> 麦克风并在 Remote Buddy 向导录入对应快捷键即可。</li>
+          <li><strong>Typeless 及其他支持全局快捷键的语音工具：</strong>Typeless 默认语音快捷键为 <code>Ctrl + Alt + V</code>（按住说话）。其他工具请在 Remote Buddy 向导录入相同的全局快捷键，再用遥控器验证转写。</li>
         </ul>
       </div>
     </details>

@@ -722,8 +722,7 @@ struct ApplicationIntegrationTests {
         let accessibilitySource = try String(contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Input/KeyboardInjector.Accessibility.swift"))
         let start = try #require(accessibilitySource.range(of: "static func focusIntegratedApplication("))
         let strategiesSource = try String(contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Input/KeyboardInjector.AppStrategies.swift"))
-        let strategiesEnd = try #require(strategiesSource.range(of: "static func weChatComposerFocusPoint"))
-        let automaticPath = accessibilitySource[start.lowerBound...] + "\n" + strategiesSource[..<strategiesEnd.lowerBound]
+        let automaticPath = accessibilitySource[start.lowerBound...] + "\n" + strategiesSource
         for forbidden in ["announceManualAccessibility", "AXManualAccessibility", "AXEnhancedUserInterface"] {
             #expect(!automaticPath.contains(forbidden))
         }

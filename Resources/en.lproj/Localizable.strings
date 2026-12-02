@@ -229,7 +229,7 @@
 "open_url.test" = "Test Open";
 "open_url.test_failed" = "macOS could not open this URL. Check the URL or scheme spelling and verify the target app is installed.";
 "action.toggle_long_recording" = "Toggle Continuous Recording";
-"action.open_remote_mic" = "Open Remote Buddy";
+"action.open_remote_buddy" = "Open Remote Buddy";
 "action.open_codex" = "Open Codex";
 "action.open_claude" = "Open Claude";
 "action.open_chatgpt" = "Open ChatGPT";

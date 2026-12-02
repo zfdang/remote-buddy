@@ -290,7 +290,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .toggleTemporaryVoiceShortcut: return localization.text("action.toggle_temporary_voice_shortcut")
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
-        case .openRemoteBuddy: return localization.text("action.open_remote_mic")
+        case .openRemoteBuddy: return localization.text("action.open_remote_buddy")
         case .openCodex: return localization.text("action.open_codex")
         case .openClaude: return localization.text("action.open_claude")
         case .openChatGPT: return localization.text("action.open_chatgpt")

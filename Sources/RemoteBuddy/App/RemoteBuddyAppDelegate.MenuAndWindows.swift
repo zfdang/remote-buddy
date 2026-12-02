@@ -536,12 +536,6 @@ extension RemoteBuddyAppDelegate {
         }
     }
 
-    func windowDidMiniaturize(_ notification: Notification) {
-    }
-
-    func windowDidDeminiaturize(_ notification: Notification) {
-    }
-
     @objc private func showLog() {
         model.openLogFolder()
     }

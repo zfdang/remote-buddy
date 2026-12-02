@@ -625,15 +625,4 @@ struct FirstUseDiagnosticSnapshot {
         "unknown"
         #endif
     }
-
-    static func audioDeviceKind(for deviceUID: String) -> String {
-        guard !deviceUID.isEmpty else { return "not_configured" }
-        if deviceUID == BuddyMicrophoneDevicePolicy.deviceUID {
-            return "buddy_virtual"
-        }
-        if deviceUID.localizedCaseInsensitiveContains("blackhole") {
-            return "blackhole"
-        }
-        return "other"
-    }
 }

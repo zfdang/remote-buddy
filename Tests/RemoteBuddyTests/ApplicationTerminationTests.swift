@@ -11,7 +11,7 @@ struct ApplicationTerminationTests {
         model.started = true
         defer { model.started = false }
         model.prepareForTermination()
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(!model.canAcceptNewVoiceSession())
         model.beginVoiceSessionIfNeeded()
         #expect(!model.isStreaming)
     }

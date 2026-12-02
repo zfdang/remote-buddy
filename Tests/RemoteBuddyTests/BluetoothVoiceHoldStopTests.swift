@@ -6,7 +6,7 @@ import Testing
 struct BluetoothVoiceHoldStopTests {
     private func makeModel(_ defaults: UserDefaults, mode: VoiceKeyMode = .function) -> BridgeAppModel {
         let model = BridgeAppModel(settings: AppSettings(defaults: defaults))
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         model.heldVoiceKeyMode = mode
         model.isStreaming = true
         return model
@@ -26,7 +26,7 @@ struct BluetoothVoiceHoldStopTests {
         #expect(model.isStreaming)
         #expect(model.voiceSession.pendingKeyRelease?.deviceIdentifier == identifier)
         #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 1)
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(!model.canAcceptNewVoiceSession())
         // A repeated stop is harmless while the first one still owns the tail.
         let id = model.voiceSession.pendingKeyRelease?.id
         model.bluetoothBridgeDidStopVoice(bridge)
@@ -62,8 +62,7 @@ struct BluetoothVoiceHoldStopTests {
         #expect(model.isStreaming)
         #expect(model.isVoiceConfigurationBusy)
         #expect(model.shouldKeepVirtualAudioActive)
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
-        #expect(!model.canAcceptNewVoiceSession(from: .chromecast))
+        #expect(!model.canAcceptNewVoiceSession())
         let finish = try #require(completion)
         finish(outcome)
         #expect(releases == 1)
@@ -71,7 +70,7 @@ struct BluetoothVoiceHoldStopTests {
         #expect(!model.voiceKeyLatch.isHeld)
         #expect(!model.isStreaming)
         #expect(model.voiceSession.pendingKeyRelease == nil)
-        #expect(model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(model.canAcceptNewVoiceSession())
         completion?(.normal)
         #expect(releases == 1)
         #expect(releasedModes == [mode])
@@ -101,7 +100,7 @@ struct BluetoothVoiceHoldStopTests {
         #expect(model.releaseVoiceKeyIfNeeded(releaseKey: { _ in true }))
         #expect(model.voiceSession.pendingKeyRelease == nil)
         model.endVoiceSessionIfNeeded(flushAudio: false)
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         model.heldVoiceKeyMode = .function
         model.isStreaming = true
         let finish = try #require(completion)

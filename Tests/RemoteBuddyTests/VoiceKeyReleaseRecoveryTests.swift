@@ -10,12 +10,12 @@ struct VoiceKeyReleaseRecoveryTests {
         let model = BridgeAppModel(settings: AppSettings(defaults: values))
         let clock = ControlledTestScheduler()
         model.scheduleVoiceKeyReleaseRetry = clock.voiceSchedule
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         model.heldVoiceKeyMode = .leftCommand
         var attempts = 0
         #expect(!model.releaseVoiceKeyIfNeeded { _ in attempts += 1; return attempts >= 3 })
         let old = try #require(clock.tasks.first)
-        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, _ in Issue.record("Cleanup must finish before another press"); return true }))
         clock.runNext()
         #expect(model.voiceKeyLatch.isHeld)

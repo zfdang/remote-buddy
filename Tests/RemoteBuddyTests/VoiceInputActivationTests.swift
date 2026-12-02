@@ -68,7 +68,7 @@ struct VoiceInputActivationTests {
             model.voiceFnTapSession.setEnabled(true)
             #expect(model.voiceFnTapSession.startVoice())
         } else {
-            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { _, down in edges.append(down); return true }))
         }
         let activate = try #require(sourceDone)
@@ -136,7 +136,7 @@ struct VoiceInputActivationTests {
             model.voiceFnTapSession.setEnabled(true)
             #expect(model.voiceFnTapSession.startVoice())
         } else {
-            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { _, down in edges.append(down); return true }))
         }
 
@@ -195,7 +195,7 @@ struct VoiceInputActivationTests {
             #expect(model.voiceFnTapSession.startVoice())
             clock.runAll()
         } else {
-            #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { _, down in edges.append(down); return true }))
         }
 
@@ -312,7 +312,7 @@ struct VoiceInputActivationTests {
                 done(continuing())
             }, installMonitor: { _ in nil }, logger: { _ in })
         for _ in 0..<2 {
-            let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { mode, down in
                     #expect(mode == .function)
                     #expect(source == target)
@@ -320,7 +320,7 @@ struct VoiceInputActivationTests {
                     return true
                 })
             #expect(started)
-            let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+            let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                 keySetter: { _, _ in events.append("fn_up"); return true })
             #expect(stopped)
             #expect(source == target)
@@ -341,14 +341,14 @@ struct VoiceInputActivationTests {
             waitForInputSourceActivation: { target, _, continuing, done in
                 source = target
                 if cancel {
-                    let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+                    let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                         keySetter: { _, down in posted.append(down); return true })
                     #expect(stopped)
 
                 }
                 done(continuing())
             }, installMonitor: { _ in nil }, logger: { _ in })
-        let cancelled = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        let cancelled = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in posted.append(down); return true })
         #expect(!cancelled)
         #expect(posted.isEmpty)
@@ -356,7 +356,7 @@ struct VoiceInputActivationTests {
         #expect(!model.voiceKeyLatch.isHeld)
         #expect(source == "previous")
         cancel = false
-        let restarted = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        let restarted = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in posted.append(down); return true })
         #expect(restarted)
         #expect(posted == [true])
@@ -374,7 +374,7 @@ struct VoiceInputActivationTests {
             voiceTool: { .weixin }, prepareInputSource: { _ in .selected },
             currentInputSourceID: { source }, restoreInputSource: { source = $0; return .selected },
             waitForInputSourceActivation: { _, _, _, done in done(false) }, installMonitor: { _ in nil }, logger: { _ in })
-        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, _ in posts += 1; return true })
         #expect(!started)
         #expect(posts == 0)
@@ -390,10 +390,10 @@ struct VoiceInputActivationTests {
             voiceTool: { .weixin }, prepareInputSource: { tool in source = tool.preferredInputSourceID!; return .selected },
             currentInputSourceID: { source }, restoreInputSource: { source = $0; return .selected },
             waitForInputSourceActivation: { _, _, continuing, done in done(continuing()) }, installMonitor: { _ in nil }, logger: { _ in })
-        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, _ in true })
         #expect(started)
-        let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+        let stopped = model.updateVoiceKeyState(streaming: false, forceSoftware: true,
             keySetter: { _, _ in false })
         #expect(!stopped)
         #expect(model.voiceKeyLatch.isHeld)
@@ -447,9 +447,9 @@ struct VoiceInputActivationTests {
             restoreInputSource: { source = $0; restores += 1; return .selected },
             waitForInputSourceActivation: { _, _, continuing, done in done(continuing()) },
             installMonitor: { _ in nil }, logger: { _ in })
-        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, _ in true }))
-        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
             keySetter: { _, _ in true }))
         model.preferredInputSourceMonitor.stop()
         // A recognition result can arrive after both recording and monitoring
@@ -604,7 +604,7 @@ struct VoiceInputActivationTests {
                 }, currentInputSourceID: { source }, restoreInputSource: { source = $0; return .selected },
                 waitForInputSourceActivation: { _, _, continuing, done in done(continuing()) },
                 installMonitor: { _ in nil }, logger: { _ in })
-            let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { _, _ in posts += 1; return false })
             #expect(!started)
             #expect(posts == (selection == .selected ? 1 : 0))
@@ -632,7 +632,7 @@ struct VoiceInputActivationTests {
             heldMode: .function, pendingMode: nil))
     }
 
-    @Test func multipleVoiceOwnersReleaseKeysWithoutRestoringTheSource() throws {
+    @Test func repeatedStreamingTransitionsReleaseOnceWithoutRestoringTheSource() throws {
         let (model, _) = makeModel()
         var source = "previous"
         var posts: [Bool] = []
@@ -641,17 +641,37 @@ struct VoiceInputActivationTests {
             currentInputSourceID: { source }, restoreInputSource: { source = $0; return .selected },
             waitForInputSourceActivation: { _, _, continuing, done in done(continuing()) }, installMonitor: { _ in nil }, logger: { _ in })
         let setter: (VoiceKeyMode, Bool) -> Bool = { _, down in posts.append(down); return true }
-        let first = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth, keySetter: setter)
-        let second = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .chromecast, keySetter: setter)
+        let first = model.updateVoiceKeyState(streaming: true, forceSoftware: true, keySetter: setter)
+        let second = model.updateVoiceKeyState(streaming: true, forceSoftware: true, keySetter: setter)
         #expect(first && second)
-        let firstStop = model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth, keySetter: setter)
-        #expect(firstStop)
         #expect(source == OnboardingVoiceTool.weixin.preferredInputSourceID)
         #expect(posts == [true])
-        let secondStop = model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .chromecast, keySetter: setter)
-        #expect(secondStop)
+        let stop = model.updateVoiceKeyState(streaming: false, forceSoftware: true, keySetter: setter)
+        #expect(stop)
         #expect(source == OnboardingVoiceTool.weixin.preferredInputSourceID)
         #expect(posts == [true, false])
+    }
+
+    @Test func voiceKeyLatchTransitionsRollbackAndReset() {
+        var latch = VoiceKeyLatch()
+        #expect(!latch.isHeld)
+        #expect(latch.transition(streaming: false) == nil)
+        #expect(latch.transition(streaming: true) == .press)
+        #expect(latch.isHeld)
+        #expect(latch.transition(streaming: true) == nil)
+
+        latch.rollback(.press)
+        #expect(!latch.isHeld)
+
+        #expect(latch.transition(streaming: true) == .press)
+        #expect(latch.transition(streaming: false) == .release)
+        #expect(!latch.isHeld)
+
+        latch.rollback(.release)
+        #expect(latch.isHeld)
+
+        latch.reset()
+        #expect(!latch.isHeld)
     }
     @Test func toolChangesRemainPendingUntilBothRecordingAndKeyCleanupEnd() throws {
         let (model, _) = makeModel()
@@ -663,7 +683,7 @@ struct VoiceInputActivationTests {
         model.flushPendingVoiceToolMappingRefresh(applyMappings: { refreshes += 1 })
         #expect(refreshes == 0)
         model.settings.setOnboardingVoiceTool(.typeless)
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         model.isStreaming = false
         model.flushPendingVoiceToolMappingRefresh(applyMappings: { refreshes += 1 })
         #expect(refreshes == 0)
@@ -694,7 +714,7 @@ struct VoiceInputActivationTests {
         var refreshes = 0
 
         model.isStreaming = true
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         #expect(model.performExternalConfiguredAction(action, sender: { _, _, _ in
             Issue.record("Selecting a voice shortcut must not dispatch a keyboard action")
             return false
@@ -843,11 +863,11 @@ struct VoiceInputActivationTests {
             waitForInputSourceActivation: { _, _, _, done in confirmations.append(done) },
             installMonitor: { _ in nil }, logger: { _ in })
         let setter: (VoiceKeyMode, Bool) -> Bool = { _, down in posted.append(down); return true }
-        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth, keySetter: setter))
+        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, keySetter: setter))
         #expect(posted.isEmpty)
         #expect(model.voiceSession.commandAudio.isWaiting)
-        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth, keySetter: setter))
-        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth, keySetter: setter))
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, keySetter: setter))
+        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, keySetter: setter))
         confirmations[0](true)
         #expect(posted.isEmpty)
         #expect(resyncFlags.isEmpty)
@@ -857,7 +877,7 @@ struct VoiceInputActivationTests {
         #expect(resyncFlags == [true])
         #expect(posted == [true])
         #expect(model.heldVoiceKeyMode == .function)
-        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth, keySetter: setter))
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, keySetter: setter))
         #expect(posted == [true, false])
     }
 
@@ -879,7 +899,7 @@ struct VoiceInputActivationTests {
             }
         )
         var posted: [Bool] = []
-        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in posted.append(down); return true }))
         #expect(posted.isEmpty)
         #expect(failures.count == 1 && failures[0].0 == .doubao && failures[0].1 == .unavailable)
@@ -925,7 +945,6 @@ struct VoiceInputActivationTests {
             #expect(!model.updateVoiceKeyState(
                 streaming: true,
                 forceSoftware: forceSoftware,
-                owner: .bluetooth,
                 keySetter: { _, down in posted.append(down); return true },
                 completion: { completionResult = $0 }
             ))
@@ -946,7 +965,6 @@ struct VoiceInputActivationTests {
         #expect(model.updateVoiceKeyState(
             streaming: true,
             forceSoftware: true,
-            owner: .bluetooth,
             keySetter: { _, down in posted.append(down); return true }
         ))
         #expect(posted == [true])
@@ -954,7 +972,6 @@ struct VoiceInputActivationTests {
         #expect(model.updateVoiceKeyState(
             streaming: false,
             forceSoftware: true,
-            owner: .bluetooth,
             keySetter: { _, down in posted.append(down); return true }
         ))
     }
@@ -1208,7 +1225,6 @@ struct VoiceInputActivationTests {
         let started = model.updateVoiceKeyState(
             streaming: true,
             forceSoftware: true,
-            owner: .bluetooth,
             keySetter: { _, down in posted.append(down); return true }
         )
 
@@ -1230,7 +1246,6 @@ struct VoiceInputActivationTests {
         let started = model.updateVoiceKeyState(
             streaming: true,
             forceSoftware: true,
-            owner: .bluetooth,
             keySetter: { _, down in posted.append(down); return true }
         )
 

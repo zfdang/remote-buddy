@@ -8,15 +8,10 @@ import Foundation
 extension BridgeAppModel {
     /// Includes pending activation and draining tails, before their async callbacks
     /// publish isStreaming. Transport-specific identity checks remain at each entry.
-    func canAcceptNewVoiceSession(from owner: VoiceKeyLatch.Owner) -> Bool {
-        guard !isTerminating, !audio.suspensionState.isSuspended,
-              voiceKeyReleaseRetry == nil,
-              voiceSession.pendingKeyRelease == nil else { return false }
-        if let pending = pendingVoiceKeyActivationOwner, pending != owner { return false }
-        if owner != .bluetooth,
-           voiceSession.isActive || hasPendingBluetoothVoiceWork || voiceSession.pendingStart.identifier != nil ||
-            voiceFnTapSession.requiresCleanupBeforeMapping { return false }
-        return true
+    func canAcceptNewVoiceSession() -> Bool {
+        !isTerminating && !audio.suspensionState.isSuspended &&
+            voiceKeyReleaseRetry == nil &&
+            voiceSession.pendingKeyRelease == nil
     }
 
     func resetCurrentVoiceSampleReceipt() {
@@ -161,7 +156,6 @@ extension BridgeAppModel {
     func updateVoiceKeyState(
         streaming: Bool,
         forceSoftware: Bool,
-        owner: VoiceKeyLatch.Owner,
         keySetter: ((VoiceKeyMode, Bool) -> Bool)? = nil,
         completion: @escaping (Bool) -> Void = { _ in }
     ) -> Bool {
@@ -196,16 +190,11 @@ extension BridgeAppModel {
             streaming: streaming,
             pendingDown: pendingVoiceKeyMode != nil || voiceKeyActivationInProgress
         ) {
-            AppLogger.shared.write(
-                "VOICE KEY start_rejected reason=pending_down owner=\(owner)"
-            )
+            AppLogger.shared.write("VOICE KEY start_rejected reason=pending_down")
             completion(false)
             return false
         }
-        guard let transition = voiceKeyLatch.transition(
-            streaming: streaming,
-            owner: owner
-        ) else {
+        guard let transition = voiceKeyLatch.transition(streaming: streaming) else {
             completion(true)
             return true
         }
@@ -216,12 +205,9 @@ extension BridgeAppModel {
             voiceKeyActivationInProgress = true
             voiceKeyActivationGeneration &+= 1
             let generation = voiceKeyActivationGeneration
-            pendingVoiceKeyActivationOwner = owner
             pendingVoiceKeyActivationCompletion = completion
-            if owner == .bluetooth {
-                voiceSession.commandAudio.begin(maximumSampleCount:
-                    settings.enabledApplicationIntegrations.isEmpty ? nil : VoicePlaybackQueueCapacity.maximumPreRollSamples)
-            }
+            voiceSession.commandAudio.begin(maximumSampleCount:
+                settings.enabledApplicationIntegrations.isEmpty ? nil : VoicePlaybackQueueCapacity.maximumPreRollSamples)
             var immediateResult: Bool?
             let initialIntegrationTarget = applicationIntegrationController.currentVoiceInputTarget()
             if let initialIntegrationTarget,
@@ -232,9 +218,8 @@ extension BridgeAppModel {
             let activationCompleted: (Bool) -> Void = { [weak self] activated in
                 guard let self else { completion(false); return }
                 guard self.voiceKeyActivationGeneration == generation,
-                      self.pendingVoiceKeyActivationOwner == owner else { immediateResult = false; return }
+                      self.voiceKeyActivationInProgress else { immediateResult = false; return }
                 self.voiceKeyActivationInProgress = false
-                self.pendingVoiceKeyActivationOwner = nil
                 let finish = self.pendingVoiceKeyActivationCompletion
                 self.pendingVoiceKeyActivationCompletion = nil
                 defer { self.flushPendingVoiceToolMappingRefresh() }
@@ -244,8 +229,8 @@ extension BridgeAppModel {
                 guard activated, !targetChanged, !self.isTerminating, !self.audio.suspensionState.isSuspended,
                       self.pendingVoiceKeyMode == mode else {
                     self.pendingVoiceKeyMode = nil
-                    if owner == .bluetooth { self.voiceSession.commandAudio.cancel() }
-                    self.voiceKeyLatch.rollback(transition, owner: owner)
+                    self.voiceSession.commandAudio.cancel()
+                    self.voiceKeyLatch.rollback(transition)
                     self.preferredInputSourceMonitor.endVoiceSession()
                     if targetChanged {
                         self.recordApplicationIntegrationStatus(.cancelled(.targetChanged))
@@ -256,21 +241,25 @@ extension BridgeAppModel {
                     finish?(false)
                     return
                 }
-                let submitted = self.submitVoiceKeyState(mode: mode, shouldHold: true,
-                    transition: transition, owner: owner, keySetter: resolvedKeySetter)
+                let submitted = self.submitVoiceKeyState(
+                    mode: mode,
+                    shouldHold: true,
+                    transition: transition,
+                    keySetter: resolvedKeySetter
+                )
                 immediateResult = submitted
                 finish?(submitted)
             }
             let prepareDestinationFocus: (Bool) -> Void = { [weak self] sourceActivated in
                 guard let self else { completion(false); return }
                 guard self.voiceKeyActivationGeneration == generation,
-                      self.pendingVoiceKeyActivationOwner == owner else { immediateResult = false; return }
+                      self.voiceKeyActivationInProgress else { immediateResult = false; return }
                 guard sourceActivated else { activationCompleted(false); return }
                 let switchedInputSource = self.preferredInputSourceMonitor.lastExplicitVoiceSessionSwitchedInputSource
                 let finishFocus: (VoiceInputDestinationWaitResult) -> Void = { [weak self] result in
                     guard let self else { completion(false); return }
                     guard self.voiceKeyActivationGeneration == generation,
-                          self.pendingVoiceKeyActivationOwner == owner else { immediateResult = false; return }
+                          self.voiceKeyActivationInProgress else { immediateResult = false; return }
                     activationCompleted(result == .ready)
                 }
                 switch self.applicationIntegrationController.prepareForVoiceInput(
@@ -292,9 +281,7 @@ extension BridgeAppModel {
         if !shouldHold,
            heldVoiceKeyMode == nil, pendingVoiceKeyMode != nil {
             pendingVoiceKeyMode = nil
-            if owner == .bluetooth {
-                voiceSession.commandAudio.cancel()
-            }
+            voiceSession.commandAudio.cancel()
             cancelPendingVoiceKeyActivation()
             isVoiceTriggerEnabled = true
             AppLogger.shared.write(
@@ -303,8 +290,12 @@ extension BridgeAppModel {
             completion(true)
             return true
         }
-        let submitted = submitVoiceKeyState(mode: mode, shouldHold: shouldHold,
-            transition: transition, owner: owner, keySetter: resolvedKeySetter)
+        let submitted = submitVoiceKeyState(
+            mode: mode,
+            shouldHold: shouldHold,
+            transition: transition,
+            keySetter: resolvedKeySetter
+        )
         completion(submitted)
         return submitted
     }
@@ -315,7 +306,6 @@ extension BridgeAppModel {
         }
         voiceKeyActivationGeneration &+= 1
         voiceKeyActivationInProgress = false
-        pendingVoiceKeyActivationOwner = nil
         let completion = pendingVoiceKeyActivationCompletion
         pendingVoiceKeyActivationCompletion = nil
         preferredInputSourceMonitor.endVoiceSession()
@@ -324,19 +314,17 @@ extension BridgeAppModel {
 
     private func submitVoiceKeyState(
         mode: VoiceKeyMode, shouldHold: Bool,
-        transition: VoiceKeyTransition, owner: VoiceKeyLatch.Owner,
+        transition: VoiceKeyTransition,
         keySetter: (VoiceKeyMode, Bool) -> Bool
     ) -> Bool {
         guard keySetter(mode, shouldHold) else {
             if shouldHold {
                 completeApplicationIntegrationVoiceTrigger(started: false)
                 pendingVoiceKeyMode = nil
-                if owner == .bluetooth {
-                    voiceSession.commandAudio.cancel()
-                }
+                voiceSession.commandAudio.cancel()
                 preferredInputSourceMonitor.endVoiceSession()
             }
-            voiceKeyLatch.rollback(transition, owner: owner)
+            voiceKeyLatch.rollback(transition)
             AppLogger.shared.write(
                 "VOICE KEY \(mode.rawValue) \(shouldHold ? "DOWN" : "UP") failed"
             )
@@ -372,14 +360,10 @@ extension BridgeAppModel {
     }
 
     @discardableResult
-    func releaseVoiceKeyIfNeeded(
-        owner: VoiceKeyLatch.Owner,
-        forceSoftware: Bool
-    ) -> Bool {
+    func releaseVoiceKeyIfNeeded(forceSoftware: Bool) -> Bool {
         guard !updateVoiceKeyState(
             streaming: false,
-            forceSoftware: forceSoftware,
-            owner: owner
+            forceSoftware: forceSoftware
         ) else { return true }
         return releaseVoiceKeyIfNeeded()
     }
@@ -441,6 +425,4 @@ extension BridgeAppModel {
         KeyboardInjector.startPostVoicePhantomModifierSweep()
         return true
     }
-
-    /// 苹果遥控器自报能力的日志标记（真机核对用）。
 }

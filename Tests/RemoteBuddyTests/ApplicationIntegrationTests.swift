@@ -120,7 +120,7 @@ struct ApplicationIntegrationTests {
                 }, installMonitor: { _ in nil }, logger: { _ in })
             controller.start()
             defer { controller.stop() }
-            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: false, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: false,
                 keySetter: { _, down in events.append(down ? "voice_down" : "voice_up"); return true }))
             #expect(events == ["select_source", "source_ready", "focus_requested"])
             #expect(resyncFlags == [true])
@@ -132,7 +132,7 @@ struct ApplicationIntegrationTests {
             #expect(events == ["select_source", "source_ready", "focus_requested", "focus_confirmed", "voice_down"])
             #expect(model.voiceSession.commandAudio.drain() == [1, 2, 3])
             #expect(model.applicationIntegrationStatus == .voiceTriggered)
-            #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                 keySetter: { _, down in events.append(down ? "voice_down" : "voice_up"); return true }))
             #expect(events.last == "voice_up")
         }
@@ -188,9 +188,9 @@ struct ApplicationIntegrationTests {
                     clock.runAll()
                     session.shutdown()
                 } else {
-                    #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+                    #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                         keySetter: { _, _ in true }))
-                    #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+                    #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                         keySetter: { _, _ in true }))
                 }
                 #expect(resyncFlags == [caseConfig.expectedResync])
@@ -216,11 +216,11 @@ struct ApplicationIntegrationTests {
             model.applicationIntegrationController = controller
             controller.start()
             defer { controller.stop() }
-            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                 keySetter: { _, down in edges.append(down); return true }, completion: { completed.append($0) }))
             if switchApp { notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil) }
             else {
-                #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+                #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                     keySetter: { _, down in edges.append(down); return true }))
             }
             let finishFocus = try #require(focusDone)
@@ -266,7 +266,7 @@ struct ApplicationIntegrationTests {
                 session.setEnabled(true)
                 #expect(session.startVoice())
             } else {
-                #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+                #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
                     keySetter: { _, down in edges.append(down); return true }, completion: { results.append($0) }))
             }
             let finish = try #require(done)
@@ -279,7 +279,7 @@ struct ApplicationIntegrationTests {
                 #expect(edges == [true])
                 #expect(results == [true])
                 #expect(model.voiceKeyLatch.isHeld)
-                #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+                #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
                     keySetter: { _, down in edges.append(down); return true }))
             }
             session.shutdown()
@@ -312,7 +312,7 @@ struct ApplicationIntegrationTests {
         try withSettings { settings, _ in
             let model = BridgeAppModel(settings: settings)
             model.recordApplicationIntegrationStatus(.unavailable)
-            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: false, owner: .bluetooth,
+            #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: false,
                 keySetter: { _, _ in true }))
             #expect(model.applicationIntegrationStatus == nil)
         }

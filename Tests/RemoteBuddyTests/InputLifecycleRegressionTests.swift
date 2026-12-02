@@ -65,7 +65,7 @@ struct InputLifecycleRegressionTests {
     func deniedVoiceReleaseKeepsLatchUntilSuccessfulRetry(mode: VoiceKeyMode) {
         let values = defaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: values))
-        _ = model.voiceKeyLatch.transition(streaming: true, owner: .bluetooth)
+        _ = model.voiceKeyLatch.transition(streaming: true)
         model.heldVoiceKeyMode = mode
         var attempts = 0
         let denied = model.releaseVoiceKeyIfNeeded { actualMode in

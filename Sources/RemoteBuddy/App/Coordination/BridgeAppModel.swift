@@ -236,7 +236,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     // Main-queue state; only input-source waits can pump/reenter that queue.
     var voiceKeyActivationInProgress = false
     var voiceKeyActivationGeneration: UInt64 = 0
-    var pendingVoiceKeyActivationOwner: VoiceKeyLatch.Owner?
     var pendingVoiceKeyActivationCompletion: ((Bool) -> Void)?
     var pendingVoiceToolMappingRefresh = false
     var pendingTemporaryVoiceShortcut: (mode: VoiceKeyMode?, completion: (Bool) -> Void)?

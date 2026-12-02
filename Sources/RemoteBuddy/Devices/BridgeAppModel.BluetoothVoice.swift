@@ -31,7 +31,7 @@ extension BridgeAppModel {
             AppLogger.shared.write("ATVV STREAM rejected_busy reason=long_recording_owner")
             return
         }
-        guard canAcceptNewVoiceSession(from: .bluetooth) else {
+        guard canAcceptNewVoiceSession() else {
             _ = bridge.requestMicrophoneClose()
             AppLogger.shared.write("ATVV STREAM rejected_busy reason=other_voice_source")
             return
@@ -163,7 +163,6 @@ extension BridgeAppModel {
             streaming: true,
             forceSoftware: requiresOrderedVoiceFn ||
                 (bridge.identifiedModel?.isATVVRemote == true && !settings.effectiveVoiceFnTapModeEnabled),
-            owner: .bluetooth,
             completion: { [self] activated in
             guard activated else {
                 if g9n9nSmartToggle.ownerBridgeID == identifier {
@@ -328,7 +327,7 @@ extension BridgeAppModel {
             }
         }
         guard let identifier = bridge.deviceIdentifier else { return }
-        if (identifier == voiceSession.activeDeviceIdentifier && pendingVoiceKeyActivationOwner == .bluetooth) ||
+        if (identifier == voiceSession.activeDeviceIdentifier && voiceKeyActivationInProgress) ||
             voiceSession.pendingStart.identifier == identifier {
             if g9n9nSmartToggle.recordShortReleaseDuringPreparation(
                 bridgeID: identifier,
@@ -345,8 +344,8 @@ extension BridgeAppModel {
                 clearG9N9NSmartToggleState(reason: "stop_during_preparation")
             }
         }
-        if identifier == voiceSession.activeDeviceIdentifier, pendingVoiceKeyActivationOwner == .bluetooth {
-            _ = releaseVoiceKeyIfNeeded(owner: .bluetooth, forceSoftware: true)
+        if identifier == voiceSession.activeDeviceIdentifier, voiceKeyActivationInProgress {
+            _ = releaseVoiceKeyIfNeeded(forceSoftware: true)
             return
         }
         if voiceSession.pendingStart.identifier == identifier,
@@ -467,7 +466,7 @@ extension BridgeAppModel {
         releaseKey: (() -> Void)? = nil
     ) {
         let release = releaseKey ?? { [weak self] in
-            self?.releaseVoiceKeyIfNeeded(owner: .bluetooth, forceSoftware: true)
+            self?.releaseVoiceKeyIfNeeded(forceSoftware: true)
         }
         guard !handledByFnTapMode, voiceKeyLatch.isHeld, heldVoiceKeyMode != nil else {
             release()
@@ -776,7 +775,7 @@ extension BridgeAppModel {
                 voiceSession.activeDeviceIdentifier = nil
                 voiceSession.commandAudio.cancel()
                 _ = voiceFnTapSession.stopVoice()
-                releaseVoiceKeyIfNeeded(owner: .bluetooth, forceSoftware: true)
+                releaseVoiceKeyIfNeeded(forceSoftware: true)
                 endVoiceSessionIfNeeded(flushAudio: false)
             }
             if longRecordingBridge === bridge {

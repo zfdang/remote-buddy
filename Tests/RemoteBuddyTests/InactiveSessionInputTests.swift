@@ -9,20 +9,20 @@ struct InactiveSessionInputTests {
         let defaults = EphemeralUserDefaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: defaults))
         var edges: [Bool] = []
-        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in edges.append(down); return true }))
         model.audio.suspensionState.apply(event)
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(!model.canAcceptNewVoiceSession())
         #expect(!model.performExternalConfiguredAction(.init(action: .arrowRight, shortcut: nil)))
         #expect(!model.performInternalAction(.openCommonPhrases))
-        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, owner: .bluetooth,
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true,
             keySetter: { _, down in edges.append(down); return true }))
-        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        #expect(!model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in edges.append(down); return true }))
         #expect(edges == [true, false])
         let resume: SystemAudioLifecycleEvent = event == .sessionDidResignActive ? .sessionDidBecomeActive
             : (event == .screenDidSleep ? .screenDidWake : .systemDidWake)
         model.audio.suspensionState.apply(resume)
-        #expect(model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(model.canAcceptNewVoiceSession())
     }
 }

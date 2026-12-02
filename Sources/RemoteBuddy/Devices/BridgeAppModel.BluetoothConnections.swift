@@ -249,7 +249,7 @@ extension BridgeAppModel {
                 voiceSession.activeDeviceIdentifier = nil
                 voiceSession.commandAudio.cancel()
                 _ = voiceFnTapSession.stopVoice()
-                releaseVoiceKeyIfNeeded(owner: .bluetooth, forceSoftware: true)
+                releaseVoiceKeyIfNeeded(forceSoftware: true)
                 endVoiceSessionIfNeeded(flushAudio: false)
             }
         }

@@ -21,16 +21,16 @@ struct SessionInputIntegrationTests {
                 model.handleSystemAudioLifecycle(.screenDidSleep)
                 done(true) // The external activation succeeded after suspension.
             }, installMonitor: { _ in nil }, logger: { _ in })
-        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true, owner: .bluetooth,
+        let started = model.updateVoiceKeyState(streaming: true, forceSoftware: true,
             keySetter: { _, down in posts.append(down); return true })
         #expect(!started)
         #expect(posts.isEmpty)
         #expect(!model.voiceKeyLatch.isHeld)
         model.handleSystemAudioLifecycle(.screenDidWake)
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(!model.canAcceptNewVoiceSession())
         #expect(!model.performInternalAction(.openCommonPhrases))
         model.handleSystemAudioLifecycle(.sessionDidBecomeActive)
-        #expect(model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(model.canAcceptNewVoiceSession())
         #expect(!model.voiceKeyActivationInProgress)
     }
 }

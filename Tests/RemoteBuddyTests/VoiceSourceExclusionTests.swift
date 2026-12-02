@@ -6,10 +6,10 @@ struct VoiceSourceExclusionTests {
     @Test func pendingReleaseBlocksAnotherVoiceStart() throws {
         let values = EphemeralUserDefaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: values))
-        #expect(model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(model.canAcceptNewVoiceSession())
         model.voiceKeyReleaseRetry = ScheduledOperation {}
-        #expect(!model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(!model.canAcceptNewVoiceSession())
         model.voiceKeyReleaseRetry = nil
-        #expect(model.canAcceptNewVoiceSession(from: .bluetooth))
+        #expect(model.canAcceptNewVoiceSession())
     }
 }

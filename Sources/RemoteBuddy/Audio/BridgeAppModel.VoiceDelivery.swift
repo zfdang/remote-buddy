@@ -7,7 +7,7 @@ import Foundation
 
 extension BridgeAppModel {
     /// Includes pending activation and draining tails, before their async callbacks
-    /// publish isStreaming. Transport-specific identity checks remain at each entry.
+    /// publish isStreaming. Device-level identity checks remain at each entry.
     func canAcceptNewVoiceSession() -> Bool {
         !isTerminating && !audio.suspensionState.isSuspended &&
             voiceKeyReleaseRetry == nil &&

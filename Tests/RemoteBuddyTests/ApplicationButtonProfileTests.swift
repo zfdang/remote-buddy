@@ -738,6 +738,7 @@ struct ApplicationButtonProfileTests {
                 performed.append(configured)
                 return true
             },
+            frontmostBundleIdentifier: { front },
             diagnosticLogger: { _ in }
         )
         monitor.connectSimulatedDevice(fingerprint: "rc003", profileID: profileID, isSeized: false)
@@ -1072,6 +1073,7 @@ struct ApplicationButtonProfileTests {
                 performed.append(configured)
                 return true
             },
+            frontmostBundleIdentifier: { front },
             diagnosticLogger: { _ in }
         )
         monitor.connectSimulatedDevice(fingerprint: "google-unseized", profileID: g9n9nID, isSeized: false)

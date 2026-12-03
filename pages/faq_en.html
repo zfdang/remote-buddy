@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Frequently Asked Questions (FAQ) · Remote Buddy</title>
+  <title>FAQ (Remote Buddy)</title>
   <meta name="description" content="Remote Buddy FAQ covering macOS installation, permissions and the virtual microphone, remote connections, voice input, triggers, button mapping, Common Phrases, app integrations, and Windows setup.">
   <meta name="theme-color" content="#203a68">
   <link rel="canonical" href="https://remote.zfdang.com/faq_en.html">
@@ -11,7 +11,7 @@
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/faq_en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/faq.html">
   <link rel="icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="style.css?v=261130faq">
+  <link rel="stylesheet" href="style.css?v=261203hallmark">
 </head>
 <body>
 <header class="nav wrap device-nav">
@@ -24,7 +24,6 @@
 
 <main class="wrap downloads-wrap">
   <div class="downloads-head">
-    <p class="eyebrow">GUIDE &amp; REFERENCES</p>
     <h1 class="section-title">Frequently Asked Questions (FAQ)</h1>
     <p class="lead-sub">Find instructions for granting permissions, connecting your remote, setting up voice input, mapping buttons, and configuring app integrations.</p>
     <nav class="faq-topics" aria-label="FAQ topics">
@@ -47,10 +46,10 @@
     <details class="troubleshooting-card" id="macos-gatekeeper">
       <summary><span class="troubleshooting-question">macOS says the .pkg installer “cannot be opened because the developer cannot be verified” or “Apple could not verify it is free of malware”. What should I do?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>This is standard macOS Gatekeeper behavior for open-source installers that are not Apple-notarized.</strong> Remote Buddy is free, open-source software under GPL-3.0-only and currently does not use a paid Apple Developer ID certificate for Apple notarization. As a result, macOS attaches a quarantine attribute to <code>.pkg</code> files downloaded via a browser (including both the app installer and the universal uninstaller). As long as you downloaded the package from our official mirror (<code>remote.zfdang.com</code>) or <a class="text-link" href="https://github.com/zfdang/remote-buddy/releases">zfdang/remote-buddy Releases ↗</a>, it is safe to install using any of the following methods:</p>
+        <p><strong>This is standard macOS Gatekeeper behavior for open-source installers that are not Apple-notarized.</strong> Remote Buddy is free, open-source software under GPL-3.0-only and currently does not use a paid Apple Developer ID certificate for Apple notarization. As a result, macOS attaches a quarantine attribute to <code>.pkg</code> files downloaded via a browser (including both the app installer and the universal uninstaller). As long as you downloaded the package from our official mirror (<code>remote.zfdang.com</code>) or <a class="text-link" href="https://github.com/zfdang/remote-buddy/releases">zfdang/remote-buddy Releases</a>, it is safe to install using any of the following methods:</p>
         <ol>
-          <li><strong>Method 1: Control-click → Open in Finder (Recommended for most macOS versions)</strong><br>Open <strong>Finder</strong> → <strong>Downloads</strong>, hold <strong>Control</strong> and click (or right-click) the <code>.pkg</code> file, select <strong>Open</strong>, and click <strong>Open</strong> again in the confirmation dialog to start the installer. (Note: On macOS 15 Sequoia and newer, if the dialog no longer offers an “Open” button, use Method 2 below.)</li>
-          <li><strong>Method 2: Allow in System Settings (Works on macOS 14, 15, and newer)</strong><br>Dismiss the Gatekeeper warning dialog, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down to the <strong>Security</strong> section, find the message stating that <code>Remote_Buddy_...pkg</code> was blocked, click <strong>Open Anyway</strong>, and authenticate with your password or Touch ID.</li>
+          <li><strong>Method 1: Control-click &gt; Open in Finder (Recommended for most macOS versions)</strong><br>Open <strong>Finder</strong> &gt; <strong>Downloads</strong>, hold <strong>Control</strong> and click (or right-click) the <code>.pkg</code> file, select <strong>Open</strong>, and click <strong>Open</strong> again in the confirmation dialog to start the installer. (Note: On macOS 15 Sequoia and newer, if the dialog no longer offers an “Open” button, use Method 2 below.)</li>
+          <li><strong>Method 2: Allow in System Settings (Works on macOS 14, 15, and newer)</strong><br>Dismiss the Gatekeeper warning dialog, open <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down to the <strong>Security</strong> section, find the message stating that <code>Remote_Buddy_...pkg</code> was blocked, click <strong>Open Anyway</strong>, and authenticate with your password or Touch ID.</li>
           <li><strong>Method 3: Remove the quarantine attribute in Terminal</strong><br>Run the following command in <strong>Terminal</strong> to clear the quarantine flag, then double-click the <code>.pkg</code> file to install normally (adjust the filename if installing the uninstaller or another filename):<br><code>xattr -d com.apple.quarantine ~/Downloads/Remote_Buddy_*.pkg</code></li>
         </ol>
         <p>You only need to approve the installer once during installation; normal app launches and virtual microphone operation will not repeatedly trigger this prompt.</p>
@@ -60,15 +59,15 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Is there a Windows version of Remote Buddy? How does it differ from the macOS version?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Yes. Remote Buddy has an independent open-source Windows version, hosted in its own repository: <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows ↗</a>.</strong></p>
+        <p><strong>Yes. Remote Buddy has an independent open-source Windows version, hosted in its own repository: <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows</a>.</strong></p>
         <p>Key features and differences include:</p>
         <ol>
           <li><strong>Tech Stack &amp; Architecture:</strong> The macOS app is written in native Swift / AppKit deeply optimized for CoreAudio and IOHID; the Windows app is built on native <strong>C# / .NET 10 LTS (WPF)</strong> and distributed as a self-contained portable package (no .NET runtime pre-install required).</li>
-          <li><strong>Microphone Driver:</strong> The macOS app bundles our custom-engineered <code>Remote Buddy Mic</code> virtual audio driver with one-click setup; due to Windows kernel driver signing rules, the Windows app uses the Microsoft WHQL-certified third-party <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver ↗</a> (with one-click download &amp; install built right into the setup wizard, pulling from our website mirror first and falling back to VB-Audio).</li>
+          <li><strong>Microphone Driver:</strong> The macOS app bundles our custom-engineered <code>Remote Buddy Mic</code> virtual audio driver with one-click setup; due to Windows kernel driver signing rules, the Windows app uses the Microsoft WHQL-certified third-party <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver</a> (with one-click download &amp; install built right into the setup wizard, pulling from our website mirror first and falling back to VB-Audio).</li>
           <li><strong>Remote &amp; Button Support:</strong> Both editions implement the complete ATVV voice protocol state machine and pre-roll/drain audio protection. The Windows edition supports audio streaming and custom button mapping (single click, long press, and double click actions for shortcuts, media controls, or text snippets) for the <strong>Google Chromecast Remote (G9N9N)</strong>, <strong>Xiaomi Bluetooth Voice Remote 2 / 2 Pro</strong>, and <strong>T1 Air Mouse Remote</strong>.</li>
           <li><strong>Input Tool Integration:</strong> Works with WeChat Input Method (e.g., <code>Ctrl + F5</code>), Doubao (via a signed USB/IP virtual keyboard driver for Hold mode), native Windows Dictation (<code>Win + H</code>), Typeless (Remote Buddy preset: <code>Ctrl + Alt + V</code>, Tap to Toggle), and other global voice shortcut tools.</li>
         </ol>
-        <p>For Windows, get the package from the <a class="text-link" href="downloads/index.en.html#platform-windows">Windows downloads</a> or <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases ↗</a>.</p>
+        <p>For Windows, get the package from the <a class="text-link" href="downloads/index.en.html#platform-windows">Windows downloads</a> or <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases</a>.</p>
       </div>
     </details>
   </section>
@@ -81,11 +80,11 @@
       <summary><span class="troubleshooting-question">Which remotes are currently supported by Remote Buddy?</span></summary>
       <div class="troubleshooting-body">
         <p>Remote Buddy is not a generic Bluetooth accessory wrapper; it implements specialized driver stacks for vendor-specific audio transfer protocols and HID input reports. Currently verified and supported models include:</p>
-        <p><strong>1. Google Chromecast Voice Remote (G9N9N): Fully Supported (Native HID batch recommended)</strong><br>The <code>0x0110 / FW 26.2</code> batch works plug-and-play via Standard System HID, supporting voice, all 14 customizable ordinary buttons, battery reporting, and verified <code>MIC_EXTEND</code> keepalive past the 60s hardware cap (running up to the host auto-stop cap configurable from 3–30 min in General, 5 min default). Batches whose single-key presses do not reach native HID (such as FW <code>26.7</code>, <code>26.0</code>, and HID <code>0x011B</code>) also get full 14-button and voice support by manually installing the <code>.mobileconfig</code> profile and opting in to Bluetooth log recovery (off by default); note that on <code>0x011B</code> (<code>zhuhai_jieli</code> compatible batch, per <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280 ↗</a>), host-opened streams stop silently around 60.6s with <code>MIC_EXTEND</code> ignored, so sessions remain capped at ~60s in the current version. In principle, log recovery can bypass macOS restrictions for any G9N9N hardware variant, though previously unseen special revisions still require dedicated adaptation. See the <a class="text-link" href="g9n9n-compatibility_en.html">G9N9N Voice &amp; Key Compatibility Guide ↗</a>.</p>
+        <p><strong>1. Google Chromecast Voice Remote (G9N9N): Fully Supported (Native HID batch recommended)</strong><br>The <code>0x0110 / FW 26.2</code> batch works plug-and-play via Standard System HID, supporting voice, all 14 customizable ordinary buttons, battery reporting, and verified <code>MIC_EXTEND</code> keepalive past the 60s hardware cap (running up to the host auto-stop cap configurable from 3 to 30 min in General, 5 min default). Batches whose single-key presses do not reach native HID (such as FW <code>26.7</code>, <code>26.0</code>, and HID <code>0x011B</code>) also get full 14-button and voice support by manually installing the <code>.mobileconfig</code> profile and opting in to Bluetooth log recovery (off by default); note that on <code>0x011B</code> (<code>zhuhai_jieli</code> compatible batch, per <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a>), host-opened streams stop silently around 60.6s with <code>MIC_EXTEND</code> ignored, so sessions remain capped at ~60s in the current version. In principle, log recovery can bypass macOS restrictions for any G9N9N hardware variant, though previously unseen special revisions still require dedicated adaptation. See the <a class="text-link" href="g9n9n-compatibility_en.html">G9N9N Voice &amp; Key Compatibility Guide</a>.</p>
         <p><strong>2. Xiaomi Bluetooth Voice Remote 2 / 2 Pro (Models RC001 Battery / RC003 Rechargeable): Supported</strong><br>Standard Hold-to-Talk voice input (up to ~60s hardware limit) and customizable button mappings.</p>
         <p><strong>3. T1 Air Mouse Keyboard Voice Remote (T1-Remote): Supported</strong><br>Connects directly via Bluetooth (not 2.4G dongle). Features Hands-Free Toggle, 7 customizable front buttons, plus a ~45-key QWERTY keyboard and 6-axis air mouse on the back.</p>
         <p><strong>4. Planned for future updates:</strong> Google TV Streamer Voice Remote (GY3LE) and Apple Siri Remote (e.g. 3rd Gen A2854) are in active research and not yet production-ready.</p>
-        <p><strong>Important Note:</strong> Successful pairing in macOS System Settings does not imply audio or button compatibility. Remotes must use supported BLE audio profiles and HID report formats. For photos and purchasing links, see the <a class="text-link" href="device_en.html">Supported Devices &amp; Buying Guide ↗</a>.</p>
+        <p><strong>Important Note:</strong> Successful pairing in macOS System Settings does not imply audio or button compatibility. Remotes must use supported BLE audio profiles and HID report formats. For photos and purchasing links, see the <a class="text-link" href="device_en.html">Supported Devices &amp; Buying Guide</a>.</p>
       </div>
     </details>
 
@@ -93,8 +92,8 @@
       <summary><span class="troubleshooting-question">Which remote should I buy?</span></summary>
       <div class="troubleshooting-body">
         <p>Depending on your budget and usage style, we recommend the following options:</p>
-        <p><strong>1. Top Pick &amp; Best Value: Google G9N9N (~$2–$5 / ~¥11–¥15)</strong><br>Available widely on online marketplaces at very low cost. The voice button sits right below the D-pad navigation ring, making blind thumb operation effortless. It natively supports Smart Toggle (both tap and hold gestures), and verified units such as <code>0x0110 / FW 26.2</code> support &gt;60s keepalive for long dictation (note: some compatible batches such as <code>0x011B</code> still have a ~60s firmware cutoff), powered by two standard AAA batteries with excellent standby life. <strong>Note:</strong> Older worries about buying a "bad batch" on macOS are now solved—Remote Buddy supports common G9N9N batches natively via Standard System HID or via an optional Bluetooth Logging Profile (<code>.mobileconfig</code>). See the <a class="text-link" href="g9n9n-compatibility_en.html">G9N9N Compatibility Guide ↗</a> for batch setup details.</p>
-        <p><strong>2. Premium Metal Finish &amp; Rechargeable: Xiaomi Remote 2 Pro (~$10–$15 / ~¥60–¥99)</strong><br>Crafted from brushed aluminum with USB Type-C charging. However, the voice button is located in the upper-right corner (requiring more thumb reach), and voice sessions are capped at 60 seconds by its hardware firmware.</p>
+        <p><strong>1. Top Pick &amp; Best Value: Google G9N9N (~$2 to $5 / ~¥11 to ¥15)</strong><br>Available widely on online marketplaces at very low cost. The voice button sits right below the D-pad navigation ring, making blind thumb operation easy. It natively supports Smart Toggle (both tap and hold gestures), and verified units such as <code>0x0110 / FW 26.2</code> support &gt;60s keepalive for long dictation (note: some compatible batches such as <code>0x011B</code> still have a ~60s firmware cutoff), powered by two standard AAA batteries with excellent standby life. <strong>Note:</strong> Older worries about buying a "bad batch" on macOS are now solved: Remote Buddy supports common G9N9N batches natively via Standard System HID or via an optional Bluetooth Logging Profile (<code>.mobileconfig</code>). See the <a class="text-link" href="g9n9n-compatibility_en.html">G9N9N Compatibility Guide</a> for batch setup details.</p>
+        <p><strong>2. Premium Metal Finish &amp; Rechargeable: Xiaomi Remote 2 Pro (~$10 to $15 / ~¥60 to ¥99)</strong><br>Crafted from brushed aluminum with USB Type-C charging. However, the voice button is located in the upper-right corner (requiring more thumb reach), and voice sessions are capped at 60 seconds by its hardware firmware.</p>
         <p><strong>3. Big-Screen Control, Cursor Navigation &amp; Typing: T1 Air Mouse Remote (~$8 / ~¥50)</strong><br>Combines voice triggering with a full-fledged QWERTY keyboard and 6-axis gyroscope air mouse. Perfect for lounging on a sofa or controlling a presentation display from across the room.</p>
       </div>
     </details>
@@ -112,7 +111,7 @@
           </li>
           <li><strong>Xiaomi Remote 2 / 2 Pro (RC001 / RC003):</strong>
             <ul>
-              <li><strong>Pairing Broadcast:</strong> Hold the remote close to your Mac (10–20 cm) and press and hold both <strong>"Home"</strong> and <strong>"Menu"</strong> buttons for 3–5 seconds until the LED flashes rapidly (or a beep sounds). Pair via macOS Bluetooth settings.</li>
+              <li><strong>Pairing Broadcast:</strong> Hold the remote close to your Mac (10 to 20 cm) and press and hold both <strong>“Home”</strong> and <strong>“Menu”</strong> buttons for 3 to 5 seconds until the LED flashes rapidly (or a beep sounds). Pair via macOS Bluetooth settings.</li>
               <li><strong>Reset / Clear Binding:</strong> Forget the device in the previous host's Bluetooth settings. On RC001, remove the AAA batteries to power-cycle; on 2 Pro, connect a USB-C cable to wake and reset.</li>
             </ul>
           </li>
@@ -142,11 +141,11 @@
         <p><strong>Firmware Mechanism:</strong> TV remotes manufactured for consumer set-top boxes are designed strictly for searching movies or issuing brief commands. To prevent battery drain when a button is accidentally compressed in couch cushions, the internal microcontroller firmware includes a hard-coded watchdog timer: <strong>audio streaming is forcibly terminated after approximately 60 seconds</strong>. Once this timeout triggers, the hardware stops transmitting packets regardless of host requests until the button is released and pressed again.</p>
         <p><strong>Why do certain models and batches exceed the 60s limit?</strong></p>
         <p>Some remotes supporting bidirectional ATVV commands honor host keepalive requests. Remote Buddy sends periodic <code>ATVV MIC_EXTEND</code> keepalive packets every 10 seconds during a session and applies a configurable host auto-stop cap in General settings (5 minutes by default; selectable as 3 / 5 / 10 / 15 / 30 minutes to avoid draining the battery if left running).</p>
-        <p>However, <strong>not every remote model or compatible batch supports exceeding 60s</strong>—actual behavior depends on firmware honoring <code>MIC_EXTEND</code>:</p>
+        <p>However, <strong>not every remote model or compatible batch supports exceeding 60s</strong>: actual behavior depends on firmware honoring <code>MIC_EXTEND</code>:</p>
         <ul>
           <li><strong>G9N9N <code>0x0110 / FW 26.2</code></strong>: Verified on real hardware to support <code>MIC_EXTEND</code> keepalive past the 60s cap (up to your configured auto-stop limit in General settings, 5 min default).</li>
           <li><strong>T1 Air-Mouse Remote (tested sample)</strong>: Verified continuously for nearly 2 minutes; third-party clone batches require individual verification.</li>
-          <li><strong>G9N9N <code>0x011B</code> (<code>zhuhai_jieli</code> compatible batch, per <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280 ↗</a>)</strong>: Community testing showed firmware ignores <code>MIC_EXTEND</code> and stops silently around <strong>60.6s</strong> without <code>AUDIO_STOP</code>, so sessions remain capped at ~60s in the current version; <code>26.7</code> and <code>26.0</code> await long-duration validation.</li>
+          <li><strong>G9N9N <code>0x011B</code> (<code>zhuhai_jieli</code> compatible batch, per <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a>)</strong>: Community testing showed firmware ignores <code>MIC_EXTEND</code> and stops silently around <strong>60.6s</strong> without <code>AUDIO_STOP</code>, so sessions remain capped at ~60s in the current version; <code>26.7</code> and <code>26.0</code> await long-duration validation.</li>
         </ul>
       </div>
     </details>
@@ -173,7 +172,7 @@
       <summary><span class="troubleshooting-question">How do I enable the remote’s voice shortcut on macOS 27.3 Beta 2?</span></summary>
       <div class="troubleshooting-body">
         <p>Permissions changed in macOS 27.3 Beta 2. Remote Buddy needs system-wide System &amp; App Protection Override in addition to Accessibility. Per-app access is insufficient for the remote’s global voice shortcut.</p>
-        <p>Open <strong>System Settings → Privacy &amp; Security → System &amp; App Protection Override</strong>. Add Remote Buddy with <strong>+</strong> if needed. Choose <strong>Override System Protections</strong> (also called <strong>Bypass System Protections</strong>), confirm <strong>Allow System &amp; App Protection Override</strong>, then restart Remote Buddy. <a class="text-link" href="https://support.apple.com/en-us/149699">Apple’s permission guide</a></p>
+        <p>Open <strong>System Settings &gt; Privacy &amp; Security &gt; System &amp; App Protection Override</strong>. Add Remote Buddy with <strong>+</strong> if needed. Choose <strong>Override System Protections</strong> (also called <strong>Bypass System Protections</strong>), confirm <strong>Allow System &amp; App Protection Override</strong>, then restart Remote Buddy. <a class="text-link" href="https://support.apple.com/en-us/149699">Apple’s permission guide</a></p>
       </div>
     </details>
 
@@ -197,7 +196,7 @@
           <li><strong>Automatic selection:</strong> In Doubao, we verified that keyboard-triggered voice input can use the Mac microphone and remote-triggered voice input can use the remote’s microphone. The choice depends on the input tool and the devices connected; with Bluetooth headphones connected, the tool may pick the headset mic and miss the remote’s audio.</li>
           <li><strong>Manually select <code>Remote Buddy Mic</code>:</strong> With the headphones connected, speak a test sentence using the remote. Check the active microphone if the tool displays it. If it picked the headset mic, misses the remote’s audio, or offers no automatic option, select <code>Remote Buddy Mic</code> in the input tool and try again. You can keep the headphones as your playback device. But once you fix the microphone, it will no longer switch automatically.</li>
         </ul>
-        <p>For macOS Dictation, try Automatic first and select <code>Remote Buddy Mic</code> if it misses the remote’s audio. If a tool has no microphone setting and follows the system input, choose the microphone under System Settings → Sound → Input.</p>
+        <p>For macOS Dictation, try Automatic first and select <code>Remote Buddy Mic</code> if it misses the remote’s audio. If a tool has no microphone setting and follows the system input, choose the microphone under System Settings &gt; Sound &gt; Input.</p>
       </div>
     </details>
   </section>
@@ -209,14 +208,14 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Which input methods and voice tools are currently supported?</span></summary>
       <div class="troubleshooting-body">
-        <p>Remote Buddy is compatible with any macOS voice software that supports <strong>global shortcut triggering</strong> and allows selecting a microphone (or follows the system sound input)—not only voice typing apps, but also voice assistants and standalone recorders. Officially integrated tools (ordered as supported in the app) include:</p>
+        <p>Remote Buddy is compatible with any macOS voice software that supports <strong>global shortcut triggering</strong> and allows selecting a microphone (or follows the system sound input): not only voice typing apps, but also voice assistants and standalone recorders. Officially integrated tools (ordered as supported in the app) include:</p>
         <p><strong>1. WeChat Input Method (WeType):</strong> Send remote voice to WeType. Tencent's official input method, featuring configurable voice hotkeys and "Global shortcut" support for instant triggering without switching input sources.</p>
         <p><strong>2. Doubao Input Method:</strong> Send remote voice to Doubao. ByteDance's AI voice typing tool with high recognition accuracy, LLM text polishing, and "Global voice activation".</p>
         <p><strong>3. Tencent Chatterfly:</strong> Hold to talk and release to finish in Tencent Chatterfly using its global voice shortcut.</p>
         <p><strong>4. Voice Buddy: Companion Offline AI Tool</strong><br>Local, offline AI voice input and text polishing. Our native tool running 100% locally on Apple Silicon Neural Engine with zero data transmission, millisecond latency, and intelligent punctuation.</p>
         <p><strong>5. NetEase Bageshuo:</strong> NetEase AI voice dictation with real-time transcription and smart text polish.</p>
         <p><strong>6. Typeless:</strong> Follow the wizard to configure a global voice shortcut in tap mode.</p>
-        <p><strong>7. Wispr Flow:</strong> In <strong>Settings → General</strong>, click <strong>Change</strong> next to <strong>Shortcuts</strong> and set <strong>Push to talk</strong> to the same shortcut as Remote Buddy. Try <strong>Auto-detect</strong> for the microphone, or select <code>Remote Buddy Mic</code> if Flow misses audio from the remote.</p>
+        <p><strong>7. Wispr Flow:</strong> In <strong>Settings &gt; General</strong>, click <strong>Change</strong> next to <strong>Shortcuts</strong> and set <strong>Push to talk</strong> to the same shortcut as Remote Buddy. Try <strong>Auto-detect</strong> for the microphone, or select <code>Remote Buddy Mic</code> if Flow misses audio from the remote.</p>
         <p><strong>8. macOS Dictation: Built-in &amp; Zero-Install</strong><br>Use built-in Dictation without installing a third-party app. Runs on-device on Apple Silicon Macs. Follow the wizard to set the shortcut to pressing Fn or Globe twice.</p>
         <p><strong>9. Other Voice Apps:</strong> Works with any third-party voice typing app, as well as voice assistants and standalone recorders (such as Siri or WeType AI Recorder) that <strong>do not insert text into input fields</strong>.</p>
         <p>Use the same voice shortcut in your input tool and in the wizard, and check the <a class="text-link" href="#microphone-selection-comparison">microphone source</a> and <a class="text-link" href="#input-tool-hold-vs-tap">hold or tap mode</a>. For a tool that records audio without inserting text, select Other Voice App in the wizard, confirm that it starts and captures audio, then select the option indicating that it does not write text into the test field.</p>
@@ -266,8 +265,8 @@
       <summary><span class="troubleshooting-question">What if Fn or Globe does not start voice input, or opens the emoji picker?</span></summary>
       <div class="troubleshooting-body">
         <p>If your input tool supports key combinations, you can <a class="text-link" href="#choose-voice-shortcut">choose one to avoid the Fn conflict</a>.</p>
-        <p>To keep using Fn or Globe with a third-party tool, open System Settings → Keyboard and set “Press 🌐 key to” to “Do Nothing.” If the desktop WeChat app uses Fn, change the conflicting shortcut in WeChat → Settings → Shortcuts.</p>
-        <p>For macOS Dictation, use System Settings → Keyboard → Dictation → Shortcut and select “Press 🌐 Twice,” as shown in the wizard.</p>
+        <p>To keep using Fn or Globe with a third-party tool, open System Settings &gt; Keyboard and set “Press 🌐 key to” to “Do Nothing.” If the desktop WeChat app uses Fn, change the conflicting shortcut in WeChat &gt; Settings &gt; Shortcuts.</p>
+        <p>For macOS Dictation, use System Settings &gt; Keyboard &gt; Dictation &gt; Shortcut and select “Press 🌐 Twice,” as shown in the wizard.</p>
       </div>
     </details>
 
@@ -276,7 +275,7 @@
       <div class="troubleshooting-body">
         <p><strong>Background &amp; Default Behavior:</strong> Both WeChat Input Method and Doubao Input Method register as macOS Input Sources. By default, if you are currently using the default ABC (English) layout or another input method, Remote Buddy proactively calls the macOS Text Input Services (TIS) API to switch the active input source to WeChat/Doubao upon pressing the voice button to ensure dictation can be triggered.</p>
         <p><strong>Why Was This Option Introduced?</strong><br>
-        In focus-sensitive applications—such as <strong>Antigravity, VS Code, terminal emulators, or code editors</strong>—system-level input source switching can occasionally cause the active text cursor to <strong>lose focus</strong> or introduce a brief UI stutter.<br>
+        In focus-sensitive applications: such as <strong>Antigravity, VS Code, terminal emulators, or code editors</strong>: system-level input source switching can occasionally cause the active text cursor to <strong>lose focus</strong> or introduce a brief UI stutter.<br>
         Fortunately, both modern input methods have their own native background daemon capable of intercepting hotkeys system-wide:
         </p>
         <ul>
@@ -288,12 +287,12 @@
           <li><strong>Bypasses Input Source Switching to Prevent Focus Loss:</strong> When enabled in Remote Buddy's "Input Tools" settings, Buddy <strong>completely skips proactive macOS input source switching</strong> and dispatches the voice hotkey directly. This permanently eliminates cursor focus loss in Antigravity, VS Code, and similar editors.</li>
           <li><strong>Zero-Latency Instant Trigger:</strong> Removing the macOS input source switch reduces latency, making speech recognition start immediately without hitching.</li>
         </ol>
-        <p><strong>Important Prerequisite:</strong><br>
-        Before enabling this option in Remote Buddy, <strong>make sure the corresponding global feature is enabled in your input tool's own preferences</strong>:<br>
-        • <strong>WeChat Input Method:</strong> Open WeChat Keyboard Preferences → Shortcuts → check <strong>"Global shortcut"</strong>.<br>
-        • <strong>Doubao Input Method:</strong> Open Doubao Preferences → Voice Input → enable <strong>"Global voice activation"</strong>.<br>
-        <em>Note: If the input method's internal global daemon is turned off, enabling this bypass toggle in Remote Buddy may prevent voice invocation when typing in an English (ABC) layout.</em>
-        </p>
+        <p><strong>Important Prerequisite:</strong> Before enabling this option in Remote Buddy, <strong>make sure the corresponding global feature is enabled in your input tool’s own preferences</strong>:</p>
+        <ul>
+          <li><strong>WeChat Input Method:</strong> Open WeChat Keyboard Preferences &gt; Shortcuts &gt; check <strong>“Global shortcut”</strong>.</li>
+          <li><strong>Doubao Input Method:</strong> Open Doubao Preferences &gt; Voice Input &gt; enable <strong>“Global voice activation”</strong>.</li>
+        </ul>
+        <p><em>Note: If the input method’s internal global daemon is turned off, enabling this bypass toggle in Remote Buddy may prevent voice invocation when typing in an English (ABC) layout.</em></p>
       </div>
     </details>
   </section>
@@ -310,7 +309,7 @@
         <ul>
           <li><strong>Basic Keys:</strong> Frequent editing and navigation shortcuts such as Return, Send (<code>⌘↩</code>), Shift+Return, Copy/Paste, Undo, cursor arrows, and scrolling.</li>
           <li><strong>System &amp; Media:</strong> App Switcher (<code>⌘Tab</code>), Mission Control, Spotlight, Play/Pause, Next/Previous Track, system volume and display brightness controls, or disabling unused keys.</li>
-          <li><strong>Open an App:</strong> Pick built-in preset apps (Chrome, WeChat, Cursor, ChatGPT, Claude, Terminal, etc.) or select <strong>Open Custom App</strong> to pick any app installed on your Mac—with optional auto-focus via an app shortcut or saved Accessibility input field.</li>
+          <li><strong>Open an App:</strong> Pick built-in preset apps (Chrome, WeChat, Cursor, ChatGPT, Claude, Terminal, etc.) or select <strong>Open Custom App</strong> to pick any app installed on your Mac: with optional auto-focus via an app shortcut or saved Accessibility input field.</li>
           <li><strong>Common Phrases:</strong> Open the floating phrase panel to paste frequent snippets, prompts, or commands in one click.</li>
           <li><strong>Custom Actions:</strong>
             <ul>
@@ -324,7 +323,7 @@
         <p><strong>Common setup examples:</strong></p>
         <ol>
           <li><strong>Launch a favorite app with one button:</strong> Map the <code>YouTube</code> or <code>NETFLIX</code> key's single press to <strong>Open an App</strong> (or <strong>Open Custom App</strong> for <code>Cursor</code> or <code>WeChat</code>) so one tap brings it forward ready for voice input.</li>
-          <li><strong>Open a web app or run an Apple Shortcut combo:</strong> Assign a spare key or double press to <strong>Open URL / URL Scheme</strong>—use <code>https://chatgpt.com</code> to jump straight to a site, or <code>shortcuts://run-shortcut?name=WorkMode</code> to execute a multi-step Apple Shortcut workflow.</li>
+          <li><strong>Open a web app or run an Apple Shortcut combo:</strong> Assign a spare key or double press to <strong>Open URL / URL Scheme</strong>: use <code>https://chatgpt.com</code> to jump straight to a site, or <code>shortcuts://run-shortcut?name=WorkMode</code> to execute a multi-step Apple Shortcut workflow.</li>
           <li><strong>Layer custom shortcuts onto Long Press:</strong> Keep single press intuitive (like OK = Return, Long Press = Send; on the T1 Remote, OK stays native, so use another mappable key), and map another key's long press to a <strong>Custom Shortcut</strong> such as <code>⇧⌘P</code> or <code>⌘Space</code> to double your shortcuts without cluttering single taps.</li>
         </ol>
       </div>
@@ -344,7 +343,7 @@
         <p><strong>Automatic switching:</strong> Whenever a configured app is your frontmost window, Remote Buddy automatically applies its overrides; as soon as you switch to another app, buttons immediately fall back to your remote's defaults (or the newly focused app's overrides).</p>
         <p><strong>Common examples:</strong></p>
         <ul>
-          <li><strong>Safari &amp; Chrome Web Browsing (Built-in G9N9N Default Example):</strong> G9N9N includes default per-app overrides for Safari and Chrome out of the box—Up/Down are mapped to <strong>Scroll Up / Scroll Down</strong> (continuous scroll on hold), Left/Right are mapped to <strong>direct passthrough</strong> (plain Left/Right arrow keys, no hold-repeat), <code>YouTube</code> is mapped to <strong>Reload (<code>⌘R</code>)</strong>, and <code>Netflix</code> is mapped to <strong>Close Window / Tab (<code>⌘W</code>)</strong>. Switching away from those browsers resumes your global mapping, and you can edit or delete either preset anytime via <strong>Remove Application</strong>.</li>
+          <li><strong>Safari &amp; Chrome Web Browsing (Built-in G9N9N Default Example):</strong> G9N9N includes default per-app overrides for Safari and Chrome out of the box: Up/Down are mapped to <strong>Scroll Up / Scroll Down</strong> (continuous scroll on hold), Left/Right are mapped to <strong>direct passthrough</strong> (plain Left/Right arrow keys, no hold-repeat), <code>YouTube</code> is mapped to <strong>Reload (<code>⌘R</code>)</strong>, and <code>Netflix</code> is mapped to <strong>Close Window / Tab (<code>⌘W</code>)</strong>. Switching away from those browsers resumes your global mapping, and you can edit or delete either preset anytime via <strong>Remove Application</strong>.</li>
           <li><strong>Browsers &amp; video players (Chrome, Safari, IINA):</strong> Override Right Arrow to Direct Passthrough for hold-to-2x playback speed and OK to Play/Pause, while keeping normal arrows and Return/Send everywhere else (applies to models with mappable directional and OK buttons, such as Xiaomi and G9N9N; on the T1 Remote, directional and OK buttons stay native, so choose another mappable key).</li>
           <li><strong>Code editors &amp; terminals (Cursor, VS Code, Antigravity):</strong> Map a convenient button to the command palette (<code>⇧⌘P</code>) or submit shortcut only while coding.</li>
           <li><strong>Presentation apps (Keynote / PowerPoint):</strong> Dedicate arrow buttons to slide navigation without altering your global defaults (applies to models with mappable directional keys; T1 Remote arrow keys remain native system inputs).</li>
@@ -359,7 +358,7 @@
         <p><strong>How Direct Passthrough Works:</strong> Direct Passthrough <strong>bypasses all gesture delays, tap arbitrations, and repeat loops</strong>. When a direction key (Up, Down, Left, Right) is pressed, Remote Buddy dispatches an authentic KeyDown event to macOS with zero latency. When your finger releases the button, an authentic KeyUp event is dispatched immediately. It behaves exactly like a real physical keyboard arrow key.</p>
         <p><strong>Primary Use Cases:</strong></p>
         <ol>
-          <li><strong>Holding Right Arrow for 2x Video Speed:</strong> In Bilibili, YouTube, and desktop media players, holding down the keyboard right arrow (→) speeds up playback (e.g. 2x or 3x speed), returning to normal speed upon release. In Direct Passthrough mode, holding right direction key performs genuine speed-up seamlessly—eliminating key repeat jumps!</li>
+          <li><strong>Holding Right Arrow for 2x Video Speed:</strong> In Bilibili, YouTube, and desktop media players, holding down the keyboard right arrow (&gt;) speeds up playback (e.g. 2x or 3x speed), returning to normal speed upon release. In Direct Passthrough mode, holding right direction key performs genuine speed-up directly: eliminating key repeat jumps!</li>
           <li><strong>Smooth Document Navigation &amp; Gaming:</strong> Fine cursor adjustments, continuous smooth page scrolling, and retro emulator direction controls.</li>
           <li><strong>Built-in Safety Watchdog:</strong> Direct Passthrough includes a 60-second safety watchdog. Even in the event of extreme Bluetooth packet loss, it automatically releases stuck keys after timeout, preventing infinite keystroke repetition.</li>
         </ol>
@@ -369,14 +368,14 @@
     <details class="troubleshooting-card" id="common-phrases">
       <summary><span class="troubleshooting-question" id="cat-phrases-title">What are "Common Phrases" and how do I set them up?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Purpose:</strong> Allows one-touch insertion of frequently used static text—such as email addresses, shipping coordinates, customer support templates, terminal commands, or code snippets—without typing or speaking them repeatedly.</p>
+        <p><strong>Purpose:</strong> Allows one-touch insertion of frequently used static text (such as email addresses, shipping coordinates, customer support templates, terminal commands, or code snippets) without typing or speaking them repeatedly.</p>
         <p><strong>How to Configure:</strong></p>
         <ol>
           <li>Open the <strong>Button Mapping</strong> tab in Remote Buddy, click any button trigger (Single, Double, or Long Press), switch to the <strong>Common Phrases</strong> action category, and click <strong>Edit Common Phrases</strong> to open the phrase manager.</li>
           <li>In the phrase manager, edit phrase text, assign concise labels, and map phrases directly to remote physical keys (directional arrows, OK, and available function keys).</li>
           <li>In Button Mapping, assign any remote button gesture to the <strong>"Common Phrases"</strong> action.</li>
         </ol>
-        <p><strong>Usage &amp; Exclusive Handling:</strong> When the phrases shortcut is pressed, a floating panel appears displaying bound phrases for each key. Remote buttons are exclusively captured by the panel—pressing any assigned button immediately inserts the phrase via simulated <code>Command+V</code> into the active text field. Once dismissed, all buttons instantly resume their standard mapping or passthrough actions.</p>
+        <p><strong>Usage &amp; Exclusive Handling:</strong> When the phrases shortcut is pressed, a floating panel appears displaying bound phrases for each key. Remote buttons are exclusively captured by the panel: pressing any assigned button immediately inserts the phrase via simulated <code>Command+V</code> into the active text field. Once dismissed, all buttons instantly resume their standard mapping or passthrough actions.</p>
       </div>
     </details>
   </section>
@@ -403,11 +402,11 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">How do I install and get started on Windows after downloading?</span></summary>
       <div class="troubleshooting-body">
-        <p>The Windows edition is published as a self-contained .NET 10 LTS portable archive—no separate .NET runtime installation is required. Follow these steps to set everything up:</p>
+        <p>The Windows edition is published as a self-contained .NET 10 LTS portable archive: no separate .NET runtime installation is required. Follow these steps to set everything up:</p>
         <ol>
           <li><strong>Download and extract completely:</strong> Download <code>Remote_Buddy_Windows_*_x64.zip</code> from the <a class="text-link" href="downloads/index.en.html#platform-windows">Windows section of the Downloads page</a> and extract it to a permanent folder (for example, <code>D:\Tools\RemoteBuddy</code>). Do not launch the app directly from inside a zip preview window.</li>
-          <li><strong>Launch as Administrator:</strong> Open the extracted folder, right-click <code>RemoteBuddy.App.exe</code>, choose <strong>Run as administrator</strong>, and accept the UAC prompt. If Windows SmartScreen appears on first launch, click <strong>More info → Run anyway</strong>.</li>
-          <li><strong>Install VB-CABLE and reboot Windows:</strong> On Step 2 of the setup wizard (<em>Virtual Audio Driver Check</em>), if VB-CABLE is not detected, click <strong>Install VB-CABLE</strong> (<code>安装 VB-CABLE</code>). Remote Buddy downloads <code>VBCABLE_Driver_Pack46.zip</code> from our website mirror (falling back to VB-Audio if needed), verifies its SHA-256 hash, and launches the official installer—click <strong>Install Driver</strong>, then <strong>reboot Windows</strong> so the audio service registers the virtual endpoints.</li>
+          <li><strong>Launch as Administrator:</strong> Open the extracted folder, right-click <code>RemoteBuddy.App.exe</code>, choose <strong>Run as administrator</strong>, and accept the UAC prompt. If Windows SmartScreen appears on first launch, click <strong>More info &gt; Run anyway</strong>.</li>
+          <li><strong>Install VB-CABLE and reboot Windows:</strong> On Step 2 of the setup wizard (<em>Virtual Audio Driver Check</em>), if VB-CABLE is not detected, click <strong>Install VB-CABLE</strong> (<code>安装 VB-CABLE</code>). Remote Buddy downloads <code>VBCABLE_Driver_Pack46.zip</code> from our website mirror (falling back to VB-Audio if needed), verifies its SHA-256 hash, and launches the official installer: click <strong>Install Driver</strong>, then <strong>reboot Windows</strong> so the audio service registers the virtual endpoints.</li>
           <li><strong>Pair via Bluetooth and click Connect inside the app:</strong> Pair your remote in Windows Bluetooth settings (or scan in Step 3 of the wizard). <strong>Important:</strong> Even after Windows shows the remote as Paired or Connected, click <strong>Connect</strong> inside Remote Buddy's wizard or Devices page to open the ATVV voice link.</li>
           <li><strong>Choose a microphone and test dictation.</strong> Try automatic microphone selection if your voice tool supports it, or choose <code>CABLE Output (VB-Audio Virtual Cable)</code> manually. Match the voice shortcut in Remote Buddy and use the remote to complete the transcription test.</li>
         </ol>
@@ -417,17 +416,17 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Why is VB-CABLE required on Windows, and what if my speakers go silent after installing it?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Why is a third-party driver needed?</strong><br>On 64-bit Windows 10/11, Driver Signature Enforcement (DSE) requires every kernel audio driver (<code>.sys</code>) to carry Microsoft <strong>WHQL</strong> certification—self-signed drivers are rejected by the OS. Rather than forcing users into Windows Test Mode, the Windows edition uses the WHQL-certified <strong>VB-CABLE</strong> virtual audio cable by VB-Audio Software (Donationware): Remote Buddy writes decoded 16 kHz PCM speech into <code>CABLE Input</code>, and your dictation tool listens on <code>CABLE Output</code>.</p>
+        <p><strong>Why is a third-party driver needed?</strong><br>On 64-bit Windows 10/11, Driver Signature Enforcement (DSE) requires every kernel audio driver (<code>.sys</code>) to carry Microsoft <strong>WHQL</strong> certification: self-signed drivers are rejected by the OS. Rather than forcing users into Windows Test Mode, the Windows edition uses the WHQL-certified <strong>VB-CABLE</strong> virtual audio cable by VB-Audio Software (Donationware): Remote Buddy writes decoded 16 kHz PCM speech into <code>CABLE Input</code>, and your dictation tool listens on <code>CABLE Output</code>.</p>
         <p><strong>Two ways to install:</strong></p>
         <ul>
           <li><strong>In-app one-click installer (Recommended):</strong> Click <strong>Install VB-CABLE</strong> in Step 2 of the wizard or on the <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) page, confirm elevation, click <strong>Install Driver</strong>, and reboot Windows.</li>
-          <li><strong>Manual download:</strong> Download <code>VBCABLE_Driver_Pack46.zip</code> from the <a class="text-link" href="downloads/index.en.html#platform-windows">Downloads page</a> or from <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">vb-audio.com/Cable ↗</a>, unzip it, run <code>VBCABLE_Setup_x64.exe</code> as Administrator, click <strong>Install Driver</strong>, and reboot Windows.</li>
+          <li><strong>Manual download:</strong> Download <code>VBCABLE_Driver_Pack46.zip</code> from the <a class="text-link" href="downloads/index.en.html#platform-windows">Downloads page</a> or from <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">vb-audio.com/Cable</a>, unzip it, run <code>VBCABLE_Setup_x64.exe</code> as Administrator, click <strong>Install Driver</strong>, and reboot Windows.</li>
         </ul>
         <p><strong>Common VB-CABLE troubleshooting:</strong></p>
         <ul>
-          <li><strong>My speakers or headphones have no sound after installing VB-CABLE:</strong> Windows sometimes automatically switches the default <strong>playback output device</strong> to <code>CABLE Input (VB-Audio Virtual Cable)</code>. Click the taskbar speaker icon (or open Settings → System → Sound) and switch your default <strong>Output</strong> back to your physical speakers or headphones.</li>
+          <li><strong>My speakers or headphones have no sound after installing VB-CABLE:</strong> Windows sometimes automatically switches the default <strong>playback output device</strong> to <code>CABLE Input (VB-Audio Virtual Cable)</code>. Click the taskbar speaker icon (or open Settings &gt; System &gt; Sound) and switch your default <strong>Output</strong> back to your physical speakers or headphones.</li>
           <li><strong>Reboot required / device not ready:</strong> VB-CABLE requires a Windows restart after driver installation to initialize the audio endpoints properly.</li>
-          <li><strong>Device disabled:</strong> Open Windows Sound Settings → More sound settings and verify both <code>CABLE Input</code> (Playback) and <code>CABLE Output</code> (Recording) are enabled.</li>
+          <li><strong>Device disabled:</strong> Open Windows Sound Settings &gt; More sound settings and verify both <code>CABLE Input</code> (Playback) and <code>CABLE Output</code> (Recording) are enabled.</li>
         </ul>
       </div>
     </details>
@@ -435,15 +434,15 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">Why is running Remote Buddy as Administrator strongly recommended on Windows?</span></summary>
       <div class="troubleshooting-body">
-        <p>While the app can launch under a standard user account, running Remote Buddy <strong>as Administrator</strong> unlocks full functionality and avoids UAC friction for four specific technical reasons:</p>
+        <p>While the app can launch under a standard user account, running Remote Buddy <strong>as Administrator</strong> enables full functionality and avoids UAC friction for four specific technical reasons:</p>
         <ol>
-          <li><strong>Complete remote button capture (BthPort ETW):</strong> On Windows, most ordinary buttons on <strong>Google Chromecast (G9N9N)</strong>—as well as Back, Volume+, and Volume− on <strong>Xiaomi Remote 2 Pro (RC003)</strong>—are not exposed completely through standard Raw Input and must be decoded via Windows kernel Bluetooth tracing (BthPort ETW). Running elevated lets ETW run natively inside the main process without spawning separate UAC helper prompts.</li>
-          <li><strong>Doubao Input Method USB/IP virtual keyboard:</strong> Doubao's Hold-to-Talk ignores synthetic <code>SendInput</code> events flagged with <code>LLKHF_INJECTED</code>. When Doubao is selected, Remote Buddy uses the Microsoft-signed <code>usbip-win2</code> host controller and HIDMaestro virtual keyboard so key events appear as hardware input—this driver path requires Administrator privileges.</li>
-          <li><strong>Windows UIPI (User Interface Privilege Isolation):</strong> Non-elevated apps are blocked by Windows from sending shortcuts or pasting phrases into elevated windows (such as an Admin PowerShell/CMD terminal, Task Manager, or elevated tools). Running Remote Buddy elevated lets it type into elevated apps too.</li>
+          <li><strong>Complete remote button capture (BthPort ETW):</strong> On Windows, most ordinary buttons on <strong>Google Chromecast (G9N9N)</strong>, as well as Back, Volume+, and Volume- on <strong>Xiaomi Remote 2 Pro (RC003)</strong>, are not exposed completely through standard Raw Input and must be decoded via Windows kernel Bluetooth tracing (BthPort ETW). Running as Administrator lets ETW run natively inside the main process without spawning separate UAC helper prompts.</li>
+          <li><strong>Doubao Input Method USB/IP virtual keyboard:</strong> Doubao's Hold-to-Talk ignores synthetic <code>SendInput</code> events flagged with <code>LLKHF_INJECTED</code>. When Doubao is selected, Remote Buddy uses the Microsoft-signed <code>usbip-win2</code> host controller and HIDMaestro virtual keyboard so key events appear as hardware input: this driver path requires Administrator privileges.</li>
+          <li><strong>Windows UIPI (User Interface Privilege Isolation):</strong> Standard user apps are blocked by Windows from sending shortcuts or pasting phrases into administrator windows (such as an Admin PowerShell/CMD terminal, Task Manager, or administrator tools). Running Remote Buddy as Administrator lets it type into administrator apps too.</li>
           <li><strong>Driver installation &amp; Bluetooth adapter recovery:</strong> Installing VB-CABLE or using the wizard's <strong>Restart Bluetooth Adapter</strong> recovery button requires Administrator rights.</li>
         </ol>
-        <p><strong>Tip — Always launch elevated automatically:</strong><br>
-        Right-click <code>RemoteBuddy.App.exe</code> → <strong>Properties → Compatibility → check "Run this program as an administrator"</strong>. If you are already running normally, open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) inside the app and click <strong>Restart as Administrator</strong> (<code>以管理员身份重启本程序</code>).</p>
+        <p><strong>Tip: Always launch as Administrator automatically:</strong><br>
+        Right-click <code>RemoteBuddy.App.exe</code> &gt; <strong>Properties &gt; Compatibility &gt; check "Run this program as an administrator"</strong>. If you are already running normally, open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) inside the app and click <strong>Restart as Administrator</strong> (<code>以管理员身份重启本程序</code>).</p>
       </div>
     </details>
 
@@ -452,9 +451,9 @@
       <div class="troubleshooting-body">
         <p><strong>Microphone selection.</strong> If your voice tool offers automatic selection, try it first. If it misses the remote audio, choose <code>CABLE Output (VB-Audio Virtual Cable)</code> manually. If the tool follows the Windows default input, select that recording device while using the remote. Match the voice shortcut in Remote Buddy.</p>
         <ul>
-          <li><strong>WeChat Input Method (WeType):</strong> In WeChat Input Settings → Voice Input, enable <strong>Global shortcut</strong> (<code>快捷键全局生效</code>) and set it to <strong>Hold to talk</strong> (<code>按住说话</code>, default shortcut <code>Ctrl + F5</code>). Keep Remote Buddy in Hold-to-Talk mode too.</li>
-          <li><strong>Doubao Input Method / Desktop Client:</strong> In Doubao Settings → Voice Input, set <strong>Global voice activation</strong> (<code>全局唤起语音</code>) to <strong>Continuous mode</strong> (<code>持续模式</code>), and match the Hold-mode shortcut <strong>including exact left/right modifier keys</strong> (e.g., default Right Alt <code>RAlt</code>, or Left <code>Ctrl + Shift + D</code>). Run Remote Buddy as Administrator and choose Hold-to-Talk; first use prepares the signed USB/IP virtual keyboard driver.</li>
-          <li><strong>Windows Dictation (<code>Win + H</code>):</strong> Built into Windows 10/11—no third-party software needed. Set your Windows default input microphone to <code>CABLE Output (VB-Audio Virtual Cable)</code> and choose Windows Dictation (<code>Win + H</code>, toggle start/stop).</li>
+          <li><strong>WeChat Input Method (WeType):</strong> In WeChat Input Settings &gt; Voice Input, enable <strong>Global shortcut</strong> (<code>快捷键全局生效</code>) and set it to <strong>Hold to talk</strong> (<code>按住说话</code>, default shortcut <code>Ctrl + F5</code>). Keep Remote Buddy in Hold-to-Talk mode too.</li>
+          <li><strong>Doubao Input Method / Desktop Client:</strong> In Doubao Settings &gt; Voice Input, set <strong>Global voice activation</strong> (<code>全局唤起语音</code>) to <strong>Continuous mode</strong> (<code>持续模式</code>), and match the Hold-mode shortcut <strong>including exact left/right modifier keys</strong> (e.g., default Right Alt <code>RAlt</code>, or Left <code>Ctrl + Shift + D</code>). Run Remote Buddy as Administrator and choose Hold-to-Talk; first use prepares the signed USB/IP virtual keyboard driver.</li>
+          <li><strong>Windows Dictation (<code>Win + H</code>):</strong> Built into Windows 10/11: no third-party software needed. Set your Windows default input microphone to <code>CABLE Output (VB-Audio Virtual Cable)</code> and choose Windows Dictation (<code>Win + H</code>, toggle start/stop).</li>
           <li><strong>Typeless &amp; Other Voice Apps:</strong> Press the Typeless Dictate shortcut once to start and again to stop. It defaults to Right Alt on Windows. The Remote Buddy preset uses <code>Ctrl + Alt + V</code> with Tap to Toggle. Match the shortcuts in both apps and test dictation with the remote. For another tool, enter its global shortcut in the wizard.</li>
         </ul>
       </div>
@@ -471,7 +470,7 @@
           2) If voice works on G9N9N (or Xiaomi RC003 Back / Vol+ / Vol− don't respond), open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) and check that Remote Buddy is running as Administrator and the <strong>ETW button capture service</strong> is active;<br>
           3) If the Bluetooth stack gets stuck or key events appear truncated, click <strong>Restart Bluetooth Adapter</strong> in the wizard (or disable and re-enable your Bluetooth adapter in Windows Device Manager) and reconnect.</li>
           <li><strong>Why does Windows SmartScreen show an unrecognized app warning on first launch?</strong><br>
-          Because Remote Buddy is a free GPL-3.0-only open-source project without a paid commercial Authenticode signing certificate, Windows Defender SmartScreen may display an "unrecognized app" prompt. As long as you downloaded from <code>remote.zfdang.com</code> or <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases">zfdang/remote-buddy-windows ↗</a>, click <strong>More info → Run anyway</strong>.</li>
+          Because Remote Buddy is a free GPL-3.0-only open-source project without a paid commercial Authenticode signing certificate, Windows Defender SmartScreen may display an "unrecognized app" prompt. As long as you downloaded from <code>remote.zfdang.com</code> or <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases">zfdang/remote-buddy-windows</a>, click <strong>More info &gt; Run anyway</strong>.</li>
         </ul>
       </div>
     </details>
@@ -484,19 +483,19 @@
     <details class="troubleshooting-card" id="system-shortcuts">
       <summary><span class="troubleshooting-question">Why don’t system shortcut actions like Mission Control, Notification Center, Show Desktop, or Spotlight trigger?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>How It Works:</strong> System &amp; Media presets in Remote Buddy—such as Mission Control (<code>⌃↑</code>), Notification Center (<code>fn N</code>), Show Desktop (<code>fn F11</code>), Previous/Next Space (<code>⌃←</code> / <code>⌃→</code>), Spotlight (<code>⌘Space</code>), Screenshot (<code>⇧⌘5</code>)—as well as chords added via Custom Shortcut, <strong>simply synthesize standard macOS keyboard shortcuts rather than calling private system APIs</strong>.</p>
+        <p><strong>How It Works:</strong> System &amp; Media presets in Remote Buddy: such as Mission Control (<code>⌃↑</code>), Notification Center (<code>fn N</code>), Show Desktop (<code>fn F11</code>), Previous/Next Space (<code>⌃←</code> / <code>⌃&gt;</code>), Spotlight (<code>⌘Space</code>), Screenshot (<code>⇧⌘5</code>): as well as chords added via Custom Shortcut, <strong>simply synthesize standard macOS keyboard shortcuts rather than calling private system APIs</strong>.</p>
         <p>Because of this, whether an action triggers depends directly on your macOS Keyboard Shortcuts configuration:</p>
         <ol>
           <li><strong>Check the actual shortcut toggles in macOS:</strong><br>
-          Open <strong>System Settings → Keyboard → Keyboard Shortcuts… → Mission Control</strong> (and related categories such as Spotlight or Screenshots). Verify that the corresponding shortcut is <strong>checked/enabled</strong> and still matches the key combination (for example, <code>Mission Control → ⌃↑</code>, <code>Application windows → ⌃↓</code>, <code>Show Desktop → F11</code>).</li>
+          Open <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts… &gt; Mission Control</strong> (and related categories such as Spotlight or Screenshots). Verify that the corresponding shortcut is <strong>checked/enabled</strong> and still matches the key combination (for example, <code>Mission Control &gt; ⌃↑</code>, <code>Application windows &gt; ⌃↓</code>, <code>Show Desktop &gt; F11</code>).</li>
           <li><strong>Do not confuse behavior settings with shortcut settings:</strong><br>
-          In modern macOS, <strong>System Settings → Desktop &amp; Dock → Mission Control</strong> only controls window grouping and Spaces behavior—it does <strong>not</strong> enable or configure keyboard shortcuts. Shortcut bindings are managed exclusively under <strong>Keyboard → Keyboard Shortcuts…</strong>.</li>
+          In modern macOS, <strong>System Settings &gt; Desktop &amp; Dock &gt; Mission Control</strong> only controls window grouping and Spaces behavior: it does <strong>not</strong> enable or configure keyboard shortcuts. Shortcut bindings are managed exclusively under <strong>Keyboard &gt; Keyboard Shortcuts…</strong>.</li>
           <li><strong>Multi-input-source conflict on Spotlight (⌘Space):</strong><br>
-          On Macs with multiple input sources enabled, <code>⌘Space</code> may be assigned to “Select the previous input source” instead of Spotlight. Verify or adjust the assignment under Keyboard Shortcuts → Spotlight / Input Sources.</li>
+          On Macs with multiple input sources enabled, <code>⌘Space</code> may be assigned to “Select the previous input source” instead of Spotlight. Verify or adjust the assignment under Keyboard Shortcuts &gt; Spotlight / Input Sources.</li>
           <li><strong>Using custom macOS shortcuts instead of defaults?</strong><br>
           If you prefer non-default system shortcuts, select <strong>Custom Shortcut</strong> in Remote Buddy’s Button Mapping editor and pick your exact system key combination using the built-in virtual keyboard.</li>
         </ol>
-        <a class="text-link" href="https://support.apple.com/en-us/102650">Apple Mac Keyboard Shortcuts Reference ↗</a>
+        <a class="text-link" href="https://support.apple.com/en-us/102650">Apple Mac Keyboard Shortcuts Reference</a>
       </div>
     </details>
 
@@ -510,7 +509,7 @@
           <li>Reconnect the remote or restart Buddy, check its status in Button Mapping, and test the home, TV, power, and back buttons.</li>
         </ol>
         <p>If Buddy still reports that another input tool owns the device, restart Karabiner-Elements and try again. Also check Buddy’s Input Monitoring and Accessibility permissions.</p>
-        <a class="text-link" href="https://karabiner-elements.pqrs.org/docs/manual/configuration/configure-devices/">Karabiner’s official device settings guide ↗</a>
+        <a class="text-link" href="https://karabiner-elements.pqrs.org/docs/manual/configuration/configure-devices/">Karabiner’s official device settings guide</a>
       </div>
     </details>
 
@@ -532,7 +531,7 @@
     <a href="downloads/index.en.html">Website Download</a>
     <a href="device_en.html">Supported Remotes</a>
     <a href="faq_en.html">FAQ</a>
-    <a href="https://github.com/zfdang/remote-buddy-windows">Windows Edition ↗</a>
+    <a href="https://github.com/zfdang/remote-buddy-windows">Windows Edition</a>
     <a href="https://github.com/zfdang/remote-buddy/blob/main/README.en.md">GitHub Docs</a>
     <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
   </div>

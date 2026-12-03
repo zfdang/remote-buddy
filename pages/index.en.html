@@ -2,150 +2,357 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Connect a Bluetooth voice remote to voice input methods and dictation tools on your Mac. Hold to talk, release to finish.">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Remote Buddy: Voice Input from Your Bluetooth Remote for macOS and Windows</title>
+  <meta name="description" content="Remote Buddy turns a Bluetooth voice remote into a hands-free voice input button and desktop efficiency controller for macOS and Windows.">
   <meta name="theme-color" content="#203a68">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Remote Buddy">
+  <meta property="og:description" content="Voice input within reach: open-source, local-only Bluetooth remote voice bridge and per-app shortcut controller.">
+  <meta property="og:url" content="https://remote.zfdang.com/index.en.html">
   <link rel="canonical" href="https://remote.zfdang.com/index.en.html">
   <link rel="alternate" hreflang="zh-CN" href="https://remote.zfdang.com/">
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/index.en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="style.css?v=261130screens">
-  <title>Remote Buddy · Voice within reach</title>
+  <link rel="stylesheet" href="style.css?v=261203hallmark">
 </head>
 <body>
 <header class="nav wrap">
-  <a class="brand" href="#"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>Voice within reach</small></span></a>
-  <nav aria-label="Main navigation"><a href="#highlights">Highlights</a><a href="#interface">Interface</a><a href="#demo">Demo</a><a href="#compatibility">Supported</a><a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="faq_en.html">FAQ</a><a href="https://github.com/zfdang/remote-buddy">GitHub ↗</a><span class="language-switch" aria-label="Language"><a href="index.html" lang="zh-CN">中文</a><b aria-current="page">English</b></span></nav>
+  <a class="brand" href="#">
+    <img src="assets/app-icon.png" alt="" width="38" height="38">
+    <span>Remote Buddy<small>Voice within reach</small></span>
+  </a>
+  <nav aria-label="Main navigation">
+    <a href="#highlights">Highlights</a>
+    <a href="#interface">Interface</a>
+    <a href="#demo">Demo</a>
+    <a href="#compatibility">Supported</a>
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="faq_en.html">FAQ</a>
+    <a href="https://github.com/zfdang/remote-buddy">GitHub</a>
+    <span class="language-switch" aria-label="Language">
+      <a href="index.html" lang="zh-CN">中文</a>
+      <b aria-current="page">English</b>
+    </span>
+  </nav>
 </header>
+
 <main>
-<section class="hero wrap">
-  <div class="hero-copy"><p class="eyebrow">HANDS-FREE × VOICE INPUT</p><h1>Voice input.<br>Within reach.</h1><p class="lead">Stop leaning toward your laptop mic or reaching for complex hotkeys.<br>Pick up a pocket Bluetooth remote—dictate comfortably from your chair, scroll pages, paste snippets, and hit send in one click.</p><div class="actions"><a class="button primary" href="downloads/index.en.html">Download Remote Buddy <span>↓</span></a></div><div class="hero-links"><a class="text-link" href="#highlights">Key benefits &amp; use cases →</a><a class="text-link" href="#interface">Explore the app →</a><a class="text-link" href="#demo">Watch demo →</a><a class="text-link" href="device_en.html">Choose a remote →</a></div><p class="small">macOS 14+ · Windows 10/11 · Open source · Local-only bridging with zero saved audio or text</p></div>
-  <div class="hero-art" aria-label="Illustration of a remote sending voice to a computer">
-    <span class="art-label">FROM BUTTON TO TEXT</span>
-    <div class="remote"><i class="power"></i><button id="talk" aria-label="Hold the button to preview the voice trigger" aria-describedby="demo-note">🎙</button><div class="dpad"><span>＋</span></div><div class="remote-small"><i></i><i></i><i></i></div></div>
-    <div class="signal"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="editor"><div class="editor-top"><i></i><i></i><i></i><span>Text field · illustration</span></div><div class="editor-body"><span class="cursor"></span><p id="demo-text">Every idea starts<br>with a few words.</p><div class="editor-status" id="demo-status">Ready when you are</div></div></div>
-    <p class="demo-note" id="demo-note">Hold the button to preview the voice trigger.</p>
-  </div>
-</section>
-<section class="features wrap" aria-label="Features"><div><span>01</span><h2>Speak softly, stay clear</h2><p>Bring the remote close to talk quietly without disturbing others, with hold-to-talk or hands-free Smart Toggle.</p></div><div><span>02</span><h2>42 trigger slots + app profiles</h2><p>Customize single, double, and long presses—and auto-switch shortcuts when browsing Safari or Chrome.</p></div><div><span>03</span><h2>Works with your favorite AI tools</h2><p>Keep using WeType, Doubao, Tencent Chatterfly, offline Voice Buddy, or macOS Dictation right as you expect.</p></div></section>
-<section class="highlights-section section" id="highlights" aria-labelledby="highlights-title">
-  <div class="wrap">
-    <div class="highlights-head">
-      <p class="eyebrow">WHY REMOTE BUDDY</p>
-      <h2 class="section-title" id="highlights-title">More than a wireless mic—<br>a pocket controller for everyday tasks.</h2>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <h1>Voice input.<br>Within reach.</h1>
+      <p class="lead">Stop leaning toward your laptop mic or reaching for complex hotkeys. Pick up a pocket Bluetooth remote to dictate comfortably from your chair, scroll pages, paste snippets, and send in one click.</p>
+      <div class="actions">
+        <a class="button primary" href="downloads/index.en.html">Download Latest</a>
+        <a class="button secondary" href="#highlights">Highlights</a>
+      </div>
+      <div class="actions">
+        <a class="text-link" href="#interface">Explore App UI</a>
+        <a class="text-link" href="#demo">Watch Demo Video</a>
+        <a class="text-link" href="device_en.html">Choose a Remote</a>
+      </div>
+      <div class="meta">
+        <span class="meta-item">macOS 14+</span>
+        <span class="meta-item">Windows 10 / 11</span>
+        <span class="meta-item">GPL-3.0-only Open Source</span>
+        <span class="meta-item">Local audio bridge, zero saved recordings</span>
+      </div>
     </div>
-    <div class="highlights-grid">
-      <article class="highlight-card is-accent">
-        <span class="highlight-tag">CLOSE PICKUP · FLEXIBLE PACE</span>
-        <h3>Clear even when speaking softly, tap or hold</h3>
-        <p>Hold the remote close to speak quietly instead of raising your voice toward a laptop mic across the desk. G9N9N defaults to <strong>Smart Toggle</strong>: tap once for hands-free listening (exceeding 60s via keepalive) and tap to stop, or hold past 0.7s to stop on release.</p>
-      </article>
-      <article class="highlight-card">
-        <span class="highlight-tag">PER-APP PROFILES</span>
-        <h3>Scroll Safari &amp; Chrome, send messages in one click</h3>
-        <p>Map single, double, and long presses or <strong>common phrases</strong> across 14 physical keys, and override per app: Safari and Chrome presets map Up/Down to smooth scroll and Left/Right to direct passthrough, while chats use Mute/OK to send with <code>Return</code> or <code>Command+Return</code>.</p>
-      </article>
-      <article class="highlight-card">
-        <span class="highlight-tag">SMART FOCUS</span>
-        <h3>Finds your chat box—never steals an active cursor</h3>
-        <p>Optional integrations for WeChat, Antigravity, ChatGPT, Claude, DeepSeek, and WorkBuddy locate the conversation input if nothing is focused, while keeping any field you already selected; pairs seamlessly with your preferred voice tool.</p>
-      </article>
-      <article class="highlight-card">
-        <span class="highlight-tag">BUDGET-FRIENDLY · LOCAL PRIVACY</span>
-        <h3>Budget hardware, multi-remote labels, zero storage</h3>
-        <p>Starts with pocket-friendly remotes like G9N9N, with custom device names and per-remote mic gain (0–24 dB). Audio is decoded solely in memory with zero saved history or telemetry, GPL-3.0-only, on macOS and Windows.</p>
-      </article>
-    </div>
-    <div class="scenarios-strip" aria-label="Common use cases">
-      <div class="scenario-item"><strong>💬 AI prompts &amp; coding</strong><span>Speak rich context, long-press OK or Mute to submit.</span></div>
-      <div class="scenario-item"><strong>📱 Chat &amp; quick snippets</strong><span>Reply one-handed or insert frequent phrases cleanly.</span></div>
-      <div class="scenario-item"><strong>🌐 Browsing &amp; media</strong><span>Scroll docs, switch history, reload tabs, adjust volume.</span></div>
-      <div class="scenario-item"><strong>🖥 Multi-remote setups</strong><span>Keep remotes labeled at your desk and sofa independently.</span></div>
-    </div>
-  </div>
-</section>
-<section class="section wrap interface-section" id="interface" aria-labelledby="interface-title">
-  <div class="interface-heading">
-    <div><p class="eyebrow">APP INTERFACE</p><h2 class="section-title" id="interface-title">Connect devices, map buttons, and set up voice input.</h2><p class="lead-sub">Check device status, customize buttons, edit common phrases, and follow the guide to set up voice input.</p></div>
-    <div class="gallery-category-switch" role="tablist" aria-label="Interface category">
-      <button class="category-btn is-active" type="button" role="tab" aria-selected="true" data-track="settings">App Settings (8)</button>
-      <button class="category-btn" type="button" role="tab" aria-selected="false" data-track="wizard">Setup Guide (7)</button>
-    </div>
-  </div>
-  <div class="cathedral-gallery">
-    <div class="gallery-stage-container" role="region" aria-label="3D Interface Gallery">
-      <button class="stage-nav stage-prev" type="button" aria-label="Previous screenshot">‹</button>
-      <div class="gallery-stage" id="gallery-stage" tabindex="0" role="region" aria-label="Interface stage">
-        <div class="stage-slide slide-active" role="group" aria-label="General Settings (1/8)">
-          <div class="window-top" aria-hidden="true">
-            <div class="window-dots"><i></i><i></i><i></i></div>
-            <span class="window-title">General Settings · Remote Buddy</span>
-          </div>
-          <img src="assets/screenshots/general-en.jpg?v=261130screens" alt="Remote Buddy General Settings interface: three status cards, setup wizard entry, and grouped preferences" width="1020" height="772" loading="eager">
+
+    <div class="hero-art" aria-label="Interactive illustration of a remote sending voice to a computer">
+      <div class="remote">
+        <i class="power" aria-hidden="true"></i>
+        <button id="talk" class="talk-trigger" type="button" aria-label="Hold the button to preview the voice trigger" aria-describedby="demo-note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="11" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="22"/>
+            <line x1="8" y1="22" x2="16" y2="22"/>
+          </svg>
+        </button>
+        <div class="dpad" aria-hidden="true"><span>＋</span></div>
+        <div class="remote-small" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+      <div class="editor-card">
+        <div class="editor-head">
+          <span class="editor-title">Local Audio Bridge</span>
+          <span class="editor-status" id="demo-status">Ready when you are</span>
+        </div>
+        <div class="editor-body">
+          <p class="editor-sample" id="demo-text">Every idea starts with speaking a single thought clearly.</p>
+          <p>Bluetooth voice decodes in local memory into <code>Remote Buddy Mic</code> for your voice tool to transcribe.</p>
         </div>
       </div>
-      <button class="stage-nav stage-next" type="button" aria-label="Next screenshot">›</button>
+
+      <p class="remote-hint" id="demo-note">Hold the button to preview the voice trigger.</p>
     </div>
-    <div class="gallery-indicators" id="gallery-indicators" role="tablist" aria-label="Quick slide selection"></div>
-    <div class="gallery-caption-card" aria-live="polite">
-      <div class="caption-header">
+  </section>
+
+  <section class="section-band" aria-label="Core Features">
+    <div class="wrap">
+      <ol class="cards">
+        <li class="card">
+          <h2><span class="step-num num">01</span>Speak softly, stay clear</h2>
+          <p>Bring the remote close to talk quietly without disturbing others, with hold-to-talk or hands-free Smart Toggle.</p>
+        </li>
+        <li class="card">
+          <h2><span class="step-num num">02</span>42 trigger slots plus app profiles</h2>
+          <p>Customize single, double, and long presses, and auto-switch shortcuts when browsing Safari or Chrome.</p>
+        </li>
+        <li class="card">
+          <h2><span class="step-num num">03</span>Works with your favorite tools</h2>
+          <p>Keep using WeType, Doubao, Tencent Chatterfly, offline Voice Buddy, or macOS Dictation right as you expect.</p>
+        </li>
+        <li class="card">
+          <h2><span class="step-num num">04</span>Pocket hardware, zero telemetry</h2>
+          <p>Pair multiple labeled remotes with per-device gain control, with zero analytics or saved audio history.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section-band is-soft" id="highlights" aria-labelledby="highlights-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="highlights-title">More than a wireless mic:<br>a pocket controller for everyday tasks.</h2>
+        <p>Engineered for long dictation sessions, focused app switching, and one-handed desktop control.</p>
+      </div>
+      <div class="highlights-grid">
+        <article class="highlight">
+          <div class="highlight-top">
+            <span class="icon-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+            </span>
+            <h3>Clear even when speaking softly, tap or hold</h3>
+          </div>
+          <p>Hold the remote close to speak quietly instead of raising your voice toward a laptop mic across the desk. G9N9N defaults to <strong>Smart Toggle</strong>: tap once for hands-free listening (exceeding 60s via keepalive) and tap to stop, or hold past 0.7s to stop on release.</p>
+        </article>
+        <article class="highlight">
+          <div class="highlight-top">
+            <span class="icon-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10"/><path d="M7 12h6"/></svg>
+            </span>
+            <h3>Scroll Safari and Chrome, send messages in one click</h3>
+          </div>
+          <p>Map single, double, and long presses or <strong>common phrases</strong> across 14 physical keys, and override per app: Safari and Chrome presets map Up and Down to smooth scroll and Left and Right to direct passthrough, while chats use Mute or OK to send with <code>Return</code> or <code>Command+Return</code>.</p>
+        </article>
+        <article class="highlight">
+          <div class="highlight-top">
+            <span class="icon-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg>
+            </span>
+            <h3>Finds your chat box, never steals an active cursor</h3>
+          </div>
+          <p>Optional integrations for WeChat, Antigravity, ChatGPT, Claude, DeepSeek, and WorkBuddy locate the conversation input if nothing is focused, while keeping any field you already selected; pairs directly with your preferred voice tool.</p>
+        </article>
+        <article class="highlight">
+          <div class="highlight-top">
+            <span class="icon-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            <h3>Budget hardware, multi-remote labels, zero storage</h3>
+          </div>
+          <p>Starts with pocket-friendly remotes like G9N9N, with custom device names and per-remote mic gain (0 to 24 dB). Audio decodes solely in memory with zero saved history or telemetry, GPL-3.0-only, on macOS and Windows.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band" aria-label="Common use cases">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Built for everyday desktop workflows</h2>
+      </div>
+      <div class="scenarios">
+        <article class="scenario-card">
+          <h3>AI prompts and coding</h3>
+          <p>Speak rich context from across the desk, then long-press OK or Mute to submit.</p>
+        </article>
+        <article class="scenario-card">
+          <h3>Chat and direct snippets</h3>
+          <p>Reply one-handed or trigger saved common phrases directly into any active input field.</p>
+        </article>
+        <article class="scenario-card">
+          <h3>Browsing and multi-room remotes</h3>
+          <p>Scroll long articles, switch tabs, adjust playback volume, and keep dedicated remotes at your desk and sofa.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band is-soft" id="interface" aria-labelledby="interface-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="interface-title">Connect devices, map buttons, and set up voice input.</h2>
+        <p>Check device status, customize buttons, edit common phrases, and follow the setup guide step by step.</p>
+      </div>
+      <div class="gallery-tabs" role="tablist" aria-label="Interface category">
+        <button class="category-btn is-active" type="button" role="tab" aria-selected="true" data-track="settings">App Settings (8)</button>
+        <button class="category-btn" type="button" role="tab" aria-selected="false" data-track="wizard">Setup Guide (7)</button>
+      </div>
+      <div class="gallery-stage-wrap" role="region" aria-label="3D Interface Gallery">
+        <button class="stage-nav stage-prev" type="button" aria-label="Previous screenshot">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="gallery-stage" id="gallery-stage" tabindex="0" role="region" aria-label="Interface stage">
+          <div class="stage-slide slide-active" role="group" aria-label="General Settings (1/8)">
+            <div class="slide-bar" aria-hidden="true">
+              <span class="slide-title">General Settings</span>
+            </div>
+            <img src="assets/screenshots/general-en.jpg?v=261130screens" alt="Remote Buddy General Settings interface: three status cards, setup wizard entry, and grouped preferences" width="1020" height="772" loading="eager">
+          </div>
+        </div>
+        <button class="stage-nav stage-next" type="button" aria-label="Next screenshot">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="gallery-indicators" id="gallery-indicators" role="tablist" aria-label="Quick slide selection"></div>
+      <div class="gallery-caption" aria-live="polite">
+        <h3 id="caption-title">General Settings</h3>
         <span class="caption-badge" id="caption-badge">Preferences</span>
-        <h3 class="caption-title" id="caption-title">General Settings</h3>
-      </div>
-      <p class="caption-desc" id="caption-desc">Review permissions &amp; microphone, connected remotes, and input integration in three status cards. Open settings from each card, restart setup, or adjust display, launch, and language preferences.</p>
-      <div class="caption-hint">
-        <span>Click a screenshot to enlarge it; drag or use the arrow keys to browse.</span>
+        <p id="caption-desc">Review permissions, microphone status, connected remotes, and input integration in three cards. Open settings directly, restart setup, or adjust display and launch preferences.</p>
       </div>
     </div>
-  </div>
-  <dialog id="gallery-lightbox" class="gallery-lightbox" closedby="any" aria-label="High-resolution screenshot preview">
-    <div class="lightbox-content">
-      <div class="lightbox-top">
-        <span class="lightbox-title" id="lightbox-title">Interface Preview</span>
-        <button class="lightbox-close" type="button" aria-label="Close">✕</button>
+    <dialog id="gallery-lightbox" class="lightbox" closedby="any" aria-label="High-resolution screenshot preview">
+      <div class="lightbox-panel">
+        <div class="lightbox-head">
+          <span class="slide-title" id="lightbox-title">Interface Preview</span>
+          <button class="lightbox-close" type="button" aria-label="Close">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <img id="lightbox-img" src="assets/screenshots/general-en.jpg?v=261130screens" alt="High-resolution interface preview" width="1020" height="772">
       </div>
-      <img id="lightbox-img" src="assets/screenshots/general-en.jpg?v=261130screens" alt="High-resolution interface preview" width="1020" height="772">
-    </div>
-  </dialog>
-</section>
-<section class="section wrap demo-section" id="demo" aria-labelledby="demo-title">
-  <div class="demo-heading"><div><p class="eyebrow">WATCH IT IN ACTION</p><h2 class="section-title" id="demo-title">Turn your remote into a voice input button.</h2><p>Follow setup from pairing to dictation, compare voice controls on three remotes, and see how browser presets, per-app button mappings, and saved phrases work.</p></div><p class="demo-language">4 min 37 sec · Mandarin audio · Chinese captions</p></div>
-  <video class="demo-video" controls playsinline preload="metadata" poster="assets/video/demo-poster.jpg?v=261128demo" width="1920" height="1080" aria-label="Remote Buddy features and usage demo, 4 minutes 37 seconds, with Mandarin narration and Chinese captions">
-    <source src="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo" type="video/mp4">
-    <track kind="captions" src="assets/video/demo.zh-CN.vtt?v=261128demo" srclang="zh-CN" label="简体中文">
-    <p>Your browser cannot play this video. <a href="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo">Download the MP4</a></p>
-  </video>
-  <div class="demo-links"><span>An overview of Remote Buddy’s features and setup.</span><a class="text-link" href="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo" download>Download video ↓</a></div>
-</section>
-<section class="section compatibility" id="compatibility"><div class="wrap"><p class="eyebrow">COMPATIBILITY</p><h2 class="section-title">Check device and input tool compatibility.</h2><div class="compat-grid"><article><h3>Remotes</h3><div class="tools hardware"><span>Xiaomi Bluetooth Remote 2 / 2 Pro</span><span>T1 Air-Mouse &amp; Keyboard Voice Remote</span><span>Chromecast Voice Remote (G9N9N)</span><span>Google TV Streamer Voice Remote (GY3LE)</span><span>Apple Siri Remote</span></div><p>Validated G9N9N units support Smart Toggle hands-free and 14-button mapping (see the device guide for batch differences; <code>0x0110 / FW 26.2</code> is verified for native HID and &gt;60s keepalive, while compatible batches like <code>0x011B</code> remain capped around ~60s), alongside Xiaomi 2 / 2 Pro and T1. GY3LE and Siri Remote support is planned.</p><a class="text-link" href="device_en.html">See support &amp; buying guide by model →</a></article><article><h3>Input Tools</h3><div class="tools"><span><a href="https://z.weixin.qq.com/">WeType</a></span><span><a href="https://shurufa.doubao.com/">Doubao</a></span><span><a href="https://chatterfly.tencent.com/">Tencent Chatterfly</a></span><span><a href="https://myvoicebuddy.com/en.html">Voice Buddy</a></span><span><a href="https://bug.youdao.com/">NetEase Bageshuo</a></span><span>Typeless</span><span>Wispr Flow</span><span>macOS Dictation</span><span>Other tools</span></div><p>Supports both input methods and global-shortcut voice apps: choose automatic microphone selection if available, or Remote Buddy Mic otherwise. Follow the guide to configure your voice shortcut and Hold/Tap mode, then try a spoken sentence.</p><p class="muted">Your tool needs microphone selection and a configurable voice shortcut. Settings vary by version; use the guide’s voice test to check your setup.</p><div class="companion-box"><div class="companion-head"><span class="companion-badge">COMPANION APP</span><strong class="companion-name">Voice Buddy</strong></div><p>Our 100% local, offline AI speech-to-text and text-polishing app for Apple Silicon—no cloud uploads required. Supports both Hold and Toggle modes and works out of the box with automatic microphone selection (or Remote Buddy Mic) and your voice shortcut.</p><a class="text-link" href="https://myvoicebuddy.com/en.html">Explore Voice Buddy (myvoicebuddy.com) ↗</a></div></article></div></div></section>
-<section class="how section" id="how"><div class="wrap"><p class="eyebrow">HOW IT WORKS</p><h2 class="section-title">Voice goes to your input tool.<br>Ordinary buttons control your active app.</h2><div class="flow"><div><span>①</span><h3>Your remote</h3><p>Mic audio · Voice &amp; ordinary keys</p></div><b aria-hidden="true">→</b><div class="flow-buddy"><span>②</span><h3>Remote Buddy</h3><p>Decode audio · Remap button events</p></div><b aria-hidden="true">→</b><div><span>③</span><h3>Input tool &amp; active app</h3><p>Voice tool types text · Actions run in app</p></div></div><p class="explanation">Both paths run locally in parallel: voice audio is decoded into a virtual microphone while firing your voice shortcut for the input tool to transcribe; ordinary button presses follow your per-app single, double, and long-press rules to send shortcuts, scrolling, or common phrases straight to the frontmost app.</p></div></section>
-<section class="section wrap privacy" id="privacy">
-  <img src="assets/app-icon.png" alt="Remote Buddy icon" width="90" height="90">
-  <div class="privacy-body">
-    <p class="eyebrow">PRIVACY, SECURITY &amp; INSTALLATION</p>
-    <h2>Open source, local-only audio bridging—zero saved recordings or text history.</h2>
-    <div class="privacy-cards">
-      <div class="privacy-card is-buddy">
-        <h3>Remote Buddy Itself</h3>
-        <ul>
-          <li><strong>No audio or transcript storage:</strong> Bluetooth audio is decoded solely in local memory and routed to the virtual microphone. Remote Buddy runs no speech model and stores no audio recordings or recognized text.</li>
-          <li><strong>Zero telemetry or background uploads:</strong> No usage analytics, no third-party tracking SDKs, and no automatic log uploads (diagnostic logging can be turned off anytime to stop writing local files, and when enabled logs stay strictly local for you to inspect or copy).</li>
-          <li><strong>100% open source:</strong> Both the macOS app and the bundled <code>Remote Buddy Mic</code> virtual audio driver are published under GPL-3.0-only so anyone can inspect or build from source.</li>
-          <li><strong>Strict API boundaries:</strong> Uses only public macOS integration and user-visible Accessibility APIs, never touching other apps’ private data.</li>
-        </ul>
+    </dialog>
+  </section>
+
+  <section class="section-band" id="demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="demo-title">Turn your remote into a voice input button.</h2>
+        <p>Follow setup from pairing to dictation, compare voice controls on three remotes, and see how browser presets, per-app mappings, and saved phrases work. (4 min 37 sec, Mandarin narration with Chinese captions)</p>
       </div>
-      <div class="privacy-card">
-        <h3>Your Chosen Input Method / Voice Tool (Separate Scope)</h3>
-        <p>Once audio leaves <code>Remote Buddy Mic</code>, speech recognition and text insertion are handled independently by the input tool you select. Whether recognition stays offline or uses cloud servers depends strictly on that tool’s own settings and privacy policy—Remote Buddy neither participates in nor reads its recognition output. For a completely offline end-to-end setup on Apple Silicon, pair it with <a class="text-link" href="https://myvoicebuddy.com/en.html">Voice Buddy</a>.</p>
+      <div class="demo-frame">
+        <video controls playsinline preload="metadata" poster="assets/video/demo-poster.jpg?v=261128demo" width="1920" height="1080" aria-label="Remote Buddy features and usage demo, 4 minutes 37 seconds, with Mandarin narration and Chinese captions">
+          <source src="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo" type="video/mp4">
+          <track kind="captions" src="assets/video/demo.zh-CN.vtt?v=261128demo" srclang="zh-CN" label="简体中文">
+          <p>Your browser cannot play this video. <a href="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo">Download the MP4</a></p>
+        </video>
+      </div>
+      <div class="actions">
+        <a class="button secondary" href="assets/video/Remote_Buddy_Demo_Natural_zh-CN.mp4?v=261128demo" download>Download MP4 Video</a>
       </div>
     </div>
-    <p class="small"><strong>Installation &amp; signing notes:</strong> Installing or updating the bundled <code>Remote Buddy Mic</code> driver requires administrator authorization and briefly restarts macOS audio. The PKG installer is currently not notarized with an Apple Developer ID, so macOS Gatekeeper may ask you to allow it in System Settings → Privacy &amp; Security.</p>
-  </div>
-</section>
+  </section>
+
+  <section class="section-band is-soft" id="compatibility" aria-labelledby="compat-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="compat-title">Check device and input tool compatibility.</h2>
+      </div>
+      <div class="compat-split">
+        <div>
+          <div class="remotes">
+            <article class="remote-mini">
+              <img src="assets/devices/g9n9j-in-hand.jpg" alt="Google Chromecast Voice Remote (G9N9N)" width="1080" height="1440" loading="lazy">
+              <h3>Chromecast G9N9N</h3>
+              <p>Validated for Smart Toggle hands-free voice and 14-button mapping, with <code>0x0110 / FW 26.2</code> exceeding 60s via keepalive.</p>
+            </article>
+            <article class="remote-mini">
+              <img src="assets/devices/mi-in-hand.jpg" alt="Xiaomi Bluetooth Remote 2 / 2 Pro" width="1080" height="1440" loading="lazy">
+              <h3>Xiaomi Remote 2 / 2 Pro</h3>
+              <p>Supports hold-to-talk dictation (~60s firmware limit) and full control button remapping.</p>
+            </article>
+            <article class="remote-mini">
+              <img src="assets/devices/t1-in-hand.jpg" alt="T1 Air-Mouse and Keyboard Voice Remote" width="1080" height="1440" loading="lazy">
+              <h3>T1 Air-Mouse Remote</h3>
+              <p>Tap-to-toggle voice with 7 remappable front keys, rear QWERTY mini keyboard, and 6-axis gyro mouse.</p>
+            </article>
+            <article class="remote-mini">
+              <h3>Planned Models</h3>
+              <p>Google TV Streamer Voice Remote (GY3LE) and Apple Siri Remote (such as 3rd-gen A2854) are planned for upcoming support.</p>
+              <a class="text-link" href="device_en.html">See support and buying guide by model</a>
+            </article>
+          </div>
+        </div>
+
+        <div class="companion-box">
+          <h3>Supported Input Tools</h3>
+          <p>Works with input methods and global-hotkey dictation tools. Pick automatic microphone selection when available, or select <code>Remote Buddy Mic</code>.</p>
+          <ul class="companion-list">
+            <li><strong>Compatible Voice Tools:</strong> <a class="text-link" href="https://z.weixin.qq.com/">WeType</a>, <a class="text-link" href="https://shurufa.doubao.com/">Doubao</a>, <a class="text-link" href="https://chatterfly.tencent.com/">Tencent Chatterfly</a>, <a class="text-link" href="https://bug.youdao.com/">NetEase Bageshuo</a>, Typeless, Wispr Flow, and macOS Dictation.</li>
+            <li><strong>Companion Offline Tool:</strong> <a class="text-link" href="https://myvoicebuddy.com/en.html">Voice Buddy</a> runs 100% locally on Apple Silicon with Hold and Toggle modes and works out of the box with <code>Remote Buddy Mic</code>.</li>
+          </ul>
+          <a class="button secondary" href="https://myvoicebuddy.com/en.html">Explore Voice Buddy</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="how-band" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-title">Voice goes to your input tool.<br>Ordinary buttons control your active app.</h2>
+        <p>Both paths run locally in parallel using public macOS Audio, IOHID, and Accessibility interfaces.</p>
+      </div>
+      <ol class="how-grid">
+        <li class="how-step">
+          <h3><span class="how-num num">01</span>Your remote</h3>
+          <p>Streams Bluetooth mic audio alongside dedicated voice and ordinary button events.</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">02</span>Remote Buddy</h3>
+          <p>Decodes voice audio in local memory and resolves single, double, long-press, or per-app mappings.</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">03</span>Input tool and active app</h3>
+          <p>Your speech tool types transcribed text while button actions send shortcuts, scrolling, or snippets straight to the frontmost app.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section-band" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-title">Open source, local-only audio bridging with zero saved recordings or text history.</h2>
+      </div>
+      <div class="privacy-cards">
+        <article class="privacy-card is-safe">
+          <h3>Remote Buddy Itself</h3>
+          <p><strong>No audio or transcript storage:</strong> Bluetooth audio decodes solely in local memory and routes to the virtual microphone. Remote Buddy runs no speech model and saves zero recordings or recognized text.</p>
+          <p><strong>Zero telemetry and open source:</strong> Both the macOS app and bundled <code>Remote Buddy Mic</code> driver are licensed under GPL-3.0-only, with zero analytics or background uploads and strict public-API boundaries.</p>
+        </article>
+        <article class="privacy-card is-boundary">
+          <h3>Your Chosen Input Tool (Separate Scope)</h3>
+          <p>Once audio leaves <code>Remote Buddy Mic</code>, transcription and text insertion are handled independently by your selected input tool. Pair with <a class="text-link" href="https://myvoicebuddy.com/en.html">Voice Buddy</a> on Apple Silicon if you want 100% offline speech recognition end to end.</p>
+          <p><strong>Installation and signing notes:</strong> Installing or updating the virtual microphone driver requires administrator authorization. The PKG installer is currently unsigned/unnotarized; allow it once in System Settings under Privacy and Security if Gatekeeper prompts.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 </main>
-<footer class="wrap"><div><strong>Remote Buddy</strong><p>Voice input, at the press of a button.</p></div><div class="footer-links"><a href="downloads/index.en.html">Website Download</a><a href="device_en.html">Supported Remotes</a><a href="https://github.com/zfdang/remote-buddy/releases">macOS Edition ↗</a><a href="https://github.com/zfdang/remote-buddy-windows">Windows Edition ↗</a><a href="https://github.com/zfdang/remote-buddy/issues">Feedback</a><a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a></div></footer>
-<script src="demo.js?v=261130screens"></script>
+
+<footer class="wrap">
+  <div>
+    <strong>Remote Buddy</strong>
+    <p>Voice input, at the press of a button.</p>
+  </div>
+  <div class="footer-links">
+    <a href="downloads/index.en.html">Website Download</a>
+    <a href="device_en.html">Supported Remotes</a>
+    <a href="faq_en.html">FAQ</a>
+    <a href="https://github.com/zfdang/remote-buddy/releases">macOS Releases</a>
+    <a href="https://github.com/zfdang/remote-buddy-windows">Windows Repo</a>
+    <a href="https://github.com/zfdang/remote-buddy/issues">Feedback</a>
+    <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
+  </div>
+</footer>
+<script src="demo.js?v=261203hallmark"></script>
 </body>
 </html>

@@ -92,7 +92,7 @@ struct G9N9NCompatibilityModeTests {
         ))
     }
 
-    @Test func btleLogPathDoesNotLogRawPayloadBytes() throws {
+    @Test func btleLogPathRetainsAttributedButtonReportAndRelease() throws {
         let defaults = EphemeralUserDefaults()
 
         let settings = AppSettings(defaults: defaults)
@@ -109,7 +109,7 @@ struct G9N9NCompatibilityModeTests {
             actionPerformer: { _, _, _ in true },
             diagnosticLogger: { logs.append($0) }
         )
-        monitor.connectSimulatedDevice(fingerprint: "google-no-raw", profileID: googleID)
+        monitor.connectSimulatedDevice(fingerprint: "google-attributed", profileID: googleID)
         defer { monitor.disconnectSimulatedDevice() }
 
         monitor.handleSimulatedGoogleReport(
@@ -125,8 +125,12 @@ struct G9N9NCompatibilityModeTests {
             origin: .btleServerLog
         )
 
-        #expect(!logs.isEmpty)
-        #expect(logs.allSatisfy { !$0.contains("payload=") && !$0.contains("42 00") })
+        #expect(logs.contains {
+            $0.contains("source=btle_log device=google-attributed id=2 bytes=2 payload=42 00")
+        })
+        #expect(logs.contains {
+            $0.contains("source=btle_log device=google-attributed id=2 bytes=2 payload=00 00")
+        })
     }
 
     @Test func nativeFullVerifiedDeviceRejectsBTLEServerLogAcrossBothArrivalOrders() throws {

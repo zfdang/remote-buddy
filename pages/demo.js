@@ -17,6 +17,7 @@ button.addEventListener('blur', stop);
 // Cathedral 3D Stage Gallery Controller
 (function initCathedralGallery() {
   const stage = document.querySelector('#gallery-stage');
+  const galleryPanel = document.querySelector('#gallery-panel');
   const indicatorsContainer = document.querySelector('#gallery-indicators');
   const categoryBtns = document.querySelectorAll('.category-btn');
   const prevBtn = document.querySelector('.stage-prev');
@@ -326,6 +327,7 @@ button.addEventListener('blur', stop);
       const ind = document.createElement('button');
       ind.className = 'gallery-indicator-btn' + (index === currentIndex ? ' is-active' : '');
       ind.type = 'button';
+      ind.setAttribute('aria-pressed', index === currentIndex ? 'true' : 'false');
       ind.innerHTML = `<span class="indicator-step">${index + 1}</span><span>${item.title}</span>`;
       ind.addEventListener('click', () => goToIndex(index));
       indicatorsContainer.appendChild(ind);
@@ -363,7 +365,7 @@ button.addEventListener('blur', stop);
 
     indicators.forEach((ind, index) => {
       ind.classList.toggle('is-active', index === currentIndex);
-      ind.setAttribute('aria-selected', index === currentIndex ? 'true' : 'false');
+      ind.setAttribute('aria-pressed', index === currentIndex ? 'true' : 'false');
     });
 
     if (currentItem) {
@@ -411,6 +413,9 @@ button.addEventListener('blur', stop);
       });
       btn.classList.add('is-active');
       btn.setAttribute('aria-selected', 'true');
+      if (galleryPanel && btn.id) {
+        galleryPanel.setAttribute('aria-labelledby', btn.id);
+      }
       renderTrack(btn.dataset.track, 0);
     });
   });

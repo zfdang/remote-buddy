@@ -190,10 +190,10 @@
         <p>Check device status, customize buttons, edit common phrases, and follow the setup guide step by step.</p>
       </div>
       <div class="gallery-tabs" role="tablist" aria-label="Interface category">
-        <button class="category-btn is-active" type="button" role="tab" aria-selected="true" data-track="settings">App Settings (8)</button>
-        <button class="category-btn" type="button" role="tab" aria-selected="false" data-track="wizard">Setup Guide (7)</button>
+        <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">App Settings (8)</button>
+        <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">Setup Guide (7)</button>
       </div>
-      <div class="gallery-stage-wrap" role="region" aria-label="3D Interface Gallery">
+      <div class="gallery-stage-wrap" id="gallery-panel" role="tabpanel" aria-labelledby="gallery-tab-settings">
         <button class="stage-nav stage-prev" type="button" aria-label="Previous screenshot">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
@@ -209,7 +209,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
-      <div class="gallery-indicators" id="gallery-indicators" role="tablist" aria-label="Quick slide selection"></div>
+      <div class="gallery-indicators" id="gallery-indicators" role="group" aria-label="Quick slide selection"></div>
       <div class="gallery-caption" aria-live="polite">
         <h3 id="caption-title">General Settings</h3>
         <span class="caption-badge" id="caption-badge">Preferences</span>

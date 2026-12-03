@@ -53,7 +53,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     @Published var hidFilterFailureState: HIDFilterFailureState = .none
     @Published var runtimePermissionIssue: RuntimePermissionIssue?
     @Published var runtimePermissionIssueUpdatedAt: Date?
-    @Published var runtimePermissionDiagnosisTrigger: String?
+    var runtimePermissionDiagnosisTrigger: String?
     var lastLoggedRuntimePermissionIssueKey: String?
     @Published var audioStatus = LocalizedMessage("audio.output.none_selected")
     @Published var buddyMicrophoneStatus = LocalizedMessage("audio.compatibility.checking")

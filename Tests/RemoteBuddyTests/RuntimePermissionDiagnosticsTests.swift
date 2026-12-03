@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import IOKit
 import Testing
@@ -873,5 +874,29 @@ struct RuntimePermissionDiagnosticsTests {
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: missingBoth) == .inputMonitoring)
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: missingAccessibility) == .accessibility)
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: allGranted) == .none)
+    }
+
+    @Test func unchangedRuntimePermissionDiagnosisDoesNotEmitObjectWillChange() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let model = BridgeAppModel(
+            settings: settings,
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+            }
+        )
+        model.hidEventSuppressor.onSystemDisabled?()
+        #expect(model.runtimePermissionIssue == .permissionDesynced(signals: ["hid_filter_system_disabled"]))
+
+        var changeNotifications = 0
+        let subscription = model.objectWillChange.sink { _ in
+            changeNotifications += 1
+        }
+        defer { subscription.cancel() }
+
+        model.refreshRuntimePermissionDiagnosis(trigger: "settings_permission_refresh", bluetoothGranted: true)
+        model.refreshRuntimePermissionDiagnosis(trigger: "settings_permission_refresh", bluetoothGranted: true)
+
+        #expect(changeNotifications == 0)
+        #expect(model.runtimePermissionDiagnosisTrigger == "settings_permission_refresh")
     }
 }

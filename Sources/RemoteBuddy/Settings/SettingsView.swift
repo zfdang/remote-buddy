@@ -173,7 +173,7 @@ struct SettingsView: View {
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
                 guard !Task.isCancelled else { return }
-                refreshPermissionStates()
+                refreshPermissionStates(includeIntegrationAvailability: false)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

@@ -481,7 +481,7 @@ extension RemoteBuddyAppDelegate {
                 setStatusBarIconVisible: { [weak self] isVisible in
                     self?.setStatusBarIconVisible(isVisible)
                 },
-                completedUpdateVersion: completedUpdateVersion
+                completedUpdateVersion: Self.consumeCompletedUpdateVersion(&completedUpdateVersion)
             )
             .environmentObject(localization)
         )
@@ -522,17 +522,41 @@ extension RemoteBuddyAppDelegate {
         fitSettingsWindowToScreen(window)
     }
 
+    static func consumeCompletedUpdateVersion(_ version: inout String?) -> String? {
+        defer { version = nil }
+        return version
+    }
+
+    static func releaseSettingsWindowController(
+        _ controller: inout NSWindowController?,
+        window: NSWindow
+    ) -> NSWindowController? {
+        let closingController = controller
+        controller = nil
+        window.delegate = nil
+        window.contentViewController = nil
+        return closingController
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
               window === settingsWindowController?.window
         else { return }
 
         isSettingsWindowOpen = false
+        let closingController = Self.releaseSettingsWindowController(
+            &settingsWindowController,
+            window: window
+        )
         updateDockActivationPolicy()
         if SettingsWindowActivationPolicy.shouldDeactivateOnClose(
             showDockIcon: model.settings.showDockIcon
         ) {
             NSApp.deactivate()
+        }
+        // Keep the window controller alive until AppKit finishes -[NSWindow _close] on this run-loop turn.
+        DispatchQueue.main.async {
+            _ = closingController
         }
     }
 

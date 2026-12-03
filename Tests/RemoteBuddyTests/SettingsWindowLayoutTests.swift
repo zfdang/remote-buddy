@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import RemoteBuddy
@@ -48,5 +49,37 @@ struct SettingsWindowLayoutTests {
     @Test func deactivationOnCloseOnlyWhenDockIconNotPersisted() {
         #expect(SettingsWindowActivationPolicy.shouldDeactivateOnClose(showDockIcon: false))
         #expect(!SettingsWindowActivationPolicy.shouldDeactivateOnClose(showDockIcon: true))
+    }
+
+    @Test @MainActor func completedUpdateVersionIsConsumedOnce() {
+        var version: String? = "26.12.03"
+        #expect(RemoteBuddyAppDelegate.consumeCompletedUpdateVersion(&version) == "26.12.03")
+        #expect(version == nil)
+        #expect(RemoteBuddyAppDelegate.consumeCompletedUpdateVersion(&version) == nil)
+    }
+
+    @Test @MainActor func releasingSettingsWindowControllerDetachesContentAndDelegate() {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        final class TestWindowDelegate: NSObject, NSWindowDelegate {}
+        let windowDelegate = TestWindowDelegate()
+        let contentController = NSViewController()
+        window.delegate = windowDelegate
+        window.contentViewController = contentController
+        var controller: NSWindowController? = NSWindowController(window: window)
+        let originalController = controller
+
+        let retained = RemoteBuddyAppDelegate.releaseSettingsWindowController(&controller, window: window)
+
+        #expect(controller == nil)
+        #expect(retained === originalController)
+        #expect(window.delegate == nil)
+        #expect(window.contentViewController == nil)
     }
 }

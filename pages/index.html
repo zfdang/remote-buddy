@@ -160,13 +160,12 @@
 
   <section class="section-band" id="interface" aria-labelledby="interface-title">
     <div class="wrap">
-      <div class="section-head">
-        <h2 id="interface-title">连接设备，设置按键，配置输入工具。</h2>
-        <p>查看设备状态、自定义按键、编辑常用语，再按向导完成语音输入设置。</p>
-      </div>
-      <div class="gallery-tabs" role="tablist" aria-label="界面展示分类">
-        <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">应用设置 (8)</button>
-        <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">设置向导 (7)</button>
+      <div class="interface-head">
+        <h2 id="interface-title">软件界面</h2>
+        <div class="gallery-tabs" role="tablist" aria-label="界面展示分类">
+          <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">应用设置 (8)</button>
+          <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">设置向导 (7)</button>
+        </div>
       </div>
       <div class="gallery-stage-wrap" id="gallery-panel" role="tabpanel" aria-labelledby="gallery-tab-settings">
         <button class="stage-nav stage-prev" type="button" aria-label="上一张界面截图">
@@ -174,9 +173,6 @@
         </button>
         <div class="gallery-stage" id="gallery-stage" tabindex="0" role="region" aria-label="界面展示舞台">
           <div class="stage-slide slide-active" role="group" aria-label="通用设置 (1/8)">
-            <div class="slide-bar" aria-hidden="true">
-              <span class="slide-title">通用设置</span>
-            </div>
             <img src="assets/screenshots/general-zh.jpg?v=261130screens" alt="Remote Buddy 通用设置界面：三项状态概览、向导入口与分组偏好" width="1020" height="772" loading="eager">
           </div>
         </div>
@@ -185,11 +181,6 @@
         </button>
       </div>
       <div class="gallery-indicators" id="gallery-indicators" role="group" aria-label="截图快速选择"></div>
-      <div class="gallery-caption" aria-live="polite">
-        <h3 id="caption-title">通用设置</h3>
-        <span class="caption-badge" id="caption-badge">偏好设置</span>
-        <p id="caption-desc">查看权限与麦克风、遥控器连接和输入法集成三项状态，点击卡片直达对应设置。下方可重新运行向导，或调整应用显示、启动行为和语言。</p>
-      </div>
     </div>
     <dialog id="gallery-lightbox" class="lightbox" closedby="any" aria-label="高清截图查看">
       <div class="lightbox-panel">

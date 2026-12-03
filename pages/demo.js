@@ -22,9 +22,6 @@ button.addEventListener('blur', stop);
   const categoryBtns = document.querySelectorAll('.category-btn');
   const prevBtn = document.querySelector('.stage-prev');
   const nextBtn = document.querySelector('.stage-next');
-  const captionBadge = document.querySelector('#caption-badge');
-  const captionTitle = document.querySelector('#caption-title');
-  const captionDesc = document.querySelector('#caption-desc');
   const lightbox = document.querySelector('#gallery-lightbox');
   const lightboxImg = document.querySelector('#lightbox-img');
   const lightboxTitle = document.querySelector('#lightbox-title');
@@ -308,9 +305,6 @@ button.addEventListener('blur', stop);
       slide.dataset.index = index;
 
       slide.innerHTML = `
-        <div class="slide-bar" aria-hidden="true">
-          <span class="slide-title">${item.windowTitle}</span>
-        </div>
         <img src="${item.src}" alt="${item.alt}" width="1020" height="772" loading="${index === 0 ? 'eager' : 'lazy'}">
       `;
 
@@ -339,8 +333,6 @@ button.addEventListener('blur', stop);
   function updateStage() {
     const slides = stage.querySelectorAll('.stage-slide');
     const indicators = indicatorsContainer.querySelectorAll('.gallery-indicator-btn');
-    const items = galleryData[currentTrack] || [];
-    const currentItem = items[currentIndex];
 
     slides.forEach((slide, index) => {
       slide.classList.remove('slide-active', 'slide-prev', 'slide-next', 'slide-hidden-left', 'slide-hidden-right');
@@ -367,12 +359,6 @@ button.addEventListener('blur', stop);
       ind.classList.toggle('is-active', index === currentIndex);
       ind.setAttribute('aria-pressed', index === currentIndex ? 'true' : 'false');
     });
-
-    if (currentItem) {
-      if (captionBadge) captionBadge.textContent = currentItem.badge;
-      if (captionTitle) captionTitle.textContent = currentItem.title;
-      if (captionDesc) captionDesc.textContent = currentItem.desc;
-    }
   }
 
   function goToIndex(newIndex) {

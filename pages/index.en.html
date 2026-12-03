@@ -160,13 +160,12 @@
 
   <section class="section-band" id="interface" aria-labelledby="interface-title">
     <div class="wrap">
-      <div class="section-head">
-        <h2 id="interface-title">Connect devices, map buttons, and set up voice input.</h2>
-        <p>Check device status, customize buttons, edit common phrases, and follow the setup guide step by step.</p>
-      </div>
-      <div class="gallery-tabs" role="tablist" aria-label="Interface category">
-        <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">App Settings (8)</button>
-        <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">Setup Guide (7)</button>
+      <div class="interface-head">
+        <h2 id="interface-title">App Interface</h2>
+        <div class="gallery-tabs" role="tablist" aria-label="Interface category">
+          <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">App Settings (8)</button>
+          <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">Setup Guide (7)</button>
+        </div>
       </div>
       <div class="gallery-stage-wrap" id="gallery-panel" role="tabpanel" aria-labelledby="gallery-tab-settings">
         <button class="stage-nav stage-prev" type="button" aria-label="Previous screenshot">
@@ -174,9 +173,6 @@
         </button>
         <div class="gallery-stage" id="gallery-stage" tabindex="0" role="region" aria-label="Interface stage">
           <div class="stage-slide slide-active" role="group" aria-label="General Settings (1/8)">
-            <div class="slide-bar" aria-hidden="true">
-              <span class="slide-title">General Settings</span>
-            </div>
             <img src="assets/screenshots/general-en.jpg?v=261130screens" alt="Remote Buddy General Settings interface: three status cards, setup wizard entry, and grouped preferences" width="1020" height="772" loading="eager">
           </div>
         </div>
@@ -185,11 +181,6 @@
         </button>
       </div>
       <div class="gallery-indicators" id="gallery-indicators" role="group" aria-label="Quick slide selection"></div>
-      <div class="gallery-caption" aria-live="polite">
-        <h3 id="caption-title">General Settings</h3>
-        <span class="caption-badge" id="caption-badge">Preferences</span>
-        <p id="caption-desc">Review permissions, microphone status, connected remotes, and input integration in three cards. Open settings directly, restart setup, or adjust display and launch preferences.</p>
-      </div>
     </div>
     <dialog id="gallery-lightbox" class="lightbox" closedby="any" aria-label="High-resolution screenshot preview">
       <div class="lightbox-panel">

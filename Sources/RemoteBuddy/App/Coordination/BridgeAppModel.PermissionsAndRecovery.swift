@@ -275,8 +275,6 @@ extension BridgeAppModel {
             runtimePermissionIssue = nextIssue
             runtimePermissionIssueUpdatedAt = nextIssue == nil ? nil : Date()
             runtimePermissionDiagnosisTrigger = nextIssue == nil ? nil : trigger
-        } else if nextIssue != nil {
-            runtimePermissionDiagnosisTrigger = trigger
         }
         let nextKey = nextIssue?.diagnosticIdentifier
         if nextKey != lastLoggedRuntimePermissionIssueKey {

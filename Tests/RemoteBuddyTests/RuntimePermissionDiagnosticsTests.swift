@@ -897,6 +897,12 @@ struct RuntimePermissionDiagnosticsTests {
         model.refreshRuntimePermissionDiagnosis(trigger: "settings_permission_refresh", bluetoothGranted: true)
 
         #expect(changeNotifications == 0)
-        #expect(model.runtimePermissionDiagnosisTrigger == "settings_permission_refresh")
+        #expect(model.runtimePermissionDiagnosisTrigger == "hid_filter_disabled")
+
+        model.hidFilterFailureState = .none
+        model.hidStatus = LocalizedMessage("button_mapping.status.connected")
+        model.refreshRuntimePermissionDiagnosis(trigger: "recovered", bluetoothGranted: true)
+        #expect(model.runtimePermissionIssue == nil)
+        #expect(model.runtimePermissionDiagnosisTrigger == nil)
     }
 }

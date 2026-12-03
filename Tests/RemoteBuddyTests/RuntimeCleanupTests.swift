@@ -50,23 +50,18 @@ struct DiagnosticLogRetentionTests {
         #expect(logs.isEmpty)
     }
 
-    @Test func privatePathsAndDeviceIdentifiersNeverEnterLogOrExport() throws {
+    @Test func logAndExportPreserveDeviceAndProtocolEvidence() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appendingPathComponent("remotebuddy.app-test.log")
         let logger = AppLogger(logURL: url)
-        let privateFields = "path=/Users/test-person/Private Document.txt result=failed " +
-            "uuid=25E4280C-AC8F-493B-A10E-BCF02C7B6BC1 address=01:23:45:67:89:AB"
-        logger.writeSynchronously(privateFields, at: Date())
+        let fields = "path=/Users/test-person/Driver.swift:42 result=failed " +
+            "uuid=25E4280C-AC8F-493B-A10E-BCF02C7B6BC1 address=01:23:45:67:89:AB report=022102"
+        logger.writeSynchronously(fields, at: Date())
         let written = try String(contentsOf: url, encoding: .utf8)
-        let exported = logger.appendingRecentLog(to: "summary\n" + privateFields)
-        for text in [written, exported] {
-            #expect(!text.contains("test-person"))
-            #expect(!text.contains("Private Document"))
-            #expect(!text.contains("25E4280C"))
-            #expect(!text.contains("01:23:45"))
-            #expect(text.contains("result=failed"))
-        }
+        let exported = logger.appendingRecentLog(to: "summary")
+        #expect(written.contains(fields))
+        #expect(exported.contains(fields))
     }
 
     @Test func oversizedRecordsReportOnceAndDoNotDisableLaterLogging() throws {

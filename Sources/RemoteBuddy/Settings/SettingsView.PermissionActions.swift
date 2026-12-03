@@ -76,17 +76,15 @@ extension SettingsView {
             logSizeBytes = size
         }
 
-        let connectedProfile = settings.remoteDeviceProfiles.first(where: { model.connectedRemoteProfileIDs.contains($0.id) }) ??
-            settings.remoteDeviceProfiles.first(where: { $0.id == settings.selectedRemoteProfileID })
-        let remoteModelDesc: String
-        if let connectedProfile {
-            // Omit user-defined customName to avoid exposing personal names or room labels in public issues.
-            // Describe only the hardware model using standard localization and raw model identifier.
-            let standardModelName = localization.text(connectedProfile.displayNameFallbackKey)
-            remoteModelDesc = "\(standardModelName) (\(connectedProfile.model.rawValue))"
-        } else {
-            remoteModelDesc = localization.text("common.value.none")
+        let connectedProfiles = settings.remoteDeviceProfiles.filter {
+            model.connectedRemoteProfileIDs.contains($0.id)
         }
+        let selectedProfile = settings.remoteDeviceProfiles.first { $0.id == settings.selectedRemoteProfileID }
+        let reportedProfiles = connectedProfiles.isEmpty ? selectedProfile.map { [$0] } ?? [] : connectedProfiles
+        let remoteModelDesc = reportedProfiles.isEmpty ? localization.text("common.value.none") :
+            reportedProfiles.map { profile in
+                "\(localization.text(profile.displayNameFallbackKey)) (\(profile.model.rawValue), profile=\(profile.id))"
+            }.joined(separator: ", ")
 
         let virtualMicReady = BuddyMicrophoneDevicePolicy.device(in: model.audioDevices) != nil
 
@@ -108,7 +106,7 @@ extension SettingsView {
             voiceShortcutName: settings.effectiveVoiceKeyMode.displayName(using: localization),
             runtimeLogEnabled: settings.diagnosticLoggingEnabled,
             runtimeLogAvailable: logExists,
-            runtimeLogPath: SettingsDiagnosticSnapshot.sanitizePath(logURL.path),
+            runtimeLogPath: logURL.path,
             runtimeLogSizeBytes: logSizeBytes,
             runtimePermissionIssue: model.runtimePermissionIssue?.diagnosticIdentifier ?? "none",
             runtimePermissionIssueUpdatedAt: model.runtimePermissionIssueUpdatedAt,

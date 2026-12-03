@@ -31,7 +31,7 @@ enum BluetoothBridgeState: Equatable {
         case .scanning: return "scanning"
         case .connecting: return "connecting"
         case .discovering: return "discovering"
-        case .ready(let name): return "ready(\(DiagnosticRedactor.redactedDeviceName(name)))"
+        case .ready(let name): return "ready(\(AppLogger.deviceName(name)))"
         case .reconnecting: return "reconnecting"
         case .failed(let reason): return "failed(\(reason.key))"
         }

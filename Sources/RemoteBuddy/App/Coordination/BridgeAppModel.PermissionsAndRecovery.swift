@@ -317,7 +317,7 @@ extension BridgeAppModel {
             AppLogger.shared.write("APP RELAUNCH skipped reason=already_terminating")
             return false
         }
-        let sanitizedBundlePath = SettingsDiagnosticSnapshot.sanitizePath(bundleURL.path)
+        let sanitizedBundlePath = bundleURL.path
         guard Self.canRelaunchAppBundle(bundleURL) else {
             AppLogger.shared.write("APP RELAUNCH skipped reason=not_app_bundle path=\(sanitizedBundlePath)")
             return false

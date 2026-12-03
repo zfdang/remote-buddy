@@ -177,7 +177,7 @@ enum CoreAudioDeviceCatalog {
 
     static func deviceDiagnostic(_ device: AudioDeviceInfo?) -> String {
         guard let device else { return "none" }
-        return "name=\(DiagnosticRedactor.redactedDeviceName(device.name)) id=\(device.id)"
+        return "name=\(AppLogger.deviceName(device.name)) id=\(device.id)"
     }
 
     static func virtualAudioAudibilitySnapshot(

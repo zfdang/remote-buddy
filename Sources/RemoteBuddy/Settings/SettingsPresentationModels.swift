@@ -122,7 +122,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
         voiceShortcutName: String = "unknown",
         runtimeLogEnabled: Bool = true,
         runtimeLogAvailable: Bool,
-        runtimeLogPath: String = SettingsDiagnosticSnapshot.sanitizePath(AppLogger.shared.logURL.path),
+        runtimeLogPath: String = AppLogger.shared.logURL.path,
         runtimeLogSizeBytes: Int64? = nil,
         runtimePermissionIssue: String = "none",
         runtimePermissionIssueUpdatedAt: Date? = nil,
@@ -148,7 +148,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.voiceShortcutName = voiceShortcutName
         self.runtimeLogEnabled = runtimeLogEnabled
         self.runtimeLogAvailable = runtimeLogAvailable
-        self.runtimeLogPath = Self.sanitizePath(runtimeLogPath)
+        self.runtimeLogPath = runtimeLogPath
         self.runtimeLogSizeBytes = runtimeLogSizeBytes
         self.runtimePermissionIssue = runtimePermissionIssue
         self.runtimePermissionIssueUpdatedAt = runtimePermissionIssueUpdatedAt
@@ -156,20 +156,6 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.connectionStatusKey = connectionStatusKey
         self.hidStatusKey = hidStatusKey
         self.generatedAt = generatedAt
-    }
-
-    static func sanitizePath(_ text: String, homeDirectory: String = NSHomeDirectory()) -> String {
-        let normalizedHome = homeDirectory.hasSuffix("/") ? String(homeDirectory.dropLast()) : homeDirectory
-        guard !normalizedHome.isEmpty else { return text }
-        var redacted = text.replacingOccurrences(of: normalizedHome + "/", with: "~/")
-        if redacted == normalizedHome {
-            return "~"
-        }
-        redacted = redacted.replacingOccurrences(of: "=\(normalizedHome) ", with: "=~ ")
-        if redacted.hasSuffix("=\(normalizedHome)") {
-            redacted = String(redacted.dropLast(normalizedHome.count)) + "~"
-        }
-        return redacted
     }
 
     var formattedLogSize: String {

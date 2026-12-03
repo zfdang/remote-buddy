@@ -281,7 +281,7 @@ extension BluetoothRemoteBridge {
         capabilitiesRequested = true
         lifecycle = .awaitingCapabilities(generation)
         state = .discovering
-        AppLogger.shared.write("ATVV CAPABILITIES requested name=\(DiagnosticRedactor.redactedDeviceName(peripheral.name ?? "MI RC"))")
+        AppLogger.shared.write("ATVV CAPABILITIES requested name=\(AppLogger.deviceName(peripheral.name ?? "MI RC"))")
     }
 
     func handleControl(_ data: Data) {

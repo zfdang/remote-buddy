@@ -263,7 +263,7 @@ final class AppLogger: @unchecked Sendable {
         }
     }
 
-    /// Writes a redacted diagnostic snapshot as ordered text records.
+    /// Writes a diagnostic snapshot as ordered text records.
     func writeDiagnosticSummary(_ summary: String, event: String) {
         guard isEnabled else { return }
         let normalizedEvent = Self.singleLine(event)
@@ -294,7 +294,6 @@ final class AppLogger: @unchecked Sendable {
     func appendingRecentLog(to summary: String) -> String {
         dispatchPrecondition(condition: .notOnQueue(queue))
         return queue.sync {
-            let summary = DiagnosticRedactor.redactedLogText(summary)
             guard !recentRecords.isEmpty else { return summary }
             let orderedRecords = recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex]
             return summary + "\n\n### 最近运行日志 / Recent Runtime Log\n\n~~~text\n" +
@@ -339,6 +338,13 @@ final class AppLogger: @unchecked Sendable {
         return defaults.bool(forKey: diagnosticLoggingEnabledKey)
     }
 
+    static func deviceName(_ rawName: String?) -> String {
+        guard let name = rawName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+            return "unknown"
+        }
+        return name
+    }
+
     static func errorFields(_ error: Error) -> String {
         let cocoaError = error as NSError
         return errorFields(domain: cocoaError.domain, code: cocoaError.code)
@@ -376,7 +382,7 @@ final class AppLogger: @unchecked Sendable {
             let sequence = nextSequence
             let line = "\(formatter.string(from: date)) pid=\(metadata.processID) " +
                 "ver=\(metadata.version) build=\(metadata.build) seq=\(sequence) " +
-                "\(Self.singleLine(DiagnosticRedactor.redactedLogText(message)))\n"
+                "\(Self.singleLine(message))\n"
             let record = Data(line.utf8)
             guard UInt64(record.count) + UInt64(Self.fileHeader.count) <= maximumFileSize else {
                 if !oversizedRecordWasReported { reportFailure("log_record_too_large") }
@@ -492,7 +498,7 @@ final class AppLogger: @unchecked Sendable {
             }
             return Character(String(scalar))
         })
-        return SettingsDiagnosticSnapshot.sanitizePath(collapsed)
+        return collapsed
     }
 
     private static func dayIdentifier(_ date: Date) -> String {

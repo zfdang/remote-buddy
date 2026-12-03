@@ -228,7 +228,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             batteryServiceUUID,
             deviceInformationServiceUUID,
         ])
-        AppLogger.shared.write("BLE CONNECTED name=\(DiagnosticRedactor.redactedDeviceName(peripheral.name))")
+        AppLogger.shared.write("BLE CONNECTED peripheral=\(peripheral.identifier) name=\(AppLogger.deviceName(peripheral.name))")
     }
 
     func centralManager(
@@ -712,7 +712,7 @@ extension BluetoothRemoteBridge {
             }
             if t1Candidate {
                 AppLogger.shared.write(
-                    "BLE MODEL T1 observed modelNumber=\(DiagnosticRedactor.redactedDeviceName(normalizedModelNumber))"
+                    "BLE MODEL T1 observed modelNumber=\(normalizedModelNumber)"
                 )
                 modelFormatResolved = true
                 finishInitializationIfReady(generation: generation)

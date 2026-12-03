@@ -118,7 +118,7 @@ extension BluetoothRemoteBridge {
                 if !candidates.isEmpty {
                     AppLogger.shared.write(
                         "BLE SYSTEM CONNECTED CANDIDATES count=\(candidates.count) names=" +
-                            candidates.map { DiagnosticRedactor.redactedDeviceName($0.name) }.joined(separator: ",")
+                            candidates.map { "\(AppLogger.deviceName($0.name))[\($0.identifier)]" }.joined(separator: ",")
                     )
                 }
                 return candidates
@@ -283,7 +283,7 @@ extension BluetoothRemoteBridge {
     func reject(_ candidate: CBPeripheral, reason: String, source: String) {
         guard rejectedIdentifiers.insert(candidate.identifier).inserted else { return }
         AppLogger.shared.write(
-            "BLE REJECTED reason=\(reason) source=\(source) name=\(DiagnosticRedactor.redactedDeviceName(candidate.name))"
+            "BLE REJECTED reason=\(reason) source=\(source) peripheral=\(candidate.identifier) name=\(AppLogger.deviceName(candidate.name))"
         )
     }
 
@@ -310,7 +310,7 @@ extension BluetoothRemoteBridge {
         state = .connecting
         startConnectionTimeout(generation: generation)
         central.connect(candidate, options: nil)
-        AppLogger.shared.write("BLE CONNECTING source=\(source) name=\(DiagnosticRedactor.redactedDeviceName(candidate.name))")
+        AppLogger.shared.write("BLE CONNECTING source=\(source) peripheral=\(candidate.identifier) name=\(AppLogger.deviceName(candidate.name))")
     }
 
     func resetPeripheral(reason: BluetoothVoiceStopReason = .peripheralReset) {

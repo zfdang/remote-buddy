@@ -100,7 +100,7 @@ button.addEventListener('blur', stop);
     ],
     wizard: [
       {
-        title: '第 1 步 · 权限与麦克风',
+        title: '权限与麦克风',
         badge: '向导 · 权限与驱动',
         windowTitle: '权限与麦克风 · 首次使用向导',
         src: 'assets/screenshots/wizard-permissions-zh.jpg?v=261130screens',
@@ -108,7 +108,7 @@ button.addEventListener('blur', stop);
         desc: '在这一步检查系统权限和 Remote Buddy Mic 虚拟麦克风驱动。左下角可切换中文或英文。也可跳过首次向导，之后在通用设置中重新运行。'
       },
       {
-        title: '第 2 步 · 设备类型',
+        title: '设备类型',
         badge: '向导 · 设备准备',
         windowTitle: '设备类型 · 首次使用向导',
         src: 'assets/screenshots/wizard-source-zh.jpg?v=261130screens',
@@ -116,7 +116,7 @@ button.addEventListener('blur', stop);
         desc: '选择遥控器型号，查看右侧的设备外观。各型号的适配进度见下方“支持范围”。'
       },
       {
-        title: '第 3 步 · 连接遥控器',
+        title: '连接遥控器',
         badge: '向导 · 蓝牙配对',
         windowTitle: '连接遥控器 · 首次使用向导',
         src: 'assets/screenshots/wizard-remote-zh.jpg?v=261130screens',
@@ -124,7 +124,7 @@ button.addEventListener('blur', stop);
         desc: '按提示完成蓝牙配对，再按一个非语音键确认连接。G9N9N 可先试 OK 键，遇到短报文丢弃的批次时可展开蓝牙日志全键兼容选项。'
       },
       {
-        title: '第 4 步 · 按键测试',
+        title: '按键测试',
         badge: '向导 · 按键反馈',
         windowTitle: '按键测试 · 首次使用向导',
         src: 'assets/screenshots/wizard-controls-zh.jpg?v=261130screens',
@@ -132,7 +132,7 @@ button.addEventListener('blur', stop);
         desc: '按三个不同的普通按键，确认向导收到输入。G9N9N 同样逐个测试普通按键。'
       },
       {
-        title: '第 5 步 · 语音热键',
+        title: '语音热键',
         badge: '向导 · 热键与模式',
         windowTitle: '选择语音热键 · 首次使用向导',
         src: 'assets/screenshots/wizard-driver-zh.jpg?v=261130screens',
@@ -140,7 +140,7 @@ button.addEventListener('blur', stop);
         desc: '选择发送给输入工具的语音热键（默认推荐 Ctrl+Shift+R，也支持 Fn/地球键、预设与自定义快捷键），并设置按住说话或点按模式，通过后续语音测试后生效。'
       },
       {
-        title: '第 6 步 · 输入工具',
+        title: '输入工具',
         badge: '向导 · 工具设置',
         windowTitle: '输入工具 · 首次使用向导',
         src: 'assets/screenshots/wizard-tool-zh.jpg?v=261130screens',
@@ -148,7 +148,7 @@ button.addEventListener('blur', stop);
         desc: '输入工具列表中，Wispr Flow 排在 Typeless 后面。右侧向导展示如何设置 Push to talk。麦克风先试 Auto-detect，收不到遥控器声音时选 Remote Buddy Mic。'
       },
       {
-        title: '第 7 步 · 语音测试',
+        title: '语音测试',
         badge: '向导 · 语音测试',
         windowTitle: '语音测试 · 首次使用向导',
         src: 'assets/screenshots/wizard-test-zh.jpg?v=261130screens',
@@ -227,7 +227,7 @@ button.addEventListener('blur', stop);
     ],
     wizard: [
       {
-        title: 'Step 1 · Permissions & Mic',
+        title: 'Permissions & Mic',
         badge: 'Wizard · System & Driver',
         windowTitle: 'Permissions & Microphone · Setup Wizard',
         src: 'assets/screenshots/wizard-permissions-en.jpg?v=261130screens',
@@ -235,7 +235,7 @@ button.addEventListener('blur', stop);
         desc: 'Review system permissions and the Remote Buddy Mic driver here. Switch between English and Chinese at the bottom left. You can also skip initial setup and run the wizard later from General Settings.'
       },
       {
-        title: 'Step 2 · Device Type',
+        title: 'Device Type',
         badge: 'Wizard · Device Choice',
         windowTitle: 'Control Source · Setup Wizard',
         src: 'assets/screenshots/wizard-source-en.jpg?v=261130screens',
@@ -243,7 +243,7 @@ button.addEventListener('blur', stop);
         desc: 'Choose a remote model and view its appearance on the right. See Compatibility below for each model’s support status.'
       },
       {
-        title: 'Step 3 · Connect Remote',
+        title: 'Connect Remote',
         badge: 'Wizard · Pairing',
         windowTitle: 'Connect Remote · Setup Wizard',
         src: 'assets/screenshots/wizard-remote-en.jpg?v=261130screens',
@@ -251,7 +251,7 @@ button.addEventListener('blur', stop);
         desc: 'Follow the Bluetooth pairing instructions, then press a button other than Voice to confirm the connection. Try OK first on a G9N9N, and expand Bluetooth Log Compatibility if short reports are dropped.'
       },
       {
-        title: 'Step 4 · Button Test',
+        title: 'Button Test',
         badge: 'Wizard · Button Check',
         windowTitle: 'Button Test · Setup Wizard',
         src: 'assets/screenshots/wizard-controls-en.jpg?v=261130screens',
@@ -259,7 +259,7 @@ button.addEventListener('blur', stop);
         desc: 'Press three different ordinary buttons to check that input arrives. For G9N9N, test individual ordinary buttons in the same way.'
       },
       {
-        title: 'Step 5 · Voice Trigger',
+        title: 'Voice Trigger',
         badge: 'Wizard · Hotkey & Mode',
         windowTitle: 'Voice Trigger · Setup Wizard',
         src: 'assets/screenshots/wizard-driver-en.jpg?v=261130screens',
@@ -267,7 +267,7 @@ button.addEventListener('blur', stop);
         desc: 'Pick the voice shortcut sent to your input tool (Control+Shift+R recommended by default, alongside Fn/Globe, presets, or custom hotkeys) and choose Hold or Tap Mode. New settings take effect once the voice test passes.'
       },
       {
-        title: 'Step 6 · Input Tool',
+        title: 'Input Tool',
         badge: 'Wizard · Tool Setup',
         windowTitle: 'Input Tool · Setup Wizard',
         src: 'assets/screenshots/wizard-tool-en.jpg?v=261130screens',
@@ -275,7 +275,7 @@ button.addEventListener('blur', stop);
         desc: 'Wispr Flow appears after Typeless. The guide on the right shows how to set up Push to talk. Try Auto-detect for the microphone, or select Remote Buddy Mic if Flow misses audio from the remote.'
       },
       {
-        title: 'Step 7 · Voice Test',
+        title: 'Voice Test',
         badge: 'Wizard · Speech Test',
         windowTitle: 'Voice Test · Setup Wizard',
         src: 'assets/screenshots/wizard-test-en.jpg?v=261130screens',

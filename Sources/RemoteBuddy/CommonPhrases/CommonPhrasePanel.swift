@@ -168,20 +168,16 @@ final class CommonPhraseController: ObservableObject {
         _ text: String,
         completion: @escaping @MainActor @Sendable (String) -> Void
     ) -> Bool {
+        // An open panel stays modal for its owning remote; this closes a panel owned by another source.
         if isVisible {
             close(reason: "direct_phrase")
         }
         guard let targetPID = frontmostProcessID() else { return false }
-        let current = generation
-        inserter.insert(text, into: targetPID) { [weak self] key in
-            let complete: @MainActor () -> Void = {
-                guard let self, self.generation == current else { return }
-                completion(key)
-            }
+        inserter.insert(text, into: targetPID) { key in
             if Thread.isMainThread {
-                MainActor.assumeIsolated { complete() }
+                MainActor.assumeIsolated { completion(key) }
             } else {
-                DispatchQueue.main.async { MainActor.assumeIsolated { complete() } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { completion(key) } }
             }
         }
         return true

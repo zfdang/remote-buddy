@@ -161,4 +161,40 @@ struct CommonPhraseInsertionTests {
         #expect(!controller.insertDirectText("第三条") { directResults.append($0) })
         #expect(writes.count == 2)
     }
+
+    @Test func directTextInsertionDeliversCompletionAndCancellationAcrossPanelGenerationChanges() throws {
+        let defaults = EphemeralUserDefaults()
+        let bundled = CommonPhraseArchive(
+            entries: [CommonPhrase(id: "builtin-one", text: "测试", label: "标签")],
+            bindings: ["ok": "builtin-one"]
+        )
+        let store = CommonPhraseStore(defaults: defaults, builtInData: try JSONEncoder().encode(bundled))
+        var replies: [(CommonPhraseInserter.WriteResult) -> Void] = []
+        let inserter = CommonPhraseInserter(write: { _, _, completion in
+            replies.append(completion)
+        }, logger: { _ in })
+
+        let controller = CommonPhraseController(
+            store: store,
+            inserter: inserter,
+            frontmostProcessID: { 4242 }
+        )
+        defer { controller.close(reason: "test_cleanup") }
+
+        var firstResult: String?
+        var secondResult: String?
+        #expect(controller.insertDirectText("进行中短语") { firstResult = $0 })
+        #expect(controller.insertDirectText("排队中短语") { secondResult = $0 })
+
+        // Opening and closing the panel from another source increments generation and cancels queued items,
+        // yet both the cancelled item and the in-flight item must still deliver their completions.
+        let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
+        #expect(controller.open(source: "hid:other-remote", model: .rc003, localization: localization))
+        controller.close(reason: "back")
+
+        #expect(secondResult == "common_phrases.error.cancelled")
+        #expect(replies.count == 1)
+        replies[0](.inserted)
+        #expect(firstResult == "common_phrases.inserted")
+    }
 }

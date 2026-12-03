@@ -290,6 +290,14 @@ extension BluetoothRemoteBridge {
               let generation = currentGeneration()
         else { return }
 
+        if opcode != 0x0A {
+            let payload = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+            AppLogger.shared.write(
+                "ATVV CONTROL in peripheral=\(peripheral?.identifier.uuidString ?? "unknown") " +
+                "generation=\(generation) session=\(sessionID) opcode=\(String(format: "0x%02X", opcode)) " +
+                "bytes=\(bytes.count) payload=\(payload)"
+            )
+        }
         switch opcode {
         case 0x0B:
             guard lifecycle.acceptsCapabilities(generation: generation) else {
@@ -458,10 +466,7 @@ extension BluetoothRemoteBridge {
             let predictor = Int(Int16(bitPattern: predictorBits))
             audioDecoder.synchronize(predictor: predictor, stepIndex: Int(bytes[6]))
         default:
-            let payload = bytes.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
-            AppLogger.shared.write(
-                "ATVV CONTROL unknown opcode=\(String(format: "0x%02X", bytes[0])) bytes=\(bytes.count) payload=\(payload)"
-            )
+            break
         }
     }
 

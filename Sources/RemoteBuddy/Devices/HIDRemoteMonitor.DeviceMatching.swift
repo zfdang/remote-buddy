@@ -344,10 +344,6 @@ extension HIDRemoteMonitor {
             diagnosticLogger("HID GOOGLE report dropped reason=\(rejectReason) source=\(reportSource)")
             return
         }
-        if currentReportIsGoogle && origin != .btleServerLog {
-            let payload = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
-            diagnosticLogger("HID GOOGLE report id=\(reportID) bytes=\(data.count) payload=\(payload) source=\(origin.rawValue)")
-        }
         let discoveryReport: ParsedHIDReport?
         if deviceFingerprint == nil, targetFingerprint == nil {
             guard let parsed = parseReport(reportID: reportID, data: data, source: reportSource) else {

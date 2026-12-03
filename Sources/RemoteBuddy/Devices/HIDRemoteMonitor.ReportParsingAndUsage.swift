@@ -148,6 +148,12 @@ extension HIDRemoteMonitor {
     }
 
     func parseReport(reportID: UInt32, data: Data, source: String) -> ParsedHIDReport? {
+        if !currentReportIsT1 || reportID == T1RemoteProtocol.consumerReportID ||
+            reportID == T1RemoteProtocol.systemControlReportID {
+            let payload = data.map { String(format: "%02X", $0) }.joined(separator: " ")
+            diagnosticLogger("HID REPORT raw source=\(source) device=\(deviceFingerprint ?? targetFingerprint ?? "unbound") " +
+                "id=\(reportID) bytes=\(data.count) payload=\(payload)")
+        }
         if currentReportIsT1 {
             let decoded = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: reportID, data: data)
             switch decoded.result {
@@ -155,6 +161,7 @@ extension HIDRemoteMonitor {
                 if reportID == T1RemoteProtocol.keyboardReportID,
                    t1VoiceHoldActive != voiceHoldPressed {
                     t1VoiceHoldActive = voiceHoldPressed
+                    diagnosticLogger("HID T1 voice key source=\(source) usage=0x00AA down=\(voiceHoldPressed)")
                     onT1VoiceHoldChanged?(profileID, voiceHoldPressed)
                 }
                 return ParsedHIDReport(
@@ -203,7 +210,7 @@ extension HIDRemoteMonitor {
     }
 
     func logIgnoredT1Report(reportID: UInt32, data: Data, source: String) {
-        let payload = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
+        let payload = data.map { String(format: "%02X", $0) }.joined(separator: " ")
         if reportID == T1RemoteProtocol.vendorReportID {
             diagnosticLogger(
                 "HID T1 vendor_report source=\(source) id=\(reportID) bytes=\(data.count) payload=\(payload)"
@@ -225,7 +232,7 @@ extension HIDRemoteMonitor {
             return
         }
         diagnosticLogger(
-            "HID T1 ignored_report source=\(source) id=\(reportID) bytes=\(data.count) payload=\(payload)"
+            "HID T1 ignored_report source=\(source) id=\(reportID) bytes=\(data.count)"
         )
     }
 

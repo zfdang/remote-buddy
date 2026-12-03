@@ -10,6 +10,12 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 
 ## Screenshots
 
+### General
+
+<img src="pages/assets/screenshots/readme-general.jpg" alt="General" width="640">
+
+---
+
 ### Remote connections
 
 <img src="pages/assets/screenshots/readme-connection.jpg" alt="Remote connections" width="640">
@@ -18,7 +24,7 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 
 ### Voice tool integration
 
-<img src="pages/assets/screenshots/integration-en.jpg" alt="Voice tool integration with Wispr Flow selected" width="640">
+<img src="pages/assets/screenshots/readme-integration.jpg" alt="Voice tool integration with WeType selected" width="640">
 
 ---
 

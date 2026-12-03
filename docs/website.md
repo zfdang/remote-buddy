@@ -14,9 +14,9 @@ python3 -m http.server 8765 --directory pages
 
 页面中的麦克风按钮示意仅改变本地显示，不申请麦克风权限、不录音，也不发起网络请求；页面及视频资源加载仍会产生正常 HTTP 请求。网站不使用分析或追踪脚本。下载入口同时提供官网镜像（`remote.zfdang.com/downloads/`）与 GitHub Releases 两个通道。
 
-中英文页面的 `#interface` 区域提供程序界面的 3D 画廊（Cathedral 效果）交互式展示，分为“主程序界面”（展示通用设置、权限与麦克风、遥控器连接、按键映射、常用语编辑、输入法集成、应用集成、关于搭子共 8 张）与“新手设置向导”（权限与麦克风、设备类型、连接遥控器、按键测试、语音热键、输入工具、语音测试共 7 张，程序向导含完成页共 8 步）两个分类。支持 3D 舞台层叠切换、左右拖拽/手势、键盘方向键切换及点击全屏放大查看高清细节。截图资产位于 `pages/assets/screenshots/`，包含中英文版本。运行 `python3 scripts/generate-website-screenshots.py` 会从当前源码构建 Debug App，使用隔离设置及示例设备、权限和驱动状态渲染界面，并输出宽 1380 像素的 4:4:4 JPEG。输入法集成页和向导都选中 Wispr Flow。输入工具步骤使用 `1120x1050` 的窗口，让工具列表与快捷键截图同时可见。英文按键映射页使用 `1020x1050` 的窗口，以保留底部恢复默认卡片。中英文 README 共用对应语言的官网输入法集成图。
+中英文页面的 `#interface` 区域提供程序界面的 3D 画廊（Cathedral 效果）交互式展示，分为“主程序界面”（展示通用设置、权限与麦克风、遥控器连接、按键映射、常用语编辑、输入法集成、应用集成、关于搭子共 8 张）与“新手设置向导”（权限与麦克风、设备类型、连接遥控器、按键测试、语音热键、输入工具、语音测试共 7 张，程序向导含完成页共 8 步）两个分类。支持 3D 舞台层叠切换、左右拖拽/手势、键盘方向键切换及点击全屏放大查看高清细节。截图资产位于 `pages/assets/screenshots/`，包含中英文版本。运行 `python3 scripts/generate-website-screenshots.py` 会从当前源码构建 Debug App，使用隔离设置及示例设备、权限和驱动状态渲染界面，并输出宽 1380 像素的 4:4:4 JPEG。输入法集成页和向导都选中 Wispr Flow。输入工具步骤使用 `1120x1050` 的窗口，让工具列表与快捷键截图同时可见。英文按键映射页使用 `1020x1050` 的窗口，以保留底部恢复默认卡片。
 
-脚本保留维护者提供的中文实机连接图（`connection-zh.jpg` 和 `readme-connection.jpg`）及 G9N9N 的 Chrome 预设映射图（`mapping-zh.jpg` 和 `readme-mapping.jpg`）。英文连接图由脚本生成，展示小米与 G9N9N 两台示例设备。
+脚本保留维护者提供的中文实机连接图（`connection-zh.jpg`）、G9N9N 的 Chrome 预设映射图（`mapping-zh.jpg`），以及中英文 README 独立使用的四张完整窗口截图（`readme-general.jpg`、`readme-connection.jpg`、`readme-integration.jpg` 和 `readme-mapping.jpg`，宽 1280 像素）。英文连接图由脚本生成，展示小米与 G9N9N 两台示例设备。
 
 中英文页面的 `#demo` 区域提供 4 分 37 秒卡通讲解与应用界面视频。MP4、封面和可选中文字幕轨道位于
 `pages/assets/video/`，由 Pages 一起部署。视频为中文旁白与画内中文字幕；英文页面明确标注视频语言。

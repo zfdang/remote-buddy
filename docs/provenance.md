@@ -18,7 +18,7 @@
 
 网页 `pages/assets/screenshots` 的中英文界面与向导 JPEG 截图已由 `scripts/generate-website-screenshots.py` 统一从当前源码的 Debug App 渲染生成（`1380px` 宽度，4:4:4 高质量 JPEG）；设备选择截图同步展示 GY3LE 和 Siri Remote 尚不支持。渲染使用隔离设置与示例设备、权限及驱动状态，不读取个人设置；G9N9N 按键页展示型号默认映射及适用应用栏，向导语音热键页展示当前默认热键 `Ctrl (^) + Shift (⇧) + R`。渲染画面用于说明界面，不构成硬件或语音验收证据。
 
-中文官网的 `connection-zh.jpg` 和 README 的 `readme-connection.jpg` 来自维护者于 2026-11-29 提供的截图，展示实机连接的 G9N9N（HID 0x0110，固件 26.2）。
+中文官网的 `connection-zh.jpg` 来自维护者于 2026-11-29 提供的截图，展示实机连接的 G9N9N（HID 0x0110，固件 26.2）。
 
 腾讯Chatterfly 的两张浅色向导截图由维护者于 2026-11-18 提供，分别展示语音快捷键与全局可用设置、Remote Buddy Mic 选择。设置截图裁去含商标与账号的侧栏，最长边不超过 1600 像素，以压缩 JPEG 保存；深色界面回退到同一浅色截图。
 
@@ -28,6 +28,8 @@ Typeless 的中英文快捷键设置与选麦设置共四张浅色截图由维�
 
 Wispr Flow 的快捷键与选麦截图由维护者于 2026-11-30 提供，保留原图标注，最长边不超过 1600 像素，以压缩 JPEG 保存（`wispr-flow-settings-light.jpg` 与 `wispr-flow-input-microphone-light.jpg`）。中英文向导在浅色和深色界面共用这两张英文截图。
 
-2026-11-30 更新了官网的中英文界面与向导截图。`integration-{zh,en}.jpg` 和 `wizard-tool-{zh,en}.jpg` 从当前 Remote Buddy 源码渲染，展示选中 Wispr Flow 的设置页和快捷键指引。两份 README 使用各自语言的官网输入法集成图。
+2026-11-30 更新了官网的中英文界面与向导截图。`integration-{zh,en}.jpg` 和 `wizard-tool-{zh,en}.jpg` 从当前 Remote Buddy 源码渲染，展示选中 Wispr Flow 的设置页和快捷键指引。
 
-中文官网和 README 的按键映射图（`mapping-zh.jpg`、`readme-mapping.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。
+2026-12-03 将中英文 README 的界面预览更新为维护者提供的四张完整窗口截图（保留 macOS 窗口边框与圆角，不裁切，等比缩放至 1280×969 像素）：`readme-general.jpg`、`readme-connection.jpg`（展示实机连接的 G9N9N，HID 0x0110，固件 26.2）、`readme-integration.jpg`（展示当前工具为微信输入法）与 `readme-mapping.jpg`（展示 G9N9N 的 Chrome 应用预设）。
+
+中文官网的按键映射图（`mapping-zh.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。

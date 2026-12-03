@@ -1189,6 +1189,13 @@
 "common_phrases.both_invisible_hint" = "首尾均包含不可见字符（空格或制表符等，已保留原样输入）";
 
 "connection.device.firmware" = "固件";
+"connection.device.manufacturer" = "制造商";
+"connection.device.hardware" = "硬件版本";
+"connection.device.software" = "软件版本";
+"connection.device.frame_size" = "音频帧大小";
+"connection.device.group.identity" = "硬件标识";
+"connection.device.group.versions" = "版本";
+"connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";
 "connection.device.hid_version" = "HID 版本";

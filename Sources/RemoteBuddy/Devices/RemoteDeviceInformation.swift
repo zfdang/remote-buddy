@@ -9,6 +9,17 @@ struct RemoteDeviceInformation: Equatable {
     var capabilities: ATVVCapabilities?
     var hardwareRevision: String?
 
+    var manufacturerName: String?
+    var softwareRevision: String?
+
+    mutating func updateOptionalIdentityField(uuid: String, data: Data) {
+        switch uuid {
+        case "2A29": manufacturerName = Self.deviceString(data)
+        case "2A28": softwareRevision = Self.deviceString(data)
+        default: break
+        }
+    }
+
     static func deviceString(_ data: Data) -> String? {
         guard let value = String(data: data, encoding: .utf8) else { return nil }
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))

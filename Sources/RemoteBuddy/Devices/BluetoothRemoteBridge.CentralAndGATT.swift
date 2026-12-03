@@ -348,7 +348,8 @@ extension BluetoothRemoteBridge {
         if let deviceInformationService = peripheral.services?.first(where: {
             $0.uuid == deviceInformationServiceUUID
         }) {
-            peripheral.discoverCharacteristics([modelNumberUUID, pnpIDUUID, firmwareRevisionUUID, hardwareRevisionUUID], for: deviceInformationService)
+            peripheral.discoverCharacteristics([modelNumberUUID, pnpIDUUID, firmwareRevisionUUID, hardwareRevisionUUID,
+                softwareRevisionUUID, manufacturerNameUUID], for: deviceInformationService)
         } else if googleCandidate {
             failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
         } else {
@@ -453,7 +454,8 @@ extension BluetoothRemoteBridge {
             }
             for characteristic in characteristics where
                 characteristic.uuid == modelNumberUUID || characteristic.uuid == pnpIDUUID ||
-                characteristic.uuid == firmwareRevisionUUID || characteristic.uuid == hardwareRevisionUUID {
+                characteristic.uuid == firmwareRevisionUUID || characteristic.uuid == hardwareRevisionUUID ||
+                characteristic.uuid == softwareRevisionUUID || characteristic.uuid == manufacturerNameUUID {
                 peripheral.readValue(for: characteristic)
             }
             return
@@ -657,6 +659,14 @@ extension BluetoothRemoteBridge {
                 finishInitializationIfReady(generation: generation)
             }
             onHIDIdentityUpdate?()
+            return
+        }
+        if characteristic.uuid == manufacturerNameUUID || characteristic.uuid == softwareRevisionUUID {
+            deviceInformation.updateOptionalIdentityField(uuid: characteristic.uuid.uuidString, data: data)
+            let isManufacturer = characteristic.uuid == manufacturerNameUUID
+            let value = isManufacturer ? deviceInformation.manufacturerName : deviceInformation.softwareRevision
+            let field = isManufacturer ? "manufacturer" : "softwareRevision"
+            AppLogger.shared.write("BLE DEVICE_INFO peripheral=\(peripheral.identifier) \(field)=\(value.map(RemoteDeviceInformation.formatLogValue) ?? "unreadable")")
             return
         }
         if characteristic.uuid == firmwareRevisionUUID {

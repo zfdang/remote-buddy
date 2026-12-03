@@ -83,8 +83,19 @@ extension SettingsView {
         let reportedProfiles = connectedProfiles.isEmpty ? selectedProfile.map { [$0] } ?? [] : connectedProfiles
         let remoteModelDesc = reportedProfiles.isEmpty ? localization.text("common.value.none") :
             reportedProfiles.map { profile in
-                "\(localization.text(profile.displayNameFallbackKey)) (\(profile.model.rawValue), profile=\(profile.id))"
-            }.joined(separator: ", ")
+                let info = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
+                return [
+                    "model=\(profile.model.rawValue)", "profile=\(profile.id)",
+                    "name=\(AppLogger.deviceName(profile.lastObservedSystemName))",
+                    "alias=\(AppLogger.deviceName(profile.customName))",
+                    "peripheral=\(profile.bluetoothIdentifier?.uuidString ?? "unknown")",
+                    "manufacturer=\(info?.manufacturerName ?? "unknown")",
+                    "modelNumber=\(info?.modelNumber ?? "unknown")",
+                    "vidPid=\(info?.identityValue ?? "unknown")", "hid=\(info?.hidVersionValue ?? "unknown")",
+                    "firmware=\(info?.firmwareRevision ?? "unknown")", "hardware=\(info?.hardwareRevision ?? "unknown")",
+                    "software=\(info?.softwareRevision ?? "unknown")", "voice=\(info?.protocolVersion ?? "unknown")",
+                ].joined(separator: " ")
+            }.joined(separator: " | ")
 
         let virtualMicReady = BuddyMicrophoneDevicePolicy.device(in: model.audioDevices) != nil
 

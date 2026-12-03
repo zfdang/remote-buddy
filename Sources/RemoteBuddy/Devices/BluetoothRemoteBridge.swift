@@ -354,6 +354,8 @@ final class BluetoothRemoteBridge: NSObject {
     let pnpIDUUID = CBUUID(string: "2A50")
     let firmwareRevisionUUID = CBUUID(string: "2A26")
     let hardwareRevisionUUID = CBUUID(string: "2A27")
+    let softwareRevisionUUID = CBUUID(string: "2A28")
+    let manufacturerNameUUID = CBUUID(string: "2A29")
 
     var deviceIdentifier: UUID? {
         peripheral?.identifier ?? targetIdentifier

@@ -419,6 +419,12 @@
   margin-bottom: var(--space-xl);
 }
 
+.section-head h2,
+.section-head p,
+.section-band p {
+  max-width: none;
+}
+
 .section-head p {
   color: var(--color-ink-2);
   font-size: var(--text-lead);
@@ -814,6 +820,16 @@ dialog.lightbox::backdrop {
   color: var(--color-ink-2);
 }
 
+.remote-pros {
+  margin: 0;
+  padding-left: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
 .companion-box {
   display: flex;
   flex-direction: column;
@@ -972,6 +988,13 @@ footer.wrap p {
   padding-bottom: var(--space-3xl);
 }
 
+.downloads-wrap h1,
+.downloads-wrap h2,
+.downloads-wrap h3,
+.downloads-wrap p {
+  max-width: none;
+}
+
 .downloads-head {
   display: flex;
   flex-direction: column;
@@ -982,12 +1005,13 @@ footer.wrap p {
 .downloads-head h1,
 .downloads-head .section-title {
   font-size: var(--text-display-s);
+  max-width: none;
 }
 
 .lead-sub {
   font-size: var(--text-lead);
   color: var(--color-ink-2);
-  max-width: 68ch;
+  max-width: none;
   line-height: 1.55;
 }
 
@@ -1109,6 +1133,7 @@ footer.wrap p {
   margin-top: var(--space-xs);
   color: var(--color-ink-2);
   font-size: var(--text-sm);
+  max-width: none;
 }
 
 .platform-panel-body {
@@ -1319,6 +1344,7 @@ footer.wrap p {
 
 .compare-section > h2 {
   font-size: var(--text-section);
+  max-width: none;
   margin-bottom: var(--space-sm);
 }
 
@@ -1522,6 +1548,11 @@ footer.wrap p {
 
 .troubleshooting .section-title {
   font-size: var(--text-2xl);
+  max-width: none;
+}
+
+.troubleshooting p {
+  max-width: none;
 }
 
 .troubleshooting > p {

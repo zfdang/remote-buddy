@@ -1194,7 +1194,7 @@
 "connection.device.software" = "软件版本";
 "connection.device.frame_size" = "音频帧大小";
 "connection.device.group.identity" = "硬件标识";
-"connection.device.group.versions" = "版本";
+"connection.device.group.versions" = "版本信息";
 "connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";

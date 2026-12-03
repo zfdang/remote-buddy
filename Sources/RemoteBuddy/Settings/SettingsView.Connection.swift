@@ -276,8 +276,8 @@ extension SettingsView {
     ) -> [(String, [(String, String)])] {
         let groups: [(String, [(String, String?)])] = [
             ("connection.device.group.identity", [
-                ("connection.device.manufacturer", information?.manufacturerName),
                 ("connection.device.model", information?.modelNumber),
+                ("connection.device.manufacturer", information?.manufacturerName),
                 ("connection.device.identity", information?.identityValue),
             ]),
             ("connection.device.group.versions", [

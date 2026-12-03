@@ -1192,7 +1192,7 @@
 "connection.device.software" = "Software version";
 "connection.device.frame_size" = "Audio frame size";
 "connection.device.group.identity" = "Hardware identity";
-"connection.device.group.versions" = "Versions";
+"connection.device.group.versions" = "Version information";
 "connection.device.group.voice" = "Voice and audio";
 "connection.device.model" = "Model";
 "connection.device.identity" = "Vendor / Product ID";

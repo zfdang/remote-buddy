@@ -63,6 +63,7 @@
   color: var(--color-ink-2);
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-chip);
+  white-space: nowrap;
   transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
@@ -74,6 +75,13 @@
 .nav nav a.nav-home {
   color: var(--color-accent);
   font-weight: 600;
+}
+
+.nav-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--color-rule-strong);
+  flex-shrink: 0;
 }
 
 .language-switch {
@@ -1781,7 +1789,8 @@ footer.wrap p {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .stage-nav {
+  .stage-nav,
+  .nav-sep {
     display: none;
   }
 }

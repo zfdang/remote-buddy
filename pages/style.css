@@ -87,27 +87,37 @@
 .language-switch {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2xs);
+  gap: var(--space-3xs);
   padding: var(--space-3xs);
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-chip);
   background: var(--color-paper-2);
   font-size: var(--text-xs);
+  flex-shrink: 0;
 }
 
-.language-switch b {
+.nav .language-switch b,
+.nav .language-switch a {
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-chip);
+  line-height: 1.2;
+  font-size: var(--text-xs);
+}
+
+.nav .language-switch b {
   font-weight: 600;
   color: var(--color-ink);
   background: var(--color-paper-pure);
-  padding: var(--space-2xs) var(--space-sm);
-  border-radius: var(--radius-chip);
 }
 
-.language-switch a {
-  padding: var(--space-2xs) var(--space-sm);
-  border-radius: var(--radius-chip);
+.nav .language-switch a {
   color: var(--color-muted);
   text-decoration: none;
+}
+
+.nav .language-switch a:hover {
+  color: var(--color-ink);
+  background: transparent;
 }
 
 /* Buttons */

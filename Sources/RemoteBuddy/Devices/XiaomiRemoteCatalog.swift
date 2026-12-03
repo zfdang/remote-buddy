@@ -39,6 +39,7 @@ enum XiaomiRemoteCatalog {
     /// 广播名与型号不是一一对应（真机实测：广播名「小米蓝牙语音遥控器」、DIS 报 RC003），
     /// 型号判定一律以 DIS 为准。
     static let adoptedAdvertisedNames: Set<String> = [
+        "mi bot",
         "mi rc",
         "xiaomi bluetooth remote 2",
         "xiaomi bluetooth remote 2 pro",

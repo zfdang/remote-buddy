@@ -23,6 +23,14 @@ struct ConnectedAdmissionTests {
         #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: "Chromecast", allowsG9N9N: false))
     }
 
+    @Test func xiaomiMiBotIsRecognizedWithoutASavedIdentity() {
+        let identifier = UUID()
+        #expect(VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: nil,
+            advertisesVoiceService: true, name: "Mi bot", advertisedName: nil) == .adoptRecognizedName("mi bot"))
+        #expect(VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: nil,
+            advertisesVoiceService: true, name: "Mi bot Pro", advertisedName: nil) == .rejectUnrecognizedName("Mi bot Pro"))
+    }
+
     @Test func resolvedNameFallsBackFromBlankAdvertisedNameToPeripheralName() {
         #expect(VoiceRemoteAdmission.resolvedName(advertisedName: "  Chromecast  ", peripheralName: "MI RC") == "Chromecast")
         #expect(VoiceRemoteAdmission.resolvedName(advertisedName: nil, peripheralName: "  T1-Remote ") == "T1-Remote")

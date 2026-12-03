@@ -225,4 +225,29 @@ struct StatusItemPresentationTests {
         #expect(redPixelCount(in: streamingImage) > 20)
     }
 
+    @Test @MainActor func iconTemplatesAreCachedAndCopiedOnApply() throws {
+        _ = NSApplication.shared
+        let resources = RemoteBuddyResourceBundle.mainOrDevelopment
+        let first = try #require(StatusItemIconStyle.buddy.templateImage(in: resources))
+        let second = try #require(StatusItemIconStyle.buddy.templateImage(in: resources))
+        #expect(first === second)
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        let button = try #require(item.button)
+
+        let cachedDefault = try #require(StatusItemIconStyle.remote.templateImage())
+        let originalDescription = cachedDefault.accessibilityDescription
+        StatusItemPresentation.connected.apply(to: button, description: "Custom Description", iconStyle: .remote)
+        #expect(button.image?.accessibilityDescription == "Custom Description")
+        #expect(cachedDefault.accessibilityDescription == originalDescription)
+
+        let english = Locale(identifier: "en")
+        let chinese = Locale(identifier: "zh-Hans")
+        #expect(StatusItemIconStyle.waveform.title(for: english, in: resources) ==
+            StatusItemIconStyle.waveform.title(for: english, in: resources))
+        #expect(StatusItemIconStyle.waveform.title(for: chinese, in: resources) ==
+            StatusItemIconStyle.waveform.title(for: chinese, in: resources))
+    }
+
 }

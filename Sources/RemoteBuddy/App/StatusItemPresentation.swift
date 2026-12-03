@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import os
 
 enum StatusItemIconStyle: String, CaseIterable, Identifiable {
     case buddy
@@ -12,20 +13,49 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
     private static let resourceDirectory = "MenuBarIcons"
     private static let canvas = NSSize(width: 22, height: 22)
 
+    private struct TitleCacheKey: Hashable {
+        let bundleURL: URL
+        let style: StatusItemIconStyle
+        let language: String
+    }
+
+    private struct ImageCacheKey: Hashable {
+        let bundleURL: URL
+        let style: StatusItemIconStyle
+    }
+
+    private static let titleCache = OSAllocatedUnfairLock(initialState: [TitleCacheKey: String]())
+    @MainActor private static var imageCache: [ImageCacheKey: NSImage?] = [:]
+
     func title(for locale: Locale, in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment) -> String {
-        let languages = locale.identifier == AppLanguage.simplifiedChinese.rawValue ? ["chs", "eng"] : ["eng"]
+        let languageKey = locale.identifier == AppLanguage.simplifiedChinese.rawValue ? "chs" : "eng"
+        let cacheKey = TitleCacheKey(bundleURL: bundle.bundleURL, style: self, language: languageKey)
+        if let cached = Self.titleCache.withLock({ $0[cacheKey] }) {
+            return cached
+        }
+        let languages = languageKey == "chs" ? ["chs", "eng"] : ["eng"]
+        var resolved = rawValue.capitalized
         for language in languages {
             guard let url = bundle.url(forResource: "\(rawValue).\(language)", withExtension: "txt",
                                        subdirectory: Self.resourceDirectory),
                   let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
             let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !title.isEmpty { return title }
+            if !title.isEmpty {
+                resolved = title
+                break
+            }
         }
-        return rawValue.capitalized
+        let titleToCache = resolved
+        Self.titleCache.withLock { $0[cacheKey] = titleToCache }
+        return titleToCache
     }
 
     @MainActor
     func templateImage(in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment) -> NSImage? {
+        let cacheKey = ImageCacheKey(bundleURL: bundle.bundleURL, style: self)
+        if let cached = Self.imageCache[cacheKey] {
+            return cached
+        }
         let image = NSImage(size: Self.canvas)
         for suffix in ["", "@2x"] {
             guard let url = bundle.url(forResource: rawValue + suffix, withExtension: "png", subdirectory: Self.resourceDirectory),
@@ -34,9 +64,15 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
             bitmap.size = Self.canvas
             image.addRepresentation(bitmap)
         }
-        guard !image.representations.isEmpty else { return nil }
-        image.isTemplate = true
-        return image
+        let resolved: NSImage?
+        if image.representations.isEmpty {
+            resolved = nil
+        } else {
+            image.isTemplate = true
+            resolved = image
+        }
+        Self.imageCache[cacheKey] = resolved
+        return resolved
     }
 }
 
@@ -73,7 +109,8 @@ enum StatusItemPresentation: String, Equatable {
     func apply(to button: NSStatusBarButton, description: String, iconStyle: StatusItemIconStyle = .buddy) {
         let image: NSImage?
         if iconStyle != .buddy {
-            image = iconStyle.templateImage() ?? StatusItemIconStyle.buddy.templateImage()
+            let loaded = iconStyle.templateImage() ?? StatusItemIconStyle.buddy.templateImage()
+            image = loaded.map { ($0.copy() as? NSImage) ?? $0 }
         } else if self == .streaming {
             image = Self.streamingStatusImage(description: description)
         } else if self == .preparing {
@@ -81,9 +118,10 @@ enum StatusItemPresentation: String, Equatable {
             hourglass?.isTemplate = true
             hourglass?.size = NSSize(width: 22, height: 22)
             image = hourglass
+        } else if let loaded = iconStyle.templateImage() {
+            image = (loaded.copy() as? NSImage) ?? loaded
         } else {
-            image = iconStyle.templateImage()
-                ?? NSImage(systemSymbolName: "mic", accessibilityDescription: description)
+            image = NSImage(systemSymbolName: "mic", accessibilityDescription: description)
         }
         image?.accessibilityDescription = description
         button.image = image

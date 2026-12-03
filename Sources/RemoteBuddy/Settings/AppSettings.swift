@@ -142,14 +142,19 @@ final class AppSettings: ObservableObject {
                         } else {
                             parsedURLs.removeValue(forKey: button)
                         }
-                        if let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
+                        if configured.action == .textSnippet,
+                           let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
                             parsedPhraseTexts[button] = phrase
                         } else {
                             parsedPhraseTexts.removeValue(forKey: button)
                         }
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
-                        secondary[trigger] = configured
+                        var stored = configured
+                        stored.phraseText = configured.action == .textSnippet
+                            ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
+                            : nil
+                        secondary[trigger] = stored
                         parsedSecondary[button] = secondary
                     }
                     remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
@@ -180,14 +185,19 @@ final class AppSettings: ObservableObject {
                     } else {
                         buttonURLs.removeValue(forKey: button)
                     }
-                    if let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
+                    if configured.action == .textSnippet,
+                       let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
                         buttonPhraseTexts[button] = phrase
                     } else {
                         buttonPhraseTexts.removeValue(forKey: button)
                     }
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]
-                    secondary[trigger] = configured
+                    var stored = configured
+                    stored.phraseText = configured.action == .textSnippet
+                        ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
+                        : nil
+                    secondary[trigger] = stored
                     secondaryButtonBindings[button] = secondary
                 }
             }

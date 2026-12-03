@@ -357,5 +357,44 @@ struct ButtonActionCatalogTests {
         #expect(background.phraseText == "后台遥控器短语")
         #expect(override.action == .textSnippet)
         #expect(override.phraseText == "备忘录专用")
+
+        // Switching away from .textSnippet clears phraseText so switching back never resurrects stale text.
+        reloaded.setBaseBinding(
+            ConfiguredButtonAction(action: .escape, shortcut: nil, phraseText: " 单击短语 "),
+            for: .home,
+            trigger: .singleClick,
+            profileID: primaryID
+        )
+        reloaded.setBaseBinding(
+            ConfiguredButtonAction(action: .escape, shortcut: nil, phraseText: "双击短语"),
+            for: .home,
+            trigger: .doubleClick,
+            profileID: primaryID
+        )
+        reloaded.setBaseBinding(
+            ConfiguredButtonAction(action: .escape, shortcut: nil, phraseText: "后台遥控器短语"),
+            for: .menu,
+            trigger: .singleClick,
+            profileID: backgroundID
+        )
+        reloaded.setAction(.escape, for: .home, trigger: .longPress)
+        reloaded.setBaseBinding(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "待清理"),
+            for: .ok,
+            trigger: .singleClick,
+            profileID: primaryID
+        )
+        #expect(reloaded.buttonPhraseTexts[.ok] == "待清理")
+        reloaded.setAction(.escape, for: .ok)
+
+        let afterSwitch = AppSettings(defaults: defaults)
+        #expect(afterSwitch.buttonPhraseTexts[.home] == nil)
+        #expect(afterSwitch.buttonPhraseTexts[.ok] == nil)
+        #expect(afterSwitch.configuredAction(for: .home, trigger: .singleClick).phraseText == nil)
+        #expect(afterSwitch.configuredAction(for: .home, trigger: .doubleClick).phraseText == nil)
+        #expect(afterSwitch.configuredAction(for: .home, trigger: .longPress).phraseText == nil)
+        #expect(afterSwitch.configuredAction(for: .menu, trigger: .singleClick, profileID: backgroundID).phraseText == nil)
+        afterSwitch.setAction(.textSnippet, for: .home)
+        #expect(afterSwitch.configuredAction(for: .home, trigger: .singleClick).phraseText == nil)
     }
 }

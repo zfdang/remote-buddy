@@ -200,7 +200,12 @@ extension AppSettings {
     }
 
     func setAction(_ action: ButtonAction, for button: RemoteButton) {
-        buttonBindings[button] = action
+        withMappingEdit {
+            buttonBindings[button] = action
+            if action != .textSnippet {
+                buttonPhraseTexts.removeValue(forKey: button)
+            }
+        }
     }
 
     func shortcut(for button: RemoteButton) -> CustomKeyboardShortcut? {
@@ -782,7 +787,7 @@ extension AppSettings {
         let shortcut = bindings[trigger]?.shortcut
         let applicationProfileID = bindings[trigger]?.applicationProfileID
         let urlString = bindings[trigger]?.urlString
-        let phraseText = bindings[trigger]?.phraseText
+        let phraseText = action == .textSnippet ? bindings[trigger]?.phraseText : nil
         bindings[trigger] = ConfiguredButtonAction(
             action: action,
             shortcut: shortcut,
@@ -807,24 +812,6 @@ extension AppSettings {
             return
         }
         binding.urlString = normalized
-        bindings[trigger] = binding
-        secondaryButtonBindings[button] = bindings
-    }
-
-    func setPhraseText(
-        _ phraseText: String?,
-        for button: RemoteButton,
-        trigger: ButtonTrigger
-    ) {
-        let normalized = DirectPhrasePolicy.normalizedInput(phraseText)
-        guard trigger != .singleClick else {
-            buttonPhraseTexts[button] = normalized
-            return
-        }
-        guard var bindings = secondaryButtonBindings[button], var binding = bindings[trigger] else {
-            return
-        }
-        binding.phraseText = normalized
         bindings[trigger] = binding
         secondaryButtonBindings[button] = bindings
     }

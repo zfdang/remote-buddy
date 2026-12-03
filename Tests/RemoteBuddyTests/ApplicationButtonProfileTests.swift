@@ -227,16 +227,23 @@ struct ApplicationButtonProfileTests {
         // Baseline: .volumeDown longPress defaults to .repeatSingleClick.
         #expect(settings.allowsHoldRepeat(for: .volumeDown, profileID: remoteID))
 
-        // Case 1: overriding singleClick to .openURL suppresses default hold-repeat in that app.
+        // Case 1: overriding singleClick to .openURL or .textSnippet suppresses default hold-repeat in that app.
         settings.addApplicationButtonProfile(bundleID: claude, name: "Claude")
         settings.setApplicationScopedAction(
             ConfiguredButtonAction(action: .openURL, shortcut: nil, urlString: "https://example.com"),
             bundleID: claude, button: .volumeDown, trigger: .singleClick
         )
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "直接短语"),
+            bundleID: claude, button: .volumeUp, trigger: .singleClick
+        )
         front = claude
         #expect(!settings.allowsHoldRepeat(for: .volumeDown, profileID: remoteID))
+        #expect(!settings.allowsHoldRepeat(for: .volumeUp, profileID: remoteID))
+        #expect(settings.configuredAction(for: .volumeUp, trigger: .longPress, profileID: remoteID).action == .disabled)
         front = notes
         #expect(settings.allowsHoldRepeat(for: .volumeDown, profileID: remoteID))
+        #expect(settings.allowsHoldRepeat(for: .volumeUp, profileID: remoteID))
 
         // Case 2: overriding directional singleClick to .directPassthrough suppresses secondary triggers
         // identically in runtime dispatch, UI display (`applicationScopedAction`), and highlight state.

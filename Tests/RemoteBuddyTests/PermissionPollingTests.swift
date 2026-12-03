@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import RemoteBuddy
 
@@ -139,5 +141,59 @@ struct PermissionPollingTests {
         #expect(!HIDPermissionPoll.permissionsGranted(
             inputMonitoring: false, accessibility: true, postEventAccess: true
         ))
+    }
+
+    @Test @MainActor func settingsPollingSkipsIntegrationAvailabilityWhileActivationAndSectionSwitchCheckIt() async throws {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        var availabilityChecks = 0
+        model.voiceToolAvailabilityChecker = { _ in
+            availabilityChecks += 1
+            return .available
+        }
+
+        let localization = LocalizationStore(settings: settings)
+        let settingsView = SettingsView(
+            model: model,
+            updateInformation: UpdateInformationStore(),
+            initialSection: .general
+        )
+        #expect(availabilityChecks == 1)
+
+        let controller = NSHostingController(rootView: settingsView.environmentObject(localization))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1020, height: 772),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        defer {
+            window.contentViewController = nil
+            window.close()
+        }
+        window.contentView?.layoutSubtreeIfNeeded()
+
+        try await waitForTestCondition("initial appear and section task check integration availability") {
+            availabilityChecks >= 2
+        }
+
+        let countBeforePolling = availabilityChecks
+        settingsView.refreshPermissionStates(trigger: .polling)
+        #expect(!SettingsPermissionRefreshTrigger.polling.includesIntegrationAvailability)
+        #expect(availabilityChecks == countBeforePolling)
+
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        try await waitForTestCondition("applicationDidBecomeActiveNotification refreshes integration availability") {
+            availabilityChecks > countBeforePolling
+        }
+
+        let countBeforeSectionSwitch = availabilityChecks
+        model.requestedSettingsSection = .permissions
+        try await waitForTestCondition("section switch refreshes integration availability") {
+            availabilityChecks > countBeforeSectionSwitch
+        }
     }
 }

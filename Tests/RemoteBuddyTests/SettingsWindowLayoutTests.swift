@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import RemoteBuddy
 
@@ -81,5 +82,110 @@ struct SettingsWindowLayoutTests {
         #expect(retained === originalController)
         #expect(window.delegate == nil)
         #expect(window.contentViewController == nil)
+    }
+
+    @Test @MainActor func generalPreferencesIsolationAllowsSegmentedPickersAndLanguageSwitchRefresh() async throws {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.applicationLanguage = .english
+        let localization = LocalizationStore(settings: settings)
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        let view = SettingsView(
+            model: model,
+            updateInformation: UpdateInformationStore(),
+            initialSection: .general,
+            permissionOverrides: .allGranted
+        )
+        let controller = NSHostingController(rootView: view.environmentObject(localization))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1020, height: 772),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        defer {
+            window.contentViewController = nil
+            window.close()
+        }
+
+        func subviews<T: NSView>(in root: NSView, as type: T.Type) -> [T] {
+            var matches: [T] = []
+            for child in root.subviews {
+                if let match = child as? T {
+                    matches.append(match)
+                }
+                matches.append(contentsOf: subviews(in: child, as: type))
+            }
+            return matches
+        }
+
+        let contentView = try #require(window.contentView)
+        contentView.layoutSubtreeIfNeeded()
+
+        var segmentedControls: [NSSegmentedControl] = []
+        var popUpButtons: [NSPopUpButton] = []
+        try await waitForTestCondition("general page renders segmented pickers and menu bar icon picker") {
+            contentView.layoutSubtreeIfNeeded()
+            segmentedControls = subviews(in: contentView, as: NSSegmentedControl.self)
+            popUpButtons = subviews(in: contentView, as: NSPopUpButton.self)
+            return segmentedControls.contains { $0.segmentCount == VoiceAutoStopDuration.allCases.count } &&
+                segmentedControls.contains { $0.segmentCount == AppLanguage.allCases.count } &&
+                popUpButtons.contains { $0.numberOfItems == StatusItemIconStyle.allCases.count }
+        }
+
+        // Trigger an unrelated BridgeAppModel @Published change before interacting with isolated preference controls.
+        model.isConnected.toggle()
+        contentView.layoutSubtreeIfNeeded()
+
+        let voiceAutoStopControl = try #require(
+            segmentedControls.first { $0.segmentCount == VoiceAutoStopDuration.allCases.count }
+        )
+        let targetDurationIndex = try #require(VoiceAutoStopDuration.allCases.firstIndex(of: .fiveMinutes))
+        voiceAutoStopControl.selectedSegment = targetDurationIndex
+        #expect(voiceAutoStopControl.sendAction(voiceAutoStopControl.action, to: voiceAutoStopControl.target))
+        try await waitForTestCondition("voice auto-stop segmented picker updates settings") {
+            settings.voiceAutoStopDuration == .fiveMinutes
+        }
+
+        let languageControl = try #require(
+            segmentedControls.first { $0.segmentCount == AppLanguage.allCases.count }
+        )
+        let chineseIndex = try #require(AppLanguage.allCases.firstIndex(of: .simplifiedChinese))
+        let systemIndex = try #require(AppLanguage.allCases.firstIndex(of: .system))
+        let englishSystemTitle = localization.text("language.system")
+        #expect(languageControl.label(forSegment: systemIndex) == englishSystemTitle)
+
+        languageControl.selectedSegment = chineseIndex
+        #expect(languageControl.sendAction(languageControl.action, to: languageControl.target))
+        try await waitForTestCondition("language segmented picker updates localization") {
+            localization.language == .simplifiedChinese
+        }
+        try await waitForTestCondition("language switch updates segmented picker labels") {
+            contentView.layoutSubtreeIfNeeded()
+            let updatedLanguageControl = subviews(in: contentView, as: NSSegmentedControl.self)
+                .first { $0.segmentCount == AppLanguage.allCases.count }
+            return updatedLanguageControl?.label(forSegment: systemIndex) == localization.text("language.system") &&
+                updatedLanguageControl?.label(forSegment: systemIndex) != englishSystemTitle
+        }
+        try await waitForTestCondition("language switch updates status item icon menu titles") {
+            contentView.layoutSubtreeIfNeeded()
+            let updatedPopUp = subviews(in: contentView, as: NSPopUpButton.self)
+                .first { $0.numberOfItems == StatusItemIconStyle.allCases.count }
+            return updatedPopUp?.itemTitles == StatusItemIconStyle.allCases.map { $0.title(for: localization.locale) }
+        }
+
+        let refreshedPopUp = try #require(
+            subviews(in: contentView, as: NSPopUpButton.self)
+                .first { $0.numberOfItems == StatusItemIconStyle.allCases.count }
+        )
+        let targetIconIndex = try #require(StatusItemIconStyle.allCases.firstIndex(of: .waveform))
+        let popUpMenu = try #require(refreshedPopUp.menu)
+        refreshedPopUp.selectItem(at: targetIconIndex)
+        popUpMenu.performActionForItem(at: targetIconIndex)
+        try await waitForTestCondition("status item icon menu picker updates settings") {
+            settings.statusItemIconStyle == .waveform
+        }
     }
 }

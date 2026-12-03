@@ -9,7 +9,7 @@ extension SettingsView {
         bluetoothAuthorization == .allowedAlways ? .granted : .pending
     }
 
-    func refreshPermissionStates(includeIntegrationAvailability: Bool = true) {
+    func refreshPermissionStates(trigger: SettingsPermissionRefreshTrigger = .initialAppear) {
         let nextBluetoothAuthorization = permissionOverrides?.bluetooth ?? CBManager.authorization
         if bluetoothAuthorization != nextBluetoothAuthorization {
             bluetoothAuthorization = nextBluetoothAuthorization
@@ -27,10 +27,8 @@ extension SettingsView {
             postEventAccessGranted = nextPostEventAccessGranted
         }
         if permissionOverrides == nil {
-            if includeIntegrationAvailability {
-                let nextIntegrationAvailability = OnboardingInputSourceSwitcher.integrationAvailability(
-                    for: settings.onboardingVoiceTool
-                )
+            if trigger.includesIntegrationAvailability {
+                let nextIntegrationAvailability = model.voiceToolAvailabilityChecker(settings.onboardingVoiceTool)
                 if integrationToolAvailability != nextIntegrationAvailability {
                     integrationToolAvailability = nextIntegrationAvailability
                 }

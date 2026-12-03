@@ -44,10 +44,8 @@ extension SettingsView {
             GeneralPreferencesSectionsView(
                 settings: settings,
                 loginItemService: loginItemService,
-                setDockIconVisible: setDockIconVisible,
-                setStatusBarIconVisible: setStatusBarIconVisible
+                entryPointActions: entryPointActions
             )
-            .equatable()
 
         }
     }
@@ -286,18 +284,11 @@ private struct SettingsTitledSection<Content: View>: View {
     }
 }
 
-private struct GeneralPreferencesSectionsView: View, Equatable {
+private struct GeneralPreferencesSectionsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var loginItemService: LoginItemService
     @EnvironmentObject var localization: LocalizationStore
-    let setDockIconVisible: (Bool) -> Void
-    let setStatusBarIconVisible: (Bool) -> Void
-
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        MainActor.assumeIsolated {
-            lhs.settings === rhs.settings && lhs.loginItemService === rhs.loginItemService
-        }
-    }
+    let entryPointActions: SettingsEntryPointActions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -327,7 +318,7 @@ private struct GeneralPreferencesSectionsView: View, Equatable {
                     preferenceRow(symbol: "dock.rectangle", titleKey: "about.preferences.show_dock_icon", detailKey: "about.preferences.show_dock_icon_help") {
                         Toggle("", isOn: Binding(
                             get: { settings.showDockIcon },
-                            set: { setDockIconVisible($0) }
+                            set: { entryPointActions.setDockIconVisible($0) }
                         ))
                         .labelsHidden()
                         .accessibilityLabel(localization.text("about.preferences.show_dock_icon"))
@@ -337,7 +328,7 @@ private struct GeneralPreferencesSectionsView: View, Equatable {
                     preferenceRow(symbol: "menubar.rectangle", titleKey: "about.preferences.show_status_bar_icon", detailKey: "about.preferences.show_status_bar_icon_help") {
                         Toggle("", isOn: Binding(
                             get: { settings.showStatusBarIcon },
-                            set: { setStatusBarIconVisible($0) }
+                            set: { entryPointActions.setStatusBarIconVisible($0) }
                         ))
                         .labelsHidden()
                         .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
@@ -440,6 +431,7 @@ private struct GeneralPreferencesSectionsView: View, Equatable {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .frame(width: 300)
+                    .accessibilityIdentifier("general-language-picker")
                 }
             }
         }

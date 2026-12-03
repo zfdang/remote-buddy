@@ -490,6 +490,18 @@ enum MappingSelectionPolicy {
     }
 }
 
+enum SettingsPermissionRefreshTrigger: Equatable {
+    case initialAppear
+    case sectionChange
+    case voiceToolChange
+    case applicationDidBecomeActive
+    case polling
+
+    var includesIntegrationAvailability: Bool {
+        self != .polling
+    }
+}
+
 enum SettingsPermissionPollingPolicy {
     static func needsPolling(
         bluetoothGranted: Bool,

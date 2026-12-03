@@ -4,6 +4,20 @@ import CoreBluetooth
 import SwiftUI
 import UniformTypeIdentifiers
 
+@MainActor
+final class SettingsEntryPointActions {
+    let setDockIconVisible: (Bool) -> Void
+    let setStatusBarIconVisible: (Bool) -> Void
+
+    init(
+        setDockIconVisible: @escaping (Bool) -> Void,
+        setStatusBarIconVisible: @escaping (Bool) -> Void
+    ) {
+        self.setDockIconVisible = setDockIconVisible
+        self.setStatusBarIconVisible = setStatusBarIconVisible
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: BridgeAppModel
     @ObservedObject var settings: AppSettings
@@ -15,8 +29,7 @@ struct SettingsView: View {
 
     let installAvailableUpdate: (AvailableUpdateInformation) -> Void
     let refreshUpdateInformation: () -> Void
-    let setDockIconVisible: (Bool) -> Void
-    let setStatusBarIconVisible: (Bool) -> Void
+    let entryPointActions: SettingsEntryPointActions
     private let minimumContentSize: CGSize
     let permissionOverrides: SystemPermissionOverrides?
 
@@ -66,8 +79,10 @@ struct SettingsView: View {
         self.updateInformation = updateInformation
         self.installAvailableUpdate = installAvailableUpdate
         self.refreshUpdateInformation = refreshUpdateInformation
-        self.setDockIconVisible = setDockIconVisible
-        self.setStatusBarIconVisible = setStatusBarIconVisible
+        entryPointActions = SettingsEntryPointActions(
+            setDockIconVisible: setDockIconVisible,
+            setStatusBarIconVisible: setStatusBarIconVisible
+        )
         self.minimumContentSize = minimumContentSize
         self.permissionOverrides = permissionOverrides
         _selectedSection = State(initialValue: SettingsPageBehavior.initialSection(
@@ -86,7 +101,7 @@ struct SettingsView: View {
             initialValue: permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
         )
         _integrationToolAvailability = State(initialValue: permissionOverrides == nil
-            ? OnboardingInputSourceSwitcher.integrationAvailability(for: model.settings.onboardingVoiceTool)
+            ? model.voiceToolAvailabilityChecker(model.settings.onboardingVoiceTool)
             : .available)
     }
 
@@ -146,7 +161,7 @@ struct SettingsView: View {
             }
         }
         .onChange(of: settings.onboardingVoiceTool) { _, _ in
-            refreshPermissionStates()
+            refreshPermissionStates(trigger: .voiceToolChange)
         }
         .onReceive(model.$requestedSettingsSection.compactMap { $0 }) { section in
             selectSection(section)
@@ -166,19 +181,19 @@ struct SettingsView: View {
         .task(id: selectedSection) { @MainActor in
             guard showsPermissionStatus, !SettingsVisualRenderingPolicy.isScreenshotHarness else { return }
             model.refreshAudioDevices()
-            refreshPermissionStates()
+            refreshPermissionStates(trigger: .sectionChange)
         }
         .task(id: permissionPollingSection) { @MainActor in
             while permissionPollingSection != nil && !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
                 guard !Task.isCancelled else { return }
-                refreshPermissionStates(includeIntegrationAvailability: false)
+                refreshPermissionStates(trigger: .polling)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if selectedSection == .mapping { presetInventoryRevision &+= 1 }
-            refreshPermissionStates()
+            refreshPermissionStates(trigger: .applicationDidBecomeActive)
             loginItemService.refresh()
             if settings.g9n9nBluetoothLogRecoveryEnabled {
                 model.refreshBluetoothLoggingProfileStatus()

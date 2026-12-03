@@ -13,7 +13,7 @@
 - **Iconography & Chrome**: Unified stroke inline SVGs (`aria-hidden="true"`) replacing emoji glyphs; real framed macOS app screenshots without synthetic window traffic-light dots.
 
 ## 3. Page Architecture (Shared Across All 10 Routes)
-- **Header (`.nav`)**: Single inline navigation bar (`min-height: 64px`) with Remote Buddy icon/mark, concise route links, and bilingual pill toggle (`中文 | English`).
-- **Homepage (`index.html`, `index.en.html`)**: `Stage` hero (typographic lockup, 1 primary filled CTA + 1 outlined secondary CTA, quiet single-line spec note, tilted capsule `#talk` remote echoing the app/menubar icon alongside animated signal bars and live workspace pane), `<ol>` features, highlights, dark navy `#how` signal pipeline, Cathedral 3D gallery, video stage, compatibility grid, privacy rules, and grounded footer.
+- **Header (`.nav`)**: Single inline navigation bar (`min-height: 64px`) with Remote Buddy icon/mark, concise route links, and compact language switcher (`中 | En`).
+- **Homepage (`index.html`, `index.en.html`)**: `Stage` hero (typographic lockup, 1 primary filled CTA + 1 outlined secondary CTA, quiet single-line spec note, tilted capsule `#talk` remote echoing the app/menubar icon alongside animated signal bars and live workspace pane), highlights grid, dark navy `#how` signal pipeline, Cathedral 3D gallery, compatibility grid, privacy rules, and grounded footer.
 - **Subpages (`device*`, `g9n9n-compatibility*`, `faq*`)**: Clean left-aligned `Banner` header (`.downloads-head`), `.devices-table-wrap` responsive tables, `.devices-grid` hardware/guide cards, and expandable `.troubleshooting-card` `<details>` panels on FAQ.
 - **Downloads (`downloads/`)**: Shares the site `<header>`, `<footer>`, and OKLCH design tokens while preserving its original `main` body, `downloads.js` manifest logic, and macOS teal vs. Windows blue dual-platform visual hierarchy.

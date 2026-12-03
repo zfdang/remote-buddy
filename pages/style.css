@@ -434,42 +434,6 @@
   font-size: var(--text-lead);
 }
 
-/* Feature grid (ordered list, unboxed hairline editorial rhythm) */
-ol.cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap-columns);
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-lg) 0 0;
-  border-top: 2px solid var(--color-rule-strong);
-}
-
-.step-num {
-  display: block;
-  margin-bottom: var(--space-xs);
-  font-family: var(--font-outlier);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-accent);
-}
-
-.card h3 {
-  font-size: var(--text-title);
-}
-
-.card p {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-}
-
 /* Highlights split */
 .highlights-grid {
   display: grid;
@@ -743,25 +707,6 @@ dialog.lightbox::backdrop {
 .lightbox-panel img {
   width: 100%;
   height: auto;
-}
-
-/* Video demo stage */
-.demo-frame {
-  border-radius: var(--radius-stage);
-  overflow: hidden;
-  border: var(--rule-hair) solid var(--color-rule-strong);
-  background: var(--color-navy-3);
-}
-
-.demo-frame video {
-  width: 100%;
-  max-height: 620px;
-}
-
-.demo-note {
-  margin-top: var(--space-md);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
 }
 
 /* Compatibility grid */
@@ -1775,8 +1720,7 @@ footer.wrap p {
   .downloads-grid,
   .devices-grid,
   .compare-photos,
-  .privacy-cards,
-  ol.cards {
+  .privacy-cards {
     grid-template-columns: minmax(0, 1fr);
   }
 }

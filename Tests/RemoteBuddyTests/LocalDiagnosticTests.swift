@@ -56,6 +56,26 @@ struct LocalDiagnosticTests {
         #expect(copied.hasPrefix("Summary\n\n"))
         #expect(copiedRecords == expectedRecords)
     }
+    @Test func copiedDiagnosticsIncludePreviousSessionAndSkipSymlinks() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let previous = directory.appendingPathComponent("remotebuddy.app-previous.log")
+        let now = Date()
+        let first = AppLogger(logURL: previous)
+        first.writeSynchronously("device=example report=022102", at: now)
+        let unrelated = directory.appendingPathComponent("unrelated.txt")
+        try Data("Remote Buddy runtime log (UTF-8)\nnot a diagnostic record\n".utf8).write(to: unrelated)
+        try FileManager.default.createSymbolicLink(
+            at: directory.appendingPathComponent("remotebuddy.app-symlink.log"), withDestinationURL: unrelated
+        )
+        let second = AppLogger(logURL: directory.appendingPathComponent("remotebuddy.app-current.log"))
+        second.writeSynchronously("second process started", at: now.addingTimeInterval(1))
+        let copied = second.appendingRecentLog(to: "Summary")
+        #expect(copied.contains("device=example report=022102"))
+        #expect(copied.contains("second process started"))
+        #expect(!copied.contains("not a diagnostic record"))
+    }
+
     @Test func writesStayOnOwnedSessionDescriptorWhenThePathIsReplaced() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

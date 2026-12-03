@@ -294,11 +294,50 @@ final class AppLogger: @unchecked Sendable {
     func appendingRecentLog(to summary: String) -> String {
         dispatchPrecondition(condition: .notOnQueue(queue))
         return queue.sync {
-            guard !recentRecords.isEmpty else { return summary }
-            let orderedRecords = recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex]
+            guard isEnabled else { return summary }
+            let current = Array(recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex])
+            let previous = previousSessionRecords(limit: Self.diagnosticLogLineLimit - current.count)
+            let records = (previous + current).sorted { $0.prefix(24) < $1.prefix(24) }
+            guard !records.isEmpty else { return summary }
             return summary + "\n\n### 最近运行日志 / Recent Runtime Log\n\n~~~text\n" +
-                orderedRecords.joined() + "~~~"
+                records.joined() + "~~~"
         }
+    }
+
+    private func previousSessionRecords(limit: Int) -> [String] {
+        guard limit > 0 else { return [] }
+        let currentStem = logURL.deletingPathExtension().lastPathComponent
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = (try? fileManager.contentsOfDirectory(at: logDirectoryURL,
+            includingPropertiesForKeys: Array(keys))) ?? []
+        let previous = files.compactMap { url -> (URL, Date)? in
+            let name = url.lastPathComponent
+            guard url.pathExtension == "log", name.hasPrefix("remotebuddy.app-"),
+                  url != logURL, !name.hasPrefix(currentStem + ".part-"),
+                  let date = (try? url.resourceValues(forKeys: keys))?.contentModificationDate
+            else { return nil }
+            return (url, date)
+        }.sorted {
+            $0.1 == $1.1 ? $0.0.lastPathComponent > $1.0.lastPathComponent : $0.1 > $1.1
+        }
+
+        var records: [String] = []
+        for (url, _) in previous {
+            let descriptor = Darwin.open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW)
+            guard descriptor >= 0 else { continue }
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            var status = stat()
+            guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
+                  status.st_uid == getuid(), status.st_size > 0,
+                  status.st_size <= Int64(Self.defaultMaximumFileSize),
+                  let data = try? handle.read(upToCount: Int(status.st_size)), data.starts(with: Self.fileHeader)
+            else { continue }
+            let lines = String(decoding: data.dropFirst(Self.fileHeader.count), as: UTF8.self)
+                .split(separator: "\n", omittingEmptySubsequences: false).dropLast()
+            records.insert(contentsOf: lines.suffix(limit - records.count).map { String($0) + "\n" }, at: 0)
+            if records.count == limit { break }
+        }
+        return records
     }
 
     /// Test-only style entry point that writes UTF-8 text.

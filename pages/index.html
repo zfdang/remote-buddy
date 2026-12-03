@@ -25,10 +25,10 @@
   </a>
   <nav aria-label="主导航">
     <a href="#highlights">亮点</a>
+    <a href="#how">原理</a>
     <a href="#interface">界面</a>
     <a href="#demo">演示</a>
     <a href="#compatibility">支持</a>
-    <a href="#how">原理</a>
     <a href="#privacy">隐私</a>
     <a href="faq.html">常见问答</a>
     <a href="https://github.com/zfdang/remote-buddy">GitHub</a>
@@ -158,25 +158,26 @@
     </div>
   </section>
 
-  <section class="section-band" aria-label="常见使用场景">
+  <section class="how-band" id="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head">
-        <h2>适配多类桌面工作流</h2>
+        <h2 id="how-title">语音交给输入工具，<br>普通按键直达当前应用。</h2>
+        <p>语音与普通按键分路协作，全链路均在本地设备内存与系统公开 API 内完成。</p>
       </div>
-      <div class="scenarios">
-        <article class="scenario-card">
-          <h3>AI 长对话与编程</h3>
-          <p>口述完整需求后长按发送，减少大段敲键盘。</p>
-        </article>
-        <article class="scenario-card">
-          <h3>微信聊天与常用语直出</h3>
-          <p>单手回消息，高频文本一键直出到当前输入框。</p>
-        </article>
-        <article class="scenario-card">
-          <h3>舒心刷网页看视频</h3>
-          <p>离桌看长文上下滚动、翻页、播停与调音量，支持书房客厅多遥控。</p>
-        </article>
-      </div>
+      <ol class="how-grid">
+        <li class="how-step">
+          <h3><span class="how-num num">01</span>遥控器</h3>
+          <p>经蓝牙传输麦克风音频流、物理语音键触发事件与普通控制键事件。</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">02</span>遥控搭子 (Remote Buddy)</h3>
+          <p>本地实时解码蓝牙音频流，并识别单双长按与当前前台应用预设规则。</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">03</span>输入工具与当前应用</h3>
+          <p>由输入工具转写上屏文字，普通按键向目标应用直接发送快捷键、滚动或常用语。</p>
+        </li>
+      </ol>
     </div>
   </section>
 
@@ -289,29 +290,6 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
-
-  <section class="how-band" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="how-title">语音交给输入工具，<br>普通按键直达当前应用。</h2>
-        <p>语音与普通按键分路协作，全链路均在本地设备内存与系统公开 API 内完成。</p>
-      </div>
-      <ol class="how-grid">
-        <li class="how-step">
-          <h3><span class="how-num num">01</span>遥控器</h3>
-          <p>经蓝牙传输麦克风音频流、物理语音键触发事件与普通控制键事件。</p>
-        </li>
-        <li class="how-step">
-          <h3><span class="how-num num">02</span>遥控搭子 (Remote Buddy)</h3>
-          <p>本地实时解码蓝牙音频流，并识别单双长按与当前前台应用预设规则。</p>
-        </li>
-        <li class="how-step">
-          <h3><span class="how-num num">03</span>输入工具与当前应用</h3>
-          <p>由输入工具转写上屏文字，普通按键向目标应用直接发送快捷键、滚动或常用语。</p>
-        </li>
-      </ol>
     </div>
   </section>
 

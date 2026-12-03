@@ -490,27 +490,6 @@ ol.cards {
   font-size: var(--text-sm);
 }
 
-/* Scenarios 3-up (tonal paper-2 surface, no border) */
-.scenarios {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap-columns);
-}
-
-.scenario-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  border-radius: var(--radius-card);
-  background: var(--color-paper-2);
-}
-
-.scenario-card p {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-}
-
 /* Cathedral 3D interface gallery */
 .gallery-tabs {
   display: flex;
@@ -1737,7 +1716,6 @@ footer.wrap p {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .scenarios,
   .buying-grid,
   .how-grid {
     grid-template-columns: minmax(0, 1fr);

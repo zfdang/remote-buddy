@@ -25,10 +25,10 @@
   </a>
   <nav aria-label="Main navigation">
     <a href="#highlights">Highlights</a>
+    <a href="#how">How it works</a>
     <a href="#interface">Interface</a>
     <a href="#demo">Demo</a>
     <a href="#compatibility">Supported</a>
-    <a href="#how">How it works</a>
     <a href="#privacy">Privacy</a>
     <a href="faq_en.html">FAQ</a>
     <a href="https://github.com/zfdang/remote-buddy">GitHub</a>
@@ -158,25 +158,26 @@
     </div>
   </section>
 
-  <section class="section-band" aria-label="Common use cases">
+  <section class="how-band" id="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head">
-        <h2>Built for everyday desktop workflows</h2>
+        <h2 id="how-title">Voice goes to your input tool.<br>Ordinary buttons control your active app.</h2>
+        <p>Both paths run locally in parallel using public macOS Audio, IOHID, and Accessibility interfaces.</p>
       </div>
-      <div class="scenarios">
-        <article class="scenario-card">
-          <h3>AI prompts and coding</h3>
-          <p>Speak rich context from across the desk, then long-press OK or Mute to submit.</p>
-        </article>
-        <article class="scenario-card">
-          <h3>Chat and direct snippets</h3>
-          <p>Reply one-handed or trigger saved common phrases directly into any active input field.</p>
-        </article>
-        <article class="scenario-card">
-          <h3>Browsing and multi-room remotes</h3>
-          <p>Scroll long articles, switch tabs, adjust playback volume, and keep dedicated remotes at your desk and sofa.</p>
-        </article>
-      </div>
+      <ol class="how-grid">
+        <li class="how-step">
+          <h3><span class="how-num num">01</span>Your remote</h3>
+          <p>Streams Bluetooth mic audio alongside dedicated voice and ordinary button events.</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">02</span>Remote Buddy</h3>
+          <p>Decodes voice audio in local memory and resolves single, double, long-press, or per-app mappings.</p>
+        </li>
+        <li class="how-step">
+          <h3><span class="how-num num">03</span>Input tool and active app</h3>
+          <p>Your speech tool types transcribed text while button actions send shortcuts, scrolling, or snippets straight to the frontmost app.</p>
+        </li>
+      </ol>
     </div>
   </section>
 
@@ -289,29 +290,6 @@
           </div>
         </article>
       </div>
-    </div>
-  </section>
-
-  <section class="how-band" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="how-title">Voice goes to your input tool.<br>Ordinary buttons control your active app.</h2>
-        <p>Both paths run locally in parallel using public macOS Audio, IOHID, and Accessibility interfaces.</p>
-      </div>
-      <ol class="how-grid">
-        <li class="how-step">
-          <h3><span class="how-num num">01</span>Your remote</h3>
-          <p>Streams Bluetooth mic audio alongside dedicated voice and ordinary button events.</p>
-        </li>
-        <li class="how-step">
-          <h3><span class="how-num num">02</span>Remote Buddy</h3>
-          <p>Decodes voice audio in local memory and resolves single, double, long-press, or per-app mappings.</p>
-        </li>
-        <li class="how-step">
-          <h3><span class="how-num num">03</span>Input tool and active app</h3>
-          <p>Your speech tool types transcribed text while button actions send shortcuts, scrolling, or snippets straight to the frontmost app.</p>
-        </li>
-      </ol>
     </div>
   </section>
 

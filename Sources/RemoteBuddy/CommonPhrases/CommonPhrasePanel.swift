@@ -163,6 +163,30 @@ final class CommonPhraseController: ObservableObject {
         }
     }
 
+    @MainActor
+    func insertDirectText(
+        _ text: String,
+        completion: @escaping @MainActor @Sendable (String) -> Void
+    ) -> Bool {
+        if isVisible {
+            close(reason: "direct_phrase")
+        }
+        guard let targetPID = frontmostProcessID() else { return false }
+        let current = generation
+        inserter.insert(text, into: targetPID) { [weak self] key in
+            let complete: @MainActor () -> Void = {
+                guard let self, self.generation == current else { return }
+                completion(key)
+            }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { complete() }
+            } else {
+                DispatchQueue.main.async { MainActor.assumeIsolated { complete() } }
+            }
+        }
+        return true
+    }
+
     private func showFailure(_ key: String) {
         guard let localization else { return }
         feedbackPanel?.close()

@@ -114,4 +114,51 @@ struct CommonPhraseInsertionTests {
         #expect(!CommonPhraseInserter.permitsInsertion(role: kAXTextFieldRole, subrole: "",
             enabled: true, protectedContent: false, identifier: "Composer", secureInputEnabled: true))
     }
+
+    @Test func directTextInsertionSkipsPanelClosesOpenPanelAndChecksTargetPID() throws {
+        let defaults = EphemeralUserDefaults()
+        let bundled = CommonPhraseArchive(
+            entries: [CommonPhrase(id: "builtin-one", text: "测试", label: "标签")],
+            bindings: ["ok": "builtin-one"]
+        )
+        let store = CommonPhraseStore(defaults: defaults, builtInData: try JSONEncoder().encode(bundled))
+        var writes: [(String, pid_t)] = []
+        var pendingReply: ((CommonPhraseInserter.WriteResult) -> Void)?
+        let inserter = CommonPhraseInserter(write: { text, pid, completion in
+            writes.append((text, pid))
+            pendingReply = completion
+        }, logger: { _ in })
+
+        var frontPID: pid_t? = 4242
+        let controller = CommonPhraseController(
+            store: store,
+            inserter: inserter,
+            frontmostProcessID: { frontPID }
+        )
+        defer { controller.close(reason: "test_cleanup") }
+
+        var directResults: [String] = []
+        #expect(controller.insertDirectText("直出短语") { directResults.append($0) })
+        #expect(!controller.isVisible)
+        #expect(writes.count == 1)
+        #expect(writes[0].0 == "直出短语")
+        #expect(writes[0].1 == 4242)
+        pendingReply?(.inserted)
+        #expect(directResults == ["common_phrases.inserted"])
+
+        // Opening the panel first and then invoking direct insertion closes the panel before inserting.
+        let settings = AppSettings(defaults: defaults)
+        let localization = LocalizationStore(settings: settings)
+        #expect(controller.open(source: "hid:test", model: .rc003, localization: localization))
+        #expect(controller.isVisible)
+        #expect(controller.insertDirectText("第二条") { directResults.append($0) })
+        #expect(!controller.isVisible)
+        pendingReply?(.pasteSubmitted)
+        #expect(directResults == ["common_phrases.inserted", "common_phrases.paste_submitted"])
+
+        // Missing frontmost target process fails immediately without writing.
+        frontPID = nil
+        #expect(!controller.insertDirectText("第三条") { directResults.append($0) })
+        #expect(writes.count == 2)
+    }
 }

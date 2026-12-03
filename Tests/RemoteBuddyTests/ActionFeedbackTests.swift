@@ -544,4 +544,108 @@ struct ActionFeedbackTests {
         coordinator.render(secondFailure, copiedID: nil)
         #expect(announcements == ["Error: Action failed", "Error: Second failure"])
     }
+
+    @Test @MainActor func textSnippetFeedbackEnforcesSafetyAndDoesNotLeakPhraseText() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.applicationLanguage = .simplifiedChinese
+        settings.hideSuccessActionFeedback = false
+        let localization = LocalizationStore(settings: settings)
+
+        let secretAction = ConfiguredButtonAction(
+            action: .textSnippet,
+            shortcut: nil,
+            phraseText: "机密文本 secret-token"
+        )
+        #expect(secretAction.showsActionSuccessFeedback)
+        #expect(secretAction.feedbackDisplayName(using: localization) == "直接输入短语")
+        #expect(!secretAction.feedbackDisplayName(using: localization).contains("机密文本"))
+
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.actionFeedbackCenter = center
+
+        // Empty / whitespace-only snippet fails as configurationUnavailable.
+        #expect(!model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "   "),
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false }
+        ))
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.configuration_unavailable.context"))
+        center.dismiss()
+
+        // Secure input blocks textSnippet.
+        #expect(!model.performExternalConfiguredAction(
+            secretAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { true }
+        ))
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.shortcut_not_delivered.context"))
+        center.dismiss()
+
+        // Missing Accessibility permission fails as permissionDenied.
+        #expect(!model.performExternalConfiguredAction(
+            secretAction,
+            accessibilityTrusted: { false },
+            secureInputEnabled: { false }
+        ))
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
+        center.dismiss()
+
+        // Async success reports success without leaking phrase text.
+        var completionHandler: (@MainActor @Sendable (String) -> Void)?
+        var capturedText: String?
+        let startedSuccess = model.performExternalConfiguredAction(
+            secretAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            directPhraseInserter: { text, completion in
+                capturedText = text
+                completionHandler = completion
+                return true
+            }
+        )
+        #expect(startedSuccess)
+        #expect(capturedText == "机密文本 secret-token")
+        #expect(center.presentation == nil)
+        completionHandler?("common_phrases.paste_submitted")
+        #expect(center.presentation?.kind == .success)
+        #expect(center.presentation?.title.contains("直接输入短语") == true)
+        #expect(center.presentation?.title.contains("机密文本") == false)
+        center.dismiss()
+
+        // Async input_unavailable surfaces localized phrase detail while diagnostics stay redacted.
+        #expect(model.performExternalConfiguredAction(
+            secretAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            directPhraseInserter: { _, completion in
+                completionHandler = completion
+                return true
+            }
+        ))
+        completionHandler?("common_phrases.error.input_unavailable")
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.detail == localization.text("common_phrases.error.input_unavailable"))
+        #expect(center.presentation?.diagnostics?.contains("机密文本") == false)
+        #expect(center.presentation?.diagnostics?.contains("辅助功能定位") == false)
+        center.dismiss()
+
+        // Async accessibility_required maps to permissionDenied.
+        #expect(model.performExternalConfiguredAction(
+            secretAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            directPhraseInserter: { _, completion in
+                completionHandler = completion
+                return true
+            }
+        ))
+        completionHandler?("common_phrases.error.accessibility_required")
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
+    }
 }

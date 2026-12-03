@@ -913,6 +913,13 @@
 
 /* Common phrases */
 "action.open_common_phrases" = "打开常用语";
+"action.text_snippet" = "直接输入短语";
+"text_snippet.input_title" = "直接输入的短语内容";
+"text_snippet.fill_from_library" = "从常用语库填入";
+"text_snippet.help" = "按下此按键时直接向当前光标位置输入上方内容，无需先打开常用语面板。";
+"text_snippet.empty_hint" = "请输入非空短语内容，或从常用语库中选择一条填入。";
+"text_snippet.too_long_hint" = "内容超出 4,000 个字符上限，请精简后再试。";
+"text_snippet.not_configured" = "未设置短语";
 "common_phrases.title" = "常用语";
 "common_phrases.adjust" = "调整常用语";
 "common_phrases.return_to_buttons" = "返回";

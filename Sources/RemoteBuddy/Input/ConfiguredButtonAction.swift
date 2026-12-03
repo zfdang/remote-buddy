@@ -24,17 +24,20 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var shortcut: CustomKeyboardShortcut?
     var applicationProfileID: UUID?
     var urlString: String?
+    var phraseText: String?
 
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
         applicationProfileID: UUID? = nil,
-        urlString: String? = nil
+        urlString: String? = nil,
+        phraseText: String? = nil
     ) {
         self.action = action
         self.shortcut = shortcut
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
+        self.phraseText = phraseText
     }
 
     static let disabled = ConfiguredButtonAction(action: .disabled, shortcut: nil)
@@ -46,8 +49,38 @@ struct ConfiguredButtonAction: Codable, Equatable {
             action: action,
             shortcut: action.usesShortcutConfiguration ? shortcut : nil,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
-            urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil
+            urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
+            phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil
         )
+    }
+}
+
+enum DirectPhrasePolicy {
+    static let maximumLength = CommonPhrase.maximumTextLength
+
+    static func normalizedInput(_ raw: String?) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    static func validatedText(from raw: String?) -> String? {
+        guard let raw,
+              !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              raw.count <= maximumLength
+        else { return nil }
+        return raw
+    }
+
+    static func summaryLabel(for raw: String?) -> String? {
+        guard let validated = validatedText(from: raw) else { return nil }
+        let collapsed = validated
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0.isNewline || $0 == "\t" })
+            .joined(separator: " ")
+        if collapsed.count > 8 {
+            return "\"\(collapsed.prefix(8))…\""
+        }
+        return "\"\(collapsed)\""
     }
 }
 
@@ -198,6 +231,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case brightnessDown
     // Common phrases
     case openCommonPhrases
+    case textSnippet
     // Applications
     case openRemoteBuddy
     case openCodex
@@ -290,6 +324,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .toggleTemporaryVoiceShortcut: return localization.text("action.toggle_temporary_voice_shortcut")
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
+        case .textSnippet: return localization.text("action.text_snippet")
         case .openRemoteBuddy: return localization.text("action.open_remote_buddy")
         case .openCodex: return localization.text("action.open_codex")
         case .openClaude: return localization.text("action.open_claude")
@@ -409,7 +444,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
              .toggleLongRecording, .playPause, .previousCommandLeft, .nextCommandRight,
              .volumeUp, .volumeDown, .volumeMute, .brightnessUp, .brightnessDown:
             return .systemAndMedia
-        case .openCommonPhrases:
+        case .openCommonPhrases, .textSnippet:
             return .commonPhrases
         case .openCustomApplication:
             return .applications

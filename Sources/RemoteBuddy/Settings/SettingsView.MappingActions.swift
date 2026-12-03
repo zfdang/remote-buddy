@@ -190,6 +190,10 @@ extension SettingsView {
             return CustomActionURLPolicy.summaryLabel(for: configured.urlString)
                 ?? localization.text("open_url.not_configured")
         }
+        if configured.action == .textSnippet {
+            return DirectPhrasePolicy.summaryLabel(for: configured.phraseText)
+                ?? localization.text("text_snippet.not_configured")
+        }
         if detailed {
             return configured.action.detailedDisplayName(using: localization)
         }

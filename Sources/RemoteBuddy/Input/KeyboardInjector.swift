@@ -433,7 +433,7 @@ enum KeyboardInjector {
             }
         case .toggleTemporaryVoiceShortcut:
             return false
-        case .focusInput, .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .directPassthrough:
+        case .focusInput, .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .textSnippet, .directPassthrough:
             break
         default:
             // Preset applications are handled before this switch via action.presetApplication.

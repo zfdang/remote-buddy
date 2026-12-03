@@ -916,6 +916,13 @@
 
 /* Common phrases */
 "action.open_common_phrases" = "Open Common Phrases";
+"action.text_snippet" = "Insert Phrase Directly";
+"text_snippet.input_title" = "Phrase to Insert Directly";
+"text_snippet.fill_from_library" = "Fill from Phrase Library";
+"text_snippet.help" = "Pressing this button inserts the text above directly at the current cursor without opening the Common Phrases panel.";
+"text_snippet.empty_hint" = "Enter non-empty phrase text, or choose one from the Phrase Library.";
+"text_snippet.too_long_hint" = "Text exceeds the 4,000-character limit. Shorten it and try again.";
+"text_snippet.not_configured" = "No phrase set";
 "common_phrases.title" = "Common Phrases";
 "common_phrases.adjust" = "Edit Common Phrases";
 "common_phrases.return_to_buttons" = "Back";

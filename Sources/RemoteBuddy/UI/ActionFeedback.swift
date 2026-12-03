@@ -86,6 +86,7 @@ struct ActionFeedbackEvent: Sendable {
     let presentsSuccess: Bool
     let presentsFailure: Bool
     let actionOverride: ActionFeedbackAction?
+    let detailOverride: String?
 
     init(
         operationID: String,
@@ -98,7 +99,8 @@ struct ActionFeedbackEvent: Sendable {
         timestamp: Date = Date(),
         presentsSuccess: Bool = true,
         presentsFailure: Bool = true,
-        actionOverride: ActionFeedbackAction? = nil
+        actionOverride: ActionFeedbackAction? = nil,
+        detailOverride: String? = nil
     ) {
         self.operationID = operationID
         self.actionID = actionID
@@ -111,6 +113,7 @@ struct ActionFeedbackEvent: Sendable {
         self.presentsSuccess = presentsSuccess
         self.presentsFailure = presentsFailure
         self.actionOverride = actionOverride
+        self.detailOverride = detailOverride
     }
 }
 
@@ -554,9 +557,11 @@ final class ActionFeedbackCenter: ObservableObject {
         let context = isTimeout
             ? strings.timeoutContext
             : (kind.flatMap { strings.contexts[$0] } ?? "")
-        let detail = isTimeout
-            ? strings.timeoutDetail
-            : (kind.flatMap { strings.details[$0] } ?? "")
+        let detail = event.detailOverride ?? (
+            isTimeout
+                ? strings.timeoutDetail
+                : (kind.flatMap { strings.details[$0] } ?? "")
+        )
         let stepText: String?
         if let index = event.stepIndex, let count = event.stepCount {
             stepText = strings.format(strings.stepOfFormat, String(index), String(count))

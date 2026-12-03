@@ -44,6 +44,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonShortcuts: [String: CustomKeyboardShortcut]
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
+    var buttonPhraseTexts: [String: String]?
     var secondaryButtonBindings: [String: [String: ConfiguredButtonAction]]
     var applicationButtonProfiles: [String: ApplicationButtonProfile]?
 
@@ -52,6 +53,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
+        buttonPhraseTexts: [RemoteButton: String] = [:],
         secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]],
         applicationButtonProfiles: [String: ApplicationButtonProfile] = [:]
     ) {
@@ -69,6 +71,10 @@ struct RemoteDeviceMappings: Codable, Equatable {
             uniqueKeysWithValues: buttonURLs.map { ($0.key.rawValue, $0.value) }
         )
         self.buttonURLs = encodedURLs.isEmpty ? nil : encodedURLs
+        let encodedPhraseTexts = Dictionary(
+            uniqueKeysWithValues: buttonPhraseTexts.map { ($0.key.rawValue, $0.value) }
+        )
+        self.buttonPhraseTexts = encodedPhraseTexts.isEmpty ? nil : encodedPhraseTexts
         self.secondaryButtonBindings = Dictionary(
             uniqueKeysWithValues: secondaryButtonBindings.map { button, bindings in
                 (
@@ -100,6 +106,12 @@ struct RemoteDeviceMappings: Codable, Equatable {
 
     var parsedButtonURLs: [RemoteButton: String] {
         Dictionary(uniqueKeysWithValues: (buttonURLs ?? [:]).compactMap { key, value in
+            RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonPhraseTexts: [RemoteButton: String] {
+        Dictionary(uniqueKeysWithValues: (buttonPhraseTexts ?? [:]).compactMap { key, value in
             RemoteButton(rawValue: key).map { ($0, value) }
         })
     }

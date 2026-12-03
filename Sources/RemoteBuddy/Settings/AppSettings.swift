@@ -123,6 +123,7 @@ final class AppSettings: ObservableObject {
                     var parsedShortcuts = mappings.parsedButtonShortcuts
                     var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                     var parsedURLs = mappings.parsedButtonURLs
+                    var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
                     var parsedSecondary = mappings.parsedSecondaryButtonBindings
                     if trigger == .singleClick {
                         parsedBindings[button] = configured.action
@@ -141,6 +142,11 @@ final class AppSettings: ObservableObject {
                         } else {
                             parsedURLs.removeValue(forKey: button)
                         }
+                        if let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
+                            parsedPhraseTexts[button] = phrase
+                        } else {
+                            parsedPhraseTexts.removeValue(forKey: button)
+                        }
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
                         secondary[trigger] = configured
@@ -151,6 +157,7 @@ final class AppSettings: ObservableObject {
                         buttonShortcuts: parsedShortcuts,
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: parsedURLs,
+                        buttonPhraseTexts: parsedPhraseTexts,
                         secondaryButtonBindings: parsedSecondary,
                         applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
                     )
@@ -172,6 +179,11 @@ final class AppSettings: ObservableObject {
                         buttonURLs[button] = url
                     } else {
                         buttonURLs.removeValue(forKey: button)
+                    }
+                    if let phrase = DirectPhrasePolicy.normalizedInput(configured.phraseText) {
+                        buttonPhraseTexts[button] = phrase
+                    } else {
+                        buttonPhraseTexts.removeValue(forKey: button)
                     }
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]
@@ -197,6 +209,10 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonURLs: [RemoteButton: String] {
         didSet { if oldValue != buttonURLs { mappingDidChange() } }
+    }
+
+    @Published var buttonPhraseTexts: [RemoteButton: String] {
+        didSet { if oldValue != buttonPhraseTexts { mappingDidChange() } }
     }
 
     @Published var secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]] {
@@ -528,6 +544,7 @@ final class AppSettings: ObservableObject {
         buttonShortcuts = mappings?.parsedButtonShortcuts ?? [:]
         buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
+        buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
         secondaryButtonBindings = mappings?.parsedSecondaryButtonBindings ??
             (shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:])
         applicationButtonProfiles = mappings?.parsedApplicationButtonProfiles ?? [:]
@@ -631,6 +648,7 @@ final class AppSettings: ObservableObject {
                 buttonShortcuts = selected.mappings.parsedButtonShortcuts
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
+                buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts
                 secondaryButtonBindings = selected.mappings.parsedSecondaryButtonBindings
                 applicationButtonProfiles = selected.mappings.parsedApplicationButtonProfiles
             }

@@ -91,6 +91,14 @@ extension SettingsView {
                         )
                     }
 
+                    if currentCategory == .commonPhrases, configured.action == .textSnippet {
+                        inlineTextSnippetEditor(
+                            button: button,
+                            trigger: trigger,
+                            configured: configured
+                        )
+                    }
+
                     if currentCategory == .custom, configured.action.usesShortcutConfiguration {
                         inlineShortcutEditor(
                             button: button,
@@ -330,6 +338,108 @@ extension SettingsView {
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
 
+    }
+
+    @ViewBuilder
+    private func inlineTextSnippetEditor(
+        button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction
+    ) -> some View {
+        let rawInput = configured.phraseText ?? ""
+        let isOverLimit = rawInput.count > DirectPhrasePolicy.maximumLength
+        let isValid = DirectPhrasePolicy.validatedText(from: rawInput) != nil
+        let countKey = rawInput.count == 1 ? "common_phrases.character_count_single" : "common_phrases.character_count"
+        let countText = String(format: localization.text(countKey), locale: localization.locale,
+                               rawInput.count, DirectPhrasePolicy.maximumLength)
+        let boundaryState = CommonPhrase.boundaryWhitespaceState(for: rawInput)
+        let libraryEntries = model.commonPhraseStore.archive.entries
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(localization.text("text_snippet.input_title"))
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                if !libraryEntries.isEmpty {
+                    Menu(localization.text("text_snippet.fill_from_library")) {
+                        ForEach(libraryEntries) { phrase in
+                            Button(phrase.label) {
+                                setMappingPhraseText(phrase.insertionText, for: button, trigger: trigger)
+                            }
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+
+            TextEditor(
+                text: Binding(
+                    get: { configured.phraseText ?? "" },
+                    set: { setMappingPhraseText($0, for: button, trigger: trigger) }
+                )
+            )
+            .scrollContentBackground(.hidden)
+            .font(.system(size: 13))
+            .frame(height: 84)
+            .padding(8)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.12)))
+            .accessibilityLabel(localization.text("text_snippet.input_title"))
+            .accessibilityIdentifier("button-mapping.text-snippet-field")
+
+            HStack(alignment: .center, spacing: 8) {
+                Text(countText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(isOverLimit ? Color.red : Color.secondary)
+
+                switch boundaryState {
+                case .trailingOnly:
+                    Label(localization.text("common_phrases.trailing_invisible_hint"), systemImage: "info.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .leadingOnly:
+                    Label(localization.text("common_phrases.leading_invisible_hint"), systemImage: "info.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .both:
+                    Label(localization.text("common_phrases.both_invisible_hint"), systemImage: "info.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .none:
+                    EmptyView()
+                }
+
+                Spacer(minLength: 8)
+
+                Button(localization.text("common.action.clear")) {
+                    setMappingPhraseText(nil, for: button, trigger: trigger)
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(rawInput.isEmpty)
+            }
+
+            if isOverLimit {
+                Label(localization.text("text_snippet.too_long_hint"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !isValid {
+                Label(localization.text("text_snippet.empty_hint"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(localization.text("text_snippet.help"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder

@@ -260,4 +260,102 @@ struct ButtonActionCatalogTests {
         #expect(double.action == .openURL)
         #expect(double.urlString == "shortcuts://run-shortcut?name=Combo")
     }
+
+    @Test @MainActor func textSnippetActionValidatesAndPersistsAcrossProfilesAndOverrides() throws {
+        #expect(ButtonAction.textSnippet.category == .commonPhrases)
+        #expect(ButtonAction.textSnippet.requiresNonSecureInput == true)
+        #expect(ButtonAction.textSnippet.requiresAccessibilityForAction == true)
+        #expect(ButtonAction.textSnippet.isAppInternal == false)
+
+        #expect(DirectPhrasePolicy.normalizedInput(nil) == nil)
+        #expect(DirectPhrasePolicy.normalizedInput("") == nil)
+        #expect(DirectPhrasePolicy.normalizedInput("  keep ") == "  keep ")
+
+        #expect(DirectPhrasePolicy.validatedText(from: nil) == nil)
+        #expect(DirectPhrasePolicy.validatedText(from: "   \n\t ") == nil)
+        #expect(DirectPhrasePolicy.validatedText(from: String(repeating: "a", count: DirectPhrasePolicy.maximumLength)) != nil)
+        #expect(DirectPhrasePolicy.validatedText(from: String(repeating: "a", count: DirectPhrasePolicy.maximumLength + 1)) == nil)
+        #expect(DirectPhrasePolicy.validatedText(from: "/handoff Q1 ") == "/handoff Q1 ")
+
+        #expect(DirectPhrasePolicy.summaryLabel(for: nil) == nil)
+        #expect(DirectPhrasePolicy.summaryLabel(for: "   ") == nil)
+        #expect(DirectPhrasePolicy.summaryLabel(for: "第一行\n第二行") == "\"第一行 第二行\"")
+        #expect(DirectPhrasePolicy.summaryLabel(for: "123456789") == "\"12345678…\"")
+
+        let snippet = ConfiguredButtonAction(
+            action: .textSnippet,
+            shortcut: nil,
+            urlString: "https://example.com",
+            phraseText: " /handoff "
+        ).normalizedForAction()
+        #expect(snippet.phraseText == " /handoff ")
+        #expect(snippet.urlString == nil)
+
+        let cleared = ConfiguredButtonAction(
+            action: .escape,
+            shortcut: nil,
+            phraseText: "stale"
+        ).normalizedForAction()
+        #expect(cleared.phraseText == nil)
+
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let primaryID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        let backgroundID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(primaryID)
+
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: " 单击短语 "),
+            for: .home,
+            trigger: .singleClick,
+            profileID: primaryID
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "双击短语"),
+            for: .home,
+            trigger: .doubleClick,
+            profileID: primaryID
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "长按短语"),
+            for: .home,
+            trigger: .longPress,
+            profileID: primaryID
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "后台遥控器短语"),
+            for: .menu,
+            trigger: .singleClick,
+            profileID: backgroundID
+        )
+        settings.addApplicationButtonProfile(bundleID: "com.apple.Notes", name: "Notes")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .textSnippet, shortcut: nil, phraseText: "备忘录专用"),
+            bundleID: "com.apple.Notes",
+            button: .home,
+            trigger: .singleClick
+        )
+
+        let reloaded = AppSettings(defaults: defaults)
+        let single = reloaded.configuredAction(for: .home, trigger: .singleClick)
+        let double = reloaded.configuredAction(for: .home, trigger: .doubleClick)
+        let longPress = reloaded.configuredAction(for: .home, trigger: .longPress)
+        let background = reloaded.configuredAction(for: .menu, trigger: .singleClick, profileID: backgroundID)
+        let override = reloaded.configuredAction(
+            for: .home,
+            trigger: .singleClick,
+            profileID: primaryID,
+            applicationScope: .fixed("com.apple.Notes")
+        )
+        #expect(single.action == .textSnippet)
+        #expect(single.phraseText == " 单击短语 ")
+        #expect(double.action == .textSnippet)
+        #expect(double.phraseText == "双击短语")
+        #expect(longPress.action == .textSnippet)
+        #expect(longPress.phraseText == "长按短语")
+        #expect(background.action == .textSnippet)
+        #expect(background.phraseText == "后台遥控器短语")
+        #expect(override.action == .textSnippet)
+        #expect(override.phraseText == "备忘录专用")
+    }
 }

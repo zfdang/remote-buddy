@@ -7,7 +7,7 @@ extension ButtonAction {
         case .returnKey, .commandReturn, .shiftReturn, .space, .tab,
              .commandCopy, .commandPaste, .commandCut, .commandSelectAll,
              .commandUndo, .commandRedo, .commandFind, .commandSave,
-             .commandDelete, .deleteBackward, .customShortcut:
+             .commandDelete, .deleteBackward, .customShortcut, .textSnippet:
             return true
         case .disabled, .escape, .commandRefresh, .commandMinimize, .commandClose, .commandQuit,
              .arrowUp, .arrowDown, .arrowLeft, .arrowRight, .directPassthrough, .scrollUp, .scrollDown,

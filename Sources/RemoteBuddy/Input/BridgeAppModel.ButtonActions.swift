@@ -24,6 +24,10 @@ extension BridgeAppModel {
             ConfiguredButtonAction,
             CustomApplicationProfile?,
             @escaping @Sendable (Bool) -> Void
+        ) -> Bool)? = nil,
+        directPhraseInserter: ((
+            String,
+            @escaping @MainActor @Sendable (String) -> Void
         ) -> Bool)? = nil
     ) -> Bool {
         let operationID = UUID().uuidString
@@ -46,7 +50,8 @@ extension BridgeAppModel {
                 customApplicationOpener: customApplicationOpener,
                 accessibilityTrusted: accessibilityTrusted,
                 secureInputEnabled: secureInputEnabled,
-                sender: sender
+                sender: sender,
+                directPhraseInserter: directPhraseInserter
             )
         }
         let canOpenApp = configured.action.presetApplication != nil
@@ -60,14 +65,19 @@ extension BridgeAppModel {
         }
         let isAsyncFocusInput = (configured.action == .focusInput)
         let isAsyncAppLaunch = sender == nil && canOpenApp
-        let isAsyncFeedback = isAsyncFocusInput || isAsyncAppLaunch
+        let isAsyncTextSnippet = sender == nil && configured.action == .textSnippet
+        let isAsyncFeedback = isAsyncFocusInput || isAsyncAppLaunch || isAsyncTextSnippet
         let feedbackGate = ActionFeedbackCompletionGate()
         let presentsSuccess = !settings.hideAllActionFeedback
             && !settings.hideSuccessActionFeedback
             && configured.showsActionSuccessFeedback
         let presentsFailure = !settings.hideAllActionFeedback
-        let record: @MainActor @Sendable (ActionFeedbackResult, ActionFeedbackActionHandlers?) -> Void = {
-            [weak self] result, extraHandlers in
+        let record: @MainActor @Sendable (
+            ActionFeedbackResult,
+            ActionFeedbackActionHandlers?,
+            String?
+        ) -> Void = {
+            [weak self] result, extraHandlers, detailOverride in
             guard let self, feedbackGate.take() else { return }
             let now = DispatchTime.now().uptimeNanoseconds
             let elapsedMs = Int((now >= startedAt ? now - startedAt : 0) / 1_000_000)
@@ -87,13 +97,14 @@ extension BridgeAppModel {
                 result: result,
                 elapsedMilliseconds: elapsedMs,
                 presentsSuccess: presentsSuccess,
-                presentsFailure: presentsFailure
+                presentsFailure: presentsFailure,
+                detailOverride: detailOverride
             )
             self.actionFeedbackCenter.record(event, strings: feedbackStrings, handlers: handlers)
         }
 
         guard !audio.suspensionState.isSuspended else {
-            record(.failure(.notStarted), nil)
+            record(.failure(.notStarted), nil, nil)
             return false
         }
         if configured.action == .toggleTemporaryVoiceShortcut {
@@ -101,11 +112,11 @@ extension BridgeAppModel {
                   let target = VoiceKeyMode(configuredShortcut: shortcut),
                   !settings.isTestingVoiceTrigger,
                   settings.onboardingVoiceTool != .macosDictation else {
-                record(.failure(.configurationUnavailable), nil)
+                record(.failure(.configurationUnavailable), nil, nil)
                 return false
             }
             toggleTemporaryVoiceShortcut(target) { applied in
-                record(applied ? .success : .cancelled, nil)
+                record(applied ? .success : .cancelled, nil, nil)
             }
             return true
         }
@@ -114,7 +125,7 @@ extension BridgeAppModel {
                 presetApp,
                 applicationURL: presetApplicationURL
             ) != nil else {
-                record(.failure(.targetMissing), nil)
+                record(.failure(.targetMissing), nil, nil)
                 return false
             }
         }
@@ -122,26 +133,32 @@ extension BridgeAppModel {
             guard let profile = applicationProfile,
                 customApplicationURL(profile) != nil
             else {
-                record(.failure(.targetMissing), nil)
+                record(.failure(.targetMissing), nil, nil)
                 return false
             }
         }
         if configured.action == .openURL {
             guard CustomActionURLPolicy.validatedURL(from: configured.urlString) != nil else {
-                record(.failure(.configurationUnavailable), nil)
+                record(.failure(.configurationUnavailable), nil, nil)
+                return false
+            }
+        }
+        if configured.action == .textSnippet {
+            guard DirectPhrasePolicy.validatedText(from: configured.phraseText) != nil else {
+                record(.failure(.configurationUnavailable), nil, nil)
                 return false
             }
         }
         if configured.action == .customShortcut, configured.shortcut == nil {
-            record(.failure(.configurationUnavailable), nil)
+            record(.failure(.configurationUnavailable), nil, nil)
             return false
         }
         if configured.action.requiresNonSecureInput, secureInputEnabled() {
-            record(.failure(.shortcutNotDelivered), nil)
+            record(.failure(.shortcutNotDelivered), nil, nil)
             return false
         }
         if configured.action.requiresAccessibilityForAction, !accessibilityTrusted() {
-            record(.failure(.permissionDenied), nil)
+            record(.failure(.permissionDenied), nil, nil)
             return false
         }
 
@@ -166,7 +183,7 @@ extension BridgeAppModel {
                     )
                 }
                 if isAsyncFocusInput {
-                    record(succeeded ? .success : .failure(.executionFailed), nil)
+                    record(succeeded ? .success : .failure(.executionFailed), nil, nil)
                 }
             }
             let launchCompletion = dispatchCompletion { [weak self] succeeded in
@@ -179,13 +196,40 @@ extension BridgeAppModel {
                 if isAsyncAppLaunch {
                     record(
                         succeeded ? .success : .failure(.executionFailed),
-                        succeeded ? nil : failureHandlers()
+                        succeeded ? nil : failureHandlers(),
+                        nil
                     )
                 }
             }
             let handled: Bool
             if let sender {
                 handled = sender(configured, applicationProfile, focusCompletion)
+            } else if configured.action == .textSnippet,
+                      let phraseText = DirectPhrasePolicy.validatedText(from: configured.phraseText) {
+                let phraseCompletion: @MainActor @Sendable (String) -> Void = { key in
+                    switch key {
+                    case "common_phrases.inserted", "common_phrases.paste_submitted":
+                        record(.success, nil, nil)
+                    case "common_phrases.error.cancelled":
+                        record(.cancelled, nil, nil)
+                    case "common_phrases.error.accessibility_required":
+                        record(.failure(.permissionDenied), nil, nil)
+                    case "common_phrases.error.target_changed":
+                        record(.failure(.targetUnavailable), nil, localization.text(key))
+                    default:
+                        record(.failure(.executionFailed), nil, localization.text(key))
+                    }
+                }
+                handled = directPhraseInserter?(phraseText, phraseCompletion)
+                    ?? self.commonPhrases.insertDirectText(phraseText, completion: phraseCompletion)
+                if !handled {
+                    record(
+                        .failure(.targetUnavailable),
+                        nil,
+                        localization.text("common_phrases.error.target_changed")
+                    )
+                    return false
+                }
             } else {
                 handled = KeyboardInjector.send(
                     configured.action,
@@ -213,18 +257,18 @@ extension BridgeAppModel {
                 guard self != nil else { return }
                 let ok = sendAction(requestID)
                 if !ok {
-                    record(.failure(.executionFailed), failureHandlers())
+                    record(.failure(.executionFailed), failureHandlers(), nil)
                 } else if !isAsyncFeedback {
-                    record(.success, nil)
+                    record(.success, nil, nil)
                 }
             }
             return true
         }
         let handled = sendAction(nil)
         if !handled {
-            record(.failure(.executionFailed), failureHandlers())
+            record(.failure(.executionFailed), failureHandlers(), nil)
         } else if !isAsyncFeedback {
-            record(.success, nil)
+            record(.success, nil, nil)
         }
         return handled
     }

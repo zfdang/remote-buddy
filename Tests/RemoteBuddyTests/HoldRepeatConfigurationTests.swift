@@ -81,6 +81,21 @@ struct HoldRepeatConfigurationTests {
         }
     }
 
+    @Test func textSnippetDoesNotInheritDefaultHoldRepeat() throws {
+        try withSettings { settings in
+            settings.setBaseBinding(.init(action: .textSnippet, shortcut: nil, phraseText: "直接短语"),
+                for: .up, trigger: .singleClick, profileID: nil)
+            let clock = ControlledTestScheduler(), events = Events()
+            let monitor = monitor(settings, clock: clock, events: events)
+            defer { monitor.disconnectSimulatedDevice() }
+            press(.up, on: monitor)
+            clock.advance(to: 600)
+            release(monitor)
+            #expect(events.actions == [.textSnippet])
+            #expect(settings.defaultAction(for: .up, trigger: .longPress) == .disabled)
+        }
+    }
+
     @Test(arguments: RemoteButton.xiaomiCases)
     func everyPhysicalButtonCanRepeatAndStopsOnRelease(button: RemoteButton) throws {
         try withSettings { settings in

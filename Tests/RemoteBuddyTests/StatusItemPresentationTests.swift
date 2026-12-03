@@ -250,4 +250,31 @@ struct StatusItemPresentationTests {
             StatusItemIconStyle.waveform.title(for: chinese, in: resources))
     }
 
+    @Test @MainActor func missingIconLookupDoesNotCacheNilWhenResourceAppearsLater() throws {
+        final class MutableIconBundle: Bundle, @unchecked Sendable {
+            var buddyIconURL: URL?
+
+            override func url(forResource name: String?, withExtension ext: String?, subdirectory subpath: String?) -> URL? {
+                name == "buddy" && ext == "png" && subpath == "MenuBarIcons" ? buddyIconURL : nil
+            }
+        }
+
+        let tempBundleURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("status-icon-cache-\(UUID().uuidString).bundle")
+        try FileManager.default.createDirectory(at: tempBundleURL, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempBundleURL) }
+
+        let tempBundle = try #require(MutableIconBundle(url: tempBundleURL))
+        #expect(StatusItemIconStyle.buddy.templateImage(in: tempBundle) == nil)
+
+        tempBundle.buddyIconURL = RemoteBuddyResourceBundle.mainOrDevelopment.url(
+            forResource: "buddy",
+            withExtension: "png",
+            subdirectory: "MenuBarIcons"
+        )
+
+        let loaded = try #require(StatusItemIconStyle.buddy.templateImage(in: tempBundle))
+        #expect(loaded.isTemplate)
+    }
+
 }

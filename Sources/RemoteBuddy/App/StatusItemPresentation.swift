@@ -25,7 +25,7 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
     }
 
     private static let titleCache = OSAllocatedUnfairLock(initialState: [TitleCacheKey: String]())
-    @MainActor private static var imageCache: [ImageCacheKey: NSImage?] = [:]
+    @MainActor private static var imageCache: [ImageCacheKey: NSImage] = [:]
 
     func title(for locale: Locale, in bundle: Bundle = RemoteBuddyResourceBundle.mainOrDevelopment) -> String {
         let languageKey = locale.identifier == AppLanguage.simplifiedChinese.rawValue ? "chs" : "eng"
@@ -64,15 +64,10 @@ enum StatusItemIconStyle: String, CaseIterable, Identifiable {
             bitmap.size = Self.canvas
             image.addRepresentation(bitmap)
         }
-        let resolved: NSImage?
-        if image.representations.isEmpty {
-            resolved = nil
-        } else {
-            image.isTemplate = true
-            resolved = image
-        }
-        Self.imageCache[cacheKey] = resolved
-        return resolved
+        guard !image.representations.isEmpty else { return nil }
+        image.isTemplate = true
+        Self.imageCache[cacheKey] = image
+        return image
     }
 }
 

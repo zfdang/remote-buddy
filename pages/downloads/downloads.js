@@ -69,9 +69,9 @@
         subtitle: english
           ? 'For M-series Apple Silicon Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
           : '适用于 M 系列芯片（Apple Silicon）Mac，包含应用与虚拟麦克风驱动。',
-        archLabel: 'arm64 .pkg installer',
+        archLabel: 'arm64 · .pkg',
         recommended: true,
-        badge: english ? 'Apple Silicon Recommended' : 'M 系列推荐'
+        badge: english ? 'M-series · Recommended' : 'M 系列 · 推荐'
       },
       {
         key: 'intel',
@@ -79,7 +79,7 @@
         subtitle: english
           ? 'For Intel-based Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
           : '适用于运行 macOS 14 及以上的 Intel 芯片 Mac，包含应用与虚拟麦克风驱动。',
-        archLabel: 'x86_64 .pkg installer'
+        archLabel: 'x86_64 · .pkg'
       }
     ];
 
@@ -94,7 +94,7 @@
 
       card.innerHTML =
         '<div class="download-card-body">' +
-          '<div class="download-card-head"><h2>' + escapeHtml(spec.title) + '</h2>' + badgeHtml + '</div>' +
+          '<h2>' + escapeHtml(spec.title) + badgeHtml + '</h2>' +
           '<p>' + escapeHtml(spec.subtitle) + '</p>' +
           '<div class="download-meta">' +
             '<span><code>' + escapeHtml(pkg.name) + '</code></span>' +
@@ -104,7 +104,7 @@
         '</div>' +
         '<div class="download-actions">' +
           '<a class="button primary" href="' + escapeHtml(websiteHref) + '" download>' +
-            (english ? 'Download from Website' : '从官网下载') +
+            (english ? 'Download from Website ↓' : '从官网下载 ↓') +
           '</a>' +
         '</div>';
 
@@ -142,7 +142,7 @@
       winMeta.innerHTML =
         '<span><code>' + escapeHtml(pkg.name) + '</code></span>' +
         (sizeText ? '<span>' + escapeHtml(sizeText) + '</span>' : '') +
-        '<span>x64 .zip (Windows 10 / 11)</span>';
+        '<span>x64 · .zip · Windows 10 / 11</span>';
     }
 
     if (winActions) {
@@ -150,10 +150,10 @@
       var githubHref = 'https://github.com/zfdang/remote-buddy-windows/releases';
       winActions.innerHTML =
         '<a class="button primary" href="' + escapeHtml(websiteHref) + '" download>' +
-          (english ? 'Download from Website' : '从官网下载') +
+          (english ? 'Download from Website ↓' : '从官网下载 ↓') +
         '</a>' +
         '<a class="button secondary" href="' + escapeHtml(githubHref) + '" target="_blank" rel="noopener">' +
-          (english ? 'GitHub Releases' : '前往 GitHub Releases') +
+          (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
         '</a>';
     }
   }

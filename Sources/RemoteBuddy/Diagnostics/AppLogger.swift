@@ -386,7 +386,14 @@ final class AppLogger: @unchecked Sendable {
 
     static func errorFields(_ error: Error) -> String {
         let cocoaError = error as NSError
-        return errorFields(domain: cocoaError.domain, code: cocoaError.code)
+        var fields = [errorFields(domain: cocoaError.domain, code: cocoaError.code)]
+        if let underlying = cocoaError.userInfo[NSUnderlyingErrorKey] as? NSError {
+            fields.append(errorFields(domain: underlying.domain, code: underlying.code, fieldPrefix: "underlying"))
+        }
+        if let path = cocoaError.userInfo[NSFilePathErrorKey] as? String {
+            fields.append("path=\(path)")
+        }
+        return fields.joined(separator: " ")
     }
 
     static func errorFields(

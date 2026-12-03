@@ -18,6 +18,19 @@ struct LocalDiagnosticTests {
         #expect(files == [".remotebuddy-diagnostic-log.lock", "runtime.log"])
     }
 
+    @Test func diagnosticErrorsKeepStructuredContextWithoutCapturingDescriptions() {
+        let error = NSError(domain: "Runtime", code: 3, userInfo: [
+            NSLocalizedDescriptionKey: "user supplied text",
+            NSFilePathErrorKey: "/Users/probe/Remote Buddy/Driver.swift",
+            NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: 13),
+        ])
+        let detail = AppLogger.errorFields(error)
+        #expect(detail.contains("error_domain=Runtime error_code=3"))
+        #expect(detail.contains("underlying_domain=NSPOSIXErrorDomain underlying_code=13"))
+        #expect(detail.contains("/Users/probe/Remote Buddy/Driver.swift"))
+        #expect(!detail.contains("user supplied text"))
+    }
+
     @Test func disabledLoggingDoesNotCreateAnEventFile() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

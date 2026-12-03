@@ -41,199 +41,15 @@ extension SettingsView {
             }
             .padding(.bottom, 16)
 
-            VStack(alignment: .leading, spacing: 20) {
-                aboutSection(titleKey: "settings.general.voice_behavior") {
-                    preferenceRow(
-                        symbol: "timer",
-                        titleKey: "about.preferences.voice_auto_stop_duration",
-                        detailKey: "about.preferences.voice_auto_stop_duration_help"
-                    ) {
-                        Picker(
-                            localization.text("about.preferences.voice_auto_stop_duration"),
-                            selection: $settings.voiceAutoStopDuration
-                        ) {
-                            ForEach(VoiceAutoStopDuration.allCases) { duration in
-                                Text(localization.text(duration.titleKey)).tag(duration)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 345)
-                        .accessibilityIdentifier("general-voice-auto-stop-picker")
-                    }
-                }
-
-                aboutSection(titleKey: "settings.general.display_group") {
-                    VStack(spacing: 0) {
-                        preferenceRow(symbol: "dock.rectangle", titleKey: "about.preferences.show_dock_icon", detailKey: "about.preferences.show_dock_icon_help") {
-                            Toggle("", isOn: Binding(
-                                get: { settings.showDockIcon },
-                                set: { setDockIconVisible($0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("about.preferences.show_dock_icon"))
-                            .toggleStyle(.switch)
-                        }
-                        Divider()
-                        preferenceRow(symbol: "menubar.rectangle", titleKey: "about.preferences.show_status_bar_icon", detailKey: "about.preferences.show_status_bar_icon_help") {
-                            Toggle("", isOn: Binding(
-                                get: { settings.showStatusBarIcon },
-                                set: { setStatusBarIconVisible($0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
-                            .toggleStyle(.switch)
-                        }
-                        Divider()
-                        statusItemIconPreferenceRow
-                    }
-                }
-
-                aboutSection(titleKey: "settings.general.action_feedback.title") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 14) {
-                            Image(systemName: "bell.badge")
-                                .font(.title3)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 34)
-                            Text(localization.text("settings.general.hide_all_action_feedback"))
-                                .font(.subheadline.weight(.semibold))
-                            Spacer(minLength: 20)
-                            Toggle("", isOn: $settings.hideAllActionFeedback)
-                                .labelsHidden()
-                                .accessibilityLabel(localization.text("settings.general.hide_all_action_feedback"))
-                                .toggleStyle(.switch)
-                        }
-                        .padding(.vertical, 8)
-                        Divider()
-                        HStack(spacing: 14) {
-                            Image(systemName: "checkmark.circle")
-                                .font(.title3)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 34)
-                            Text(localization.text("settings.general.hide_success_action_feedback"))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(settings.hideAllActionFeedback ? .secondary : .primary)
-                            Spacer(minLength: 20)
-                            Toggle("", isOn: $settings.hideSuccessActionFeedback)
-                                .labelsHidden()
-                                .accessibilityLabel(localization.text("settings.general.hide_success_action_feedback"))
-                                .toggleStyle(.switch)
-                                .disabled(settings.hideAllActionFeedback)
-                        }
-                        .padding(.vertical, 8)
-                        Text(localization.text("settings.general.action_feedback.help"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 4)
-                    }
-                }
-
-                aboutSection(titleKey: "settings.general.launch_behavior") {
-                    VStack(spacing: 0) {
-                        preferenceRow(symbol: "power", titleKey: "about.preferences.launch_at_login", detailKey: "about.preferences.launch_at_login_help") {
-                            Toggle("", isOn: Binding(
-                                get: { loginItemService.isEnabled },
-                                set: { loginItemService.setEnabled($0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("about.preferences.launch_at_login"))
-                            .toggleStyle(.switch)
-                        }
-                        if loginItemService.requiresApproval {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(localization.text("about.preferences.launch_at_login_requires_approval"))
-                                    .font(.caption).foregroundStyle(.orange)
-                                Button(localization.text("about.preferences.launch_at_login_open_system_settings"), action: loginItemService.openLoginItemsSettings)
-                                    .compatibilityButtonStyle(.standard)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 48)
-                            .padding(.bottom, 10)
-                        } else if loginItemService.didFailToUpdate {
-                            Text(localization.text("about.preferences.launch_at_login_update_failed"))
-                                .font(.caption).foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.leading, 48)
-                                .padding(.bottom, 10)
-                        }
-                        Divider()
-                        preferenceRow(symbol: "macwindow", titleKey: "about.preferences.open_main_window_at_launch", detailKey: "about.preferences.open_main_window_help") {
-                            Toggle("", isOn: $settings.openMainWindowAtLaunch)
-                                .labelsHidden()
-                                .accessibilityLabel(localization.text("about.preferences.open_main_window_at_launch"))
-                                .toggleStyle(.switch)
-                        }
-                    }
-                }
-
-                aboutSection(titleKey: "settings.general.language_group") {
-                    preferenceRow(symbol: "globe", titleKey: "about.preferences.language", detailKey: "about.preferences.language_description") {
-                        Picker(localization.text("about.preferences.language"), selection: Binding(
-                            get: { localization.language },
-                            set: { localization.select($0) }
-                        )) {
-                            ForEach(AppLanguage.allCases) { language in
-                                Text(languageTitle(language)).tag(language)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 300)
-                    }
-                }
-            }
+            GeneralPreferencesSectionsView(
+                settings: settings,
+                loginItemService: loginItemService,
+                setDockIconVisible: setDockIconVisible,
+                setStatusBarIconVisible: setStatusBarIconVisible
+            )
+            .equatable()
 
         }
-    }
-
-    private var statusItemIconPreferenceRow: some View {
-        preferenceRow(symbol: "circle.lefthalf.filled", titleKey: "about.preferences.status_bar_icon_style") {
-            HStack(spacing: 8) {
-                if let preview = settings.statusItemIconStyle.templateImage() {
-                    Image(nsImage: preview)
-                        .renderingMode(.template)
-                        .frame(width: 22, height: 22)
-                        .foregroundStyle(.primary)
-                        .accessibilityHidden(true)
-                }
-                Picker(
-                    localization.text("about.preferences.status_bar_icon_style"),
-                    selection: $settings.statusItemIconStyle
-                ) {
-                    ForEach(StatusItemIconStyle.allCases) { style in
-                        Text(verbatim: style.title(for: localization.locale)).tag(style)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-                .accessibilityIdentifier("general-status-item-icon-style")
-            }
-        }
-    }
-
-    private func preferenceRow<Control: View>(symbol: String, titleKey: String, detailKey: String? = nil, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(localization.text(titleKey)).font(.subheadline.weight(.semibold))
-                if let detailKey {
-                    Text(localization.text(detailKey))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 20)
-            control()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
     }
 
     var overviewState: SettingsOverviewState {
@@ -368,10 +184,7 @@ extension SettingsView {
     }
 
     private func aboutSection<Content: View>(titleKey: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(localization.text(titleKey)).font(.title3.weight(.semibold))
-            GlassPanel { content().frame(maxWidth: .infinity, alignment: .leading) }
-        }
+        SettingsTitledSection(title: localization.text(titleKey), content: content)
     }
 
     private func aboutInfoRow(title: String, value: String) -> some View {
@@ -453,5 +266,234 @@ extension SettingsView {
             Link(label, destination: destination)
         }
         .padding(.vertical, 10)
+    }
+}
+
+private struct SettingsTitledSection<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.title3.weight(.semibold))
+            GlassPanel { content.frame(maxWidth: .infinity, alignment: .leading) }
+        }
+    }
+}
+
+private struct GeneralPreferencesSectionsView: View, Equatable {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var loginItemService: LoginItemService
+    @EnvironmentObject var localization: LocalizationStore
+    let setDockIconVisible: (Bool) -> Void
+    let setStatusBarIconVisible: (Bool) -> Void
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        MainActor.assumeIsolated {
+            lhs.settings === rhs.settings && lhs.loginItemService === rhs.loginItemService
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            SettingsTitledSection(title: localization.text("settings.general.voice_behavior")) {
+                preferenceRow(
+                    symbol: "timer",
+                    titleKey: "about.preferences.voice_auto_stop_duration",
+                    detailKey: "about.preferences.voice_auto_stop_duration_help"
+                ) {
+                    Picker(
+                        localization.text("about.preferences.voice_auto_stop_duration"),
+                        selection: $settings.voiceAutoStopDuration
+                    ) {
+                        ForEach(VoiceAutoStopDuration.allCases) { duration in
+                            Text(localization.text(duration.titleKey)).tag(duration)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 345)
+                    .accessibilityIdentifier("general-voice-auto-stop-picker")
+                }
+            }
+
+            SettingsTitledSection(title: localization.text("settings.general.display_group")) {
+                VStack(spacing: 0) {
+                    preferenceRow(symbol: "dock.rectangle", titleKey: "about.preferences.show_dock_icon", detailKey: "about.preferences.show_dock_icon_help") {
+                        Toggle("", isOn: Binding(
+                            get: { settings.showDockIcon },
+                            set: { setDockIconVisible($0) }
+                        ))
+                        .labelsHidden()
+                        .accessibilityLabel(localization.text("about.preferences.show_dock_icon"))
+                        .toggleStyle(.switch)
+                    }
+                    Divider()
+                    preferenceRow(symbol: "menubar.rectangle", titleKey: "about.preferences.show_status_bar_icon", detailKey: "about.preferences.show_status_bar_icon_help") {
+                        Toggle("", isOn: Binding(
+                            get: { settings.showStatusBarIcon },
+                            set: { setStatusBarIconVisible($0) }
+                        ))
+                        .labelsHidden()
+                        .accessibilityLabel(localization.text("about.preferences.show_status_bar_icon"))
+                        .toggleStyle(.switch)
+                    }
+                    Divider()
+                    statusItemIconPreferenceRow
+                }
+            }
+
+            SettingsTitledSection(title: localization.text("settings.general.action_feedback.title")) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "bell.badge")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 34)
+                        Text(localization.text("settings.general.hide_all_action_feedback"))
+                            .font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 20)
+                        Toggle("", isOn: $settings.hideAllActionFeedback)
+                            .labelsHidden()
+                            .accessibilityLabel(localization.text("settings.general.hide_all_action_feedback"))
+                            .toggleStyle(.switch)
+                    }
+                    .padding(.vertical, 8)
+                    Divider()
+                    HStack(spacing: 14) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 34)
+                        Text(localization.text("settings.general.hide_success_action_feedback"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(settings.hideAllActionFeedback ? .secondary : .primary)
+                        Spacer(minLength: 20)
+                        Toggle("", isOn: $settings.hideSuccessActionFeedback)
+                            .labelsHidden()
+                            .accessibilityLabel(localization.text("settings.general.hide_success_action_feedback"))
+                            .toggleStyle(.switch)
+                            .disabled(settings.hideAllActionFeedback)
+                    }
+                    .padding(.vertical, 8)
+                    Text(localization.text("settings.general.action_feedback.help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
+            }
+
+            SettingsTitledSection(title: localization.text("settings.general.launch_behavior")) {
+                VStack(spacing: 0) {
+                    preferenceRow(symbol: "power", titleKey: "about.preferences.launch_at_login", detailKey: "about.preferences.launch_at_login_help") {
+                        Toggle("", isOn: Binding(
+                            get: { loginItemService.isEnabled },
+                            set: { loginItemService.setEnabled($0) }
+                        ))
+                        .labelsHidden()
+                        .accessibilityLabel(localization.text("about.preferences.launch_at_login"))
+                        .toggleStyle(.switch)
+                    }
+                    if loginItemService.requiresApproval {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(localization.text("about.preferences.launch_at_login_requires_approval"))
+                                .font(.caption).foregroundStyle(.orange)
+                            Button(localization.text("about.preferences.launch_at_login_open_system_settings"), action: loginItemService.openLoginItemsSettings)
+                                .compatibilityButtonStyle(.standard)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 48)
+                        .padding(.bottom, 10)
+                    } else if loginItemService.didFailToUpdate {
+                        Text(localization.text("about.preferences.launch_at_login_update_failed"))
+                            .font(.caption).foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 48)
+                            .padding(.bottom, 10)
+                    }
+                    Divider()
+                    preferenceRow(symbol: "macwindow", titleKey: "about.preferences.open_main_window_at_launch", detailKey: "about.preferences.open_main_window_help") {
+                        Toggle("", isOn: $settings.openMainWindowAtLaunch)
+                            .labelsHidden()
+                            .accessibilityLabel(localization.text("about.preferences.open_main_window_at_launch"))
+                            .toggleStyle(.switch)
+                    }
+                }
+            }
+
+            SettingsTitledSection(title: localization.text("settings.general.language_group")) {
+                preferenceRow(symbol: "globe", titleKey: "about.preferences.language", detailKey: "about.preferences.language_description") {
+                    Picker(localization.text("about.preferences.language"), selection: Binding(
+                        get: { localization.language },
+                        set: { localization.select($0) }
+                    )) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(languageTitle(language)).tag(language)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 300)
+                }
+            }
+        }
+    }
+
+    private var statusItemIconPreferenceRow: some View {
+        preferenceRow(symbol: "circle.lefthalf.filled", titleKey: "about.preferences.status_bar_icon_style") {
+            HStack(spacing: 8) {
+                if let preview = settings.statusItemIconStyle.templateImage() {
+                    Image(nsImage: preview)
+                        .renderingMode(.template)
+                        .frame(width: 22, height: 22)
+                        .foregroundStyle(.primary)
+                        .accessibilityHidden(true)
+                }
+                Picker(
+                    localization.text("about.preferences.status_bar_icon_style"),
+                    selection: $settings.statusItemIconStyle
+                ) {
+                    ForEach(StatusItemIconStyle.allCases) { style in
+                        Text(verbatim: style.title(for: localization.locale)).tag(style)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .accessibilityIdentifier("general-status-item-icon-style")
+            }
+        }
+    }
+
+    private func preferenceRow<Control: View>(symbol: String, titleKey: String, detailKey: String? = nil, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(localization.text(titleKey)).font(.subheadline.weight(.semibold))
+                if let detailKey {
+                    Text(localization.text(detailKey))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 20)
+            control()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+    }
+
+    private func languageTitle(_ language: AppLanguage) -> String {
+        language == .system ? localization.text("language.system") : language.nativeDisplayName
     }
 }

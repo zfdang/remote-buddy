@@ -67,8 +67,4 @@ extension SettingsView {
             localization.text("common.value.unknown")
     }
 
-    func languageTitle(_ language: AppLanguage) -> String {
-        language == .system ? localization.text("language.system") : language.nativeDisplayName
-    }
-
 }

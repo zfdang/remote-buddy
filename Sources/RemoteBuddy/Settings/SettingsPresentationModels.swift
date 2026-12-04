@@ -108,8 +108,8 @@ struct SettingsDiagnosticSnapshot: Equatable {
     let configuredVoiceKeyMode: String
     let temporaryVoiceKeyMode: String?
     let voiceTriggerEnabled: Bool
-    let voiceTapModeEnabled: Bool
-    let effectiveVoiceTapModeEnabled: Bool
+    let voiceFnTapModeEnabled: Bool
+    let effectiveVoiceFnTapModeEnabled: Bool
     let voiceTapSessionEnabled: Bool
     let verifiedVoiceBindingSummary: String
     let bypassInputSourceSwitching: Bool
@@ -159,8 +159,8 @@ struct SettingsDiagnosticSnapshot: Equatable {
         configuredVoiceKeyMode: String = "unknown",
         temporaryVoiceKeyMode: String? = nil,
         voiceTriggerEnabled: Bool = false,
-        voiceTapModeEnabled: Bool = false,
-        effectiveVoiceTapModeEnabled: Bool = false,
+        voiceFnTapModeEnabled: Bool = false,
+        effectiveVoiceFnTapModeEnabled: Bool = false,
         voiceTapSessionEnabled: Bool = false,
         verifiedVoiceBindingSummary: String = "none",
         bypassInputSourceSwitching: Bool = false,
@@ -209,8 +209,8 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.configuredVoiceKeyMode = configuredVoiceKeyMode
         self.temporaryVoiceKeyMode = temporaryVoiceKeyMode
         self.voiceTriggerEnabled = voiceTriggerEnabled
-        self.voiceTapModeEnabled = voiceTapModeEnabled
-        self.effectiveVoiceTapModeEnabled = effectiveVoiceTapModeEnabled
+        self.voiceFnTapModeEnabled = voiceFnTapModeEnabled
+        self.effectiveVoiceFnTapModeEnabled = effectiveVoiceFnTapModeEnabled
         self.voiceTapSessionEnabled = voiceTapSessionEnabled
         self.verifiedVoiceBindingSummary = verifiedVoiceBindingSummary
         self.bypassInputSourceSwitching = bypassInputSourceSwitching
@@ -335,8 +335,8 @@ struct SettingsDiagnosticSnapshot: Equatable {
             configuredVoiceKeyMode: settings.voiceKeyMode.rawValue,
             temporaryVoiceKeyMode: settings.temporaryVoiceKeyMode?.rawValue,
             voiceTriggerEnabled: model.isVoiceTriggerEnabled,
-            voiceTapModeEnabled: settings.voiceTapModeEnabled,
-            effectiveVoiceTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            voiceFnTapModeEnabled: settings.voiceFnTapModeEnabled,
+            effectiveVoiceFnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             voiceTapSessionEnabled: model.voiceFnTapSession.isEnabled,
             verifiedVoiceBindingSummary: verifiedBindingSummary,
             bypassInputSourceSwitching: settings.bypassInputSourceSwitching,
@@ -408,7 +408,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "#### 配置与集成 / Configuration",
             "- 语音工具 / Voice Tool: \(voiceTool)",
             "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled))",
-            "- 点按热键模式 / Tap Hotkey Mode: \(voiceTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceTapModeEnabled), session_enabled=\(voiceTapSessionEnabled))",
+            "- 点按热键模式 / Tap Hotkey Mode: \(voiceFnTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceFnTapModeEnabled), session_enabled=\(voiceTapSessionEnabled))",
             "- 已验证工具绑定 / Verified Voice Binding: \(verifiedVoiceBindingSummary)",
             "- 全局快捷键直通 / Bypass Input Source Switch: \(bypassInputSourceSwitching ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
             "- 自动停麦上限 / Voice Auto-Stop: \(voiceAutoStopMinutes) min",
@@ -434,7 +434,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "remote_model=\(remoteModel) " +
             "voice_tool=\(voiceTool) " +
             "voice_key=\(configuredVoiceKeyMode) " +
-            "tap_mode=\(voiceTapModeEnabled)"
+            "tap_mode=\(voiceFnTapModeEnabled)"
     }
 }
 

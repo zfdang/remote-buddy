@@ -269,7 +269,7 @@ struct LocalDiagnosticTests {
         settings.setOnboardingVoiceTool(.typeless)
         settings.voiceKeyMode = .suggestedShortcut
         settings.temporaryVoiceKeyMode = .rightCommand
-        settings.voiceTapModeEnabled = true
+        settings.voiceFnTapModeEnabled = true
         settings.bypassInputSourceSwitching = true
         settings.voiceAutoStopDuration = .fifteenMinutes
         settings.g9n9nBluetoothLogRecoveryEnabled = true

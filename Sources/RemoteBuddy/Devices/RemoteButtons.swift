@@ -55,19 +55,21 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         return self == .ok ? 49 : nil
     }
 
-    var directPassthroughKeySymbol: String? {
+    @MainActor
+    func directPassthroughKeySymbol(using localization: LocalizationStore) -> String? {
         switch self {
         case .up: return "↑"
         case .down: return "↓"
         case .left: return "←"
         case .right: return "→"
-        case .ok: return "Space"
+        case .ok: return ButtonAction.space.displayName(using: localization)
         default: return nil
         }
     }
 
-    var directPassthroughBadgeLabel: String? {
-        guard let symbol = directPassthroughKeySymbol,
+    @MainActor
+    func directPassthroughBadgeLabel(using localization: LocalizationStore) -> String? {
+        guard let symbol = directPassthroughKeySymbol(using: localization),
               let keyCode = directPassthroughKeyCode else { return nil }
         return "\(symbol) · key code \(keyCode)"
     }
@@ -79,19 +81,17 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .down: return "\(ButtonAction.arrowDown.displayName(using: localization)) ↓"
         case .left: return "\(ButtonAction.arrowLeft.displayName(using: localization)) ←"
         case .right: return "\(ButtonAction.arrowRight.displayName(using: localization)) →"
-        case .ok:
-            let spaceName = ButtonAction.space.displayName(using: localization)
-            return spaceName == "Space" ? "Space" : "\(spaceName) Space"
+        case .ok: return ButtonAction.space.displayName(using: localization)
         default: return nil
         }
     }
 
     @MainActor
     func directPassthroughSummary(using localization: LocalizationStore, detailed: Bool) -> String {
-        if detailed, let badge = directPassthroughBadgeLabel {
+        if detailed, let badge = directPassthroughBadgeLabel(using: localization) {
             return "\(localization.text("action.direct_passthrough")) (\(badge))"
         }
-        if let symbol = directPassthroughKeySymbol {
+        if let symbol = directPassthroughKeySymbol(using: localization) {
             return "\(symbol) \(localization.text("action.direct_passthrough.tag"))"
         }
         return localization.text("action.direct_passthrough")

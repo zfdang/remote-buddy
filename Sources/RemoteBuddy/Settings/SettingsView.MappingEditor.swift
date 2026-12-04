@@ -387,7 +387,7 @@ extension SettingsView {
                         !$0.isInstalled(in: installedBundleIdentifiers)
                     } ?? false
                     let shortcutLabel = action == .directPassthrough
-                        ? (button.directPassthroughBadgeLabel ?? action.shortcutDisplayLabel)
+                        ? (button.directPassthroughBadgeLabel(using: localization) ?? action.shortcutDisplayLabel)
                         : action.shortcutDisplayLabel
                     Button {
                         onSelect(action)

@@ -176,7 +176,7 @@
 "action.direct_passthrough.tag" = "直通";
 "action.direct_passthrough.help" = "按下时立即发送按键，松开时立即结束。适合观看视频时按住开启倍速播放，不支持双击与长按手势。";
 "action.direct_passthrough.help.directional" = "按下时立即发送 %@（key code %d），松开时立即结束。适合观看视频时按住开启倍速播放，不支持双击与长按手势。";
-"action.direct_passthrough.help.ok_space" = "按下时立即映射发送 Space 键（key code %d），松开时立即结束。适合在浏览器或播放器中按住开启倍速播放，不支持双击与长按手势。";
+"action.direct_passthrough.help.ok_space" = "按下时立即映射发送空格键（Space，key code %d），松开时立即结束。适合在浏览器或播放器中按住开启倍速或持续快进，不支持双击与长按手势。";
 "button_mapping.direct_passthrough.active_note" = "当前按键已设置为「按键直通」，按下时立即发送按键、松开时立即结束，不支持双击与长按手势。";
 "button_mapping.direct_passthrough.active_note.with_key" = "当前按键已设置为「按键直通」（%@，key code %d），按下时立即发送按键、松开时立即结束，不支持双击与长按手势。";
 "action.scroll_up" = "向上滚动";

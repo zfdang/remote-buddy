@@ -93,7 +93,7 @@ extension HIDRemoteMonitor {
     ) {
         cancelDirectPassthroughRepeat(for: usage)
         guard button.directPassthroughKeyCode != nil,
-              !(button.isDirectional && frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
+              !(button.supportsDirectPassthrough && frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
               let timing = directPassthroughRepeatTiming()
         else { return }
 
@@ -118,7 +118,7 @@ extension HIDRemoteMonitor {
                 return
             }
             let passthroughAction = ConfiguredButtonAction(action: .directPassthrough, shortcut: nil)
-            guard !(button.isDirectional && self.frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
+            guard !(button.supportsDirectPassthrough && self.frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
                   self.allowsDeliveryInCurrentFrontmostApplication(
                       for: button,
                       trigger: .singleClick,

@@ -186,33 +186,32 @@ struct DirectionKeysPassthroughTests {
     }
 
     @Test func directPassthroughLabelsAndHelpSpecifyTargetKeyAndKeyCode() {
-        #expect(RemoteButton.up.directPassthroughBadgeLabel == "↑ · key code 126")
-        #expect(RemoteButton.down.directPassthroughBadgeLabel == "↓ · key code 125")
-        #expect(RemoteButton.left.directPassthroughBadgeLabel == "← · key code 123")
-        #expect(RemoteButton.right.directPassthroughBadgeLabel == "→ · key code 124")
-        #expect(RemoteButton.ok.directPassthroughBadgeLabel == "Space · key code 49")
-        #expect(RemoteButton.back.directPassthroughBadgeLabel == nil)
-
         let defaults = EphemeralUserDefaults()
         let store = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         store.select(.simplifiedChinese)
-        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: false) == "Space 直通")
-        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: true) == "按键直通 (Space · key code 49)")
+        #expect(RemoteButton.up.directPassthroughBadgeLabel(using: store) == "↑ · key code 126")
+        #expect(RemoteButton.down.directPassthroughBadgeLabel(using: store) == "↓ · key code 125")
+        #expect(RemoteButton.left.directPassthroughBadgeLabel(using: store) == "← · key code 123")
+        #expect(RemoteButton.right.directPassthroughBadgeLabel(using: store) == "→ · key code 124")
+        #expect(RemoteButton.ok.directPassthroughBadgeLabel(using: store) == "空格 · key code 49")
+        #expect(RemoteButton.back.directPassthroughBadgeLabel(using: store) == nil)
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: false) == "空格 直通")
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: true) == "按键直通 (空格 · key code 49)")
         #expect(RemoteButton.up.directPassthroughSummary(using: store, detailed: true) == "按键直通 (↑ · key code 126)")
-        #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("Space"))
+        #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("空格"))
         #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("key code 49"))
         #expect(RemoteButton.right.directPassthroughHelpText(using: store).contains("key code 124"))
-        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("Space"))
-        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("key code 49"))
+        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("（空格，key code 49）"))
 
         store.select(.english)
+        #expect(RemoteButton.ok.directPassthroughBadgeLabel(using: store) == "Space · key code 49")
         #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: false) == "Space Passthrough")
         #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: true) == "Direct Passthrough (Space · key code 49)")
         #expect(RemoteButton.left.directPassthroughSummary(using: store, detailed: true) == "Direct Passthrough (← · key code 123)")
         #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("Space (key code 49)"))
         #expect(RemoteButton.down.directPassthroughHelpText(using: store).contains("key code 125"))
-        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("key code 49"))
+        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("(Space, key code 49)"))
     }
 
     @Test(arguments: [false, true])
@@ -334,6 +333,48 @@ struct DirectionKeysPassthroughTests {
             monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
             #expect(events.count == 2)
             #expect(events[1].down == false)
+            monitor.disconnectSimulatedDevice()
+        }
+    }
+
+    @Test(arguments: [RemoteButton.right, .ok])
+    func directPassthroughDoesNotAutorepeatWhileRemoteBuddyIsFrontmost(button: RemoteButton) throws {
+        try withSettings { settings in
+            let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(profile)
+            settings.setAction(.directPassthrough, for: button, trigger: .singleClick)
+
+            let clock = ControlledTestScheduler()
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
+            let monitor = HIDRemoteMonitor(
+                settings: settings,
+                profileID: profile,
+                scheduler: clock,
+                runtimePermissions: { true },
+                nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, _ in true },
+                frontmostBundleIdentifier: { PresetApplication.remoteBuddy.bundleIdentifier },
+                diagnosticLogger: { _ in },
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
+                    return true
+                },
+                directPassthroughRepeatTiming: {
+                    DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
+                },
+                appSwitcherHardwareFlags: { [] }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "sim-self-front", profileID: profile, isSeized: true)
+
+            let usage = button.hidUsage
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
+            clock.advance(to: 1200)
+            #expect(events.count == 1)
+            #expect(events[0].code == button.directPassthroughKeyCode && events[0].down && !events[0].isAutorepeat)
+
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.count == 2)
+            #expect(events[1].code == button.directPassthroughKeyCode && !events[1].down)
             monitor.disconnectSimulatedDevice()
         }
     }

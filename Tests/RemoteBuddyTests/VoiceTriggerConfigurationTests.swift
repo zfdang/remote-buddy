@@ -478,7 +478,7 @@ struct VoiceTriggerConfigurationTests {
 
     @Test func voiceShortcutPresetsMatchTheSupportedMenuChoices() {
         let expected: [NSEvent.ModifierFlags] = [[.control, .shift], [.control, .option], [.control, .command]]
-        let chords: [VoiceKeyMode] = [(UInt16(15), "R"), (UInt16(9), "V")].flatMap { keyCode, label in
+        let chords: [VoiceKeyMode] = [(UInt16(15), "R"), (UInt16(9), "V"), (UInt16(17), "T")].flatMap { keyCode, label in
             expected.map { .shortcut(CustomKeyboardShortcut(keyCode: keyCode, modifierFlags: $0, keyLabel: label)) }
         }
         #expect(VoiceKeyMode.suggestedShortcut == .shortcut(CustomKeyboardShortcut(
@@ -486,8 +486,8 @@ struct VoiceTriggerConfigurationTests {
         )))
         #expect(VoiceKeyMode.shortcutPresets == chords)
         #expect(VoiceKeyMode.allCases == [.function, .rightOption, .rightCommand] + chords)
-        #expect(VoiceKeyMode.allCases.count == 9)
-        #expect(Set(VoiceKeyMode.allCases).count == 9)
+        #expect(VoiceKeyMode.allCases.count == 12)
+        #expect(Set(VoiceKeyMode.allCases).count == 12)
         #expect(!VoiceKeyMode.allCases.contains(.leftCommand))
         #expect(!VoiceKeyMode.allCases.contains(.leftOption))
         for preset in VoiceKeyMode.allCases {

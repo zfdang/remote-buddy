@@ -320,7 +320,7 @@ extension OnboardingView {
     }
 
     var voiceToolGuideGesture: VoiceGestureMode {
-        settings.selectedVoiceTrigger.voiceTapModeEnabled ? .toggle : .hold
+        settings.selectedVoiceTrigger.voiceFnTapModeEnabled ? .toggle : .hold
     }
 
     var voiceToolGuideShortcutDisplayName: String {

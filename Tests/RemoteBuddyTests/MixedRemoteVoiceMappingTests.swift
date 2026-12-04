@@ -14,7 +14,7 @@ struct MixedRemoteVoiceMappingTests {
         let google = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.setOnboardingVoiceTool(.other)
         settings.voiceKeyMode = mode
-        settings.voiceTapModeEnabled = tapMode
+        settings.voiceFnTapModeEnabled = tapMode
         let model = BridgeAppModel(settings: settings)
         var mappings: [HIDUsageMapping] = []
         let mapper = RemoteHIDKeyMapper(serviceProvider: {
@@ -41,7 +41,7 @@ struct MixedRemoteVoiceMappingTests {
         let google = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.setOnboardingVoiceTool(.weixin)
         settings.voiceKeyMode = .function
-        settings.voiceTapModeEnabled = false
+        settings.voiceFnTapModeEnabled = false
         let model = BridgeAppModel(settings: settings)
         for profile in [google, xiaomi] {
             settings.selectRemoteProfile(profile)

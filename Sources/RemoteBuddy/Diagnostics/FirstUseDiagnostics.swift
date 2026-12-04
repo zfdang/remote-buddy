@@ -378,7 +378,7 @@ struct FirstUseDiagnosticSnapshot {
     let voiceTool: OnboardingVoiceTool
     let voiceKeyMode: VoiceKeyMode
     let voiceShortcutName: String
-    var voiceTapModeEnabled = false
+    var voiceFnTapModeEnabled = false
     let context: FirstUseDiagnosticContext
     let voiceAttempt: FirstUseVoiceAttemptDiagnostic
     let bluetoothStatus: String
@@ -407,7 +407,7 @@ struct FirstUseDiagnosticSnapshot {
                 userBinding: voiceBinding
               ) else { return false }
         return voiceBinding.shortcut == voiceKeyMode &&
-            plan.fnTapModeEnabled == voiceTapModeEnabled
+            plan.fnTapModeEnabled == voiceFnTapModeEnabled
     }
 
     var redactedText: String {
@@ -435,7 +435,7 @@ struct FirstUseDiagnosticSnapshot {
             "voice_tool=\(voiceTool.rawValue)",
             "voice_key_mode=\(voiceKeyMode.rawValue)",
             "voice_shortcut=\(voiceShortcutName)",
-            "voice_tap_mode_enabled=\(voiceTapModeEnabled)",
+            "voice_fn_tap_mode_enabled=\(voiceFnTapModeEnabled)",
             "onboarding_voice_key_policy=\(onboardingVoiceKeyPolicy)",
             "voice_key_policy_compliant=\(voiceKeyPolicyCompliant)",
             "control_source=\(controlSource.rawValue)",

@@ -91,7 +91,7 @@ extension BridgeAppModel {
             )
         let reapplyMappings = Self.shouldReapplyHIDSettingsBeforeVoiceStart(
             mode: settings.effectiveVoiceKeyMode,
-            fnTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            fnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             requiresOrderedFn: requiresOrderedVoiceFn,
             hasHardwareVoiceKey: !(bridge.identifiedModel?.isATVVRemote == true),
             hasMatchingHIDServices: voiceFunctionMapper.hasMatchingServices,
@@ -114,7 +114,7 @@ extension BridgeAppModel {
         }
         guard Self.canStartBluetoothVoice(
             mode: settings.effectiveVoiceKeyMode,
-            voiceTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            voiceFnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             isVoiceKeyNeutralized: voiceFunctionMapper.isVoiceKeyNeutralized,
             hasHardwareVoiceKey: !(bridge.identifiedModel?.isATVVRemote == true),
             accessibilityGranted: currentPermissionSnapshot.accessibilityGranted,
@@ -162,7 +162,7 @@ extension BridgeAppModel {
         updateVoiceKeyState(
             streaming: true,
             forceSoftware: requiresOrderedVoiceFn ||
-                (bridge.identifiedModel?.isATVVRemote == true && !settings.effectiveVoiceTapModeEnabled),
+                (bridge.identifiedModel?.isATVVRemote == true && !settings.effectiveVoiceFnTapModeEnabled),
             completion: { [self] activated in
             guard activated else {
                 if g9n9nSmartToggle.ownerBridgeID == identifier {

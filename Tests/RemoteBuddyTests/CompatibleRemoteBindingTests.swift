@@ -244,7 +244,7 @@ struct CompatibleRemoteBindingTests {
         try withSettings { settings in
             settings.setOnboardingVoiceTool(.voiceBuddy)
             settings.voiceKeyMode = .leftCommand
-            settings.voiceTapModeEnabled = false
+            settings.voiceFnTapModeEnabled = false
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(profile)
             settings.completeOnboarding()

@@ -251,7 +251,7 @@ extension BridgeAppModel {
             }
             return handled
         }
-        if settings.effectiveVoiceTapModeEnabled,
+        if settings.effectiveVoiceFnTapModeEnabled,
            let intent = VoiceInputDestinationIntent.resolve(configured: configured, applicationProfile: applicationProfile) {
             voiceInputDestinationCoordinator.beginTargetSwitch(intent: intent) { [weak self] requestID in
                 guard self != nil else { return }
@@ -274,7 +274,7 @@ extension BridgeAppModel {
     }
 
     func handleVoiceInputDestinationState(_ state: VoiceInputDestinationState) {
-        guard settings.effectiveVoiceTapModeEnabled else { return }
+        guard settings.effectiveVoiceFnTapModeEnabled else { return }
         switch state {
         case .waiting:
             voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting_for_input")

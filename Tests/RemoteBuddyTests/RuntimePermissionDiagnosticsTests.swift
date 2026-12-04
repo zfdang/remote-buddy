@@ -241,7 +241,7 @@ struct RuntimePermissionDiagnosticsTests {
             voiceTool: .unselected,
             voiceKeyMode: .function,
             voiceShortcutName: "Fn/Globe",
-            voiceTapModeEnabled: false,
+            voiceFnTapModeEnabled: false,
             context: remoteContext,
             voiceAttempt: FirstUseVoiceAttemptDiagnostic(
                 attemptID: 0,
@@ -849,9 +849,9 @@ struct RuntimePermissionDiagnosticsTests {
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: missingBoth) == .none)
 
         // Enabling Fn tap, a non-Fn voice shortcut, or an app integration requests Accessibility directly.
-        settings.voiceTapModeEnabled = true
+        settings.voiceFnTapModeEnabled = true
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: missingBoth) == .accessibility)
-        settings.voiceTapModeEnabled = false
+        settings.voiceFnTapModeEnabled = false
 
         settings.voiceKeyMode = .rightOption
         #expect(model.nextHIDPermissionRequest(permissionSnapshot: missingBoth) == .accessibility)

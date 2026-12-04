@@ -17,7 +17,7 @@ extension OnboardingView {
             voiceTool: settings.onboardingVoiceTool,
             voiceKeyMode: voiceKeyMode,
             voiceShortcutName: voiceKeyMode.displayName(using: localization),
-            voiceTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            voiceFnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             context: diagnosticContext,
             voiceAttempt: diagnosticVoiceAttempt,
             bluetoothStatus: model.connectionStatus.key,

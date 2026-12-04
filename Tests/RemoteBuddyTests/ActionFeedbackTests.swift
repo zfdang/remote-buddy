@@ -289,7 +289,7 @@ struct ActionFeedbackTests {
         let settings = AppSettings(defaults: defaults)
         settings.hideAllActionFeedback = false
         settings.hideSuccessActionFeedback = false
-        settings.voiceTapModeEnabled = fnTapModeEnabled
+        settings.voiceFnTapModeEnabled = fnTapModeEnabled
 
         var recordedLogs: [String] = []
         let center = ActionFeedbackCenter(
@@ -387,7 +387,7 @@ struct ActionFeedbackTests {
         let settings = AppSettings(defaults: defaults)
         settings.hideAllActionFeedback = false
         settings.hideSuccessActionFeedback = false
-        settings.voiceTapModeEnabled = fnTapModeEnabled
+        settings.voiceFnTapModeEnabled = fnTapModeEnabled
 
         let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
         center.configureStandardActions(openSystemSettings: {}, reselectAction: {})

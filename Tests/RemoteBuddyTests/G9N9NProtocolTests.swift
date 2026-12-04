@@ -388,11 +388,11 @@ struct G9N9NProtocolTests {
     }
 
     @Test func atvvDrivenVoiceUsesSoftwareShortcutRatherThanXiaomiFnMapping() {
-        #expect(BridgeAppModel.canStartBluetoothVoice(mode: .function, voiceTapModeEnabled: true,
+        #expect(BridgeAppModel.canStartBluetoothVoice(mode: .function, voiceFnTapModeEnabled: true,
             isVoiceKeyNeutralized: false, hasHardwareVoiceKey: false, accessibilityGranted: true))
         #expect(!BridgeAppModel.canStartBluetoothVoice(mode: .function,
             isVoiceKeyNeutralized: false, hasHardwareVoiceKey: false, accessibilityGranted: false))
-        #expect(!BridgeAppModel.canStartBluetoothVoice(mode: .function, voiceTapModeEnabled: true,
+        #expect(!BridgeAppModel.canStartBluetoothVoice(mode: .function, voiceFnTapModeEnabled: true,
             isVoiceKeyNeutralized: false, hasHardwareVoiceKey: true, accessibilityGranted: true))
     }
 }

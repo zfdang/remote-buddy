@@ -55,8 +55,7 @@ final class AppSettings: ObservableObject {
         static let receiveUpdateNotifications = "receiveUpdateNotifications"
         static let diagnosticLoggingEnabled = AppLogger.diagnosticLoggingEnabledKey
         static let g9n9nBluetoothLogRecoveryEnabled = "g9n9nBluetoothLogRecoveryEnabled"
-        // Keep the existing UserDefaults key string so upgrades preserve saved tap mode settings.
-        static let voiceTapModeEnabled = "voiceFnTapModeEnabled"
+        static let voiceFnTapModeEnabled = "voiceFnTapModeEnabled"
         static let voiceKeyMode = "voiceKeyMode"
         static let voiceAutoStopMinutes = "voiceAutoStopMinutes"
         static let hideAllActionFeedback = "hideAllActionFeedback"
@@ -290,11 +289,11 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    @Published var voiceTapModeEnabled: Bool {
+    @Published var voiceFnTapModeEnabled: Bool {
         didSet {
             defaults.set(
-                voiceTapModeEnabled,
-                forKey: Keys.voiceTapModeEnabled
+                voiceFnTapModeEnabled,
+                forKey: Keys.voiceFnTapModeEnabled
             )
         }
     }
@@ -440,7 +439,7 @@ final class AppSettings: ObservableObject {
 
     var selectedVoiceTrigger: VoiceTriggerConfiguration {
         onboardingVoiceTrigger ?? VoiceTriggerConfiguration(
-            voiceKeyMode: voiceKeyMode, voiceTapModeEnabled: voiceTapModeEnabled)
+            voiceKeyMode: voiceKeyMode, voiceFnTapModeEnabled: voiceFnTapModeEnabled)
     }
 
     var isTestingVoiceTrigger: Bool {
@@ -455,8 +454,8 @@ final class AppSettings: ObservableObject {
         return temporaryVoiceKeyMode ?? voiceKeyMode
     }
 
-    var effectiveVoiceTapModeEnabled: Bool {
-        guard isTestingVoiceTrigger, let binding = stagedVoiceToolBinding else { return voiceTapModeEnabled }
+    var effectiveVoiceFnTapModeEnabled: Bool {
+        guard isTestingVoiceTrigger, let binding = stagedVoiceToolBinding else { return voiceFnTapModeEnabled }
         return binding.gestureMode == .toggle
     }
 
@@ -586,7 +585,7 @@ final class AppSettings: ObservableObject {
             ? true
             : defaults.bool(forKey: Keys.diagnosticLoggingEnabled)
         g9n9nBluetoothLogRecoveryEnabled = defaults.bool(forKey: Keys.g9n9nBluetoothLogRecoveryEnabled)
-        voiceTapModeEnabled = defaults.bool(forKey: Keys.voiceTapModeEnabled)
+        voiceFnTapModeEnabled = defaults.bool(forKey: Keys.voiceFnTapModeEnabled)
         voiceKeyMode = VoiceKeyMode(
             rawValue: defaults.string(forKey: Keys.voiceKeyMode) ?? ""
         ) ?? .suggestedShortcut

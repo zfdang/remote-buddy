@@ -704,7 +704,7 @@ struct VoiceInputActivationTests {
         let settings = model.settings
         let original = VoiceKeyMode.suggestedShortcut
         settings.voiceKeyMode = original
-        settings.voiceTapModeEnabled = true
+        settings.voiceFnTapModeEnabled = true
         settings.hideAllActionFeedback = true
         model.started = true
         defer { model.started = false }
@@ -728,7 +728,7 @@ struct VoiceInputActivationTests {
         #expect(refreshes == 1)
         #expect(settings.effectiveVoiceKeyMode == alternate)
         #expect(settings.selectedVoiceTrigger.voiceKeyMode == original)
-        #expect(settings.effectiveVoiceTapModeEnabled)
+        #expect(settings.effectiveVoiceFnTapModeEnabled)
         #expect(!model.isStreaming && !model.voiceSession.isActive)
         #expect(AppSettings(defaults: defaults).effectiveVoiceKeyMode == original)
 
@@ -738,7 +738,7 @@ struct VoiceInputActivationTests {
         model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: { refreshes += 1 })
         #expect(refreshes == 2)
         #expect(settings.effectiveVoiceKeyMode == original)
-        #expect(settings.voiceTapModeEnabled)
+        #expect(settings.voiceFnTapModeEnabled)
     }
 
     @Test func temporaryVoiceShortcutRejectsMissingHotkeysAndBuiltInDictation() {
@@ -938,7 +938,7 @@ struct VoiceInputActivationTests {
         for (tool, mode, tapMode, forceSoftware) in cases {
             model.settings.setOnboardingVoiceTool(tool)
             model.settings.voiceKeyMode = mode
-            model.settings.voiceTapModeEnabled = tapMode
+            model.settings.voiceFnTapModeEnabled = tapMode
             model.unavailableVoiceToolPrompt = nil
             var posted: [Bool] = []
             var completionResult: Bool?
@@ -959,7 +959,7 @@ struct VoiceInputActivationTests {
         available = true
         model.settings.setOnboardingVoiceTool(.chatterfly)
         model.settings.voiceKeyMode = .suggestedShortcut
-        model.settings.voiceTapModeEnabled = false
+        model.settings.voiceFnTapModeEnabled = false
         model.unavailableVoiceToolPrompt = nil
         var posted: [Bool] = []
         #expect(model.updateVoiceKeyState(

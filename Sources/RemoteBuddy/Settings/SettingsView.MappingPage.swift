@@ -357,7 +357,7 @@ extension SettingsView {
                 )
             }
             Label(original.displayName(using: localization), systemImage: "keyboard")
-            Label(localization.text(settings.voiceTapModeEnabled
+            Label(localization.text(settings.voiceFnTapModeEnabled
                 ? "settings.integration.tap_enabled" : "settings.integration.tap_disabled"),
                 systemImage: "hand.tap")
         }

@@ -2,5 +2,5 @@ import Foundation
 
 struct VoiceTriggerConfiguration: Codable, Equatable {
     let voiceKeyMode: VoiceKeyMode
-    let voiceTapModeEnabled: Bool
+    let voiceFnTapModeEnabled: Bool
 }

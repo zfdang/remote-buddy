@@ -830,8 +830,10 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .right, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .commandRefresh)
             #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .disabled)
-            #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: g9n9nID).action == .commandClose)
+            #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: g9n9nID).action == .nextTab)
             #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .disabled)
+            #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .commandClose)
+            #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .disabled)
         }
 
         // Global / other apps keep standard directional arrow keys and media defaults.
@@ -885,25 +887,29 @@ struct ApplicationButtonProfileTests {
         tap(5) // left -> direct passthrough (keyCode 123)
         tap(6) // right -> direct passthrough (keyCode 124)
         tap(14) // youtube -> reload
-        tap(15) // netflix -> close
+        tap(15) // netflix -> next tab
+        tap(1) // power -> close tab
         front = chrome
         tap(5) // left -> direct passthrough in Chrome
         tap(6) // right -> direct passthrough in Chrome
         tap(14) // youtube -> reload in Chrome
-        tap(15) // netflix -> close in Chrome
+        tap(15) // netflix -> next tab in Chrome
+        tap(1) // power -> close tab in Chrome
         front = notes
         tap(3) // up in Notes
         tap(14) // youtube in Notes
 
-        #expect(performed.count == 8)
+        #expect(performed.count == 10)
         #expect(performed[0].action == .scrollUp)
         #expect(performed[1].action == .scrollDown)
         #expect(performed[2].action == .commandRefresh)
-        #expect(performed[3].action == .commandClose)
-        #expect(performed[4].action == .commandRefresh)
-        #expect(performed[5].action == .commandClose)
-        #expect(performed[6].action == .arrowUp)
-        #expect(performed[7].action == .previousCommandLeft)
+        #expect(performed[3].action == .nextTab)
+        #expect(performed[4].action == .commandClose)
+        #expect(performed[5].action == .commandRefresh)
+        #expect(performed[6].action == .nextTab)
+        #expect(performed[7].action == .commandClose)
+        #expect(performed[8].action == .arrowUp)
+        #expect(performed[9].action == .previousCommandLeft)
 
         #expect(directKeyEvents.count == 8)
         #expect(directKeyEvents[0].code == 123 && directKeyEvents[0].down)
@@ -952,6 +958,23 @@ struct ApplicationButtonProfileTests {
         #expect(performed.isEmpty)
         #expect(directKeyEvents.count == 2)
         #expect(directKeyEvents[1].code == 123 && !directKeyEvents[1].down)
+
+        // Holding Power in Safari disables hold-repeat and performs close only once without repeating.
+        performed.removeAll()
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 1, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.map(\.action) == [.commandClose])
+        clock.advance(to: clock.now + HIDRemoteTiming.repeatStartMilliseconds + 250)
+        #expect(performed.map(\.action) == [.commandClose])
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 0, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.map(\.action) == [.commandClose])
     }
 
     @Test func legacyChromecastMigrationSeedsBrowsersOnceAndRespectsUserDeletion() throws {

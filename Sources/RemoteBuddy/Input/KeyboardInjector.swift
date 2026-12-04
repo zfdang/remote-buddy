@@ -330,6 +330,9 @@ enum KeyboardInjector {
         case .commandRefresh:
             return ShortcutEventSequence.send(keyCode: 15, modifiers: .maskCommand,
                 hardwareFlags: shortcutHardwareFlags, eventPoster: shortcutEventPoster)
+        case .nextTab:
+            return ShortcutEventSequence.send(keyCode: 48, modifiers: .maskControl,
+                hardwareFlags: shortcutHardwareFlags, eventPoster: shortcutEventPoster)
         case .commandDelete:
             return ShortcutEventSequence.send(keyCode: 51, modifiers: .maskCommand,
                 hardwareFlags: shortcutHardwareFlags, eventPoster: shortcutEventPoster)

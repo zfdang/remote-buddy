@@ -53,6 +53,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.screenshot.detailedDisplayName(using: store) == "截屏 (⇧⌘5)")
         #expect(ButtonAction.commandCopy.detailedDisplayName(using: store) == "复制 (⌘C)")
         #expect(ButtonAction.commandRefresh.detailedDisplayName(using: store) == "刷新 (⌘R)")
+        #expect(ButtonAction.nextTab.detailedDisplayName(using: store) == "下一个标签页 (⌃Tab)")
         #expect(ButtonAction.commandMinimize.detailedDisplayName(using: store) == "最小化窗口 (⌘M)")
         #expect(ButtonAction.space.detailedDisplayName(using: store) == "空格 (Space)")
         #expect(ButtonAction.tab.detailedDisplayName(using: store) == "切换焦点 (⇥)")
@@ -64,6 +65,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.notificationCenter.detailedDisplayName(using: store) == "Notification Center (fn N)")
         #expect(ButtonAction.commandCopy.detailedDisplayName(using: store) == "Copy (⌘C)")
         #expect(ButtonAction.commandRefresh.detailedDisplayName(using: store) == "Reload (⌘R)")
+        #expect(ButtonAction.nextTab.detailedDisplayName(using: store) == "Next Tab (⌃Tab)")
         #expect(ButtonAction.commandMinimize.detailedDisplayName(using: store) == "Minimize Window (⌘M)")
 
         // Non-shortcut actions should not display a shortcut badge
@@ -83,6 +85,26 @@ struct ButtonActionCatalogTests {
         #expect(keys[0].0 == 49 && keys[0].1.isEmpty)
         #expect(keys[1].0 == 48 && keys[1].1.isEmpty)
 
+        var shortcutEvents: [(keyCode: Int64, type: CGEventType, flags: CGEventFlags)] = []
+        #expect(KeyboardInjector.send(
+            .nextTab,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            shortcutEventPoster: { event in
+                shortcutEvents.append((
+                    event.getIntegerValueField(.keyboardEventKeycode),
+                    event.type,
+                    event.flags
+                ))
+                return true
+            },
+            shortcutHardwareFlags: { [] }
+        ))
+        let tabKeyEvents = shortcutEvents.filter { $0.type == .keyDown || $0.type == .keyUp }
+        #expect(tabKeyEvents.count == 2)
+        #expect(tabKeyEvents[0].keyCode == 48 && tabKeyEvents[0].type == .keyDown && tabKeyEvents[0].flags.contains(.maskControl))
+        #expect(tabKeyEvents[1].keyCode == 48 && tabKeyEvents[1].type == .keyUp && tabKeyEvents[1].flags.contains(.maskControl))
+
         var mediaKeys: [Int32] = []
         #expect(KeyboardInjector.send(.brightnessUp, accessibilityTrusted: { true }, secureInputEnabled: { false },
             systemKeyPoster: { mediaKeys.append($0) }))
@@ -95,8 +117,9 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.space.requiresNonSecureInput == true)
         #expect(ButtonAction.tab.requiresNonSecureInput == true)
         #expect(ButtonAction.commandMinimize.category == .basicKeys)
+        #expect(ButtonAction.nextTab.category == .basicKeys)
         for action: ButtonAction in [
-            .commandRefresh, .commandMinimize, .missionControl, .notificationCenter, .spotlight, .spaceLeft, .spaceRight,
+            .commandRefresh, .nextTab, .commandMinimize, .missionControl, .notificationCenter, .spotlight, .spaceLeft, .spaceRight,
             .lockScreen, .screenshot, .brightnessUp, .brightnessDown,
             .openDeepSeekHarness, .openWorkBuddy, .openChatGPT, .openVSCode,
             .openGhostty, .openITerm2, .openTerminal, .openFeishu, .openDingTalk,

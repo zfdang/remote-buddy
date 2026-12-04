@@ -927,9 +927,19 @@ extension AppSettings {
             trigger: .singleClick
         )
         profile.setAction(
-            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+            ConfiguredButtonAction(action: .nextTab, shortcut: nil),
             for: .netflix,
             trigger: .singleClick
+        )
+        profile.setAction(
+            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+            for: .power,
+            trigger: .singleClick
+        )
+        profile.setAction(
+            .disabled,
+            for: .power,
+            trigger: .longPress
         )
         return profile
     }

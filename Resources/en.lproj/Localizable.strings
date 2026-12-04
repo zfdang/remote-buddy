@@ -915,7 +915,7 @@
 "button_mapping.macro_step_count" = "%d-step sequence";
 
 /* Common phrases */
-"action.open_common_phrases" = "Open Common Phrases";
+"action.open_common_phrases" = "Open Common Phrases Panel";
 "action.text_snippet" = "Insert Phrase Directly";
 "text_snippet.input_title" = "Phrase to Insert Directly";
 "text_snippet.fill_from_library" = "Fill from Phrase Library";
@@ -938,7 +938,7 @@
 "common_phrases.panel_hint" = "Press a button to insert its phrase\nPress Back, Voice, or Power to close";
 "common_phrases.panel_hint_back_voice" = "Press a button to insert its phrase\nPress Back or Voice to close";
 "common_phrases.close" = "Close Common Phrases";
-"common_phrases.settings_hint" = "Assign Open Common Phrases to a remote button. Phrases stay on this Mac. Some editors use a temporary clipboard paste; the app attempts to restore previous contents and keeps any detected new copy.";
+"common_phrases.settings_hint" = "Assign Open Common Phrases Panel to a remote button. Phrases stay on this Mac. Some editors use a temporary clipboard paste; the app attempts to restore previous contents and keeps any detected new copy.";
 "common_phrases.assign_hint" = "Button Assignments";
 "common_phrases.assign_selected" = "Assign the saved phrase to a button";
 "common_phrases.key.up" = "Up";
@@ -974,7 +974,7 @@
 "common_phrases.error.no_phrase" = "No phrase is assigned to this button. Assign one in Common Phrases.";
 "common_phrases.error.accessibility_required" = "Allow Remote Buddy in System Settings → Accessibility (new name: Device Control and Data Access).";
 "common_phrases.error.input_unavailable" = "The current input location could not be verified. Click the target input field and try again; some apps may not support macOS Accessibility field detection.";
-"common_phrases.error.target_changed" = "The input target changed. Open Common Phrases again.";
+"common_phrases.error.target_changed" = "The input target changed. Open Common Phrases Panel again.";
 "common_phrases.error.clipboard_write_failed" = "Could not safely save or write the clipboard. Allow clipboard access if prompted, then try again.";
 "common_phrases.error.clipboard_permission_required" = "Clipboard access is currently restricted or asks for confirmation. Set Remote Buddy to Allow in System Settings → Privacy & Security → Paste from Other Apps, then try again.";
 "common_phrases.error.clipboard_restore_failed" = "Could not restore the clipboard after pasting. Check your clipboard.";

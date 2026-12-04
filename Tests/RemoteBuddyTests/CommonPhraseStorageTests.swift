@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import RemoteBuddy
 
@@ -614,6 +616,54 @@ struct CommonPhraseOwnershipTests {
             #expect(!routing.claims(button, source: "first"))
             #expect(routing.handle(button, phase: .press, source: "first") == .unhandled)
             #expect(routing.owner == "first")
+        }
+    }
+
+    @Test @MainActor func commonPhraseMappingRowGroupsEditButtonWithOpenPanelAction() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let localization = LocalizationStore(settings: settings)
+
+        localization.select(.english)
+        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Open Common Phrases Panel")
+        #expect(localization.text("common_phrases.adjust") == "Edit Common Phrases")
+        #expect(localization.text("common_phrases.settings_hint").contains("Open Common Phrases Panel"))
+        #expect(localization.text("common_phrases.error.target_changed").contains("Open Common Phrases Panel"))
+
+        localization.select(.simplifiedChinese)
+        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "打开常用语快捷面板")
+        #expect(localization.text("common_phrases.adjust") == "编辑常用语")
+        #expect(localization.text("common_phrases.settings_hint").contains("打开常用语快捷面板"))
+        #expect(localization.text("common_phrases.error.target_changed").contains("打开常用语快捷面板"))
+
+        #expect(
+            CommonPhrasesActionRow.layoutGroups(for: [.openCommonPhrases, .textSnippet]) ==
+                .init(showsOpenWithEdit: true, showsDirectSnippet: true)
+        )
+        #expect(
+            CommonPhrasesActionRow.layoutGroups(for: [.openCommonPhrases]) ==
+                .init(showsOpenWithEdit: true, showsDirectSnippet: false)
+        )
+        #expect(
+            CommonPhrasesActionRow.layoutGroups(for: [.textSnippet]) ==
+                .init(showsOpenWithEdit: false, showsDirectSnippet: true)
+        )
+
+        for language in [AppLanguage.simplifiedChinese, .english] {
+            localization.select(language)
+            let row = CommonPhrasesActionRow(
+                actions: [.openCommonPhrases, .textSnippet],
+                selectedAction: .openCommonPhrases,
+                onSelect: { _ in },
+                onEditCommonPhrases: {}
+            )
+            .padding(16)
+            .environmentObject(localization)
+
+            let controller = NSHostingController(rootView: row)
+            controller.view.layoutSubtreeIfNeeded()
+            #expect(controller.view.fittingSize.width > 0)
+            #expect(controller.view.fittingSize.height >= 34)
         }
     }
 }

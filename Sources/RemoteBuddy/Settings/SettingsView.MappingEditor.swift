@@ -11,6 +11,136 @@ struct OpenURLTestFeedback: Equatable {
     let succeeded: Bool
 }
 
+struct CommonPhrasesActionRow: View {
+    struct LayoutGroups: Equatable {
+        let showsOpenWithEdit: Bool
+        let showsDirectSnippet: Bool
+    }
+
+    static func layoutGroups(for actions: [ButtonAction]) -> LayoutGroups {
+        LayoutGroups(
+            showsOpenWithEdit: actions.contains(.openCommonPhrases),
+            showsDirectSnippet: actions.contains(.textSnippet)
+        )
+    }
+
+    @EnvironmentObject private var localization: LocalizationStore
+    let actions: [ButtonAction]
+    let selectedAction: ButtonAction
+    let onSelect: (ButtonAction) -> Void
+    let onEditCommonPhrases: () -> Void
+
+    var body: some View {
+        let groups = Self.layoutGroups(for: actions)
+        HStack(spacing: 12) {
+            if groups.showsOpenWithEdit {
+                HStack(spacing: 6) {
+                    actionButton(
+                        .openCommonPhrases,
+                        accessibilityIdentifier: "button-mapping.action.open-common-phrases"
+                    )
+                    Button(action: onEditCommonPhrases) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 12, weight: .medium))
+                            Text(localization.text("common_phrases.adjust"))
+                                .font(.system(size: 13, weight: .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 34)
+                        .fixedSize()
+                        .modifier(MappingActionTileSurface(isSelected: false))
+                    }
+                    .buttonStyle(.plain)
+                    .help(localization.text("common_phrases.adjust"))
+                    .accessibilityLabel(localization.text("common_phrases.adjust"))
+                    .accessibilityIdentifier("common-phrases-adjust")
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            if groups.showsOpenWithEdit && groups.showsDirectSnippet {
+                Divider()
+                    .frame(height: 20)
+            }
+
+            if groups.showsDirectSnippet {
+                actionButton(
+                    .textSnippet,
+                    accessibilityIdentifier: "button-mapping.action.text-snippet"
+                )
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func actionButton(_ action: ButtonAction, accessibilityIdentifier: String) -> some View {
+        let isSelected = selectedAction == action
+        return Button {
+            onSelect(action)
+        } label: {
+            MappingActionLabel(
+                title: action.displayName(using: localization),
+                shortcutLabel: action.shortcutDisplayLabel,
+                isSelected: isSelected,
+                systemImage: isSelected ? "checkmark.circle.fill" : "circle"
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
+private struct MappingActionLabel: View {
+    let title: String
+    var shortcutLabel: String? = nil
+    let isSelected: Bool
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: systemImage)
+                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+            Text(title).lineLimit(2).truncationMode(.tail)
+            Spacer(minLength: 4)
+            if let shortcutLabel {
+                Text(shortcutLabel)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(
+                        isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    )
+                    .fixedSize()
+            }
+        }
+        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+        .modifier(MappingActionTileSurface(isSelected: isSelected))
+    }
+}
+
+private struct MappingActionTileSurface: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        content
+            .background(isSelected ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.045), in: shape)
+            .overlay {
+                shape.stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.16))
+            }
+            .contentShape(shape)
+    }
+}
+
 extension SettingsView {
     func mappingTriggerEditor(
         _ button: RemoteButton,
@@ -198,12 +328,21 @@ extension SettingsView {
             Text(localization.text(category.localizationKey))
                 .font(.system(size: 14, weight: .semibold))
 
-            mappingActionGrid(
-                actions: actions,
-                selectedAction: selectedAction,
-                installedBundleIdentifiers: installedBundleIdentifiers,
-                onSelect: onSelect
-            )
+            if category == .commonPhrases {
+                CommonPhrasesActionRow(
+                    actions: actions,
+                    selectedAction: selectedAction,
+                    onSelect: onSelect,
+                    onEditCommonPhrases: { selectSection(.commonPhrases) }
+                )
+            } else {
+                mappingActionGrid(
+                    actions: actions,
+                    selectedAction: selectedAction,
+                    installedBundleIdentifiers: installedBundleIdentifiers,
+                    onSelect: onSelect
+                )
+            }
 
             if category == .directPassthrough {
                 HStack(alignment: .top, spacing: 10) {
@@ -241,7 +380,7 @@ extension SettingsView {
                     Button {
                         onSelect(action)
                     } label: {
-                        mappingActionLabel(
+                        MappingActionLabel(
                             title: action.displayName(using: localization) +
                                 (unavailableApplication
                                     ? localization.text("common.suffix.not_installed")
@@ -255,60 +394,8 @@ extension SettingsView {
                     .accessibilityAddTraits(selectedAction == action ? .isSelected : [])
                     .disabled(unavailableApplication)
                 }
-                if actions.contains(.openCommonPhrases) {
-                    Button {
-                        selectSection(.commonPhrases)
-                    } label: {
-                        mappingActionLabel(
-                            title: localization.text("common_phrases.adjust"),
-                            isSelected: false,
-                            systemImage: "slider.horizontal.3"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("common-phrases-adjust")
-                }
             }
         }
-    }
-
-    private func mappingActionLabel(
-        title: String,
-        shortcutLabel: String? = nil,
-        isSelected: Bool,
-        systemImage: String
-    ) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: systemImage)
-                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-            Text(title).lineLimit(2).truncationMode(.tail)
-            Spacer(minLength: 4)
-            if let shortcutLabel {
-                Text(shortcutLabel)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(
-                        isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    )
-                    .fixedSize()
-            }
-        }
-        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-        .background(
-            isSelected ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.045),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.16))
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     @ViewBuilder

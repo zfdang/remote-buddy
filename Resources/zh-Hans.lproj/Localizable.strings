@@ -1190,6 +1190,7 @@
 
 "connection.device.firmware" = "固件";
 "connection.device.manufacturer" = "制造商";
+"connection.device.manufacturer.unread" = "未读取";
 "connection.device.hardware" = "硬件版本";
 "connection.device.software" = "软件版本";
 "connection.device.frame_size" = "音频帧大小";

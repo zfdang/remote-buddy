@@ -4,6 +4,20 @@ import Testing
 
 @Suite("Remote device information")
 struct RemoteDeviceInformationTests {
+    @Test @MainActor func deviceDetailsShowManufacturerEvenWithoutDeviceReadings() {
+        let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
+        localization.select(.simplifiedChinese)
+        let empty = SettingsView.connectionDeviceReadings(nil, localization: localization)
+        #expect(empty.first?.0 == "connection.device.group.identity")
+        #expect(empty.first?.1.first?.0 == "connection.device.manufacturer")
+        #expect(empty.first?.1.first?.1 == "未读取")
+
+        let info = RemoteDeviceInformation(modelNumber: "A0", manufacturerName: "Example Manufacturer")
+        let rows = SettingsView.connectionDeviceReadings(info, localization: localization).first?.1 ?? []
+        #expect(rows.map(\.0) == ["connection.device.model", "connection.device.manufacturer"])
+        #expect(rows.map(\.1) == ["A0", "Example Manufacturer"])
+    }
+
     @Test func readsManufacturerAndSoftwareAsReportedByTheDevice() {
         var information = RemoteDeviceInformation()
         information.updateOptionalIdentityField(uuid: "2A29", data: Data("  Vendor Research Ltd.  ".utf8))

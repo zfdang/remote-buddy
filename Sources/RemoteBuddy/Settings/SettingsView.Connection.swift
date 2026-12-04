@@ -220,17 +220,12 @@ extension SettingsView {
                             .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    let hardwareInformation = profile.bluetoothIdentifier.flatMap { identifier in
-                        let info = model.remoteDeviceInformation[identifier]
-                        return (info != nil && info != RemoteDeviceInformation()) ? info : nil
-                    }
+                    let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
                     let chromecastSupportMode = profile.model.isChromecastRemote ? profile.effectiveG9N9NInputMode : nil
-                    if hardwareInformation != nil || chromecastSupportMode != nil {
-                        connectionHardwareCard(
-                            information: hardwareInformation,
-                            chromecastSupportMode: chromecastSupportMode
-                        )
-                    }
+                    connectionHardwareCard(
+                        information: hardwareInformation,
+                        chromecastSupportMode: chromecastSupportMode
+                    )
                     if let usageGuide = ConnectionDeviceUsageGuide.make(
                         for: profile,
                         voiceAutoStopDuration: settings.voiceAutoStopDuration
@@ -246,7 +241,7 @@ extension SettingsView {
         information: RemoteDeviceInformation?,
         chromecastSupportMode: G9N9NInputMode?
     ) -> some View {
-        let groups = connectionDeviceReadings(information)
+        let groups = Self.connectionDeviceReadings(information, localization: localization)
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(groups, id: \.0) { heading, readings in
                 VStack(alignment: .leading, spacing: 7) {
@@ -255,7 +250,7 @@ extension SettingsView {
                     connectionDeviceInformation(readings)
                 }
             }
-            if !groups.isEmpty, chromecastSupportMode != nil {
+            if chromecastSupportMode != nil {
                 Divider()
             }
             if let chromecastSupportMode {
@@ -271,13 +266,15 @@ extension SettingsView {
         }
     }
 
-    private func connectionDeviceReadings(
-        _ information: RemoteDeviceInformation?
+    static func connectionDeviceReadings(
+        _ information: RemoteDeviceInformation?,
+        localization: LocalizationStore
     ) -> [(String, [(String, String)])] {
         let groups: [(String, [(String, String?)])] = [
             ("connection.device.group.identity", [
                 ("connection.device.model", information?.modelNumber),
-                ("connection.device.manufacturer", information?.manufacturerName),
+                ("connection.device.manufacturer", information?.manufacturerName ??
+                    localization.text("connection.device.manufacturer.unread")),
                 ("connection.device.identity", information?.identityValue),
             ]),
             ("connection.device.group.versions", [

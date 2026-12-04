@@ -108,9 +108,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
     let configuredVoiceKeyMode: String
     let temporaryVoiceKeyMode: String?
     let voiceTriggerEnabled: Bool
+    let voiceShortcutStatusKey: String
     let voiceFnTapModeEnabled: Bool
     let effectiveVoiceFnTapModeEnabled: Bool
     let voiceTapSessionEnabled: Bool
+    let voiceTapSessionCleanupBlocked: Bool
+    let voiceTapSessionRequiresCleanup: Bool
     let verifiedVoiceBindingSummary: String
     let bypassInputSourceSwitching: Bool
     let voiceAutoStopMinutes: Int
@@ -126,8 +129,14 @@ struct SettingsDiagnosticSnapshot: Equatable {
     let runtimePermissionDiagnosisTrigger: String
     let connectionStatusKey: String
     let hidStatusKey: String
+    let hidMappingMatchedServices: Int
+    let hidMappingApplied: Bool
+    let hidVoiceKeyNeutralized: Bool
+    let hidPowerKeySuppressed: Bool
+    let hidLastApplyFailedVerification: Bool
     let generatedAt: Date
 
+    /// Tests construct minimal snapshots via defaulted parameters; production code must use `capture(...)`.
     init(
         appVersion: String,
         appBuild: String = "1",
@@ -159,9 +168,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
         configuredVoiceKeyMode: String = "unknown",
         temporaryVoiceKeyMode: String? = nil,
         voiceTriggerEnabled: Bool = false,
+        voiceShortcutStatusKey: String = "unknown",
         voiceFnTapModeEnabled: Bool = false,
         effectiveVoiceFnTapModeEnabled: Bool = false,
         voiceTapSessionEnabled: Bool = false,
+        voiceTapSessionCleanupBlocked: Bool = false,
+        voiceTapSessionRequiresCleanup: Bool = false,
         verifiedVoiceBindingSummary: String = "none",
         bypassInputSourceSwitching: Bool = false,
         voiceAutoStopMinutes: Int = VoiceAutoStopDuration.fiveMinutes.minutes,
@@ -177,6 +189,11 @@ struct SettingsDiagnosticSnapshot: Equatable {
         runtimePermissionDiagnosisTrigger: String = "none",
         connectionStatusKey: String = "unknown",
         hidStatusKey: String = "unknown",
+        hidMappingMatchedServices: Int = 0,
+        hidMappingApplied: Bool = false,
+        hidVoiceKeyNeutralized: Bool = false,
+        hidPowerKeySuppressed: Bool = false,
+        hidLastApplyFailedVerification: Bool = false,
         generatedAt: Date = Date()
     ) {
         self.appVersion = appVersion
@@ -209,9 +226,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.configuredVoiceKeyMode = configuredVoiceKeyMode
         self.temporaryVoiceKeyMode = temporaryVoiceKeyMode
         self.voiceTriggerEnabled = voiceTriggerEnabled
+        self.voiceShortcutStatusKey = voiceShortcutStatusKey
         self.voiceFnTapModeEnabled = voiceFnTapModeEnabled
         self.effectiveVoiceFnTapModeEnabled = effectiveVoiceFnTapModeEnabled
         self.voiceTapSessionEnabled = voiceTapSessionEnabled
+        self.voiceTapSessionCleanupBlocked = voiceTapSessionCleanupBlocked
+        self.voiceTapSessionRequiresCleanup = voiceTapSessionRequiresCleanup
         self.verifiedVoiceBindingSummary = verifiedVoiceBindingSummary
         self.bypassInputSourceSwitching = bypassInputSourceSwitching
         self.voiceAutoStopMinutes = voiceAutoStopMinutes
@@ -227,6 +247,11 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.runtimePermissionDiagnosisTrigger = runtimePermissionDiagnosisTrigger
         self.connectionStatusKey = connectionStatusKey
         self.hidStatusKey = hidStatusKey
+        self.hidMappingMatchedServices = hidMappingMatchedServices
+        self.hidMappingApplied = hidMappingApplied
+        self.hidVoiceKeyNeutralized = hidVoiceKeyNeutralized
+        self.hidPowerKeySuppressed = hidPowerKeySuppressed
+        self.hidLastApplyFailedVerification = hidLastApplyFailedVerification
         self.generatedAt = generatedAt
     }
 
@@ -335,9 +360,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
             configuredVoiceKeyMode: settings.voiceKeyMode.rawValue,
             temporaryVoiceKeyMode: settings.temporaryVoiceKeyMode?.rawValue,
             voiceTriggerEnabled: model.isVoiceTriggerEnabled,
+            voiceShortcutStatusKey: model.voiceShortcutStatus.key,
             voiceFnTapModeEnabled: settings.voiceFnTapModeEnabled,
             effectiveVoiceFnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             voiceTapSessionEnabled: model.voiceFnTapSession.isEnabled,
+            voiceTapSessionCleanupBlocked: model.voiceFnTapSession.releaseRecoveryBlocked,
+            voiceTapSessionRequiresCleanup: model.voiceFnTapSession.requiresCleanupBeforeMapping,
             verifiedVoiceBindingSummary: verifiedBindingSummary,
             bypassInputSourceSwitching: settings.bypassInputSourceSwitching,
             voiceAutoStopMinutes: settings.voiceAutoStopDuration.minutes,
@@ -353,6 +381,11 @@ struct SettingsDiagnosticSnapshot: Equatable {
             runtimePermissionDiagnosisTrigger: model.runtimePermissionDiagnosisTrigger ?? "none",
             connectionStatusKey: model.connectionStatus.key,
             hidStatusKey: model.hidStatus.key,
+            hidMappingMatchedServices: model.voiceFunctionMapper.matchedServiceCount,
+            hidMappingApplied: model.voiceFunctionMapper.isApplied,
+            hidVoiceKeyNeutralized: model.voiceFunctionMapper.isVoiceKeyNeutralized,
+            hidPowerKeySuppressed: model.voiceFunctionMapper.isPowerKeySuppressed,
+            hidLastApplyFailedVerification: model.voiceFunctionMapper.lastApplyFailedVerification,
             generatedAt: generatedAt
         )
     }
@@ -403,12 +436,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "- 虚拟麦克风驱动 / Virtual Mic Driver: \(virtualMicrophoneReady ? "已就绪 (Ready)" : "未就绪 (Not Ready)")",
             "- 音频输出 / Audio Output: \(audioOutputReady ? "已就绪 (Ready)" : "未就绪 (Not Ready)") (status=\(audioStatusKey), verified=\(audioOutputVerified))",
             "- 蓝牙连接状态 / Bluetooth Connection Status: \(connectionStatusKey)",
-            "- 按键映射状态 / Button Mapping Status: \(hidStatusKey)",
+            "- 按键映射状态 / Button Mapping Status: \(hidStatusKey) (matched_services=\(hidMappingMatchedServices), applied=\(hidMappingApplied), voice_neutralized=\(hidVoiceKeyNeutralized), power_suppressed=\(hidPowerKeySuppressed), verification_failed=\(hidLastApplyFailedVerification))",
             "",
             "#### 配置与集成 / Configuration",
             "- 语音工具 / Voice Tool: \(voiceTool)",
-            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled))",
-            "- 点按热键模式 / Tap Hotkey Mode: \(voiceFnTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceFnTapModeEnabled), session_enabled=\(voiceTapSessionEnabled))",
+            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled), status=\(voiceShortcutStatusKey))",
+            "- 点按热键模式 / Tap Hotkey Mode: \(voiceFnTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceFnTapModeEnabled), session_enabled=\(voiceTapSessionEnabled), cleanup_blocked=\(voiceTapSessionCleanupBlocked), cleanup_pending=\(voiceTapSessionRequiresCleanup))",
             "- 已验证工具绑定 / Verified Voice Binding: \(verifiedVoiceBindingSummary)",
             "- 全局快捷键直通 / Bypass Input Source Switch: \(bypassInputSourceSwitching ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
             "- 自动停麦上限 / Voice Auto-Stop: \(voiceAutoStopMinutes) min",

@@ -352,13 +352,22 @@
     </details>
 
     <details class="troubleshooting-card">
-      <summary><span class="troubleshooting-question">What is "Direct Passthrough" and when should I use it?</span></summary>
+      <summary><span class="troubleshooting-question">What is "Direct Passthrough" and which buttons support it?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Background:</strong> Regular buttons in Remote Buddy support Single Tap, Double Tap, and Long Press gestures. To differentiate a single tap from a double tap, the software must wait a brief arbitration window before emitting keystrokes; furthermore, default long-press behaviors enter rapid-fire repeating single clicks every 100ms after a 350ms hold delay (software rapid-fire).</p>
-        <p><strong>How Direct Passthrough Works:</strong> Direct Passthrough <strong>bypasses all gesture delays, tap arbitrations, and repeat loops</strong>. When a direction key (Up, Down, Left, Right) is pressed, Remote Buddy dispatches an authentic KeyDown event to macOS with zero latency. When your finger releases the button, an authentic KeyUp event is dispatched immediately. It behaves exactly like a real physical keyboard arrow key.</p>
+        <p><strong>How Direct Passthrough Works:</strong> Direct Passthrough <strong>bypasses all gesture delays, tap arbitrations, and discrete tap-repeat loops</strong>. When pressed, Remote Buddy dispatches a target KeyDown event to macOS with zero latency; while held, it follows your macOS Key Repeat settings to emit auto-repeat KeyDown events without intermediate KeyUps; when released, it dispatches a single KeyUp event—behaving just like holding and releasing a physical keyboard key (double-click and long-press gestures are disabled for that button).</p>
+        <p><strong>The 5 Supported Buttons &amp; Emitted Key Codes:</strong></p>
+        <ul>
+          <li><strong>Up Arrow:</strong> Sends <code>↑</code> (<code>key code 126</code>)</li>
+          <li><strong>Down Arrow:</strong> Sends <code>↓</code> (<code>key code 125</code>)</li>
+          <li><strong>Left Arrow:</strong> Sends <code>←</code> (<code>key code 123</code>)</li>
+          <li><strong>Right Arrow:</strong> Sends <code>→</code> (<code>key code 124</code>)</li>
+          <li><strong>OK Button:</strong> Maps directly to <strong><code>Space</code> (<code>key code 49</code>)</strong>, ideal for browsers or players that require holding the Space bar</li>
+        </ul>
+        <p><em>Note: Direct Passthrough is intentionally limited to these 5 buttons (on single-click); other remote buttons do not offer Direct Passthrough.</em></p>
         <p><strong>Primary Use Cases:</strong></p>
         <ol>
-          <li><strong>Holding Right Arrow for 2x Video Speed:</strong> In Bilibili, YouTube, and desktop media players, holding down the keyboard right arrow (&gt;) speeds up playback (e.g. 2x or 3x speed), returning to normal speed upon release. In Direct Passthrough mode, holding right direction key performs genuine speed-up directly: eliminating key repeat jumps!</li>
+          <li><strong>Holding Right Arrow or Space for 2x Video Speed:</strong> In Bilibili, YouTube, and media players where holding Right Arrow (<code>→</code>, <code>key code 124</code>) triggers 2x playback—or in browsers and players where holding Space triggers 2x speed (by setting the <strong>OK</strong> button to Direct Passthrough → <code>Space</code>, <code>key code 49</code>)—holding the button gives smooth playback acceleration and returns to normal speed immediately on release without key-repeat jumps.</li>
           <li><strong>Smooth Document Navigation &amp; Gaming:</strong> Fine cursor adjustments, continuous smooth page scrolling, and retro emulator direction controls.</li>
           <li><strong>Built-in Safety Watchdog:</strong> Direct Passthrough includes a 60-second safety watchdog. Even in the event of extreme Bluetooth packet loss, it automatically releases stuck keys after timeout, preventing infinite keystroke repetition.</li>
         </ol>

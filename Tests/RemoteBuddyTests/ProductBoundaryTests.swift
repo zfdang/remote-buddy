@@ -434,6 +434,8 @@ struct ProductBoundaryTests {
         }
         localization.select(.simplifiedChinese)
         #expect(localization.text("settings.integration.shortcut_title") == "集成设置")
+        #expect(localization.text("settings.integration.tap_enabled") == "点按模式：已开启")
+        #expect(localization.text("settings.integration.tap_disabled") == "点按模式：未开启")
         #expect(localization.text("connection.voice_fn_tap.enabled") == "点按热键模式（当输入工具只支持点按模式时）")
         #expect(localization.text("onboarding.summary.tap_mode") == "点按热键模式")
         localization.select(.english)

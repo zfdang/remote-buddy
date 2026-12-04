@@ -1266,7 +1266,7 @@
 "onboarding.step.voiceTrigger" = "语音热键";
 "onboarding.voice_trigger.title" = "选择语音热键";
 "settings.integration.tap_enabled" = "点按模式：已开启";
-"settings.integration.tap_disabled" = "点按模式：已关闭";
+"settings.integration.tap_disabled" = "点按模式：未开启";
 "onboarding.audio.not_detected" = "未检测到 Remote Buddy Mic，请安装或检查虚拟麦克风。";
 "onboarding.side.microphone" = "Remote Buddy Mic";
 "onboarding.button_help.title" = "按键没反应？";

@@ -19,6 +19,7 @@ enum KeyboardInjector {
     typealias CustomApplicationFocuser = @Sendable (CustomApplicationProfile, pid_t, UInt64) -> Void
     typealias KeyPoster = (CGKeyCode, CGEventFlags) -> Void
     typealias KeyStatePoster = (CGKeyCode, Bool, CGEventFlags) -> Bool
+    typealias PassthroughKeyStatePoster = (CGKeyCode, Bool, CGEventFlags, Bool) -> Bool
     typealias ScrollPoster = (Int32) -> Void
     typealias SystemKeyPoster = (Int32) -> Void
 

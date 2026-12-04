@@ -13,7 +13,8 @@ extension HIDRemoteMonitor {
     func clearCapturedApplicationScopeIfIdle(for button: RemoteButton) {
         guard !activeUsages.contains(button.hidUsage),
               !gestureRecognizer.isTracking(button),
-              repeatTimers[button.hidUsage] == nil
+              repeatTimers[button.hidUsage] == nil,
+              directPassthroughRepeatTimers[button.hidUsage] == nil
         else { return }
         capturedApplicationScopes.removeValue(forKey: button)
     }
@@ -58,13 +59,98 @@ extension HIDRemoteMonitor {
         profileID: UUID?,
         applicationScope: ApplicationOverrideScope = .live
     ) -> Bool {
-        guard button.isDirectional else { return false }
+        guard button.supportsDirectPassthrough else { return false }
         return settings.configuredAction(
             for: button,
             trigger: .singleClick,
             profileID: profileID,
             applicationScope: applicationScope
         ).action == .directPassthrough
+    }
+
+    @discardableResult
+    func postDirectPassthroughKeyState(
+        for button: RemoteButton,
+        isDown: Bool,
+        isAutorepeat: Bool = false
+    ) -> Bool {
+        guard let keyCode = button.directPassthroughKeyCode else { return false }
+        return directPassthroughKeyStatePoster(keyCode, isDown, [], isAutorepeat)
+    }
+
+    func cancelDirectPassthroughRepeat(for usage: UInt16) {
+        directPassthroughRepeatTokens.removeValue(forKey: usage)
+        directPassthroughRepeatTimers.removeValue(forKey: usage)?.cancel()
+        if let button = RemoteButton.usageMap[usage] {
+            clearCapturedApplicationScopeIfIdle(for: button)
+        }
+    }
+
+    func startDirectPassthroughRepeatIfNeeded(
+        usage: UInt16,
+        button: RemoteButton,
+        applicationScope: ApplicationOverrideScope = .live
+    ) {
+        cancelDirectPassthroughRepeat(for: usage)
+        guard button.directPassthroughKeyCode != nil,
+              !(button.isDirectional && frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
+              let timing = directPassthroughRepeatTiming()
+        else { return }
+
+        let token = UUID()
+        directPassthroughRepeatTokens[usage] = token
+        let timer = scheduler.schedule(
+            afterMilliseconds: timing.initialDelayMilliseconds,
+            repeatingEveryMilliseconds: timing.repeatIntervalMilliseconds
+        ) { [weak self] in
+            guard let self, self.directPassthroughRepeatTokens[usage] == token else { return }
+            guard self.directPassthroughUsages.contains(usage), self.activeUsages.contains(usage) else {
+                self.cancelDirectPassthroughRepeat(for: usage)
+                return
+            }
+            guard self.runtimePermissionsAreValid() else {
+                self.releaseForRevokedPermissions()
+                return
+            }
+            guard self.mappingDeliveryIsSafe else {
+                self.synthesizeReleaseState(for: usage, reason: "native_filter_unavailable")
+                self.pauseForUnavailableNativeFilter()
+                return
+            }
+            let passthroughAction = ConfiguredButtonAction(action: .directPassthrough, shortcut: nil)
+            guard !(button.isDirectional && self.frontmostBundleIdentifier() == PresetApplication.remoteBuddy.bundleIdentifier),
+                  self.allowsDeliveryInCurrentFrontmostApplication(
+                      for: button,
+                      trigger: .singleClick,
+                      capturedScope: applicationScope,
+                      resolvedAction: passthroughAction
+                  ),
+                  self.isDirectPassthrough(
+                      button: button,
+                      profileID: self.profileID,
+                      applicationScope: applicationScope
+                  )
+            else {
+                self.synthesizeReleaseState(for: usage, reason: "frontmost_application_changed")
+                return
+            }
+            if !self.postDirectPassthroughKeyState(for: button, isDown: true, isAutorepeat: true) {
+                self.cancelDirectPassthroughRepeat(for: usage)
+            }
+        }
+        directPassthroughRepeatTimers[usage] = timer
+    }
+
+    func releaseAllDirectPassthroughUsages() {
+        directPassthroughRepeatTokens.removeAll()
+        directPassthroughRepeatTimers.values.forEach { $0.cancel() }
+        directPassthroughRepeatTimers.removeAll()
+        for usage in directPassthroughUsages {
+            if let button = RemoteButton.usageMap[usage] {
+                _ = postDirectPassthroughKeyState(for: button, isDown: false)
+            }
+        }
+        directPassthroughUsages.removeAll()
     }
 
     /// Expects and swallows the native key event macOS generates for a remote press.
@@ -494,10 +580,10 @@ extension HIDRemoteMonitor {
             suppressedUntilReleasedUsages.remove(usage)
             suppressedUsageExpiryTimers.removeValue(forKey: usage)?.cancel()
             nativePassthroughUsages.remove(usage)
+            cancelDirectPassthroughRepeat(for: usage)
             if directPassthroughUsages.remove(usage) != nil,
-               let button = RemoteButton.usageMap[usage],
-               let keyCode = button.directionKeyCode {
-                _ = nativeKeyStatePoster(keyCode, false, [])
+               let button = RemoteButton.usageMap[usage] {
+                _ = postDirectPassthroughKeyState(for: button, isDown: false)
             }
         }
         for button in affectedButtons {
@@ -522,11 +608,7 @@ extension HIDRemoteMonitor {
         repeatTimers.values.forEach { $0.cancel() }
         repeatTimers.removeAll()
         repeatTokens.removeAll()
-        for usage in directPassthroughUsages {
-            guard let button = RemoteButton.usageMap[usage], let keyCode = button.directionKeyCode else { continue }
-            _ = nativeKeyStatePoster(keyCode, false, [])
-        }
-        directPassthroughUsages.removeAll()
+        releaseAllDirectPassthroughUsages()
         usageExpiryTokens.removeAll()
         usageExpiryTimers.values.forEach { $0.cancel() }
         usageExpiryTimers.removeAll()
@@ -590,11 +672,7 @@ extension HIDRemoteMonitor {
             }
         }
         nativePassthroughUsages.removeAll()
-        for usage in directPassthroughUsages {
-            guard let button = RemoteButton.usageMap[usage], let keyCode = button.directionKeyCode else { continue }
-            _ = nativeKeyStatePoster(keyCode, false, [])
-        }
-        directPassthroughUsages.removeAll()
+        releaseAllDirectPassthroughUsages()
         usageExpiryTokens.removeAll()
         usageExpiryTimers.values.forEach { $0.cancel() }
         usageExpiryTimers.removeAll()

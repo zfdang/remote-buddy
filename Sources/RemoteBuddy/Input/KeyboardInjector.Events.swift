@@ -185,7 +185,28 @@ extension KeyboardInjector {
         isDown: Bool,
         flags: CGEventFlags
     ) -> Bool {
-        postOwnedKeyState(code: code, isDown: isDown, flags: flags, excludingOwnedModifiers: [])
+        postMappedKeyState(
+            code: code,
+            isDown: isDown,
+            flags: flags,
+            excludingOwnedModifiers: [],
+            isAutorepeat: false
+        )
+    }
+
+    static func postPassthroughKeyState(
+        code: CGKeyCode,
+        isDown: Bool,
+        flags: CGEventFlags,
+        isAutorepeat: Bool
+    ) -> Bool {
+        postMappedKeyState(
+            code: code,
+            isDown: isDown,
+            flags: flags,
+            excludingOwnedModifiers: [],
+            isAutorepeat: isAutorepeat
+        )
     }
 
     static func postOwnedKeyState(
@@ -194,15 +215,33 @@ extension KeyboardInjector {
         flags: CGEventFlags,
         excludingOwnedModifiers: CGEventFlags
     ) -> Bool {
+        postMappedKeyState(
+            code: code,
+            isDown: isDown,
+            flags: flags,
+            excludingOwnedModifiers: excludingOwnedModifiers,
+            isAutorepeat: false
+        )
+    }
+
+    private static func postMappedKeyState(
+        code: CGKeyCode,
+        isDown: Bool,
+        flags: CGEventFlags,
+        excludingOwnedModifiers: CGEventFlags,
+        isAutorepeat: Bool
+    ) -> Bool {
         guard let event = makeMappedKeyEvent(
             code: code,
             isDown: isDown,
             flags: flags,
-            excludingOwnedModifiers: excludingOwnedModifiers
+            excludingOwnedModifiers: excludingOwnedModifiers,
+            isAutorepeat: isAutorepeat
         ) else { return false }
+        let repeatSuffix = isDown && isAutorepeat ? " autorepeat=true" : ""
         AppLogger.shared.write(
             "MAPPED KEY EVENT key_code=\(code) edge=\(isDown ? "down" : "up") " +
-                "modifier_flags=\(event.flags.rawValue) result=submitted target_response=unknown"
+                "modifier_flags=\(event.flags.rawValue)\(repeatSuffix) result=submitted target_response=unknown"
         )
         event.post(tap: .cghidEventTap)
         return true
@@ -238,6 +277,7 @@ extension KeyboardInjector {
     static func makeMappedKeyEvent(
         code: CGKeyCode, isDown: Bool, flags: CGEventFlags,
         excludingOwnedModifiers: CGEventFlags = [],
+        isAutorepeat: Bool = false,
         hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.current
     ) -> CGEvent? {
         // The remote's native Home carries Fn even without numeric-pad flags.
@@ -245,6 +285,7 @@ extension KeyboardInjector {
         makeMarkedKeyEvent(code: code, isDown: isDown, flags: flags,
             marker: syntheticEventMarker,
             excludingOwnedModifiers: excludingOwnedModifiers,
+            isAutorepeat: isAutorepeat,
             hardwareFlags: { KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags()) })
     }
 
@@ -259,6 +300,7 @@ extension KeyboardInjector {
 
     static func makeMarkedKeyEvent(code: CGKeyCode, isDown: Bool, flags: CGEventFlags, marker: Int64,
                                    excludingOwnedModifiers: CGEventFlags = [],
+                                   isAutorepeat: Bool = false,
                                    hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.current) -> CGEvent? {
         guard let source = markedKeySource,
               let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: isDown)
@@ -280,6 +322,9 @@ extension KeyboardInjector {
         }
         event.flags = KeyboardHardwareModifierPolicy.sanitizedEventFlags(flags.union(inheritedFlags))
         event.setIntegerValueField(.eventSourceUserData, value: marker)
+        if isDown, isAutorepeat {
+            event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        }
         return event
     }
 

@@ -221,6 +221,8 @@ final class HIDRemoteMonitor {
     let runtimePermissions: () -> Bool
     let actionPerformer: (RemoteButton, ButtonTrigger, ConfiguredButtonAction) -> Bool
     let nativeKeyStatePoster: KeyboardInjector.KeyStatePoster
+    let directPassthroughKeyStatePoster: KeyboardInjector.PassthroughKeyStatePoster
+    let directPassthroughRepeatTiming: () -> DirectPassthroughRepeatTiming?
     let appSwitcherCoordinator: HIDAppSwitcherCoordinator
     let switcherOwnerToken = UUID()
     let frontmostBundleIdentifier: () -> String?
@@ -261,6 +263,8 @@ final class HIDRemoteMonitor {
     var usageExpiryTokens: [UInt16: UUID] = [:]
     var repeatTimers: [UInt16: HIDRemoteScheduledTask] = [:]
     var repeatTokens: [UInt16: UUID] = [:]
+    var directPassthroughRepeatTimers: [UInt16: HIDRemoteScheduledTask] = [:]
+    var directPassthroughRepeatTokens: [UInt16: UUID] = [:]
     struct CapturedApplicationScope: Equatable {
         let bundleIdentifier: String?
     }
@@ -327,6 +331,10 @@ final class HIDRemoteMonitor {
             HIDRemoteMonitor.isKarabinerElementsInstalled()
         },
         appSwitcherKeyStatePoster: KeyboardInjector.KeyStatePoster? = nil,
+        directPassthroughKeyStatePoster: KeyboardInjector.PassthroughKeyStatePoster? = nil,
+        directPassthroughRepeatTiming: @escaping () -> DirectPassthroughRepeatTiming? = {
+            DirectPassthroughRepeatTiming.system()
+        },
         appSwitcherHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForAppSwitcher,
         appSwitcherOwnedKeyStatePoster: KeyboardInjector.AppSwitcherSession.OwnedKeyStatePoster? = nil,
         appSwitcherHUDVisible: @escaping () -> Bool? = { KeyboardInjector.isAppSwitcherHUDVisible() },
@@ -346,6 +354,16 @@ final class HIDRemoteMonitor {
         self.runtimePermissions = runtimePermissions
         self.nativeSuppressionAvailable = nativeSuppressionAvailable ?? { eventSuppressor.isRunning }
         self.nativeKeyStatePoster = appSwitcherKeyStatePoster ?? KeyboardInjector.postKeyState
+        if let directPassthroughKeyStatePoster {
+            self.directPassthroughKeyStatePoster = directPassthroughKeyStatePoster
+        } else if let appSwitcherKeyStatePoster {
+            self.directPassthroughKeyStatePoster = { code, down, flags, _ in
+                appSwitcherKeyStatePoster(code, down, flags)
+            }
+        } else {
+            self.directPassthroughKeyStatePoster = KeyboardInjector.postPassthroughKeyState
+        }
+        self.directPassthroughRepeatTiming = directPassthroughRepeatTiming
         if let appSwitcherCoordinator {
             self.appSwitcherCoordinator = appSwitcherCoordinator
         } else {

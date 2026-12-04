@@ -438,7 +438,7 @@ extension AppSettings {
             profileID: profileID,
             applicationScope: applicationScope
         )
-        if configured.action == .directPassthrough, !button.isDirectional || trigger != .singleClick {
+        if configured.action == .directPassthrough, !button.supportsDirectPassthrough || trigger != .singleClick {
             return .disabled
         }
         guard configured.action != .repeatSingleClick || trigger == .longPress else { return .disabled }

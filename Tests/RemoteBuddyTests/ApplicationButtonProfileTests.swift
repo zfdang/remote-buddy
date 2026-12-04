@@ -862,6 +862,9 @@ struct ApplicationButtonProfileTests {
                 directKeyEvents.append((code, down))
                 return true
             },
+            directPassthroughRepeatTiming: {
+                DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
+            },
             appSwitcherHardwareFlags: { [] }
         )
         monitor.connectSimulatedDevice(fingerprint: "google", profileID: g9n9nID)
@@ -921,7 +924,7 @@ struct ApplicationButtonProfileTests {
         #expect(directKeyEvents[6].code == 124 && directKeyEvents[6].down)
         #expect(directKeyEvents[7].code == 124 && !directKeyEvents[7].down)
 
-        // Holding Up in Safari repeats scrollUp; holding Left uses direct passthrough (single keyDown on press, keyUp on release).
+        // Holding Up in Safari repeats scrollUp; holding Left uses direct passthrough (keyDown + autorepeat keyDowns while held, single keyUp on release).
         performed.removeAll()
         directKeyEvents.removeAll()
         front = safari
@@ -948,16 +951,16 @@ struct ApplicationButtonProfileTests {
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         clock.advance(to: clock.now + HIDRemoteTiming.repeatStartMilliseconds + 250)
-        #expect(directKeyEvents.count == 1)
-        #expect(directKeyEvents[0].code == 123 && directKeyEvents[0].down)
+        #expect(directKeyEvents.count == 3)
+        #expect(directKeyEvents.allSatisfy { $0.code == 123 && $0.down })
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 0, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         #expect(performed.isEmpty)
-        #expect(directKeyEvents.count == 2)
-        #expect(directKeyEvents[1].code == 123 && !directKeyEvents[1].down)
+        #expect(directKeyEvents.count == 4)
+        #expect(directKeyEvents[3].code == 123 && !directKeyEvents[3].down)
 
         // Holding Power in Safari disables hold-repeat and performs close only once without repeating.
         performed.removeAll()

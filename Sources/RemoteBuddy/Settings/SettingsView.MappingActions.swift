@@ -163,14 +163,7 @@ extension SettingsView {
             return localization.text("button_mapping.action.not_set")
         }
         if configured.action == .directPassthrough {
-            let tag = localization.text("action.direct_passthrough.tag")
-            switch button {
-            case .up: return "↑ " + tag
-            case .down: return "↓ " + tag
-            case .left: return "← " + tag
-            case .right: return "→ " + tag
-            default: return localization.text("action.direct_passthrough")
-            }
+            return button.directPassthroughSummary(using: localization, detailed: detailed)
         }
         if configured.action == .customShortcut, let shortcut = configured.shortcut {
             return shortcut.visualDisplayName(using: localization)

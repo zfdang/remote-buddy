@@ -163,7 +163,7 @@ extension SettingsView {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(.blue)
                         .font(.system(size: 16))
-                    Text(localization.text("button_mapping.direct_passthrough.active_note"))
+                    Text(button.directPassthroughActiveNote(using: localization))
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -197,6 +197,7 @@ extension SettingsView {
                 let groupedActions = actions.filter { $0.category == currentCategory }
                 if !groupedActions.isEmpty {
                     mappingActionGroup(
+                        button: button,
                         category: currentCategory,
                         actions: groupedActions,
                         selectedAction: configured.action,
@@ -318,6 +319,7 @@ extension SettingsView {
 
     @ViewBuilder
     private func mappingActionGroup(
+        button: RemoteButton,
         category: ButtonActionCategory,
         actions: [ButtonAction],
         selectedAction: ButtonAction,
@@ -337,6 +339,8 @@ extension SettingsView {
                 )
             } else {
                 mappingActionGrid(
+                    button: button,
+                    category: category,
                     actions: actions,
                     selectedAction: selectedAction,
                     installedBundleIdentifiers: installedBundleIdentifiers,
@@ -349,7 +353,7 @@ extension SettingsView {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(Color.accentColor)
                         .font(.system(size: 16))
-                    Text(localization.text("action.direct_passthrough.help"))
+                    Text(button.directPassthroughHelpText(using: localization))
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -362,14 +366,19 @@ extension SettingsView {
     }
 
     private func mappingActionGrid(
+        button: RemoteButton,
+        category: ButtonActionCategory,
         actions: [ButtonAction],
         selectedAction: ButtonAction,
         installedBundleIdentifiers: Set<String>,
         onSelect: @escaping (ButtonAction) -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let columns = category == .directPassthrough
+            ? [GridItem(.flexible(), spacing: 8)]
+            : [GridItem(.adaptive(minimum: 164), spacing: 8)]
+        return VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 164), spacing: 8)],
+                columns: columns,
                 alignment: .leading,
                 spacing: 8
             ) {
@@ -377,6 +386,9 @@ extension SettingsView {
                     let unavailableApplication = action.presetApplication.map {
                         !$0.isInstalled(in: installedBundleIdentifiers)
                     } ?? false
+                    let shortcutLabel = action == .directPassthrough
+                        ? (button.directPassthroughBadgeLabel ?? action.shortcutDisplayLabel)
+                        : action.shortcutDisplayLabel
                     Button {
                         onSelect(action)
                     } label: {
@@ -385,7 +397,7 @@ extension SettingsView {
                                 (unavailableApplication
                                     ? localization.text("common.suffix.not_installed")
                                     : ""),
-                            shortcutLabel: action.shortcutDisplayLabel,
+                            shortcutLabel: shortcutLabel,
                             isSelected: selectedAction == action,
                             systemImage: selectedAction == action ? "checkmark.circle.fill" : "circle"
                         )

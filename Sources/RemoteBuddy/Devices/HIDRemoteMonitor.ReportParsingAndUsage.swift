@@ -547,7 +547,7 @@ extension HIDRemoteMonitor {
                     pauseForUnavailableNativeFilter()
                     continue
                 }
-                guard let keyCode = button.directionKeyCode else { continue }
+                guard let keyCode = button.directPassthroughKeyCode else { continue }
                 guard runtimePermissionsAreValid() else {
                     releaseForRevokedPermissions()
                     continue
@@ -559,9 +559,14 @@ extension HIDRemoteMonitor {
                     "HID DIRECT PASSTHROUGH press button=\(button.rawValue) keyCode=\(keyCode)"
                 )
                 AppLogger.shared.write(
-                    "HID BUTTON button=\(button.rawValue) trigger=directPassthrough action=directPassthrough"
+                    "HID BUTTON button=\(button.rawValue) trigger=directPassthrough action=directPassthrough keyCode=\(keyCode)"
                 )
-                _ = nativeKeyStatePoster(keyCode, true, [])
+                _ = postDirectPassthroughKeyState(for: button, isDown: true, isAutorepeat: false)
+                startDirectPassthroughRepeatIfNeeded(
+                    usage: usage,
+                    button: button,
+                    applicationScope: applicationScope
+                )
                 continue
             }
             if recognizesDoubleClick || recognizesLongPress || gestureRecognizer.isTracking(button) {
@@ -618,18 +623,18 @@ extension HIDRemoteMonitor {
                     clearCapturedApplicationScopeIfIdle(for: button)
                 }
                 if onRuntimeButton?(profileID, button, .release) == true {
-                    if usedDirectPassthrough, let keyCode = button.directionKeyCode {
-                        _ = nativeKeyStatePoster(keyCode, false, [])
+                    if usedDirectPassthrough {
+                        cancelDirectPassthroughRepeat(for: usage)
+                        _ = postDirectPassthroughKeyState(for: button, isDown: false)
                     }
                     continue
                 }
                 if usedDirectPassthrough {
+                    cancelDirectPassthroughRepeat(for: usage)
                     usageHardCeilingTimers.removeValue(forKey: usage)?.cancel()
                     usageExpiryTokens.removeValue(forKey: usage)
                     usageExpiryTimers.removeValue(forKey: usage)?.cancel()
-                    if let keyCode = button.directionKeyCode {
-                        _ = nativeKeyStatePoster(keyCode, false, [])
-                    }
+                    _ = postDirectPassthroughKeyState(for: button, isDown: false)
                     diagnosticLogger(
                         "HID DIRECT PASSTHROUGH release button=\(button.rawValue)"
                     )
@@ -715,9 +720,8 @@ extension HIDRemoteMonitor {
                 }
             }
         } else if directPassthroughUsages.remove(usage) != nil {
-            if let keyCode = button.directionKeyCode {
-                _ = nativeKeyStatePoster(keyCode, false, [])
-            }
+            cancelDirectPassthroughRepeat(for: usage)
+            _ = postDirectPassthroughKeyState(for: button, isDown: false)
             if !activeDeviceIsSeized {
                 armNativeSuppression(button: button, edge: .up, fromBTLEServerLog: wasFromBTLEServerLog)
             }

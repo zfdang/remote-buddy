@@ -474,7 +474,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     ) -> [ButtonAction] {
         let actions = allCases.filter { action in
             if action == .directPassthrough {
-                guard let button, button.isDirectional, trigger == nil || trigger == .singleClick else {
+                guard let button, button.supportsDirectPassthrough, trigger == nil || trigger == .singleClick else {
                     return action == current
                 }
                 return true

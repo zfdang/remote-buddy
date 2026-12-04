@@ -675,7 +675,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     static func visibleCases(for button: RemoteButton? = nil, trigger: ButtonTrigger? = nil) -> [Self] {
-        if let button, button.isDirectional, trigger == nil || trigger == .singleClick {
+        if let button, button.supportsDirectPassthrough, trigger == nil || trigger == .singleClick {
             return [.directPassthrough, .basicKeys, .systemAndMedia, .applications, .commonPhrases, .custom]
         }
         return [.basicKeys, .systemAndMedia, .applications, .commonPhrases, .custom]

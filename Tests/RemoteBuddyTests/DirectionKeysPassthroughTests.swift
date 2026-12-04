@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Direction keys direct passthrough") @MainActor
 struct DirectionKeysPassthroughTests {
-    @Test func directionalButtonIdentificationAndKeyCodes() {
+    @Test func directionalAndOKDirectPassthroughIdentificationAndKeyCodes() {
         #expect(RemoteButton.up.isDirectional)
         #expect(RemoteButton.down.isDirectional)
         #expect(RemoteButton.left.isDirectional)
@@ -14,16 +14,31 @@ struct DirectionKeysPassthroughTests {
         #expect(!RemoteButton.power.isDirectional)
         #expect(!RemoteButton.back.isDirectional)
 
+        for button in [RemoteButton.up, .down, .left, .right, .ok] {
+            #expect(button.supportsDirectPassthrough)
+        }
+        for button in [RemoteButton.power, .back, .volumeUp, .home, .menu, .tv] {
+            #expect(!button.supportsDirectPassthrough)
+        }
+
         #expect(RemoteButton.up.directionKeyCode == 126)
         #expect(RemoteButton.down.directionKeyCode == 125)
         #expect(RemoteButton.left.directionKeyCode == 123)
         #expect(RemoteButton.right.directionKeyCode == 124)
         #expect(RemoteButton.ok.directionKeyCode == nil)
+
+        #expect(RemoteButton.up.directPassthroughKeyCode == 126)
+        #expect(RemoteButton.down.directPassthroughKeyCode == 125)
+        #expect(RemoteButton.left.directPassthroughKeyCode == 123)
+        #expect(RemoteButton.right.directPassthroughKeyCode == 124)
+        #expect(RemoteButton.ok.directPassthroughKeyCode == 49)
+        #expect(RemoteButton.back.directPassthroughKeyCode == nil)
+        #expect(RemoteButton.power.directPassthroughKeyCode == nil)
     }
 
-    @Test func pickerActionsRestrictsDirectPassthroughToDirectionKeysSingleClick() {
-        // Directional button on singleClick: MUST include directPassthrough
-        for button in RemoteButton.directionButtons {
+    @Test func pickerActionsRestrictsDirectPassthroughToDirectionAndOKSingleClick() {
+        // Supported buttons (direction keys + OK) on singleClick: MUST include directPassthrough
+        for button in RemoteButton.directPassthroughButtons {
             let actions = ButtonAction.pickerActions(
                 installedBundleIdentifiers: [],
                 current: .disabled,
@@ -50,9 +65,9 @@ struct DirectionKeysPassthroughTests {
             #expect(!longPressActions.contains(.directPassthrough))
         }
 
-        // Non-directional button on singleClick: MUST NOT include directPassthrough
-        let nonDirectionalButtons: [RemoteButton] = [.ok, .back, .power, .volumeUp, .home, .menu, .tv]
-        for button in nonDirectionalButtons {
+        // Other buttons on singleClick: MUST NOT include directPassthrough
+        let unsupportedButtons: [RemoteButton] = [.back, .power, .volumeUp, .volumeDown, .home, .menu, .tv]
+        for button in unsupportedButtons {
             let actions = ButtonAction.pickerActions(
                 installedBundleIdentifiers: [],
                 current: .disabled,
@@ -67,8 +82,8 @@ struct DirectionKeysPassthroughTests {
         #expect(ButtonAction.directPassthrough.category == .directPassthrough)
         #expect(ButtonActionCategory.directPassthrough.id == "directPassthrough")
 
-        // For direction buttons on singleClick: directPassthrough is the first category filter
-        for button in RemoteButton.directionButtons {
+        // For direction buttons and OK on singleClick: directPassthrough is the first category filter
+        for button in RemoteButton.directPassthroughButtons {
             let filters = MappingActionFilter.visibleCases(for: button, trigger: .singleClick)
             #expect(filters.first == .directPassthrough)
             #expect(filters.contains(.directPassthrough))
@@ -78,8 +93,8 @@ struct DirectionKeysPassthroughTests {
             #expect(!MappingActionFilter.visibleCases(for: button, trigger: .longPress).contains(.directPassthrough))
         }
 
-        // For non-direction buttons: directPassthrough filter MUST NOT be visible
-        for button in [RemoteButton.ok, .back, .power, .volumeUp, .home] {
+        // For unsupported buttons: directPassthrough filter MUST NOT be visible
+        for button in [RemoteButton.back, .power, .volumeUp, .home, .menu, .tv] {
             #expect(!MappingActionFilter.visibleCases(for: button, trigger: .singleClick).contains(.directPassthrough))
         }
     }
@@ -89,31 +104,126 @@ struct DirectionKeysPassthroughTests {
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(profile)
 
-            // Configure .right to directPassthrough on singleClick
-            settings.setAction(.directPassthrough, for: .right, trigger: .singleClick)
-            // Even if doubleClick and longPress had values, configuredAction returns .disabled
-            settings.setAction(.escape, for: .right, trigger: .doubleClick)
-            settings.setAction(.repeatSingleClick, for: .right, trigger: .longPress)
+            // Configure .right and .ok to directPassthrough on singleClick
+            for button in [RemoteButton.right, .ok] {
+                settings.setAction(.directPassthrough, for: button, trigger: .singleClick)
+                // Even if doubleClick and longPress had values, configuredAction returns .disabled
+                settings.setAction(.escape, for: button, trigger: .doubleClick)
+                settings.setAction(.repeatSingleClick, for: button, trigger: .longPress)
 
-            #expect(settings.configuredAction(for: .right, trigger: .singleClick).action == .directPassthrough)
-            #expect(settings.configuredAction(for: .right, trigger: .doubleClick).action == .disabled)
-            #expect(settings.configuredAction(for: .right, trigger: .longPress).action == .disabled)
+                #expect(settings.configuredAction(for: button, trigger: .singleClick).action == .directPassthrough)
+                #expect(settings.configuredAction(for: button, trigger: .doubleClick).action == .disabled)
+                #expect(settings.configuredAction(for: button, trigger: .longPress).action == .disabled)
+            }
 
-            // If configured on a non-directional button, configuredAction treats it as disabled
-            settings.setAction(.directPassthrough, for: .ok, trigger: .singleClick)
-            #expect(settings.configuredAction(for: .ok, trigger: .singleClick).action == .disabled)
+            // If configured on an unsupported button, configuredAction treats it as disabled
+            settings.setAction(.directPassthrough, for: .back, trigger: .singleClick)
+            #expect(settings.configuredAction(for: .back, trigger: .singleClick).action == .disabled)
         }
     }
 
     @Test(arguments: [false, true])
-    func directPassthroughDispatchesKeyDownAndKeyUpWithoutRepeatPulses(isSeized: Bool) throws {
+    func okDirectPassthroughMapsToSpaceKeyDownWithAutorepeatAndSingleKeyUp(isSeized: Bool) throws {
+        try withSettings { settings in
+            let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(profile)
+            settings.setAction(.directPassthrough, for: .ok, trigger: .singleClick)
+
+            let clock = ControlledTestScheduler()
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
+            var actionPerformerCalled = false
+
+            let monitor = HIDRemoteMonitor(
+                settings: settings,
+                profileID: profile,
+                scheduler: clock,
+                runtimePermissions: { true },
+                nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, _ in
+                    actionPerformerCalled = true
+                    return true
+                },
+                frontmostBundleIdentifier: { "test.browser" },
+                diagnosticLogger: { _ in },
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
+                    return true
+                },
+                directPassthroughRepeatTiming: {
+                    DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
+                },
+                appSwitcherHardwareFlags: { [] }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "sim-ok-space", profileID: profile, isSeized: isSeized)
+
+            let usage = RemoteButton.ok.hidUsage
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
+            #expect(events.count == 1)
+            #expect(events[0].code == 49 && events[0].down && !events[0].isAutorepeat)
+            #expect(!actionPerformerCalled)
+
+            // Before initial repeat delay: still just the initial KeyDown
+            clock.advance(to: 499)
+            #expect(events.count == 1)
+
+            // Past initial delay (500ms) + two intervals (600ms, 700ms): repeated KeyDown with autorepeat=true, zero KeyUps
+            clock.advance(to: 750)
+            #expect(events.count == 4)
+            #expect(events.allSatisfy { $0.code == 49 && $0.down })
+            #expect(events.dropFirst().allSatisfy { $0.isAutorepeat })
+            #expect(!actionPerformerCalled)
+
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.count == 5)
+            #expect(events.last?.code == 49 && events.last?.down == false && events.last?.isAutorepeat == false)
+
+            // Advance further after release: repeat must stay stopped
+            clock.advance(to: 1200)
+            #expect(events.count == 5)
+
+            monitor.disconnectSimulatedDevice()
+        }
+    }
+
+    @Test func directPassthroughLabelsAndHelpSpecifyTargetKeyAndKeyCode() {
+        #expect(RemoteButton.up.directPassthroughBadgeLabel == "↑ · key code 126")
+        #expect(RemoteButton.down.directPassthroughBadgeLabel == "↓ · key code 125")
+        #expect(RemoteButton.left.directPassthroughBadgeLabel == "← · key code 123")
+        #expect(RemoteButton.right.directPassthroughBadgeLabel == "→ · key code 124")
+        #expect(RemoteButton.ok.directPassthroughBadgeLabel == "Space · key code 49")
+        #expect(RemoteButton.back.directPassthroughBadgeLabel == nil)
+
+        let defaults = EphemeralUserDefaults()
+        let store = LocalizationStore(settings: AppSettings(defaults: defaults))
+
+        store.select(.simplifiedChinese)
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: false) == "Space 直通")
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: true) == "按键直通 (Space · key code 49)")
+        #expect(RemoteButton.up.directPassthroughSummary(using: store, detailed: true) == "按键直通 (↑ · key code 126)")
+        #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("Space"))
+        #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("key code 49"))
+        #expect(RemoteButton.right.directPassthroughHelpText(using: store).contains("key code 124"))
+        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("Space"))
+        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("key code 49"))
+
+        store.select(.english)
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: false) == "Space Passthrough")
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, detailed: true) == "Direct Passthrough (Space · key code 49)")
+        #expect(RemoteButton.left.directPassthroughSummary(using: store, detailed: true) == "Direct Passthrough (← · key code 123)")
+        #expect(RemoteButton.ok.directPassthroughHelpText(using: store).contains("Space (key code 49)"))
+        #expect(RemoteButton.down.directPassthroughHelpText(using: store).contains("key code 125"))
+        #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("key code 49"))
+    }
+
+    @Test(arguments: [false, true])
+    func directPassthroughDispatchesAutorepeatKeyDownsWithoutIntermediateKeyUps(isSeized: Bool) throws {
         try withSettings { settings in
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(profile)
             settings.setAction(.directPassthrough, for: .right, trigger: .singleClick)
 
             let clock = ControlledTestScheduler()
-            var events: [(code: CGKeyCode, down: Bool)] = []
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
             var actionPerformerCalled = false
 
             let monitor = HIDRemoteMonitor(
@@ -128,9 +238,12 @@ struct DirectionKeysPassthroughTests {
                 },
                 frontmostBundleIdentifier: { "test.player" },
                 diagnosticLogger: { _ in },
-                appSwitcherKeyStatePoster: { code, down, _ in
-                    events.append((code, down))
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
                     return true
+                },
+                directPassthroughRepeatTiming: {
+                    DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
                 },
                 appSwitcherHardwareFlags: { [] }
             )
@@ -140,32 +253,162 @@ struct DirectionKeysPassthroughTests {
             // 1. Press Right
             monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
             #expect(events.count == 1)
-            #expect(events.first?.code == 124)
-            #expect(events.first?.down == true)
+            #expect(events[0].code == 124 && events[0].down && !events[0].isAutorepeat)
             #expect(!actionPerformerCalled)
 
-            // 2. Advance clock past repeat interval (350ms + 500ms)
+            // 2. Advance clock past initial delay (500ms) + 5 intervals (1000ms)
             clock.advance(to: 1000)
-            // No repeat single clicks should have been dispatched!
-            #expect(events.count == 1, "Direct passthrough must not generate discrete repeat pulses while held")
+            // Must emit autorepeat KeyDowns without any intermediate KeyUps!
+            #expect(events.count == 7)
+            #expect(events.allSatisfy { $0.code == 124 && $0.down })
+            #expect(events.dropFirst().allSatisfy { $0.isAutorepeat })
             #expect(!actionPerformerCalled)
 
-            // 3. Release Right
+            // 3. Release Right -> exactly one final KeyUp with isAutorepeat=false
             monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
-            #expect(events.count == 2)
-            #expect(events.last?.code == 124)
-            #expect(events.last?.down == false)
+            #expect(events.count == 8)
+            #expect(events.last?.code == 124 && events.last?.down == false && events.last?.isAutorepeat == false)
+
+            clock.advance(to: 1500)
+            #expect(events.count == 8)
 
             monitor.disconnectSimulatedDevice()
         }
     }
 
-    @Test(arguments: ["disconnect", "cancelPending", "reset"])
-    func watchdogReleasesHeldDirectPassthroughOnInterrupt(reason: String) throws {
+    @Test func directPassthroughRespectsDisabledSystemKeyRepeatAndAutorepeatEventField() throws {
+        #expect(DirectPassthroughRepeatTiming.system(delaySeconds: 0.5, intervalSeconds: 0.083) ==
+            DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 83))
+        #expect(DirectPassthroughRepeatTiming.system(delaySeconds: 0.5, intervalSeconds: 0) == nil)
+        #expect(DirectPassthroughRepeatTiming.system(delaySeconds: 0.5, intervalSeconds: 10) == nil)
+        #expect(DirectPassthroughRepeatTiming.system(delaySeconds: .infinity, intervalSeconds: 0.08) == nil)
+
+        let initial = try #require(KeyboardInjector.makeMappedKeyEvent(
+            code: 124,
+            isDown: true,
+            flags: [],
+            isAutorepeat: false,
+            hardwareFlags: { [] }
+        ))
+        #expect(initial.getIntegerValueField(.keyboardEventAutorepeat) == 0)
+
+        let repeated = try #require(KeyboardInjector.makeMappedKeyEvent(
+            code: 124,
+            isDown: true,
+            flags: [],
+            isAutorepeat: true,
+            hardwareFlags: { [] }
+        ))
+        #expect(repeated.getIntegerValueField(.keyboardEventAutorepeat) == 1)
+
         try withSettings { settings in
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(profile)
-            settings.setAction(.directPassthrough, for: .left, trigger: .singleClick)
+            settings.setAction(.directPassthrough, for: .right, trigger: .singleClick)
+
+            let clock = ControlledTestScheduler()
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
+            let monitor = HIDRemoteMonitor(
+                settings: settings,
+                profileID: profile,
+                scheduler: clock,
+                runtimePermissions: { true },
+                nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, _ in true },
+                frontmostBundleIdentifier: { "test.player" },
+                diagnosticLogger: { _ in },
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
+                    return true
+                },
+                directPassthroughRepeatTiming: { nil },
+                appSwitcherHardwareFlags: { [] }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "sim-no-repeat", profileID: profile, isSeized: true)
+
+            let usage = RemoteButton.right.hidUsage
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
+            clock.advance(to: 1200)
+            #expect(events.count == 1)
+
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.count == 2)
+            #expect(events[1].down == false)
+            monitor.disconnectSimulatedDevice()
+        }
+    }
+
+    @Test func directPassthroughReleasesHeldKeyIfFrontmostApplicationLeavesAppOverrideDuringRepeat() throws {
+        try withSettings { settings in
+            var frontmostBundle = "com.test.browser"
+            settings.frontmostApplicationBundleIdentifier = { frontmostBundle }
+            let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(profile)
+            settings.addApplicationButtonProfile(bundleID: "com.test.browser", name: "Browser")
+            settings.setApplicationScopedAction(
+                ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
+                bundleID: "com.test.browser",
+                button: .ok,
+                trigger: .singleClick
+            )
+
+            let clock = ControlledTestScheduler()
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
+            let monitor = HIDRemoteMonitor(
+                settings: settings,
+                profileID: profile,
+                scheduler: clock,
+                runtimePermissions: { true },
+                nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, _ in true },
+                frontmostBundleIdentifier: { frontmostBundle },
+                diagnosticLogger: { _ in },
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
+                    return true
+                },
+                directPassthroughRepeatTiming: {
+                    DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
+                },
+                appSwitcherHardwareFlags: { [] }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "sim-app-switch", profileID: profile, isSeized: true)
+
+            let usage = RemoteButton.ok.hidUsage
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
+            clock.advance(to: 550)
+            #expect(events.count == 2)
+            #expect(events[1].code == 49 && events[1].down && events[1].isAutorepeat)
+
+            // Switch away from Browser while OK is still held -> next tick must release KeyUp and stop repeating.
+            frontmostBundle = "com.apple.Finder"
+            clock.advance(to: 800)
+            #expect(events.count == 3)
+            #expect(events.last?.code == 49 && events.last?.down == false)
+
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.count == 3)
+            monitor.disconnectSimulatedDevice()
+        }
+    }
+
+    @Test(arguments: [
+        ("disconnect", RemoteButton.left, CGKeyCode(123)),
+        ("cancelPending", RemoteButton.left, CGKeyCode(123)),
+        ("reset", RemoteButton.left, CGKeyCode(123)),
+        ("disconnect", RemoteButton.ok, CGKeyCode(49)),
+        ("cancelPending", RemoteButton.ok, CGKeyCode(49)),
+        ("reset", RemoteButton.ok, CGKeyCode(49)),
+    ])
+    func watchdogReleasesHeldDirectPassthroughOnInterrupt(
+        reason: String,
+        button: RemoteButton,
+        expectedKeyCode: CGKeyCode
+    ) throws {
+        try withSettings { settings in
+            let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(profile)
+            settings.setAction(.directPassthrough, for: button, trigger: .singleClick)
 
             let clock = ControlledTestScheduler()
             var events: [(code: CGKeyCode, down: Bool)] = []
@@ -185,13 +428,12 @@ struct DirectionKeysPassthroughTests {
                 },
                 appSwitcherHardwareFlags: { [] }
             )
-            monitor.connectSimulatedDevice(fingerprint: "sim-left", profileID: profile, isSeized: true)
+            monitor.connectSimulatedDevice(fingerprint: "sim-\(button.rawValue)", profileID: profile, isSeized: true)
 
-            let usage = RemoteButton.left.hidUsage
-            // Press Left (keyCode 123)
+            let usage = button.hidUsage
             monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
             #expect(events.count == 1)
-            #expect(events.first?.code == 123 && events.first?.down == true)
+            #expect(events.first?.code == expectedKeyCode && events.first?.down == true)
 
             // Interrupt while held
             switch reason {
@@ -204,7 +446,7 @@ struct DirectionKeysPassthroughTests {
             }
 
             #expect(events.count == 2)
-            #expect(events.last?.code == 123 && events.last?.down == false, "Interruption must emit KeyUp to prevent stuck key")
+            #expect(events.last?.code == expectedKeyCode && events.last?.down == false, "Interruption must emit KeyUp to prevent stuck key")
 
             monitor.disconnectSimulatedDevice()
         }

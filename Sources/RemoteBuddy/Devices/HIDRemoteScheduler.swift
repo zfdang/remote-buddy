@@ -1,4 +1,23 @@
+import AppKit
 import Foundation
+
+struct DirectPassthroughRepeatTiming: Equatable {
+    let initialDelayMilliseconds: UInt64
+    let repeatIntervalMilliseconds: UInt64
+
+    static func system(
+        delaySeconds: TimeInterval = NSEvent.keyRepeatDelay,
+        intervalSeconds: TimeInterval = NSEvent.keyRepeatInterval
+    ) -> Self? {
+        guard delaySeconds.isFinite, intervalSeconds.isFinite,
+              delaySeconds > 0, intervalSeconds > 0,
+              delaySeconds <= 5.0, intervalSeconds <= 2.0
+        else { return nil }
+        let delayMs = min(5_000, max(100, UInt64((delaySeconds * 1_000).rounded())))
+        let intervalMs = min(2_000, max(15, UInt64((intervalSeconds * 1_000).rounded())))
+        return Self(initialDelayMilliseconds: delayMs, repeatIntervalMilliseconds: intervalMs)
+    }
+}
 
 protocol HIDRemoteScheduledTask: AnyObject {
     func cancel()

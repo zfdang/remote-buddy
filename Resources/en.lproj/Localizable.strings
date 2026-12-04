@@ -175,7 +175,10 @@
 "action.direct_passthrough" = "Direct Passthrough";
 "action.direct_passthrough.tag" = "Passthrough";
 "action.direct_passthrough.help" = "Emits key down on press and key up on release immediately. Ideal for holding to speed up video playback. Double-click and long-press gestures are bypassed.";
+"action.direct_passthrough.help.directional" = "Emits %@ (key code %d) key down on press and key up on release immediately. Ideal for holding to speed up video playback. Double-click and long-press gestures are bypassed.";
+"action.direct_passthrough.help.ok_space" = "Maps press and release directly to Space (key code %d). Ideal for holding to speed up video playback in browsers or players. Double-click and long-press gestures are bypassed.";
 "button_mapping.direct_passthrough.active_note" = "This button is configured for Direct Passthrough. Press sends key down and release sends key up immediately. Double-click and long-press gestures are bypassed.";
+"button_mapping.direct_passthrough.active_note.with_key" = "This button is configured for Direct Passthrough (%@, key code %d). Press sends key down and release sends key up immediately. Double-click and long-press gestures are bypassed.";
 "action.scroll_up" = "Scroll Up";
 "action.scroll_down" = "Scroll Down";
 "action.delete_backspace" = "Backspace";

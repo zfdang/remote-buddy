@@ -145,10 +145,28 @@ Remote Buddy 接收遥控器音频，解码后送入虚拟麦克风并将语音�
 
 历史兼容代码的引用不代表当前支持 Apple 遥控器。系统框架和内部模块详见 [模块清单](docs/modules.md)，各模块版本、版权及许可见 [第三方声明](THIRD_PARTY_NOTICES.md)。
 
-## 商标与免责声明
+## 社区贡献者（Community Contributors）
 
-Remote Buddy（遥控搭子）是一个独立的开源软件项目，与 **IOSPIRIT GmbH**（同名商业软件 Remote Buddy 的商标持有者）、Apple Inc.、Google LLC、Xiaomi Corporation（小米）或 Existential Audio Inc. 无任何关联、授权、赞助或背书关系。文中提及的第三方产品名称、型号、图标与商标均归各自所有者所有，仅用于说明设备与系统兼容性。
+感谢所有创建过 issue 或 Pull Request、帮助发现问题和改进 Remote Buddy 的社区成员（按贡献次数排序）：
+
+[@CRENH](https://github.com/CRENH) · [@freeyoung](https://github.com/freeyoung) · [@zxy198717](https://github.com/zxy198717) · [@wavever](https://github.com/wavever) · [@qingfengmingyue0811](https://github.com/qingfengmingyue0811) · [@JEFFMEME](https://github.com/JEFFMEME)
+
+[@ipcww](https://github.com/ipcww) · [@CLEVOZ](https://github.com/CLEVOZ) · [@zhedian](https://github.com/zhedian) · [@xingkoo](https://github.com/xingkoo) · [@xgenonline](https://github.com/xgenonline) · [@William-GitHu8](https://github.com/William-GitHu8)
+
+[@tomoyachen](https://github.com/tomoyachen) · [@smalllaji](https://github.com/smalllaji) · [@sendme365](https://github.com/sendme365) · [@s010s](https://github.com/s010s) · [@qist123](https://github.com/qist123) · [@pengyanai](https://github.com/pengyanai)
+
+[@MrTaoSix](https://github.com/MrTaoSix) · [@melotusme](https://github.com/melotusme) · [@mayixp](https://github.com/mayixp) · [@MasterLuu](https://github.com/MasterLuu) · [@LaolongVincent](https://github.com/LaolongVincent) · [@killlller](https://github.com/killlller)
+
+[@jisongkun](https://github.com/jisongkun) · [@jialun05](https://github.com/jialun05) · [@jerry9692](https://github.com/jerry9692) · [@httcup](https://github.com/httcup) · [@GD2021](https://github.com/GD2021) · [@gbxhq](https://github.com/gbxhq)
+
+[@forsignin](https://github.com/forsignin) · [@brightac](https://github.com/brightac) · [@beargege-sz](https://github.com/beargege-sz) · [@albertx2378-rgb](https://github.com/albertx2378-rgb) · [@47code](https://github.com/47code) · [@123456816-spec](https://github.com/123456816-spec)
+
+名单按创建 issue / Pull Request 的记录整理，如有遗漏或希望调整署名方式，欢迎在 issue 中告知。
 
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=zfdang/remote-buddy&type=Date)](https://star-history.com/#zfdang/remote-buddy&Date)
+
+## 商标与免责声明
+
+Remote Buddy（遥控搭子）是一个独立的开源软件项目，与 **IOSPIRIT GmbH**（同名商业软件 Remote Buddy 的商标持有者）、Apple Inc.、Google LLC、Xiaomi Corporation（小米）或 Existential Audio Inc. 无任何关联、授权、赞助或背书关系。文中提及的第三方产品名称、型号、图标与商标均归各自所有者所有，仅用于说明设备与系统兼容性。

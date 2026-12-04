@@ -9,13 +9,28 @@ struct RemoteDeviceInformation: Equatable {
     var capabilities: ATVVCapabilities?
     var hardwareRevision: String?
 
-    var manufacturerName: String?
+    enum ManufacturerReading: Equatable {
+        case notRead
+        case notFound
+        case value(String)
+
+        var diagnosticValue: String {
+            switch self {
+            case .notRead: "not_read"
+            case .notFound: "not_found"
+            case let .value(name): RemoteDeviceInformation.formatLogValue(name)
+            }
+        }
+    }
+
+    var manufacturerReading: ManufacturerReading = .notRead
     var softwareRevision: String?
 
-    mutating func updateOptionalIdentityField(uuid: String, data: Data) {
+    mutating func updateOptionalIdentityField(uuid: String, data: Data?) {
+        let value = data.flatMap(Self.deviceString)
         switch uuid {
-        case "2A29": manufacturerName = Self.deviceString(data)
-        case "2A28": softwareRevision = Self.deviceString(data)
+        case "2A29": manufacturerReading = value.map(ManufacturerReading.value) ?? .notFound
+        case "2A28": softwareRevision = value
         default: break
         }
     }

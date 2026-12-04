@@ -350,11 +350,14 @@ extension BluetoothRemoteBridge {
         }) {
             peripheral.discoverCharacteristics([modelNumberUUID, pnpIDUUID, firmwareRevisionUUID, hardwareRevisionUUID,
                 softwareRevisionUUID, manufacturerNameUUID], for: deviceInformationService)
-        } else if googleCandidate {
-            failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
         } else {
-            modelFormatResolved = true
-            finishInitializationIfReady(generation: generation)
+            deviceInformation.manufacturerReading = .notFound
+            if googleCandidate {
+                failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
+            } else {
+                modelFormatResolved = true
+                finishInitializationIfReady(generation: generation)
+            }
         }
     }
 
@@ -424,6 +427,7 @@ extension BluetoothRemoteBridge {
         }
         if service.uuid == deviceInformationServiceUUID {
             if let error {
+                deviceInformation.manufacturerReading = .notFound
                 if googleCandidate, G9N9NProtocol.requiresPairing(error) {
                     failInitialization(LocalizedMessage("google.remote.pairing_required"))
                     return
@@ -442,6 +446,9 @@ extension BluetoothRemoteBridge {
                 return
             }
             let characteristics = service.characteristics ?? []
+            if !characteristics.contains(where: { $0.uuid == manufacturerNameUUID }) {
+                deviceInformation.manufacturerReading = .notFound
+            }
             let hasModelNumber = characteristics.contains(where: { $0.uuid == modelNumberUUID })
             let hasPnPID = characteristics.contains(where: { $0.uuid == pnpIDUUID })
             if googleCandidate && !hasPnPID {
@@ -570,6 +577,16 @@ extension BluetoothRemoteBridge {
               isCurrent(peripheral),
               currentGeneration() == generation
         else { return }
+        if characteristic.uuid == manufacturerNameUUID {
+            deviceInformation.updateOptionalIdentityField(
+                uuid: characteristic.uuid.uuidString, data: error == nil ? characteristic.value : nil
+            )
+            AppLogger.shared.write(
+                "BLE DEVICE_INFO peripheral=\(peripheral.identifier) " +
+                    "manufacturer=\(deviceInformation.manufacturerReading.diagnosticValue) \(AppLogger.optionalErrorFields(error))"
+            )
+            return
+        }
         if let error {
             AppLogger.shared.write(
                 "BLE GATT read_failed uuid=\(characteristic.uuid.uuidString) " + AppLogger.errorFields(error)
@@ -661,12 +678,10 @@ extension BluetoothRemoteBridge {
             onHIDIdentityUpdate?()
             return
         }
-        if characteristic.uuid == manufacturerNameUUID || characteristic.uuid == softwareRevisionUUID {
+        if characteristic.uuid == softwareRevisionUUID {
             deviceInformation.updateOptionalIdentityField(uuid: characteristic.uuid.uuidString, data: data)
-            let isManufacturer = characteristic.uuid == manufacturerNameUUID
-            let value = isManufacturer ? deviceInformation.manufacturerName : deviceInformation.softwareRevision
-            let field = isManufacturer ? "manufacturer" : "softwareRevision"
-            AppLogger.shared.write("BLE DEVICE_INFO peripheral=\(peripheral.identifier) \(field)=\(value.map(RemoteDeviceInformation.formatLogValue) ?? "unreadable")")
+            let value = deviceInformation.softwareRevision.map(RemoteDeviceInformation.formatLogValue) ?? "unreadable"
+            AppLogger.shared.write("BLE DEVICE_INFO peripheral=\(peripheral.identifier) softwareRevision=\(value)")
             return
         }
         if characteristic.uuid == firmwareRevisionUUID {

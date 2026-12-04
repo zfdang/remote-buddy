@@ -270,11 +270,15 @@ extension SettingsView {
         _ information: RemoteDeviceInformation?,
         localization: LocalizationStore
     ) -> [(String, [(String, String)])] {
+        let manufacturer: String = switch information?.manufacturerReading ?? .notRead {
+        case .notRead: localization.text("connection.device.manufacturer.unread")
+        case .notFound: localization.text("connection.device.manufacturer.not_found")
+        case let .value(name): name
+        }
         let groups: [(String, [(String, String?)])] = [
             ("connection.device.group.identity", [
                 ("connection.device.model", information?.modelNumber),
-                ("connection.device.manufacturer", information?.manufacturerName ??
-                    localization.text("connection.device.manufacturer.unread")),
+                ("connection.device.manufacturer", manufacturer),
                 ("connection.device.identity", information?.identityValue),
             ]),
             ("connection.device.group.versions", [

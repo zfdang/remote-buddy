@@ -1189,6 +1189,7 @@
 "connection.device.firmware" = "Firmware";
 "connection.device.manufacturer" = "Manufacturer";
 "connection.device.manufacturer.unread" = "Not read";
+"connection.device.manufacturer.not_found" = "Not found";
 "connection.device.hardware" = "Hardware version";
 "connection.device.software" = "Software version";
 "connection.device.frame_size" = "Audio frame size";

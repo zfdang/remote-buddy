@@ -89,7 +89,7 @@ extension SettingsView {
                     "name=\(AppLogger.deviceName(profile.lastObservedSystemName))",
                     "alias=\(AppLogger.deviceName(profile.customName))",
                     "peripheral=\(profile.bluetoothIdentifier?.uuidString ?? "unknown")",
-                    "manufacturer=\(info?.manufacturerName ?? "unknown")",
+                    "manufacturer=\((info?.manufacturerReading ?? .notRead).diagnosticValue)",
                     "modelNumber=\(info?.modelNumber ?? "unknown")",
                     "vidPid=\(info?.identityValue ?? "unknown")", "hid=\(info?.hidVersionValue ?? "unknown")",
                     "firmware=\(info?.firmwareRevision ?? "unknown")", "hardware=\(info?.hardwareRevision ?? "unknown")",

@@ -398,12 +398,18 @@ struct T1RemoteProtocolTests {
         monitor.handleSimulatedT1Report(reportID: 1, data: Data([1, 0, 0, 4, 5, 6, 0, 0, 0]))
         monitor.handleSimulatedT1Report(reportID: 2, data: Data([2, 0x21, 2]))
         monitor.handleSimulatedGoogleReport(reportID: 1, data: Data([1, 0xFE, 0xBB, 0xFF]), source: "btle_log")
+        monitor.handleSimulatedGoogleReport(reportID: 2, data: Data(repeating: 0xDE, count: 18))
+        monitor.handleSimulatedT1Report(reportID: 0x5A, data: Data(repeating: 0xAD, count: 17))
         logger.flush()
         for text in [try String(contentsOf: url, encoding: .utf8), logger.appendingRecentLog(to: "Summary")] {
             #expect(text.contains("device=verified-device"))
             #expect(text.contains("payload=02 21 02"))
             #expect(text.contains("payload=01 FE BB FF"))
             #expect(!text.contains("04 05 06"))
+            #expect(text.contains("bytes=18 payload=outside_diagnostic_bound"))
+            #expect(text.contains("bytes=17 payload=outside_diagnostic_bound"))
+            #expect(!text.contains("DE DE DE"))
+            #expect(!text.contains("AD AD AD"))
         }
     }
 

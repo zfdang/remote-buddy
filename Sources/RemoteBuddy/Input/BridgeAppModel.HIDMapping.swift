@@ -40,10 +40,6 @@ extension BridgeAppModel {
         let requestedVoiceKeyMode = settings.effectiveVoiceKeyMode
         let accessibilityGranted = permissionSnapshot.accessibilityGranted
         let requestedFnTapMode = settings.effectiveVoiceFnTapModeEnabled
-
-        if !settings.isTestingVoiceTrigger && settings.effectiveVoiceFnTapModeEnabled != requestedFnTapMode {
-            settings.voiceFnTapModeEnabled = requestedFnTapMode
-        }
         if !requestedFnTapMode, voiceFnTapSession.requiresCleanupBeforeMapping {
             if !shouldSuppressPowerKey {
                 _ = applyVoiceFunctionMapping(
@@ -126,11 +122,10 @@ extension BridgeAppModel {
                 )
                 scheduleHIDMappingRecoveryIfNeeded()
             } else {
-                if !settings.isTestingVoiceTrigger { settings.voiceFnTapModeEnabled = false }
                 voiceFnTapSession.setEnabled(false)
-                powerKeySuppressed = applyVoiceFunctionMapping(
-                    neutralizeVoiceKey: false,
-                    suppressPowerKey: shouldSuppressPowerKey
+                voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
+                AppLogger.shared.write(
+                    "VOICE FN TAP mode_preserved reason=voice_mapping_failed"
                 )
             }
         } else if requestedVoiceKeyMode != .function {
@@ -187,14 +182,17 @@ extension BridgeAppModel {
                 )
             }
         } else {
-            if requestedFnTapMode, !settings.isTestingVoiceTrigger, settings.temporaryVoiceKeyMode == nil {
-                settings.voiceFnTapModeEnabled = false
-            }
             voiceFnTapSession.setEnabled(false)
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: false,
                 suppressPowerKey: shouldSuppressPowerKey
             )
+            if requestedFnTapMode, !accessibilityGranted {
+                voiceShortcutStatus = LocalizedMessage(
+                    "connection.voice_key_mode.command_permission"
+                )
+                AppLogger.shared.write("VOICE FN TAP mode_pending_permission")
+            }
         }
         startHIDMonitors(
             powerKeySuppressed: powerKeySuppressed,

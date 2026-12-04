@@ -244,12 +244,10 @@ extension BridgeAppModel {
             AppLogger.shared.write("VOICE FN TAP cleanup blocked reason=accessibility_unavailable")
             return
         }
-        let fallback = settings.temporaryVoiceKeyMode == nil ? "hardware_fn" : "preserve_integrated_settings"
+        let fallback = settings.isTestingVoiceTrigger ? "discard_trial" : "preserve_tap_mode"
         AppLogger.shared.write("VOICE FN TAP failed reason=\(failure.rawValue) fallback=\(fallback)")
         if settings.isTestingVoiceTrigger {
             settings.discardOnboardingVoiceTrial()
-        } else if settings.temporaryVoiceKeyMode == nil {
-            settings.voiceFnTapModeEnabled = false
         }
         voiceFnTapSession.setEnabled(false)
         applyHIDSettings()

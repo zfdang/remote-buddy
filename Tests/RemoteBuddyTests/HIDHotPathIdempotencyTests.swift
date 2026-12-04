@@ -1535,4 +1535,57 @@ struct HIDHotPathIdempotencyTests {
         #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
         #expect(!counters.hidMappings.contains(RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey))
     }
+
+    @Test func tapModePreferenceIsNeverMutatedOutsideOnboarding() throws {
+        let harness = try makeHarness(
+            configureProfile: true,
+            modelType: .rc001,
+            voiceKeyMode: .function,
+            voiceTool: .typeless,
+            voiceFnTapModeEnabled: true,
+            hasMatchingHIDServices: true
+        )
+        defer { harness.cleanup(expectNoFnTapLogs: false) }
+        let model = harness.model
+        let settings = harness.settings
+        let counters = harness.counters
+
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(model.voiceFnTapSession.isEnabled)
+
+        // Tap failure (start or stop) must preserve the user's tap mode preference.
+        model.handleVoiceFnTapFailure(.startTapFailed)
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(model.voiceFnTapSession.isEnabled)
+        model.handleVoiceFnTapFailure(.stopTapFailed)
+        #expect(settings.voiceFnTapModeEnabled)
+
+        // Revoking Accessibility pauses the runtime tap session without clearing the stored setting,
+        // and restoring Accessibility automatically resumes the tap session.
+        counters.permissionSnapshot = HIDPermissionSnapshot(
+            inputMonitoringGranted: true,
+            accessibilityGranted: false
+        )
+        model.refreshHIDAfterPermissionChange()
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(!model.voiceFnTapSession.isEnabled)
+
+        counters.permissionSnapshot = HIDPermissionSnapshot(
+            inputMonitoringGranted: true,
+            accessibilityGranted: true
+        )
+        model.refreshHIDAfterPermissionChange()
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(model.voiceFnTapSession.isEnabled)
+
+        // Failing to neutralize native voice key on an existing HID service must preserve tap mode
+        // and leave verification failure intact for recovery.
+        counters.primaryRegistryID = 999
+        counters.hidMappings = []
+        counters.allowWrites = false
+        model.applyHIDSettings()
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(!model.voiceFnTapSession.isEnabled)
+        #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
+    }
 }

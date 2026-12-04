@@ -1578,14 +1578,34 @@ struct HIDHotPathIdempotencyTests {
         #expect(settings.voiceFnTapModeEnabled)
         #expect(model.voiceFnTapSession.isEnabled)
 
-        // Failing to neutralize native voice key on an existing HID service must preserve tap mode
-        // and leave verification failure intact for recovery.
+        // Partial neutralization failure (e.g. a second service lacking registryID) must preserve
+        // tap mode, pause the runtime tap session, keep verification failure armed for recovery,
+        // and fall back to hardware Fn mapping + power key suppression on valid services.
+        counters.secondaryService = (true, nil, 10, [])
+        counters.hidMappings = []
+        counters.recordedWrites.removeAll()
+        model.applyHIDSettings()
+        #expect(settings.voiceFnTapModeEnabled)
+        #expect(!model.voiceFnTapSession.isEnabled)
+        #expect(model.voiceFunctionMapper.isApplied)
+        #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
+        #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
+        #expect(model.hidEventSuppressor.isRunning)
+        #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
+        #expect(counters.recordedWrites.last?.mappings.contains(RemoteHIDKeyMappingPolicy.remoteVoiceKey) == true)
+        #expect(counters.recordedWrites.last?.mappings.contains(RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey) == true)
+
+        // Failing all HID writes on an existing service must also preserve tap mode
+        // while keeping verification failure intact for recovery.
+        counters.secondaryService.enabled = false
         counters.primaryRegistryID = 999
         counters.hidMappings = []
         counters.allowWrites = false
         model.applyHIDSettings()
         #expect(settings.voiceFnTapModeEnabled)
         #expect(!model.voiceFnTapSession.isEnabled)
+        #expect(!model.voiceFunctionMapper.isApplied)
+        #expect(!model.voiceFunctionMapper.isPowerKeySuppressed)
         #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
     }
 }

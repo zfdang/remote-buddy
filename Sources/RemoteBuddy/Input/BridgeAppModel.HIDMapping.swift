@@ -123,9 +123,17 @@ extension BridgeAppModel {
                 scheduleHIDMappingRecoveryIfNeeded()
             } else {
                 voiceFnTapSession.setEnabled(false)
-                voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
+                powerKeySuppressed = applyVoiceFunctionMapping(
+                    neutralizeVoiceKey: false,
+                    suppressPowerKey: shouldSuppressPowerKey
+                )
+                if !voiceFunctionMapper.isApplied {
+                    voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
+                }
                 AppLogger.shared.write(
-                    "VOICE FN TAP mode_preserved reason=voice_mapping_failed"
+                    "VOICE FN TAP mode_preserved reason=voice_mapping_failed " +
+                        "hardware_fallback=\(voiceFunctionMapper.isApplied) " +
+                        "power_suppressed=\(powerKeySuppressed)"
                 )
             }
         } else if requestedVoiceKeyMode != .function {

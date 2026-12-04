@@ -129,14 +129,6 @@ extension SettingsView {
                     return settings.isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger)
                 }
             )
-            .onReceive(model.remoteInput.$activeRemoteButtons.removeDuplicates()) { buttons in
-                let selection = MappingSelectionPolicy.selection(
-                    current: selectedRemoteButton,
-                    activeButtons: buttons,
-                    isLocked: isMappingSelectionLocked
-                )
-                if selection != selectedRemoteButton { selectedRemoteButton = selection }
-            }
         }
     }
 
@@ -176,7 +168,6 @@ extension SettingsView {
                                     .id("mapping-action-editor")
                             }
 
-                            mappingSelectionLockSection
                             if editingApplicationBundleID == nil {
                                 mappingResetAllDefaultsSection
                             }
@@ -351,27 +342,6 @@ extension SettingsView {
         mappingActionFilter = (defaultAction.action == .disabled || defaultAction.action == .repeatSingleClick)
             ? .basicKeys
             : MappingActionFilter(category: defaultAction.action.category)
-    }
-
-    private var mappingSelectionLockSection: some View {
-        GlassPanel {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localization.text("button_mapping.selection_lock"))
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(localization.text("button_mapping.selection_lock_hint_short"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 16)
-                Toggle(localization.text("button_mapping.selection_lock"), isOn: $isMappingSelectionLocked)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityLabel(localization.text("button_mapping.selection_lock"))
-            }
-            .help(localization.text("button_mapping.selection_lock_help"))
-        }
     }
 
     var voiceTriggerStatus: some View {

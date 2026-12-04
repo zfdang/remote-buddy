@@ -375,9 +375,6 @@
 "button_mapping.all_buttons.title" = "All Buttons";
 "button_mapping.all_buttons.help" = "Each row shows the actions for a single press, double press, and long press.";
 "button_mapping.inspector.help" = "Choose an action for each type of button press.";
-"button_mapping.selection_lock" = "Lock Selected Button";
-"button_mapping.selection_lock_help" = "Controls whether pressing a button on the physical remote automatically highlights that button on the map. Keep on to switch selection only by clicking; turn off to locate buttons by pressing them on the remote.";
-"button_mapping.selection_lock_hint_short" = "When on, pressing the physical remote will not switch the highlighted button; turn off to auto-highlight whichever remote button you press.";
 "button_mapping.voice_button.title" = "Voice Button";
 "button_mapping.voice_button.fixed" = "Voice Trigger Key";
 "button_mapping.action.not_set" = "Not Set";

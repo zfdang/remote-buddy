@@ -37,7 +37,6 @@ struct SettingsView: View {
     @State var isRemoteRemovalPresented = false
     @State var selectedSection: SettingsSection
     @State var selectedRemoteButton: RemoteButton = .ok
-    @State var isMappingSelectionLocked = true
     @State var mappingEditingTarget: ShortcutEditingTarget?
     @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteBuddy.bundleIdentifier]
     @State private var presetInventoryRevision = 0

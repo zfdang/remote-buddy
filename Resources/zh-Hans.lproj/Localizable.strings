@@ -375,9 +375,6 @@
 "button_mapping.all_buttons.title" = "全部按键";
 "button_mapping.all_buttons.help" = "每一行都显示单击、双击和长按设置。";
 "button_mapping.inspector.help" = "分别设置这个按键的三种触发方式。";
-"button_mapping.selection_lock" = "锁定当前选中按键";
-"button_mapping.selection_lock_help" = "控制按下实体遥控器时，按键映射图是否自动跟随高亮对应按键。开启时仅通过鼠标点击切换选中项；关闭时按遥控器任意键会自动选中该键，方便快速定位。";
-"button_mapping.selection_lock_hint_short" = "开启后，按实体遥控器不会自动切换画布中选中的按键；关闭后，按遥控器哪颗键就会自动高亮定位到哪颗键。";
 "button_mapping.voice_button.title" = "语音键";
 "button_mapping.voice_button.fixed" = "语音触发键";
 "button_mapping.action.not_set" = "未设置";

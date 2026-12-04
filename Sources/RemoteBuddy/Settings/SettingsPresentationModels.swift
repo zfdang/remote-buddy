@@ -465,17 +465,6 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
     }
 }
 
-enum MappingSelectionPolicy {
-    static func selection(
-        current: RemoteButton,
-        activeButtons: Set<RemoteButton>,
-        isLocked: Bool
-    ) -> RemoteButton {
-        guard !isLocked else { return current }
-        return RemoteButton.allCases.first(where: activeButtons.contains) ?? current
-    }
-}
-
 enum SettingsPermissionRefreshTrigger: Equatable {
     case initialAppear
     case sectionChange

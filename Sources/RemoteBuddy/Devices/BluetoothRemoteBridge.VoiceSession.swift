@@ -290,12 +290,10 @@ extension BluetoothRemoteBridge {
               let generation = currentGeneration()
         else { return }
 
-        if opcode != 0x0A {
-            let payload = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        if let diagnostic = ATVVProtocol.inboundControlDiagnostic(bytes) {
             AppLogger.shared.write(
                 "ATVV CONTROL in peripheral=\(peripheral?.identifier.uuidString ?? "unknown") " +
-                "generation=\(generation) session=\(sessionID) opcode=\(String(format: "0x%02X", opcode)) " +
-                "bytes=\(bytes.count) payload=\(payload)"
+                    "generation=\(generation) session=\(sessionID) \(diagnostic)"
             )
         }
         switch opcode {

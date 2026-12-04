@@ -4,6 +4,18 @@ import Testing
 
 @Suite("ATVV protocol")
 struct ATVVProtocolTests {
+    @Test func controlDiagnosticsKeepKnownPayloadsAndExcludeUnknownBytesOrSamples() {
+        #expect(ATVVProtocol.inboundControlDiagnostic([0x04, 0x01, 0x02, 0x03])?.contains("payload=04 01 02 03") == true)
+        #expect(ATVVProtocol.inboundControlDiagnostic([0x08])?.contains("payload=08") == true)
+        #expect(ATVVProtocol.inboundControlDiagnostic([0x04, 0x01, 0x02, 0x03, 0xDE, 0xAD]) ==
+            "opcode=0x04 bytes=6 payload=unclassified")
+        #expect(ATVVProtocol.inboundControlDiagnostic([0x08, 0xDE, 0xAD]) ==
+            "opcode=0x08 bytes=3 payload=unclassified")
+        #expect(ATVVProtocol.inboundControlDiagnostic([0xFF, 0xDE, 0xAD]) ==
+            "opcode=0xFF bytes=3 payload=unclassified")
+        #expect(ATVVProtocol.inboundControlDiagnostic([0x0A, 0, 0, 42, 0xDE, 0xAD, 6]) == nil)
+    }
+
     @Test func invalidFrameSizesCannotStartOrAccumulateAudio() {
         for size in [513, 65_535] {
             let bytes: [UInt8] = [0x0B, 1, 0, 2, 3, UInt8(size >> 8), UInt8(size & 255)]

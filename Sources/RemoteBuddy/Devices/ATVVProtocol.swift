@@ -8,6 +8,20 @@ enum ATVVProtocol {
 
     static let getCapabilitiesV10 = Data([0x0A, 0x01, 0x00, 0x00, 0x03, 0x03])
 
+    static func inboundControlDiagnostic(_ bytes: [UInt8]) -> String? {
+        guard let opcode = bytes.first, opcode != 0x0A else { return nil }
+        let header = "opcode=\(String(format: "0x%02X", opcode)) bytes=\(bytes.count)"
+        let knownLayout = switch opcode {
+        case 0x00, 0x04, 0x0C: (1...4).contains(bytes.count)
+        case 0x08: bytes.count == 1
+        case 0x0B: (7...9).contains(bytes.count)
+        default: false
+        }
+        guard knownLayout else { return "\(header) payload=unclassified" }
+        let payload = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        return "\(header) payload=\(payload)"
+    }
+
     static func supportsAudio(sampleRate: Double) -> Bool {
         sampleRate == 16_000
     }

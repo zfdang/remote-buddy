@@ -67,62 +67,17 @@ extension SettingsView {
     func copySettingsDiagnosticSummary() {
         let appBuild = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "unknown"
         let logger = AppLogger.shared
-        let logURL = logger.logURL
-        let logExists = FileManager.default.fileExists(atPath: logURL.path)
-        var logSizeBytes: Int64?
-        if logExists,
-           let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path),
-           let size = attrs[.size] as? Int64 {
-            logSizeBytes = size
-        }
-
-        let connectedProfiles = settings.remoteDeviceProfiles.filter {
-            model.connectedRemoteProfileIDs.contains($0.id)
-        }
-        let selectedProfile = settings.remoteDeviceProfiles.first { $0.id == settings.selectedRemoteProfileID }
-        let reportedProfiles = connectedProfiles.isEmpty ? selectedProfile.map { [$0] } ?? [] : connectedProfiles
-        let remoteModelDesc = reportedProfiles.isEmpty ? localization.text("common.value.none") :
-            reportedProfiles.map { profile in
-                let info = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
-                return [
-                    "model=\(profile.model.rawValue)", "profile=\(profile.id)",
-                    "name=\(AppLogger.deviceName(profile.lastObservedSystemName))",
-                    "peripheral=\(profile.bluetoothIdentifier?.uuidString ?? "unknown")",
-                    "manufacturer=\((info?.manufacturerReading ?? .notRead).diagnosticValue)",
-                    "modelNumber=\(info?.modelNumber ?? "unknown")",
-                    "vidPid=\(info?.identityValue ?? "unknown")", "hid=\(info?.hidVersionValue ?? "unknown")",
-                    "firmware=\(info?.firmwareRevision ?? "unknown")", "hardware=\(info?.hardwareRevision ?? "unknown")",
-                    "software=\(info?.softwareRevision ?? "unknown")", "voice=\(info?.protocolVersion ?? "unknown")",
-                ].joined(separator: " ")
-            }.joined(separator: " | ")
-
-        let virtualMicReady = BuddyMicrophoneDevicePolicy.device(in: model.audioDevices) != nil
-
-        let snapshot = SettingsDiagnosticSnapshot(
+        let snapshot = SettingsDiagnosticSnapshot.capture(
             appVersion: currentVersion,
             appBuild: appBuild,
-            macosVersion: FirstUseDiagnosticSnapshot.systemVersion,
-            architecture: FirstUseDiagnosticSnapshot.architecture,
-            isRosetta: FirstUseDiagnosticSnapshot.runningUnderRosetta == "true",
             bluetoothGranted: bluetoothPermissionState == .granted,
             inputMonitoringGranted: inputMonitoringGranted,
             accessibilityGranted: accessibilityGranted,
             postEventAccessGranted: postEventAccessGranted,
-            remoteConnected: model.isConnected,
-            remoteModel: remoteModelDesc,
-            virtualMicrophoneReady: virtualMicReady,
-            audioOutputReady: model.isAudioOutputReady,
-            voiceTool: settings.onboardingVoiceTool.rawValue,
-            voiceShortcutName: settings.effectiveVoiceKeyMode.displayName(using: localization),
-            runtimeLogEnabled: settings.diagnosticLoggingEnabled,
-            runtimeLogAvailable: logExists,
-            runtimeLogPath: logURL.path,
-            runtimeLogSizeBytes: logSizeBytes,
-            runtimePermissionIssue: model.runtimePermissionIssue?.diagnosticIdentifier ?? "none",
-            runtimePermissionIssueUpdatedAt: model.runtimePermissionIssueUpdatedAt,
-            runtimePermissionDiagnosisTrigger: model.runtimePermissionDiagnosisTrigger ?? "none",
-            connectionStatusKey: model.connectionStatus.key,
-            hidStatusKey: model.hidStatus.key
+            settings: settings,
+            model: model,
+            localization: localization,
+            logger: logger
         )
         SettingsPageBehavior.copyDiagnosticSummary(
             snapshot,

@@ -260,4 +260,85 @@ struct LocalDiagnosticTests {
         }
     }
 
+    @Test @MainActor func settingsDiagnosticCaptureIncludesTapModeAndFullConfiguration() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.applicationLanguage = .simplifiedChinese
+        settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
+        settings.onboardingStep = .complete
+        settings.setOnboardingVoiceTool(.typeless)
+        settings.voiceKeyMode = .suggestedShortcut
+        settings.temporaryVoiceKeyMode = .rightCommand
+        settings.voiceTapModeEnabled = true
+        settings.bypassInputSourceSwitching = true
+        settings.voiceAutoStopDuration = .fifteenMinutes
+        settings.g9n9nBluetoothLogRecoveryEnabled = true
+        settings.setAllApplicationIntegrations(enabled: false)
+        settings.setApplicationIntegration(.weChat, enabled: true)
+        settings.setApplicationIntegration(.chatGPT, enabled: true)
+        settings.verifiedVoiceToolBinding = VoiceToolUserBinding(
+            tool: .typeless,
+            shortcut: .suggestedShortcut,
+            gestureMode: .toggle,
+            source: .documentedDefault,
+            validationState: .verified
+        )
+        let profile = RemoteDeviceProfile(
+            model: .chromecastVoiceRemote,
+            customName: "Living Room",
+            bluetoothIdentifier: UUID(uuidString: "DEEA022C-813B-5851-318E-37394085A944"),
+            gainDB: 14.5,
+            g9n9nInputMode: .bluetoothLogRecovery,
+            g9n9nVoiceButtonMode: .holdToTalk,
+            mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
+        )
+        settings.remoteDeviceProfiles = [profile]
+        settings.selectedRemoteProfileID = profile.id
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.voiceFnTapSession.setEnabled(true)
+        model.isVoiceTriggerEnabled = true
+        model.bluetoothLoggingProfileStatus = .installed
+        model.voiceKeyCompatibilityWarning = .karabiner
+        let localization = LocalizationStore(settings: settings)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let logger = AppLogger(logURL: directory.appendingPathComponent("diag.log"), reportFailure: { _ in })
+
+        let snapshot = SettingsDiagnosticSnapshot.capture(
+            appVersion: "26.12.04",
+            appBuild: "1109",
+            bluetoothGranted: true,
+            inputMonitoringGranted: true,
+            accessibilityGranted: true,
+            postEventAccessGranted: true,
+            settings: settings,
+            model: model,
+            localization: localization,
+            logger: logger,
+            systemFunctionKeyUsage: .assigned
+        )
+
+        let summary = snapshot.summary
+        #expect(summary.contains("**界面语言 / App Language:** zh-Hans (zh-Hans)"))
+        #expect(summary.contains("**引导向导 / Onboarding:** 已完成 (Completed, v\(AppSettings.currentOnboardingVersion))"))
+        #expect(summary.contains("系统 Fn 键占用 / System Fn Key Usage: assigned"))
+        #expect(summary.contains("语音快捷键兼容提示 / Voice Shortcut Warning: karabiner"))
+        #expect(summary.contains("已配置遥控器 / Saved Remotes: 1 (selected=\(profile.id.uuidString))"))
+        #expect(summary.contains("g9n9nInput=bluetooth_log_recovery"))
+        #expect(summary.contains("g9n9nVoiceButton=hold_to_talk"))
+        #expect(summary.contains("gain=14.5dB"))
+        #expect(summary.contains("G9N9N 蓝牙日志恢复 / G9N9N BTLE Log Recovery: 已开启 (Enabled) (profile=installed)"))
+        #expect(summary.contains("音频输出 / Audio Output:"))
+        #expect(summary.contains("语音工具 / Voice Tool: typeless"))
+        #expect(summary.contains("configured=shortcut:15:393216, temporary=right_command, trigger_active=true"))
+        #expect(summary.contains("点按热键模式 / Tap Hotkey Mode: 已开启 (Enabled) (effective=true, session_enabled=true)"))
+        #expect(summary.contains("已验证工具绑定 / Verified Voice Binding: tool=typeless shortcut=shortcut:15:393216 gesture=toggle source=documented_default state=verified"))
+        #expect(summary.contains("全局快捷键直通 / Bypass Input Source Switch: 已开启 (Enabled)"))
+        #expect(summary.contains("自动停麦上限 / Voice Auto-Stop: 15 min"))
+        #expect(summary.contains("已启用应用集成 / App Integrations: chatGPT, weChat"))
+        #expect(summary.contains("配置健康状态 / Settings Health: corrupted=none, persistence_failed=none"))
+        #expect(snapshot.auditLog.contains("voice_tool=typeless voice_key=shortcut:15:393216 tap_mode=true"))
+    }
+
 }

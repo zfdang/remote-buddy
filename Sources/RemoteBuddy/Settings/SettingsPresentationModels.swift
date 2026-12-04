@@ -83,16 +83,40 @@ struct SettingsDiagnosticSnapshot: Equatable {
     let macosVersion: String
     let architecture: String
     let isRosetta: Bool
+    let appLanguage: String
+    let onboardingCompleted: Bool
+    let onboardingCompletedVersion: Int
+    let onboardingStep: String
     let bluetoothGranted: Bool
     let inputMonitoringGranted: Bool
     let accessibilityGranted: Bool
     let postEventAccessGranted: Bool
+    let systemFunctionKeyUsage: String
+    let voiceKeyCompatibilityWarning: String
     let remoteConnected: Bool
     let remoteModel: String
+    let savedRemoteCount: Int
+    let selectedRemoteProfileID: String
+    let g9n9nBluetoothLogRecoveryEnabled: Bool
+    let bluetoothLoggingProfileStatus: String
     let virtualMicrophoneReady: Bool
     let audioOutputReady: Bool
+    let audioStatusKey: String
+    let audioOutputVerified: Bool
     let voiceTool: String
     let voiceShortcutName: String
+    let configuredVoiceKeyMode: String
+    let temporaryVoiceKeyMode: String?
+    let voiceTriggerEnabled: Bool
+    let voiceTapModeEnabled: Bool
+    let effectiveVoiceTapModeEnabled: Bool
+    let voiceTapSessionEnabled: Bool
+    let verifiedVoiceBindingSummary: String
+    let bypassInputSourceSwitching: Bool
+    let voiceAutoStopMinutes: Int
+    let enabledApplicationIntegrations: [String]
+    let corruptedSettingKeys: [String]
+    let persistenceFailedSettingKeys: [String]
     let runtimeLogEnabled: Bool
     let runtimeLogAvailable: Bool
     let runtimeLogPath: String
@@ -110,16 +134,40 @@ struct SettingsDiagnosticSnapshot: Equatable {
         macosVersion: String = FirstUseDiagnosticSnapshot.systemVersion,
         architecture: String = FirstUseDiagnosticSnapshot.architecture,
         isRosetta: Bool = FirstUseDiagnosticSnapshot.runningUnderRosetta == "true",
+        appLanguage: String = "system",
+        onboardingCompleted: Bool = true,
+        onboardingCompletedVersion: Int = 1,
+        onboardingStep: String = "complete",
         bluetoothGranted: Bool,
         inputMonitoringGranted: Bool,
         accessibilityGranted: Bool,
         postEventAccessGranted: Bool? = nil,
+        systemFunctionKeyUsage: String = "unknown",
+        voiceKeyCompatibilityWarning: String = "none",
         remoteConnected: Bool = false,
         remoteModel: String = "none",
+        savedRemoteCount: Int = 0,
+        selectedRemoteProfileID: String = "none",
+        g9n9nBluetoothLogRecoveryEnabled: Bool = false,
+        bluetoothLoggingProfileStatus: String = "unknown",
         virtualMicrophoneReady: Bool = false,
         audioOutputReady: Bool = false,
+        audioStatusKey: String = "unknown",
+        audioOutputVerified: Bool = false,
         voiceTool: String = "unselected",
         voiceShortcutName: String = "unknown",
+        configuredVoiceKeyMode: String = "unknown",
+        temporaryVoiceKeyMode: String? = nil,
+        voiceTriggerEnabled: Bool = false,
+        voiceTapModeEnabled: Bool = false,
+        effectiveVoiceTapModeEnabled: Bool = false,
+        voiceTapSessionEnabled: Bool = false,
+        verifiedVoiceBindingSummary: String = "none",
+        bypassInputSourceSwitching: Bool = false,
+        voiceAutoStopMinutes: Int = VoiceAutoStopDuration.fiveMinutes.minutes,
+        enabledApplicationIntegrations: [String] = [],
+        corruptedSettingKeys: [String] = [],
+        persistenceFailedSettingKeys: [String] = [],
         runtimeLogEnabled: Bool = true,
         runtimeLogAvailable: Bool,
         runtimeLogPath: String = AppLogger.shared.logURL.path,
@@ -136,16 +184,40 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.macosVersion = macosVersion
         self.architecture = architecture
         self.isRosetta = isRosetta
+        self.appLanguage = appLanguage
+        self.onboardingCompleted = onboardingCompleted
+        self.onboardingCompletedVersion = onboardingCompletedVersion
+        self.onboardingStep = onboardingStep
         self.bluetoothGranted = bluetoothGranted
         self.inputMonitoringGranted = inputMonitoringGranted
         self.accessibilityGranted = accessibilityGranted
         self.postEventAccessGranted = postEventAccessGranted ?? accessibilityGranted
+        self.systemFunctionKeyUsage = systemFunctionKeyUsage
+        self.voiceKeyCompatibilityWarning = voiceKeyCompatibilityWarning
         self.remoteConnected = remoteConnected
         self.remoteModel = remoteModel
+        self.savedRemoteCount = savedRemoteCount
+        self.selectedRemoteProfileID = selectedRemoteProfileID
+        self.g9n9nBluetoothLogRecoveryEnabled = g9n9nBluetoothLogRecoveryEnabled
+        self.bluetoothLoggingProfileStatus = bluetoothLoggingProfileStatus
         self.virtualMicrophoneReady = virtualMicrophoneReady
         self.audioOutputReady = audioOutputReady
+        self.audioStatusKey = audioStatusKey
+        self.audioOutputVerified = audioOutputVerified
         self.voiceTool = voiceTool
         self.voiceShortcutName = voiceShortcutName
+        self.configuredVoiceKeyMode = configuredVoiceKeyMode
+        self.temporaryVoiceKeyMode = temporaryVoiceKeyMode
+        self.voiceTriggerEnabled = voiceTriggerEnabled
+        self.voiceTapModeEnabled = voiceTapModeEnabled
+        self.effectiveVoiceTapModeEnabled = effectiveVoiceTapModeEnabled
+        self.voiceTapSessionEnabled = voiceTapSessionEnabled
+        self.verifiedVoiceBindingSummary = verifiedVoiceBindingSummary
+        self.bypassInputSourceSwitching = bypassInputSourceSwitching
+        self.voiceAutoStopMinutes = voiceAutoStopMinutes
+        self.enabledApplicationIntegrations = enabledApplicationIntegrations
+        self.corruptedSettingKeys = corruptedSettingKeys
+        self.persistenceFailedSettingKeys = persistenceFailedSettingKeys
         self.runtimeLogEnabled = runtimeLogEnabled
         self.runtimeLogAvailable = runtimeLogAvailable
         self.runtimeLogPath = runtimeLogPath
@@ -156,6 +228,133 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.connectionStatusKey = connectionStatusKey
         self.hidStatusKey = hidStatusKey
         self.generatedAt = generatedAt
+    }
+
+    @MainActor
+    static func capture(
+        appVersion: String,
+        appBuild: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "unknown",
+        bluetoothGranted: Bool,
+        inputMonitoringGranted: Bool,
+        accessibilityGranted: Bool,
+        postEventAccessGranted: Bool,
+        settings: AppSettings,
+        model: BridgeAppModel,
+        localization: LocalizationStore,
+        logger: AppLogger = .shared,
+        systemFunctionKeyUsage: OnboardingSystemFunctionKeyUsage = .current,
+        generatedAt: Date = Date()
+    ) -> SettingsDiagnosticSnapshot {
+        let logURL = logger.logURL
+        let logExists = FileManager.default.fileExists(atPath: logURL.path)
+        var logSizeBytes: Int64?
+        if logExists,
+           let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path),
+           let size = attrs[.size] as? Int64 {
+            logSizeBytes = size
+        }
+
+        let connectedProfiles = settings.remoteDeviceProfiles.filter {
+            model.connectedRemoteProfileIDs.contains($0.id)
+        }
+        let selectedProfile = settings.remoteDeviceProfiles.first { $0.id == settings.selectedRemoteProfileID }
+        let reportedProfiles = connectedProfiles.isEmpty ? selectedProfile.map { [$0] } ?? [] : connectedProfiles
+        let remoteModelDesc = reportedProfiles.isEmpty ? localization.text("common.value.none") :
+            reportedProfiles.map { profile in
+                let info = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
+                let gain = profile.gainDB ?? settings.gainDB
+                var fields = [
+                    "model=\(profile.model.rawValue)", "profile=\(profile.id)",
+                    "name=\(AppLogger.deviceName(profile.lastObservedSystemName))",
+                    "peripheral=\(profile.bluetoothIdentifier?.uuidString ?? "unknown")",
+                    "manufacturer=\((info?.manufacturerReading ?? .notRead).diagnosticValue)",
+                    "modelNumber=\(info?.modelNumber ?? "unknown")",
+                    "vidPid=\(info?.identityValue ?? "unknown")", "hid=\(info?.hidVersionValue ?? "unknown")",
+                    "firmware=\(info?.firmwareRevision ?? "unknown")", "hardware=\(info?.hardwareRevision ?? "unknown")",
+                    "software=\(info?.softwareRevision ?? "unknown")", "voice=\(info?.protocolVersion ?? "unknown")",
+                    "gain=\(String(format: "%.1fdB", gain))",
+                ]
+                if profile.model.isChromecastRemote {
+                    fields.append("g9n9nInput=\(profile.effectiveG9N9NInputMode.rawValue)")
+                    fields.append("g9n9nVoiceButton=\(profile.effectiveG9N9NVoiceButtonMode.rawValue)")
+                }
+                if profile.compatibleHIDBinding != nil {
+                    fields.append("hidBinding=configured")
+                }
+                return fields.joined(separator: " ")
+            }.joined(separator: " | ")
+
+        let fnUsageValue: String = switch systemFunctionKeyUsage {
+        case .available: "available"
+        case .assigned: "assigned"
+        case .unknown: "unknown"
+        }
+        let warningValue: String = switch model.voiceKeyCompatibilityWarning {
+        case .karabiner: "karabiner"
+        case .otherInputTool: "other_input_tool"
+        case nil: "none"
+        }
+        let verifiedBindingSummary = settings.verifiedVoiceToolBinding.map { binding in
+            [
+                "tool=\(binding.tool.rawValue)",
+                "shortcut=\(binding.shortcut.rawValue)",
+                "gesture=\(binding.gestureMode.rawValue)",
+                "source=\(binding.source.rawValue)",
+                "state=\(binding.validationState.rawValue)",
+            ].joined(separator: " ")
+        } ?? "none"
+
+        return SettingsDiagnosticSnapshot(
+            appVersion: appVersion,
+            appBuild: appBuild,
+            macosVersion: FirstUseDiagnosticSnapshot.systemVersion,
+            architecture: FirstUseDiagnosticSnapshot.architecture,
+            isRosetta: FirstUseDiagnosticSnapshot.runningUnderRosetta == "true",
+            appLanguage: "\(settings.applicationLanguage.rawValue) (\(localization.locale.identifier))",
+            onboardingCompleted: settings.isOnboardingComplete,
+            onboardingCompletedVersion: settings.onboardingCompletedVersion,
+            onboardingStep: settings.onboardingStep.rawValue,
+            bluetoothGranted: bluetoothGranted,
+            inputMonitoringGranted: inputMonitoringGranted,
+            accessibilityGranted: accessibilityGranted,
+            postEventAccessGranted: postEventAccessGranted,
+            systemFunctionKeyUsage: fnUsageValue,
+            voiceKeyCompatibilityWarning: warningValue,
+            remoteConnected: model.isConnected,
+            remoteModel: remoteModelDesc,
+            savedRemoteCount: settings.remoteDeviceProfiles.count,
+            selectedRemoteProfileID: settings.selectedRemoteProfileID?.uuidString ?? "none",
+            g9n9nBluetoothLogRecoveryEnabled: settings.g9n9nBluetoothLogRecoveryEnabled,
+            bluetoothLoggingProfileStatus: model.bluetoothLoggingProfileStatus.rawValue,
+            virtualMicrophoneReady: BuddyMicrophoneDevicePolicy.device(in: model.audioDevices) != nil,
+            audioOutputReady: model.isAudioOutputReady,
+            audioStatusKey: model.audioStatus.key,
+            audioOutputVerified: model.isAudioOutputVerified,
+            voiceTool: settings.onboardingVoiceTool.rawValue,
+            voiceShortcutName: settings.effectiveVoiceKeyMode.displayName(using: localization),
+            configuredVoiceKeyMode: settings.voiceKeyMode.rawValue,
+            temporaryVoiceKeyMode: settings.temporaryVoiceKeyMode?.rawValue,
+            voiceTriggerEnabled: model.isVoiceTriggerEnabled,
+            voiceTapModeEnabled: settings.voiceTapModeEnabled,
+            effectiveVoiceTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            voiceTapSessionEnabled: model.voiceFnTapSession.isEnabled,
+            verifiedVoiceBindingSummary: verifiedBindingSummary,
+            bypassInputSourceSwitching: settings.bypassInputSourceSwitching,
+            voiceAutoStopMinutes: settings.voiceAutoStopDuration.minutes,
+            enabledApplicationIntegrations: settings.enabledApplicationIntegrations.sorted(),
+            corruptedSettingKeys: settings.corruptedSettingKeys,
+            persistenceFailedSettingKeys: settings.persistenceFailedSettingKeys,
+            runtimeLogEnabled: settings.diagnosticLoggingEnabled,
+            runtimeLogAvailable: logExists,
+            runtimeLogPath: logURL.path,
+            runtimeLogSizeBytes: logSizeBytes,
+            runtimePermissionIssue: model.runtimePermissionIssue?.diagnosticIdentifier ?? "none",
+            runtimePermissionIssueUpdatedAt: model.runtimePermissionIssueUpdatedAt,
+            runtimePermissionDiagnosisTrigger: model.runtimePermissionDiagnosisTrigger ?? "none",
+            connectionStatusKey: model.connectionStatus.key,
+            hidStatusKey: model.hidStatus.key,
+            generatedAt: generatedAt
+        )
     }
 
     var formattedLogSize: String {
@@ -170,11 +369,20 @@ struct SettingsDiagnosticSnapshot: Equatable {
         return formatter.string(from: date)
     }
 
+    private static func formattedList(_ values: [String]) -> String {
+        values.isEmpty ? "none" : values.joined(separator: ", ")
+    }
+
     var summary: String {
+        let onboardingStatus = onboardingCompleted
+            ? "已完成 (Completed, v\(onboardingCompletedVersion))"
+            : "未完成 (Incomplete, step=\(onboardingStep))"
         let lines: [String] = [
             "### Remote Buddy 运行环境与诊断信息 / Runtime Diagnostics",
             "- **应用版本 / App Version:** \(appVersion) (Build \(appBuild))",
             "- **系统版本 / macOS:** \(macosVersion) (\(architecture)\(isRosetta ? ", Rosetta" : ""))",
+            "- **界面语言 / App Language:** \(appLanguage)",
+            "- **引导向导 / Onboarding:** \(onboardingStatus)",
             "- **生成时间 / Generated At:** \(Self.timestamp(generatedAt))",
             "",
             "#### 系统权限状态 / Permissions",
@@ -185,17 +393,27 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "- 运行时权限诊断 / Runtime Issue: \(runtimePermissionIssue)",
             "- 权限诊断触发来源 / Permission Diagnosis Trigger: \(runtimePermissionDiagnosisTrigger)",
             "- 权限诊断更新时间 / Permission Issue Updated At: \(runtimePermissionIssueUpdatedAt.map(Self.timestamp) ?? "none")",
+            "- 系统 Fn 键占用 / System Fn Key Usage: \(systemFunctionKeyUsage)",
+            "- 语音快捷键兼容提示 / Voice Shortcut Warning: \(voiceKeyCompatibilityWarning)",
             "",
             "#### 设备与驱动 / Devices & Drivers",
             "- 遥控器连接 / Remote Connected: \(remoteConnected ? "已连接 (Yes)" : "未连接 (No)") [\(remoteModel)]",
+            "- 已配置遥控器 / Saved Remotes: \(savedRemoteCount) (selected=\(selectedRemoteProfileID))",
+            "- G9N9N 蓝牙日志恢复 / G9N9N BTLE Log Recovery: \(g9n9nBluetoothLogRecoveryEnabled ? "已开启 (Enabled)" : "已关闭 (Disabled)") (profile=\(bluetoothLoggingProfileStatus))",
             "- 虚拟麦克风驱动 / Virtual Mic Driver: \(virtualMicrophoneReady ? "已就绪 (Ready)" : "未就绪 (Not Ready)")",
-            "- 音频输出 / Audio Output: \(audioOutputReady ? "已就绪 (Ready)" : "未就绪 (Not Ready)")",
+            "- 音频输出 / Audio Output: \(audioOutputReady ? "已就绪 (Ready)" : "未就绪 (Not Ready)") (status=\(audioStatusKey), verified=\(audioOutputVerified))",
             "- 蓝牙连接状态 / Bluetooth Connection Status: \(connectionStatusKey)",
             "- 按键映射状态 / Button Mapping Status: \(hidStatusKey)",
             "",
             "#### 配置与集成 / Configuration",
             "- 语音工具 / Voice Tool: \(voiceTool)",
-            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName)",
+            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled))",
+            "- 点按热键模式 / Tap Hotkey Mode: \(voiceTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceTapModeEnabled), session_enabled=\(voiceTapSessionEnabled))",
+            "- 已验证工具绑定 / Verified Voice Binding: \(verifiedVoiceBindingSummary)",
+            "- 全局快捷键直通 / Bypass Input Source Switch: \(bypassInputSourceSwitching ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
+            "- 自动停麦上限 / Voice Auto-Stop: \(voiceAutoStopMinutes) min",
+            "- 已启用应用集成 / App Integrations: \(Self.formattedList(enabledApplicationIntegrations))",
+            "- 配置健康状态 / Settings Health: corrupted=\(Self.formattedList(corruptedSettingKeys)), persistence_failed=\(Self.formattedList(persistenceFailedSettingKeys))",
             "",
             "#### 诊断日志 / Runtime Logs",
             "- 日志记录状态 / Logging Enabled: \(runtimeLogEnabled ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
@@ -213,7 +431,10 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "accessibility=\(accessibilityGranted) " +
             "post_event=\(postEventAccessGranted) " +
             "remote_connected=\(remoteConnected) " +
-            "remote_model=\(remoteModel)"
+            "remote_model=\(remoteModel) " +
+            "voice_tool=\(voiceTool) " +
+            "voice_key=\(configuredVoiceKeyMode) " +
+            "tap_mode=\(voiceTapModeEnabled)"
     }
 }
 

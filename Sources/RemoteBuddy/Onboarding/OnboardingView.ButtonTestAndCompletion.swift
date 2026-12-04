@@ -236,7 +236,7 @@ extension OnboardingView {
                     completionSummaryLine("keyboard", "connection.voice_key_mode.title", value: mode.displayName(using: localization))
                 }
                 if let tap = summary.tapModeEnabled {
-                    completionSummaryLine("hand.tap", "connection.voice_fn_tap.enabled",
+                    completionSummaryLine("hand.tap", "onboarding.summary.tap_mode",
                         value: localization.text(tap ? "common.status.enabled" : "common.status.disabled"))
                 }
                 if let tool = summary.voiceTool {

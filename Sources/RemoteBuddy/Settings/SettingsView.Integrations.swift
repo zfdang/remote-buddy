@@ -18,14 +18,6 @@ extension SettingsView {
                 HStack(alignment: .top, spacing: 14) {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(localization.text("settings.integration.shortcut_title"))
-                                .font(.headline)
-                            voiceTriggerStatus
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    }
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: 10) {
                             Text(localization.text("settings.integration.current"))
                                 .font(.headline)
                             Text(localization.text(settings.onboardingVoiceTool.titleKey))
@@ -46,6 +38,14 @@ extension SettingsView {
                                 }
                                 .toggleStyle(.switch)
                             }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(localization.text("settings.integration.shortcut_title"))
+                                .font(.headline)
+                            voiceTriggerStatus
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }

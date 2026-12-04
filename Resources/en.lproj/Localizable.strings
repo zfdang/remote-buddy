@@ -335,7 +335,7 @@
 "connection.status.voice_active" = "Microphone in Use";
 "common.status.ready" = "Ready";
 "connection.status.voice_trigger" = "Voice trigger";
-"connection.voice_fn_tap.enabled" = "Tap Hotkey Mode (only for tap-only input tools)";
+"connection.voice_fn_tap.enabled" = "Tap Hotkey Mode (when input tool only supports tap mode)";
 "connection.voice_fn_tap.hint_short" = "• Keep unchecked by default (recommended): whenever your input tool supports Hold-to-Talk (such as Doubao, WeType, Voice Buddy, or Chatterfly), leave this unchecked and choose Hold mode inside the input tool.\n• Remote taps are handled automatically: regardless of whether your remote uses hold or tap-to-toggle, Remote Buddy translates every remote voice session into a continuous held shortcut for your input tool.\n• When to check: enable this only when using a hold-to-talk remote with an input tool that cannot hold and only accepts start/stop taps (such as Typeless, NetEase Bageshuo, or macOS Dictation).";
 "connection.voice_key_mode.title" = "Voice Shortcut";
 "connection.voice_key.mode.fn" = "Fn/Globe";
@@ -1013,7 +1013,7 @@
 "settings.integration.configure" = "Change Voice Key & Input Tool in Guide";
 "settings.integration.supported_tools" = "Supported Voice Tools";
 "settings.integration.active_badge" = "Current";
-"settings.integration.shortcut_title" = "Voice trigger";
+"settings.integration.shortcut_title" = "Integration Settings";
 "settings.integration.temporary_voice_shortcut" = "Temporary shortcut: %@";
 "voice_shortcut.switched" = "Voice shortcut: %@";
 "settings.integration.bypass_switch_title" = "\"Global Shortcut\" Enabled";
@@ -1293,6 +1293,7 @@
 "onboarding.summary.passed" = "Passed";
 "onboarding.summary.not_tested" = "Not Verified";
 "onboarding.summary.not_ready" = "Not Ready";
+"onboarding.summary.tap_mode" = "Tap Hotkey Mode";
 "onboarding.diagnostics.copied" = "Diagnostics copied. Paste them into your issue report.";
 "onboarding.diagnostics.copy_failed" = "Could not copy diagnostics. Please try again.";
 "button_mapping.voice_button.configure" = "Set the voice shortcut and tap mode in the input tool setup wizard.";

@@ -147,19 +147,19 @@ Historical references do not imply current Apple remote support. See the [module
 
 ## Community Contributors
 
-Thanks to everyone who opened an issue or pull request and helped find problems and improve Remote Buddy (ordered by number of contributions):
+Thanks to everyone who opened an issue or pull request and helped find problems and improve Remote Buddy (ordered by date of first contribution):
 
-[@CRENH](https://github.com/CRENH) · [@freeyoung](https://github.com/freeyoung) · [@zxy198717](https://github.com/zxy198717) · [@wavever](https://github.com/wavever) · [@qingfengmingyue0811](https://github.com/qingfengmingyue0811) · [@JEFFMEME](https://github.com/JEFFMEME)
+[@freeyoung](https://github.com/freeyoung) · [@melotusme](https://github.com/melotusme) · [@CRENH](https://github.com/CRENH) · [@CLEVOZ](https://github.com/CLEVOZ) · [@MrTaoSix](https://github.com/MrTaoSix) · [@qingfengmingyue0811](https://github.com/qingfengmingyue0811)
 
-[@ipcww](https://github.com/ipcww) · [@CLEVOZ](https://github.com/CLEVOZ) · [@zhedian](https://github.com/zhedian) · [@xingkoo](https://github.com/xingkoo) · [@xgenonline](https://github.com/xgenonline) · [@William-GitHu8](https://github.com/William-GitHu8)
+[@zxy198717](https://github.com/zxy198717) · [@William-GitHu8](https://github.com/William-GitHu8) · [@xingkoo](https://github.com/xingkoo) · [@albertx2378-rgb](https://github.com/albertx2378-rgb) · [@MasterLuu](https://github.com/MasterLuu) · [@JEFFMEME](https://github.com/JEFFMEME)
 
-[@tomoyachen](https://github.com/tomoyachen) · [@smalllaji](https://github.com/smalllaji) · [@sendme365](https://github.com/sendme365) · [@s010s](https://github.com/s010s) · [@qist123](https://github.com/qist123) · [@pengyanai](https://github.com/pengyanai)
+[@ipcww](https://github.com/ipcww) · [@jisongkun](https://github.com/jisongkun) · [@gbxhq](https://github.com/gbxhq) · [@pengyanai](https://github.com/pengyanai) · [@brightac](https://github.com/brightac) · [@httcup](https://github.com/httcup)
 
-[@MrTaoSix](https://github.com/MrTaoSix) · [@melotusme](https://github.com/melotusme) · [@mayixp](https://github.com/mayixp) · [@MasterLuu](https://github.com/MasterLuu) · [@LaolongVincent](https://github.com/LaolongVincent) · [@killlller](https://github.com/killlller)
+[@beargege-sz](https://github.com/beargege-sz) · [@sendme365](https://github.com/sendme365) · [@wavever](https://github.com/wavever) · [@123456816-spec](https://github.com/123456816-spec) · [@s010s](https://github.com/s010s) · [@47code](https://github.com/47code)
 
-[@jisongkun](https://github.com/jisongkun) · [@jialun05](https://github.com/jialun05) · [@jerry9692](https://github.com/jerry9692) · [@httcup](https://github.com/httcup) · [@GD2021](https://github.com/GD2021) · [@gbxhq](https://github.com/gbxhq)
+[@tomoyachen](https://github.com/tomoyachen) · [@xgenonline](https://github.com/xgenonline) · [@forsignin](https://github.com/forsignin) · [@mayixp](https://github.com/mayixp) · [@smalllaji](https://github.com/smalllaji) · [@LaolongVincent](https://github.com/LaolongVincent)
 
-[@forsignin](https://github.com/forsignin) · [@brightac](https://github.com/brightac) · [@beargege-sz](https://github.com/beargege-sz) · [@albertx2378-rgb](https://github.com/albertx2378-rgb) · [@47code](https://github.com/47code) · [@123456816-spec](https://github.com/123456816-spec)
+[@killlller](https://github.com/killlller) · [@qist123](https://github.com/qist123) · [@jialun05](https://github.com/jialun05) · [@zhedian](https://github.com/zhedian) · [@jerry9692](https://github.com/jerry9692) · [@GD2021](https://github.com/GD2021)
 
 This list is compiled from issue and pull request records. If someone is missing or you would prefer a different form of credit, please let us know in an issue.
 

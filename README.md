@@ -147,19 +147,19 @@ Remote Buddy 接收遥控器音频，解码后送入虚拟麦克风并将语音�
 
 ## 社区贡献者（Community Contributors）
 
-感谢所有创建过 issue 或 Pull Request、帮助发现问题和改进 Remote Buddy 的社区成员（按贡献次数排序）：
+感谢所有创建过 issue 或 Pull Request、帮助发现问题和改进 Remote Buddy 的社区成员（按首次贡献时间先后排序）：
 
-[@CRENH](https://github.com/CRENH) · [@freeyoung](https://github.com/freeyoung) · [@zxy198717](https://github.com/zxy198717) · [@wavever](https://github.com/wavever) · [@qingfengmingyue0811](https://github.com/qingfengmingyue0811) · [@JEFFMEME](https://github.com/JEFFMEME)
+[@freeyoung](https://github.com/freeyoung) · [@melotusme](https://github.com/melotusme) · [@CRENH](https://github.com/CRENH) · [@CLEVOZ](https://github.com/CLEVOZ) · [@MrTaoSix](https://github.com/MrTaoSix) · [@qingfengmingyue0811](https://github.com/qingfengmingyue0811)
 
-[@ipcww](https://github.com/ipcww) · [@CLEVOZ](https://github.com/CLEVOZ) · [@zhedian](https://github.com/zhedian) · [@xingkoo](https://github.com/xingkoo) · [@xgenonline](https://github.com/xgenonline) · [@William-GitHu8](https://github.com/William-GitHu8)
+[@zxy198717](https://github.com/zxy198717) · [@William-GitHu8](https://github.com/William-GitHu8) · [@xingkoo](https://github.com/xingkoo) · [@albertx2378-rgb](https://github.com/albertx2378-rgb) · [@MasterLuu](https://github.com/MasterLuu) · [@JEFFMEME](https://github.com/JEFFMEME)
 
-[@tomoyachen](https://github.com/tomoyachen) · [@smalllaji](https://github.com/smalllaji) · [@sendme365](https://github.com/sendme365) · [@s010s](https://github.com/s010s) · [@qist123](https://github.com/qist123) · [@pengyanai](https://github.com/pengyanai)
+[@ipcww](https://github.com/ipcww) · [@jisongkun](https://github.com/jisongkun) · [@gbxhq](https://github.com/gbxhq) · [@pengyanai](https://github.com/pengyanai) · [@brightac](https://github.com/brightac) · [@httcup](https://github.com/httcup)
 
-[@MrTaoSix](https://github.com/MrTaoSix) · [@melotusme](https://github.com/melotusme) · [@mayixp](https://github.com/mayixp) · [@MasterLuu](https://github.com/MasterLuu) · [@LaolongVincent](https://github.com/LaolongVincent) · [@killlller](https://github.com/killlller)
+[@beargege-sz](https://github.com/beargege-sz) · [@sendme365](https://github.com/sendme365) · [@wavever](https://github.com/wavever) · [@123456816-spec](https://github.com/123456816-spec) · [@s010s](https://github.com/s010s) · [@47code](https://github.com/47code)
 
-[@jisongkun](https://github.com/jisongkun) · [@jialun05](https://github.com/jialun05) · [@jerry9692](https://github.com/jerry9692) · [@httcup](https://github.com/httcup) · [@GD2021](https://github.com/GD2021) · [@gbxhq](https://github.com/gbxhq)
+[@tomoyachen](https://github.com/tomoyachen) · [@xgenonline](https://github.com/xgenonline) · [@forsignin](https://github.com/forsignin) · [@mayixp](https://github.com/mayixp) · [@smalllaji](https://github.com/smalllaji) · [@LaolongVincent](https://github.com/LaolongVincent)
 
-[@forsignin](https://github.com/forsignin) · [@brightac](https://github.com/brightac) · [@beargege-sz](https://github.com/beargege-sz) · [@albertx2378-rgb](https://github.com/albertx2378-rgb) · [@47code](https://github.com/47code) · [@123456816-spec](https://github.com/123456816-spec)
+[@killlller](https://github.com/killlller) · [@qist123](https://github.com/qist123) · [@jialun05](https://github.com/jialun05) · [@zhedian](https://github.com/zhedian) · [@jerry9692](https://github.com/jerry9692) · [@GD2021](https://github.com/GD2021)
 
 名单按创建 issue / Pull Request 的记录整理，如有遗漏或希望调整署名方式，欢迎在 issue 中告知。
 

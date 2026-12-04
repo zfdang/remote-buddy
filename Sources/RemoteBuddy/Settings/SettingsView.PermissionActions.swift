@@ -87,7 +87,6 @@ extension SettingsView {
                 return [
                     "model=\(profile.model.rawValue)", "profile=\(profile.id)",
                     "name=\(AppLogger.deviceName(profile.lastObservedSystemName))",
-                    "alias=\(AppLogger.deviceName(profile.customName))",
                     "peripheral=\(profile.bluetoothIdentifier?.uuidString ?? "unknown")",
                     "manufacturer=\((info?.manufacturerReading ?? .notRead).diagnosticValue)",
                     "modelNumber=\(info?.modelNumber ?? "unknown")",

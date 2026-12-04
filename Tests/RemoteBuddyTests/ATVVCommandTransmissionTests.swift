@@ -33,6 +33,21 @@ struct ATVVCommandTransmissionTests {
         return (bridge, delegate, defaults)
     }
 
+    @Test func reconnectResetsManufacturerButVoiceSessionResetDoesNot() {
+        let (bridge, delegate, _) = makeBridge()
+        _ = delegate
+        bridge.deviceInformation.manufacturerReading = .notFound
+
+        bridge.resetSession(reason: .sessionReplaced)
+        #expect(bridge.deviceInformation.manufacturerReading == .notFound)
+
+        bridge.finishAttempt(reconnectAfter: nil, stopReason: .disconnected)
+        #expect(bridge.deviceInformation.manufacturerReading == .notRead)
+
+        bridge.deviceInformation.updateOptionalIdentityField(uuid: "2A29", data: Data("Example Manufacturer".utf8))
+        #expect(bridge.deviceInformation.manufacturerReading == .value("Example Manufacturer"))
+    }
+
     @Test func submissionClassifiesMissingPeripheralAndQueueCongestionCleanly() throws {
         let (bridge, delegate, _) = makeBridge()
         _ = delegate

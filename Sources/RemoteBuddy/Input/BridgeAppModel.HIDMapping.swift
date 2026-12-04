@@ -39,7 +39,7 @@ extension BridgeAppModel {
         }
         let requestedVoiceKeyMode = settings.effectiveVoiceKeyMode
         let accessibilityGranted = permissionSnapshot.accessibilityGranted
-        let requestedFnTapMode = settings.effectiveVoiceFnTapModeEnabled
+        let requestedFnTapMode = settings.effectiveVoiceTapModeEnabled
         if !requestedFnTapMode, voiceFnTapSession.requiresCleanupBeforeMapping {
             if !shouldSuppressPowerKey {
                 _ = applyVoiceFunctionMapping(

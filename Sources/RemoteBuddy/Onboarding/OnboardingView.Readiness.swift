@@ -84,12 +84,12 @@ extension OnboardingView {
 
     var voiceToolRequiresHoldConfirmation: Bool {
         VoiceToolAdapterProfile.profile(for: settings.onboardingVoiceTool).supportedModes == [.hold]
-            && settings.selectedVoiceTrigger.voiceFnTapModeEnabled
+            && settings.selectedVoiceTrigger.voiceTapModeEnabled
     }
 
     var voiceToolRequiresTapConfirmation: Bool {
         VoiceToolAdapterProfile.profile(for: settings.onboardingVoiceTool).supportedModes == [.toggle]
-            && !settings.selectedVoiceTrigger.voiceFnTapModeEnabled
+            && !settings.selectedVoiceTrigger.voiceTapModeEnabled
     }
 
     var voiceToolBlockingHintKey: String? {
@@ -132,7 +132,7 @@ extension OnboardingView {
         return OnboardingVoicePairingPlan.resolve(
             tool: settings.onboardingVoiceTool,
             controlSource: settings.onboardingControlSource,
-            preferredGesture: settings.selectedVoiceTrigger.voiceFnTapModeEnabled ? .toggle : .hold,
+            preferredGesture: settings.selectedVoiceTrigger.voiceTapModeEnabled ? .toggle : .hold,
             userBinding: selectedBinding,
             selectedShortcut: settings.selectedVoiceTrigger.voiceKeyMode
         )

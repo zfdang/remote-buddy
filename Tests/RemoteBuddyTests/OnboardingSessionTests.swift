@@ -55,7 +55,7 @@ struct OnboardingSessionTests {
         settings.setOnboardingControlSource(.xiaomiRemote)
         settings.setOnboardingVoiceTool(.voiceBuddy)
         settings.voiceKeyMode = .leftCommand
-        settings.voiceFnTapModeEnabled = false
+        settings.voiceTapModeEnabled = false
         settings.verifiedVoiceToolBinding = VoiceToolUserBinding(tool: .voiceBuddy, shortcut: .leftCommand,
             gestureMode: .hold, source: .manuallyConfirmed, validationState: .verified)
         let originalBinding = settings.verifiedVoiceToolBinding
@@ -81,7 +81,7 @@ struct OnboardingSessionTests {
         #expect(reloaded.onboardingVoiceTool == .voiceBuddy)
         #expect(reloaded.verifiedVoiceToolBinding == originalBinding)
         #expect(reloaded.voiceKeyMode == .leftCommand)
-        #expect(!reloaded.voiceFnTapModeEnabled)
+        #expect(!reloaded.voiceTapModeEnabled)
         #expect(reloaded.selectedRemoteProfileID == profile)
         #expect(reloaded.remoteDeviceProfiles == originalProfiles)
         #expect(AppSettings(defaults: defaults).isOnboardingComplete)

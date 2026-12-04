@@ -196,7 +196,7 @@ extension OnboardingView {
         return OnboardingCompletionSummary(purpose: settings.onboardingPurpose,
             remoteName: name, buttonsVerified: controlsPassed,
             microphoneReady: onboardingAudioReady, voiceKeyMode: settings.voiceKeyMode,
-            tapModeEnabled: settings.voiceFnTapModeEnabled, voiceTool: settings.onboardingVoiceTool,
+            tapModeEnabled: settings.voiceTapModeEnabled, voiceTool: settings.onboardingVoiceTool,
             binding: settings.verifiedVoiceToolBinding,
             g9n9nInputMode: profile?.model.isChromecastRemote == true ? profile?.effectiveG9N9NInputMode : nil)
     }

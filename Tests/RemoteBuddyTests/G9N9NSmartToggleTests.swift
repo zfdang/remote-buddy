@@ -21,7 +21,7 @@ struct G9N9NSmartToggleTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         settings.voiceKeyMode = .rightOption
-        settings.voiceFnTapModeEnabled = fnTapModeEnabled
+        settings.voiceTapModeEnabled = fnTapModeEnabled
 
         let bridgeID = UUID()
         let profileID = settings.registerBluetoothRemote(identifier: bridgeID, model: .chromecastVoiceRemote)

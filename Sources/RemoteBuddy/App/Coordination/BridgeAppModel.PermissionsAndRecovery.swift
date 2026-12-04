@@ -58,7 +58,7 @@ extension BridgeAppModel {
 
     nonisolated static func canStartBluetoothVoice(
         mode: VoiceKeyMode,
-        voiceFnTapModeEnabled: Bool = false,
+        voiceTapModeEnabled: Bool = false,
         isVoiceKeyNeutralized: Bool,
         hasHardwareVoiceKey: Bool = true,
         accessibilityGranted: Bool = false,
@@ -68,7 +68,7 @@ extension BridgeAppModel {
         guard nativeVoiceMappingIsValid else { return false }
         if !hasHardwareVoiceKey { return accessibilityGranted }
         if requiresOrderedFn { return accessibilityGranted && isVoiceKeyNeutralized }
-        return (mode == .function && !voiceFnTapModeEnabled) || isVoiceKeyNeutralized
+        return (mode == .function && !voiceTapModeEnabled) || isVoiceKeyNeutralized
     }
 
     nonisolated static func canFallbackVoiceKeyMode(

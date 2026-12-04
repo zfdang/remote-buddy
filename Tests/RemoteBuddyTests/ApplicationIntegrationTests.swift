@@ -144,7 +144,7 @@ struct ApplicationIntegrationTests {
             settings.setAllApplicationIntegrations(enabled: true)
             settings.setOnboardingVoiceTool(.weixin)
             settings.voiceKeyMode = .leftCommand
-            settings.voiceFnTapModeEnabled = tapMode
+            settings.voiceTapModeEnabled = tapMode
             let target = try #require(OnboardingVoiceTool.weixin.preferredInputSourceID)
             for caseConfig in [(source: "ABC", bypass: false, expectedResync: true),
                                (source: target, bypass: false, expectedResync: false),
@@ -238,7 +238,7 @@ struct ApplicationIntegrationTests {
         try withSettings { settings, _ in
             settings.setAllApplicationIntegrations(enabled: true)
             settings.voiceKeyMode = .function
-            settings.voiceFnTapModeEnabled = tapMode
+            settings.voiceTapModeEnabled = tapMode
             let model = BridgeAppModel(settings: settings)
             var done: ((ApplicationFocusResult) -> Void)?
             var edges: [Bool] = []
@@ -343,7 +343,7 @@ struct ApplicationIntegrationTests {
     func fnTapWaitsForFocusAndRetainsEarlyAudioUnlessReleased(released: Bool) throws {
         try withSettings { settings, _ in
             settings.setAllApplicationIntegrations(enabled: true)
-            settings.voiceFnTapModeEnabled = true
+            settings.voiceTapModeEnabled = true
             let model = BridgeAppModel(settings: settings)
             let clock = ControlledTestScheduler()
             var focusDone: ((ApplicationFocusResult) -> Void)?
@@ -416,7 +416,7 @@ struct ApplicationIntegrationTests {
     @Test func focusTimeoutNeverClaimsVoiceStartedBeforeDestinationValidationCompletes() throws {
         try withSettings { settings, _ in
             settings.setAllApplicationIntegrations(enabled: true)
-            settings.voiceFnTapModeEnabled = true
+            settings.voiceTapModeEnabled = true
             let model = BridgeAppModel(settings: settings)
             let clock = ControlledTestScheduler()
             model.scheduleApplicationIntegrationStatus = clock.voiceSchedule

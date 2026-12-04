@@ -217,17 +217,17 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
     var requiresOrderedVoiceFn: Bool {
-        (settings.effectiveVoiceKeyMode == .function && !settings.effectiveVoiceFnTapModeEnabled &&
+        (settings.effectiveVoiceKeyMode == .function && !settings.effectiveVoiceTapModeEnabled &&
             !settings.enabledApplicationIntegrations.isEmpty) || OrderedVoiceActivationPolicy.needsSoftwareFn(
             mode: settings.effectiveVoiceKeyMode,
-            fnTapEnabled: settings.effectiveVoiceFnTapModeEnabled,
+            fnTapEnabled: settings.effectiveVoiceTapModeEnabled,
             preferredInputSourceID: settings.onboardingVoiceTool.preferredInputSourceID
         )
     }
     /// Native Xiaomi services remain present when the selected card is a
     /// G9N9N. Their mapping follows the global trigger, not the selected family.
     var shouldNeutralizeNativeVoiceKey: Bool {
-        settings.effectiveVoiceKeyMode != .function || settings.effectiveVoiceFnTapModeEnabled || requiresOrderedVoiceFn
+        settings.effectiveVoiceKeyMode != .function || settings.effectiveVoiceTapModeEnabled || requiresOrderedVoiceFn
     }
 
     var isVoiceConfigurationBusy: Bool {
@@ -258,7 +258,7 @@ extension BridgeAppModel {
     ) -> HIDPermissionRequest {
         let requiresInputMonitoring = settings.onboardingControlMethod.requiresInputMonitoringPermission
             || !settings.remoteDeviceProfiles.isEmpty
-        let requiresAccessibility = settings.effectiveVoiceFnTapModeEnabled
+        let requiresAccessibility = settings.effectiveVoiceTapModeEnabled
             || requiresOrderedVoiceFn
             || settings.effectiveVoiceKeyMode.requiresAccessibility
             || !settings.enabledApplicationIntegrations.isEmpty

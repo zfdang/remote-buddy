@@ -45,7 +45,7 @@ extension AppSettings {
             preferredGesture: onboardingPreferredGesture,
             verifiedBinding: verifiedVoiceToolBinding,
             voiceKeyMode: voiceKeyMode,
-            fnTapModeEnabled: voiceFnTapModeEnabled,
+            fnTapModeEnabled: voiceTapModeEnabled,
             selectedRemoteProfileID: selectedRemoteProfileID,
             initialRemoteProfileIDs: remoteDeviceProfiles.map(\.id),
             initialG9N9NInputModes: Dictionary(
@@ -108,7 +108,7 @@ extension AppSettings {
         onboardingPreferredGesture = configuration.preferredGesture
         verifiedVoiceToolBinding = configuration.verifiedBinding
         voiceKeyMode = configuration.voiceKeyMode
-        voiceFnTapModeEnabled = configuration.fnTapModeEnabled
+        voiceTapModeEnabled = configuration.fnTapModeEnabled
         if let savedBypass = configuration.bypassInputSourceSwitching {
             bypassInputSourceSwitching = savedBypass
         }
@@ -240,7 +240,7 @@ extension AppSettings {
 
     func beginOnboardingVoiceTrial(_ plan: OnboardingVoicePairingPlan) {
         onboardingVoiceTrigger = VoiceTriggerConfiguration(voiceKeyMode: plan.binding.shortcut,
-            voiceFnTapModeEnabled: plan.fnTapModeEnabled)
+            voiceTapModeEnabled: plan.fnTapModeEnabled)
         var trialBinding = plan.binding
         trialBinding.validationState = .staged
         trialBinding.verifiedAt = nil
@@ -265,7 +265,7 @@ extension AppSettings {
         let verified = stagedVoiceToolBinding.verified(at: date)
         temporaryVoiceKeyMode = nil
         voiceKeyMode = verified.shortcut
-        voiceFnTapModeEnabled = verified.gestureMode == .toggle
+        voiceTapModeEnabled = verified.gestureMode == .toggle
         onboardingVoiceTrigger = nil
         verifiedVoiceToolBinding = verified
         if verified.tool != previousTool || verified.tool.preferredInputSourceID == nil {
@@ -291,14 +291,14 @@ extension AppSettings {
         guard mode != selectedVoiceTrigger.voiceKeyMode else { return }
         discardOnboardingVoiceTrial()
         onboardingVoiceTrigger = VoiceTriggerConfiguration(voiceKeyMode: mode,
-            voiceFnTapModeEnabled: selectedVoiceTrigger.voiceFnTapModeEnabled)
+            voiceTapModeEnabled: selectedVoiceTrigger.voiceTapModeEnabled)
         onboardingPreferredGesture = nil
     }
 
-    func selectOnboardingFnTapMode(_ enabled: Bool) {
+    func selectOnboardingTapMode(_ enabled: Bool) {
         discardOnboardingVoiceTrial()
         onboardingVoiceTrigger = VoiceTriggerConfiguration(voiceKeyMode: selectedVoiceTrigger.voiceKeyMode,
-            voiceFnTapModeEnabled: enabled)
+            voiceTapModeEnabled: enabled)
         onboardingPreferredGesture = nil
     }
 

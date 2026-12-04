@@ -33,7 +33,7 @@ extension OnboardingView {
                 Text(localization.text("onboarding.voice_tool.hold_required"))
                     .foregroundStyle(.orange)
                 onboardingActionButton(id: "voice-tool.enable-hold") {
-                    settings.selectOnboardingFnTapMode(false)
+                    settings.selectOnboardingTapMode(false)
                     stageCurrentDocumentedPairingPlanIfPossible()
                 } label: { Text(localization.text("onboarding.voice_tool.enable_hold")) }
                 .buttonStyle(.borderedProminent)
@@ -46,7 +46,7 @@ extension OnboardingView {
                     .foregroundStyle(.orange)
                 HStack {
                     onboardingActionButton(id: "voice-tool.enable-tap") {
-                        settings.selectOnboardingFnTapMode(true)
+                        settings.selectOnboardingTapMode(true)
                         stageCurrentDocumentedPairingPlanIfPossible()
                     } label: { Text(localization.text("onboarding.voice_tool.enable_tap")) }
                     .buttonStyle(.borderedProminent)

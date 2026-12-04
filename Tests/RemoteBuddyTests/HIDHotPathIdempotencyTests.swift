@@ -112,7 +112,7 @@ struct HIDHotPathIdempotencyTests {
         modelType: RemoteModel = .rc001,
         voiceKeyMode: VoiceKeyMode = .function,
         voiceTool: OnboardingVoiceTool = .unselected,
-        voiceFnTapModeEnabled: Bool = false,
+        voiceTapModeEnabled: Bool = false,
         hasMatchingHIDServices: Bool = true,
         secondaryServiceEnabled: Bool = false,
         initialPermissionSnapshot: HIDPermissionSnapshot = HIDPermissionSnapshot(
@@ -126,7 +126,7 @@ struct HIDHotPathIdempotencyTests {
         settings.setAllApplicationIntegrations(enabled: false)
         settings.voiceKeyMode = voiceKeyMode
         settings.setOnboardingVoiceTool(voiceTool)
-        settings.voiceFnTapModeEnabled = voiceFnTapModeEnabled
+        settings.voiceTapModeEnabled = voiceTapModeEnabled
 
         let bridgeID = UUID()
         let secondaryBridgeID: UUID? = configureSecondProfile ? UUID() : nil
@@ -947,14 +947,14 @@ struct HIDHotPathIdempotencyTests {
         let harness = try makeHarness(
             voiceKeyMode: .function,
             voiceTool: .unselected,
-            voiceFnTapModeEnabled: true,
+            voiceTapModeEnabled: true,
             hasMatchingHIDServices: true
         )
         defer { harness.cleanup() }
         let model = harness.model
         let counters = harness.counters
 
-        #expect(harness.settings.voiceFnTapModeEnabled)
+        #expect(harness.settings.voiceTapModeEnabled)
         #expect(model.voiceFunctionMapper.isVoiceKeyNeutralized)
 
         // HID service disappearance resets all applied flags so hardware remotes wait for re-neutralization,
@@ -969,7 +969,7 @@ struct HIDHotPathIdempotencyTests {
         #expect(!model.voiceFunctionMapper.isPowerKeySuppressed)
         #expect(model.voiceFunctionMapper.powerSuppressedLocationIDs == nil)
         #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
-        #expect(harness.settings.voiceFnTapModeEnabled)
+        #expect(harness.settings.voiceTapModeEnabled)
         #expect(counters.setMappingsCount == writesBeforeJitter)
 
         // While the hardware remote's HID service is still absent, Bluetooth voice start is rejected
@@ -977,7 +977,7 @@ struct HIDHotPathIdempotencyTests {
         model.bluetoothBridgeDidStartVoice(harness.bridge)
         #expect(!model.voiceSession.isActive)
         harness.endVoiceSession()
-        #expect(harness.settings.voiceFnTapModeEnabled)
+        #expect(harness.settings.voiceTapModeEnabled)
         #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
 
         // Returning service sees cleared appliedConfiguration and reapplies once; subsequent voice press reuses it.
@@ -987,7 +987,7 @@ struct HIDHotPathIdempotencyTests {
         harness.startAndVerifyVoice()
         #expect(counters.setMappingsCount == writesBeforeJitter + 1)
         #expect(counters.recordedWrites.last?.mappings.contains(RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey) == true)
-        #expect(harness.settings.voiceFnTapModeEnabled)
+        #expect(harness.settings.voiceTapModeEnabled)
         #expect(model.voiceFunctionMapper.isVoiceKeyNeutralized)
         harness.startAndVerifyVoice()
         #expect(counters.setMappingsCount == writesBeforeJitter + 1)
@@ -1000,7 +1000,7 @@ struct HIDHotPathIdempotencyTests {
         model.bluetoothBridgeDidStartVoice(harness.bridge)
         #expect(!model.voiceSession.isActive)
         harness.endVoiceSession()
-        #expect(harness.settings.voiceFnTapModeEnabled)
+        #expect(harness.settings.voiceTapModeEnabled)
         #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
     }
 
@@ -1468,7 +1468,7 @@ struct HIDHotPathIdempotencyTests {
             configureProfile: true,
             modelType: .rc001,
             voiceKeyMode: .function,
-            voiceFnTapModeEnabled: true,
+            voiceTapModeEnabled: true,
             hasMatchingHIDServices: true,
             initialHIDMappings: [originalPower]
         )
@@ -1503,7 +1503,7 @@ struct HIDHotPathIdempotencyTests {
         #expect(model.voiceFnTapSession.requiresCleanupBeforeMapping)
 
         // Disable Fn tap mode and revoke Accessibility before release succeeds.
-        settings.voiceFnTapModeEnabled = false
+        settings.voiceTapModeEnabled = false
         counters.permissionSnapshot = HIDPermissionSnapshot(
             inputMonitoringGranted: true,
             accessibilityGranted: false
@@ -1542,7 +1542,7 @@ struct HIDHotPathIdempotencyTests {
             modelType: .rc001,
             voiceKeyMode: .function,
             voiceTool: .typeless,
-            voiceFnTapModeEnabled: true,
+            voiceTapModeEnabled: true,
             hasMatchingHIDServices: true
         )
         defer { harness.cleanup(expectNoFnTapLogs: false) }
@@ -1550,15 +1550,15 @@ struct HIDHotPathIdempotencyTests {
         let settings = harness.settings
         let counters = harness.counters
 
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
         #expect(model.voiceFnTapSession.isEnabled)
 
         // Tap failure (start or stop) must preserve the user's tap mode preference.
         model.handleVoiceFnTapFailure(.startTapFailed)
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
         #expect(model.voiceFnTapSession.isEnabled)
         model.handleVoiceFnTapFailure(.stopTapFailed)
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
 
         // Revoking Accessibility pauses the runtime tap session without clearing the stored setting,
         // and restoring Accessibility automatically resumes the tap session.
@@ -1567,7 +1567,7 @@ struct HIDHotPathIdempotencyTests {
             accessibilityGranted: false
         )
         model.refreshHIDAfterPermissionChange()
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
         #expect(!model.voiceFnTapSession.isEnabled)
 
         counters.permissionSnapshot = HIDPermissionSnapshot(
@@ -1575,7 +1575,7 @@ struct HIDHotPathIdempotencyTests {
             accessibilityGranted: true
         )
         model.refreshHIDAfterPermissionChange()
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
         #expect(model.voiceFnTapSession.isEnabled)
 
         // Failing to neutralize native voice key on an existing HID service must preserve tap mode
@@ -1584,7 +1584,7 @@ struct HIDHotPathIdempotencyTests {
         counters.hidMappings = []
         counters.allowWrites = false
         model.applyHIDSettings()
-        #expect(settings.voiceFnTapModeEnabled)
+        #expect(settings.voiceTapModeEnabled)
         #expect(!model.voiceFnTapSession.isEnabled)
         #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
     }

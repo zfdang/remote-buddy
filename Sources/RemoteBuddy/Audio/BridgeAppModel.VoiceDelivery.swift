@@ -174,7 +174,7 @@ extension BridgeAppModel {
             return false
         }
         // Tap conversion owns the full shortcut transaction; do not also hold its keys.
-        if streaming && settings.effectiveVoiceFnTapModeEnabled {
+        if streaming && settings.effectiveVoiceTapModeEnabled {
             completion(true)
             return true
         }

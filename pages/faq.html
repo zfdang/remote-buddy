@@ -521,6 +521,20 @@
         <p>此时 Remote Buddy 的模拟按键与常用语粘贴会被系统静默保护拦截。只需将光标移出密码框或切回普通文本窗口，所有功能便会自动恢复正常。</p>
       </div>
     </details>
+
+    <details class="troubleshooting-card" id="mac-mini-sleep-wake">
+      <summary><span class="troubleshooting-question">Mac mini 睡眠后显示器反复自动亮屏（<code>pmset</code> 显示 <code>HID Activity</code> 唤醒）怎么办？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>原因说明：</strong>在 Mac mini 等桌面 Mac 上，如果系统开启了 <strong>Power Nap</strong> 或 <strong>TCPKeepAlive</strong>，睡眠期间系统会在暗唤醒（DarkWake）阶段周期性唤醒并重新给蓝牙控制器上电。当蓝牙控制器重新上电时，已在 macOS 系统蓝牙中配对的低功耗蓝牙（BLE HID）设备（如 Google Chromecast G9N9N 遥控器或其他蓝牙键鼠）可能在系统层与 <code>bluetoothd</code> 发生传入重连（<code>pmset -g assertions</code> 常见 <code>bluetoothd: UserIsActive "Bluetooth Incoming Connection Request"</code> 与 <code>"Bluetooth LE HID Activity"</code>）。由于桌面机型不像 MacBook 有盒盖抑制机制，macOS 会将该 BLE HID 重连判定为「用户活动」，从而把原本黑屏的暗唤醒升级为 FullWake 并点亮显示器；熄屏重新睡眠后，会在下一轮暗唤醒继续循环。</p>
+        <p><strong>与 Remote Buddy 的关系：</strong>Remote Buddy 在系统睡眠及（屏幕保持休眠的）暗唤醒阶段不会主动发起蓝牙扫描或重连；上述唤醒断言由系统蓝牙守护进程（<code>bluetoothd</code>）在收到已配对 BLE HID 设备的连接/活动时产生。</p>
+        <p><strong>排查与规避方法：</strong></p>
+        <ol>
+          <li><strong>关闭 Power Nap 与 TCPKeepAlive 暗唤醒（推荐规避）：</strong>在<strong>「系统设置 → 能源」</strong>中关闭「唤醒以供网络访问 / Power Nap」，或在终端执行以下命令阻止睡眠期间蓝牙周期性上电：<br><code>sudo pmset -a powernap 0</code><br><code>sudo pmset -a tcpkeepalive 0</code></li>
+          <li><strong>用 <code>pmset</code> 确认唤醒原因：</strong>在终端运行 <code>pmset -g log | grep -E "Wake|DarkWake|HID Activity"</code> 与 <code>pmset -g assertions</code>，核对是否存在 <code>bluetoothd</code> 的 <code>Bluetooth LE HID Activity</code> 断言以及唤醒前是否先出现 <code>rtc/Maintenance</code>、<code>SleepService</code> 或 <code>E_RX_IP_PACKET</code> 等暗唤醒记录。</li>
+          <li><strong>对照验证：</strong>如需确认是否完全由系统配对引起，可临时恢复默认电源设置后<strong>完全退出 Remote Buddy</strong>（保持遥控器在系统蓝牙中已配对），观察夜间睡眠日志是否仍复现；若退出后不再复现、仅在运行应用时出现，建议记录现象与日志反馈排查。</li>
+        </ol>
+      </div>
+    </details>
   </section>
 </main>
 

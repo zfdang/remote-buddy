@@ -521,6 +521,20 @@
         <p>As soon as you tab away or switch to normal text fields, all shortcuts and phrase paste operations resume immediately.</p>
       </div>
     </details>
+
+    <details class="troubleshooting-card" id="mac-mini-sleep-wake">
+      <summary><span class="troubleshooting-question">Why does my Mac mini display keep waking up repeatedly during sleep (<code>pmset</code> reports <code>HID Activity</code>)?</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>Cause:</strong> On desktop Macs such as a Mac mini, when <strong>Power Nap</strong> or <strong>TCPKeepAlive</strong> is enabled, macOS periodically enters DarkWake during sleep and powers the Bluetooth controller back on. When the Bluetooth radio powers on, a system-paired BLE HID peripheral (such as a Google Chromecast G9N9N remote or another Bluetooth keyboard/mouse) can reconnect with <code>bluetoothd</code> at the OS layer (<code>pmset -g assertions</code> commonly shows <code>bluetoothd: UserIsActive "Bluetooth Incoming Connection Request"</code> and <code>"Bluetooth LE HID Activity"</code>). Because a desktop Mac has no closed-lid clamshell suppression like a MacBook, macOS treats that BLE HID reconnect as user activity, promotes DarkWake to FullWake, and turns the display on until idle display sleep kicks back in.</p>
+        <p><strong>How Remote Buddy behaves:</strong> While the system is asleep—or in DarkWake with the screen still asleep—Remote Buddy keeps Bluetooth scanning and reconnect attempts suspended. The wake assertion is raised by macOS <code>bluetoothd</code> for the OS-paired BLE HID link.</p>
+        <p><strong>Workarounds &amp; checks:</strong></p>
+        <ol>
+          <li><strong>Disable Power Nap and TCPKeepAlive (recommended workaround):</strong> Turn off “Wake for network access” / Power Nap in <strong>System Settings &gt; Energy</strong>, or run the following commands in Terminal so Bluetooth stays powered off during sleep:<br><code>sudo pmset -a powernap 0</code><br><code>sudo pmset -a tcpkeepalive 0</code></li>
+          <li><strong>Confirm the wake source with <code>pmset</code>:</strong> Run <code>pmset -g log | grep -E "Wake|DarkWake|HID Activity"</code> and <code>pmset -g assertions</code> to verify whether <code>bluetoothd</code>’s <code>Bluetooth LE HID Activity</code> assertion follows <code>rtc/Maintenance</code>, <code>SleepService</code>, or <code>E_RX_IP_PACKET</code> DarkWakes.</li>
+          <li><strong>Run a quick A/B check:</strong> To confirm whether the loop is purely OS-level, temporarily keep your default power settings, <strong>quit Remote Buddy completely</strong> while leaving the remote paired in macOS Bluetooth Settings, and see if overnight sleep still wakes the display.</li>
+        </ol>
+      </div>
+    </details>
   </section>
 </main>
 

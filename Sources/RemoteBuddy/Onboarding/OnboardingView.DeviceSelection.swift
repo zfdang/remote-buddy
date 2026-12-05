@@ -19,6 +19,19 @@ extension OnboardingView {
             ForEach(RemoteSetupDevice.allCases) { device in
                 deviceSelectionCard(device)
             }
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+                Text(localization.text("onboarding.control_source.missing_model_hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 

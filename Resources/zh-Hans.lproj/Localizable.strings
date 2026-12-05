@@ -672,6 +672,7 @@
 "onboarding.voice_tool.status.unknown" = "请打开工具后继续";
 "onboarding.control_source.title" = "选择遥控器型号";
 "onboarding.control_source.detail" = "请选择要使用的遥控器，然后点击“继续”。";
+"onboarding.control_source.missing_model_hint" = "没有看到你的遥控器型号？可前往「设置 → 关于 → 检测新遥控器」采集并提交硬件信息报告（仅含蓝牙与按键协议元数据，不含音频内容），我们将据此评估并在未来版本中增加支持。";
 "onboarding.control_source.alternatives" = "备用方式";
 "onboarding.control_source.more" = "更多控制方式";
 "onboarding.control_source.recommended" = "推荐";

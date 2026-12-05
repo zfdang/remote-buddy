@@ -673,6 +673,7 @@
 "onboarding.voice_tool.status.unknown" = "Open the tool to continue";
 "onboarding.control_source.title" = "Choose Your Remote Model";
 "onboarding.control_source.detail" = "Choose your remote, then click Continue.";
+"onboarding.control_source.missing_model_hint" = "Don't see your remote model? Open Settings → About → Detect New Remote to collect and submit a hardware report (Bluetooth and button protocol metadata only, no audio), so we can consider adding support for it in a future release.";
 "onboarding.control_source.alternatives" = "Alternatives";
 "onboarding.control_source.more" = "More control methods";
 "onboarding.control_source.recommended" = "Recommended";

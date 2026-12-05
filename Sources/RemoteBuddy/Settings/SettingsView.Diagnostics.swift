@@ -217,7 +217,7 @@ extension SettingsView {
         }
         .padding(.vertical, 2)
         .sheet(isPresented: $isNewRemoteProbePresented) {
-            NewRemoteProbeWizardView()
+            NewRemoteProbeWizardView(model: model)
                 .environmentObject(localization)
         }
     }

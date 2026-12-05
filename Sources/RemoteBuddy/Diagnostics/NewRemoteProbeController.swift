@@ -95,6 +95,11 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     @Published var freeformButtonLabel: String = ""
     @Published private(set) var freeformButtonEvents: [NewRemoteProbeHIDEventSample] = []
     @Published private(set) var freeformButtonMacOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = []
+    @Published private(set) var freeformButtonBTLEEvents: [NewRemoteProbeBTLEServerEvent] = []
+
+    @Published var btleLogCaptureEnabled = false
+    @Published private(set) var btleLogProfileStatus: BluetoothLoggingProfileStatus = .unknown
+    @Published private(set) var btleLogRedactedObserved = false
 
     @Published private(set) var activeVoiceTestMode: NewRemoteProbeVoiceTestMode?
     @Published private(set) var tapVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .tapMode)
@@ -122,6 +127,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private var hidContext: NewRemoteProbeHIDContext?
     private var hidOpaqueContext: Unmanaged<NewRemoteProbeHIDContext>?
     private var localKeyEventMonitor: Any?
+    private var btleServerLogReader: NewRemoteProbeBTLEServerReader?
 
     private static let discoveryServiceUUIDs: [CBUUID] = [
         CBUUID(string: ATVVProtocol.serviceUUID),
@@ -168,11 +174,20 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         !standardButtonRecords.isEmpty && remainingStandardButtonCount == 0
     }
 
+    var noResponseStandardButtonCount: Int {
+        standardButtonRecords.filter { $0.status == .noIOHIDEvent }.count
+    }
+
+    var shouldSuggestBTLEServerLogRecovery: Bool {
+        noResponseStandardButtonCount > 0 && !btleLogCaptureEnabled
+    }
+
     var hasUnsavedFreeformDraft: Bool {
         isCapturingFreeformButton && (
             !freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
             !freeformButtonEvents.isEmpty ||
-            !freeformButtonMacOSKeyEvents.isEmpty
+            !freeformButtonMacOSKeyEvents.isEmpty ||
+            !freeformButtonBTLEEvents.isEmpty
         )
     }
 
@@ -204,6 +219,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         bleProbeTimeoutTask?.cancel()
         bleProbeTimeoutTask = nil
         stopVoiceCapture()
+        stopBTLELogCapture()
         stopHIDCapture()
         stopMacOSKeyMonitor()
         if let peripheral = connectedPeripheral {
@@ -330,13 +346,16 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         bleProbeTimeoutTask?.cancel()
         bleProbeTimeoutTask = nil
         isProbingBluetooth = false
+        buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
         step = .captureButtons
         startHIDCapture()
         startMacOSKeyMonitor()
+        refreshBTLELogProfileStatus()
     }
 
     func advanceToVoiceCapture() {
         cancelFreeformButtonCapture()
+        stopBTLELogCapture()
         step = .captureVoice
         if selectedHIDCandidate != nil, !isCapturingHID {
             startHIDCapture()
@@ -346,10 +365,90 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     func advanceToReviewAndExport() {
         stopVoiceCapture()
+        stopBTLELogCapture()
         stopHIDCapture()
         stopMacOSKeyMonitor()
         rebuildRenderedReport()
         step = .reviewAndExport
+    }
+
+    func refreshBTLELogProfileStatus() {
+        Task { @MainActor [weak self] in
+            let status = await BluetoothLoggingProfileService.detectInstalledStatus()
+            self?.btleLogProfileStatus = status
+        }
+    }
+
+    func setBTLELogCaptureEnabled(_ enabled: Bool) {
+        btleLogCaptureEnabled = enabled
+        if enabled {
+            btleLogRedactedObserved = false
+            refreshBTLELogProfileStatus()
+            startBTLELogCapture()
+        } else {
+            stopBTLELogCapture()
+        }
+    }
+
+    private func startBTLELogCapture() {
+        stopBTLELogCapture()
+        let reader = NewRemoteProbeBTLEServerReader(targetPeripheral: selectedBLEID) { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleBTLEServerLogEvent(event)
+            }
+        }
+        btleServerLogReader = reader
+        reader.start()
+        log("BTLE_LOG capture started target=\(selectedBLEID?.uuidString ?? "any")")
+    }
+
+    func stopBTLELogCapture() {
+        if let reader = btleServerLogReader {
+            reader.stop()
+            btleServerLogReader = nil
+            log("BTLE_LOG capture stopped")
+        }
+    }
+
+    private func handleBTLEServerLogEvent(_ event: NewRemoteProbeBTLEServerReader.Event) {
+        guard step == .captureButtons else { return }
+        let elapsed = elapsedMs(since: buttonCaptureStartUptime)
+        let sample: NewRemoteProbeBTLEServerEvent
+        switch event {
+        case let .report(reportID, data):
+            let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
+            sample = NewRemoteProbeBTLEServerEvent(
+                elapsedMilliseconds: elapsed,
+                reportID: Int(reportID),
+                byteCount: data.count,
+                rawHex: hex,
+                isRedacted: false
+            )
+        case let .redacted(reportID):
+            btleLogRedactedObserved = true
+            sample = NewRemoteProbeBTLEServerEvent(
+                elapsedMilliseconds: elapsed,
+                reportID: Int(reportID),
+                byteCount: nil,
+                rawHex: nil,
+                isRedacted: true
+            )
+        }
+
+        if isCapturingFreeformButton {
+            if freeformButtonBTLEEvents.count < 20 {
+                freeformButtonBTLEEvents.append(sample)
+            }
+            return
+        }
+
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        if buttonRecords[index].btleServerEvents.count < 20 {
+            buttonRecords[index].btleServerEvents.append(sample)
+            if !sample.isRedacted {
+                buttonRecords[index].status = .captured
+            }
+        }
     }
 
     // MARK: - Step 2: BLE / GATT / ATVV Probe
@@ -575,12 +674,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonLabel = ""
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
+        freeformButtonBTLEEvents.removeAll()
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
     func clearFreeformButtonCapture() {
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
+        freeformButtonBTLEEvents.removeAll()
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -588,20 +689,22 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         let trimmed = freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let customID = "custom-\(UUID().uuidString.prefix(8))"
-        let hasEvents = !freeformButtonEvents.isEmpty || !freeformButtonMacOSKeyEvents.isEmpty
+        let hasEvents = !freeformButtonEvents.isEmpty || !freeformButtonMacOSKeyEvents.isEmpty || !freeformButtonBTLEEvents.isEmpty
         let record = NewRemoteProbeButtonRecord(
             customID: customID,
             customLabel: trimmed,
             status: hasEvents ? .captured : .noIOHIDEvent,
             events: freeformButtonEvents,
-            macOSKeyEvents: freeformButtonMacOSKeyEvents
+            macOSKeyEvents: freeformButtonMacOSKeyEvents,
+            btleServerEvents: freeformButtonBTLEEvents
         )
         buttonRecords.append(record)
-        log("BUTTON recorded custom=\(record.logIdentifier) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count)")
+        log("BUTTON recorded custom=\(record.logIdentifier) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count) btle_log_events=\(record.btleServerEvents.count)")
         isCapturingFreeformButton = false
         freeformButtonLabel = ""
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
+        freeformButtonBTLEEvents.removeAll()
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -610,6 +713,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonLabel = ""
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
+        freeformButtonBTLEEvents.removeAll()
     }
 
     func removeCustomButton(id: String) {
@@ -845,6 +949,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             gattServices: gattServices,
             atvv: atvvSummary,
             hidCandidate: selectedHIDCandidate,
+            btleLogCaptureEnabled: btleLogCaptureEnabled,
+            btleLogProfileStatus: btleLogProfileStatus.rawValue,
+            btleLogRedactedObserved: btleLogRedactedObserved,
             buttonRecords: buttonRecords,
             tapVoiceAttempt: tapVoiceAttempt,
             holdVoiceAttempt: holdVoiceAttempt,

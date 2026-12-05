@@ -1520,3 +1520,7 @@
 "new_remote_probe.export.save_file" = "保存 .log 文件…";
 "new_remote_probe.export.open_github" = "前往 GitHub 提交 Issue";
 "new_remote_probe.export.saved_to" = "已保存日志到 %@";
+"new_remote_probe.btle_log.disclosure" = "按键检测不到？开启 BTLEServer 蓝牙日志辅助捕获（可选）";
+"new_remote_probe.btle_log.prompt_detected" = "检测到有按键无响应：建议开启 BTLEServer 蓝牙日志模式以捕获被 macOS 丢弃的报文";
+"new_remote_probe.btle_log.detail" = "部分蓝牙遥控器的短报文会被 macOS 系统在到达应用前丢弃。开启下方开关并安装内置 .mobileconfig 描述文件后，可从 BTLEServer 日志中直接捕获被丢弃的按键原始报文（仅在检测期间临时读取，关闭向导即停止）。";
+"new_remote_probe.btle_log.toggle" = "启用 BTLEServer 蓝牙日志辅助捕获";

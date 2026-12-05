@@ -1518,3 +1518,7 @@
 "new_remote_probe.export.save_file" = "Save .log File…";
 "new_remote_probe.export.open_github" = "Open GitHub Issue";
 "new_remote_probe.export.saved_to" = "Saved log to %@";
+"new_remote_probe.btle_log.disclosure" = "Buttons not detected? Enable BTLEServer Bluetooth log capture (optional)";
+"new_remote_probe.btle_log.prompt_detected" = "Unresponsive buttons detected: enable BTLEServer Bluetooth log mode to capture reports dropped by macOS";
+"new_remote_probe.btle_log.detail" = "Some Bluetooth remotes send shortened HID reports that macOS drops before they reach apps. Enable the option below and install the bundled .mobileconfig profile to capture dropped raw button reports from BTLEServer logs during this wizard (stops automatically when closed).";
+"new_remote_probe.btle_log.toggle" = "Enable BTLEServer Bluetooth log capture";

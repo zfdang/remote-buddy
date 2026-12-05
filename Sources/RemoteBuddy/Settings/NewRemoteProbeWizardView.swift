@@ -5,12 +5,15 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct NewRemoteProbeWizardView: View {
+    @ObservedObject var model: BridgeAppModel
     @StateObject private var controller = NewRemoteProbeController()
     @EnvironmentObject var localization: LocalizationStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var didCopyReport = false
     @State private var saveFeedback: String?
+    @State private var shouldResumeModelOnDismiss = false
+    @State private var isBTLEServerDisclosureExpanded = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,10 +33,23 @@ struct NewRemoteProbeWizardView: View {
         }
         .frame(width: 760, height: 640)
         .onAppear {
+            if model.started {
+                shouldResumeModelOnDismiss = true
+                model.stop()
+            }
             controller.startSession()
         }
         .onDisappear {
             controller.stopAll()
+            if shouldResumeModelOnDismiss {
+                shouldResumeModelOnDismiss = false
+                model.startIfNeeded()
+            }
+        }
+        .onChange(of: controller.noResponseStandardButtonCount) { _, count in
+            if count > 0 && !controller.btleLogCaptureEnabled {
+                isBTLEServerDisclosureExpanded = true
+            }
         }
     }
 
@@ -396,9 +412,12 @@ struct NewRemoteProbeWizardView: View {
                activeRecord.slot != nil {
                 capturedEventsPreviewBox(
                     hidEvents: activeRecord.events,
-                    macOSKeyEvents: activeRecord.macOSKeyEvents
+                    macOSKeyEvents: activeRecord.macOSKeyEvents,
+                    btleEvents: activeRecord.btleServerEvents
                 )
             }
+
+            btleServerLogRecoveryCard
 
             Divider()
                 .padding(.vertical, 4)
@@ -446,11 +465,14 @@ struct NewRemoteProbeWizardView: View {
     }
 
     private func compactCapturedCodeBadge(for record: NewRemoteProbeButtonRecord) -> String? {
-        if let firstKey = record.macOSKeyEvents.first {
-            return firstKey.compactSummary
-        }
         if let firstReport = record.events.first(where: { $0.kind == "report" }), let hex = firstReport.rawHex {
             return "HID \(hex)"
+        }
+        if let firstBTLE = record.btleServerEvents.first(where: { !$0.isRedacted }) {
+            return firstBTLE.compactSummary
+        }
+        if let firstKey = record.macOSKeyEvents.first {
+            return firstKey.compactSummary
         }
         if let firstVal = record.events.first(where: { $0.kind == "value" }),
            let page = firstVal.usagePage, let usage = firstVal.usage {
@@ -461,6 +483,94 @@ struct NewRemoteProbeWizardView: View {
         case .noIOHIDEvent: return localization.text("new_remote_probe.buttons.no_response")
         default: return nil
         }
+    }
+
+    private var btleServerLogRecoveryCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DisclosureGroup(
+                isExpanded: $isBTLEServerDisclosureExpanded,
+                content: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(localization.text("new_remote_probe.btle_log.detail"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Toggle(isOn: Binding(
+                            get: { controller.btleLogCaptureEnabled },
+                            set: { controller.setBTLELogCaptureEnabled($0) }
+                        )) {
+                            Text(localization.text("new_remote_probe.btle_log.toggle"))
+                                .font(.caption.weight(.semibold))
+                        }
+                        .toggleStyle(.checkbox)
+
+                        HStack(spacing: 8) {
+                            let statusTextKey: String = switch controller.btleLogProfileStatus {
+                            case .installed: "g9n9n.btle_log.status.installed"
+                            case .notInstalled: "g9n9n.btle_log.status.not_installed"
+                            case .unknown: "g9n9n.btle_log.status.unknown"
+                            }
+                            Image(systemName: controller.btleLogProfileStatus == .installed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                .foregroundStyle(controller.btleLogProfileStatus == .installed ? .green : .orange)
+                            Text(localization.text(statusTextKey))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if controller.btleLogRedactedObserved {
+                            Label(localization.text("g9n9n.btle_log.redacted_warning"), systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        HStack(spacing: 8) {
+                            Button(localization.text("g9n9n.btle_log.action.install_profile")) {
+                                _ = BluetoothLoggingProfileService.openBundledProfileForInstallation()
+                                BluetoothLoggingProfileService.openDeviceManagementSettings()
+                            }
+                            .compatibilityButtonStyle(.standard)
+                            .controlSize(.small)
+
+                            Button(localization.text("g9n9n.btle_log.action.open_device_management")) {
+                                BluetoothLoggingProfileService.openDeviceManagementSettings()
+                            }
+                            .compatibilityButtonStyle(.standard)
+                            .controlSize(.small)
+
+                            Button(localization.text("g9n9n.btle_log.action.recheck")) {
+                                controller.refreshBTLELogProfileStatus()
+                            }
+                            .compatibilityButtonStyle(.standard)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.top, 6)
+                },
+                label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: controller.shouldSuggestBTLEServerLogRecovery ? "exclamationmark.triangle.fill" : "waveform.badge.magnifyingglass")
+                            .foregroundStyle(controller.shouldSuggestBTLEServerLogRecovery ? .orange : Color.accentColor)
+                        Text(localization.text(
+                            controller.shouldSuggestBTLEServerLogRecovery
+                                ? "new_remote_probe.btle_log.prompt_detected"
+                                : "new_remote_probe.btle_log.disclosure"
+                        ))
+                        .font(.caption.weight(.semibold))
+                    }
+                }
+            )
+        }
+        .padding(10)
+        .background(
+            controller.shouldSuggestBTLEServerLogRecovery ? Color.orange.opacity(0.08) : Color.primary.opacity(0.03),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(controller.shouldSuggestBTLEServerLogRecovery ? Color.orange.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
+        )
     }
 
     private var freeformExtraButtonSection: some View {
@@ -498,7 +608,8 @@ struct NewRemoteProbeWizardView: View {
 
                     capturedEventsPreviewBox(
                         hidEvents: controller.freeformButtonEvents,
-                        macOSKeyEvents: controller.freeformButtonMacOSKeyEvents
+                        macOSKeyEvents: controller.freeformButtonMacOSKeyEvents,
+                        btleEvents: controller.freeformButtonBTLEEvents
                     )
 
                     HStack(spacing: 8) {
@@ -558,7 +669,8 @@ struct NewRemoteProbeWizardView: View {
                    activeRecord.slot == nil {
                     capturedEventsPreviewBox(
                         hidEvents: activeRecord.events,
-                        macOSKeyEvents: activeRecord.macOSKeyEvents
+                        macOSKeyEvents: activeRecord.macOSKeyEvents,
+                        btleEvents: activeRecord.btleServerEvents
                     )
                 }
             }
@@ -568,20 +680,26 @@ struct NewRemoteProbeWizardView: View {
     @ViewBuilder
     private func capturedEventsPreviewBox(
         hidEvents: [NewRemoteProbeHIDEventSample],
-        macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent]
+        macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent],
+        btleEvents: [NewRemoteProbeBTLEServerEvent] = []
     ) -> some View {
-        if !hidEvents.isEmpty || !macOSKeyEvents.isEmpty {
+        if !hidEvents.isEmpty || !macOSKeyEvents.isEmpty || !btleEvents.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(localization.text("new_remote_probe.buttons.recent_events"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                ForEach(Array(macOSKeyEvents.suffix(4).enumerated()), id: \.offset) { _, keyEvent in
-                    Text("MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms \(keyEvent.compactSummary)")
+                ForEach(Array(hidEvents.suffix(4).enumerated()), id: \.offset) { _, event in
+                    Text("HID \(formatHIDEventLine(event))")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.primary)
                 }
-                ForEach(Array(hidEvents.suffix(4).enumerated()), id: \.offset) { _, event in
-                    Text("HID \(formatHIDEventLine(event))")
+                ForEach(Array(btleEvents.suffix(4).enumerated()), id: \.offset) { _, btleEvent in
+                    Text("BTLE_LOG +\(btleEvent.elapsedMilliseconds)ms \(btleEvent.compactSummary)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(btleEvent.isRedacted ? .orange : .primary)
+                }
+                ForEach(Array(macOSKeyEvents.suffix(4).enumerated()), id: \.offset) { _, keyEvent in
+                    Text("MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms \(keyEvent.compactSummary)")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }

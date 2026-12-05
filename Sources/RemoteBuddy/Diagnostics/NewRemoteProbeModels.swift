@@ -122,6 +122,21 @@ struct NewRemoteProbeMacOSKeyEvent: Equatable, Codable {
     }
 }
 
+struct NewRemoteProbeBTLEServerEvent: Equatable, Codable {
+    let elapsedMilliseconds: Int
+    let reportID: Int
+    let byteCount: Int?
+    let rawHex: String?
+    let isRedacted: Bool
+
+    var compactSummary: String {
+        if isRedacted {
+            return "BTLE id=\(reportID) <private>"
+        }
+        return "BTLE id=\(reportID) \(rawHex ?? "")"
+    }
+}
+
 enum NewRemoteProbeButtonStatus: String, Equatable, Codable {
     case pending
     case captured
@@ -136,6 +151,7 @@ struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
     var status: NewRemoteProbeButtonStatus
     var events: [NewRemoteProbeHIDEventSample]
     var macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent]
+    var btleServerEvents: [NewRemoteProbeBTLEServerEvent]
     var userNote: String
 
     init(
@@ -143,6 +159,7 @@ struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
         status: NewRemoteProbeButtonStatus = .pending,
         events: [NewRemoteProbeHIDEventSample] = [],
         macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = [],
+        btleServerEvents: [NewRemoteProbeBTLEServerEvent] = [],
         userNote: String = ""
     ) {
         self.id = slot.rawValue
@@ -151,6 +168,7 @@ struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
         self.status = status
         self.events = events
         self.macOSKeyEvents = macOSKeyEvents
+        self.btleServerEvents = btleServerEvents
         self.userNote = userNote
     }
 
@@ -160,6 +178,7 @@ struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
         status: NewRemoteProbeButtonStatus = .pending,
         events: [NewRemoteProbeHIDEventSample] = [],
         macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = [],
+        btleServerEvents: [NewRemoteProbeBTLEServerEvent] = [],
         userNote: String = ""
     ) {
         self.id = customID
@@ -168,6 +187,7 @@ struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
         self.status = status
         self.events = events
         self.macOSKeyEvents = macOSKeyEvents
+        self.btleServerEvents = btleServerEvents
         self.userNote = userNote
     }
 
@@ -325,6 +345,9 @@ struct NewRemoteProbeReport: Equatable {
     var gattServices: [NewRemoteProbeGATTService]
     var atvv: NewRemoteProbeATVVSummary
     var hidCandidate: NewRemoteProbeHIDCandidate?
+    var btleLogCaptureEnabled: Bool = false
+    var btleLogProfileStatus: String = "unknown"
+    var btleLogRedactedObserved: Bool = false
     var buttonRecords: [NewRemoteProbeButtonRecord]
     var tapVoiceAttempt: NewRemoteProbeVoiceModeAttempt
     var holdVoiceAttempt: NewRemoteProbeVoiceModeAttempt
@@ -458,6 +481,9 @@ struct NewRemoteProbeReport: Equatable {
         lines.append("")
 
         lines.append("[IOHID_DEVICE]")
+        lines.append("btle_log_capture_enabled=\(btleLogCaptureEnabled)")
+        lines.append("btle_log_profile_status=\(btleLogProfileStatus)")
+        lines.append("btle_log_redacted_observed=\(btleLogRedactedObserved)")
         if let hid = hidCandidate {
             lines.append("product_name=\(hid.name)")
             lines.append("vid_pid=\(hid.vidPidLabel)")
@@ -479,7 +505,7 @@ struct NewRemoteProbeReport: Equatable {
             for record in buttonRecords {
                 let noteText = record.userNote.trimmingCharacters(in: .whitespacesAndNewlines)
                     .replacingOccurrences(of: "\n", with: " ")
-                var header = "BUTTON id=\(record.logIdentifier) status=\(record.status.rawValue) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count)"
+                var header = "BUTTON id=\(record.logIdentifier) status=\(record.status.rawValue) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count) btle_log_events=\(record.btleServerEvents.count)"
                 if !noteText.isEmpty {
                     header += " note=\(RemoteDeviceInformation.formatLogValue(noteText))"
                 }
@@ -491,6 +517,13 @@ struct NewRemoteProbeReport: Equatable {
                         let page = event.usagePage.map { String(format: "0x%02X", $0) } ?? "unknown"
                         let usage = event.usage.map { String(format: "0x%02X", $0) } ?? "unknown"
                         lines.append("  HID +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
+                    }
+                }
+                for btleEvent in record.btleServerEvents.prefix(12) {
+                    if btleEvent.isRedacted {
+                        lines.append("  BTLE_LOG +\(btleEvent.elapsedMilliseconds)ms REDACTED id=\(btleEvent.reportID)")
+                    } else {
+                        lines.append("  BTLE_LOG +\(btleEvent.elapsedMilliseconds)ms REPORT id=\(btleEvent.reportID) bytes=\(btleEvent.byteCount ?? 0) hex=\(btleEvent.rawHex ?? "")")
                     }
                 }
                 for keyEvent in record.macOSKeyEvents.prefix(12) {

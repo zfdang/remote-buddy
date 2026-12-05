@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Darwin
+import Foundation
+import os
+
+/// Opt-in BTLEServer unified log reader used exclusively during the New Remote Probe wizard
+/// when a user explicitly enables Bluetooth log capture for remotes whose short HID reports
+/// are dropped by macOS before reaching IOHID.
+///
+/// Unlike the G9N9N production recovery reader, this probe reader does not restrict report
+/// shapes to G9N9N layouts so unknown remotes' 1–16 byte reports can be observed and logged.
+final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
+    enum Event: Sendable {
+        case report(reportID: UInt32, data: Data)
+        case redacted(reportID: UInt32)
+    }
+
+    private let targetPeripheral: UUID?
+    private let onEvent: @Sendable (Event) -> Void
+    private let queue = DispatchQueue(label: "RemoteBuddy.NewRemoteProbeBTLEServerReader")
+    private let runningLock = OSAllocatedUnfairLock(initialState: false)
+    private var process: Process?
+    private var output: FileHandle?
+    private var readSource: DispatchSourceRead?
+    private var lineBuffer = BTLEServerReportLog.LineBuffer()
+    private var pendingIndications: [(peripheral: UUID, timestamp: TimeInterval)] = []
+
+    init(
+        targetPeripheral: UUID?,
+        onEvent: @escaping @Sendable (Event) -> Void
+    ) {
+        self.targetPeripheral = targetPeripheral
+        self.onEvent = onEvent
+    }
+
+    deinit {
+        stop()
+    }
+
+    func start() {
+        let shouldStart = runningLock.withLock { running -> Bool in
+            guard !running else { return false }
+            running = true
+            return true
+        }
+        guard shouldStart else { return }
+
+        queue.async { [weak self] in
+            self?.launch()
+        }
+    }
+
+    func stop() {
+        runningLock.withLock { $0 = false }
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.releaseResources()
+            self.lineBuffer.reset()
+            self.pendingIndications.removeAll()
+        }
+    }
+
+    private func launch() {
+        guard runningLock.withLock({ $0 }), process == nil else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+        process.arguments = [
+            "stream", "--style", "ndjson", "--level", "debug",
+            "--predicate", BTLEServerReportLog.predicate,
+        ]
+        let pipe = Pipe()
+        let output = pipe.fileHandleForReading
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        lineBuffer.reset()
+        pendingIndications.removeAll()
+
+        do {
+            try process.run()
+            try? pipe.fileHandleForWriting.close()
+            let fd = output.fileDescriptor
+            let flags = fcntl(fd, F_GETFL)
+            if flags >= 0 {
+                _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+            }
+            let readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            readSource.setEventHandler { [weak self] in
+                self?.drainOutput(from: fd)
+            }
+            readSource.setCancelHandler {
+                try? output.close()
+            }
+            self.process = process
+            self.output = output
+            self.readSource = readSource
+            readSource.resume()
+        } catch {
+            try? pipe.fileHandleForWriting.close()
+            try? output.close()
+            runningLock.withLock { $0 = false }
+        }
+    }
+
+    private func drainOutput(from fd: Int32) {
+        guard runningLock.withLock({ $0 }) else { return }
+        var chunk = Data(count: 16 * 1_024)
+        let bytesRead = chunk.withUnsafeMutableBytes { rawBuffer -> Int in
+            guard let base = rawBuffer.baseAddress else { return -1 }
+            return Darwin.read(fd, base, rawBuffer.count)
+        }
+        if bytesRead > 0 {
+            chunk.count = bytesRead
+            lineBuffer.append(
+                chunk,
+                shouldContinue: { self.runningLock.withLock { $0 } },
+                onTruncated: {},
+                onLine: { [weak self] lineData in
+                    self?.processLine(lineData)
+                }
+            )
+        } else if bytesRead == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+            releaseResources()
+        }
+    }
+
+    private func processLine(_ lineData: Data) {
+        guard let line = String(data: lineData, encoding: .utf8),
+              let parsed = BTLEServerReportLog.parse(ndjsonLine: line)
+        else { return }
+
+        switch parsed {
+        case let .indication(peripheral, timestamp):
+            pendingIndications.removeAll { timestamp - $0.timestamp > BTLEServerReportLog.attributionWindow }
+            pendingIndications.append((peripheral, timestamp))
+
+        case let .redactedReport(reportID, timestamp):
+            pendingIndications.removeAll { timestamp - $0.timestamp > BTLEServerReportLog.attributionWindow }
+            let matchedTarget = isAttributedToTarget(at: timestamp, allowUnattributedWhenRedacted: true)
+            guard matchedTarget else { return }
+            DispatchQueue.main.async { [onEvent] in
+                onEvent(.redacted(reportID: reportID))
+            }
+
+        case let .report(report, timestamp):
+            pendingIndications.removeAll { timestamp - $0.timestamp > BTLEServerReportLog.attributionWindow }
+            let matchedTarget = isAttributedToTarget(at: timestamp, allowUnattributedWhenRedacted: false)
+            guard matchedTarget else { return }
+            DispatchQueue.main.async { [onEvent] in
+                onEvent(.report(reportID: report.reportID, data: report.data))
+            }
+        }
+    }
+
+    private func isAttributedToTarget(at timestamp: TimeInterval, allowUnattributedWhenRedacted: Bool) -> Bool {
+        let valid = pendingIndications.filter {
+            let delta = timestamp - $0.timestamp
+            return delta >= -0.005 && delta <= BTLEServerReportLog.attributionWindow
+        }
+        if !valid.isEmpty {
+            let distinct = Set(valid.map(\.peripheral))
+            guard distinct.count == 1, let only = distinct.first else { return false }
+            if let targetPeripheral {
+                return only == targetPeripheral
+            }
+            return true
+        }
+        // When the logging profile is not installed, bluetoothd also redacts the peripheral UUID.
+        if allowUnattributedWhenRedacted {
+            return true
+        }
+        // Accept dispatch-less all-zero release reports when no other device was active.
+        return pendingIndications.isEmpty && targetPeripheral == nil
+    }
+
+    private func releaseResources() {
+        readSource?.cancel()
+        readSource = nil
+        output = nil
+        guard let process else { return }
+        self.process = nil
+        if process.isRunning {
+            let pid = process.processIdentifier
+            process.terminate()
+            if pid > 0 {
+                queue.asyncAfter(deadline: .now() + .milliseconds(150)) {
+                    if process.isRunning {
+                        _ = Darwin.kill(pid, SIGKILL)
+                    }
+                }
+            }
+        }
+    }
+}

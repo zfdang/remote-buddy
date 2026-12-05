@@ -19,6 +19,7 @@ struct NewRemoteProbeTests {
         #expect(tap.observedSessionIDs == [0x48, 0x00])
         #expect(tap.latestObservedSessionID == 0x00)
         #expect(tap.deviceSentAudioStop)
+        #expect(!tap.shouldSendMicrophoneClose)
         #expect(tap.result == .stopsImmediately)
         #expect(tap.evaluationReason == "tap_stream_lt_900ms_device_sent_audio_stop")
 
@@ -26,6 +27,7 @@ struct NewRemoteProbeTests {
         sustainedTap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x11, count: 160), elapsedMilliseconds: 100)
         sustainedTap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x22, count: 160), elapsedMilliseconds: 1_200)
         sustainedTap.evaluateResult()
+        #expect(sustainedTap.shouldSendMicrophoneClose)
         #expect(sustainedTap.result == .supported)
         #expect(sustainedTap.evaluationReason == "tap_stream_ge_900ms_no_device_audio_stop")
 
@@ -34,6 +36,7 @@ struct NewRemoteProbeTests {
         hold.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x33, count: 160), elapsedMilliseconds: 200)
         hold.evaluateResult()
         #expect(hold.latestObservedSessionID == 0x2A)
+        #expect(hold.shouldSendMicrophoneClose)
         #expect(hold.result == .supported)
         #expect(hold.evaluationReason == "hold_audio_received_no_device_audio_stop")
 
@@ -51,8 +54,124 @@ struct NewRemoteProbeTests {
 
         var silent = NewRemoteProbeVoiceModeAttempt(mode: .holdMode, tested: true)
         silent.evaluateResult()
+        #expect(!silent.shouldSendMicrophoneClose)
         #expect(silent.result == .noSignal)
         #expect(silent.evaluationReason == "no_inbound_signal")
+    }
+
+    @Test func hostInitiatedMicOpenNeverMarksSupportedWithoutHostSentCommand() {
+        var withoutSend = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen, tested: true)
+        withoutSend.hostSentMicOpen = false
+        withoutSend.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x55, count: 160), elapsedMilliseconds: 200)
+        withoutSend.evaluateResult()
+        #expect(withoutSend.result == .noSignal)
+        #expect(withoutSend.evaluationReason == "host_mic_open_sent=false_unexpected_audio_ignored")
+
+        var withoutSendOrAudio = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen, tested: true)
+        withoutSendOrAudio.hostSentMicOpen = false
+        withoutSendOrAudio.evaluateResult()
+        #expect(!withoutSendOrAudio.shouldSendMicrophoneClose)
+        #expect(withoutSendOrAudio.result == .noSignal)
+        #expect(withoutSendOrAudio.evaluationReason == "host_mic_open_sent=false")
+
+        var withSend = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen, tested: true)
+        withSend.hostSentMicOpen = true
+        withSend.hostMicOpenTrigger = "host_initiated_directly"
+        withSend.recordObservedControlFrame(Data([0x04, 0x00, 0x02, 0x07]))
+        withSend.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x66, count: 160), elapsedMilliseconds: 250)
+        withSend.evaluateResult()
+        #expect(withSend.result == .supported)
+        #expect(withSend.latestObservedSessionID == 0x07)
+        #expect(withSend.shouldSendMicrophoneClose)
+    }
+
+    @Test func voiceNotificationClassifierRedactsUnknownCharacteristicsAndNeverExportsAudioBytes() {
+        #expect(NewRemoteProbeVoiceNotificationClassifier.classify(characteristicUUID: ATVVProtocol.controlUUID) == .atvvControl)
+        #expect(NewRemoteProbeVoiceNotificationClassifier.classify(characteristicUUID: ATVVProtocol.audioUUID) == .atvvAudio)
+        #expect(NewRemoteProbeVoiceNotificationClassifier.classify(characteristicUUID: "FF03") == .unknownCharacteristicNotify)
+
+        var hold = NewRemoteProbeVoiceModeAttempt(mode: .holdMode, tested: true)
+        hold.audioStreamStats.recordPacket(
+            characteristicUUID: ATVVProtocol.audioUUID,
+            data: Data([0xDE, 0xAD, 0xBE, 0xEF, 0x12, 0x34]),
+            elapsedMilliseconds: 100
+        )
+        hold.audioStreamStats.recordPacket(
+            characteristicUUID: ATVVProtocol.audioUUID,
+            data: Data([0x11, 0x22, 0x33, 0x44, 0x55]),
+            elapsedMilliseconds: 120
+        )
+        hold.audioStreamStats.recordPacket(
+            characteristicUUID: ATVVProtocol.audioUUID,
+            data: Data([0x99, 0x88, 0x77, 0x66, 0x55]),
+            elapsedMilliseconds: 140
+        )
+        hold.controlEvents.append(NewRemoteProbeVoicePacketEvent(
+            elapsedMilliseconds: 120,
+            direction: "rx",
+            characteristicUUID: "FF03",
+            byteCount: 12,
+            payloadHex: nil,
+            classification: NewRemoteProbeVoiceNotificationClassification.unknownCharacteristicNotify.rawValue
+        ))
+        hold.evaluateResult()
+
+        let report = NewRemoteProbeReport(
+            generatedAt: Date(timeIntervalSince1970: 1_764_926_400),
+            appVersion: "v26-12-05.1120",
+            appBuild: "1120",
+            macOSVersion: "15.8.3",
+            macOSBuild: "24H241",
+            architecture: "arm64",
+            userBrandName: "Unknown",
+            userModelLabel: "X1",
+            userNotes: "",
+            bleMetadata: NewRemoteProbeDeviceMetadata(bleName: "Unknown Remote"),
+            gattServices: [],
+            atvv: NewRemoteProbeATVVSummary(),
+            hidCandidate: nil,
+            buttonRecords: [],
+            tapVoiceAttempt: NewRemoteProbeVoiceModeAttempt(mode: .tapMode),
+            holdVoiceAttempt: hold,
+            hostInitiatedVoiceAttempt: NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen),
+            probeLogLines: []
+        )
+
+        let logText = report.renderedLogText()
+        #expect(logText.contains("audio_header_prefixes=6B: DE AD BE EF | 5B: 11 22 33 44"))
+        #expect(!logText.contains("99 88 77 66"))
+        #expect(logText.contains("GATT +120ms RX uuid=FF03 bytes=12 classification=unknown_characteristic_notify payload=redacted"))
+    }
+
+    @Test func btleServerAllZeroReleaseDoesNotMarkButtonCaptured() {
+        let zeroRelease = NewRemoteProbeBTLEServerEvent(
+            elapsedMilliseconds: 100,
+            reportID: 1,
+            byteCount: 8,
+            rawHex: "00 00 00 00 00 00 00 00",
+            isRedacted: false
+        )
+        #expect(zeroRelease.isAllZeroRelease)
+        #expect(!zeroRelease.shouldMarkButtonCaptured)
+
+        let keyDown = NewRemoteProbeBTLEServerEvent(
+            elapsedMilliseconds: 110,
+            reportID: 1,
+            byteCount: 8,
+            rawHex: "0A 00 00 00 00 00 00 00",
+            isRedacted: false
+        )
+        #expect(!keyDown.isAllZeroRelease)
+        #expect(keyDown.shouldMarkButtonCaptured)
+
+        let redacted = NewRemoteProbeBTLEServerEvent(
+            elapsedMilliseconds: 120,
+            reportID: 1,
+            byteCount: nil,
+            rawHex: nil,
+            isRedacted: true
+        )
+        #expect(!redacted.shouldMarkButtonCaptured)
     }
 
     @Test func candidateMatcherPrefersExactThenPartialThenSingleFallback() {
@@ -181,6 +300,7 @@ struct NewRemoteProbeTests {
         #expect(logText.contains("host_sent_mic_open=true host_mic_open_trigger=on_0x08_start_search device_sent_audio_stop=true"))
         #expect(logText.contains("observed_session_ids=0x19"))
         #expect(logText.contains("BUTTON id=YouTube status=captured"))
+        #expect(logText.contains("audio_header_prefixes=5B: 77 77 01 02 | 5B: 88 88 04 05"))
     }
 
     @Test func btleServerAttributionMatchesTargetAndRejectsAmbiguousOrForeignIndications() {

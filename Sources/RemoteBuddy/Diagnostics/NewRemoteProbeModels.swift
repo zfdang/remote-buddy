@@ -131,6 +131,16 @@ struct NewRemoteProbeBTLEServerEvent: Equatable, Codable {
     let rawHex: String?
     let isRedacted: Bool
 
+    var isAllZeroRelease: Bool {
+        guard !isRedacted, let rawHex, !rawHex.isEmpty else { return false }
+        let tokens = rawHex.split(separator: " ")
+        return !tokens.isEmpty && tokens.allSatisfy { $0 == "00" }
+    }
+
+    var shouldMarkButtonCaptured: Bool {
+        !isRedacted && !isAllZeroRelease
+    }
+
     var compactSummary: String {
         if isRedacted {
             return "BTLE id=\(reportID) <private>"
@@ -216,28 +226,68 @@ enum NewRemoteProbeVoiceModeResult: String, Equatable, Codable {
     case noSignal = "no_signal"
 }
 
+enum NewRemoteProbeVoiceNotificationClassification: String, Equatable, Codable {
+    case atvvControl = "atvv_control"
+    case atvvAudio = "atvv_audio"
+    case unknownCharacteristicNotify = "unknown_characteristic_notify"
+}
+
+enum NewRemoteProbeVoiceNotificationClassifier {
+    static func classify(
+        characteristicUUID: String,
+        atvvControlUUID: String = ATVVProtocol.controlUUID,
+        atvvAudioUUID: String = ATVVProtocol.audioUUID
+    ) -> NewRemoteProbeVoiceNotificationClassification {
+        let normalized = characteristicUUID.uppercased()
+        if normalized == atvvControlUUID.uppercased() {
+            return .atvvControl
+        }
+        if normalized == atvvAudioUUID.uppercased() {
+            return .atvvAudio
+        }
+        return .unknownCharacteristicNotify
+    }
+}
+
 struct NewRemoteProbeVoicePacketEvent: Equatable, Codable {
     let elapsedMilliseconds: Int
     let direction: String // "tx" or "rx"
     let characteristicUUID: String
     let byteCount: Int
-    let payloadHex: String
+    let payloadHex: String?
+    let classification: String?
+
+    init(
+        elapsedMilliseconds: Int,
+        direction: String,
+        characteristicUUID: String,
+        byteCount: Int,
+        payloadHex: String?,
+        classification: String? = nil
+    ) {
+        self.elapsedMilliseconds = elapsedMilliseconds
+        self.direction = direction
+        self.characteristicUUID = characteristicUUID
+        self.byteCount = byteCount
+        self.payloadHex = payloadHex
+        self.classification = classification
+    }
 }
 
-/// Privacy-safe summary of BLE audio stream packets.
-/// Never stores full audio payloads or decoded speech; keeps packet counts, sizes,
-/// timing, and only a short 4-byte header prefix from the first few packets to inspect framing.
+/// Privacy-safe metadata summary of BLE audio stream packets.
+/// Stores packet counts, byte lengths, and timestamps, plus optional 4-byte framing prefixes
+/// for the first 2 packets (exported only when the user explicitly opts in).
 struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     var characteristicUUIDs: [String] = []
     var packetCount: Int = 0
     var totalBytes: Int = 0
-    var minPacketBytes: Int?
-    var maxPacketBytes: Int?
-    var firstPacketElapsedMilliseconds: Int?
-    var lastPacketElapsedMilliseconds: Int?
+    var minPacketBytes: Int? = nil
+    var maxPacketBytes: Int? = nil
+    var firstPacketElapsedMilliseconds: Int? = nil
+    var lastPacketElapsedMilliseconds: Int? = nil
     var sampleHeaderPrefixesHex: [String] = []
 
-    static let maxSampleHeaderCount = 5
+    static let maxSampleHeaderCount = 2
     static let maxHeaderPrefixBytes = 4
 
     var streamDurationMilliseconds: Int {
@@ -249,20 +299,28 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
 
     mutating func recordPacket(
         characteristicUUID: String,
-        data: Data,
+        byteCount: Int,
         elapsedMilliseconds: Int
     ) {
         if !characteristicUUIDs.contains(characteristicUUID) {
             characteristicUUIDs.append(characteristicUUID)
         }
         packetCount += 1
-        totalBytes += data.count
-        minPacketBytes = min(minPacketBytes ?? data.count, data.count)
-        maxPacketBytes = max(maxPacketBytes ?? data.count, data.count)
+        totalBytes += byteCount
+        minPacketBytes = min(minPacketBytes ?? byteCount, byteCount)
+        maxPacketBytes = max(maxPacketBytes ?? byteCount, byteCount)
         if firstPacketElapsedMilliseconds == nil {
             firstPacketElapsedMilliseconds = elapsedMilliseconds
         }
         lastPacketElapsedMilliseconds = elapsedMilliseconds
+    }
+
+    mutating func recordPacket(
+        characteristicUUID: String,
+        data: Data,
+        elapsedMilliseconds: Int
+    ) {
+        recordPacket(characteristicUUID: characteristicUUID, byteCount: data.count, elapsedMilliseconds: elapsedMilliseconds)
         if sampleHeaderPrefixesHex.count < Self.maxSampleHeaderCount {
             let prefix = data.prefix(Self.maxHeaderPrefixBytes)
             let hex = prefix.map { String(format: "%02X", $0) }.joined(separator: " ")
@@ -287,6 +345,10 @@ struct NewRemoteProbeVoiceModeAttempt: Equatable, Codable {
 
     var latestObservedSessionID: UInt8? {
         observedSessionIDs.last
+    }
+
+    var shouldSendMicrophoneClose: Bool {
+        (hostSentMicOpen || audioStreamStats.packetCount > 0 || !observedSessionIDs.isEmpty) && !deviceSentAudioStop
     }
 
     mutating func recordObservedControlFrame(_ data: Data) {
@@ -317,6 +379,15 @@ struct NewRemoteProbeVoiceModeAttempt: Equatable, Codable {
         let hasInboundControlOrHID = controlEvents.contains(where: { $0.direction == "rx" })
             || !hidEvents.isEmpty
             || !macOSKeyEvents.isEmpty
+
+        if mode == .hostInitiatedMicOpen && !hostSentMicOpen {
+            result = .noSignal
+            evaluationReason = hasAudio
+                ? "host_mic_open_sent=false_unexpected_audio_ignored"
+                : "host_mic_open_sent=false"
+            return
+        }
+
         if !hasAudio {
             if hasInboundControlOrHID {
                 result = .controlOnlyNoAudio
@@ -680,7 +751,12 @@ struct NewRemoteProbeReport: Equatable {
             lines.append("  audio_header_prefixes=\(attempt.audioStreamStats.sampleHeaderPrefixesHex.joined(separator: " | "))")
         }
         for event in attempt.controlEvents.prefix(40) {
-            lines.append("  GATT +\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) uuid=\(event.characteristicUUID) bytes=\(event.byteCount) hex=\(event.payloadHex)")
+            if let hex = event.payloadHex {
+                lines.append("  GATT +\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) uuid=\(event.characteristicUUID) bytes=\(event.byteCount) hex=\(hex)")
+            } else {
+                let label = event.classification ?? NewRemoteProbeVoiceNotificationClassification.unknownCharacteristicNotify.rawValue
+                lines.append("  GATT +\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) uuid=\(event.characteristicUUID) bytes=\(event.byteCount) classification=\(label) payload=redacted")
+            }
         }
         for event in attempt.hidEvents.prefix(20) {
             if event.kind == "report" {

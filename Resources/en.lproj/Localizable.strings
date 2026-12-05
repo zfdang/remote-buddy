@@ -1503,6 +1503,7 @@
 "new_remote_probe.voice.retest" = "Retest";
 "new_remote_probe.voice.stop" = "Stop Test";
 "new_remote_probe.voice.listening" = "Listening for voice button and Bluetooth notifications…";
+"new_remote_probe.voice.stats_summary" = "Audio: %d pkts (%d ms) · Control: %d";
 "new_remote_probe.voice.tap.title" = "Test 1: Tap Mode (Press & Release)";
 "new_remote_probe.voice.tap.detail" = "Click Start Test, briefly tap and release the voice button, and wait 2–3 seconds to see if audio keeps streaming; if it is still streaming, tap the voice button once more to stop it, then click Stop Test.";
 "new_remote_probe.voice.hold.title" = "Test 2: Hold Mode (Hold to Talk)";

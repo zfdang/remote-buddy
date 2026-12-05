@@ -241,6 +241,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     func refreshPermissionsAndCandidates() {
         bluetoothAuthorization = CBManager.authorization
         inputMonitoringGranted = HIDRemoteMonitor.isInputMonitoringGranted
+        if centralManager == nil,
+           bluetoothAuthorization == .allowedAlways || bluetoothAuthorization == .notDetermined {
+            centralManager = CBCentralManager(
+                delegate: self,
+                queue: nil,
+                options: [CBCentralManagerOptionShowPowerAlertKey: false]
+            )
+        }
         refreshHIDCandidates()
         refreshBLECandidates()
     }
@@ -510,7 +518,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].btleServerEvents.count < 20 {
             buttonRecords[index].btleServerEvents.append(sample)
-            if !sample.isRedacted {
+            if sample.shouldMarkButtonCaptured {
                 buttonRecords[index].status = .captured
             }
         }
@@ -976,10 +984,16 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     func stopVoiceCapture() {
         guard let mode = activeVoiceTestMode else { return }
-        if let peripheral = connectedPeripheral, peripheral.state == .connected,
+        let currentAttempt: NewRemoteProbeVoiceModeAttempt = switch mode {
+        case .tapMode: tapVoiceAttempt
+        case .holdMode: holdVoiceAttempt
+        case .hostInitiatedMicOpen: hostInitiatedVoiceAttempt
+        }
+        if currentAttempt.shouldSendMicrophoneClose,
+           let peripheral = connectedPeripheral, peripheral.state == .connected,
            let tx = atvvTransmitCharacteristic {
             let version = parsedATVVCapabilities?.version ?? 0x0100
-            let closeSessionID = activeVoiceSessionID
+            let closeSessionID = currentAttempt.latestObservedSessionID ?? activeVoiceSessionID
             let closeCmd = ATVVProtocol.microphoneClose(version: version, sessionID: closeSessionID)
             let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
             peripheral.writeValue(closeCmd, for: tx, type: writeType)
@@ -1111,6 +1125,30 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case .hostInitiatedMicOpen:
             hostInitiatedVoiceAttempt.hostSentMicOpen = true
             hostInitiatedVoiceAttempt.hostMicOpenTrigger = trigger
+        }
+    }
+
+    private func recordRedactedVoiceNotification(
+        uuid: String,
+        byteCount: Int,
+        classification: NewRemoteProbeVoiceNotificationClassification,
+        for mode: NewRemoteProbeVoiceTestMode
+    ) {
+        let event = NewRemoteProbeVoicePacketEvent(
+            elapsedMilliseconds: elapsedMs(since: voiceCaptureStartUptime),
+            direction: "rx",
+            characteristicUUID: uuid,
+            byteCount: byteCount,
+            payloadHex: nil,
+            classification: classification.rawValue
+        )
+        switch mode {
+        case .tapMode:
+            if tapVoiceAttempt.controlEvents.count < 80 { tapVoiceAttempt.controlEvents.append(event) }
+        case .holdMode:
+            if holdVoiceAttempt.controlEvents.count < 80 { holdVoiceAttempt.controlEvents.append(event) }
+        case .hostInitiatedMicOpen:
+            if hostInitiatedVoiceAttempt.controlEvents.count < 80 { hostInitiatedVoiceAttempt.controlEvents.append(event) }
         }
     }
 
@@ -1405,10 +1443,22 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
             }
 
             if let mode = self.activeVoiceTestMode {
-                if data.count >= 20 {
+                let classification = NewRemoteProbeVoiceNotificationClassifier.classify(characteristicUUID: uuid)
+                switch classification {
+                case .atvvAudio:
                     self.recordVoiceAudioPacket(uuid: uuid, data: data, for: mode)
-                } else {
+                case .atvvControl:
                     self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data, for: mode)
+                    self.recordVoiceControlFrameMetadata(data, for: mode)
+                case .unknownCharacteristicNotify:
+                    // Never store raw payload bytes from unknown characteristics during voice tests
+                    // so short compressed audio frames cannot leak into the exported log.
+                    self.recordRedactedVoiceNotification(
+                        uuid: uuid,
+                        byteCount: data.count,
+                        classification: classification,
+                        for: mode
+                    )
                 }
             }
         }

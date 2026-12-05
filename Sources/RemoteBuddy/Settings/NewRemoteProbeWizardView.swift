@@ -130,11 +130,13 @@ struct NewRemoteProbeWizardView: View {
             HStack(spacing: 12) {
                 permissionBadge(
                     title: localization.text("permission.bluetooth.title"),
-                    granted: controller.bluetoothAuthorization == .allowedAlways
+                    granted: controller.bluetoothAuthorization == .allowedAlways,
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
                 )
                 permissionBadge(
                     title: localization.text("permission.input_monitoring.title"),
-                    granted: controller.inputMonitoringGranted
+                    granted: controller.inputMonitoringGranted,
+                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
                 )
                 Spacer()
                 Button(localization.text("new_remote_probe.action.refresh_devices")) {
@@ -224,16 +226,29 @@ struct NewRemoteProbeWizardView: View {
         }
     }
 
-    private func permissionBadge(title: String, granted: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(granted ? .green : .orange)
-            Text(title)
-                .font(.caption.weight(.medium))
+    private func permissionBadge(title: String, granted: Bool, settingsURLString: String) -> some View {
+        Button {
+            if !granted, let url = URL(string: settingsURLString) {
+                NSWorkspace.shared.open(url)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(granted ? .green : .orange)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                if !granted {
+                    Image(systemName: "arrow.up.forward.app")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.primary.opacity(0.04), in: Capsule())
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Color.primary.opacity(0.04), in: Capsule())
+        .buttonStyle(.plain)
+        .disabled(granted)
     }
 
     private func candidateRow(
@@ -840,9 +855,17 @@ struct NewRemoteProbeWizardView: View {
                         .foregroundStyle(voiceResultColor(attempt.result))
                 }
                 Spacer()
-                Text("Audio: \(attempt.audioStreamStats.packetCount) pkts (\(attempt.audioStreamStats.streamDurationMilliseconds) ms) · Control: \(attempt.controlEvents.count)")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
+                Text(String(
+                    format: localization.text("new_remote_probe.voice.stats_summary"),
+                    locale: localization.locale,
+                    arguments: [
+                        attempt.audioStreamStats.packetCount,
+                        attempt.audioStreamStats.streamDurationMilliseconds,
+                        attempt.controlEvents.count,
+                    ]
+                ))
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
             }
         }
         .padding(12)

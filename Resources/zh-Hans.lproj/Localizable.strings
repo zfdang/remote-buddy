@@ -1505,6 +1505,7 @@
 "new_remote_probe.voice.retest" = "重新测试";
 "new_remote_probe.voice.stop" = "停止测试";
 "new_remote_probe.voice.listening" = "正在监听遥控器语音键与蓝牙通知…";
+"new_remote_probe.voice.stats_summary" = "音频: %d 包 (%d ms) · 控制帧: %d";
 "new_remote_probe.voice.tap.title" = "测试 1：点按模式（短按松开）";
 "new_remote_probe.voice.tap.detail" = "点击“开始测试”，短按一下语音键并立刻松开，等待 2–3 秒观察音频是否持续传输；如果仍在传输，请再短按一下语音键停止，最后点击“停止测试”。";
 "new_remote_probe.voice.hold.title" = "测试 2：长按模式（按住说话）";

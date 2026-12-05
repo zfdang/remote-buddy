@@ -4,9 +4,10 @@ import Foundation
 enum NewRemoteProbeStep: Int, CaseIterable, Identifiable {
     case selectDevice = 0
     case probeBluetooth = 1
-    case captureButtons = 2
-    case captureVoice = 3
-    case reviewAndExport = 4
+    case captureStandardButtons = 2
+    case captureCustomButtons = 3
+    case captureVoice = 4
+    case reviewAndExport = 5
 
     var id: Int { rawValue }
 
@@ -14,7 +15,8 @@ enum NewRemoteProbeStep: Int, CaseIterable, Identifiable {
         switch self {
         case .selectDevice: "new_remote_probe.step.select_device"
         case .probeBluetooth: "new_remote_probe.step.probe_bluetooth"
-        case .captureButtons: "new_remote_probe.step.capture_buttons"
+        case .captureStandardButtons: "new_remote_probe.step.standard_buttons"
+        case .captureCustomButtons: "new_remote_probe.step.custom_buttons"
         case .captureVoice: "new_remote_probe.step.capture_voice"
         case .reviewAndExport: "new_remote_probe.step.review_export"
         }

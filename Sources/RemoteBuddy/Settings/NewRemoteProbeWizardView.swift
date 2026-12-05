@@ -107,8 +107,10 @@ struct NewRemoteProbeWizardView: View {
             selectDeviceStep
         case .probeBluetooth:
             probeBluetoothStep
-        case .captureButtons:
-            captureButtonsStep
+        case .captureStandardButtons:
+            captureStandardButtonsStep
+        case .captureCustomButtons:
+            captureCustomButtonsStep
         case .captureVoice:
             captureVoiceStep
         case .reviewAndExport:
@@ -336,9 +338,9 @@ struct NewRemoteProbeWizardView: View {
         }
     }
 
-    // MARK: - Step 3: Button Capture (Standard Guided + Freeform Press-then-Describe)
+    // MARK: - Step 3: Standard Buttons Capture
 
-    private var captureButtonsStep: some View {
+    private var captureStandardButtonsStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(localization.text("new_remote_probe.buttons.instructions"))
                 .font(.subheadline)
@@ -418,10 +420,13 @@ struct NewRemoteProbeWizardView: View {
             }
 
             btleServerLogRecoveryCard
+        }
+    }
 
-            Divider()
-                .padding(.vertical, 4)
+    // MARK: - Step 4: Extra / Custom Buttons Capture
 
+    private var captureCustomButtonsStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
             freeformExtraButtonSection
         }
     }
@@ -954,11 +959,11 @@ struct NewRemoteProbeWizardView: View {
                 .disabled(!controller.canProceedFromDeviceSelection)
             case .probeBluetooth:
                 Button(localization.text("common.action.continue")) {
-                    controller.advanceToButtonCapture()
+                    controller.advanceToStandardButtons()
                 }
                 .compatibilityButtonStyle(.prominent)
                 .disabled(controller.isProbingBluetooth)
-            case .captureButtons:
+            case .captureStandardButtons:
                 if !controller.allStandardButtonsResolved {
                     Text(String(
                         format: localization.text("new_remote_probe.buttons.remaining_hint"),
@@ -969,10 +974,16 @@ struct NewRemoteProbeWizardView: View {
                     .foregroundStyle(.secondary)
                 }
                 Button(localization.text("common.action.continue")) {
+                    controller.advanceToCustomButtons()
+                }
+                .compatibilityButtonStyle(.prominent)
+                .disabled(!controller.canProceedFromStandardButtons)
+            case .captureCustomButtons:
+                Button(localization.text("common.action.continue")) {
                     controller.advanceToVoiceCapture()
                 }
                 .compatibilityButtonStyle(.prominent)
-                .disabled(!controller.canProceedFromButtonCapture)
+                .disabled(!controller.canProceedFromCustomButtons)
             case .captureVoice:
                 Button(localization.text("new_remote_probe.action.generate_log")) {
                     controller.advanceToReviewAndExport()
@@ -996,13 +1007,17 @@ struct NewRemoteProbeWizardView: View {
             break
         case .probeBluetooth:
             controller.step = .selectDevice
-        case .captureButtons:
+        case .captureStandardButtons:
+            controller.stopBTLELogCapture()
             controller.stopHIDCapture()
             controller.stopMacOSKeyMonitor()
             controller.step = .probeBluetooth
+        case .captureCustomButtons:
+            controller.cancelFreeformButtonCapture()
+            controller.step = .captureStandardButtons
         case .captureVoice:
             controller.stopVoiceCapture()
-            controller.step = .captureButtons
+            controller.step = .captureCustomButtons
         case .reviewAndExport:
             controller.step = .captureVoice
         }

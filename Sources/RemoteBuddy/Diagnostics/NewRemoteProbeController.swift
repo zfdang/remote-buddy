@@ -191,8 +191,12 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         )
     }
 
-    var canProceedFromButtonCapture: Bool {
-        allStandardButtonsResolved && !hasUnsavedFreeformDraft
+    var canProceedFromStandardButtons: Bool {
+        allStandardButtonsResolved
+    }
+
+    var canProceedFromCustomButtons: Bool {
+        !hasUnsavedFreeformDraft
     }
 
     var activeButtonRecord: NewRemoteProbeButtonRecord? {
@@ -342,15 +346,25 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         startBluetoothProbe()
     }
 
-    func advanceToButtonCapture() {
+    func advanceToStandardButtons() {
         bleProbeTimeoutTask?.cancel()
         bleProbeTimeoutTask = nil
         isProbingBluetooth = false
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
-        step = .captureButtons
+        step = .captureStandardButtons
         startHIDCapture()
         startMacOSKeyMonitor()
         refreshBTLELogProfileStatus()
+    }
+
+    func advanceToCustomButtons() {
+        cancelFreeformButtonCapture()
+        buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+        step = .captureCustomButtons
+        if selectedHIDCandidate != nil, !isCapturingHID {
+            startHIDCapture()
+        }
+        startMacOSKeyMonitor()
     }
 
     func advanceToVoiceCapture() {
@@ -411,7 +425,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     }
 
     private func handleBTLEServerLogEvent(_ event: NewRemoteProbeBTLEServerReader.Event) {
-        guard step == .captureButtons else { return }
+        guard step == .captureStandardButtons || step == .captureCustomButtons else { return }
         let elapsed = elapsedMs(since: buttonCaptureStartUptime)
         let sample: NewRemoteProbeBTLEServerEvent
         switch event {
@@ -435,14 +449,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             )
         }
 
-        if isCapturingFreeformButton {
-            if freeformButtonBTLEEvents.count < 20 {
+        if step == .captureCustomButtons {
+            if isCapturingFreeformButton, freeformButtonBTLEEvents.count < 20 {
                 freeformButtonBTLEEvents.append(sample)
             }
             return
         }
 
-        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].btleServerEvents.count < 20 {
             buttonRecords[index].btleServerEvents.append(sample)
             if !sample.isRedacted {
@@ -581,7 +595,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     }
 
     private func handleLocalNSEvent(_ event: NSEvent) -> NSEvent? {
-        guard step == .captureButtons || (step == .captureVoice && activeVoiceTestMode != nil) else {
+        guard step == .captureStandardButtons || step == .captureCustomButtons || (step == .captureVoice && activeVoiceTestMode != nil) else {
             return event
         }
 
@@ -601,20 +615,23 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             return event.type == .systemDefined ? event : nil
         }
 
-        if step == .captureButtons {
+        if step == .captureCustomButtons {
             if isCapturingFreeformButton {
                 if freeformButtonMacOSKeyEvents.count < 20 {
                     freeformButtonMacOSKeyEvents.append(sample)
                 }
                 return event.type == .systemDefined ? event : nil
             }
-            if let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) {
-                if buttonRecords[index].macOSKeyEvents.count < 20 {
-                    buttonRecords[index].macOSKeyEvents.append(sample)
-                    buttonRecords[index].status = .captured
-                }
-                return event.type == .systemDefined ? event : nil
+            return event
+        }
+
+        if step == .captureStandardButtons,
+           let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) {
+            if buttonRecords[index].macOSKeyEvents.count < 20 {
+                buttonRecords[index].macOSKeyEvents.append(sample)
+                buttonRecords[index].status = .captured
             }
+            return event.type == .systemDefined ? event : nil
         }
         return event
     }
@@ -775,7 +792,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             return
         }
 
-        guard step == .captureButtons else { return }
+        guard step == .captureStandardButtons || step == .captureCustomButtons else { return }
 
         let sample = NewRemoteProbeHIDEventSample(
             elapsedMilliseconds: elapsedMs(since: buttonCaptureStartUptime),
@@ -788,14 +805,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             integerValue: nil
         )
 
-        if isCapturingFreeformButton {
-            if freeformButtonEvents.count < 20 {
+        if step == .captureCustomButtons {
+            if isCapturingFreeformButton, freeformButtonEvents.count < 20 {
                 freeformButtonEvents.append(sample)
             }
             return
         }
 
-        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].events.count < 20 {
             buttonRecords[index].events.append(sample)
             buttonRecords[index].status = .captured
@@ -818,7 +835,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             return
         }
 
-        guard step == .captureButtons else { return }
+        guard step == .captureStandardButtons || step == .captureCustomButtons else { return }
 
         let sample = NewRemoteProbeHIDEventSample(
             elapsedMilliseconds: elapsedMs(since: buttonCaptureStartUptime),
@@ -831,14 +848,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             integerValue: integerValue
         )
 
-        if isCapturingFreeformButton {
-            if freeformButtonEvents.count < 20 {
+        if step == .captureCustomButtons {
+            if isCapturingFreeformButton, freeformButtonEvents.count < 20 {
                 freeformButtonEvents.append(sample)
             }
             return
         }
 
-        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].events.count < 20 {
             buttonRecords[index].events.append(sample)
             buttonRecords[index].status = .captured

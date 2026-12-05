@@ -101,6 +101,8 @@
 "remote.button.full.netflix" = "Netflix 键";
 "remote.button.full.input" = "信源键";
 "remote.button.short.input" = "信源";
+"remote.button.full.star" = "星号键";
+"remote.button.short.star" = "★";
 "siri_remote.mapping.voice.title" = "Siri 语音键";
 "siri_remote.mapping.voice.fixed" = "固定语音输入";
 "siri_remote.mapping.voice.detail" = "按住 Siri 键，直接使用遥控器麦克风传输语音；该键不能作为普通按键重新配置。";
@@ -306,6 +308,7 @@
 "remote.device.model.apple_siri_remote_a2854" = "苹果遥控器第 7 代";
 "remote.device.model.apple_siri_remote_a2540" = "苹果遥控器第 6 代";
 "remote.device.model.chromecast_voice_remote" = "G9N9N";
+"remote.device.model.google_streamer_voice_remote" = "GY3LE";
 "remote.device.model.t1_remote" = "T1-Remote";
 "remote.device.model.unknown" = "未识别的遥控器";
 "remote.device.custom_name" = "自定义名称";
@@ -955,6 +958,7 @@
 "common_phrases.key.netflix" = "Netflix";
 "common_phrases.key.power" = "电源";
 "common_phrases.key.input" = "信源";
+"common_phrases.key.star" = "星号";
 "common_phrases.unassigned" = "未分配";
 "common_phrases.add" = "新增";
 "common_phrases.edit" = "编辑常用语";

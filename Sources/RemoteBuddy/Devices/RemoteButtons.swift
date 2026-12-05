@@ -17,10 +17,12 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
     case tv
     case playPause = "play_pause"
     case mute
-    /// Chromecast 遥控器专有按键。这三颗键在小米遥控器上不存在，因此不进 `xiaomiCases`。
+    /// Chromecast / Google TV 遥控器专有按键。这些键在小米遥控器上不存在，因此不进 `xiaomiCases`。
     case youtube
     case netflix
     case input
+    /// Google TV Streamer Voice Remote (GY3LE) 右下角可自定义星号键（★）。
+    case star
 
     /// Buttons physically present on the Xiaomi RC001/RC003 layout.
     /// Siri Remote has its own private page and does not use this list.
@@ -159,6 +161,7 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .youtube: return 0x1002
         case .netflix: return 0x1003
         case .input: return 0x1004
+        case .star: return 0x1005
         }
     }
 
@@ -182,6 +185,7 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .youtube: return "YouTube"
         case .netflix: return "NETFLIX"
         case .input: return localization.text("remote.button.short.input")
+        case .star: return localization.text("remote.button.short.star")
         }
     }
 
@@ -205,11 +209,12 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .youtube: return localization.text("remote.button.full.youtube")
         case .netflix: return localization.text("remote.button.full.netflix")
         case .input: return localization.text("remote.button.full.input")
+        case .star: return localization.text("remote.button.full.star")
         }
     }
 
     static let usageMap = Dictionary(
-        uniqueKeysWithValues: (xiaomiCases + [.mute, .youtube, .netflix, .input]).map { ($0.hidUsage, $0) }
+        uniqueKeysWithValues: (xiaomiCases + [.mute, .youtube, .netflix, .input, .star]).map { ($0.hidUsage, $0) }
     )
 
     static func buttons(for usages: Set<UInt16>) -> Set<RemoteButton> {
@@ -236,9 +241,9 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .back: return nil
         case .playPause: return .systemKey(type: Int32(NX_KEYTYPE_PLAY))
         case .mute: return .systemKey(type: Int32(NX_KEYTYPE_MUTE))
-        // Chromecast 的三颗专有键在专属 HID 报告中读取，
+        // Chromecast / Google TV 的专有键在专属 HID 报告中读取，
         // 系统侧不会产生需要抑制的默认全局快捷键，因此无需拦截原生事件。
-        case .youtube, .netflix, .input: return nil
+        case .youtube, .netflix, .input, .star: return nil
         }
     }
 

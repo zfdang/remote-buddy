@@ -112,4 +112,31 @@ struct RemoteMappingLayoutTests {
             #expect(pair.1 > pair.0)
         }
     }
+
+    @Test func gy3leRenderedAspectRatioAndAnchorsMatchIllustrationWithoutOverlap() throws {
+        let url = try #require(RemoteBuddyResourceBundle.mainOrDevelopment.url(
+            forResource: "GoogleStreamerGY3LEIllustration", withExtension: "png"))
+        let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
+        let imageRatio = Double(bitmap.pixelsHigh) / Double(bitmap.pixelsWide)
+        let layoutRatio = GY3LEMappingLayout.remoteSize.height / GY3LEMappingLayout.remoteSize.width
+        #expect(abs(imageRatio - layoutRatio) < 0.001)
+        #expect(GY3LEMappingLayout.remoteSize.height < GY3LEMappingLayout.canvasHeight)
+        #expect(GY3LEMappingLayout.placements.count == 14)
+        #expect(Set(GY3LEMappingLayout.placements.map(\.button)).count == 14)
+        #expect(GY3LEMappingLayout.voiceSide == .left)
+
+        let left = GY3LEMappingLayout.placements.filter { $0.side == .left }
+        let right = GY3LEMappingLayout.placements.filter { $0.side == .right }
+        #expect(left.map(\.button) == [.up, .left, .ok, .back, .mute, .youtube, .power])
+        #expect(right.map(\.button) == [.right, .down, .home, .volumeUp, .volumeDown, .netflix, .star])
+
+        let leftYs = (left.map(\.targetY) + [GY3LEMappingLayout.voiceTargetY]).sorted()
+        for pair in zip(leftYs, leftYs.dropFirst()) {
+            #expect((pair.1 - pair.0) * GY3LEMappingLayout.canvasHeight > 72)
+        }
+        let rightYs = right.map(\.targetY).sorted()
+        for pair in zip(rightYs, rightYs.dropFirst()) {
+            #expect((pair.1 - pair.0) * GY3LEMappingLayout.canvasHeight > 72)
+        }
+    }
 }

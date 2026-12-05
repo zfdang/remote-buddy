@@ -2,9 +2,9 @@
 
 本文基于 **2026-12-05 同日采集的两份 `probe_schema=2` 诊断报告**，以同一台 **Google Chromecast Voice Remote（G9N9N，VID `18D1` / PID `9450`，`HID 0x0110`，DIS 型号 `A0` / 固件 `26.2` / 硬件 `PVT/MP`）** 为样本，对照分析同一物理遥控器在 **macOS** 与 **Windows** 蓝牙／HID 协议栈下的真实行为差异，并整理双平台兼容所需的 **HID / BTLEServer / ETW** 三条采集路径设计与远程适配决策流程（SOP）。
 
-> **实测样本来源（已对个人蓝牙 MAC、ContainerID 与外设 UUID 作 `<redacted>` 脱敏处理，完整保留协议字节、GATT UUID/句柄、HID 描述符与时序）**：
+> **实测样本来源**：
 > - **macOS 样本**：[zfdang/remote-buddy#367](https://github.com/zfdang/remote-buddy/issues/367) — `v26-12-05.1123 (1123)` on macOS `15.8.3` (`24H241`, `arm64`)，同时开启了 `IOHID` 与 `BTLEServer` 日志捕获（`btle_log_profile_status=installed`）。
-> - **Windows 样本**：Remote Buddy for Windows `v26-12-05.338` on Windows 11 (`Microsoft Windows NT 10.0.26100.0`, `x64`, `is_administrator=true`, `bthport_registry_configured=true`)，同时开启了 Direct HID / Raw Input、窗口键盘监听与 BthPort ETW Event 402 捕获。
+> - **Windows 样本**：[zfdang/remote-buddy-windows#98](https://github.com/zfdang/remote-buddy-windows/issues/98) — `v26-12-05.338` on Windows 11 (`Microsoft Windows NT 10.0.26100.0`, `x64`, `is_administrator=true`, `bthport_registry_configured=true`)，同时开启了 Direct HID / Raw Input、窗口键盘监听与 BthPort ETW Event 402 捕获。
 
 ---
 
@@ -12,10 +12,10 @@
 
 ### 1. 基础身份与系统视图差异
 
-| 对比维度 | macOS 实测报告（#367） | Windows 11 实测报告（`v26-12-05.338`） | 结论与差异说明 |
+| 对比维度 | macOS 实测报告（#367） | Windows 11 实测报告（`#98` / `v26-12-05.338`） | 结论与差异说明 |
 | --- | --- | --- | --- |
 | BLE 广播名 | `Chromecast Remote` | `Chromecast Remote` | 同一外设 |
-| 蓝牙标识 / 地址 | 外设 UUID `<redacted>` | `ble_address=<redacted>`、`container_id=<redacted>` | 两端仅以本地标识形式呈现 |
+| 蓝牙标识 / 地址 | 外设 UUID `C6886092-8EE1-8420-1A95-1F624DE8A337` | `ble_address=0x4754514CA28D`、`container_id=214c9c6c-f98c-589b-8b1d-586954933a37` | 两端分别使用 CoreBluetooth 本地 UUID 与蓝牙 MAC / ContainerID |
 | DIS 设备信息（`180A`） | 厂商 `Google Inc.`、型号 `A0`、固件 `26.2`、硬件 `PVT/MP`、软件 `26.2`、`PnP 18D1:9450 v0x0110`（`01 D1 18 50 94 10 01`） | 完全一致（另列出 `2A25` / `2A23` / `2A2A` 句柄 `0x0009`..`0x0019`） | 硬件与固件身份 100% 相同 |
 | 电量（`2A19`） | `94%`（`0x5E`） | `100%`（`0x64`） | 正常电量读数 |
 | GATT 吞吐能力 | `max_write_without_response_bytes=244`、`max_write_with_response_bytes=512` | `gatt_max_pdu_bytes=247`（含 3 字节 ATT 头，即单包载荷上限 `244B`） | 空口 MTU 一致（`247 - 3 = 244`） |
@@ -76,10 +76,10 @@ BUTTON id=power status=captured hid_events=8 macos_key_events=0 btle_log_events=
   BTLE_LOG +816ms REPORT id=1 bytes=8 hex=00 00 00 00 00 00 00 00
 ```
 
-同一只遥控器在 Windows 11 上按同一颗电源键，BthPort ETW（`acl=0x0801`，ATT `attr=0x0029`）抓到的原始通知字节如下：
+同一只遥控器在 Windows 11（[#98](https://github.com/zfdang/remote-buddy-windows/issues/98)）上按同一颗电源键，BthPort ETW（`acl=0x0801`，ATT `attr=0x0029`）抓到的原始通知字节如下：
 
 ```text
-// Windows 11 (v26-12-05.338) — ETW Event 402 原始 ATT 通知
+// Windows 11 (#98, v26-12-05.338) — ETW Event 402 原始 ATT 通知
 BUTTON id=power status=captured hid_events=0 win_key_events=0 etw_events=4
   ETW +22407ms REPORT opcode=0x1B attr=0x0029 bytes=8 hex=01 00 00 00 00 00 00 00
   ETW +22610ms REPORT opcode=0x1B attr=0x0029 bytes=8 hex=00 00 00 00 00 00 00 00
@@ -144,7 +144,7 @@ Windows 探针日志还暴露了两个对 ETW / 底层过滤器非常关键的�
 
 ### 1. 三种语音模式双平台实测对照
 
-| 语音测试模式 | macOS 实测（#367） | Windows 实测（`v26-12-05.338`） | 协议真相与解读 |
+| 语音测试模式 | macOS 实测（#367） | Windows 实测（`#98` / `v26-12-05.338`） | 协议真相与解读 |
 | --- | --- | --- | --- |
 | **`tap_mode`（轻按一下就松手）** | `control_only_no_audio`（连按两次：`04 03 02 4E` + `08` → 主机发 `0C 00` → 回 `04 00 02 00`，但松手极快、在音频到达前即发 `00 02`，`audio_packets=0`） | 单次短按同样 **仅收到 2 包（320B）后设备立即自发 `00 02`**：第 1 次 `+1328ms` 收包、`+1343ms` 发 `00 02`；间隔约 `2.5s` 后第 2 次在 `+3984..4000ms` 再收 2 包并发 `00 02`。 | 固件物理语音键本身是 **Hold-to-Talk（松手发 `AUDIO_STOP 00 02`）**；若松手在首包音频前发生（如 macOS #367 仅 ~120ms），音频包为 0；若多按了几十毫秒，会有少量（2 包）音频后立刻停止。 |
 | **`hold_mode`（按住说话，松手停止）** | `supported`：`audio_packets=152`（`24,320 B`），`3021 ms`，帧长 `160 B`，松手发 `00 02` | `supported`：`audio_packets=124`（`19,840 B`），`2453 ms`，帧长 `160 B`，松手发 `00 02` | 两端表现完全一致，稳定输出 16 kHz IMA-ADPCM 160B 帧。 |

@@ -57,6 +57,7 @@ struct SettingsView: View {
     @State var isRepositoryLinkCopied = false
     @State var isShowingRestoreAllDefaultsAlert = false
     @State var isPermissionRelaunchConfirmationPresented = false
+    @State var isNewRemoteProbePresented = false
 
     init(
         model: BridgeAppModel,

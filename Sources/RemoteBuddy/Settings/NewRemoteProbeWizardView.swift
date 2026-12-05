@@ -1,0 +1,620 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import AppKit
+import CoreBluetooth
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct NewRemoteProbeWizardView: View {
+    @StateObject private var controller = NewRemoteProbeController()
+    @EnvironmentObject var localization: LocalizationStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var didCopyReport = false
+    @State private var saveFeedback: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            headerBar
+            Divider()
+            stepIndicatorBar
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    stepBody
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider()
+            footerBar
+        }
+        .frame(width: 720, height: 600)
+        .onAppear {
+            controller.startSession()
+        }
+        .onDisappear {
+            controller.stopAll()
+        }
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "antenna.radiowaves.left.and.right")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(localization.text("new_remote_probe.wizard.title"))
+                    .font(.headline)
+                Text(localization.text("new_remote_probe.wizard.subtitle"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(localization.text("common.action.close")) {
+                controller.stopAll()
+                dismiss()
+            }
+            .compatibilityButtonStyle(.standard)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+    }
+
+    private var stepIndicatorBar: some View {
+        HStack(spacing: 8) {
+            ForEach(NewRemoteProbeStep.allCases) { item in
+                let isCurrent = item == controller.step
+                let isDone = item.rawValue < controller.step.rawValue
+                HStack(spacing: 6) {
+                    Image(systemName: isDone ? "checkmark.circle.fill" : "\(item.rawValue + 1).circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(isCurrent ? Color.accentColor : (isDone ? Color.green : Color.secondary))
+                    Text(localization.text(item.titleKey))
+                        .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
+                        .foregroundStyle(isCurrent ? .primary : .secondary)
+                        .lineLimit(1)
+                }
+                if item != NewRemoteProbeStep.allCases.last {
+                    Spacer(minLength: 4)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(Color.primary.opacity(0.03))
+    }
+
+    @ViewBuilder
+    private var stepBody: some View {
+        switch controller.step {
+        case .selectDevice:
+            selectDeviceStep
+        case .probeBluetooth:
+            probeBluetoothStep
+        case .captureButtons:
+            captureButtonsStep
+        case .captureVoice:
+            captureVoiceStep
+        case .reviewAndExport:
+            reviewAndExportStep
+        }
+    }
+
+    // MARK: - Step 1: Select Device
+
+    private var selectDeviceStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(localization.text("new_remote_probe.select.instructions"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 12) {
+                permissionBadge(
+                    title: localization.text("permission.bluetooth.title"),
+                    granted: controller.bluetoothAuthorization == .allowedAlways
+                )
+                permissionBadge(
+                    title: localization.text("permission.input_monitoring.title"),
+                    granted: controller.inputMonitoringGranted
+                )
+                Spacer()
+                Button(localization.text("new_remote_probe.action.refresh_devices")) {
+                    controller.refreshPermissionsAndCandidates()
+                }
+                .compatibilityButtonStyle(.standard)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(localization.text("new_remote_probe.select.model_label"))
+                    .font(.subheadline.weight(.semibold))
+                TextField(
+                    localization.text("new_remote_probe.select.model_placeholder"),
+                    text: $controller.userModelLabel
+                )
+                .textFieldStyle(.roundedBorder)
+
+                Text(localization.text("new_remote_probe.select.notes_label"))
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 4)
+                TextField(
+                    localization.text("new_remote_probe.select.notes_placeholder"),
+                    text: $controller.userNotes
+                )
+                .textFieldStyle(.roundedBorder)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(localization.text("new_remote_probe.select.ble_devices"))
+                    .font(.subheadline.weight(.semibold))
+                if controller.bleCandidates.isEmpty {
+                    Text(localization.text("new_remote_probe.select.ble_empty"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(controller.bleCandidates) { candidate in
+                        candidateRow(
+                            title: candidate.name,
+                            detail: "Services: \(candidate.matchedServiceUUIDs.joined(separator: ", "))",
+                            isSelected: controller.selectedBLEID == candidate.id
+                        ) {
+                            controller.selectedBLEID = candidate.id
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(localization.text("new_remote_probe.select.hid_devices"))
+                    .font(.subheadline.weight(.semibold))
+                if controller.hidCandidates.isEmpty {
+                    Text(localization.text("new_remote_probe.select.hid_empty"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(controller.hidCandidates) { candidate in
+                        let versionText = candidate.versionNumber.map { String(format: " · HID 0x%04X", $0) } ?? ""
+                        candidateRow(
+                            title: candidate.name,
+                            detail: "VID/PID \(candidate.vidPidLabel)\(versionText)",
+                            isSelected: controller.selectedHIDID == candidate.id
+                        ) {
+                            controller.selectedHIDID = candidate.id
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func permissionBadge(title: String, granted: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(granted ? .green : .orange)
+            Text(title)
+                .font(.caption.weight(.medium))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.primary.opacity(0.04), in: Capsule())
+    }
+
+    private func candidateRow(
+        title: String,
+        detail: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.1) : Color.primary.opacity(0.03),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(isSelected ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Step 2: BLE / GATT / ATVV Probe
+
+    private var probeBluetoothStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                if controller.isProbingBluetooth {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(localization.text("new_remote_probe.ble.probing"))
+                        .font(.subheadline.weight(.medium))
+                } else {
+                    Image(systemName: controller.bleProbeError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(controller.bleProbeError == nil ? .green : .orange)
+                    Text(localization.text(
+                        controller.bleProbeError == nil
+                            ? "new_remote_probe.ble.completed"
+                            : "new_remote_probe.ble.failed"
+                    ))
+                    .font(.subheadline.weight(.medium))
+                }
+                Spacer()
+                Button(localization.text("new_remote_probe.ble.retry")) {
+                    controller.startBluetoothProbe()
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(controller.isProbingBluetooth)
+            }
+
+            if let error = controller.bleProbeError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                infoRow(label: "BLE Name", value: controller.bleMetadata.bleName ?? "-")
+                infoRow(label: "PnP ID (2A50)", value: {
+                    if let vid = controller.bleMetadata.pnpVID, let pid = controller.bleMetadata.pnpPID {
+                        return "\(vid):\(pid)"
+                    }
+                    return controller.bleMetadata.pnpIDRawHex ?? "-"
+                }())
+                infoRow(label: "Firmware (2A26)", value: controller.bleMetadata.firmwareRevision ?? "-")
+                infoRow(label: "Manufacturer (2A29)", value: controller.bleMetadata.manufacturerName ?? "-")
+                infoRow(label: "GATT Services", value: "\(controller.gattServices.count)")
+                infoRow(
+                    label: "ATVV Service",
+                    value: controller.atvvSummary.serviceDetected
+                        ? (controller.atvvSummary.parsedVersion.map { "ATVV \($0) (\(controller.atvvSummary.parsedSampleRateHz ?? 0) Hz)" } ?? "Detected")
+                        : "Not detected"
+                )
+            }
+            .padding(12)
+            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+
+    private func infoRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+        }
+    }
+
+    // MARK: - Step 3: Button Capture
+
+    private var captureButtonsStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(localization.text("new_remote_probe.buttons.instructions"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let error = controller.hidCaptureError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            HStack(spacing: 10) {
+                Text(String(
+                    format: localization.text("new_remote_probe.buttons.current_target"),
+                    locale: localization.locale,
+                    arguments: [localization.text(controller.activeButtonSlot.titleKey)]
+                ))
+                .font(.headline)
+                Spacer()
+                Button(localization.text("new_remote_probe.buttons.no_response")) {
+                    controller.markActiveButtonNoIOHIDEvent()
+                }
+                .compatibilityButtonStyle(.standard)
+                Button(localization.text("new_remote_probe.buttons.skip")) {
+                    controller.skipActiveButtonSlot()
+                }
+                .compatibilityButtonStyle(.standard)
+                Button(localization.text("common.action.clear")) {
+                    controller.clearActiveButtonSlot()
+                }
+                .compatibilityButtonStyle(.standard)
+            }
+            .padding(12)
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                ForEach(controller.buttonRecords, id: \.slot) { record in
+                    let isSelected = record.slot == controller.activeButtonSlot
+                    Button {
+                        controller.selectButtonSlot(record.slot)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: buttonStatusSymbol(record.status))
+                                .foregroundStyle(buttonStatusColor(record.status))
+                                .font(.caption)
+                            Text(localization.text(record.slot.titleKey))
+                                .font(.caption.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer()
+                            if !record.events.isEmpty {
+                                Text("\(record.events.count)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.03),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if let activeRecord = controller.buttonRecords.first(where: { $0.slot == controller.activeButtonSlot }),
+               !activeRecord.events.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(localization.text("new_remote_probe.buttons.recent_events"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ForEach(Array(activeRecord.events.suffix(5).enumerated()), id: \.offset) { _, event in
+                        Text(formatHIDEventLine(event))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+    }
+
+    private func buttonStatusSymbol(_ status: NewRemoteProbeButtonStatus) -> String {
+        switch status {
+        case .pending: "circle"
+        case .captured: "checkmark.circle.fill"
+        case .noIOHIDEvent: "exclamationmark.circle.fill"
+        case .skipped: "minus.circle"
+        }
+    }
+
+    private func buttonStatusColor(_ status: NewRemoteProbeButtonStatus) -> Color {
+        switch status {
+        case .pending: .secondary
+        case .captured: .green
+        case .noIOHIDEvent: .orange
+        case .skipped: .secondary
+        }
+    }
+
+    private func formatHIDEventLine(_ event: NewRemoteProbeHIDEventSample) -> String {
+        if event.kind == "report" {
+            return "+\(event.elapsedMilliseconds)ms REPORT id=\(event.reportID) bytes=\(event.byteCount ?? 0) hex=\(event.rawHex ?? "")"
+        }
+        let page = event.usagePage.map { String(format: "0x%02X", $0) } ?? "?"
+        let usage = event.usage.map { String(format: "0x%02X", $0) } ?? "?"
+        return "+\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)"
+    }
+
+    // MARK: - Step 4: Voice Protocol Capture
+
+    private var captureVoiceStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(localization.text("new_remote_probe.voice.instructions"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Label(localization.text("new_remote_probe.voice.privacy_note"), systemImage: "lock.shield")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                if controller.isCapturingVoice {
+                    Button(localization.text("new_remote_probe.voice.stop")) {
+                        controller.stopVoiceCapture()
+                    }
+                    .compatibilityButtonStyle(.prominent)
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(localization.text("new_remote_probe.voice.listening"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button(localization.text("new_remote_probe.voice.start")) {
+                        controller.startVoiceCapture()
+                    }
+                    .compatibilityButtonStyle(.prominent)
+                }
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                infoRow(label: "Control / GATT Events", value: "\(controller.voiceControlEvents.count)")
+                infoRow(label: "Audio Packets Observed", value: "\(controller.audioStreamStats.packetCount) (\(controller.audioStreamStats.totalBytes) B)")
+                infoRow(label: "Concurrent HID Events", value: "\(controller.voiceHIDEvents.count)")
+            }
+            .padding(12)
+            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            if !controller.voiceControlEvents.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(controller.voiceControlEvents.suffix(8).enumerated()), id: \.offset) { _, event in
+                        Text("+\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) [\(event.characteristicUUID)] (\(event.byteCount)B): \(event.payloadHex)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+    }
+
+    // MARK: - Step 5: Review & Export Log
+
+    private var reviewAndExportStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(localization.text("new_remote_probe.export.instructions"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button(localization.text(didCopyReport ? "common.status.copied" : "new_remote_probe.export.copy_log")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(controller.renderedReportText, forType: .string)
+                    didCopyReport = true
+                }
+                .compatibilityButtonStyle(.prominent)
+
+                Button(localization.text("new_remote_probe.export.save_file")) {
+                    saveReportLogFile()
+                }
+                .compatibilityButtonStyle(.standard)
+
+                Button(localization.text("new_remote_probe.export.open_github")) {
+                    let report = controller.buildReport()
+                    NSWorkspace.shared.open(report.githubNewIssueURL)
+                }
+                .compatibilityButtonStyle(.standard)
+
+                Spacer()
+            }
+
+            if let saveFeedback {
+                Text(saveFeedback)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ScrollView([.vertical, .horizontal]) {
+                Text(controller.renderedReportText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            }
+            .frame(height: 290)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+            )
+        }
+    }
+
+    private func saveReportLogFile() {
+        let report = controller.buildReport()
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = report.suggestedFilename
+        panel.allowedContentTypes = [.plainText, .log]
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try controller.renderedReportText.write(to: url, atomically: true, encoding: .utf8)
+                saveFeedback = String(
+                    format: localization.text("new_remote_probe.export.saved_to"),
+                    locale: localization.locale,
+                    arguments: [url.lastPathComponent]
+                )
+            } catch {
+                saveFeedback = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: - Footer Navigation
+
+    private var footerBar: some View {
+        HStack {
+            if controller.step != .selectDevice {
+                Button(localization.text("onboarding.action.back")) {
+                    goBack()
+                }
+                .compatibilityButtonStyle(.standard)
+            }
+            Spacer()
+            switch controller.step {
+            case .selectDevice:
+                Button(localization.text("common.action.continue")) {
+                    controller.advanceFromDeviceSelection()
+                }
+                .compatibilityButtonStyle(.prominent)
+                .disabled(!controller.canProceedFromDeviceSelection)
+            case .probeBluetooth:
+                Button(localization.text("common.action.continue")) {
+                    controller.advanceToButtonCapture()
+                }
+                .compatibilityButtonStyle(.prominent)
+                .disabled(controller.isProbingBluetooth)
+            case .captureButtons:
+                Button(localization.text("common.action.continue")) {
+                    controller.advanceToVoiceCapture()
+                }
+                .compatibilityButtonStyle(.prominent)
+            case .captureVoice:
+                Button(localization.text("new_remote_probe.action.generate_log")) {
+                    controller.advanceToReviewAndExport()
+                }
+                .compatibilityButtonStyle(.prominent)
+            case .reviewAndExport:
+                Button(localization.text("update.dialog.done")) {
+                    controller.stopAll()
+                    dismiss()
+                }
+                .compatibilityButtonStyle(.prominent)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
+
+    private func goBack() {
+        switch controller.step {
+        case .selectDevice:
+            break
+        case .probeBluetooth:
+            controller.step = .selectDevice
+        case .captureButtons:
+            controller.stopHIDCapture()
+            controller.step = .probeBluetooth
+        case .captureVoice:
+            controller.stopVoiceCapture()
+            controller.step = .captureButtons
+        case .reviewAndExport:
+            controller.step = .captureVoice
+        }
+    }
+}

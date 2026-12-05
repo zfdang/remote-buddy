@@ -133,6 +133,8 @@ extension SettingsView {
 
                 aboutSection(titleKey: "settings.diagnostics.title") { inlineDiagnosticsSection }
 
+                aboutSection(titleKey: "settings.new_remote_probe.title") { inlineNewRemoteProbeSection }
+
                 if model.isRC003VoiceExtensionTestEnabled {
                     Text(localization.text("about.preferences.rc003_voice_extension_test"))
                         .font(.system(size: 12, weight: .medium))

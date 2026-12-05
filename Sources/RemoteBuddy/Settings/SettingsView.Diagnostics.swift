@@ -188,4 +188,37 @@ extension SettingsView {
         }
         .padding(.vertical, 2)
     }
+
+    var inlineNewRemoteProbeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(localization.text("new_remote_probe.section.heading"))
+                        .font(.subheadline.weight(.semibold))
+                    Text(localization.text("new_remote_probe.section.detail"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 16)
+                Button(localization.text("new_remote_probe.section.action")) {
+                    isNewRemoteProbePresented = true
+                }
+                .compatibilityButtonStyle(.standard)
+            }
+
+            Text(localization.text("new_remote_probe.section.privacy"))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .sheet(isPresented: $isNewRemoteProbePresented) {
+            NewRemoteProbeWizardView()
+                .environmentObject(localization)
+        }
+    }
 }

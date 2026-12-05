@@ -34,7 +34,6 @@ enum NewRemoteProbeButtonSlot: String, CaseIterable, Identifiable, Codable {
     case volumeDown
     case mute
     case power
-    case custom
     case voice
 
     var id: String { rawValue }
@@ -53,7 +52,6 @@ enum NewRemoteProbeButtonSlot: String, CaseIterable, Identifiable, Codable {
         case .volumeDown: "remote.button.full.volume_down"
         case .mute: "remote.button.full.mute"
         case .power: "remote.button.full.power"
-        case .custom: "new_remote_probe.button.custom"
         case .voice: "button_mapping.voice_button.title"
         }
     }

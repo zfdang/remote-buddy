@@ -148,6 +148,30 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         selectedBLECandidate != nil || selectedHIDCandidate != nil
     }
 
+    var standardButtonRecords: [NewRemoteProbeButtonRecord] {
+        buttonRecords.filter { $0.slot != nil }
+    }
+
+    var customButtonRecords: [NewRemoteProbeButtonRecord] {
+        buttonRecords.filter { $0.slot == nil }
+    }
+
+    var completedStandardButtonCount: Int {
+        standardButtonRecords.filter { $0.status != .pending }.count
+    }
+
+    var remainingStandardButtonCount: Int {
+        standardButtonRecords.count - completedStandardButtonCount
+    }
+
+    var allStandardButtonsResolved: Bool {
+        !standardButtonRecords.isEmpty && remainingStandardButtonCount == 0
+    }
+
+    var canProceedFromButtonCapture: Bool {
+        allStandardButtonsResolved && !isCapturingFreeformButton
+    }
+
     var activeButtonRecord: NewRemoteProbeButtonRecord? {
         buttonRecords.first { $0.id == activeButtonID }
     }
@@ -579,19 +603,25 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonMacOSKeyEvents.removeAll()
     }
 
+    func removeCustomButton(id: String) {
+        guard let index = buttonRecords.firstIndex(where: { $0.id == id && $0.slot == nil }) else { return }
+        buttonRecords.remove(at: index)
+        if activeButtonID == id, let firstStandard = standardButtonRecords.first {
+            selectButtonID(firstStandard.id)
+        }
+    }
+
     func markActiveButtonNoIOHIDEvent() {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
         buttonRecords[index].status = .noIOHIDEvent
         log("BUTTON id=\(buttonRecords[index].logIdentifier) marked=no_iohid_event")
-        advanceToNextPendingButton()
+        advanceToNextPendingStandardButton()
     }
 
     func skipActiveButton() {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
-        if buttonRecords[index].status == .pending {
-            buttonRecords[index].status = .skipped
-        }
-        advanceToNextPendingButton()
+        buttonRecords[index].status = .skipped
+        advanceToNextPendingStandardButton()
     }
 
     func clearActiveButton() {
@@ -602,10 +632,12 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
-    private func advanceToNextPendingButton() {
-        guard let currentIdx = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
-        for offset in 1..<buttonRecords.count {
-            let nextRecord = buttonRecords[(currentIdx + offset) % buttonRecords.count]
+    func advanceToNextPendingStandardButton() {
+        let standards = standardButtonRecords
+        guard !standards.isEmpty else { return }
+        let currentIdx = standards.firstIndex(where: { $0.id == activeButtonID }) ?? -1
+        for offset in 1...standards.count {
+            let nextRecord = standards[(currentIdx + offset) % standards.count]
             if nextRecord.status == .pending {
                 selectButtonID(nextRecord.id)
                 return

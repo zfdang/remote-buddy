@@ -335,8 +335,24 @@ struct NewRemoteProbeWizardView: View {
                     .foregroundStyle(.orange)
             }
 
+            HStack {
+                Text(localization.text("new_remote_probe.buttons.standard_section"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Label(
+                    String(
+                        format: localization.text("new_remote_probe.buttons.progress"),
+                        locale: localization.locale,
+                        arguments: [controller.completedStandardButtonCount, controller.standardButtonRecords.count]
+                    ),
+                    systemImage: controller.allStandardButtonsResolved ? "checkmark.circle.fill" : "clock"
+                )
+                .font(.caption.weight(.medium))
+                .foregroundStyle(controller.allStandardButtonsResolved ? .green : .orange)
+            }
+
             if !controller.isCapturingFreeformButton, let activeRecord = controller.activeButtonRecord {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Text(String(
                         format: localization.text("new_remote_probe.buttons.current_target"),
                         locale: localization.locale,
@@ -344,14 +360,22 @@ struct NewRemoteProbeWizardView: View {
                     ))
                     .font(.headline)
                     Spacer()
-                    Button(localization.text("new_remote_probe.buttons.no_response")) {
-                        controller.markActiveButtonNoIOHIDEvent()
+                    if activeRecord.slot != nil && activeRecord.status == .captured && !controller.allStandardButtonsResolved {
+                        Button(localization.text("new_remote_probe.buttons.next_button")) {
+                            controller.advanceToNextPendingStandardButton()
+                        }
+                        .compatibilityButtonStyle(.prominent)
                     }
-                    .compatibilityButtonStyle(.standard)
-                    Button(localization.text("new_remote_probe.buttons.skip")) {
-                        controller.skipActiveButton()
+                    if activeRecord.slot != nil {
+                        Button(localization.text("new_remote_probe.buttons.no_response")) {
+                            controller.markActiveButtonNoIOHIDEvent()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        Button(localization.text("new_remote_probe.buttons.skip")) {
+                            controller.skipActiveButton()
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
-                    .compatibilityButtonStyle(.standard)
                     Button(localization.text("common.action.clear")) {
                         controller.clearActiveButton()
                     }
@@ -362,44 +386,14 @@ struct NewRemoteProbeWizardView: View {
             }
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
-                ForEach(controller.buttonRecords) { record in
-                    let isSelected = !controller.isCapturingFreeformButton && record.id == controller.activeButtonID
-                    Button {
-                        controller.cancelFreeformButtonCapture()
-                        controller.selectButtonID(record.id)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: buttonStatusSymbol(record.status))
-                                .foregroundStyle(buttonStatusColor(record.status))
-                                .font(.caption)
-                            Text(buttonTitle(for: record))
-                                .font(.caption.weight(isSelected ? .semibold : .regular))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Spacer()
-                            let totalEvents = record.events.count + record.macOSKeyEvents.count
-                            if totalEvents > 0 {
-                                Text("\(totalEvents)")
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(
-                            isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.03),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
+                ForEach(controller.standardButtonRecords) { record in
+                    buttonSlotCard(record)
                 }
             }
 
-            if !controller.isCapturingFreeformButton, let activeRecord = controller.activeButtonRecord {
+            if !controller.isCapturingFreeformButton,
+               let activeRecord = controller.activeButtonRecord,
+               activeRecord.slot != nil {
                 capturedEventsPreviewBox(
                     hidEvents: activeRecord.events,
                     macOSKeyEvents: activeRecord.macOSKeyEvents
@@ -407,8 +401,65 @@ struct NewRemoteProbeWizardView: View {
             }
 
             Divider()
+                .padding(.vertical, 4)
 
             freeformExtraButtonSection
+        }
+    }
+
+    private func buttonSlotCard(_ record: NewRemoteProbeButtonRecord) -> some View {
+        let isSelected = !controller.isCapturingFreeformButton && record.id == controller.activeButtonID
+        return Button {
+            controller.cancelFreeformButtonCapture()
+            controller.selectButtonID(record.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Image(systemName: buttonStatusSymbol(record.status))
+                        .foregroundStyle(buttonStatusColor(record.status))
+                        .font(.caption)
+                    Text(buttonTitle(for: record))
+                        .font(.caption.weight(isSelected ? .semibold : .regular))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                if let badge = compactCapturedCodeBadge(for: record) {
+                    Text(badge)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.03),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func compactCapturedCodeBadge(for record: NewRemoteProbeButtonRecord) -> String? {
+        if let firstKey = record.macOSKeyEvents.first {
+            return firstKey.compactSummary
+        }
+        if let firstReport = record.events.first(where: { $0.kind == "report" }), let hex = firstReport.rawHex {
+            return "HID \(hex)"
+        }
+        if let firstVal = record.events.first(where: { $0.kind == "value" }),
+           let page = firstVal.usagePage, let usage = firstVal.usage {
+            return String(format: "HID 0x%02X/0x%02X", page, usage)
+        }
+        switch record.status {
+        case .skipped: return localization.text("new_remote_probe.buttons.skip")
+        case .noIOHIDEvent: return localization.text("new_remote_probe.buttons.no_response")
+        default: return nil
         }
     }
 
@@ -475,6 +526,38 @@ struct NewRemoteProbeWizardView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
                 )
+            }
+
+            if !controller.customButtonRecords.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(localization.text("new_remote_probe.buttons.custom_recorded_title"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
+                        ForEach(controller.customButtonRecords) { record in
+                            HStack(spacing: 4) {
+                                buttonSlotCard(record)
+                                Button {
+                                    controller.removeCustomButton(id: record.id)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
+                if !controller.isCapturingFreeformButton,
+                   let activeRecord = controller.activeButtonRecord,
+                   activeRecord.slot == nil {
+                    capturedEventsPreviewBox(
+                        hidEvents: activeRecord.events,
+                        macOSKeyEvents: activeRecord.macOSKeyEvents
+                    )
+                }
             }
         }
     }
@@ -755,10 +838,20 @@ struct NewRemoteProbeWizardView: View {
                 .compatibilityButtonStyle(.prominent)
                 .disabled(controller.isProbingBluetooth)
             case .captureButtons:
+                if !controller.allStandardButtonsResolved {
+                    Text(String(
+                        format: localization.text("new_remote_probe.buttons.remaining_hint"),
+                        locale: localization.locale,
+                        arguments: [controller.remainingStandardButtonCount]
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
                 Button(localization.text("common.action.continue")) {
                     controller.advanceToVoiceCapture()
                 }
                 .compatibilityButtonStyle(.prominent)
+                .disabled(!controller.canProceedFromButtonCapture)
             case .captureVoice:
                 Button(localization.text("new_remote_probe.action.generate_log")) {
                     controller.advanceToReviewAndExport()

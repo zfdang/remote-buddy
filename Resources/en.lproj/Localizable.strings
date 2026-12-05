@@ -1464,7 +1464,6 @@
 "new_remote_probe.step.capture_buttons" = "Button Capture";
 "new_remote_probe.step.capture_voice" = "Voice Protocol";
 "new_remote_probe.step.review_export" = "Export Log";
-"new_remote_probe.button.custom" = "Custom / Star button";
 "new_remote_probe.select.instructions" = "Pair and connect your new remote in System Settings → Bluetooth first, then refresh and select its Bluetooth and HID entries below.";
 "new_remote_probe.action.refresh_devices" = "Refresh Devices";
 "new_remote_probe.select.brand_label" = "Remote Brand & Name (optional)";
@@ -1481,7 +1480,12 @@
 "new_remote_probe.ble.completed" = "Bluetooth and voice protocol discovery completed";
 "new_remote_probe.ble.failed" = "Bluetooth probe encountered an error. You can retry or continue to HID button capture.";
 "new_remote_probe.ble.retry" = "Retry Probe";
-"new_remote_probe.buttons.instructions" = "Test the standard buttons below first (Skip if absent, or click No Response if nothing registers). Both raw HID reports and macOS key codes are recorded.";
+"new_remote_probe.buttons.instructions" = "Test every standard button below (press it, mark No Response, or Skip). All standard buttons must have a clear result before continuing.";
+"new_remote_probe.buttons.standard_section" = "Standard Buttons (Required or Skip)";
+"new_remote_probe.buttons.progress" = "Completed %d / %d";
+"new_remote_probe.buttons.remaining_hint" = "%d standard buttons still pending";
+"new_remote_probe.buttons.next_button" = "Next Key";
+"new_remote_probe.buttons.custom_recorded_title" = "Recorded Custom Buttons";
 "new_remote_probe.buttons.current_target" = "Capturing: %@";
 "new_remote_probe.buttons.no_response" = "No Response";
 "new_remote_probe.buttons.skip" = "Skip";

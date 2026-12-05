@@ -1466,7 +1466,6 @@
 "new_remote_probe.step.capture_buttons" = "按键采集";
 "new_remote_probe.step.capture_voice" = "语音协议";
 "new_remote_probe.step.review_export" = "导出日志";
-"new_remote_probe.button.custom" = "自定义 / 星号键";
 "new_remote_probe.select.instructions" = "请先在「系统设置 → 蓝牙」中将新遥控器配对并连接到这台 Mac，然后点击刷新并在下方选中对应的蓝牙与 HID 设备。";
 "new_remote_probe.action.refresh_devices" = "刷新设备";
 "new_remote_probe.select.brand_label" = "遥控器品牌与名称（选填）";
@@ -1483,7 +1482,12 @@
 "new_remote_probe.ble.completed" = "蓝牙与语音协议基础信息探测完成";
 "new_remote_probe.ble.failed" = "蓝牙探测遇到错误，仍可继续采集 HID 按键或重试";
 "new_remote_probe.ble.retry" = "重新探测";
-"new_remote_probe.buttons.instructions" = "先按顺序测试下方标配按键（没有的键可点“跳过此键”，按了没反应可点“按了无反应”）。系统会同时记录 HID 原始报文与电脑收到的键码（KeyCode / 媒体键码）。";
+"new_remote_probe.buttons.instructions" = "请先对下方所有标配按键逐一检测（按下实体键、标记“按了无反应”或“跳过此键”），全部标配键有明确结果后才可继续。";
+"new_remote_probe.buttons.standard_section" = "标配按键（必检或跳过）";
+"new_remote_probe.buttons.progress" = "已完成 %d / %d";
+"new_remote_probe.buttons.remaining_hint" = "还有 %d 个标配按键未测试或跳过";
+"new_remote_probe.buttons.next_button" = "下一键";
+"new_remote_probe.buttons.custom_recorded_title" = "已录入的自定义按键";
 "new_remote_probe.buttons.current_target" = "当前采集：%@";
 "new_remote_probe.buttons.no_response" = "按了无反应";
 "new_remote_probe.buttons.skip" = "跳过此键";

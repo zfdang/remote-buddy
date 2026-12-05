@@ -120,6 +120,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private var pendingCharacteristicReads = 0
     private var bleProbeTimeoutTask: Task<Void, Never>?
     private var voiceCaptureStartUptime: TimeInterval = 0
+    private var activeVoiceSessionID: UInt8 = 0
     private var buttonCaptureStartUptime: TimeInterval = 0
     private var sessionStartUptime: TimeInterval = ProcessInfo.processInfo.systemUptime
 
@@ -384,6 +385,56 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         stopMacOSKeyMonitor()
         rebuildRenderedReport()
         step = .reviewAndExport
+    }
+
+    func goBack() {
+        switch step {
+        case .selectDevice:
+            break
+        case .probeBluetooth:
+            bleProbeTimeoutTask?.cancel()
+            bleProbeTimeoutTask = nil
+            isProbingBluetooth = false
+            step = .selectDevice
+        case .captureStandardButtons:
+            stopBTLELogCapture()
+            stopHIDCapture()
+            stopMacOSKeyMonitor()
+            step = .probeBluetooth
+        case .captureCustomButtons:
+            cancelFreeformButtonCapture()
+            buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+            step = .captureStandardButtons
+            ensureCaptureActiveForCurrentStep()
+        case .captureVoice:
+            stopVoiceCapture()
+            buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+            step = .captureCustomButtons
+            ensureCaptureActiveForCurrentStep()
+        case .reviewAndExport:
+            step = .captureVoice
+            ensureCaptureActiveForCurrentStep()
+        }
+    }
+
+    private func ensureCaptureActiveForCurrentStep() {
+        switch step {
+        case .captureStandardButtons, .captureCustomButtons:
+            if selectedHIDCandidate != nil, !isCapturingHID {
+                startHIDCapture()
+            }
+            startMacOSKeyMonitor()
+            if btleLogCaptureEnabled, btleServerLogReader == nil {
+                startBTLELogCapture()
+            }
+        case .captureVoice:
+            if selectedHIDCandidate != nil, !isCapturingHID {
+                startHIDCapture()
+            }
+            startMacOSKeyMonitor()
+        case .selectDevice, .probeBluetooth, .reviewAndExport:
+            break
+        }
     }
 
     func refreshBTLELogProfileStatus() {
@@ -869,6 +920,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             stopVoiceCapture()
         }
         voiceCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+        activeVoiceSessionID = 0
         activeVoiceTestMode = mode
 
         switch mode {
@@ -899,6 +951,8 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             let openCmd = ATVVProtocol.microphoneOpen(version: version, codec: codec)
             let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
             peripheral.writeValue(openCmd, for: tx, type: writeType)
+            hostInitiatedVoiceAttempt.hostSentMicOpen = true
+            hostInitiatedVoiceAttempt.hostMicOpenTrigger = "host_initiated_directly"
             recordVoiceControlPacket(
                 direction: "tx",
                 uuid: tx.uuid.uuidString.uppercased(),
@@ -925,11 +979,13 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         if let peripheral = connectedPeripheral, peripheral.state == .connected,
            let tx = atvvTransmitCharacteristic {
             let version = parsedATVVCapabilities?.version ?? 0x0100
-            let closeCmd = ATVVProtocol.microphoneClose(version: version, sessionID: 0)
+            let closeSessionID = activeVoiceSessionID
+            let closeCmd = ATVVProtocol.microphoneClose(version: version, sessionID: closeSessionID)
             let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
             peripheral.writeValue(closeCmd, for: tx, type: writeType)
             recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString.uppercased(), data: closeCmd, for: mode)
         }
+        activeVoiceSessionID = 0
 
         switch mode {
         case .tapMode:
@@ -1026,6 +1082,35 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             if holdVoiceAttempt.controlEvents.count < 80 { holdVoiceAttempt.controlEvents.append(event) }
         case .hostInitiatedMicOpen:
             if hostInitiatedVoiceAttempt.controlEvents.count < 80 { hostInitiatedVoiceAttempt.controlEvents.append(event) }
+        }
+    }
+
+    private func recordVoiceControlFrameMetadata(_ data: Data, for mode: NewRemoteProbeVoiceTestMode) {
+        let bytes = Array(data)
+        if bytes.first == 0x04, bytes.count >= 4 {
+            activeVoiceSessionID = bytes[3]
+        }
+        switch mode {
+        case .tapMode:
+            tapVoiceAttempt.recordObservedControlFrame(data)
+        case .holdMode:
+            holdVoiceAttempt.recordObservedControlFrame(data)
+        case .hostInitiatedMicOpen:
+            hostInitiatedVoiceAttempt.recordObservedControlFrame(data)
+        }
+    }
+
+    private func markHostSentMicOpen(trigger: String, for mode: NewRemoteProbeVoiceTestMode) {
+        switch mode {
+        case .tapMode:
+            tapVoiceAttempt.hostSentMicOpen = true
+            tapVoiceAttempt.hostMicOpenTrigger = trigger
+        case .holdMode:
+            holdVoiceAttempt.hostSentMicOpen = true
+            holdVoiceAttempt.hostMicOpenTrigger = trigger
+        case .hostInitiatedMicOpen:
+            hostInitiatedVoiceAttempt.hostSentMicOpen = true
+            hostInitiatedVoiceAttempt.hostMicOpenTrigger = trigger
         }
     }
 
@@ -1297,6 +1382,7 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
                 }
                 if let mode = self.activeVoiceTestMode {
                     self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data, for: mode)
+                    self.recordVoiceControlFrameMetadata(data, for: mode)
                     if mode != .hostInitiatedMicOpen,
                        data.first == 0x08,
                        let tx = self.atvvTransmitCharacteristic,
@@ -1304,6 +1390,7 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
                         let openCmd = ATVVProtocol.microphoneOpen(version: caps.version, codec: caps.selectedCodec)
                         let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
                         peripheral.writeValue(openCmd, for: tx, type: writeType)
+                        self.markHostSentMicOpen(trigger: "on_0x08_start_search", for: mode)
                         self.recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString.uppercased(), data: openCmd, for: mode)
                     }
                 }

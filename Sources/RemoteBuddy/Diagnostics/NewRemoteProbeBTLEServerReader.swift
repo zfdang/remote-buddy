@@ -151,7 +151,12 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         }
     }
 
-    private func isAttributedToTarget(at timestamp: TimeInterval, allowUnattributedWhenRedacted: Bool) -> Bool {
+    static func isAttributedToTarget(
+        at timestamp: TimeInterval,
+        targetPeripheral: UUID?,
+        pendingIndications: [(peripheral: UUID, timestamp: TimeInterval)],
+        allowUnattributedWhenRedacted: Bool
+    ) -> Bool {
         let valid = pendingIndications.filter {
             let delta = timestamp - $0.timestamp
             return delta >= -0.005 && delta <= BTLEServerReportLog.attributionWindow
@@ -170,6 +175,15 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         }
         // Accept dispatch-less all-zero release reports when no other device was active.
         return pendingIndications.isEmpty && targetPeripheral == nil
+    }
+
+    private func isAttributedToTarget(at timestamp: TimeInterval, allowUnattributedWhenRedacted: Bool) -> Bool {
+        Self.isAttributedToTarget(
+            at: timestamp,
+            targetPeripheral: targetPeripheral,
+            pendingIndications: pendingIndications,
+            allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
+        )
     }
 
     private func releaseResources() {

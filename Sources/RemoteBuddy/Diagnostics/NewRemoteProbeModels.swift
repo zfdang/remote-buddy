@@ -275,14 +275,42 @@ struct NewRemoteProbeVoiceModeAttempt: Equatable, Codable {
     let mode: NewRemoteProbeVoiceTestMode
     var tested: Bool = false
     var result: NewRemoteProbeVoiceModeResult = .notTested
+    var evaluationReason: String = "not_tested"
+    var hostSentMicOpen: Bool = false
+    var hostMicOpenTrigger: String = "none"
+    var observedSessionIDs: [UInt8] = []
+    var deviceSentAudioStop: Bool = false
     var controlEvents: [NewRemoteProbeVoicePacketEvent] = []
     var hidEvents: [NewRemoteProbeHIDEventSample] = []
     var macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = []
     var audioStreamStats = NewRemoteProbeAudioStreamStats()
 
+    var latestObservedSessionID: UInt8? {
+        observedSessionIDs.last
+    }
+
+    mutating func recordObservedControlFrame(_ data: Data) {
+        let bytes = Array(data)
+        guard let opcode = bytes.first else { return }
+        switch opcode {
+        case 0x04:
+            if bytes.count >= 4 {
+                let sessionID = bytes[3]
+                if observedSessionIDs.last != sessionID {
+                    observedSessionIDs.append(sessionID)
+                }
+            }
+        case 0x00:
+            deviceSentAudioStop = true
+        default:
+            break
+        }
+    }
+
     mutating func evaluateResult() {
         guard tested else {
             result = .notTested
+            evaluationReason = "not_tested"
             return
         }
         let hasAudio = audioStreamStats.packetCount > 0
@@ -290,14 +318,38 @@ struct NewRemoteProbeVoiceModeAttempt: Equatable, Codable {
             || !hidEvents.isEmpty
             || !macOSKeyEvents.isEmpty
         if !hasAudio {
-            result = hasInboundControlOrHID ? .controlOnlyNoAudio : .noSignal
+            if hasInboundControlOrHID {
+                result = .controlOnlyNoAudio
+                evaluationReason = "inbound_control_or_hid_without_audio"
+            } else {
+                result = .noSignal
+                evaluationReason = "no_inbound_signal"
+            }
             return
         }
         switch mode {
         case .tapMode:
-            result = audioStreamStats.streamDurationMilliseconds >= 900 ? .supported : .stopsImmediately
-        case .holdMode, .hostInitiatedMicOpen:
+            if audioStreamStats.streamDurationMilliseconds >= 900 {
+                result = .supported
+                evaluationReason = deviceSentAudioStop
+                    ? "tap_stream_ge_900ms_then_device_sent_audio_stop"
+                    : "tap_stream_ge_900ms_no_device_audio_stop"
+            } else {
+                result = .stopsImmediately
+                evaluationReason = deviceSentAudioStop
+                    ? "tap_stream_lt_900ms_device_sent_audio_stop"
+                    : "tap_stream_lt_900ms"
+            }
+        case .holdMode:
             result = .supported
+            evaluationReason = deviceSentAudioStop
+                ? "hold_audio_received_device_sent_audio_stop"
+                : "hold_audio_received_no_device_audio_stop"
+        case .hostInitiatedMicOpen:
+            result = .supported
+            evaluationReason = deviceSentAudioStop
+                ? "host_mic_open_audio_received_device_sent_audio_stop"
+                : "host_mic_open_audio_received_no_device_audio_stop"
         }
     }
 }
@@ -388,10 +440,52 @@ struct NewRemoteProbeReport: Equatable {
         return "remote-buddy-probe-\(safeToken)-\(formatter.string(from: generatedAt)).log"
     }
 
+    var suggestedIssueBody: String {
+        let brand = userBrandName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = userModelLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let brandModel = [brand, model].filter { !$0.isEmpty }.joined(separator: " ")
+        let notes = userNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let capturedCount = buttonRecords.filter { $0.status == .captured }.count
+        let noResponseCount = buttonRecords.filter { $0.status == .noIOHIDEvent }.count
+        let skippedCount = buttonRecords.filter { $0.status == .skipped }.count
+        let customCount = buttonRecords.filter { $0.slot == nil }.count
+        let atvvLine: String = atvv.serviceDetected
+            ? "detected (v\(atvv.parsedVersion ?? "?"), codecs=\(atvv.parsedCodecsHex ?? "?"), interaction=\(atvv.parsedInteractionHex ?? "?"))"
+            : "not_detected"
+
+        var lines: [String] = [
+            "<!-- 请将复制的完整 .log 日志粘贴在下方代码块中，或直接拖入导出的 .log 文件 / Please paste the copied .log below or attach the exported .log file -->",
+            "",
+            "### Device Summary",
+            "- Brand / Model: \(brandModel.isEmpty ? "not_provided" : brandModel)",
+            "- BLE Name: \(bleMetadata.bleName ?? "none")",
+            "- VID:PID: \(resolvedVIDPID ?? "unknown")",
+            "- Firmware (2A26): \(bleMetadata.firmwareRevision ?? "unavailable")",
+            "- ATVV: \(atvvLine)",
+            "- Buttons: captured=\(capturedCount), no_response=\(noResponseCount), not_present=\(skippedCount), extra=\(customCount)",
+            "- Voice Tests: tap=\(tapVoiceAttempt.result.rawValue), hold=\(holdVoiceAttempt.result.rawValue), host_open=\(hostInitiatedVoiceAttempt.result.rawValue)",
+            "- Remote Buddy: \(appVersion) (\(appBuild)) on macOS \(macOSVersion) (\(architecture))",
+        ]
+        if !notes.isEmpty {
+            lines.append("- Notes: \(notes.replacingOccurrences(of: "\n", with: " "))")
+        }
+        lines.append("")
+        lines.append("### Full Probe Log")
+        lines.append("```text")
+        lines.append("<Paste copied probe log here or attach \(suggestedFilename)>")
+        lines.append("```")
+        let body = lines.joined(separator: "\n")
+        if body.count > 1_800 {
+            return String(body.prefix(1_780)) + "\n...(truncated)"
+        }
+        return body
+    }
+
     var githubNewIssueURL: URL {
         var components = URLComponents(string: "https://github.com/zfdang/remote-buddy/issues/new")!
         components.queryItems = [
             URLQueryItem(name: "title", value: suggestedIssueTitle),
+            URLQueryItem(name: "body", value: suggestedIssueBody),
         ]
         return components.url ?? AppLinks.feedback
     }
@@ -565,8 +659,13 @@ struct NewRemoteProbeReport: Equatable {
     }
 
     private func appendVoiceAttemptLines(_ attempt: NewRemoteProbeVoiceModeAttempt, into lines: inout [String]) {
-        lines.append("VOICE_TEST mode=\(attempt.mode.rawValue) tested=\(attempt.tested) result=\(attempt.result.rawValue) audio_packets=\(attempt.audioStreamStats.packetCount) audio_bytes=\(attempt.audioStreamStats.totalBytes) audio_duration_ms=\(attempt.audioStreamStats.streamDurationMilliseconds)")
+        lines.append("VOICE_TEST mode=\(attempt.mode.rawValue) tested=\(attempt.tested) result=\(attempt.result.rawValue) result_basis=\(attempt.evaluationReason) audio_packets=\(attempt.audioStreamStats.packetCount) audio_bytes=\(attempt.audioStreamStats.totalBytes) audio_duration_ms=\(attempt.audioStreamStats.streamDurationMilliseconds)")
         guard attempt.tested else { return }
+        lines.append("  host_sent_mic_open=\(attempt.hostSentMicOpen) host_mic_open_trigger=\(attempt.hostMicOpenTrigger) device_sent_audio_stop=\(attempt.deviceSentAudioStop)")
+        if !attempt.observedSessionIDs.isEmpty {
+            let sessions = attempt.observedSessionIDs.map { String(format: "0x%02X", $0) }.joined(separator: ",")
+            lines.append("  observed_session_ids=\(sessions)")
+        }
         if let minB = attempt.audioStreamStats.minPacketBytes, let maxB = attempt.audioStreamStats.maxPacketBytes {
             lines.append("  audio_packet_bytes_range=\(minB)..\(maxB)")
         }

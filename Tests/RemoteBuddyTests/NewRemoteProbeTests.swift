@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import Foundation
+import Testing
+@testable import RemoteBuddy
+
+@Suite("New remote diagnostic probe")
+struct NewRemoteProbeTests {
+    @Test func voiceAttemptTracksSessionIDsAndEvaluatesBasis() {
+        var tap = NewRemoteProbeVoiceModeAttempt(mode: .tapMode, tested: true)
+        tap.hostSentMicOpen = true
+        tap.hostMicOpenTrigger = "on_0x08_start_search"
+        tap.recordObservedControlFrame(Data([0x04, 0x03, 0x02, 0x48]))
+        tap.recordObservedControlFrame(Data([0x04, 0x00, 0x02, 0x00]))
+        tap.recordObservedControlFrame(Data([0x00, 0x02]))
+        tap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0xAA, count: 160), elapsedMilliseconds: 100)
+        tap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0xBB, count: 160), elapsedMilliseconds: 123)
+        tap.evaluateResult()
+
+        #expect(tap.observedSessionIDs == [0x48, 0x00])
+        #expect(tap.latestObservedSessionID == 0x00)
+        #expect(tap.deviceSentAudioStop)
+        #expect(tap.result == .stopsImmediately)
+        #expect(tap.evaluationReason == "tap_stream_lt_900ms_device_sent_audio_stop")
+
+        var sustainedTap = NewRemoteProbeVoiceModeAttempt(mode: .tapMode, tested: true)
+        sustainedTap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x11, count: 160), elapsedMilliseconds: 100)
+        sustainedTap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x22, count: 160), elapsedMilliseconds: 1_200)
+        sustainedTap.evaluateResult()
+        #expect(sustainedTap.result == .supported)
+        #expect(sustainedTap.evaluationReason == "tap_stream_ge_900ms_no_device_audio_stop")
+
+        var hold = NewRemoteProbeVoiceModeAttempt(mode: .holdMode, tested: true)
+        hold.recordObservedControlFrame(Data([0x04, 0x03, 0x02, 0x2A]))
+        hold.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data(repeating: 0x33, count: 160), elapsedMilliseconds: 200)
+        hold.evaluateResult()
+        #expect(hold.latestObservedSessionID == 0x2A)
+        #expect(hold.result == .supported)
+        #expect(hold.evaluationReason == "hold_audio_received_no_device_audio_stop")
+
+        var controlOnly = NewRemoteProbeVoiceModeAttempt(mode: .tapMode, tested: true)
+        controlOnly.controlEvents.append(NewRemoteProbeVoicePacketEvent(
+            elapsedMilliseconds: 50,
+            direction: "rx",
+            characteristicUUID: "AB5E0004",
+            byteCount: 1,
+            payloadHex: "08"
+        ))
+        controlOnly.evaluateResult()
+        #expect(controlOnly.result == .controlOnlyNoAudio)
+        #expect(controlOnly.evaluationReason == "inbound_control_or_hid_without_audio")
+
+        var silent = NewRemoteProbeVoiceModeAttempt(mode: .holdMode, tested: true)
+        silent.evaluateResult()
+        #expect(silent.result == .noSignal)
+        #expect(silent.evaluationReason == "no_inbound_signal")
+    }
+
+    @Test func candidateMatcherPrefersExactThenPartialThenSingleFallback() {
+        let ble = NewRemoteProbeBLECandidate(id: UUID(), name: "Google TV Remote", matchedServiceUUIDs: ["1812"])
+        let other = NewRemoteProbeHIDCandidate(
+            id: "other",
+            name: "Magic Keyboard",
+            identity: RemoteHIDIdentity(vendorID: 0x05AC, productID: 0x0267),
+            versionNumber: nil,
+            primaryUsagePage: 0x01,
+            primaryUsage: 0x06,
+            maxInputReportSize: 8,
+            reportDescriptorHex: nil,
+            transport: "Bluetooth Low Energy"
+        )
+        let partial = NewRemoteProbeHIDCandidate(
+            id: "partial",
+            name: "Google TV Remote (GY3LE)",
+            identity: RemoteHIDIdentity(vendorID: 0x18D1, productID: 0x9451),
+            versionNumber: 0x0110,
+            primaryUsagePage: 0x0C,
+            primaryUsage: 0x01,
+            maxInputReportSize: 3,
+            reportDescriptorHex: "050C",
+            transport: "Bluetooth Low Energy"
+        )
+        let exact = NewRemoteProbeHIDCandidate(
+            id: "exact",
+            name: "google tv remote",
+            identity: RemoteHIDIdentity(vendorID: 0x18D1, productID: 0x9451),
+            versionNumber: 0x0110,
+            primaryUsagePage: 0x0C,
+            primaryUsage: 0x01,
+            maxInputReportSize: 3,
+            reportDescriptorHex: "050C",
+            transport: "Bluetooth Low Energy"
+        )
+
+        #expect(NewRemoteProbeCandidateMatcher.bestHIDMatch(for: ble, among: [other, partial, exact])?.id == "exact")
+        #expect(NewRemoteProbeCandidateMatcher.bestHIDMatch(for: ble, among: [other, partial])?.id == "partial")
+        #expect(NewRemoteProbeCandidateMatcher.bestHIDMatch(for: ble, among: [other])?.id == "other")
+        #expect(NewRemoteProbeCandidateMatcher.bestHIDMatch(for: ble, among: [other, NewRemoteProbeHIDCandidate(
+            id: "other-2",
+            name: "Trackpad",
+            identity: RemoteHIDIdentity(vendorID: 0x05AC, productID: 0x0265),
+            versionNumber: nil,
+            primaryUsagePage: 0x01,
+            primaryUsage: 0x02,
+            maxInputReportSize: 8,
+            reportDescriptorHex: nil,
+            transport: "Bluetooth Low Energy"
+        )]) == nil)
+    }
+
+    @Test func reportSanitizesFilenameAndPrefillsGitHubIssueTitleAndBody() throws {
+        var tap = NewRemoteProbeVoiceModeAttempt(mode: .tapMode, tested: true)
+        tap.hostSentMicOpen = true
+        tap.hostMicOpenTrigger = "on_0x08_start_search"
+        tap.recordObservedControlFrame(Data([0x04, 0x03, 0x02, 0x19]))
+        tap.recordObservedControlFrame(Data([0x00, 0x02]))
+        tap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data([0x77, 0x77, 0x01, 0x02, 0x03]), elapsedMilliseconds: 100)
+        tap.audioStreamStats.recordPacket(characteristicUUID: "AB5E0003", data: Data([0x88, 0x88, 0x04, 0x05, 0x06]), elapsedMilliseconds: 130)
+        tap.evaluateResult()
+
+        let report = NewRemoteProbeReport(
+            generatedAt: Date(timeIntervalSince1970: 1_764_926_400),
+            appVersion: "v26-12-05.1120",
+            appBuild: "1120",
+            macOSVersion: "15.8.3",
+            macOSBuild: "24H241",
+            architecture: "arm64",
+            userBrandName: "Google TV",
+            userModelLabel: "GY3LE",
+            userNotes: "Testing streamer remote",
+            bleMetadata: NewRemoteProbeDeviceMetadata(
+                bleName: "Google/TV:Remote*?",
+                manufacturerName: "Google Inc.",
+                firmwareRevision: "V3.4.2.1",
+                pnpVID: "18D1",
+                pnpPID: "9451"
+            ),
+            gattServices: [],
+            atvv: NewRemoteProbeATVVSummary(
+                serviceDetected: true,
+                transmitCharacteristicFound: true,
+                audioCharacteristicFound: true,
+                controlCharacteristicFound: true,
+                parsedVersion: "1.0",
+                parsedCodecsHex: "0x02",
+                parsedInteractionHex: "0x03",
+                parsedFrameSize: 160,
+                parsedSampleRateHz: 16_000
+            ),
+            hidCandidate: nil,
+            btleLogCaptureEnabled: true,
+            btleLogProfileStatus: "installed",
+            btleLogRedactedObserved: false,
+            buttonRecords: [
+                NewRemoteProbeButtonRecord(slot: .ok, status: .captured),
+                NewRemoteProbeButtonRecord(slot: .menu, status: .skipped),
+                NewRemoteProbeButtonRecord(customID: "c1", customLabel: "YouTube", status: .captured),
+            ],
+            tapVoiceAttempt: tap,
+            holdVoiceAttempt: NewRemoteProbeVoiceModeAttempt(mode: .holdMode),
+            hostInitiatedVoiceAttempt: NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen),
+            probeLogLines: ["+10ms BLE connected"]
+        )
+
+        #expect(report.suggestedFilename == "remote-buddy-probe-18D1_9451-20251205-092000.log")
+        #expect(report.suggestedIssueTitle == "[New Remote]: Google TV GY3LE (18D1:9451)")
+
+        let url = report.githubNewIssueURL
+        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let queryItems = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(queryItems["title"] == "[New Remote]: Google TV GY3LE (18D1:9451)")
+        let body = try #require(queryItems["body"])
+        #expect(body.contains("Google TV GY3LE"))
+        #expect(body.contains("18D1:9451"))
+        #expect(body.contains("V3.4.2.1"))
+        #expect(body.contains("tap=stops_immediately_on_release"))
+        #expect(body.count <= 1_820)
+
+        let logText = report.renderedLogText()
+        #expect(logText.contains("probe_schema=2"))
+        #expect(logText.contains("result_basis=tap_stream_lt_900ms_device_sent_audio_stop"))
+        #expect(logText.contains("host_sent_mic_open=true host_mic_open_trigger=on_0x08_start_search device_sent_audio_stop=true"))
+        #expect(logText.contains("observed_session_ids=0x19"))
+        #expect(logText.contains("BUTTON id=YouTube status=captured"))
+    }
+
+    @Test func btleServerAttributionMatchesTargetAndRejectsAmbiguousOrForeignIndications() {
+        let target = UUID()
+        let other = UUID()
+
+        #expect(NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.050,
+            targetPeripheral: target,
+            pendingIndications: [(target, 10.020)],
+            allowUnattributedWhenRedacted: false
+        ))
+
+        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.050,
+            targetPeripheral: target,
+            pendingIndications: [(other, 10.020)],
+            allowUnattributedWhenRedacted: false
+        ))
+
+        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.050,
+            targetPeripheral: target,
+            pendingIndications: [(target, 10.020), (other, 10.030)],
+            allowUnattributedWhenRedacted: false
+        ))
+
+        #expect(NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.500,
+            targetPeripheral: target,
+            pendingIndications: [],
+            allowUnattributedWhenRedacted: true
+        ))
+
+        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.500,
+            targetPeripheral: target,
+            pendingIndications: [(target, 10.000)],
+            allowUnattributedWhenRedacted: false
+        ))
+    }
+}

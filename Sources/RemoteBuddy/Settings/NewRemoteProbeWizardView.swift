@@ -1010,24 +1010,6 @@ struct NewRemoteProbeWizardView: View {
     }
 
     private func goBack() {
-        switch controller.step {
-        case .selectDevice:
-            break
-        case .probeBluetooth:
-            controller.step = .selectDevice
-        case .captureStandardButtons:
-            controller.stopBTLELogCapture()
-            controller.stopHIDCapture()
-            controller.stopMacOSKeyMonitor()
-            controller.step = .probeBluetooth
-        case .captureCustomButtons:
-            controller.cancelFreeformButtonCapture()
-            controller.step = .captureStandardButtons
-        case .captureVoice:
-            controller.stopVoiceCapture()
-            controller.step = .captureCustomButtons
-        case .reviewAndExport:
-            controller.step = .captureVoice
-        }
+        controller.goBack()
     }
 }

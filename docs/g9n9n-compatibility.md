@@ -46,7 +46,7 @@ G9N9N 兼容款众多，同为 VID/PID `18D1:9450`、DIS 型号 `A0` 甚至同�
 - **`HID 0x011B`**（`zhuhai_jieli` 杰理方案兼容款，DIS `HID_MOUSE / 0.0.1 / CR PVT/MP0.0.1`，详见 [#280](https://github.com/zfdang/remote-buddy/issues/280)）：社区实测显示固件会忽略 `MIC_EXTEND`，主机 `MIC_OPEN` 开麦在约 **60.6 秒**静默断流且不发 `AUDIO_STOP`；当前版本尚未实现主机端分段关麦重开，因此 `0x011B` 的单次连续录音仍受约 **60 秒**上限限制。另经 `2026-11-28` 用户实测，该批次快速短按后固件不发送音频帧并将 `AUDIO_STOP` 延迟至 **1.28–1.30 秒**才上报，Remote Buddy 仅针对 `0x011B` 的零音频延迟停止窗口（`1.0–1.5 秒`）判定重开免提（若按住超过 ~`1.4 秒` 则在 `351–364 ms` 后正常传出音频并走按住停止路径）。
 - **`26.7` / `26.0` 与其他兼容款**：ATVV 语音与智能切换可用，但是否支持 `MIC_EXTEND` 突破 60 秒尚待各自的长时真机测试。
 
-[完整支持与非标批次真机记录](g9n9n-hardware-debugging.md)。
+[完整支持与非标批次真机记录](g9n9n-hardware-debugging.md) · [同机跨平台实测分析（macOS vs Windows）](g9n9n-cross-platform-probe-analysis.md)。
 
 ## 硬件与报告边界
 

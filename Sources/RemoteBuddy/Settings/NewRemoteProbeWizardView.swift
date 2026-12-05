@@ -28,7 +28,7 @@ struct NewRemoteProbeWizardView: View {
             Divider()
             footerBar
         }
-        .frame(width: 720, height: 600)
+        .frame(width: 760, height: 640)
         .onAppear {
             controller.startSession()
         }
@@ -126,21 +126,36 @@ struct NewRemoteProbeWizardView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(localization.text("new_remote_probe.select.model_label"))
-                    .font(.subheadline.weight(.semibold))
-                TextField(
-                    localization.text("new_remote_probe.select.model_placeholder"),
-                    text: $controller.userModelLabel
-                )
-                .textFieldStyle(.roundedBorder)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(localization.text("new_remote_probe.select.brand_label"))
+                            .font(.subheadline.weight(.semibold))
+                        TextField(
+                            localization.text("new_remote_probe.select.brand_placeholder"),
+                            text: $controller.userBrandName
+                        )
+                        .textFieldStyle(.roundedBorder)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(localization.text("new_remote_probe.select.model_label"))
+                            .font(.subheadline.weight(.semibold))
+                        TextField(
+                            localization.text("new_remote_probe.select.model_placeholder"),
+                            text: $controller.userModelLabel
+                        )
+                        .textFieldStyle(.roundedBorder)
+                    }
+                }
 
                 Text(localization.text("new_remote_probe.select.notes_label"))
                     .font(.subheadline.weight(.semibold))
                     .padding(.top, 4)
                 TextField(
                     localization.text("new_remote_probe.select.notes_placeholder"),
-                    text: $controller.userNotes
+                    text: $controller.userNotes,
+                    axis: .vertical
                 )
+                .lineLimit(2...4)
                 .textFieldStyle(.roundedBorder)
             }
 
@@ -284,7 +299,7 @@ struct NewRemoteProbeWizardView: View {
                 infoRow(
                     label: "ATVV Service",
                     value: controller.atvvSummary.serviceDetected
-                        ? (controller.atvvSummary.parsedVersion.map { "ATVV \($0) (\(controller.atvvSummary.parsedSampleRateHz ?? 0) Hz)" } ?? "Detected")
+                        ? (controller.atvvSummary.parsedVersion.map { "ATVV \($0) (\(controller.atvvSummary.parsedSampleRateHz ?? 0) Hz · interaction=\(controller.atvvSummary.parsedInteractionHex ?? "?"))" } ?? "Detected")
                         : "Not detected"
                 )
             }
@@ -305,7 +320,7 @@ struct NewRemoteProbeWizardView: View {
         }
     }
 
-    // MARK: - Step 3: Button Capture
+    // MARK: - Step 3: Button Capture (Standard Guided + Freeform Press-then-Describe)
 
     private var captureButtonsStep: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -320,47 +335,51 @@ struct NewRemoteProbeWizardView: View {
                     .foregroundStyle(.orange)
             }
 
-            HStack(spacing: 10) {
-                Text(String(
-                    format: localization.text("new_remote_probe.buttons.current_target"),
-                    locale: localization.locale,
-                    arguments: [localization.text(controller.activeButtonSlot.titleKey)]
-                ))
-                .font(.headline)
-                Spacer()
-                Button(localization.text("new_remote_probe.buttons.no_response")) {
-                    controller.markActiveButtonNoIOHIDEvent()
+            if !controller.isCapturingFreeformButton, let activeRecord = controller.activeButtonRecord {
+                HStack(spacing: 10) {
+                    Text(String(
+                        format: localization.text("new_remote_probe.buttons.current_target"),
+                        locale: localization.locale,
+                        arguments: [buttonTitle(for: activeRecord)]
+                    ))
+                    .font(.headline)
+                    Spacer()
+                    Button(localization.text("new_remote_probe.buttons.no_response")) {
+                        controller.markActiveButtonNoIOHIDEvent()
+                    }
+                    .compatibilityButtonStyle(.standard)
+                    Button(localization.text("new_remote_probe.buttons.skip")) {
+                        controller.skipActiveButton()
+                    }
+                    .compatibilityButtonStyle(.standard)
+                    Button(localization.text("common.action.clear")) {
+                        controller.clearActiveButton()
+                    }
+                    .compatibilityButtonStyle(.standard)
                 }
-                .compatibilityButtonStyle(.standard)
-                Button(localization.text("new_remote_probe.buttons.skip")) {
-                    controller.skipActiveButtonSlot()
-                }
-                .compatibilityButtonStyle(.standard)
-                Button(localization.text("common.action.clear")) {
-                    controller.clearActiveButtonSlot()
-                }
-                .compatibilityButtonStyle(.standard)
+                .padding(12)
+                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .padding(12)
-            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
-                ForEach(controller.buttonRecords, id: \.slot) { record in
-                    let isSelected = record.slot == controller.activeButtonSlot
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
+                ForEach(controller.buttonRecords) { record in
+                    let isSelected = !controller.isCapturingFreeformButton && record.id == controller.activeButtonID
                     Button {
-                        controller.selectButtonSlot(record.slot)
+                        controller.cancelFreeformButtonCapture()
+                        controller.selectButtonID(record.id)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: buttonStatusSymbol(record.status))
                                 .foregroundStyle(buttonStatusColor(record.status))
                                 .font(.caption)
-                            Text(localization.text(record.slot.titleKey))
+                            Text(buttonTitle(for: record))
                                 .font(.caption.weight(isSelected ? .semibold : .regular))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Spacer()
-                            if !record.events.isEmpty {
-                                Text("\(record.events.count)")
+                            let totalEvents = record.events.count + record.macOSKeyEvents.count
+                            if totalEvents > 0 {
+                                Text("\(totalEvents)")
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(.secondary)
                             }
@@ -380,23 +399,118 @@ struct NewRemoteProbeWizardView: View {
                 }
             }
 
-            if let activeRecord = controller.buttonRecords.first(where: { $0.slot == controller.activeButtonSlot }),
-               !activeRecord.events.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(localization.text("new_remote_probe.buttons.recent_events"))
-                        .font(.caption.weight(.semibold))
+            if !controller.isCapturingFreeformButton, let activeRecord = controller.activeButtonRecord {
+                capturedEventsPreviewBox(
+                    hidEvents: activeRecord.events,
+                    macOSKeyEvents: activeRecord.macOSKeyEvents
+                )
+            }
+
+            Divider()
+
+            freeformExtraButtonSection
+        }
+    }
+
+    private var freeformExtraButtonSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(localization.text("new_remote_probe.buttons.freeform.title"))
+                        .font(.subheadline.weight(.semibold))
+                    Text(localization.text("new_remote_probe.buttons.freeform.detail"))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                    ForEach(Array(activeRecord.events.suffix(5).enumerated()), id: \.offset) { _, event in
-                        Text(formatHIDEventLine(event))
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if !controller.isCapturingFreeformButton {
+                    Button(localization.text("new_remote_probe.buttons.freeform.start")) {
+                        controller.beginFreeformButtonCapture()
+                    }
+                    .compatibilityButtonStyle(.standard)
+                }
+            }
+
+            if controller.isCapturingFreeformButton {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "record.circle")
+                            .foregroundStyle(Color.accentColor)
+                        Text(localization.text("new_remote_probe.buttons.freeform.waiting"))
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Button(localization.text("common.action.clear")) {
+                            controller.clearFreeformButtonCapture()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                    }
+
+                    capturedEventsPreviewBox(
+                        hidEvents: controller.freeformButtonEvents,
+                        macOSKeyEvents: controller.freeformButtonMacOSKeyEvents
+                    )
+
+                    HStack(spacing: 8) {
+                        TextField(
+                            localization.text("new_remote_probe.buttons.freeform.placeholder"),
+                            text: $controller.freeformButtonLabel
+                        )
+                        .textFieldStyle(.roundedBorder)
+
+                        Button(localization.text("new_remote_probe.buttons.freeform.save_next")) {
+                            controller.commitFreeformButtonAndPrepareNext()
+                        }
+                        .compatibilityButtonStyle(.prominent)
+                        .disabled(controller.freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button(localization.text("common.action.cancel")) {
+                            controller.cancelFreeformButtonCapture()
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
                 }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(12)
+                .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
+                )
             }
         }
+    }
+
+    @ViewBuilder
+    private func capturedEventsPreviewBox(
+        hidEvents: [NewRemoteProbeHIDEventSample],
+        macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent]
+    ) -> some View {
+        if !hidEvents.isEmpty || !macOSKeyEvents.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(localization.text("new_remote_probe.buttons.recent_events"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(Array(macOSKeyEvents.suffix(4).enumerated()), id: \.offset) { _, keyEvent in
+                    Text("MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms \(keyEvent.compactSummary)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.primary)
+                }
+                ForEach(Array(hidEvents.suffix(4).enumerated()), id: \.offset) { _, event in
+                    Text("HID \(formatHIDEventLine(event))")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+
+    private func buttonTitle(for record: NewRemoteProbeButtonRecord) -> String {
+        if let slot = record.slot {
+            return localization.text(slot.titleKey)
+        }
+        return record.customLabel ?? record.id
     }
 
     private func buttonStatusSymbol(_ status: NewRemoteProbeButtonStatus) -> String {
@@ -426,7 +540,7 @@ struct NewRemoteProbeWizardView: View {
         return "+\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)"
     }
 
-    // MARK: - Step 4: Voice Protocol Capture
+    // MARK: - Step 4: Voice Trigger Mode Detection (Tap Mode vs Hold Mode)
 
     private var captureVoiceStep: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -439,46 +553,107 @@ struct NewRemoteProbeWizardView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 12) {
-                if controller.isCapturingVoice {
+            voiceModeCard(
+                mode: .tapMode,
+                titleKey: "new_remote_probe.voice.tap.title",
+                detailKey: "new_remote_probe.voice.tap.detail",
+                attempt: controller.tapVoiceAttempt
+            )
+
+            voiceModeCard(
+                mode: .holdMode,
+                titleKey: "new_remote_probe.voice.hold.title",
+                detailKey: "new_remote_probe.voice.hold.detail",
+                attempt: controller.holdVoiceAttempt
+            )
+
+            voiceModeCard(
+                mode: .hostInitiatedMicOpen,
+                titleKey: "new_remote_probe.voice.host_open.title",
+                detailKey: "new_remote_probe.voice.host_open.detail",
+                attempt: controller.hostInitiatedVoiceAttempt
+            )
+        }
+    }
+
+    private func voiceModeCard(
+        mode: NewRemoteProbeVoiceTestMode,
+        titleKey: String,
+        detailKey: String,
+        attempt: NewRemoteProbeVoiceModeAttempt
+    ) -> some View {
+        let isActive = controller.activeVoiceTestMode == mode
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(localization.text(titleKey))
+                        .font(.subheadline.weight(.semibold))
+                    Text(localization.text(detailKey))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                if isActive {
                     Button(localization.text("new_remote_probe.voice.stop")) {
                         controller.stopVoiceCapture()
                     }
                     .compatibilityButtonStyle(.prominent)
-                    ProgressView()
-                        .controlSize(.small)
+                } else {
+                    Button(localization.text(
+                        attempt.tested
+                            ? "new_remote_probe.voice.retest"
+                            : "new_remote_probe.voice.start"
+                    )) {
+                        controller.startVoiceCapture(mode: mode)
+                    }
+                    .compatibilityButtonStyle(.standard)
+                }
+            }
+
+            HStack(spacing: 12) {
+                if isActive {
+                    ProgressView().controlSize(.small)
                     Text(localization.text("new_remote_probe.voice.listening"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.accentColor)
                 } else {
-                    Button(localization.text("new_remote_probe.voice.start")) {
-                        controller.startVoiceCapture()
-                    }
-                    .compatibilityButtonStyle(.prominent)
+                    Text(voiceResultLabel(attempt.result))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(voiceResultColor(attempt.result))
                 }
                 Spacer()
+                Text("Audio: \(attempt.audioStreamStats.packetCount) pkts (\(attempt.audioStreamStats.streamDurationMilliseconds) ms) · Control: \(attempt.controlEvents.count)")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
             }
+        }
+        .padding(12)
+        .background(
+            isActive ? Color.accentColor.opacity(0.08) : Color.primary.opacity(0.03),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(isActive ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
 
-            VStack(alignment: .leading, spacing: 6) {
-                infoRow(label: "Control / GATT Events", value: "\(controller.voiceControlEvents.count)")
-                infoRow(label: "Audio Packets Observed", value: "\(controller.audioStreamStats.packetCount) (\(controller.audioStreamStats.totalBytes) B)")
-                infoRow(label: "Concurrent HID Events", value: "\(controller.voiceHIDEvents.count)")
-            }
-            .padding(12)
-            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    private func voiceResultLabel(_ result: NewRemoteProbeVoiceModeResult) -> String {
+        switch result {
+        case .notTested: localization.text("new_remote_probe.voice.result.not_tested")
+        case .supported: localization.text("new_remote_probe.voice.result.supported")
+        case .stopsImmediately: localization.text("new_remote_probe.voice.result.stops_immediately")
+        case .controlOnlyNoAudio: localization.text("new_remote_probe.voice.result.control_only")
+        case .noSignal: localization.text("new_remote_probe.voice.result.no_signal")
+        }
+    }
 
-            if !controller.voiceControlEvents.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(controller.voiceControlEvents.suffix(8).enumerated()), id: \.offset) { _, event in
-                        Text("+\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) [\(event.characteristicUUID)] (\(event.byteCount)B): \(event.payloadHex)")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
+    private func voiceResultColor(_ result: NewRemoteProbeVoiceModeResult) -> Color {
+        switch result {
+        case .notTested: .secondary
+        case .supported: .green
+        case .stopsImmediately, .controlOnlyNoAudio, .noSignal: .orange
         }
     }
 
@@ -526,7 +701,7 @@ struct NewRemoteProbeWizardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
             }
-            .frame(height: 290)
+            .frame(height: 310)
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -609,6 +784,7 @@ struct NewRemoteProbeWizardView: View {
             controller.step = .selectDevice
         case .captureButtons:
             controller.stopHIDCapture()
+            controller.stopMacOSKeyMonitor()
             controller.step = .probeBluetooth
         case .captureVoice:
             controller.stopVoiceCapture()

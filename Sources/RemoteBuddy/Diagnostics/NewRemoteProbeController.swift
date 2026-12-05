@@ -56,6 +56,7 @@ private func probeHIDInputValueCallback(
 @MainActor
 final class NewRemoteProbeController: NSObject, ObservableObject {
     @Published var step: NewRemoteProbeStep = .selectDevice
+    @Published var userBrandName: String = ""
     @Published var userModelLabel: String = ""
     @Published var userNotes: String = ""
 
@@ -86,15 +87,19 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     @Published private(set) var isCapturingHID = false
     @Published private(set) var hidCaptureError: String?
-    @Published var activeButtonSlot: NewRemoteProbeButtonSlot = .ok
+    @Published var activeButtonID: String = NewRemoteProbeButtonSlot.ok.rawValue
     @Published private(set) var buttonRecords: [NewRemoteProbeButtonRecord] = NewRemoteProbeButtonSlot.allCases.map {
-        NewRemoteProbeButtonRecord(slot: $0, status: .pending, events: [])
+        NewRemoteProbeButtonRecord(slot: $0)
     }
+    @Published var isCapturingFreeformButton = false
+    @Published var freeformButtonLabel: String = ""
+    @Published private(set) var freeformButtonEvents: [NewRemoteProbeHIDEventSample] = []
+    @Published private(set) var freeformButtonMacOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = []
 
-    @Published private(set) var isCapturingVoice = false
-    @Published private(set) var voiceControlEvents: [NewRemoteProbeVoicePacketEvent] = []
-    @Published private(set) var voiceHIDEvents: [NewRemoteProbeHIDEventSample] = []
-    @Published private(set) var audioStreamStats = NewRemoteProbeAudioStreamStats()
+    @Published private(set) var activeVoiceTestMode: NewRemoteProbeVoiceTestMode?
+    @Published private(set) var tapVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .tapMode)
+    @Published private(set) var holdVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .holdMode)
+    @Published private(set) var hostInitiatedVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen)
 
     @Published private(set) var probeLogLines: [String] = []
     @Published private(set) var renderedReportText: String = ""
@@ -116,6 +121,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private var hidManager: IOHIDManager?
     private var hidContext: NewRemoteProbeHIDContext?
     private var hidOpaqueContext: Unmanaged<NewRemoteProbeHIDContext>?
+    private var localKeyEventMonitor: Any?
 
     private static let discoveryServiceUUIDs: [CBUUID] = [
         CBUUID(string: ATVVProtocol.serviceUUID),
@@ -142,6 +148,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         selectedBLECandidate != nil || selectedHIDCandidate != nil
     }
 
+    var activeButtonRecord: NewRemoteProbeButtonRecord? {
+        buttonRecords.first { $0.id == activeButtonID }
+    }
+
+    var isCapturingVoice: Bool {
+        activeVoiceTestMode != nil
+    }
+
     func startSession() {
         sessionStartUptime = ProcessInfo.processInfo.systemUptime
         refreshPermissionsAndCandidates()
@@ -159,6 +173,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         bleProbeTimeoutTask = nil
         stopVoiceCapture()
         stopHIDCapture()
+        stopMacOSKeyMonitor()
         if let peripheral = connectedPeripheral {
             centralManager?.cancelPeripheralConnection(peripheral)
             connectedPeripheral = nil
@@ -203,7 +218,6 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             let descriptorHex = descriptorData.flatMap { $0.isEmpty ? nil : $0.map { String(format: "%02X", $0) }.joined() }
             let key = "\(fingerprint ?? resolvedName)-\(identity.vendorID)-\(identity.productID)"
 
-            // Prefer the Consumer Control (0x0C) or Keyboard (0x01/0x06) interface with a descriptor.
             if let existing = byID[key] {
                 let existingHasDescriptor = existing.reportDescriptorHex != nil
                 let candidateHasDescriptor = descriptorHex != nil
@@ -286,18 +300,22 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         isProbingBluetooth = false
         step = .captureButtons
         startHIDCapture()
+        startMacOSKeyMonitor()
     }
 
     func advanceToVoiceCapture() {
+        cancelFreeformButtonCapture()
         step = .captureVoice
         if selectedHIDCandidate != nil, !isCapturingHID {
             startHIDCapture()
         }
+        startMacOSKeyMonitor()
     }
 
     func advanceToReviewAndExport() {
         stopVoiceCapture()
         stopHIDCapture()
+        stopMacOSKeyMonitor()
         rebuildRenderedReport()
         step = .reviewAndExport
     }
@@ -347,7 +365,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         }
     }
 
-    // MARK: - Step 3: Non-Exclusive HID Capture
+    // MARK: - Step 3: Non-Exclusive HID + macOS KeyCode Capture
 
     func startHIDCapture() {
         stopHIDCapture()
@@ -414,73 +432,192 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         isCapturingHID = false
     }
 
-    func selectButtonSlot(_ slot: NewRemoteProbeButtonSlot) {
-        activeButtonSlot = slot
+    func startMacOSKeyMonitor() {
+        guard localKeyEventMonitor == nil else { return }
+        localKeyEventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.keyDown, .keyUp, .flagsChanged, .systemDefined]
+        ) { [weak self] event in
+            guard let self else { return event }
+            return self.handleLocalNSEvent(event)
+        }
+    }
+
+    func stopMacOSKeyMonitor() {
+        if let monitor = localKeyEventMonitor {
+            NSEvent.removeMonitor(monitor)
+            localKeyEventMonitor = nil
+        }
+    }
+
+    private func handleLocalNSEvent(_ event: NSEvent) -> NSEvent? {
+        guard step == .captureButtons || (step == .captureVoice && activeVoiceTestMode != nil) else {
+            return event
+        }
+
+        // Allow normal typing when a text field in the wizard has focus.
+        if event.type != .systemDefined,
+           let firstResponder = NSApp.keyWindow?.firstResponder,
+           firstResponder is NSTextView || firstResponder is NSTextField {
+            return event
+        }
+
+        guard let sample = buildMacOSKeySample(from: event) else {
+            return event
+        }
+
+        if step == .captureVoice, let mode = activeVoiceTestMode {
+            appendVoiceMacOSKeyEvent(sample, for: mode)
+            return event.type == .systemDefined ? event : nil
+        }
+
+        if step == .captureButtons {
+            if isCapturingFreeformButton {
+                if freeformButtonMacOSKeyEvents.count < 20 {
+                    freeformButtonMacOSKeyEvents.append(sample)
+                }
+                return event.type == .systemDefined ? event : nil
+            }
+            if let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) {
+                if buttonRecords[index].macOSKeyEvents.count < 20 {
+                    buttonRecords[index].macOSKeyEvents.append(sample)
+                    buttonRecords[index].status = .captured
+                }
+                return event.type == .systemDefined ? event : nil
+            }
+        }
+        return event
+    }
+
+    private func buildMacOSKeySample(from event: NSEvent) -> NewRemoteProbeMacOSKeyEvent? {
+        let startUptime = step == .captureVoice ? voiceCaptureStartUptime : buttonCaptureStartUptime
+        let elapsed = elapsedMs(since: startUptime)
+
+        if event.type == .systemDefined {
+            guard event.subtype.rawValue == 8 else { return nil }
+            let data1 = event.data1
+            let keyType = (data1 & 0xFFFF0000) >> 16
+            let keyFlags = data1 & 0x0000FFFF
+            let rawState = (keyFlags & 0xFF00) >> 8
+            let stateName = rawState == 0x0A ? "down" : (rawState == 0x0B ? "up" : String(format: "0x%02X", rawState))
+            return NewRemoteProbeMacOSKeyEvent(
+                elapsedMilliseconds: elapsed,
+                kind: "systemDefined",
+                keyCode: nil,
+                keyName: Self.nxKeyTypeName(keyType),
+                characters: nil,
+                modifiersHex: nil,
+                nxKeyType: keyType,
+                nxKeyState: stateName
+            )
+        }
+
+        let kind: String = switch event.type {
+        case .keyDown: "keyDown"
+        case .keyUp: "keyUp"
+        case .flagsChanged: "flagsChanged"
+        default: "other"
+        }
+        let keyCode = Int(event.keyCode)
+        let chars = event.type == .flagsChanged ? nil : event.charactersIgnoringModifiers
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue
+        let modsHex = mods == 0 ? nil : String(format: "0x%X", mods)
+        return NewRemoteProbeMacOSKeyEvent(
+            elapsedMilliseconds: elapsed,
+            kind: kind,
+            keyCode: keyCode,
+            keyName: Self.macOSKeyName(for: keyCode, characters: chars),
+            characters: chars,
+            modifiersHex: modsHex,
+            nxKeyType: nil,
+            nxKeyState: nil
+        )
+    }
+
+    func selectButtonID(_ id: String) {
+        activeButtonID = id
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+    }
+
+    func beginFreeformButtonCapture() {
+        isCapturingFreeformButton = true
+        freeformButtonLabel = ""
+        freeformButtonEvents.removeAll()
+        freeformButtonMacOSKeyEvents.removeAll()
+        buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+    }
+
+    func clearFreeformButtonCapture() {
+        freeformButtonEvents.removeAll()
+        freeformButtonMacOSKeyEvents.removeAll()
+        buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+    }
+
+    func commitFreeformButtonAndPrepareNext() {
+        let trimmed = freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let customID = "custom-\(UUID().uuidString.prefix(8))"
+        let hasEvents = !freeformButtonEvents.isEmpty || !freeformButtonMacOSKeyEvents.isEmpty
+        let record = NewRemoteProbeButtonRecord(
+            customID: customID,
+            customLabel: trimmed,
+            status: hasEvents ? .captured : .noIOHIDEvent,
+            events: freeformButtonEvents,
+            macOSKeyEvents: freeformButtonMacOSKeyEvents
+        )
+        buttonRecords.append(record)
+        log("BUTTON recorded custom=\(record.logIdentifier) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count)")
+        freeformButtonLabel = ""
+        freeformButtonEvents.removeAll()
+        freeformButtonMacOSKeyEvents.removeAll()
+        buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
+    }
+
+    func cancelFreeformButtonCapture() {
+        isCapturingFreeformButton = false
+        freeformButtonLabel = ""
+        freeformButtonEvents.removeAll()
+        freeformButtonMacOSKeyEvents.removeAll()
     }
 
     func markActiveButtonNoIOHIDEvent() {
-        guard let index = buttonRecords.firstIndex(where: { $0.slot == activeButtonSlot }) else { return }
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
         buttonRecords[index].status = .noIOHIDEvent
-        log("BUTTON slot=\(activeButtonSlot.rawValue) marked=no_iohid_event")
-        advanceToNextPendingButtonSlot()
+        log("BUTTON id=\(buttonRecords[index].logIdentifier) marked=no_iohid_event")
+        advanceToNextPendingButton()
     }
 
-    func skipActiveButtonSlot() {
-        guard let index = buttonRecords.firstIndex(where: { $0.slot == activeButtonSlot }) else { return }
+    func skipActiveButton() {
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
         if buttonRecords[index].status == .pending {
             buttonRecords[index].status = .skipped
         }
-        advanceToNextPendingButtonSlot()
+        advanceToNextPendingButton()
     }
 
-    func clearActiveButtonSlot() {
-        guard let index = buttonRecords.firstIndex(where: { $0.slot == activeButtonSlot }) else { return }
+    func clearActiveButton() {
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
         buttonRecords[index].status = .pending
         buttonRecords[index].events.removeAll()
+        buttonRecords[index].macOSKeyEvents.removeAll()
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
-    private func advanceToNextPendingButtonSlot() {
-        let slots = NewRemoteProbeButtonSlot.allCases
-        if let currentIdx = slots.firstIndex(of: activeButtonSlot) {
-            for offset in 1..<slots.count {
-                let nextSlot = slots[(currentIdx + offset) % slots.count]
-                if buttonRecords.first(where: { $0.slot == nextSlot })?.status == .pending {
-                    selectButtonSlot(nextSlot)
-                    return
-                }
+    private func advanceToNextPendingButton() {
+        guard let currentIdx = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        for offset in 1..<buttonRecords.count {
+            let nextRecord = buttonRecords[(currentIdx + offset) % buttonRecords.count]
+            if nextRecord.status == .pending {
+                selectButtonID(nextRecord.id)
+                return
             }
         }
     }
 
     func handleHIDInputReport(reportID: Int, data: Data) {
         let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
-        if step == .captureVoice, isCapturingVoice {
-            let elapsed = elapsedMs(since: voiceCaptureStartUptime)
-            if voiceHIDEvents.count < 40 {
-                voiceHIDEvents.append(NewRemoteProbeHIDEventSample(
-                    elapsedMilliseconds: elapsed,
-                    kind: "report",
-                    reportID: reportID,
-                    byteCount: data.count,
-                    rawHex: hex,
-                    usagePage: nil,
-                    usage: nil,
-                    integerValue: nil
-                ))
-            }
-            return
-        }
-
-        guard step == .captureButtons,
-              let index = buttonRecords.firstIndex(where: { $0.slot == activeButtonSlot })
-        else { return }
-
-        let elapsed = elapsedMs(since: buttonCaptureStartUptime)
-        if buttonRecords[index].events.count < 20 {
-            buttonRecords[index].events.append(NewRemoteProbeHIDEventSample(
-                elapsedMilliseconds: elapsed,
+        if step == .captureVoice, let mode = activeVoiceTestMode {
+            let sample = NewRemoteProbeHIDEventSample(
+                elapsedMilliseconds: elapsedMs(since: voiceCaptureStartUptime),
                 kind: "report",
                 reportID: reportID,
                 byteCount: data.count,
@@ -488,37 +625,42 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
                 usagePage: nil,
                 usage: nil,
                 integerValue: nil
-            ))
+            )
+            appendVoiceHIDEvent(sample, for: mode)
+            return
+        }
+
+        guard step == .captureButtons else { return }
+
+        let sample = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: elapsedMs(since: buttonCaptureStartUptime),
+            kind: "report",
+            reportID: reportID,
+            byteCount: data.count,
+            rawHex: hex,
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+
+        if isCapturingFreeformButton {
+            if freeformButtonEvents.count < 20 {
+                freeformButtonEvents.append(sample)
+            }
+            return
+        }
+
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        if buttonRecords[index].events.count < 20 {
+            buttonRecords[index].events.append(sample)
             buttonRecords[index].status = .captured
         }
     }
 
     func handleHIDInputValue(reportID: Int, usagePage: Int, usage: Int, integerValue: Int) {
-        if step == .captureVoice, isCapturingVoice {
-            let elapsed = elapsedMs(since: voiceCaptureStartUptime)
-            if voiceHIDEvents.count < 40 {
-                voiceHIDEvents.append(NewRemoteProbeHIDEventSample(
-                    elapsedMilliseconds: elapsed,
-                    kind: "value",
-                    reportID: reportID,
-                    byteCount: nil,
-                    rawHex: nil,
-                    usagePage: usagePage,
-                    usage: usage,
-                    integerValue: integerValue
-                ))
-            }
-            return
-        }
-
-        guard step == .captureButtons,
-              let index = buttonRecords.firstIndex(where: { $0.slot == activeButtonSlot })
-        else { return }
-
-        let elapsed = elapsedMs(since: buttonCaptureStartUptime)
-        if buttonRecords[index].events.count < 20 {
-            buttonRecords[index].events.append(NewRemoteProbeHIDEventSample(
-                elapsedMilliseconds: elapsed,
+        if step == .captureVoice, let mode = activeVoiceTestMode {
+            let sample = NewRemoteProbeHIDEventSample(
+                elapsedMilliseconds: elapsedMs(since: voiceCaptureStartUptime),
                 kind: "value",
                 reportID: reportID,
                 byteCount: nil,
@@ -526,20 +668,56 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
                 usagePage: usagePage,
                 usage: usage,
                 integerValue: integerValue
-            ))
+            )
+            appendVoiceHIDEvent(sample, for: mode)
+            return
+        }
+
+        guard step == .captureButtons else { return }
+
+        let sample = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: elapsedMs(since: buttonCaptureStartUptime),
+            kind: "value",
+            reportID: reportID,
+            byteCount: nil,
+            rawHex: nil,
+            usagePage: usagePage,
+            usage: usage,
+            integerValue: integerValue
+        )
+
+        if isCapturingFreeformButton {
+            if freeformButtonEvents.count < 20 {
+                freeformButtonEvents.append(sample)
+            }
+            return
+        }
+
+        guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
+        if buttonRecords[index].events.count < 20 {
+            buttonRecords[index].events.append(sample)
             buttonRecords[index].status = .captured
         }
     }
 
-    // MARK: - Step 4: Voice Protocol Trace
+    // MARK: - Step 4: Voice Trigger Mode Detection (Tap / Hold / Host-Initiated MIC_OPEN)
 
-    func startVoiceCapture() {
-        voiceControlEvents.removeAll()
-        voiceHIDEvents.removeAll()
-        audioStreamStats = NewRemoteProbeAudioStreamStats()
+    func startVoiceCapture(mode: NewRemoteProbeVoiceTestMode) {
+        if activeVoiceTestMode != nil {
+            stopVoiceCapture()
+        }
         voiceCaptureStartUptime = ProcessInfo.processInfo.systemUptime
-        isCapturingVoice = true
-        log("VOICE trace started")
+        activeVoiceTestMode = mode
+
+        switch mode {
+        case .tapMode:
+            tapVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .tapMode, tested: true)
+        case .holdMode:
+            holdVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .holdMode, tested: true)
+        case .hostInitiatedMicOpen:
+            hostInitiatedVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen, tested: true)
+        }
+        log("VOICE trace started mode=\(mode.rawValue)")
 
         guard let peripheral = connectedPeripheral, peripheral.state == .connected else {
             log("VOICE trace running without active BLE connection")
@@ -553,8 +731,21 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             peripheral.setNotifyValue(true, for: control)
         }
 
-        // If no standard ATVV service was detected, subscribe to non-standard notifiable characteristics
-        // so proprietary voice services become visible when the user presses the voice button.
+        if mode == .hostInitiatedMicOpen, let tx = atvvTransmitCharacteristic {
+            let version = parsedATVVCapabilities?.version ?? 0x0100
+            let codec = parsedATVVCapabilities?.selectedCodec ?? 0x02
+            let openCmd = ATVVProtocol.microphoneOpen(version: version, codec: codec)
+            let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+            peripheral.writeValue(openCmd, for: tx, type: writeType)
+            recordVoiceControlPacket(
+                direction: "tx",
+                uuid: tx.uuid.uuidString.uppercased(),
+                data: openCmd,
+                for: .hostInitiatedMicOpen
+            )
+            log("VOICE host_initiated sent MIC_OPEN version=\(String(format: "0x%04X", version))")
+        }
+
         if !atvvSummary.serviceDetected, let services = peripheral.services {
             let standardSkip: Set<String> = ["1800", "1801", "180A", "180F", "1812"]
             for service in services where !standardSkip.contains(service.uuid.uuidString.uppercased()) {
@@ -568,16 +759,28 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     }
 
     func stopVoiceCapture() {
-        guard isCapturingVoice else { return }
-        isCapturingVoice = false
+        guard let mode = activeVoiceTestMode else { return }
         if let peripheral = connectedPeripheral, peripheral.state == .connected,
-           let tx = atvvTransmitCharacteristic, let caps = parsedATVVCapabilities {
-            let closeCmd = ATVVProtocol.microphoneClose(version: caps.version, sessionID: 0)
+           let tx = atvvTransmitCharacteristic {
+            let version = parsedATVVCapabilities?.version ?? 0x0100
+            let closeCmd = ATVVProtocol.microphoneClose(version: version, sessionID: 0)
             let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
             peripheral.writeValue(closeCmd, for: tx, type: writeType)
-            recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString, data: closeCmd)
+            recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString.uppercased(), data: closeCmd, for: mode)
         }
-        log("VOICE trace stopped audio_packets=\(audioStreamStats.packetCount) control_events=\(voiceControlEvents.count)")
+
+        switch mode {
+        case .tapMode:
+            tapVoiceAttempt.evaluateResult()
+            log("VOICE trace stopped mode=tap_mode result=\(tapVoiceAttempt.result.rawValue) audio_packets=\(tapVoiceAttempt.audioStreamStats.packetCount)")
+        case .holdMode:
+            holdVoiceAttempt.evaluateResult()
+            log("VOICE trace stopped mode=hold_mode result=\(holdVoiceAttempt.result.rawValue) audio_packets=\(holdVoiceAttempt.audioStreamStats.packetCount)")
+        case .hostInitiatedMicOpen:
+            hostInitiatedVoiceAttempt.evaluateResult()
+            log("VOICE trace stopped mode=host_initiated_mic_open result=\(hostInitiatedVoiceAttempt.result.rawValue) audio_packets=\(hostInitiatedVoiceAttempt.audioStreamStats.packetCount)")
+        }
+        activeVoiceTestMode = nil
     }
 
     // MARK: - Step 5: Report Generation
@@ -594,6 +797,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             macOSVersion: FirstUseDiagnosticSnapshot.systemVersion,
             macOSBuild: FirstUseDiagnosticSnapshot.systemBuild,
             architecture: FirstUseDiagnosticSnapshot.architecture,
+            userBrandName: userBrandName,
             userModelLabel: userModelLabel,
             userNotes: userNotes,
             bleMetadata: bleMetadata,
@@ -601,9 +805,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             atvv: atvvSummary,
             hidCandidate: selectedHIDCandidate,
             buttonRecords: buttonRecords,
-            voiceControlEvents: voiceControlEvents,
-            voiceHIDEvents: voiceHIDEvents,
-            audioStreamStats: audioStreamStats,
+            tapVoiceAttempt: tapVoiceAttempt,
+            holdVoiceAttempt: holdVoiceAttempt,
+            hostInitiatedVoiceAttempt: hostInitiatedVoiceAttempt,
             probeLogLines: probeLogLines
         )
     }
@@ -614,16 +818,62 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     // MARK: - Helpers
 
-    private func recordVoiceControlPacket(direction: String, uuid: String, data: Data) {
-        guard voiceControlEvents.count < 80 else { return }
+    private func appendVoiceHIDEvent(_ sample: NewRemoteProbeHIDEventSample, for mode: NewRemoteProbeVoiceTestMode) {
+        switch mode {
+        case .tapMode:
+            if tapVoiceAttempt.hidEvents.count < 40 { tapVoiceAttempt.hidEvents.append(sample) }
+        case .holdMode:
+            if holdVoiceAttempt.hidEvents.count < 40 { holdVoiceAttempt.hidEvents.append(sample) }
+        case .hostInitiatedMicOpen:
+            if hostInitiatedVoiceAttempt.hidEvents.count < 40 { hostInitiatedVoiceAttempt.hidEvents.append(sample) }
+        }
+    }
+
+    private func appendVoiceMacOSKeyEvent(_ sample: NewRemoteProbeMacOSKeyEvent, for mode: NewRemoteProbeVoiceTestMode) {
+        switch mode {
+        case .tapMode:
+            if tapVoiceAttempt.macOSKeyEvents.count < 20 { tapVoiceAttempt.macOSKeyEvents.append(sample) }
+        case .holdMode:
+            if holdVoiceAttempt.macOSKeyEvents.count < 20 { holdVoiceAttempt.macOSKeyEvents.append(sample) }
+        case .hostInitiatedMicOpen:
+            if hostInitiatedVoiceAttempt.macOSKeyEvents.count < 20 { hostInitiatedVoiceAttempt.macOSKeyEvents.append(sample) }
+        }
+    }
+
+    private func recordVoiceControlPacket(
+        direction: String,
+        uuid: String,
+        data: Data,
+        for mode: NewRemoteProbeVoiceTestMode
+    ) {
         let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
-        voiceControlEvents.append(NewRemoteProbeVoicePacketEvent(
+        let event = NewRemoteProbeVoicePacketEvent(
             elapsedMilliseconds: elapsedMs(since: voiceCaptureStartUptime),
             direction: direction,
             characteristicUUID: uuid,
             byteCount: data.count,
             payloadHex: hex
-        ))
+        )
+        switch mode {
+        case .tapMode:
+            if tapVoiceAttempt.controlEvents.count < 80 { tapVoiceAttempt.controlEvents.append(event) }
+        case .holdMode:
+            if holdVoiceAttempt.controlEvents.count < 80 { holdVoiceAttempt.controlEvents.append(event) }
+        case .hostInitiatedMicOpen:
+            if hostInitiatedVoiceAttempt.controlEvents.count < 80 { hostInitiatedVoiceAttempt.controlEvents.append(event) }
+        }
+    }
+
+    private func recordVoiceAudioPacket(uuid: String, data: Data, for mode: NewRemoteProbeVoiceTestMode) {
+        let elapsed = elapsedMs(since: voiceCaptureStartUptime)
+        switch mode {
+        case .tapMode:
+            tapVoiceAttempt.audioStreamStats.recordPacket(characteristicUUID: uuid, data: data, elapsedMilliseconds: elapsed)
+        case .holdMode:
+            holdVoiceAttempt.audioStreamStats.recordPacket(characteristicUUID: uuid, data: data, elapsedMilliseconds: elapsed)
+        case .hostInitiatedMicOpen:
+            hostInitiatedVoiceAttempt.audioStreamStats.recordPacket(characteristicUUID: uuid, data: data, elapsedMilliseconds: elapsed)
+        }
     }
 
     private func elapsedMs(since startUptime: TimeInterval) -> Int {
@@ -638,7 +888,6 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private func finishBLEProbeIfReady() {
         guard isProbingBluetooth, pendingServiceDiscoveries == 0, pendingCharacteristicReads == 0 else { return }
         if atvvSummary.serviceDetected && atvvSummary.getCapsResponseHex == nil {
-            // Wait briefly for GET_CAPS response before marking complete (handled by timeout or arrival).
             return
         }
         bleProbeTimeoutTask?.cancel()
@@ -656,6 +905,50 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         if properties.contains(.notify) { names.append("notify") }
         if properties.contains(.indicate) { names.append("indicate") }
         return names.isEmpty ? ["none"] : names
+    }
+
+    private static func macOSKeyName(for keyCode: Int, characters: String?) -> String {
+        switch keyCode {
+        case 36: return "Return"
+        case 48: return "Tab"
+        case 49: return "Space"
+        case 51: return "Delete"
+        case 53: return "Escape"
+        case 76: return "Enter"
+        case 115: return "Home"
+        case 116: return "PageUp"
+        case 117: return "ForwardDelete"
+        case 119: return "End"
+        case 121: return "PageDown"
+        case 123: return "LeftArrow"
+        case 124: return "RightArrow"
+        case 125: return "DownArrow"
+        case 126: return "UpArrow"
+        default:
+            if let characters, !characters.isEmpty {
+                let scalar = characters.unicodeScalars.first!
+                if scalar.value >= 0x20 && scalar.value != 0x7F {
+                    return characters
+                }
+            }
+            return "Key\(keyCode)"
+        }
+    }
+
+    private static func nxKeyTypeName(_ keyType: Int) -> String {
+        switch keyType {
+        case 0: return "VolumeUp"
+        case 1: return "VolumeDown"
+        case 2: return "BrightnessUp"
+        case 3: return "BrightnessDown"
+        case 7: return "Mute"
+        case 16: return "PlayPause"
+        case 17: return "NextTrack"
+        case 18: return "PreviousTrack"
+        case 19: return "FastForward"
+        case 20: return "Rewind"
+        default: return "NXKey\(keyType)"
+        }
     }
 }
 
@@ -837,44 +1130,33 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
                     self.log("ATVV received CAPS_RESP hex=\(hex)")
                     self.finishBLEProbeIfReady()
                 }
-                if self.isCapturingVoice {
-                    self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data)
-                    // If the remote sends START_SEARCH (0x08), reply with MIC_OPEN so we can verify
-                    // whether audio packets stream back.
-                    if data.first == 0x08,
+                if let mode = self.activeVoiceTestMode {
+                    self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data, for: mode)
+                    if mode != .hostInitiatedMicOpen,
+                       data.first == 0x08,
                        let tx = self.atvvTransmitCharacteristic,
                        let caps = self.parsedATVVCapabilities {
                         let openCmd = ATVVProtocol.microphoneOpen(version: caps.version, codec: caps.selectedCodec)
                         let writeType: CBCharacteristicWriteType = tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
                         peripheral.writeValue(openCmd, for: tx, type: writeType)
-                        self.recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString.uppercased(), data: openCmd)
+                        self.recordVoiceControlPacket(direction: "tx", uuid: tx.uuid.uuidString.uppercased(), data: openCmd, for: mode)
                     }
                 }
                 return
             }
 
             if uuid == ATVVProtocol.audioUUID.uppercased() {
-                if self.isCapturingVoice {
-                    self.audioStreamStats.recordPacket(
-                        characteristicUUID: uuid,
-                        data: data,
-                        elapsedMilliseconds: self.elapsedMs(since: self.voiceCaptureStartUptime)
-                    )
+                if let mode = self.activeVoiceTestMode {
+                    self.recordVoiceAudioPacket(uuid: uuid, data: data, for: mode)
                 }
                 return
             }
 
-            // Unknown non-ATVV notification during voice trace: treat large/high-rate packets as audio stats
-            // and short control frames as control events.
-            if self.isCapturingVoice {
+            if let mode = self.activeVoiceTestMode {
                 if data.count >= 20 {
-                    self.audioStreamStats.recordPacket(
-                        characteristicUUID: uuid,
-                        data: data,
-                        elapsedMilliseconds: self.elapsedMs(since: self.voiceCaptureStartUptime)
-                    )
+                    self.recordVoiceAudioPacket(uuid: uuid, data: data, for: mode)
                 } else {
-                    self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data)
+                    self.recordVoiceControlPacket(direction: "rx", uuid: uuid, data: data, for: mode)
                 }
             }
         }

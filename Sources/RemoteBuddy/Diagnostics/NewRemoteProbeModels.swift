@@ -104,6 +104,28 @@ struct NewRemoteProbeHIDEventSample: Equatable, Codable {
     let integerValue: Int?
 }
 
+struct NewRemoteProbeMacOSKeyEvent: Equatable, Codable {
+    let elapsedMilliseconds: Int
+    let kind: String // "keyDown", "keyUp", "flagsChanged", "systemDefined"
+    let keyCode: Int?
+    let keyName: String?
+    let characters: String?
+    let modifiersHex: String?
+    let nxKeyType: Int?
+    let nxKeyState: String?
+
+    var compactSummary: String {
+        if kind == "systemDefined", let nxKeyType {
+            let state = nxKeyState ?? "unknown"
+            let name = keyName.map { "(\($0))" } ?? ""
+            return "MediaKey nx=\(nxKeyType)\(name) \(state)"
+        }
+        let code = keyCode.map(String.init) ?? "?"
+        let name = keyName.map { " (\($0))" } ?? ""
+        return "\(kind) keyCode=\(code)\(name)"
+    }
+}
+
 enum NewRemoteProbeButtonStatus: String, Equatable, Codable {
     case pending
     case captured
@@ -111,10 +133,69 @@ enum NewRemoteProbeButtonStatus: String, Equatable, Codable {
     case skipped
 }
 
-struct NewRemoteProbeButtonRecord: Equatable, Codable {
-    let slot: NewRemoteProbeButtonSlot
+struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
+    let id: String
+    let slot: NewRemoteProbeButtonSlot?
+    var customLabel: String?
     var status: NewRemoteProbeButtonStatus
     var events: [NewRemoteProbeHIDEventSample]
+    var macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent]
+    var userNote: String
+
+    init(
+        slot: NewRemoteProbeButtonSlot,
+        status: NewRemoteProbeButtonStatus = .pending,
+        events: [NewRemoteProbeHIDEventSample] = [],
+        macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = [],
+        userNote: String = ""
+    ) {
+        self.id = slot.rawValue
+        self.slot = slot
+        self.customLabel = nil
+        self.status = status
+        self.events = events
+        self.macOSKeyEvents = macOSKeyEvents
+        self.userNote = userNote
+    }
+
+    init(
+        customID: String,
+        customLabel: String,
+        status: NewRemoteProbeButtonStatus = .pending,
+        events: [NewRemoteProbeHIDEventSample] = [],
+        macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = [],
+        userNote: String = ""
+    ) {
+        self.id = customID
+        self.slot = nil
+        self.customLabel = customLabel
+        self.status = status
+        self.events = events
+        self.macOSKeyEvents = macOSKeyEvents
+        self.userNote = userNote
+    }
+
+    var logIdentifier: String {
+        if let slot { return slot.rawValue }
+        let trimmed = (customLabel ?? id).trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? id : trimmed.replacingOccurrences(of: " ", with: "_")
+    }
+}
+
+enum NewRemoteProbeVoiceTestMode: String, CaseIterable, Identifiable, Codable {
+    case tapMode = "tap_mode"
+    case holdMode = "hold_mode"
+    case hostInitiatedMicOpen = "host_initiated_mic_open"
+
+    var id: String { rawValue }
+}
+
+enum NewRemoteProbeVoiceModeResult: String, Equatable, Codable {
+    case notTested = "not_tested"
+    case supported = "supported"
+    case stopsImmediately = "stops_immediately_on_release"
+    case controlOnlyNoAudio = "control_only_no_audio"
+    case noSignal = "no_signal"
 }
 
 struct NewRemoteProbeVoicePacketEvent: Equatable, Codable {
@@ -141,6 +222,13 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     static let maxSampleHeaderCount = 5
     static let maxHeaderPrefixBytes = 4
 
+    var streamDurationMilliseconds: Int {
+        guard let first = firstPacketElapsedMilliseconds, let last = lastPacketElapsedMilliseconds else {
+            return 0
+        }
+        return max(0, last - first)
+    }
+
     mutating func recordPacket(
         characteristicUUID: String,
         data: Data,
@@ -161,6 +249,37 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
             let prefix = data.prefix(Self.maxHeaderPrefixBytes)
             let hex = prefix.map { String(format: "%02X", $0) }.joined(separator: " ")
             sampleHeaderPrefixesHex.append("\(data.count)B: \(hex)")
+        }
+    }
+}
+
+struct NewRemoteProbeVoiceModeAttempt: Equatable, Codable {
+    let mode: NewRemoteProbeVoiceTestMode
+    var tested: Bool = false
+    var result: NewRemoteProbeVoiceModeResult = .notTested
+    var controlEvents: [NewRemoteProbeVoicePacketEvent] = []
+    var hidEvents: [NewRemoteProbeHIDEventSample] = []
+    var macOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = []
+    var audioStreamStats = NewRemoteProbeAudioStreamStats()
+
+    mutating func evaluateResult() {
+        guard tested else {
+            result = .notTested
+            return
+        }
+        let hasAudio = audioStreamStats.packetCount > 0
+        let hasInboundControlOrHID = controlEvents.contains(where: { $0.direction == "rx" })
+            || !hidEvents.isEmpty
+            || !macOSKeyEvents.isEmpty
+        if !hasAudio {
+            result = hasInboundControlOrHID ? .controlOnlyNoAudio : .noSignal
+            return
+        }
+        switch mode {
+        case .tapMode:
+            result = audioStreamStats.streamDurationMilliseconds >= 900 ? .supported : .stopsImmediately
+        case .holdMode, .hostInitiatedMicOpen:
+            result = .supported
         }
     }
 }
@@ -203,6 +322,7 @@ struct NewRemoteProbeReport: Equatable {
     var macOSVersion: String
     var macOSBuild: String
     var architecture: String
+    var userBrandName: String = ""
     var userModelLabel: String
     var userNotes: String
     var bleMetadata: NewRemoteProbeDeviceMetadata
@@ -210,15 +330,17 @@ struct NewRemoteProbeReport: Equatable {
     var atvv: NewRemoteProbeATVVSummary
     var hidCandidate: NewRemoteProbeHIDCandidate?
     var buttonRecords: [NewRemoteProbeButtonRecord]
-    var voiceControlEvents: [NewRemoteProbeVoicePacketEvent]
-    var voiceHIDEvents: [NewRemoteProbeHIDEventSample]
-    var audioStreamStats: NewRemoteProbeAudioStreamStats
+    var tapVoiceAttempt: NewRemoteProbeVoiceModeAttempt
+    var holdVoiceAttempt: NewRemoteProbeVoiceModeAttempt
+    var hostInitiatedVoiceAttempt: NewRemoteProbeVoiceModeAttempt
     var probeLogLines: [String]
 
     var suggestedIssueTitle: String {
+        let brand = userBrandName.trimmingCharacters(in: .whitespacesAndNewlines)
         let model = userModelLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let combined = [brand, model].filter { !$0.isEmpty }.joined(separator: " ")
         let fallbackName = bleMetadata.bleName ?? hidCandidate?.name ?? "Unknown Remote"
-        let displayModel = model.isEmpty ? fallbackName : model
+        let displayModel = combined.isEmpty ? fallbackName : combined
         let vidPid = resolvedVIDPID ?? "unknown"
         return "[New Remote]: \(displayModel) (\(vidPid))"
     }
@@ -260,14 +382,16 @@ struct NewRemoteProbeReport: Equatable {
 
         var lines: [String] = []
         lines.append("RemoteBuddy New Remote Probe Log")
-        lines.append("probe_schema=1")
-        lines.append("privacy_note=gatt_hid_protocol_metadata_only_no_audio_or_transcripts")
+        lines.append("probe_schema=2")
+        lines.append("privacy_note=gatt_hid_keycode_protocol_metadata_only_no_audio_or_transcripts")
         lines.append("generated_at=\(timestampFormatter.string(from: generatedAt))")
         lines.append("app_version=\(appVersion)")
         lines.append("app_build=\(appBuild)")
         lines.append("macos_version=\(macOSVersion)")
         lines.append("macos_build=\(macOSBuild)")
         lines.append("architecture=\(architecture)")
+        let trimmedBrand = userBrandName.trimmingCharacters(in: .whitespacesAndNewlines)
+        lines.append("user_brand_name=\(trimmedBrand.isEmpty ? "not_provided" : trimmedBrand)")
         let trimmedModel = userModelLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         lines.append("user_model_label=\(trimmedModel.isEmpty ? "not_provided" : trimmedModel)")
         let trimmedNotes = userNotes.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -357,48 +481,48 @@ struct NewRemoteProbeReport: Equatable {
             lines.append("none")
         } else {
             for record in buttonRecords {
-                lines.append("BUTTON slot=\(record.slot.rawValue) status=\(record.status.rawValue) event_count=\(record.events.count)")
+                let noteText = record.userNote.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .replacingOccurrences(of: "\n", with: " ")
+                var header = "BUTTON id=\(record.logIdentifier) status=\(record.status.rawValue) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count)"
+                if !noteText.isEmpty {
+                    header += " note=\(RemoteDeviceInformation.formatLogValue(noteText))"
+                }
+                lines.append(header)
                 for event in record.events.prefix(12) {
                     if event.kind == "report" {
-                        lines.append("  +\(event.elapsedMilliseconds)ms REPORT id=\(event.reportID) bytes=\(event.byteCount ?? 0) hex=\(event.rawHex ?? "")")
+                        lines.append("  HID +\(event.elapsedMilliseconds)ms REPORT id=\(event.reportID) bytes=\(event.byteCount ?? 0) hex=\(event.rawHex ?? "")")
                     } else {
                         let page = event.usagePage.map { String(format: "0x%02X", $0) } ?? "unknown"
                         let usage = event.usage.map { String(format: "0x%02X", $0) } ?? "unknown"
-                        lines.append("  +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
+                        lines.append("  HID +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
+                    }
+                }
+                for keyEvent in record.macOSKeyEvents.prefix(12) {
+                    if keyEvent.kind == "systemDefined" {
+                        lines.append("  MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms systemDefined nx_key_type=\(keyEvent.nxKeyType.map(String.init) ?? "unknown") name=\(keyEvent.keyName ?? "unknown") state=\(keyEvent.nxKeyState ?? "unknown")")
+                    } else {
+                        var line = "  MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms \(keyEvent.kind) key_code=\(keyEvent.keyCode.map(String.init) ?? "unknown")"
+                        if let name = keyEvent.keyName, !name.isEmpty {
+                            line += " name=\(name)"
+                        }
+                        if let mods = keyEvent.modifiersHex, !mods.isEmpty {
+                            line += " mods=\(mods)"
+                        }
+                        lines.append(line)
                     }
                 }
             }
         }
         lines.append("")
 
-        lines.append("[VOICE_TRACE]")
-        lines.append("audio_packet_count=\(audioStreamStats.packetCount)")
-        lines.append("audio_total_bytes=\(audioStreamStats.totalBytes)")
-        if let minB = audioStreamStats.minPacketBytes, let maxB = audioStreamStats.maxPacketBytes {
-            lines.append("audio_packet_bytes_range=\(minB)..\(maxB)")
-        }
-        if !audioStreamStats.characteristicUUIDs.isEmpty {
-            lines.append("audio_characteristics=\(audioStreamStats.characteristicUUIDs.joined(separator: ","))")
-        }
-        if let firstMs = audioStreamStats.firstPacketElapsedMilliseconds,
-           let lastMs = audioStreamStats.lastPacketElapsedMilliseconds {
-            lines.append("audio_stream_span_ms=\(firstMs)..\(lastMs) duration_ms=\(max(0, lastMs - firstMs))")
-        }
-        if !audioStreamStats.sampleHeaderPrefixesHex.isEmpty {
-            lines.append("audio_header_prefixes=\(audioStreamStats.sampleHeaderPrefixesHex.joined(separator: " | "))")
-        }
-        for event in voiceControlEvents.prefix(50) {
-            lines.append("GATT +\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) uuid=\(event.characteristicUUID) bytes=\(event.byteCount) hex=\(event.payloadHex)")
-        }
-        for event in voiceHIDEvents.prefix(30) {
-            if event.kind == "report" {
-                lines.append("HID +\(event.elapsedMilliseconds)ms REPORT id=\(event.reportID) bytes=\(event.byteCount ?? 0) hex=\(event.rawHex ?? "")")
-            } else {
-                let page = event.usagePage.map { String(format: "0x%02X", $0) } ?? "unknown"
-                let usage = event.usage.map { String(format: "0x%02X", $0) } ?? "unknown"
-                lines.append("HID +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
-            }
-        }
+        lines.append("[VOICE_MODE_DETECTION]")
+        lines.append("atvv_interaction_capability=\(atvv.parsedInteractionHex ?? "unknown")")
+        lines.append("tap_mode_result=\(tapVoiceAttempt.result.rawValue)")
+        lines.append("hold_mode_result=\(holdVoiceAttempt.result.rawValue)")
+        lines.append("host_initiated_mic_open_result=\(hostInitiatedVoiceAttempt.result.rawValue)")
+        appendVoiceAttemptLines(tapVoiceAttempt, into: &lines)
+        appendVoiceAttemptLines(holdVoiceAttempt, into: &lines)
+        appendVoiceAttemptLines(hostInitiatedVoiceAttempt, into: &lines)
         lines.append("")
 
         if !probeLogLines.isEmpty {
@@ -407,6 +531,39 @@ struct NewRemoteProbeReport: Equatable {
         }
 
         return lines.joined(separator: "\n")
+    }
+
+    private func appendVoiceAttemptLines(_ attempt: NewRemoteProbeVoiceModeAttempt, into lines: inout [String]) {
+        lines.append("VOICE_TEST mode=\(attempt.mode.rawValue) tested=\(attempt.tested) result=\(attempt.result.rawValue) audio_packets=\(attempt.audioStreamStats.packetCount) audio_bytes=\(attempt.audioStreamStats.totalBytes) audio_duration_ms=\(attempt.audioStreamStats.streamDurationMilliseconds)")
+        guard attempt.tested else { return }
+        if let minB = attempt.audioStreamStats.minPacketBytes, let maxB = attempt.audioStreamStats.maxPacketBytes {
+            lines.append("  audio_packet_bytes_range=\(minB)..\(maxB)")
+        }
+        if !attempt.audioStreamStats.characteristicUUIDs.isEmpty {
+            lines.append("  audio_characteristics=\(attempt.audioStreamStats.characteristicUUIDs.joined(separator: ","))")
+        }
+        if let firstMs = attempt.audioStreamStats.firstPacketElapsedMilliseconds,
+           let lastMs = attempt.audioStreamStats.lastPacketElapsedMilliseconds {
+            lines.append("  audio_stream_span_ms=\(firstMs)..\(lastMs)")
+        }
+        if !attempt.audioStreamStats.sampleHeaderPrefixesHex.isEmpty {
+            lines.append("  audio_header_prefixes=\(attempt.audioStreamStats.sampleHeaderPrefixesHex.joined(separator: " | "))")
+        }
+        for event in attempt.controlEvents.prefix(40) {
+            lines.append("  GATT +\(event.elapsedMilliseconds)ms \(event.direction.uppercased()) uuid=\(event.characteristicUUID) bytes=\(event.byteCount) hex=\(event.payloadHex)")
+        }
+        for event in attempt.hidEvents.prefix(20) {
+            if event.kind == "report" {
+                lines.append("  HID +\(event.elapsedMilliseconds)ms REPORT id=\(event.reportID) bytes=\(event.byteCount ?? 0) hex=\(event.rawHex ?? "")")
+            } else {
+                let page = event.usagePage.map { String(format: "0x%02X", $0) } ?? "unknown"
+                let usage = event.usage.map { String(format: "0x%02X", $0) } ?? "unknown"
+                lines.append("  HID +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
+            }
+        }
+        for keyEvent in attempt.macOSKeyEvents.prefix(12) {
+            lines.append("  MACOS_KEY +\(keyEvent.elapsedMilliseconds)ms \(keyEvent.compactSummary)")
+        }
     }
 }
 

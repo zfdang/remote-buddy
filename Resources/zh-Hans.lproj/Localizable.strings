@@ -1482,7 +1482,7 @@
 "new_remote_probe.ble.completed" = "蓝牙与语音协议基础信息探测完成";
 "new_remote_probe.ble.failed" = "蓝牙探测遇到错误，仍可继续采集 HID 按键或重试";
 "new_remote_probe.ble.retry" = "重新探测";
-"new_remote_probe.buttons.instructions" = "请先对下方所有标配按键逐一检测（按下实体键、标记“按了无反应”或“跳过此键”），全部标配键有明确结果后才可继续。";
+"new_remote_probe.buttons.instructions" = "请先对下方 12 颗普通标配按键逐一检测（按下实体键、标记“按了无反应”或“跳过此键”），全部有明确结果后才可继续。语音键将在下一步“语音协议”中单独检测。";
 "new_remote_probe.buttons.standard_section" = "标配按键（必检或跳过）";
 "new_remote_probe.buttons.progress" = "已完成 %d / %d";
 "new_remote_probe.buttons.remaining_hint" = "还有 %d 个标配按键未测试或跳过";

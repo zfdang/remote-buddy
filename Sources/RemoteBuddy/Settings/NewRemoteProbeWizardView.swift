@@ -535,17 +535,20 @@ struct NewRemoteProbeWizardView: View {
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
                         ForEach(controller.customButtonRecords) { record in
-                            HStack(spacing: 4) {
-                                buttonSlotCard(record)
-                                Button {
-                                    controller.removeCustomButton(id: record.id)
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(.secondary)
-                                        .font(.caption)
+                            buttonSlotCard(record)
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        controller.removeCustomButton(id: record.id)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(.secondary)
+                                            .font(.system(size: 13))
+                                            .padding(4)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(localization.text("common.action.delete"))
+                                    .accessibilityLabel(localization.text("common.action.delete"))
                                 }
-                                .buttonStyle(.plain)
-                            }
                         }
                     }
                 }

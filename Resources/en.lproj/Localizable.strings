@@ -1480,7 +1480,7 @@
 "new_remote_probe.ble.completed" = "Bluetooth and voice protocol discovery completed";
 "new_remote_probe.ble.failed" = "Bluetooth probe encountered an error. You can retry or continue to HID button capture.";
 "new_remote_probe.ble.retry" = "Retry Probe";
-"new_remote_probe.buttons.instructions" = "Test every standard button below (press it, mark No Response, or Skip). All standard buttons must have a clear result before continuing.";
+"new_remote_probe.buttons.instructions" = "Test all 12 standard ordinary buttons below (press, mark No Response, or Skip) before continuing. The voice button will be tested separately in the next step.";
 "new_remote_probe.buttons.standard_section" = "Standard Buttons (Required or Skip)";
 "new_remote_probe.buttons.progress" = "Completed %d / %d";
 "new_remote_probe.buttons.remaining_hint" = "%d standard buttons still pending";

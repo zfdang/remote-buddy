@@ -1487,7 +1487,6 @@
 "new_remote_probe.buttons.standard_section" = "标配按键（必检或标记无此按钮）";
 "new_remote_probe.buttons.progress" = "已完成 %d / %d";
 "new_remote_probe.buttons.remaining_hint" = "还有 %d 个标配按键未测试或标记无此按钮";
-"new_remote_probe.buttons.next_button" = "下一键";
 "new_remote_probe.buttons.custom_recorded_title" = "已录入的其他按键";
 "new_remote_probe.buttons.current_target" = "当前采集：%@";
 "new_remote_probe.buttons.no_response" = "按了无反应";

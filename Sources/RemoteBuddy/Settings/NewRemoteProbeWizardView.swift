@@ -378,12 +378,6 @@ struct NewRemoteProbeWizardView: View {
                     ))
                     .font(.headline)
                     Spacer()
-                    if activeRecord.slot != nil && activeRecord.status == .captured && !controller.allStandardButtonsResolved {
-                        Button(localization.text("new_remote_probe.buttons.next_button")) {
-                            controller.advanceToNextPendingStandardButton()
-                        }
-                        .compatibilityButtonStyle(.prominent)
-                    }
                     if activeRecord.slot != nil {
                         Button(localization.text("new_remote_probe.buttons.no_response")) {
                             controller.markActiveButtonNoIOHIDEvent()

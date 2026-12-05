@@ -1485,7 +1485,6 @@
 "new_remote_probe.buttons.standard_section" = "Standard Buttons (Test or Mark Not Present)";
 "new_remote_probe.buttons.progress" = "Completed %d / %d";
 "new_remote_probe.buttons.remaining_hint" = "%d standard buttons still pending";
-"new_remote_probe.buttons.next_button" = "Next Key";
 "new_remote_probe.buttons.custom_recorded_title" = "Recorded Extra Buttons";
 "new_remote_probe.buttons.current_target" = "Capturing: %@";
 "new_remote_probe.buttons.no_response" = "No Response";

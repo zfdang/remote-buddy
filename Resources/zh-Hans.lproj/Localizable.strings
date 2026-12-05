@@ -1495,7 +1495,7 @@
 "new_remote_probe.buttons.custom_recorded_title" = "已录入的其他按键";
 "new_remote_probe.buttons.current_target" = "当前采集：%@";
 "new_remote_probe.buttons.no_response" = "按了无反应";
-"new_remote_probe.buttons.skip" = "无此按钮";
+"new_remote_probe.buttons.not_present" = "无此按钮";
 "new_remote_probe.buttons.recent_events" = "最近捕获的键码与 HID 报文";
 "new_remote_probe.buttons.freeform.title" = "自由录入其他按键";
 "new_remote_probe.buttons.freeform.detail" = "点击“录入按钮”，按下实体遥控器上的任意额外按键并输入文字描述（如“静音”、“星号键”、“YouTube”），点“保存”即可记录；如需添加更多键可再次点击“录入按钮”。";

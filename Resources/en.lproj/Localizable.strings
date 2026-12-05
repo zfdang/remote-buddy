@@ -1493,7 +1493,7 @@
 "new_remote_probe.buttons.custom_recorded_title" = "Recorded Extra Buttons";
 "new_remote_probe.buttons.current_target" = "Capturing: %@";
 "new_remote_probe.buttons.no_response" = "No Response";
-"new_remote_probe.buttons.skip" = "Not Present";
+"new_remote_probe.buttons.not_present" = "Not Present";
 "new_remote_probe.buttons.recent_events" = "Recent Key Codes & HID Reports";
 "new_remote_probe.buttons.freeform.title" = "Record Extra Buttons";
 "new_remote_probe.buttons.freeform.detail" = "Click Record Button, press any additional button on the remote, enter a short description (e.g., Mute, Star, YouTube), then click Save. Click Record Button again to add more.";

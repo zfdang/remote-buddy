@@ -807,9 +807,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         advanceToNextPendingStandardButton()
     }
 
-    func skipActiveButton() {
+    func markActiveButtonNotPresent() {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID }) else { return }
-        buttonRecords[index].status = .skipped
+        buttonRecords[index].status = .notPresent
         advanceToNextPendingStandardButton()
     }
 

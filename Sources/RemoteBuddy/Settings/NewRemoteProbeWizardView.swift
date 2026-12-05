@@ -398,8 +398,8 @@ struct NewRemoteProbeWizardView: View {
                             controller.markActiveButtonNoIOHIDEvent()
                         }
                         .compatibilityButtonStyle(.standard)
-                        Button(localization.text("new_remote_probe.buttons.skip")) {
-                            controller.skipActiveButton()
+                        Button(localization.text("new_remote_probe.buttons.not_present")) {
+                            controller.markActiveButtonNotPresent()
                         }
                         .compatibilityButtonStyle(.standard)
                     }
@@ -493,7 +493,7 @@ struct NewRemoteProbeWizardView: View {
             return String(format: "HID 0x%02X/0x%02X", page, usage)
         }
         switch record.status {
-        case .skipped: return localization.text("new_remote_probe.buttons.skip")
+        case .notPresent: return localization.text("new_remote_probe.buttons.not_present")
         case .noIOHIDEvent: return localization.text("new_remote_probe.buttons.no_response")
         default: return nil
         }
@@ -750,7 +750,7 @@ struct NewRemoteProbeWizardView: View {
         case .pending: "circle"
         case .captured: "checkmark.circle.fill"
         case .noIOHIDEvent: "exclamationmark.circle.fill"
-        case .skipped: "minus.circle"
+        case .notPresent: "minus.circle"
         }
     }
 
@@ -759,7 +759,7 @@ struct NewRemoteProbeWizardView: View {
         case .pending: .secondary
         case .captured: .green
         case .noIOHIDEvent: .orange
-        case .skipped: .secondary
+        case .notPresent: .secondary
         }
     }
 

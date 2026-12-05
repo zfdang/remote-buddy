@@ -271,7 +271,7 @@ struct NewRemoteProbeTests {
             btleLogRedactedObserved: false,
             buttonRecords: [
                 NewRemoteProbeButtonRecord(slot: .ok, status: .captured),
-                NewRemoteProbeButtonRecord(slot: .menu, status: .skipped),
+                NewRemoteProbeButtonRecord(slot: .menu, status: .notPresent),
                 NewRemoteProbeButtonRecord(customID: "c1", customLabel: "YouTube", status: .captured),
             ],
             tapVoiceAttempt: tap,

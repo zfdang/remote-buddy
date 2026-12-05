@@ -153,7 +153,7 @@ enum NewRemoteProbeButtonStatus: String, Equatable, Codable {
     case pending
     case captured
     case noIOHIDEvent = "no_iohid_event"
-    case skipped
+    case notPresent = "not_present"
 }
 
 struct NewRemoteProbeButtonRecord: Identifiable, Equatable, Codable {
@@ -518,7 +518,7 @@ struct NewRemoteProbeReport: Equatable {
         let notes = userNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         let capturedCount = buttonRecords.filter { $0.status == .captured }.count
         let noResponseCount = buttonRecords.filter { $0.status == .noIOHIDEvent }.count
-        let skippedCount = buttonRecords.filter { $0.status == .skipped }.count
+        let notPresentCount = buttonRecords.filter { $0.status == .notPresent }.count
         let customCount = buttonRecords.filter { $0.slot == nil }.count
         let atvvLine: String = atvv.serviceDetected
             ? "detected (v\(atvv.parsedVersion ?? "?"), codecs=\(atvv.parsedCodecsHex ?? "?"), interaction=\(atvv.parsedInteractionHex ?? "?"))"
@@ -533,7 +533,7 @@ struct NewRemoteProbeReport: Equatable {
             "- VID:PID: \(resolvedVIDPID ?? "unknown")",
             "- Firmware (2A26): \(bleMetadata.firmwareRevision ?? "unavailable")",
             "- ATVV: \(atvvLine)",
-            "- Buttons: captured=\(capturedCount), no_response=\(noResponseCount), not_present=\(skippedCount), extra=\(customCount)",
+            "- Buttons: captured=\(capturedCount), no_response=\(noResponseCount), not_present=\(notPresentCount), extra=\(customCount)",
             "- Voice Tests: tap=\(tapVoiceAttempt.result.rawValue), hold=\(holdVoiceAttempt.result.rawValue), host_open=\(hostInitiatedVoiceAttempt.result.rawValue)",
             "- Remote Buddy: \(appVersion) (\(appBuild)) on macOS \(macOSVersion) (\(architecture))",
         ]

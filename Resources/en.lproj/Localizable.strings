@@ -673,7 +673,8 @@
 "onboarding.voice_tool.status.unknown" = "Open the tool to continue";
 "onboarding.control_source.title" = "Choose Your Remote Model";
 "onboarding.control_source.detail" = "Choose your remote, then click Continue.";
-"onboarding.control_source.missing_model_hint" = "Don't see your remote model? Open Settings → About → Detect New Remote to collect and submit a hardware report (Bluetooth and button protocol metadata only, no audio), so we can consider adding support for it in a future release.";
+"onboarding.control_source.missing_model_title" = "Don't see your remote model?";
+"onboarding.control_source.missing_model_hint" = "Open Settings → About → Detect New Remote to collect and submit a hardware report (Bluetooth and button protocol metadata only, no audio), so we can consider adding support for it in a future release.";
 "onboarding.control_source.alternatives" = "Alternatives";
 "onboarding.control_source.more" = "More control methods";
 "onboarding.control_source.recommended" = "Recommended";
@@ -1503,7 +1504,7 @@
 "new_remote_probe.voice.stop" = "Stop Test";
 "new_remote_probe.voice.listening" = "Listening for voice button and Bluetooth notifications…";
 "new_remote_probe.voice.tap.title" = "Test 1: Tap Mode (Press & Release)";
-"new_remote_probe.voice.tap.detail" = "Click Start Test, briefly tap and release the voice button, wait 2–3 seconds to see if audio keeps streaming, then click Stop Test.";
+"new_remote_probe.voice.tap.detail" = "Click Start Test, briefly tap and release the voice button, and wait 2–3 seconds to see if audio keeps streaming; if it is still streaming, tap the voice button once more to stop it, then click Stop Test.";
 "new_remote_probe.voice.hold.title" = "Test 2: Hold Mode (Hold to Talk)";
 "new_remote_probe.voice.hold.detail" = "Click Start Test, hold the voice button for 2–3 seconds, release it, then click Stop Test.";
 "new_remote_probe.voice.host_open.title" = "Test 3: Software-Initiated Mic Open (Host MIC_OPEN)";

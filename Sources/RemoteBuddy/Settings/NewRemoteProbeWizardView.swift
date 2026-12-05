@@ -486,80 +486,93 @@ struct NewRemoteProbeWizardView: View {
 
     private var btleServerLogRecoveryCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DisclosureGroup(
-                isExpanded: $isBTLEServerDisclosureExpanded,
-                content: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(localization.text("new_remote_probe.btle_log.detail"))
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    isBTLEServerDisclosureExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isBTLEServerDisclosureExpanded ? 90 : 0))
+                        .frame(width: 12)
+                    Image(systemName: controller.shouldSuggestBTLEServerLogRecovery ? "exclamationmark.triangle.fill" : "waveform.badge.magnifyingglass")
+                        .foregroundStyle(controller.shouldSuggestBTLEServerLogRecovery ? .orange : Color.accentColor)
+                    Text(localization.text(
+                        controller.shouldSuggestBTLEServerLogRecovery
+                            ? "new_remote_probe.btle_log.prompt_detected"
+                            : "new_remote_probe.btle_log.disclosure"
+                    ))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isBTLEServerDisclosureExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(localization.text("new_remote_probe.btle_log.detail"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Toggle(isOn: Binding(
+                        get: { controller.btleLogCaptureEnabled },
+                        set: { controller.setBTLELogCaptureEnabled($0) }
+                    )) {
+                        Text(localization.text("new_remote_probe.btle_log.toggle"))
+                            .font(.caption.weight(.semibold))
+                    }
+                    .toggleStyle(.checkbox)
+
+                    HStack(spacing: 8) {
+                        let statusTextKey: String = switch controller.btleLogProfileStatus {
+                        case .installed: "g9n9n.btle_log.status.installed"
+                        case .notInstalled: "g9n9n.btle_log.status.not_installed"
+                        case .unknown: "g9n9n.btle_log.status.unknown"
+                        }
+                        Image(systemName: controller.btleLogProfileStatus == .installed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .foregroundStyle(controller.btleLogProfileStatus == .installed ? .green : .orange)
+                        Text(localization.text(statusTextKey))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Toggle(isOn: Binding(
-                            get: { controller.btleLogCaptureEnabled },
-                            set: { controller.setBTLELogCaptureEnabled($0) }
-                        )) {
-                            Text(localization.text("new_remote_probe.btle_log.toggle"))
-                                .font(.caption.weight(.semibold))
-                        }
-                        .toggleStyle(.checkbox)
-
-                        HStack(spacing: 8) {
-                            let statusTextKey: String = switch controller.btleLogProfileStatus {
-                            case .installed: "g9n9n.btle_log.status.installed"
-                            case .notInstalled: "g9n9n.btle_log.status.not_installed"
-                            case .unknown: "g9n9n.btle_log.status.unknown"
-                            }
-                            Image(systemName: controller.btleLogProfileStatus == .installed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                .foregroundStyle(controller.btleLogProfileStatus == .installed ? .green : .orange)
-                            Text(localization.text(statusTextKey))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        if controller.btleLogRedactedObserved {
-                            Label(localization.text("g9n9n.btle_log.redacted_warning"), systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        HStack(spacing: 8) {
-                            Button(localization.text("g9n9n.btle_log.action.install_profile")) {
-                                _ = BluetoothLoggingProfileService.openBundledProfileForInstallation()
-                                BluetoothLoggingProfileService.openDeviceManagementSettings()
-                            }
-                            .compatibilityButtonStyle(.standard)
-                            .controlSize(.small)
-
-                            Button(localization.text("g9n9n.btle_log.action.open_device_management")) {
-                                BluetoothLoggingProfileService.openDeviceManagementSettings()
-                            }
-                            .compatibilityButtonStyle(.standard)
-                            .controlSize(.small)
-
-                            Button(localization.text("g9n9n.btle_log.action.recheck")) {
-                                controller.refreshBTLELogProfileStatus()
-                            }
-                            .compatibilityButtonStyle(.standard)
-                            .controlSize(.small)
-                        }
                     }
-                    .padding(.top, 6)
-                },
-                label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: controller.shouldSuggestBTLEServerLogRecovery ? "exclamationmark.triangle.fill" : "waveform.badge.magnifyingglass")
-                            .foregroundStyle(controller.shouldSuggestBTLEServerLogRecovery ? .orange : Color.accentColor)
-                        Text(localization.text(
-                            controller.shouldSuggestBTLEServerLogRecovery
-                                ? "new_remote_probe.btle_log.prompt_detected"
-                                : "new_remote_probe.btle_log.disclosure"
-                        ))
-                        .font(.caption.weight(.semibold))
+
+                    if controller.btleLogRedactedObserved {
+                        Label(localization.text("g9n9n.btle_log.redacted_warning"), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    HStack(spacing: 8) {
+                        Button(localization.text("g9n9n.btle_log.action.install_profile")) {
+                            _ = BluetoothLoggingProfileService.openBundledProfileForInstallation()
+                            BluetoothLoggingProfileService.openDeviceManagementSettings()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        .controlSize(.small)
+
+                        Button(localization.text("g9n9n.btle_log.action.open_device_management")) {
+                            BluetoothLoggingProfileService.openDeviceManagementSettings()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        .controlSize(.small)
+
+                        Button(localization.text("g9n9n.btle_log.action.recheck")) {
+                            controller.refreshBTLELogProfileStatus()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        .controlSize(.small)
                     }
                 }
-            )
+                .padding(.top, 2)
+                .padding(.leading, 18)
+            }
         }
         .padding(10)
         .background(
@@ -573,7 +586,44 @@ struct NewRemoteProbeWizardView: View {
     }
 
     private var freeformExtraButtonSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            if !controller.customButtonRecords.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(localization.text("new_remote_probe.buttons.custom_recorded_title"))
+                        .font(.subheadline.weight(.semibold))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
+                        ForEach(controller.customButtonRecords) { record in
+                            buttonSlotCard(record)
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        controller.removeCustomButton(id: record.id)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(.secondary)
+                                            .font(.system(size: 13))
+                                            .padding(4)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(localization.text("common.action.delete"))
+                                    .accessibilityLabel(localization.text("common.action.delete"))
+                                }
+                        }
+                    }
+                }
+
+                if !controller.isCapturingFreeformButton,
+                   let activeRecord = controller.activeButtonRecord,
+                   activeRecord.slot == nil {
+                    capturedEventsPreviewBox(
+                        hidEvents: activeRecord.events,
+                        macOSKeyEvents: activeRecord.macOSKeyEvents,
+                        btleEvents: activeRecord.btleServerEvents
+                    )
+                }
+
+                Divider()
+            }
+
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.text("new_remote_probe.buttons.freeform.title"))
@@ -636,42 +686,6 @@ struct NewRemoteProbeWizardView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
                 )
-            }
-
-            if !controller.customButtonRecords.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(localization.text("new_remote_probe.buttons.custom_recorded_title"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8)], spacing: 8) {
-                        ForEach(controller.customButtonRecords) { record in
-                            buttonSlotCard(record)
-                                .overlay(alignment: .topTrailing) {
-                                    Button {
-                                        controller.removeCustomButton(id: record.id)
-                                    } label: {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .foregroundStyle(.secondary)
-                                            .font(.system(size: 13))
-                                            .padding(4)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help(localization.text("common.action.delete"))
-                                    .accessibilityLabel(localization.text("common.action.delete"))
-                                }
-                        }
-                    }
-                }
-
-                if !controller.isCapturingFreeformButton,
-                   let activeRecord = controller.activeButtonRecord,
-                   activeRecord.slot == nil {
-                    capturedEventsPreviewBox(
-                        hidEvents: activeRecord.events,
-                        macOSKeyEvents: activeRecord.macOSKeyEvents,
-                        btleEvents: activeRecord.btleServerEvents
-                    )
-                }
             }
         }
     }

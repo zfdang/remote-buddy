@@ -872,6 +872,9 @@ extension AppSettings {
         case .chromecastVoiceRemote:
             buttons = [.power, .up, .left, .ok, .right, .down, .back, .home,
                 .volumeUp, .volumeDown, .mute, .youtube, .netflix, .input]
+        case .googleStreamerVoiceRemote:
+            buttons = [.power, .up, .left, .ok, .right, .down, .back, .home,
+                .volumeUp, .volumeDown, .mute, .youtube, .netflix, .star]
         case .t1Remote:
             buttons = [.power, .back, .home, .menu, .volumeUp, .volumeDown, .mute]
         case .rc001, .rc003, .unknown:
@@ -886,6 +889,12 @@ extension AppSettings {
             bindings[.youtube] = .previousCommandLeft
             bindings[.netflix] = .nextCommandRight
             bindings[.input] = .playPause
+            secondary[.mute] = [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)]
+        } else if model == .googleStreamerVoiceRemote {
+            bindings[.mute] = .returnKey
+            bindings[.youtube] = .previousCommandLeft
+            bindings[.netflix] = .nextCommandRight
+            bindings[.star] = .playPause
             secondary[.mute] = [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)]
         }
         return RemoteDeviceMappings(
@@ -953,7 +962,7 @@ extension AppSettings {
     }
 
     static func defaultApplicationButtonProfiles(for model: RemoteModel) -> [String: ApplicationButtonProfile] {
-        guard model == .chromecastVoiceRemote else { return [:] }
+        guard model == .chromecastVoiceRemote || model == .googleStreamerVoiceRemote else { return [:] }
         return [
             defaultChromecastSafariBundleID: defaultChromecastSafariApplicationProfile,
             defaultChromecastChromeBundleID: defaultChromecastChromeApplicationProfile,

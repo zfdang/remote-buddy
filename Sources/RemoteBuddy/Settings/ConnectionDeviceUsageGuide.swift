@@ -49,7 +49,7 @@ struct ConnectionDeviceUsageGuide: Equatable {
                 voiceMode: profile.effectiveG9N9NVoiceButtonMode,
                 minutes: voiceAutoStopDuration.minutes
             )
-        case .appleSiriRemoteA2540, .appleSiriRemoteA2854, .unknown:
+        case .appleSiriRemoteA2540, .appleSiriRemoteA2854, .googleStreamerVoiceRemote, .unknown:
             return nil
         }
     }

@@ -7,6 +7,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     case appleSiriRemoteA2540 = "apple_siri_remote_a2540"
     /// Google Chromecast Voice Remote G9N9N, handled by the public ATVV/HID adapters.
     case chromecastVoiceRemote = "chromecast_voice_remote"
+    /// Google TV Streamer Voice Remote GY3LE.
+    case googleStreamerVoiceRemote = "google_streamer_voice_remote"
     /// T1-Remote air-mouse & mini-keyboard ATVV remote.
     case t1Remote = "t1_remote"
     case unknown
@@ -35,6 +37,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
             return "remote.device.model.apple_siri_remote_a2540"
         case .chromecastVoiceRemote:
             return "remote.device.model.chromecast_voice_remote"
+        case .googleStreamerVoiceRemote:
+            return "remote.device.model.google_streamer_voice_remote"
         case .t1Remote:
             return "remote.device.model.t1_remote"
         case .unknown: return "remote.device.model.unknown"
@@ -48,6 +52,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         case .appleSiriRemoteA2854: "apple-siri-remote-a2854"
         case .appleSiriRemoteA2540: "apple-siri-remote-a2540"
         case .chromecastVoiceRemote: "chromecast-voice-remote"
+        case .googleStreamerVoiceRemote: "google-streamer-gy3le"
         case .t1Remote: "t1-remote"
         case .unknown: nil
         }
@@ -57,9 +62,14 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         self == .appleSiriRemoteA2854 || self == .appleSiriRemoteA2540
     }
 
-    /// Google layout and Consumer Control report family.
+    /// Google Chromecast G9N9N layout and Consumer Control report family.
     var isChromecastRemote: Bool {
         self == .chromecastVoiceRemote
+    }
+
+    /// Google TV Streamer Voice Remote (GY3LE).
+    var isGoogleStreamerRemote: Bool {
+        self == .googleStreamerVoiceRemote
     }
 
     var isT1Remote: Bool {
@@ -68,7 +78,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
 
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
-        isChromecastRemote || isT1Remote
+        isChromecastRemote || isGoogleStreamerRemote || isT1Remote
     }
 
     /// 按 DIS 型号串识别型号。规则集中在 `XiaomiRemoteCatalog`——这里不再单独写名单。

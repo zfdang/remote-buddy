@@ -154,7 +154,7 @@ enum RemoteDeviceNamePolicy {
         switch model {
         case .rc001, .rc003: 0
         case .t1Remote: 1
-        case .chromecastVoiceRemote: 2
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote: 2
         case .appleSiriRemoteA2854, .appleSiriRemoteA2540: 3
         case .unknown: 4
         }
@@ -212,6 +212,8 @@ enum RemoteDeviceNamePolicy {
             return commonNames.contains(lowercased) || modelNames.contains(lowercased)
         case .chromecastVoiceRemote:
             return ["chromecast 遥控器", "chromecast remote"].contains(lowercased)
+        case .googleStreamerVoiceRemote:
+            return ["google tv remote", "google tv streamer voice remote", "google tv 遥控器"].contains(lowercased)
         case .t1Remote:
             return T1RemoteProtocol.isCandidateName(name)
         case .unknown:

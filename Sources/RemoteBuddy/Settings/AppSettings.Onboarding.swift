@@ -219,7 +219,7 @@ extension AppSettings {
         case .t1Remote: source = .t1Remote
         case .chromecastVoiceRemote: source = .chromecastRemote
         case .appleSiriRemoteA2540, .appleSiriRemoteA2854: source = .siriRemote
-        case .unknown, nil: source = .unselected
+        case .googleStreamerVoiceRemote, .unknown, nil: source = .unselected
         }
         setOnboardingControlSource(source)
     }

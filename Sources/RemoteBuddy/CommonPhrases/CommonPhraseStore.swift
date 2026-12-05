@@ -96,6 +96,11 @@ final class CommonPhraseStore: ObservableObject {
         [.youtube, .netflix],
         [.power, .input],
     ]
+    nonisolated static let gy3leExtraRows: [[RemoteButton?]] = [
+        [.mute, .home],
+        [.youtube, .netflix],
+        [.power, .star],
+    ]
     nonisolated static let xiaomiExtraRows: [[RemoteButton?]] = [
         [nil, .volumeUp],
         [.home, .volumeDown],
@@ -106,12 +111,13 @@ final class CommonPhraseStore: ObservableObject {
         [nil, .menu],
     ]
     nonisolated static let allExtraButtons: [RemoteButton] = [
-        .home, .mute, .menu, .tv, .volumeUp, .volumeDown, .youtube, .netflix, .power, .input,
+        .home, .mute, .menu, .tv, .volumeUp, .volumeDown, .youtube, .netflix, .power, .input, .star,
     ]
     nonisolated static let buttons = baseButtons + allExtraButtons
     nonisolated static func extraButtonRows(for model: RemoteModel?) -> [[RemoteButton?]] {
         switch model {
         case .chromecastVoiceRemote: chromecastExtraRows
+        case .googleStreamerVoiceRemote: gy3leExtraRows
         case .rc001, .rc003, .unknown: xiaomiExtraRows
         case .t1Remote: t1ExtraRows
         case .appleSiriRemoteA2854, .appleSiriRemoteA2540, nil: []

@@ -168,8 +168,16 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         !standardButtonRecords.isEmpty && remainingStandardButtonCount == 0
     }
 
+    var hasUnsavedFreeformDraft: Bool {
+        isCapturingFreeformButton && (
+            !freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !freeformButtonEvents.isEmpty ||
+            !freeformButtonMacOSKeyEvents.isEmpty
+        )
+    }
+
     var canProceedFromButtonCapture: Bool {
-        allStandardButtonsResolved && !isCapturingFreeformButton
+        allStandardButtonsResolved && !hasUnsavedFreeformDraft
     }
 
     var activeButtonRecord: NewRemoteProbeButtonRecord? {
@@ -590,6 +598,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         )
         buttonRecords.append(record)
         log("BUTTON recorded custom=\(record.logIdentifier) hid_events=\(record.events.count) macos_key_events=\(record.macOSKeyEvents.count)")
+        isCapturingFreeformButton = false
         freeformButtonLabel = ""
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()

@@ -1491,11 +1491,10 @@
 "new_remote_probe.buttons.skip" = "Skip";
 "new_remote_probe.buttons.recent_events" = "Recent Key Codes & HID Reports";
 "new_remote_probe.buttons.freeform.title" = "Record Extra Buttons";
-"new_remote_probe.buttons.freeform.detail" = "Click Record Extra Button, press any additional button on the remote, enter a short description (e.g., Mute, Star, YouTube), then click Save & Next to continue.";
-"new_remote_probe.buttons.freeform.start" = "Record Extra Button";
+"new_remote_probe.buttons.freeform.detail" = "Click Record Button, press any additional button on the remote, enter a short description (e.g., Mute, Star, YouTube), then click Save. Click Record Button again to add more.";
+"new_remote_probe.buttons.freeform.start" = "Record Button";
 "new_remote_probe.buttons.freeform.waiting" = "Press the physical button on the remote, then describe it below:";
 "new_remote_probe.buttons.freeform.placeholder" = "Describe this button, e.g., Star button / YouTube / Input";
-"new_remote_probe.buttons.freeform.save_next" = "Save & Next";
 "new_remote_probe.voice.instructions" = "Run the three tests below to determine whether this remote supports tap mode, hold-to-talk mode, and host-initiated microphone open.";
 "new_remote_probe.voice.privacy_note" = "Privacy: Only control commands and audio packet counts/sizes/durations are recorded. No audio or transcripts are saved.";
 "new_remote_probe.voice.start" = "Start Test";

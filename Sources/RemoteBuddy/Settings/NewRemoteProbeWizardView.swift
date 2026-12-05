@@ -508,7 +508,7 @@ struct NewRemoteProbeWizardView: View {
                         )
                         .textFieldStyle(.roundedBorder)
 
-                        Button(localization.text("new_remote_probe.buttons.freeform.save_next")) {
+                        Button(localization.text("common.action.save")) {
                             controller.commitFreeformButtonAndPrepareNext()
                         }
                         .compatibilityButtonStyle(.prominent)

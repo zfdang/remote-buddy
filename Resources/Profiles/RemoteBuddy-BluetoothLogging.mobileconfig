@@ -36,9 +36,9 @@
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
-	<string>Enables private data in macOS Unified Logs only for the com.apple.bluetooth subsystem so Remote Buddy can recover short G9N9N Bluetooth remote key reports dropped by BTLEServer. You can inspect or remove this profile anytime in System Settings → General → Device Management.</string>
+	<string>Enables private data in macOS Unified Logs only for the com.apple.bluetooth subsystem so Remote Buddy can recover short Bluetooth remote key reports dropped by BTLEServer. You can inspect or remove this profile anytime in System Settings → General → Device Management.</string>
 	<key>PayloadDisplayName</key>
-	<string>Remote Buddy — G9N9N Bluetooth Logging</string>
+	<string>Remote Buddy — Bluetooth Logging</string>
 	<key>PayloadIdentifier</key>
 	<string>com.zfdang.remote-buddy.g9n9n-bluetooth-logging</string>
 	<key>PayloadOrganization</key>

@@ -146,7 +146,7 @@ for path in files:
     width, height = dimensions(path)
     assert width > 0 and height > 0, f'Empty image: {path}'
 
-profile_path = resources / 'Profiles' / 'RemoteBuddy-G9N9N-BluetoothLogging.mobileconfig'
+profile_path = resources / 'Profiles' / 'RemoteBuddy-BluetoothLogging.mobileconfig'
 assert profile_path.is_file(), f'Missing logging profile: {profile_path}'
 profile_plist = plistlib.loads(profile_path.read_bytes())
 assert profile_plist.get('PayloadType') == 'Configuration', f'Invalid PayloadType in {profile_path}'

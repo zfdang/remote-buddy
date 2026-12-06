@@ -53,7 +53,7 @@ Updated input report for ID #2: <private>
 - **不开启 `Persist = Debug`**（不强迫系统将海量蓝牙 debug 日志持久化写入磁盘，仅影响实时 `log stream` 内存流）；
 - 描述文件可由用户在 **系统设置 → 通用 → 设备管理** 中随时审查并一键移除。
 
-应用内置描述文件路径为 `Resources/Profiles/RemoteBuddy-G9N9N-BluetoothLogging.mobileconfig`，核心 payload 如下：
+应用内置描述文件路径为 `Resources/Profiles/RemoteBuddy-BluetoothLogging.mobileconfig`，核心 payload 如下：
 
 ```xml
 <key>PayloadType</key>

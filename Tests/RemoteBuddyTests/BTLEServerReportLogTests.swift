@@ -510,11 +510,14 @@ struct BTLEServerReportLogTests {
 
     @Test func bundledMobileconfigResourceIsValidAndScopedOnlyToBluetooth() throws {
         let url = try #require(BluetoothLoggingProfileService.bundledProfileURL())
+        #expect(url.lastPathComponent == "RemoteBuddy-BluetoothLogging.mobileconfig")
         let data = try Data(contentsOf: url)
         let plist = try #require(
             try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
         )
         #expect((plist["PayloadType"] as? String) == "Configuration")
+        #expect((plist["PayloadDisplayName"] as? String) == "Remote Buddy — Bluetooth Logging")
+        #expect((plist["PayloadDescription"] as? String)?.contains("G9N9N") == false)
         #expect((plist["PayloadRemovalDisallowed"] as? Bool) == false)
         let items = try #require(plist["PayloadContent"] as? [[String: Any]])
         let logging = try #require(items.first { ($0["PayloadType"] as? String) == "com.apple.system.logging" })

@@ -8,7 +8,7 @@ enum BluetoothLoggingProfileStatus: String, Equatable, Sendable {
 }
 
 enum BluetoothLoggingProfileService {
-    static let profileResourceName = "RemoteBuddy-G9N9N-BluetoothLogging"
+    static let profileResourceName = "RemoteBuddy-BluetoothLogging"
     static let profileSubdirectory = "Profiles"
     static let profileFileName = "\(profileResourceName).mobileconfig"
 

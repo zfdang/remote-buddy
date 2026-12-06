@@ -270,41 +270,14 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         let model: RemoteModel
     }
 
-    struct BTLEServerLogMonitorTargetConfiguration: Equatable {
-        let profileID: UUID
-        let bluetoothIdentifier: UUID
-        let model: RemoteModel
-    }
-
     struct HIDMonitoringConfiguration: Equatable {
         let powerKeySuppressed: Bool
         let waitForMatchingServices: Bool
         let allowedLocationIDs: Set<UInt32>?
         let targets: [HIDMonitorTargetConfiguration]
-        let btleLogTargets: [BTLEServerLogMonitorTargetConfiguration]
         let compatibleHIDIdentities: [RemoteHIDIdentity]
         let excludedDiscoveryFingerprints: Set<String>
         let monitoringPermissions: HIDMonitoringPermissions
-
-        init(
-            powerKeySuppressed: Bool,
-            waitForMatchingServices: Bool,
-            allowedLocationIDs: Set<UInt32>?,
-            targets: [HIDMonitorTargetConfiguration],
-            btleLogTargets: [BTLEServerLogMonitorTargetConfiguration] = [],
-            compatibleHIDIdentities: [RemoteHIDIdentity],
-            excludedDiscoveryFingerprints: Set<String>,
-            monitoringPermissions: HIDMonitoringPermissions
-        ) {
-            self.powerKeySuppressed = powerKeySuppressed
-            self.waitForMatchingServices = waitForMatchingServices
-            self.allowedLocationIDs = allowedLocationIDs
-            self.targets = targets
-            self.btleLogTargets = btleLogTargets
-            self.compatibleHIDIdentities = compatibleHIDIdentities
-            self.excludedDiscoveryFingerprints = excludedDiscoveryFingerprints
-            self.monitoringPermissions = monitoringPermissions
-        }
     }
 
     var hidPowerKeySuppressed = false

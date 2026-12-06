@@ -458,6 +458,7 @@ extension BluetoothRemoteBridge {
                 if hasModelNumber {
                     googleReadiness.expectModelNumber()
                 } else {
+                    googleModelNumberUnavailableReason = "characteristic_missing"
                     googleReadiness.resolveModelNumber(nil)
                 }
             } else if !hasModelNumber {
@@ -634,6 +635,7 @@ extension BluetoothRemoteBridge {
                     "BLE MODEL read_failed " + AppLogger.errorFields(error)
                 )
                 if candidateFamily == .googleATVV {
+                    googleModelNumberUnavailableReason = "read_failed"
                     googleReadiness.resolveModelNumber(nil)
                     notifyGoogleModelIfResolved(generation: generation)
                 } else {
@@ -726,6 +728,7 @@ extension BluetoothRemoteBridge {
             guard let modelNumber = String(data: data, encoding: .utf8) else {
                 AppLogger.shared.write("BLE MODEL unreadable")
                 if candidateFamily == .googleATVV {
+                    googleModelNumberUnavailableReason = "unreadable"
                     googleReadiness.resolveModelNumber(nil)
                     notifyGoogleModelIfResolved(generation: generation)
                 } else {
@@ -737,6 +740,7 @@ extension BluetoothRemoteBridge {
             let normalizedModelNumber = modelNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             if candidateFamily == .googleATVV {
                 AppLogger.shared.write("BLE MODEL observed modelNumber=\(normalizedModelNumber)")
+                googleModelNumberUnavailableReason = nil
                 googleReadiness.resolveModelNumber(deviceInformation.modelNumber)
                 notifyGoogleModelIfResolved(generation: generation)
                 return
@@ -783,6 +787,14 @@ extension BluetoothRemoteBridge {
 
     private func notifyGoogleModelIfResolved(generation: UInt64) {
         guard let model = googleReadiness.identifiedModel else { return }
+        if model == .googleStreamerVoiceRemote,
+           reportedHIDIdentity == .googleStreamer,
+           let fallbackReason = googleModelNumberUnavailableReason {
+            AppLogger.shared.write(
+                "BLE MODEL fallback=google_streamer_voice_remote identity=18D1:9451 reason=\(fallbackReason)"
+            )
+            googleModelNumberUnavailableReason = nil
+        }
         if identifiedModel != model {
             identifiedModel = model
             delegate?.bluetoothBridge(self, didIdentifyRemoteModel: model)

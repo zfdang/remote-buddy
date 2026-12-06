@@ -317,11 +317,12 @@ extension BluetoothRemoteBridge {
             deviceInformation.capabilities = parsed
             capabilities = parsed
             AppLogger.shared.write(
-                "ATVV CAPS version=\(parsed.version) codec=\(parsed.selectedCodec) frame=\(parsed.frameSize)"
+                "ATVV CAPS version=\(parsed.version) codec=\(parsed.selectedCodec) frame=\(parsed.frameSize) " +
+                    "rate=\(Int(parsed.sampleRate)) format=\(parsed.frameFormat.rawValue)"
             )
             if !ATVVProtocol.supportsAudio(sampleRate: parsed.sampleRate) ||
                 !ATVVProtocol.supportsFrameSize(parsed.frameSize) {
-                rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_16khz_codec"))
+                rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
                 return
             }
             capabilitiesConfirmed = true
@@ -375,7 +376,7 @@ extension BluetoothRemoteBridge {
             if bytes.count >= 3 {
                 let codec = bytes[2]
                 guard codec == 0x01 || codec == 0x02 else {
-                    rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_8khz_codec"))
+                    rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
                     return
                 }
                 candidate = ATVVCapabilities(
@@ -388,7 +389,7 @@ extension BluetoothRemoteBridge {
                 )
             }
             guard ATVVProtocol.supportsAudio(sampleRate: candidate.sampleRate) else {
-                rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_8khz_codec"))
+                rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
                 return
             }
             capabilities = candidate

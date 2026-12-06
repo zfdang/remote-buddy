@@ -1,8 +1,8 @@
 import Foundation
 
-enum ATVVFrameFormat: Equatable, Sendable {
-    case rawADPCM
-    case inBandSixByteHeader
+enum ATVVFrameFormat: String, Equatable, Sendable {
+    case rawADPCM = "raw_adpcm"
+    case inBandSixByteHeader = "in_band_6b"
 }
 
 enum ATVVProtocol {

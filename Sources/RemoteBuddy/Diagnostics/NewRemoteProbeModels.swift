@@ -274,9 +274,15 @@ struct NewRemoteProbeVoicePacketEvent: Equatable, Codable {
     }
 }
 
-/// Privacy-safe metadata summary of BLE audio stream packets.
-/// Stores packet counts, byte lengths, and timestamps, plus optional 4-byte framing prefixes
-/// for the first 2 packets (exported only when the user explicitly opts in).
+struct NewRemoteProbeAudioPacketSummary: Equatable, Codable {
+    let elapsedMilliseconds: Int
+    let byteCount: Int
+}
+
+/// Privacy-safe protocol metadata summary of BLE audio stream packets.
+/// Stores packet counts, byte lengths, relative packet timing for the first 24 packets,
+/// and leading protocol header prefixes (up to 16 hex bytes of the first 8 packets),
+/// without decoding or saving any voice audio or transcripts.
 struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     var characteristicUUIDs: [String] = []
     var packetCount: Int = 0
@@ -286,9 +292,11 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     var firstPacketElapsedMilliseconds: Int? = nil
     var lastPacketElapsedMilliseconds: Int? = nil
     var sampleHeaderPrefixesHex: [String] = []
+    var samplePacketTimeline: [NewRemoteProbeAudioPacketSummary] = []
 
-    static let maxSampleHeaderCount = 2
-    static let maxHeaderPrefixBytes = 4
+    static let maxSampleHeaderCount = 8
+    static let maxHeaderPrefixBytes = 16
+    static let maxSamplePacketTimelineCount = 24
 
     var streamDurationMilliseconds: Int {
         guard let first = firstPacketElapsedMilliseconds, let last = lastPacketElapsedMilliseconds else {
@@ -313,6 +321,14 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
             firstPacketElapsedMilliseconds = elapsedMilliseconds
         }
         lastPacketElapsedMilliseconds = elapsedMilliseconds
+        if samplePacketTimeline.count < Self.maxSamplePacketTimelineCount {
+            samplePacketTimeline.append(
+                NewRemoteProbeAudioPacketSummary(
+                    elapsedMilliseconds: elapsedMilliseconds,
+                    byteCount: byteCount
+                )
+            )
+        }
     }
 
     mutating func recordPacket(
@@ -749,6 +765,14 @@ struct NewRemoteProbeReport: Equatable {
         }
         if !attempt.audioStreamStats.sampleHeaderPrefixesHex.isEmpty {
             lines.append("  audio_header_prefixes=\(attempt.audioStreamStats.sampleHeaderPrefixesHex.joined(separator: " | "))")
+        }
+        if !attempt.audioStreamStats.samplePacketTimeline.isEmpty {
+            let baseMs = attempt.audioStreamStats.firstPacketElapsedMilliseconds
+                ?? attempt.audioStreamStats.samplePacketTimeline[0].elapsedMilliseconds
+            let timeline = attempt.audioStreamStats.samplePacketTimeline.map { entry in
+                "+\(max(0, entry.elapsedMilliseconds - baseMs))ms:\(entry.byteCount)B"
+            }
+            lines.append("  audio_packet_timeline=\(timeline.joined(separator: " "))")
         }
         for event in attempt.controlEvents.prefix(40) {
             if let hex = event.payloadHex {

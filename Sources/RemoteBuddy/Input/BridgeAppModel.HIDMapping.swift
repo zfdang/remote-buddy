@@ -388,23 +388,11 @@ extension BridgeAppModel {
                 model: profile.model
             )
         }
-        let btleLogTargets = settings.remoteDeviceProfiles.compactMap { profile -> BTLEServerLogMonitorTargetConfiguration? in
-            guard RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery,
-                  profile.hidFingerprint == nil,
-                  let bluetoothIdentifier = profile.bluetoothIdentifier
-            else { return nil }
-            return BTLEServerLogMonitorTargetConfiguration(
-                profileID: profile.id,
-                bluetoothIdentifier: bluetoothIdentifier,
-                model: profile.model
-            )
-        }
         let desiredConfiguration = HIDMonitoringConfiguration(
             powerKeySuppressed: powerKeySuppressed,
             waitForMatchingServices: !voiceFunctionMapper.hasMatchingServices,
             allowedLocationIDs: allowedLocationIDs,
             targets: targets,
-            btleLogTargets: btleLogTargets,
             compatibleHIDIdentities: settings.compatibleHIDIdentities(for: .allSupported),
             excludedDiscoveryFingerprints: settings.excludedForgottenHIDFingerprints(),
             monitoringPermissions: permissions.monitoringPermissions
@@ -442,12 +430,6 @@ extension BridgeAppModel {
                 waitForMatchingServices: desiredConfiguration.waitForMatchingServices
             )
         }
-        for target in btleLogTargets {
-            btleLogMonitors[target.profileID] = makeHIDMonitor(
-                profileID: target.profileID,
-                targetFingerprint: nil
-            )
-        }
         startHIDDiscoveryIfNeeded()
         let monitors = Array(hidMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])
         let allMonitorsHealthy = !monitors.isEmpty && monitors.allSatisfy { $0.isMonitoring }
@@ -469,9 +451,7 @@ extension BridgeAppModel {
               appliedHIDMonitoringConfiguration == desiredConfiguration
         else { return false }
         let expectedFingerprints = Set(desiredConfiguration.targets.map(\.fingerprint))
-        let expectedBTLEProfileIDs = Set(desiredConfiguration.btleLogTargets.map(\.profileID))
         guard Set(hidMonitors.keys) == expectedFingerprints,
-              Set(btleLogMonitors.keys) == expectedBTLEProfileIDs,
               let discoveryHIDMonitor
         else { return false }
         let monitors = Array(hidMonitors.values) + [discoveryHIDMonitor]
@@ -705,9 +685,35 @@ extension BridgeAppModel {
             AppLogger.shared.write("HID BTLE_LOG source=stopped")
         }
         hidMonitors.values.forEach { $0.cancelBTLEServerLogInteractions() }
-        btleLogMonitors.values.forEach { $0.cancelBTLEServerLogInteractions() }
+        btleLogMonitors.values.forEach {
+            $0.cancelBTLEServerLogInteractions()
+            $0.stop()
+        }
+        btleLogMonitors.removeAll()
         if clearingRedactedObservation {
             btleServerLogRedactedObserved = false
+        }
+    }
+
+    private func synchronizeBTLEServerLogMonitors(targetPeripherals: Set<UUID>) {
+        let eligibleProfileIDs = Set(
+            settings.remoteDeviceProfiles.compactMap { profile -> UUID? in
+                guard RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery,
+                      profile.hidFingerprint == nil,
+                      let bleID = profile.bluetoothIdentifier,
+                      targetPeripherals.contains(bleID)
+                else { return nil }
+                return profile.id
+            }
+        )
+        for profileID in Array(btleLogMonitors.keys) where !eligibleProfileIDs.contains(profileID) {
+            btleLogMonitors.removeValue(forKey: profileID)?.stop()
+        }
+        for profileID in eligibleProfileIDs where btleLogMonitors[profileID] == nil {
+            btleLogMonitors[profileID] = makeHIDMonitor(
+                profileID: profileID,
+                targetFingerprint: nil
+            )
         }
     }
 
@@ -744,6 +750,7 @@ extension BridgeAppModel {
             stopBTLEServerLogSource(clearingRedactedObservation: shouldClearRedacted)
             return
         }
+        synchronizeBTLEServerLogMonitors(targetPeripherals: chromecastPeripherals)
         if let existing = btleServerReportLogSource {
             existing.updatePeripherals(chromecastPeripherals)
             startBluetoothLoggingProfileMonitorIfNeeded()

@@ -289,4 +289,37 @@ struct ZTKAIR57ProtocolTests {
 
         monitor.stop()
     }
+
+    @Test @MainActor func btleLogMonitorLifecycleIsGatedOnOptInAndInstalledProfile() async {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let bleID = UUID()
+        let profileID = settings.registerBluetoothRemote(identifier: bleID, model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(profileID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: profileID)
+        settings.completeOnboarding()
+
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+            }
+        )
+        model.bluetoothLoggingProfileStatusProvider = { .installed }
+        defer {
+            model.setG9N9NBluetoothLogRecoveryEnabled(false)
+            model.stop()
+        }
+        model.started = true
+        model.synchronizeBTLEServerLogSource()
+        #expect(model.btleLogMonitors.isEmpty)
+
+        model.setG9N9NBluetoothLogRecoveryEnabled(true)
+        await model.bluetoothLoggingProfileRefreshTask?.value
+        #expect(model.btleLogMonitors[profileID] != nil)
+
+        model.setG9N9NBluetoothLogRecoveryEnabled(false)
+        #expect(model.btleLogMonitors.isEmpty)
+    }
 }

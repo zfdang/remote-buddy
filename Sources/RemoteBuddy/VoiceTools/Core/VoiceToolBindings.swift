@@ -1,39 +1,38 @@
 import Foundation
 
-enum VoiceGestureMode: String, CaseIterable, Codable, Identifiable {
+enum VoiceGestureMode: String, CaseIterable, Codable, Identifiable, Sendable {
     case hold
     case toggle
 
     var id: String { rawValue }
 }
 
-enum VoiceToolBindingSource: String, Codable {
+enum VoiceToolBindingSource: String, Codable, Sendable {
     case documentedDefault = "documented_default"
     case userLearned = "user_learned"
     case manuallyConfirmed = "manually_confirmed"
 }
 
-enum VoiceToolBindingValidationState: String, Codable {
+enum VoiceToolBindingValidationState: String, Codable, Sendable {
     case staged
     case verified
     case failed
 }
 
-enum VoiceToolEvidenceState: String, Codable {
+enum VoiceToolEvidenceState: String, Codable, Sendable {
     case verified
     case pending
     case stale
     case unknown
 }
 
-enum VoiceToolInstallationProbe: String, Codable {
+enum VoiceToolInstallationProbe: String, Codable, Sendable {
     case inputSource
     case applicationBundle
     case none
 }
 
-
-struct VoiceToolUserBinding: Codable, Equatable {
+struct VoiceToolUserBinding: Codable, Equatable, Sendable {
     let tool: OnboardingVoiceTool
     let shortcut: VoiceKeyMode
     let gestureMode: VoiceGestureMode
@@ -49,4 +48,3 @@ struct VoiceToolUserBinding: Codable, Equatable {
         return copy
     }
 }
-

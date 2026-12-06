@@ -90,6 +90,7 @@ extension SettingsView {
 
     private func integrationToolCard(_ tool: OnboardingVoiceTool) -> some View {
         let isSelected = settings.onboardingVoiceTool == tool
+        let settingsLink = tool.descriptor.supplementalLink.flatMap { $0.showsInSettingsCard ? $0 : nil }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(localization.text(tool.titleKey))
@@ -107,9 +108,9 @@ extension SettingsView {
             Text(localization.text(tool.detailKey))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if tool == .voiceBuddy {
-                Link(destination: AppLinks.voiceBuddyWebsite(for: localization.locale)) {
-                    Text(localization.text("onboarding.voice_tool.voice_buddy.website"))
+            if let settingsLink {
+                Link(destination: settingsLink.destination(localization.locale)) {
+                    Text(localization.text(settingsLink.linkTitleKey))
                         .font(.caption.weight(.semibold))
                 }
             }
@@ -127,29 +128,21 @@ extension SettingsView {
                     lineWidth: isSelected ? 1.5 : 1
                 )
         }
-        .accessibilityElement(children: tool == .voiceBuddy ? .contain : .combine)
+        .accessibilityElement(children: settingsLink != nil ? .contain : .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var bypassSwitchTitle: String {
-        switch settings.onboardingVoiceTool {
-        case .weixin:
-            return localization.text("settings.integration.bypass_switch_title.weixin")
-        case .doubao:
-            return localization.text("settings.integration.bypass_switch_title.doubao")
-        default:
-            return localization.text("settings.integration.bypass_switch_title")
-        }
+        localization.text(
+            settings.onboardingVoiceTool.descriptor.bypassInputSourceSwitchTitleKey
+                ?? "settings.integration.bypass_switch_title"
+        )
     }
 
     private var bypassSwitchDetail: String {
-        switch settings.onboardingVoiceTool {
-        case .weixin:
-            return localization.text("settings.integration.bypass_switch_detail.weixin")
-        case .doubao:
-            return localization.text("settings.integration.bypass_switch_detail.doubao")
-        default:
-            return localization.text("settings.integration.bypass_switch_detail")
-        }
+        localization.text(
+            settings.onboardingVoiceTool.descriptor.bypassInputSourceSwitchDetailKey
+                ?? "settings.integration.bypass_switch_detail"
+        )
     }
 }

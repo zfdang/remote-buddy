@@ -22,18 +22,13 @@ extension OnboardingView {
     }
 
     func fnTapExplanationText(fallbackKey: String) -> String {
+        let descriptor = settings.onboardingVoiceTool.descriptor
         if settings.onboardingControlSource == .t1Remote {
             return voiceToolGuideText(
-                settings.onboardingVoiceTool == .macosDictation
-                    ? "onboarding.voice_tool.t1_dictation_fn_tap_explanation"
-                    : "onboarding.voice_test.t1_fn_tap_explanation"
+                descriptor.t1FnTapExplanationKey ?? "onboarding.voice_test.t1_fn_tap_explanation"
             )
         }
-        return voiceToolGuideText(
-            settings.onboardingVoiceTool == .macosDictation
-                ? "onboarding.voice_tool.dictation_fn_tap_explanation"
-                : fallbackKey
-        )
+        return voiceToolGuideText(descriptor.fnTapExplanationKey ?? fallbackKey)
     }
 
     var externalToolGlobalVoiceConfirmationRequired: Bool {
@@ -162,18 +157,7 @@ extension OnboardingView {
     }
 
     func voiceToolIcon(_ tool: OnboardingVoiceTool) -> String {
-        switch tool {
-        case .weixin: return "message.fill"
-        case .doubao: return "quote.bubble.fill"
-        case .chatterfly: return "waveform"
-        case .voiceBuddy: return "waveform.circle.fill"
-        case .bageshuo: return "waveform.and.mic"
-        case .typeless: return "waveform.badge.mic"
-        case .wisprFlow: return "waveform.path"
-        case .macosDictation: return "mic.fill"
-        case .other: return "ellipsis.circle.fill"
-        case .unselected: return "circle"
-        }
+        tool.descriptor.iconSystemName
     }
 
     func controlSourceIcon(_ source: OnboardingControlSource) -> String {

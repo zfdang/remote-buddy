@@ -196,17 +196,7 @@ extension OnboardingView {
     }
 
     private var microphoneGuideScreenshotResourceName: String? {
-        switch settings.onboardingVoiceTool {
-        case .weixin: "weixin-input-microphone"
-        case .doubao: "doubao-input-microphone"
-        case .bageshuo: "bageshuo-input-microphone"
-        case .chatterfly: "chatterfly-input-microphone"
-        case .voiceBuddy: "voicebuddy-setting-mic"
-        case .typeless: "typeless-input-microphone"
-        case .wisprFlow: "wispr-flow-input-microphone"
-        case .macosDictation: "macos-dictation-microphone"
-        case .other, .unselected: nil
-        }
+        settings.onboardingVoiceTool.descriptor.microphoneGuideScreenshotResourceName
     }
 
     var externalToolMicrophoneConfigurationCard: some View {

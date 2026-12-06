@@ -4,7 +4,7 @@ import Foundation
 import IOKit.hidsystem
 
 /// The complete trigger held for a voice session.
-enum VoiceKeyMode: Hashable, RawRepresentable, Codable, CaseIterable, Identifiable {
+enum VoiceKeyMode: Hashable, RawRepresentable, Codable, CaseIterable, Identifiable, Sendable {
     case function
     case leftCommand
     case rightCommand

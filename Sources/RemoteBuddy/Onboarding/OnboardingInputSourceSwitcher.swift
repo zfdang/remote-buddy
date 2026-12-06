@@ -89,7 +89,7 @@ enum OnboardingInputSourceSwitcher {
     static func availability(
         for voiceTool: OnboardingVoiceTool
     ) -> OnboardingVoiceToolAvailability {
-        let profile = VoiceToolAdapterProfile.profile(for: voiceTool)
+        let descriptor = VoiceToolRegistry.descriptor(for: voiceTool)
         if let inputSourceID = voiceTool.preferredInputSourceID {
             return inputSource(withID: inputSourceID, includeAllInstalled: true) == nil
                 ? .notInstalled
@@ -102,7 +102,7 @@ enum OnboardingInputSourceSwitcher {
                 : .available
         }
 
-        return profile.installationProbe == .none ? .unknown : .available
+        return descriptor.installationProbe == .none ? .unknown : .available
     }
 
     /// Checks whether the configured voice tool is ready for live voice sessions (including

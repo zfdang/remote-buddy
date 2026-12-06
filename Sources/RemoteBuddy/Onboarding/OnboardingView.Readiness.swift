@@ -71,31 +71,32 @@ extension OnboardingView {
 
     var allRecognizedVoiceToolsUnavailable: Bool {
         visibleVoiceTools
-            .filter { VoiceToolAdapterProfile.profile(for: $0).installationProbe != .none }
+            .filter { VoiceToolRegistry.descriptor(for: $0).installationProbe != .none }
             .allSatisfy { voiceToolAvailability[$0] == .notInstalled }
     }
 
     private var voiceToolSelectionIsValid: Bool {
         let tool = settings.onboardingVoiceTool
         guard tool != .unselected else { return false }
-        return VoiceToolAdapterProfile.profile(for: tool).installationProbe == .none ||
+        return VoiceToolRegistry.descriptor(for: tool).installationProbe == .none ||
             voiceToolAvailability[tool] == .available
     }
 
     var voiceToolRequiresHoldConfirmation: Bool {
-        VoiceToolAdapterProfile.profile(for: settings.onboardingVoiceTool).supportedModes == [.hold]
+        VoiceToolRegistry.descriptor(for: settings.onboardingVoiceTool).supportedModes == [.hold]
             && settings.selectedVoiceTrigger.voiceFnTapModeEnabled
     }
 
     var voiceToolRequiresTapConfirmation: Bool {
-        VoiceToolAdapterProfile.profile(for: settings.onboardingVoiceTool).supportedModes == [.toggle]
+        VoiceToolRegistry.descriptor(for: settings.onboardingVoiceTool).supportedModes == [.toggle]
             && !settings.selectedVoiceTrigger.voiceFnTapModeEnabled
     }
 
     var voiceToolBlockingHintKey: String? {
         if settings.onboardingVoiceTool == .unselected { return "onboarding.voice_tool.choose_required" }
         if !voiceToolSelectionIsValid { return "onboarding.voice_tool.install_required" }
-        if settings.onboardingVoiceTool == .macosDictation && settings.selectedVoiceTrigger.voiceKeyMode != .function {
+        if let requiredShortcut = settings.onboardingVoiceTool.descriptor.requiredShortcut,
+           settings.selectedVoiceTrigger.voiceKeyMode != requiredShortcut {
             return "onboarding.voice_tool.trigger_incompatible"
         }
         if voiceToolRequiresHoldConfirmation { return "onboarding.voice_tool.hold_required" }

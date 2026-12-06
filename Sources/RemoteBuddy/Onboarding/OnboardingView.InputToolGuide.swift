@@ -31,9 +31,7 @@ extension OnboardingView {
         return OnboardingInputMethodGuideView(
             title: localization.text("onboarding.voice_tool.guide.title"),
             detail: localization.text("onboarding.voice_tool.guide.detail"),
-            otherBannerText: tool == .other
-                ? localization.text("onboarding.voice_tool.other.setup_detail")
-                : nil,
+            otherBannerText: tool.descriptor.guideBannerDetailKey.map { localization.text($0) },
             steps: steps,
             selectedIndex: selectedIndex,
             viewedStepIDs: viewedInputMethodGuideSteps,
@@ -160,163 +158,10 @@ extension OnboardingView {
     func inputMethodGuideSteps(
         for tool: OnboardingVoiceTool
     ) -> [OnboardingInputMethodGuideStep] {
-        let toolSteps: [OnboardingInputMethodGuideStep]
-        switch tool {
-        case .doubao:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.select_doubao",
-                    content: .screenshot("doubao-menu")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_doubao",
-                    content: .screenshot("doubao-settings")
-                ),
-            ]
-        case .weixin:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.select_weixin",
-                    content: .screenshot("weixin-input-menu")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_weixin",
-                    content: .screenshot("weixin-input-settings")
-                ),
-            ]
-        case .bageshuo:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_bageshuo",
-                    content: .screenshot("bageshuo-menu")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_bageshuo",
-                    content: .screenshot("bageshuo-settings")
-                ),
-            ]
-        case .typeless:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_typeless",
-                    content: .instruction(
-                        systemImage: "waveform.badge.mic",
-                        detailKey: "onboarding.voice_tool.guide.open_typeless.detail"
-                    )
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_typeless",
-                    content: .screenshot("typeless-settings")
-                ),
-            ]
-        case .wisprFlow:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_wispr_flow",
-                    content: .instruction(
-                        systemImage: "waveform.path",
-                        detailKey: "onboarding.voice_tool.guide.open_wispr_flow.detail"
-                    )
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_wispr_flow",
-                    content: .screenshot("wispr-flow-settings")
-                ),
-            ]
-        case .chatterfly:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_chatterfly",
-                    content: .instruction(systemImage: "waveform", detailKey: "onboarding.voice_tool.guide.open_chatterfly.detail")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_chatterfly",
-                    content: .screenshot("chatterfly-settings")
-                ),
-            ]
-        case .voiceBuddy:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_voice_buddy",
-                    content: .instruction(systemImage: "waveform.circle.fill", detailKey: "onboarding.voice_tool.guide.open_voice_buddy.detail")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_voice_buddy",
-                    content: .screenshot("voicebuddy-setting-fn")
-                ),
-            ]
-        case .macosDictation:
-            // Dictation needs 🌐 assigned to it, so the generic "release system Fn"
-            // step does not apply.
-            return [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.enable_dictation",
-                    content: .screenshot("macos-dictation-enable")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_dictation",
-                    content: .screenshot("macos-dictation-shortcut")
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 3,
-                    titleKey: "onboarding.voice_tool.guide.select_microphone",
-                    content: .microphoneIntegration
-                ),
-            ]
-        case .other:
-            toolSteps = [
-                OnboardingInputMethodGuideStep(
-                    id: 1,
-                    titleKey: "onboarding.voice_tool.guide.open_other",
-                    content: .instruction(
-                        systemImage: "mic.fill",
-                        detailKey: "onboarding.voice_tool.guide.open_other.detail"
-                    )
-                ),
-                OnboardingInputMethodGuideStep(
-                    id: 2,
-                    titleKey: "onboarding.voice_tool.guide.configure_other",
-                    content: .instruction(
-                        systemImage: "globe",
-                        detailKey: "onboarding.voice_tool.guide.configure_other.detail"
-                    )
-                ),
-            ]
-        case .unselected:
-            return []
-        }
-
-        var steps = toolSteps + [
-            OnboardingInputMethodGuideStep(
-                id: 3,
-                titleKey: "onboarding.voice_tool.guide.select_microphone",
-                content: .microphoneIntegration
-            ),
-        ]
-        if settings.selectedVoiceTrigger.voiceKeyMode == .function {
-            steps.append(OnboardingInputMethodGuideStep(
-                id: 4,
-                titleKey: "onboarding.voice_tool.guide.release_system_fn",
-                content: .systemFunctionKey
-            ))
-        }
-        return steps
+        VoiceToolRegistry.guideSteps(
+            for: tool,
+            voiceKeyMode: settings.selectedVoiceTrigger.voiceKeyMode
+        )
     }
 
     var voiceToolGuideGesture: VoiceGestureMode {
@@ -330,24 +175,7 @@ extension OnboardingView {
     static func screenshotShortcutCallout(
         for resourceName: String
     ) -> OnboardingGuideScreenshotShortcutCallout? {
-        switch resourceName {
-        case "weixin-input-settings":
-            .init(trailingX: 0.785, centerY: 0.317)
-        case "doubao-settings":
-            .init(trailingX: 0.795, centerY: 0.236)
-        case "bageshuo-settings":
-            .init(trailingX: 0.722, centerY: 0.220)
-        case "chatterfly-settings":
-            .init(trailingX: 0.700, centerY: 0.262)
-        case "voicebuddy-setting-fn":
-            .init(trailingX: 0.832, centerY: 0.348)
-        case "typeless-settings":
-            .init(trailingX: 0.695, centerY: 0.298)
-        case "wispr-flow-settings":
-            .init(trailingX: 0.283, centerY: 0.259)
-        default:
-            nil
-        }
+        VoiceToolRegistry.screenshotMetadata(for: resourceName)?.shortcutCallout
     }
 
     static func aspectFitRect(imageSize: CGSize, in containerSize: CGSize) -> CGRect {
@@ -369,18 +197,7 @@ extension OnboardingView {
     static func screenshotShortcutNotice(
         for resourceName: String
     ) -> OnboardingGuideScreenshotShortcutNotice? {
-        switch resourceName {
-        case "doubao-settings",
-             "weixin-input-settings",
-             "bageshuo-settings",
-             "chatterfly-settings",
-             "voicebuddy-setting-fn",
-             "typeless-settings",
-             "wispr-flow-settings":
-            .configureShortcut
-        default:
-            nil
-        }
+        VoiceToolRegistry.screenshotMetadata(for: resourceName)?.shortcutNotice
     }
 
     static func highlightedGuideText(
@@ -442,35 +259,6 @@ extension OnboardingView {
         settings.beginOnboardingVoiceTrial(plan)
     }
 }
-struct OnboardingInputMethodGuideStep: Identifiable {
-    enum Content {
-        case screenshot(String)
-        case instruction(systemImage: String, detailKey: String)
-        case systemFunctionKey
-        case microphoneIntegration
-    }
-
-    let id: Int
-    let titleKey: String
-    let content: Content
-}
-
-struct OnboardingGuideScreenshotShortcutCallout: Equatable {
-    let trailingX: CGFloat
-    let centerY: CGFloat
-}
-
-enum OnboardingGuideScreenshotShortcutNotice: Equatable {
-    case configureShortcut
-
-    var localizationKey: String {
-        switch self {
-        case .configureShortcut:
-            "onboarding.voice_tool.guide.screenshot.example_notice"
-        }
-    }
-}
-
 private struct OnboardingGuideScreenshotView: View {
     let image: NSImage?
     let caption: AttributedString

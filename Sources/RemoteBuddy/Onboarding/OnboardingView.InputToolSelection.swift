@@ -115,75 +115,69 @@ extension OnboardingView {
 
     @ViewBuilder
     private var voiceToolSupplementalSection: some View {
-        if settings.onboardingVoiceTool == .chatterfly {
-            onboardingLink(id: "voice-tool.chatterfly.website", destination: AppLinks.chatterflyWebsite) {
-                Text(localization.text("onboarding.voice_tool.chatterfly.website"))
-            }
-            .font(.system(size: 12, weight: .semibold))
-        }
-
-        if settings.onboardingVoiceTool == .doubao && voiceToolAvailability[.doubao] == .notInstalled {
-            HStack(spacing: 8) {
-                Text(verbatim: localization.text("onboarding.voice_tool.doubao.install_detail"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                onboardingLink(id: "voice-tool.doubao.install", destination: AppLinks.doubaoInputMethod) {
-                    Text(verbatim: localization.text("onboarding.voice_tool.doubao.install"))
+        let tool = settings.onboardingVoiceTool
+        if let link = tool.descriptor.supplementalLink {
+            switch link.style {
+            case .plainLink:
+                onboardingLink(id: link.probeID, destination: link.destination(localization.locale)) {
+                    Text(localization.text(link.linkTitleKey))
                 }
                 .font(.system(size: 12, weight: .semibold))
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-
-        if settings.onboardingVoiceTool == .voiceBuddy {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "waveform.circle.fill")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: localization.text("onboarding.voice_tool.voice_buddy.intro"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            if voiceToolAvailability[.voiceBuddy] == .notInstalled {
-                                Text(verbatim: localization.text("onboarding.voice_tool.voice_buddy.install_detail"))
+            case .installWhenMissing:
+                if voiceToolAvailability[tool] == .notInstalled {
+                    HStack(spacing: 8) {
+                        if let installDetailKey = link.installDetailKey {
+                            Text(verbatim: localization.text(installDetailKey))
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        onboardingLink(id: link.probeID, destination: link.destination(localization.locale)) {
+                            Text(verbatim: localization.text(link.linkTitleKey))
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            case .introCard:
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: tool.descriptor.iconSystemName)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 5) {
+                            if let introKey = link.introKey {
+                                Text(verbatim: localization.text(introKey))
                                     .font(.system(size: 12))
                                     .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            onboardingLink(
-                                id: "voice-tool.voice-buddy.website",
-                                destination: AppLinks.voiceBuddyWebsite(for: localization.locale)
-                            ) {
-                                Text(verbatim: localization.text("onboarding.voice_tool.voice_buddy.website"))
+                            HStack(spacing: 8) {
+                                if voiceToolAvailability[tool] == .notInstalled,
+                                   let installDetailKey = link.installDetailKey {
+                                    Text(verbatim: localization.text(installDetailKey))
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                }
+                                onboardingLink(
+                                    id: link.probeID,
+                                    destination: link.destination(localization.locale)
+                                ) {
+                                    Text(verbatim: localization.text(link.linkTitleKey))
+                                }
+                                .font(.system(size: 12, weight: .semibold))
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         }
-                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.accentColor.opacity(0.18), lineWidth: 1)
-            }
-        }
-
-        if settings.onboardingVoiceTool == .bageshuo && voiceToolAvailability[.bageshuo] == .notInstalled {
-            HStack(spacing: 8) {
-                Text(verbatim: localization.text("onboarding.voice_tool.bageshuo.install_detail"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                onboardingLink(id: "voice-tool.bageshuo.install", destination: AppLinks.bageshuoWebsite) {
-                    Text(verbatim: localization.text("onboarding.voice_tool.bageshuo.install"))
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.accentColor.opacity(0.18), lineWidth: 1)
                 }
-                .font(.system(size: 12, weight: .semibold))
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
 
         if proposedPairingPlan?.fnTapModeEnabled == true {

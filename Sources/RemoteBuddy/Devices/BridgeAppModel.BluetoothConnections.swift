@@ -331,22 +331,25 @@ extension BridgeAppModel {
         guard let profile = RemoteDeviceNamePolicy.defaultMappingProfile(
             from: connectedProfiles
         ) else {
+            let reason = connectedProfiles.isEmpty ? "no_connected_remote" : "no_default_candidate"
+            let selectedModel = settings.selectedRemoteProfile?.model.rawValue ?? "none"
             AppLogger.shared.write(
                 "REMOTE MAPPING_DEFAULT phase=completed result=preserved " +
-                    "reason=xiaomi_unavailable"
+                    "reason=\(reason) selected_model=\(selectedModel)"
             )
             return
         }
         guard profile.id != settings.selectedRemoteProfileID else {
             AppLogger.shared.write(
                 "REMOTE MAPPING_DEFAULT phase=completed result=preserved " +
-                    "reason=xiaomi_already_selected"
+                    "reason=default_already_selected model=\(profile.model.rawValue)"
             )
             return
         }
+        let family = RemoteCatalog.descriptor(for: profile.model).protocolFamily?.rawValue ?? "unknown"
         AppLogger.shared.write(
             "REMOTE MAPPING_DEFAULT phase=completed result=selected " +
-                "reason=xiaomi_default family=xiaomi"
+                "reason=default_candidate family=\(family) model=\(profile.model.rawValue)"
         )
 #if DEBUG
         if ProcessInfo.processInfo.environment["REMOTE_BUDDY_SETTINGS_SCREENSHOT_DIR"] != nil {

@@ -17,6 +17,88 @@ private struct OnboardingReturnConfiguration: Codable {
     let initialRemoteHIDInputModes: [UUID: RemoteHIDInputMode]?
     let bypassInputSourceSwitching: Bool?
     let returnSection: SettingsSection?
+
+    private enum CodingKeys: String, CodingKey {
+        case completedVersion
+        case step
+        case voiceTool
+        case controlSource
+        case device
+        case remoteAvailability
+        case preferredGesture
+        case verifiedBinding
+        case voiceKeyMode
+        case fnTapModeEnabled
+        case selectedRemoteProfileID
+        case initialRemoteProfileIDs
+        case initialRemoteHIDInputModes
+        case bypassInputSourceSwitching
+        case returnSection
+    }
+
+    private enum LegacyCodingKeys: String, CodingKey {
+        case initialG9N9NInputModes
+    }
+
+    init(
+        completedVersion: Int,
+        step: OnboardingStep,
+        voiceTool: OnboardingVoiceTool,
+        controlSource: OnboardingControlSource,
+        device: String?,
+        remoteAvailability: OnboardingRemoteAvailability,
+        preferredGesture: VoiceGestureMode?,
+        verifiedBinding: VoiceToolUserBinding?,
+        voiceKeyMode: VoiceKeyMode,
+        fnTapModeEnabled: Bool,
+        selectedRemoteProfileID: UUID?,
+        initialRemoteProfileIDs: [UUID],
+        initialRemoteHIDInputModes: [UUID: RemoteHIDInputMode]?,
+        bypassInputSourceSwitching: Bool?,
+        returnSection: SettingsSection?
+    ) {
+        self.completedVersion = completedVersion
+        self.step = step
+        self.voiceTool = voiceTool
+        self.controlSource = controlSource
+        self.device = device
+        self.remoteAvailability = remoteAvailability
+        self.preferredGesture = preferredGesture
+        self.verifiedBinding = verifiedBinding
+        self.voiceKeyMode = voiceKeyMode
+        self.fnTapModeEnabled = fnTapModeEnabled
+        self.selectedRemoteProfileID = selectedRemoteProfileID
+        self.initialRemoteProfileIDs = initialRemoteProfileIDs
+        self.initialRemoteHIDInputModes = initialRemoteHIDInputModes
+        self.bypassInputSourceSwitching = bypassInputSourceSwitching
+        self.returnSection = returnSection
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let legacyContainer = try decoder.container(keyedBy: LegacyCodingKeys.self)
+        self.completedVersion = try container.decode(Int.self, forKey: .completedVersion)
+        self.step = try container.decode(OnboardingStep.self, forKey: .step)
+        self.voiceTool = try container.decode(OnboardingVoiceTool.self, forKey: .voiceTool)
+        self.controlSource = try container.decode(OnboardingControlSource.self, forKey: .controlSource)
+        self.device = try container.decodeIfPresent(String.self, forKey: .device)
+        self.remoteAvailability = try container.decode(OnboardingRemoteAvailability.self, forKey: .remoteAvailability)
+        self.preferredGesture = try container.decodeIfPresent(VoiceGestureMode.self, forKey: .preferredGesture)
+        self.verifiedBinding = try container.decodeIfPresent(VoiceToolUserBinding.self, forKey: .verifiedBinding)
+        self.voiceKeyMode = try container.decode(VoiceKeyMode.self, forKey: .voiceKeyMode)
+        self.fnTapModeEnabled = try container.decode(Bool.self, forKey: .fnTapModeEnabled)
+        self.selectedRemoteProfileID = try container.decodeIfPresent(UUID.self, forKey: .selectedRemoteProfileID)
+        self.initialRemoteProfileIDs = try container.decode([UUID].self, forKey: .initialRemoteProfileIDs)
+        self.initialRemoteHIDInputModes = try container.decodeIfPresent(
+            [UUID: RemoteHIDInputMode].self,
+            forKey: .initialRemoteHIDInputModes
+        ) ?? legacyContainer.decodeIfPresent(
+            [UUID: RemoteHIDInputMode].self,
+            forKey: .initialG9N9NInputModes
+        )
+        self.bypassInputSourceSwitching = try container.decodeIfPresent(Bool.self, forKey: .bypassInputSourceSwitching)
+        self.returnSection = try container.decodeIfPresent(SettingsSection.self, forKey: .returnSection)
+    }
 }
 
 extension AppSettings {

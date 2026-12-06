@@ -193,10 +193,20 @@ enum RemoteCatalog {
     ]
 
     static func allowsHIDSeizure(for family: RemoteProtocolFamily) -> Bool {
-        allDescriptors.first { $0.protocolFamily == family }?.allowsHIDSeizure ?? true
+        let matching = allDescriptors.filter { $0.protocolFamily == family }
+        precondition(
+            Set(matching.map(\.allowsHIDSeizure)).count <= 1,
+            "Descriptors in protocol family \(family.rawValue) disagree on allowsHIDSeizure"
+        )
+        return matching.first?.allowsHIDSeizure ?? true
     }
 
     static func requiresPowerKeySuppressionForHIDMonitoring(for family: RemoteProtocolFamily) -> Bool {
-        allDescriptors.first { $0.protocolFamily == family }?.requiresPowerKeySuppressionForHIDMonitoring ?? true
+        let matching = allDescriptors.filter { $0.protocolFamily == family }
+        precondition(
+            Set(matching.map(\.requiresPowerKeySuppressionForHIDMonitoring)).count <= 1,
+            "Descriptors in protocol family \(family.rawValue) disagree on requiresPowerKeySuppressionForHIDMonitoring"
+        )
+        return matching.first?.requiresPowerKeySuppressionForHIDMonitoring ?? true
     }
 }

@@ -30,19 +30,23 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual(result['bindings']['input'], 'builtin-010')
         self.assertNotIn('back', result['bindings'])
     def test_swift_store_buttons_match_generator_bindings(self):
-        swift = (root / 'Sources/RemoteBuddy/CommonPhrases/CommonPhraseStore.swift').read_text()
+        store_swift = (root / 'Sources/RemoteBuddy/CommonPhrases/CommonPhraseStore.swift').read_text()
         case_to_raw = {'volumeUp': 'volume_up', 'volumeDown': 'volume_down'}
         import re
-        def extract_buttons(name):
-            match = re.search(rf'static let {name}\b[^=]*=\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])', swift, re.S)
+        def extract_buttons(text, name):
+            match = re.search(rf'static let {name}\b[^=]*=\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])', text, re.S)
             self.assertIsNotNone(match, f'Missing {name}')
             tokens = re.findall(r'\.([A-Za-z0-9_]+)', match.group(1))
             return [case_to_raw.get(token, token) for token in tokens if token != 'nil']
-        base = set(extract_buttons('baseButtons'))
+        descriptor_paths = [
+            root / 'Sources/RemoteBuddy/Remotes/Google/ChromecastG9N9NDescriptor.swift',
+            root / 'Sources/RemoteBuddy/Remotes/Xiaomi/XiaomiRemoteDescriptor.swift',
+            root / 'Sources/RemoteBuddy/Remotes/T1Remote/T1RemoteDescriptor.swift',
+        ]
+        base = set(extract_buttons(store_swift, 'baseButtons'))
         swift_groups = [
-            base | set(extract_buttons('chromecastExtraRows')),
-            base | set(extract_buttons('xiaomiExtraRows')),
-            base | set(extract_buttons('t1ExtraRows')),
+            base | set(extract_buttons(path.read_text(), 'commonPhraseExtraRows'))
+            for path in descriptor_paths
         ]
         all_swift = set().union(*swift_groups)
         result = module.generate(source)

@@ -505,16 +505,21 @@ extension HIDRemoteMonitor {
     ) -> Set<RemoteProtocolFamily> {
         var result: Set<RemoteProtocolFamily> = []
         for family in enabledFamilies {
-            if RemoteCatalog.requiresPowerKeySuppressionForHIDMonitoring(for: family), !powerKeySuppressed {
-                continue
-            }
+            let requiresSuppression: Bool
             if let targetModel {
-                let targetFamily = RemoteCatalog.descriptor(for: targetModel).protocolFamily
+                let descriptor = RemoteCatalog.descriptor(for: targetModel)
+                let targetFamily = descriptor.protocolFamily
                 if family == .xiaomi {
                     guard targetModel == .unknown || targetFamily == .xiaomi else { continue }
                 } else {
                     guard targetFamily == family else { continue }
                 }
+                requiresSuppression = descriptor.requiresPowerKeySuppressionForHIDMonitoring
+            } else {
+                requiresSuppression = RemoteCatalog.requiresPowerKeySuppressionForHIDMonitoring(for: family)
+            }
+            if requiresSuppression && !powerKeySuppressed {
+                continue
             }
             result.insert(family)
         }

@@ -168,5 +168,76 @@ struct CatalogExtensibilityTests {
         #expect(t1Spec.standardIdentities == [.t1Remote])
         #expect(t1Spec.requiresCompleteMapping)
         #expect(Set(RemoteCatalog.allHIDKeyMappingSpecs.map(\.family)) == [.xiaomi, .t1Remote])
+
+        for family in RemoteProtocolFamily.allCases {
+            let matching = RemoteCatalog.allDescriptors.filter { $0.protocolFamily == family }
+            #expect(!matching.isEmpty)
+            #expect(Set(matching.map(\.allowsHIDSeizure)).count == 1)
+            #expect(Set(matching.map(\.requiresPowerKeySuppressionForHIDMonitoring)).count == 1)
+        }
+    }
+
+    @Test @MainActor func legacyPersistedProfileKeysDecodeAndMigrateToNewKeys() throws {
+        let profileID = UUID()
+        let legacyJSON = """
+        [
+          {
+            "id": "\(profileID.uuidString)",
+            "model": "chromecast_voice_remote",
+            "customName": "Living Room Chromecast",
+            "g9n9nInputMode": "bluetooth_log_recovery",
+            "g9n9nVoiceButtonMode": "hold_to_talk",
+            "mappings": {
+              "buttonBindings": {},
+              "buttonShortcuts": {},
+              "secondaryButtonBindings": {}
+            }
+          }
+        ]
+        """
+        let data = try #require(legacyJSON.data(using: .utf8))
+        let decoded = try JSONDecoder().decode([RemoteDeviceProfile].self, from: data)
+        #expect(decoded.count == 1)
+        #expect(decoded[0].hidInputMode == .bluetoothLogRecovery)
+        #expect(decoded[0].effectiveHIDInputMode == .bluetoothLogRecovery)
+        #expect(decoded[0].voiceButtonMode == .holdToTalk)
+        #expect(decoded[0].effectiveVoiceButtonMode == .holdToTalk)
+
+        let defaults = EphemeralUserDefaults()
+        defaults.set(data, forKey: "remoteDeviceProfiles")
+        defaults.set(profileID.uuidString, forKey: "selectedRemoteProfileID")
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.hidInputMode(for: profileID) == .bluetoothLogRecovery)
+        #expect(settings.voiceButtonMode(for: profileID) == .holdToTalk)
+
+        let reencoded = try JSONEncoder().encode(decoded)
+        let jsonObject = try #require(JSONSerialization.jsonObject(with: reencoded) as? [[String: Any]])
+        #expect(jsonObject.first?["hidInputMode"] as? String == "bluetooth_log_recovery")
+        #expect(jsonObject.first?["voiceButtonMode"] as? String == "hold_to_talk")
+        #expect(jsonObject.first?["g9n9nInputMode"] == nil)
+        #expect(jsonObject.first?["g9n9nVoiceButtonMode"] == nil)
+
+        let mixedJSON = """
+        {
+          "id": "\(profileID.uuidString)",
+          "model": "chromecast_voice_remote",
+          "customName": "Living Room Chromecast",
+          "hidInputMode": "full",
+          "g9n9nInputMode": "bluetooth_log_recovery",
+          "voiceButtonMode": "smart_toggle",
+          "g9n9nVoiceButtonMode": "hold_to_talk",
+          "mappings": {
+            "buttonBindings": {},
+            "buttonShortcuts": {},
+            "secondaryButtonBindings": {}
+          }
+        }
+        """
+        let mixedProfile = try JSONDecoder().decode(
+            RemoteDeviceProfile.self,
+            from: try #require(mixedJSON.data(using: .utf8))
+        )
+        #expect(mixedProfile.hidInputMode == .full)
+        #expect(mixedProfile.voiceButtonMode == .smartToggle)
     }
 }

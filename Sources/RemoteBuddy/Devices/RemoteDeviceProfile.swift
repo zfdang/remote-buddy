@@ -187,6 +187,11 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         case mappings
     }
 
+    private enum LegacyCodingKeys: String, CodingKey {
+        case g9n9nInputMode
+        case g9n9nVoiceButtonMode
+    }
+
     init(
         id: UUID = UUID(),
         model: RemoteModel = .unknown,
@@ -230,10 +235,15 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.hidFingerprint = try container.decodeIfPresent(String.self, forKey: .hidFingerprint)
         self.gainDB = try container.decodeIfPresent(Double.self, forKey: .gainDB)
         self.compatibleHIDBinding = try container.decodeIfPresent(RemoteHIDBinding.self, forKey: .compatibleHIDBinding)
+        let legacyContainer = try decoder.container(keyedBy: LegacyCodingKeys.self)
         self.hidInputMode = try container.decodeIfPresent(RemoteHIDInputMode.self, forKey: .hidInputMode)
+            ?? legacyContainer.decodeIfPresent(RemoteHIDInputMode.self, forKey: .g9n9nInputMode)
         self.voiceButtonMode = try container.decodeIfPresent(
             RemoteVoiceButtonMode.self,
             forKey: .voiceButtonMode
+        ) ?? legacyContainer.decodeIfPresent(
+            RemoteVoiceButtonMode.self,
+            forKey: .g9n9nVoiceButtonMode
         )
         let decodedSeeded = try container.decodeIfPresent(
             [String].self,

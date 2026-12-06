@@ -67,13 +67,12 @@ for lang, entries in localized_entries_by_lang.items():
 
 names = set(re.findall(r'\.screenshot\("([\w-]+)"\)', source))
 names.update(re.findall(r'onboardingGuideScreenshot\(\s*resourceName: "([\w-]+)"', source))
-mic_map_match = re.search(
-    r'var microphoneGuideScreenshotResourceName:\s*String\?\s*\{(.*?)\n    \}',
-    source,
-    re.DOTALL,
-)
-assert mic_map_match, 'Missing microphoneGuideScreenshotResourceName in onboarding sources'
-names.update(re.findall(r'case \.\w+:\s*"([\w-]+)"', mic_map_match.group(1)))
+voice_tool_sources = sorted((app_sources / 'VoiceTools/Tools').glob('*.swift'))
+assert voice_tool_sources, 'No voice tool descriptor sources found'
+voice_tools_source = '\n'.join(path.read_text() for path in voice_tool_sources)
+names.update(re.findall(r'resourceName:\s*"([\w-]+)"', voice_tools_source))
+names.update(re.findall(r'microphoneGuideScreenshotResourceName:\s*"([\w-]+)"', voice_tools_source))
+assert names, 'No onboarding screenshot resources found'
 files = []
 def image_path(name, appearance):
     return next((path for extension in ('jpg', 'jpeg', 'png')
@@ -136,7 +135,9 @@ for name in sorted(names):
             files.append(dark)
 # Product catalog and button-mapping resources are required even while adapters remain planned.
 catalog = (app_sources / 'Devices/RemoteSetupDevice.swift').read_text()
-device_catalog = (app_sources / 'Devices/XiaomiRemoteCatalog.swift').read_text()
+remote_descriptor_sources = sorted((app_sources / 'Remotes').rglob('*.swift'))
+assert remote_descriptor_sources, 'No remote descriptor sources found'
+device_catalog = '\n'.join(path.read_text() for path in remote_descriptor_sources)
 illustrations = set(re.findall(r'return "(\w+(?:Illustration|Photo))"', catalog))
 illustrations.update(re.findall(r'"(\w+(?:Illustration|Photo))"', device_catalog))
 assert illustrations, 'No product catalog illustrations found'

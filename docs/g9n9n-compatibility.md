@@ -21,7 +21,7 @@ G9N9N 兼容款众多，同为 VID/PID `18D1:9450`、DIS 型号 `A0` 甚至同�
 
 ## 已知型号速查（收到 probe 报告时先对照此表）
 
-上面按 HID / 固件批次展开，下表按**产品型号**汇总目前见过的 Google ATVV 遥控器。GY3LE 与 ZTKA-IR57 的 VID/PID 完全相同，**只能靠 DIS `2A24`（probe 报告里的 `model_number_2A24`）区分**；小米 RC001/RC003、T1-Remote 与 Apple Siri Remote 属于其他协议族，不在本文档范围。
+上面按 HID / 固件批次展开，下表按**产品型号**汇总目前见过的 Google ATVV 遥控器。GY3LE 与 ZTKA-IR57 的 VID/PID 完全相同，**只能靠 DIS `2A24`（probe 报告里的 `model_number_2A24`）区分**；小米 RC001/RC003、T1-Remote 与 Apple Siri Remote 属于其他协议族，不在本文档范围。每条结论对应的用户报告与原始 probe 数据见 [Probe 检测遥控器台账](probe-detected-remotes.md)。
 
 | 型号 | VID / PID | DIS `2A24`（`model_number_2A24`） | 普通按键格式 | 语音格式 | 接入方式 | 证据状态 |
 | --- | --- | --- | --- | --- | --- | --- |

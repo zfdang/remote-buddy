@@ -45,5 +45,7 @@ final class GoogleATVVHIDAdapter: RemoteHIDProtocolAdapter {
         )
     }
 
+    func resetTransientState() {}
+
     func resetState() {}
 }

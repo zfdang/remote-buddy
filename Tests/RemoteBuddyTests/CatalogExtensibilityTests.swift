@@ -175,6 +175,71 @@ struct CatalogExtensibilityTests {
             #expect(Set(matching.map(\.allowsHIDSeizure)).count == 1)
             #expect(Set(matching.map(\.requiresPowerKeySuppressionForHIDMonitoring)).count == 1)
         }
+
+        #expect(!T1RemoteDescriptor.descriptor.hasHardwareVoiceKey)
+        for descriptor in RemoteCatalog.allDescriptors
+        where descriptor.protocolFamily != nil || descriptor.model == .unknown {
+            #expect(descriptor.hasHardwareVoiceKey == !descriptor.model.isATVVRemote)
+        }
+
+        let t1Adapter = T1RemoteHIDAdapter()
+        _ = t1Adapter.decodeReport(
+            reportID: T1RemoteProtocol.consumerReportID,
+            data: Data([0x02, 0x24, 0x02]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .t1Remote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        )
+        _ = t1Adapter.decodeReport(
+            reportID: T1RemoteProtocol.keyboardReportID,
+            data: Data([0x01, 0x00, 0x00, 0xAA, 0x28, 0x00, 0x00, 0x00, 0x00]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .t1Remote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        )
+        #expect(t1Adapter.voiceHoldActive)
+
+        t1Adapter.resetTransientState()
+        #expect(!t1Adapter.voiceHoldActive)
+
+        if case let .mapped(report, _) = t1Adapter.decodeReport(
+            reportID: T1RemoteProtocol.systemControlReportID,
+            data: Data([0x03, 0x00]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .t1Remote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        ) {
+            #expect(report.mappedUsages == [RemoteButton.back.hidUsage])
+            #expect(report.observedPassthroughUsages == [RemoteButton.ok.hidUsage])
+        } else {
+            Issue.record("Expected T1RemoteHIDAdapter to preserve held usages across resetTransientState()")
+        }
+
+        t1Adapter.resetState()
+        if case let .mapped(report, _) = t1Adapter.decodeReport(
+            reportID: T1RemoteProtocol.systemControlReportID,
+            data: Data([0x03, 0x00]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .t1Remote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        ) {
+            #expect(report.mappedUsages.isEmpty)
+            #expect(report.observedPassthroughUsages.isEmpty)
+        } else {
+            Issue.record("Expected T1RemoteHIDAdapter to clear usages after resetState()")
+        }
     }
 
     @Test @MainActor func legacyPersistedProfileKeysDecodeAndMigrateToNewKeys() throws {

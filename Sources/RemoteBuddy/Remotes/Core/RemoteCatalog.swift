@@ -187,14 +187,15 @@ enum RemoteCatalog {
         }
     }
 
+    // Match T1 identities before Xiaomi so T1-specific neutralization always wins if configured.
     static let allHIDKeyMappingSpecs: [RemoteHIDKeyMappingSpec] = [
-        XiaomiHIDAdapter.keyMappingSpec,
         T1RemoteHIDAdapter.keyMappingSpec,
+        XiaomiHIDAdapter.keyMappingSpec,
     ]
 
     static func allowsHIDSeizure(for family: RemoteProtocolFamily) -> Bool {
         let matching = allDescriptors.filter { $0.protocolFamily == family }
-        precondition(
+        assert(
             Set(matching.map(\.allowsHIDSeizure)).count <= 1,
             "Descriptors in protocol family \(family.rawValue) disagree on allowsHIDSeizure"
         )
@@ -203,7 +204,7 @@ enum RemoteCatalog {
 
     static func requiresPowerKeySuppressionForHIDMonitoring(for family: RemoteProtocolFamily) -> Bool {
         let matching = allDescriptors.filter { $0.protocolFamily == family }
-        precondition(
+        assert(
             Set(matching.map(\.requiresPowerKeySuppressionForHIDMonitoring)).count <= 1,
             "Descriptors in protocol family \(family.rawValue) disagree on requiresPowerKeySuppressionForHIDMonitoring"
         )

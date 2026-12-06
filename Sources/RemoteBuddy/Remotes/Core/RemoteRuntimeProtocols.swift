@@ -41,6 +41,7 @@ protocol RemoteHIDProtocolAdapter: AnyObject {
         googleIndexedReportsIncludeID: Bool,
         now: TimeInterval
     ) -> RemoteHIDDecodedReport
+    func resetTransientState()
     func resetState()
 }
 

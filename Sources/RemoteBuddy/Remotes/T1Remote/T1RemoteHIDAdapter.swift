@@ -69,12 +69,16 @@ final class T1RemoteHIDAdapter: RemoteHIDProtocolAdapter {
         passthroughUsageState.reset()
     }
 
-    func resetState() {
-        reportUsageState.reset()
-        passthroughUsageState.reset()
+    func resetTransientState() {
         voiceHoldActive = false
         lastMouseHeader = nil
         lastMouseLogTime = 0
+    }
+
+    func resetState() {
+        reportUsageState.reset()
+        passthroughUsageState.reset()
+        resetTransientState()
     }
 
     private func ignoredReportLogMessage(

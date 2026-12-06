@@ -28,6 +28,8 @@ final class XiaomiHIDAdapter: RemoteHIDProtocolAdapter {
         )
     }
 
+    func resetTransientState() {}
+
     func resetState() {}
 
     nonisolated static let keyMappingSpec = RemoteHIDKeyMappingSpec(

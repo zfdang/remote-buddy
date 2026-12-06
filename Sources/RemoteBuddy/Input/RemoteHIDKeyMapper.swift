@@ -773,8 +773,7 @@ final class RemoteHIDKeyMapper {
         guard let vendor, let product,
               (1...65535).contains(vendor.intValue), (0...65535).contains(product.intValue) else { return nil }
         let identity = RemoteHIDIdentity(vendorID: UInt16(vendor.intValue), productID: UInt16(product.intValue))
-        // Check non-Xiaomi specs first (or in catalog order where T1 comes before Xiaomi).
-        for spec in RemoteCatalog.allHIDKeyMappingSpecs.reversed() {
+        for spec in RemoteCatalog.allHIDKeyMappingSpecs {
             if spec.standardIdentities.contains(identity) ||
                 additionalIdentitiesByFamily[spec.family]?.contains(identity) == true {
                 return spec.family

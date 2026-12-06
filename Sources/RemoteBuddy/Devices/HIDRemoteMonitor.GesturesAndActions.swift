@@ -621,7 +621,7 @@ extension HIDRemoteMonitor {
         nonRepeatableReleaseTimers.removeAll()
         nonRepeatablePressedButtons.removeAll()
         let wasT1VoiceHeld = t1Adapter?.voiceHoldActive ?? false
-        protocolAdapters.values.forEach { $0.resetState() }
+        protocolAdapters.values.forEach { $0.resetTransientState() }
         if wasT1VoiceHeld {
             onT1VoiceHoldChanged?(profileID, false)
         }

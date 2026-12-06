@@ -83,6 +83,9 @@ extension BridgeAppModel {
         let expectedPowerKeySuppression = currentPermissionSnapshot.canMonitor
         let neutralizeVoiceKey = shouldNeutralizeNativeVoiceKey
         let requiresT1VoiceKeySuppression = bridge.identifiedModel?.isT1Remote == true
+        let hasHardwareVoiceKey = RemoteCatalog
+            .descriptor(for: bridge.identifiedModel ?? .unknown)
+            .hasHardwareVoiceKey
         let currentServicesMatchDesiredMapping = voiceFunctionMapper
             .refreshAppliedMappingsValidity(
                 expectedPowerKeySuppression: expectedPowerKeySuppression,
@@ -93,7 +96,7 @@ extension BridgeAppModel {
             mode: settings.effectiveVoiceKeyMode,
             fnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             requiresOrderedFn: requiresOrderedVoiceFn,
-            hasHardwareVoiceKey: !(bridge.identifiedModel?.isATVVRemote == true),
+            hasHardwareVoiceKey: hasHardwareVoiceKey,
             hasMatchingHIDServices: voiceFunctionMapper.hasMatchingServices,
             isVoiceKeyNeutralized: voiceFunctionMapper.isVoiceKeyNeutralized,
             currentServicesMatchDesiredMapping: currentServicesMatchDesiredMapping,
@@ -116,7 +119,7 @@ extension BridgeAppModel {
             mode: settings.effectiveVoiceKeyMode,
             voiceFnTapModeEnabled: settings.effectiveVoiceFnTapModeEnabled,
             isVoiceKeyNeutralized: voiceFunctionMapper.isVoiceKeyNeutralized,
-            hasHardwareVoiceKey: !(bridge.identifiedModel?.isATVVRemote == true),
+            hasHardwareVoiceKey: hasHardwareVoiceKey,
             accessibilityGranted: currentPermissionSnapshot.accessibilityGranted,
             requiresOrderedFn: requiresOrderedVoiceFn,
             nativeVoiceMappingIsValid: !requiresT1VoiceKeySuppression || voiceFunctionMapper.refreshAppliedMappingsValidity(

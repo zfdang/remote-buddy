@@ -71,12 +71,11 @@ extension SettingsView {
 
     private var mappingPageHeader: some View {
         let model = settings.selectedRemoteProfile?.model
+        let descriptor = model.map(RemoteCatalog.descriptor(for:))
         let subtitleKey: String? = if isSelectedChromecastBluetoothLogRecovery {
             "button_mapping.google.btle_log_subtitle"
-        } else if model?.isT1Remote == true {
-            "button_mapping.t1.subtitle"
         } else {
-            nil
+            descriptor?.mappingPageSubtitleKey
         }
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(
@@ -98,8 +97,10 @@ extension SettingsView {
 
     var mappingPage: some View {
         hardwareMappingPage {
-            if settings.selectedRemoteProfile?.model.isT1Remote == true {
-                Text(localization.text("t1.remote.keyboard_airmouse_note"))
+            if let headerNoteKey = settings.selectedRemoteProfile.flatMap({
+                RemoteCatalog.descriptor(for: $0.model).mappingCanvasHeaderNoteKey
+            }) {
+                Text(localization.text(headerNoteKey))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

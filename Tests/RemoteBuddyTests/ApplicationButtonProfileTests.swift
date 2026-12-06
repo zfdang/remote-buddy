@@ -83,8 +83,8 @@ struct ApplicationButtonProfileTests {
         // Switch to G9N9N remote: Xiaomi's Claude profile must not bleed over (only G9N9N's default browser profiles exist).
         settings.selectRemoteProfile(g9n9nID)
         #expect(Set(settings.applicationButtonProfiles.keys) == [
-            AppSettings.defaultChromecastSafariBundleID,
-            AppSettings.defaultChromecastChromeBundleID,
+            GoogleRemoteShared.defaultSafariBundleID,
+            GoogleRemoteShared.defaultChromeBundleID,
         ])
         #expect(settings.applicationButtonProfiles[claude] == nil)
 
@@ -301,10 +301,10 @@ struct ApplicationButtonProfileTests {
             == [
                 "com.alpha.app",
                 "com.zeta.app",
-                AppSettings.defaultChromecastChromeBundleID,
+                GoogleRemoteShared.defaultChromeBundleID,
                 claude,
                 codex,
-                AppSettings.defaultChromecastSafariBundleID,
+                GoogleRemoteShared.defaultSafariBundleID,
             ])
 
         // Double-click override can be cleared explicitly and keeps the app profile.
@@ -810,8 +810,8 @@ struct ApplicationButtonProfileTests {
         #expect(settings.applicationButtonProfiles(for: t1ID).isEmpty)
 
         settings.selectRemoteProfile(g9n9nID)
-        let safari = AppSettings.defaultChromecastSafariBundleID
-        let chrome = AppSettings.defaultChromecastChromeBundleID
+        let safari = GoogleRemoteShared.defaultSafariBundleID
+        let chrome = GoogleRemoteShared.defaultChromeBundleID
         #expect(settings.applicationButtonProfiles[safari]?.name == "Safari")
         #expect(settings.applicationButtonProfiles[chrome]?.name == "Chrome")
 
@@ -982,8 +982,8 @@ struct ApplicationButtonProfileTests {
 
     @Test func legacyChromecastMigrationSeedsBrowsersOnceAndRespectsUserDeletion() throws {
         let defaults = EphemeralUserDefaults()
-        let safari = AppSettings.defaultChromecastSafariBundleID
-        let chrome = AppSettings.defaultChromecastChromeBundleID
+        let safari = GoogleRemoteShared.defaultSafariBundleID
+        let chrome = GoogleRemoteShared.defaultChromeBundleID
         let expectedSeeded = AppSettings.defaultSeededApplicationBundleIDs(for: .chromecastVoiceRemote)
 
         // 1) Legacy G9N9N with no browser profiles + another legacy G9N9N that already has a custom Safari profile.
@@ -1020,11 +1020,11 @@ struct ApplicationButtonProfileTests {
 
         // First launch after upgrade seeds Safari & Chrome on unseededGoogle, preserves custom Safari while adding Chrome on customGoogle, and skips Xiaomi.
         let migrated = AppSettings(defaults: defaults)
-        #expect(migrated.applicationButtonProfiles[safari] == AppSettings.defaultChromecastSafariApplicationProfile)
-        #expect(migrated.applicationButtonProfiles[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(migrated.applicationButtonProfiles[safari] == GoogleRemoteShared.defaultSafariApplicationProfile)
+        #expect(migrated.applicationButtonProfiles[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
         #expect(migrated.remoteDeviceProfiles[0].seededDefaultApplicationProfiles == expectedSeeded)
         #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[safari]?.action(for: .up, trigger: .singleClick)?.action == .commandCopy)
-        #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
         #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[claude] != nil)
         #expect(migrated.remoteDeviceProfiles[1].seededDefaultApplicationProfiles == expectedSeeded)
         #expect(migrated.applicationButtonProfiles(for: xiaomi.id).isEmpty)
@@ -1044,21 +1044,21 @@ struct ApplicationButtonProfileTests {
 
         // Adding a new G9N9N via Bluetooth or HID later still gives that new remote its own default Safari and Chrome profiles.
         let thirdGoogle = relaunched.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
-        #expect(relaunched.applicationButtonProfiles(for: thirdGoogle)[safari] == AppSettings.defaultChromecastSafariApplicationProfile)
-        #expect(relaunched.applicationButtonProfiles(for: thirdGoogle)[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: thirdGoogle)[safari] == GoogleRemoteShared.defaultSafariApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: thirdGoogle)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
         #expect(relaunched.applicationButtonProfiles(for: unseededGoogle.id)[safari] == nil)
         #expect(relaunched.applicationButtonProfiles(for: unseededGoogle.id)[chrome] == nil)
 
         let hidGoogle = try #require(relaunched.registerHIDRemote(fingerprint: "hid-google-1", model: .chromecastVoiceRemote))
-        #expect(relaunched.applicationButtonProfiles(for: hidGoogle)[safari] == AppSettings.defaultChromecastSafariApplicationProfile)
-        #expect(relaunched.applicationButtonProfiles(for: hidGoogle)[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: hidGoogle)[safari] == GoogleRemoteShared.defaultSafariApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: hidGoogle)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
 
         // Deleting only Safari from hidGoogle keeps Chrome intact and Safari stays deleted on relaunch.
         relaunched.selectRemoteProfile(hidGoogle)
         relaunched.removeApplicationButtonProfile(bundleID: safari)
         let afterPartialDelete = AppSettings(defaults: defaults)
         #expect(afterPartialDelete.applicationButtonProfiles(for: hidGoogle)[safari] == nil)
-        #expect(afterPartialDelete.applicationButtonProfiles(for: hidGoogle)[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(afterPartialDelete.applicationButtonProfiles(for: hidGoogle)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
 
         // Empty seededDefaultApplicationProfiles array decodes normalized as nil, matching custom init.
         let emptySeededJSON = Data(#"{"id":"11111111-1111-1111-1111-111111111111","model":"chromecast_voice_remote","customName":"","seededDefaultApplicationProfiles":[],"mappings":{"buttonBindings":{},"buttonShortcuts":{},"secondaryButtonBindings":{}}}"#.utf8)
@@ -1074,8 +1074,8 @@ struct ApplicationButtonProfileTests {
         // Identifying an .unknown profile as G9N9N seeds Safari and Chrome once and also respects deletion across reload.
         let unknown = relaunched.registerBluetoothRemote(identifier: UUID(), model: .unknown)
         relaunched.updateRemoteProfileModel(unknown, model: .chromecastVoiceRemote)
-        #expect(relaunched.applicationButtonProfiles(for: unknown)[safari] == AppSettings.defaultChromecastSafariApplicationProfile)
-        #expect(relaunched.applicationButtonProfiles(for: unknown)[chrome] == AppSettings.defaultChromecastChromeApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: unknown)[safari] == GoogleRemoteShared.defaultSafariApplicationProfile)
+        #expect(relaunched.applicationButtonProfiles(for: unknown)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
         relaunched.selectRemoteProfile(unknown)
         relaunched.removeApplicationButtonProfile(bundleID: safari)
         relaunched.removeApplicationButtonProfile(bundleID: chrome)
@@ -1128,7 +1128,7 @@ struct ApplicationButtonProfileTests {
         sendIndex(nil)
 
         // In Safari (overridden left -> directPassthrough), unseized G9N9N without filter safely pauses rather than double-firing.
-        front = AppSettings.defaultChromecastSafariBundleID
+        front = GoogleRemoteShared.defaultSafariBundleID
         sendIndex(5) // left
         #expect(!monitor.nativePassthroughUsages.contains(RemoteButton.left.hidUsage))
         #expect(monitor.status == LocalizedMessage("button_mapping.error.filter_unavailable"))

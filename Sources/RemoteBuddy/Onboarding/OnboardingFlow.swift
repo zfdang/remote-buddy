@@ -220,39 +220,11 @@ enum OnboardingRemotePhotoKind: Equatable {
         selectedModel: RemoteModel?,
         selectedDevice: RemoteSetupDevice? = nil
     ) -> Self {
-        switch source {
-        case .xiaomiRemote:
-            // Only a Xiaomi profile may refine the image. A previously selected
-            // Apple/Chromecast profile must never replace the Xiaomi card artwork.
-            if let selectedModel,
-               selectedModel == .rc001 || selectedModel == .rc003 {
-                guard let resource = XiaomiRemoteCatalog.photoResource(for: selectedModel) else {
-                    return .placeholder
-                }
-                return .bundled(resourceName: resource)
-            }
-            return .bundled(resourceName: XiaomiRemoteCatalog.photoResource(for: .rc003)
-                ?? "RC003-remote-photo")
-        case .t1Remote:
-            if let selectedDevice, selectedDevice.onboardingSource == .t1Remote {
-                return .bundled(resourceName: selectedDevice.illustrationResource)
-            }
-            return .bundled(resourceName: RemoteSetupDevice.t1Remote.illustrationResource)
-        case .siriRemote:
-            return .siriRemote
-        case .chromecastRemote:
-            if let selectedDevice, selectedDevice.onboardingSource == .chromecastRemote {
-                return .bundled(resourceName: selectedDevice.illustrationResource)
-            }
-            return .bundled(resourceName: RemoteSetupDevice.chromecastG9N9N.illustrationResource)
-        case .googleStreamerRemote:
-            if let selectedDevice, selectedDevice.onboardingSource == .googleStreamerRemote {
-                return .bundled(resourceName: selectedDevice.illustrationResource)
-            }
-            return .bundled(resourceName: RemoteSetupDevice.googleStreamerGY3LE.illustrationResource)
-        case .unselected:
-            return .placeholder
-        }
+        RemoteCatalog.onboardingPhotoKind(
+            source: source,
+            selectedModel: selectedModel,
+            selectedDevice: selectedDevice
+        )
     }
 }
 

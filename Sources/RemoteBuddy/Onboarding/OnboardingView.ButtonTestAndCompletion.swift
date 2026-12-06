@@ -94,43 +94,7 @@ extension OnboardingView {
     static func physicalRemotePairingKeys(
         for source: OnboardingControlSource
     ) -> (title: String, firstStep: String, secondStep: String, thirdStep: String?) {
-        switch source {
-        case .siriRemote:
-            return (
-                "onboarding.remote.siri_pairing.title",
-                "onboarding.remote.siri_pairing.first",
-                "onboarding.remote.siri_pairing.second",
-                "onboarding.remote.siri_pairing.third"
-            )
-        case .chromecastRemote:
-            return (
-                "onboarding.remote.chromecast_pairing.title",
-                "onboarding.remote.chromecast_pairing.first",
-                "onboarding.remote.chromecast_pairing.second",
-                "onboarding.remote.chromecast_pairing.third"
-            )
-        case .googleStreamerRemote:
-            return (
-                "onboarding.remote.google_streamer_pairing.title",
-                "onboarding.remote.chromecast_pairing.first",
-                "onboarding.remote.chromecast_pairing.second",
-                "onboarding.remote.chromecast_pairing.third"
-            )
-        case .t1Remote:
-            return (
-                "onboarding.remote.t1_pairing.title",
-                "onboarding.remote.t1_pairing.first",
-                "onboarding.remote.t1_pairing.second",
-                "onboarding.remote.t1_pairing.third"
-            )
-        case .xiaomiRemote, .unselected:
-            return (
-                "onboarding.remote.first_pairing.title",
-                "onboarding.remote.first_pairing.wake",
-                "onboarding.remote.first_pairing.pair",
-                nil
-            )
-        }
+        (RemoteCatalog.descriptor(for: source)?.pairingGuide ?? XiaomiRemoteDescriptor.pairingGuide).tuple
     }
 
     var controlsDetailKey: String {
@@ -138,20 +102,7 @@ extension OnboardingView {
     }
 
     static func controlsDetailKey(for source: OnboardingControlSource) -> String {
-        switch source {
-        case .xiaomiRemote:
-            return "onboarding.controls.xiaomi.detail"
-        case .t1Remote:
-            return "onboarding.controls.t1.detail"
-        case .siriRemote:
-            return "onboarding.controls.siri.detail"
-        case .chromecastRemote:
-            return "onboarding.controls.chromecast.detail"
-        case .googleStreamerRemote:
-            return "onboarding.controls.google_streamer.detail"
-        case .unselected:
-            return "onboarding.controls.detail"
-        }
+        RemoteCatalog.descriptor(for: source)?.controlsDetailKey ?? "onboarding.controls.detail"
     }
 
     private var displayedControlButtons: [RemoteButton]? {
@@ -161,32 +112,7 @@ extension OnboardingView {
     static func displayedControlButtons(
         for source: OnboardingControlSource
     ) -> [RemoteButton]? {
-        switch source {
-        case .xiaomiRemote:
-            return RemoteButton.xiaomiCases
-        case .t1Remote:
-            return [
-                .power, .up, .left, .ok, .right, .down,
-                .back, .home, .menu, .mute, .volumeUp, .volumeDown,
-            ]
-        case .siriRemote:
-            return [
-                .power, .up, .left, .ok, .right, .down,
-                .back, .volumeUp, .volumeDown, .tv, .playPause, .mute,
-            ]
-        case .chromecastRemote:
-            return [
-                .power, .up, .left, .ok, .right, .down, .back,
-                .home, .volumeUp, .volumeDown, .mute, .youtube, .netflix, .input,
-            ]
-        case .googleStreamerRemote:
-            return [
-                .power, .up, .left, .ok, .right, .down, .back,
-                .home, .volumeUp, .volumeDown, .mute, .youtube, .netflix, .star,
-            ]
-        case .unselected:
-            return nil
-        }
+        RemoteCatalog.descriptor(for: source)?.onboardingTestButtons
     }
 
     private var completionTitleKey: String {

@@ -28,34 +28,11 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var localizationKey: String {
-        switch self {
-        case .rc001: return "remote.device.model.rc001"
-        case .rc003: return "remote.device.model.rc003"
-        case .appleSiriRemoteA2854:
-            return "remote.device.model.apple_siri_remote_a2854"
-        case .appleSiriRemoteA2540:
-            return "remote.device.model.apple_siri_remote_a2540"
-        case .chromecastVoiceRemote:
-            return "remote.device.model.chromecast_voice_remote"
-        case .googleStreamerVoiceRemote:
-            return "remote.device.model.google_streamer_voice_remote"
-        case .t1Remote:
-            return "remote.device.model.t1_remote"
-        case .unknown: return "remote.device.model.unknown"
-        }
+        RemoteCatalog.descriptor(for: self).localizationKey
     }
 
     var stableHardwareModelID: String? {
-        switch self {
-        case .rc001: "xiaomi-remote-rc001"
-        case .rc003: "xiaomi-remote-2-pro"
-        case .appleSiriRemoteA2854: "apple-siri-remote-a2854"
-        case .appleSiriRemoteA2540: "apple-siri-remote-a2540"
-        case .chromecastVoiceRemote: "chromecast-voice-remote"
-        case .googleStreamerVoiceRemote: "google-streamer-gy3le"
-        case .t1Remote: "t1-remote"
-        case .unknown: nil
-        }
+        RemoteCatalog.descriptor(for: self).stableHardwareModelID
     }
 
     var isAppleSiriRemote: Bool {
@@ -86,8 +63,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         isGoogleRemote || isT1Remote
     }
 
-    /// 按 DIS 型号串识别型号。规则集中在 `XiaomiRemoteCatalog`——这里不再单独写名单。
+    /// 按 DIS 型号串识别型号。规则集中在 `RemoteCatalog`。
     static func identified(by modelNumber: String) -> RemoteModel? {
-        XiaomiRemoteCatalog.entry(matchingDISModelNumber: modelNumber)?.model
+        RemoteCatalog.model(matchingDISModelNumber: modelNumber)
     }
 }

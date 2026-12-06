@@ -482,9 +482,9 @@ struct ProductBoundaryTests {
             .chromecastG9N9N, .t1Remote, .xiaomi, .googleStreamerGY3LE,
         ])
         // Listing non-Xiaomi devices must not admit them through the Xiaomi hardware bridge.
-        #expect(XiaomiRemoteCatalog.entry(matchingDISModelNumber: "G9N9N") == nil)
-        #expect(XiaomiRemoteCatalog.entry(matchingDISModelNumber: "GY3LE") == nil)
-        #expect(XiaomiRemoteCatalog.entry(matchingDISModelNumber: "hid_mouse") == nil)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "G9N9N") == nil)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "GY3LE") == nil)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "hid_mouse") == nil)
     }
 
     @Test @MainActor func t1RemoteSelectionPersistsAndResolvesCombinedSetupIllustration() throws {

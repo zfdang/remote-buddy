@@ -22,42 +22,48 @@ struct RemoteMappingLayoutTests {
             (.volumeDown, CGPoint(x: 306.83, y: 494.40)),
             (.tv, CGPoint(x: 306.83, y: 586.07)),
         ]
-        #expect(RemoteMappingLayout.buttonPlacements.count == centers.count)
+        let xiaomiLayout = XiaomiRemoteDescriptor.mappingLayout
+        let g9n9nLayout = ChromecastG9N9NDescriptor.mappingLayout
+        let gy3leLayout = GoogleStreamerGY3LEDescriptor.mappingLayout
+        let t1Layout = T1RemoteDescriptor.mappingLayout
+        #expect(xiaomiLayout.placements.count == centers.count)
         for width: CGFloat in [860, 1000, 1400] {
             let origin = CGPoint(
-                x: (width - RemoteMappingLayout.remoteSize.width) / 2,
-                y: (RemoteMappingLayout.canvasHeight - RemoteMappingLayout.remoteSize.height) / 2
+                x: (width - xiaomiLayout.remoteSize.width) / 2,
+                y: (xiaomiLayout.canvasHeight - xiaomiLayout.remoteSize.height) / 2
             )
-            let scale = RemoteMappingLayout.remoteSize.width / 508
+            let scale = xiaomiLayout.remoteSize.width / 508
             for (button, center) in centers {
-                let placement = try #require(RemoteMappingLayout.buttonPlacements.first { $0.button == button })
+                let placement = try #require(xiaomiLayout.placements.first { $0.button == button })
                 let point = RemoteMappingLayout.remotePoint(for: placement.anchor, canvasWidth: width)
                 #expect(abs(point.x - (origin.x + center.x * scale)) < 0.01)
                 #expect(abs(point.y - (origin.y + center.y * scale)) < 0.01)
             }
-            let voice = RemoteMappingLayout.remotePoint(for: RemoteMappingLayout.voiceAnchor, canvasWidth: width)
+            let voice = RemoteMappingLayout.remotePoint(for: xiaomiLayout.voiceAnchor, canvasWidth: width)
             #expect(abs(voice.x - (origin.x + 320.04 * scale)) < 0.01)
             #expect(abs(voice.y - (origin.y + 101.97 * scale)) < 0.01)
         }
     }
 
     @Test func xiaomiRenderedAspectRatioMatchesTheActualArtwork() throws {
+        let xiaomiLayout = XiaomiRemoteDescriptor.mappingLayout
         let url = try #require(RemoteBuddyResourceBundle.mainOrDevelopment.url(
             forResource: "BuddyRemoteIllustration", withExtension: "png"))
         let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
         let imageRatio = Double(bitmap.pixelsHigh) / Double(bitmap.pixelsWide)
-        let layoutRatio = RemoteMappingLayout.remoteSize.height / RemoteMappingLayout.remoteSize.width
+        let layoutRatio = xiaomiLayout.remoteSize.height / xiaomiLayout.remoteSize.width
         #expect(abs(imageRatio - layoutRatio) < 0.0001)
-        #expect(RemoteMappingLayout.remoteSize.height < RemoteMappingLayout.canvasHeight)
+        #expect(xiaomiLayout.remoteSize.height < xiaomiLayout.canvasHeight)
     }
 
     @Test func chromecastAnchorsRemainNormalizedToItsOwnIllustration() {
-        for anchor in G9N9NMappingLayout.placements.map(\.anchor) + [G9N9NMappingLayout.voiceAnchor] {
+        let g9n9nLayout = ChromecastG9N9NDescriptor.mappingLayout
+        for anchor in g9n9nLayout.placements.map(\.anchor) + [g9n9nLayout.voiceAnchor] {
             let point = RemoteMappingLayout.remotePoint(
                 for: anchor,
                 canvasWidth: 1000,
-                remoteSize: G9N9NMappingLayout.remoteSize,
-                canvasHeight: G9N9NMappingLayout.canvasHeight
+                remoteSize: g9n9nLayout.remoteSize,
+                canvasHeight: g9n9nLayout.canvasHeight
             )
             #expect(abs(point.x - (420 + anchor.x * 160)) < 0.01)
             #expect(abs(point.y - (85 + anchor.y * 480)) < 0.01)
@@ -65,43 +71,45 @@ struct RemoteMappingLayoutTests {
     }
 
     @Test func t1RenderedAspectRatioAndAnchorsMatchFrontIllustrationWithoutOverlap() throws {
+        let t1Layout = T1RemoteDescriptor.mappingLayout
         let url = try #require(RemoteBuddyResourceBundle.mainOrDevelopment.url(
             forResource: "T1RemoteIllustration", withExtension: "png"))
         let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
         let imageRatio = Double(bitmap.pixelsHigh) / Double(bitmap.pixelsWide)
-        let layoutRatio = T1RemoteMappingLayout.remoteSize.height / T1RemoteMappingLayout.remoteSize.width
+        let layoutRatio = t1Layout.remoteSize.height / t1Layout.remoteSize.width
         #expect(abs(imageRatio - layoutRatio) < 0.0001)
-        #expect(T1RemoteMappingLayout.remoteSize.height < T1RemoteMappingLayout.canvasHeight)
-        #expect(T1RemoteMappingLayout.placements.count == 7)
-        #expect(Set(T1RemoteMappingLayout.placements.map(\.button)).count == 7)
+        #expect(t1Layout.remoteSize.height < t1Layout.canvasHeight)
+        #expect(t1Layout.placements.count == 7)
+        #expect(Set(t1Layout.placements.map(\.button)).count == 7)
 
-        for anchor in T1RemoteMappingLayout.placements.map(\.anchor) + [T1RemoteMappingLayout.voiceAnchor] {
+        for anchor in t1Layout.placements.map(\.anchor) + [t1Layout.voiceAnchor] {
             let point = RemoteMappingLayout.remotePoint(
                 for: anchor,
                 canvasWidth: 1000,
-                remoteSize: T1RemoteMappingLayout.remoteSize,
-                canvasHeight: T1RemoteMappingLayout.canvasHeight
+                remoteSize: t1Layout.remoteSize,
+                canvasHeight: t1Layout.canvasHeight
             )
-            let originX = (1000 - T1RemoteMappingLayout.remoteSize.width) / 2
-            let originY = (T1RemoteMappingLayout.canvasHeight - T1RemoteMappingLayout.remoteSize.height) / 2
-            #expect(abs(point.x - (originX + anchor.x * T1RemoteMappingLayout.remoteSize.width)) < 0.01)
-            #expect(abs(point.y - (originY + anchor.y * T1RemoteMappingLayout.remoteSize.height)) < 0.01)
+            let originX = (1000 - t1Layout.remoteSize.width) / 2
+            let originY = (t1Layout.canvasHeight - t1Layout.remoteSize.height) / 2
+            #expect(abs(point.x - (originX + anchor.x * t1Layout.remoteSize.width)) < 0.01)
+            #expect(abs(point.y - (originY + anchor.y * t1Layout.remoteSize.height)) < 0.01)
         }
 
-        let leftYs = T1RemoteMappingLayout.placements.filter { $0.side == .left }.map(\.targetY).sorted()
+        let leftYs = t1Layout.placements.filter { $0.side == .left }.map(\.targetY).sorted()
         for pair in zip(leftYs, leftYs.dropFirst()) {
-            #expect((pair.1 - pair.0) * T1RemoteMappingLayout.canvasHeight > 72)
+            #expect((pair.1 - pair.0) * t1Layout.canvasHeight > 72)
         }
-        let rightYs = (T1RemoteMappingLayout.placements.filter { $0.side == .right }.map(\.targetY)
-            + [T1RemoteMappingLayout.voiceTargetY]).sorted()
+        let rightYs = (t1Layout.placements.filter { $0.side == .right }.map(\.targetY)
+            + [t1Layout.voiceTargetY]).sorted()
         for pair in zip(rightYs, rightYs.dropFirst()) {
-            #expect((pair.1 - pair.0) * T1RemoteMappingLayout.canvasHeight > 72)
+            #expect((pair.1 - pair.0) * t1Layout.canvasHeight > 72)
         }
     }
 
     @Test func g9n9nPlacementsGroupDPadLeftAndSideVolumeRightTopToBottom() {
-        let left = G9N9NMappingLayout.placements.filter { $0.side == .left }
-        let right = G9N9NMappingLayout.placements.filter { $0.side == .right }
+        let g9n9nLayout = ChromecastG9N9NDescriptor.mappingLayout
+        let left = g9n9nLayout.placements.filter { $0.side == .left }
+        let right = g9n9nLayout.placements.filter { $0.side == .right }
         #expect(left.map(\.button) == [.up, .left, .ok, .down, .back, .home, .youtube, .power])
         #expect(right.map(\.button) == [.right, .volumeUp, .volumeDown, .mute, .netflix, .input])
 
@@ -114,29 +122,30 @@ struct RemoteMappingLayoutTests {
     }
 
     @Test func gy3leRenderedAspectRatioAndAnchorsMatchIllustrationWithoutOverlap() throws {
+        let gy3leLayout = GoogleStreamerGY3LEDescriptor.mappingLayout
         let url = try #require(RemoteBuddyResourceBundle.mainOrDevelopment.url(
             forResource: "GoogleStreamerGY3LEIllustration", withExtension: "png"))
         let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
         let imageRatio = Double(bitmap.pixelsHigh) / Double(bitmap.pixelsWide)
-        let layoutRatio = GY3LEMappingLayout.remoteSize.height / GY3LEMappingLayout.remoteSize.width
+        let layoutRatio = gy3leLayout.remoteSize.height / gy3leLayout.remoteSize.width
         #expect(abs(imageRatio - layoutRatio) < 0.001)
-        #expect(GY3LEMappingLayout.remoteSize.height < GY3LEMappingLayout.canvasHeight)
-        #expect(GY3LEMappingLayout.placements.count == 14)
-        #expect(Set(GY3LEMappingLayout.placements.map(\.button)).count == 14)
-        #expect(GY3LEMappingLayout.voiceSide == .left)
+        #expect(gy3leLayout.remoteSize.height < gy3leLayout.canvasHeight)
+        #expect(gy3leLayout.placements.count == 14)
+        #expect(Set(gy3leLayout.placements.map(\.button)).count == 14)
+        #expect(gy3leLayout.voiceSide == .left)
 
-        let left = GY3LEMappingLayout.placements.filter { $0.side == .left }
-        let right = GY3LEMappingLayout.placements.filter { $0.side == .right }
+        let left = gy3leLayout.placements.filter { $0.side == .left }
+        let right = gy3leLayout.placements.filter { $0.side == .right }
         #expect(left.map(\.button) == [.up, .left, .ok, .back, .mute, .youtube, .power])
         #expect(right.map(\.button) == [.right, .down, .home, .volumeUp, .volumeDown, .netflix, .star])
 
-        let leftYs = (left.map(\.targetY) + [GY3LEMappingLayout.voiceTargetY]).sorted()
+        let leftYs = (left.map(\.targetY) + [gy3leLayout.voiceTargetY]).sorted()
         for pair in zip(leftYs, leftYs.dropFirst()) {
-            #expect((pair.1 - pair.0) * GY3LEMappingLayout.canvasHeight > 72)
+            #expect((pair.1 - pair.0) * gy3leLayout.canvasHeight > 72)
         }
         let rightYs = right.map(\.targetY).sorted()
         for pair in zip(rightYs, rightYs.dropFirst()) {
-            #expect((pair.1 - pair.0) * GY3LEMappingLayout.canvasHeight > 72)
+            #expect((pair.1 - pair.0) * gy3leLayout.canvasHeight > 72)
         }
     }
 }

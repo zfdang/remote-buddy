@@ -1,0 +1,138 @@
+import Foundation
+
+enum RemoteCatalog {
+    static let allDescriptors: [RemoteDescriptor] = [
+        XiaomiRemoteDescriptor.rc001,
+        XiaomiRemoteDescriptor.rc003,
+        ChromecastG9N9NDescriptor.descriptor,
+        GoogleStreamerGY3LEDescriptor.descriptor,
+        T1RemoteDescriptor.descriptor,
+        SiriRemoteDescriptor.a2854,
+        SiriRemoteDescriptor.a2540,
+        UnknownRemoteDescriptor.descriptor,
+    ]
+
+    private static let descriptorsByModel: [RemoteModel: RemoteDescriptor] = Dictionary(
+        uniqueKeysWithValues: allDescriptors.map { ($0.model, $0) }
+    )
+
+    private static let descriptorsBySetupDevice: [RemoteSetupDevice: RemoteDescriptor] = [
+        .chromecastG9N9N: ChromecastG9N9NDescriptor.descriptor,
+        .t1Remote: T1RemoteDescriptor.descriptor,
+        .xiaomi: XiaomiRemoteDescriptor.rc003,
+        .googleStreamerGY3LE: GoogleStreamerGY3LEDescriptor.descriptor,
+        .siriRemote: SiriRemoteDescriptor.a2854,
+    ]
+
+    private static let descriptorsByControlSource: [OnboardingControlSource: RemoteDescriptor] = [
+        .xiaomiRemote: XiaomiRemoteDescriptor.rc003,
+        .t1Remote: T1RemoteDescriptor.descriptor,
+        .siriRemote: SiriRemoteDescriptor.a2854,
+        .chromecastRemote: ChromecastG9N9NDescriptor.descriptor,
+        .googleStreamerRemote: GoogleStreamerGY3LEDescriptor.descriptor,
+    ]
+
+    static func descriptor(for model: RemoteModel) -> RemoteDescriptor {
+        descriptorsByModel[model] ?? UnknownRemoteDescriptor.descriptor
+    }
+
+    static func descriptor(for setupDevice: RemoteSetupDevice) -> RemoteDescriptor {
+        descriptorsBySetupDevice[setupDevice] ?? UnknownRemoteDescriptor.descriptor
+    }
+
+    static func descriptor(for controlSource: OnboardingControlSource) -> RemoteDescriptor? {
+        descriptorsByControlSource[controlSource]
+    }
+
+    /// 按 DIS 型号串识别型号。只有目录里登记了 `disModelNumbers` 的型号才会命中，
+    /// 未登记的型号返回 nil，型号不猜。
+    static func model(matchingDISModelNumber raw: String) -> RemoteModel? {
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalized.isEmpty else { return nil }
+        return allDescriptors.first { descriptor in
+            descriptor.disModelNumbers.contains { normalized.contains($0) }
+        }?.model
+    }
+
+    /// 该型号应该用的真机图资源名；目录里没有这个型号（包括 `.unknown`）返回 nil，
+    /// 调用方必须显示「未识别」占位，不允许套用任何真机图。
+    static func photoResource(for model: RemoteModel) -> String? {
+        descriptor(for: model).photoResource
+    }
+
+    static func mappingLayout(for model: RemoteModel) -> RemoteMappingLayoutSpec {
+        descriptor(for: model).mappingLayout ?? XiaomiRemoteDescriptor.mappingLayout
+    }
+
+    @MainActor
+    static func defaultMappings(for model: RemoteModel) -> RemoteDeviceMappings {
+        let descriptor = descriptor(for: model)
+        let buttons = descriptor.customizableButtons
+        var bindings = Dictionary(uniqueKeysWithValues: buttons.map {
+            ($0, AppSettings.defaultBindings[$0] ?? .disabled)
+        })
+        for (button, action) in descriptor.defaultButtonBindingOverrides {
+            bindings[button] = action
+        }
+        var secondary = AppSettings.defaultSecondaryBindings.filter { buttons.contains($0.key) }
+        for (button, triggers) in descriptor.defaultSecondaryBindingOverrides {
+            secondary[button] = triggers
+        }
+        return RemoteDeviceMappings(
+            buttonBindings: bindings,
+            buttonShortcuts: [:],
+            secondaryButtonBindings: secondary,
+            applicationButtonProfiles: descriptor.defaultApplicationProfiles
+        )
+    }
+
+    static let allCommonPhraseExtraButtons: [RemoteButton] = {
+        var seen = Set<RemoteButton>()
+        var result: [RemoteButton] = []
+        for descriptor in allDescriptors {
+            for row in descriptor.commonPhraseExtraRows {
+                for case let button? in row where seen.insert(button).inserted {
+                    result.append(button)
+                }
+            }
+        }
+        return result
+    }()
+
+    static func onboardingPhotoKind(
+        source: OnboardingControlSource,
+        selectedModel: RemoteModel?,
+        selectedDevice: RemoteSetupDevice? = nil
+    ) -> OnboardingRemotePhotoKind {
+        switch source {
+        case .unselected:
+            return .placeholder
+        case .siriRemote:
+            return .siriRemote
+        case .xiaomiRemote:
+            // Only a Xiaomi profile may refine the image. A previously selected
+            // Apple/Chromecast profile must never replace the Xiaomi card artwork.
+            if let selectedModel,
+               descriptor(for: selectedModel).controlSource == .xiaomiRemote {
+                guard let resource = photoResource(for: selectedModel) else {
+                    return .placeholder
+                }
+                return .bundled(resourceName: resource)
+            }
+            return .bundled(
+                resourceName: descriptor(for: .xiaomiRemote)?.setupIllustrationResource
+                    ?? "BuddyRemoteIllustration"
+            )
+        default:
+            if let selectedDevice,
+               selectedDevice.onboardingSource == source,
+               let resource = descriptor(for: selectedDevice).setupIllustrationResource {
+                return .bundled(resourceName: resource)
+            }
+            if let resource = descriptor(for: source)?.setupIllustrationResource {
+                return .bundled(resourceName: resource)
+            }
+            return .placeholder
+        }
+    }
+}

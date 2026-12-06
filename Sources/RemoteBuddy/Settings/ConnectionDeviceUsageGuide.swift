@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ConnectionDeviceUsageItem: Equatable, Identifiable {
+struct ConnectionDeviceUsageItem: Equatable, Identifiable, Sendable {
     let symbol: String
     let tint: Color
     let titleKey: String
@@ -29,7 +29,7 @@ struct ConnectionDeviceUsageItem: Equatable, Identifiable {
 
 /// Concise, user-facing hardware and voice usage notes rendered in each
 /// device's Connection detail panel.
-struct ConnectionDeviceUsageGuide: Equatable {
+struct ConnectionDeviceUsageGuide: Equatable, Sendable {
     let badgeKey: String?
     let badgeSymbol: String?
     let badgeTint: Color
@@ -39,102 +39,7 @@ struct ConnectionDeviceUsageGuide: Equatable {
         for profile: RemoteDeviceProfile,
         voiceAutoStopDuration: VoiceAutoStopDuration = .fiveMinutes
     ) -> Self? {
-        switch profile.model {
-        case .rc001, .rc003:
-            return xiaomiGuide()
-        case .t1Remote:
-            return t1Guide(minutes: voiceAutoStopDuration.minutes)
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
-            return chromecastGuide(
-                voiceMode: profile.effectiveG9N9NVoiceButtonMode,
-                minutes: voiceAutoStopDuration.minutes
-            )
-        case .appleSiriRemoteA2540, .appleSiriRemoteA2854, .unknown:
-            return nil
-        }
-    }
-
-    private static func xiaomiGuide() -> Self {
-        Self(
-            badgeKey: "connection.device_guide.badge.xiaomi_hold_only",
-            badgeSymbol: "hand.point.up.left.fill",
-            badgeTint: .blue,
-            items: [
-                ConnectionDeviceUsageItem(
-                    symbol: "mic.fill",
-                    tint: .blue,
-                    titleKey: "connection.device_guide.xiaomi.voice.title",
-                    detailKey: "connection.device_guide.xiaomi.voice.detail"
-                ),
-                ConnectionDeviceUsageItem(
-                    symbol: "timer",
-                    tint: .orange,
-                    titleKey: "connection.device_guide.xiaomi.limit.title",
-                    detailKey: "connection.device_guide.xiaomi.limit.detail"
-                ),
-            ]
-        )
-    }
-
-    private static func t1Guide(minutes: Int) -> Self {
-        let minuteText = String(minutes)
-        return Self(
-            badgeKey: "connection.device_guide.badge.t1_toggle",
-            badgeSymbol: "waveform",
-            badgeTint: .indigo,
-            items: [
-                ConnectionDeviceUsageItem(
-                    symbol: "waveform",
-                    tint: .indigo,
-                    titleKey: "connection.device_guide.t1.voice.title",
-                    titleArguments: [minuteText],
-                    detailKey: "connection.device_guide.t1.voice.detail",
-                    detailArguments: [minuteText]
-                ),
-                ConnectionDeviceUsageItem(
-                    symbol: "sparkles",
-                    tint: .blue,
-                    titleKey: "connection.device_guide.t1.hold_compat.title",
-                    detailKey: "connection.device_guide.t1.hold_compat.detail"
-                ),
-            ]
-        )
-    }
-
-    private static func chromecastGuide(voiceMode: G9N9NVoiceButtonMode, minutes: Int) -> Self {
-        let minuteText = String(minutes)
-        var items = [
-            ConnectionDeviceUsageItem(
-                symbol: "record.circle.fill",
-                tint: .blue,
-                titleKey: "connection.device_guide.g9n9n.led.title",
-                detailKey: "connection.device_guide.g9n9n.led.detail"
-            ),
-            ConnectionDeviceUsageItem(
-                symbol: "timer",
-                tint: .green,
-                titleKey: "connection.device_guide.g9n9n.limit.title",
-                titleArguments: [minuteText],
-                detailKey: "connection.device_guide.g9n9n.limit.detail",
-                detailArguments: [minuteText]
-            ),
-        ]
-        if voiceMode == .smartToggle {
-            items.append(
-                ConnectionDeviceUsageItem(
-                    symbol: "hand.raised.fill",
-                    tint: .orange,
-                    titleKey: "connection.device_guide.g9n9n.other_key_stops.title",
-                    detailKey: "connection.device_guide.g9n9n.other_key_stops.detail"
-                )
-            )
-        }
-        return Self(
-            badgeKey: nil,
-            badgeSymbol: nil,
-            badgeTint: .blue,
-            items: items
-        )
+        RemoteCatalog.descriptor(for: profile.model).usageGuide?(profile, voiceAutoStopDuration)
     }
 }
 

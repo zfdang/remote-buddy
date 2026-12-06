@@ -868,106 +868,11 @@ extension AppSettings {
 
 extension AppSettings {
     static func defaultMappings(for model: RemoteModel) -> RemoteDeviceMappings {
-        let buttons: [RemoteButton]
-        switch model {
-        case .chromecastVoiceRemote:
-            buttons = [.power, .up, .left, .ok, .right, .down, .back, .home,
-                .volumeUp, .volumeDown, .mute, .youtube, .netflix, .input]
-        case .googleStreamerVoiceRemote:
-            buttons = [.power, .up, .left, .ok, .right, .down, .back, .home,
-                .volumeUp, .volumeDown, .mute, .youtube, .netflix, .star]
-        case .t1Remote:
-            buttons = [.power, .back, .home, .menu, .volumeUp, .volumeDown, .mute]
-        case .rc001, .rc003, .unknown:
-            buttons = RemoteButton.xiaomiCases
-        case .appleSiriRemoteA2540, .appleSiriRemoteA2854:
-            buttons = []
-        }
-        var bindings = Dictionary(uniqueKeysWithValues: buttons.map { ($0, defaultBindings[$0] ?? .disabled) })
-        var secondary = defaultSecondaryBindings.filter { buttons.contains($0.key) }
-        if model == .chromecastVoiceRemote {
-            bindings[.mute] = .returnKey
-            bindings[.youtube] = .previousCommandLeft
-            bindings[.netflix] = .nextCommandRight
-            bindings[.input] = .playPause
-            secondary[.mute] = [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)]
-        } else if model == .googleStreamerVoiceRemote {
-            bindings[.mute] = .returnKey
-            bindings[.youtube] = .previousCommandLeft
-            bindings[.netflix] = .nextCommandRight
-            bindings[.star] = .playPause
-            secondary[.mute] = [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)]
-        }
-        return RemoteDeviceMappings(
-            buttonBindings: bindings,
-            buttonShortcuts: [:],
-            secondaryButtonBindings: secondary,
-            applicationButtonProfiles: defaultApplicationButtonProfiles(for: model)
-        )
-    }
-
-    static let defaultChromecastSafariBundleID = PresetApplication.safari.bundleIdentifier
-    static let defaultChromecastChromeBundleID = PresetApplication.chrome.bundleIdentifier
-
-    static func defaultChromecastBrowserApplicationProfile(name: String) -> ApplicationButtonProfile {
-        var profile = ApplicationButtonProfile(name: name)
-        profile.setAction(
-            ConfiguredButtonAction(action: .scrollUp, shortcut: nil),
-            for: .up,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .scrollDown, shortcut: nil),
-            for: .down,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
-            for: .left,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
-            for: .right,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .commandRefresh, shortcut: nil),
-            for: .youtube,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .nextTab, shortcut: nil),
-            for: .netflix,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
-            for: .power,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            .disabled,
-            for: .power,
-            trigger: .longPress
-        )
-        return profile
-    }
-
-    static var defaultChromecastSafariApplicationProfile: ApplicationButtonProfile {
-        defaultChromecastBrowserApplicationProfile(name: "Safari")
-    }
-
-    static var defaultChromecastChromeApplicationProfile: ApplicationButtonProfile {
-        defaultChromecastBrowserApplicationProfile(name: "Chrome")
+        RemoteCatalog.defaultMappings(for: model)
     }
 
     static func defaultApplicationButtonProfiles(for model: RemoteModel) -> [String: ApplicationButtonProfile] {
-        guard model == .chromecastVoiceRemote || model == .googleStreamerVoiceRemote else { return [:] }
-        return [
-            defaultChromecastSafariBundleID: defaultChromecastSafariApplicationProfile,
-            defaultChromecastChromeBundleID: defaultChromecastChromeApplicationProfile,
-        ]
+        RemoteCatalog.descriptor(for: model).defaultApplicationProfiles
     }
 
     static func defaultSeededApplicationBundleIDs(for model: RemoteModel) -> [String] {

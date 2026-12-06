@@ -23,4 +23,46 @@ struct CatalogExtensibilityTests {
             }
         }
     }
+
+    @Test func remoteCatalogCoversAllModelsSetupDevicesAndAssets() {
+        #expect(Set(RemoteCatalog.allDescriptors.map(\.model)) == Set(RemoteModel.allCases))
+        #expect(RemoteCatalog.allDescriptors.count == RemoteModel.allCases.count)
+
+        let bundle = RemoteBuddyResourceBundle.mainOrDevelopment
+        for model in RemoteModel.allCases {
+            let descriptor = RemoteCatalog.descriptor(for: model)
+            #expect(descriptor.model == model)
+
+            if let layout = descriptor.mappingLayout {
+                #expect(bundle.url(forResource: layout.illustrationResource, withExtension: "png") != nil)
+                let placedButtons = layout.placements.map(\.button)
+                #expect(Set(placedButtons).count == placedButtons.count)
+                #expect(Set(placedButtons) == Set(descriptor.customizableButtons))
+            }
+
+            if let photo = descriptor.photoResource {
+                #expect(bundle.url(forResource: photo, withExtension: "png") != nil)
+            }
+
+            for row in descriptor.commonPhraseExtraRows {
+                for case let button? in row {
+                    #expect(CommonPhraseStore.buttons.contains(button))
+                }
+            }
+        }
+
+        for device in RemoteSetupDevice.allCases {
+            let descriptor = RemoteCatalog.descriptor(for: device)
+            #expect(descriptor.setupDevice == device)
+            if let setupImage = descriptor.setupIllustrationResource {
+                #expect(bundle.url(forResource: setupImage, withExtension: "png") != nil)
+            }
+        }
+
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "RC001") == .rc001)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "RC003") == .rc003)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "G9N9N") == nil)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "GY3LE") == nil)
+        #expect(RemoteCatalog.model(matchingDISModelNumber: "") == nil)
+    }
 }

@@ -1,49 +1,14 @@
 import AppKit
 import SwiftUI
 
-enum RemoteMappingSide: Equatable {
-    case left
-    case right
-}
-
-struct RemoteMappingPlacement: Identifiable {
-    let button: RemoteButton
-    let side: RemoteMappingSide
-    let anchor: UnitPoint
-    let targetY: CGFloat
-
-    var id: RemoteButton { button }
-}
-
 enum RemoteMappingLayout {
-    static let canvasHeight: CGFloat = 570
-    // Match the 508 × 1030 artwork without stretching buttons or their anchors.
-    static let remoteSize = CGSize(width: 232, height: 232.0 * 1030 / 508)
     static let arrowCardGap: CGFloat = 7
-
-    static let buttonPlacements: [RemoteMappingPlacement] = [
-        RemoteMappingPlacement(button: .power, side: .left, anchor: UnitPoint(x: 0.386, y: 0.099), targetY: 0.08),
-        RemoteMappingPlacement(button: .up, side: .left, anchor: UnitPoint(x: 0.502, y: 0.179), targetY: 0.23),
-        RemoteMappingPlacement(button: .left, side: .left, anchor: UnitPoint(x: 0.362, y: 0.246), targetY: 0.38),
-        RemoteMappingPlacement(button: .back, side: .left, anchor: UnitPoint(x: 0.406, y: 0.389), targetY: 0.53),
-        RemoteMappingPlacement(button: .home, side: .left, anchor: UnitPoint(x: 0.406, y: 0.479), targetY: 0.68),
-        RemoteMappingPlacement(button: .menu, side: .left, anchor: UnitPoint(x: 0.406, y: 0.569), targetY: 0.83),
-        RemoteMappingPlacement(button: .right, side: .right, anchor: UnitPoint(x: 0.638, y: 0.246), targetY: 0.215),
-        RemoteMappingPlacement(button: .ok, side: .right, anchor: UnitPoint(x: 0.502, y: 0.246), targetY: 0.36),
-        RemoteMappingPlacement(button: .down, side: .right, anchor: UnitPoint(x: 0.502, y: 0.317), targetY: 0.505),
-        RemoteMappingPlacement(button: .volumeUp, side: .right, anchor: UnitPoint(x: 0.604, y: 0.390), targetY: 0.65),
-        RemoteMappingPlacement(button: .volumeDown, side: .right, anchor: UnitPoint(x: 0.604, y: 0.480), targetY: 0.795),
-        RemoteMappingPlacement(button: .tv, side: .right, anchor: UnitPoint(x: 0.604, y: 0.569), targetY: 0.94),
-    ]
-
-    static let voiceAnchor = UnitPoint(x: 0.630, y: 0.099)
-    static let voiceTargetY: CGFloat = 0.07
 
     static func remotePoint(
         for anchor: UnitPoint,
         canvasWidth: CGFloat,
-        remoteSize: CGSize = remoteSize,
-        canvasHeight: CGFloat = canvasHeight
+        remoteSize: CGSize = XiaomiRemoteDescriptor.mappingLayout.remoteSize,
+        canvasHeight: CGFloat = XiaomiRemoteDescriptor.mappingLayout.canvasHeight
     ) -> CGPoint {
         let remoteOrigin = CGPoint(
             x: canvasWidth / 2 - remoteSize.width / 2,
@@ -59,7 +24,8 @@ enum RemoteMappingLayout {
         side: RemoteMappingSide,
         targetY: CGFloat,
         canvasWidth: CGFloat,
-        cardWidth: CGFloat
+        cardWidth: CGFloat,
+        canvasHeight: CGFloat = XiaomiRemoteDescriptor.mappingLayout.canvasHeight
     ) -> CGPoint {
         CGPoint(
             x: side == .left ? cardWidth : canvasWidth - cardWidth,
@@ -94,76 +60,6 @@ enum RemoteMappingLayout {
     }
 }
 
-enum G9N9NMappingLayout {
-    static let canvasHeight: CGFloat = 650
-    static let remoteSize = CGSize(width: 160, height: 480)
-    static let voiceAnchor = UnitPoint(x: 0.71, y: 0.38)
-    // Left: D-pad (up, left, OK, down) then left-hand buttons, top to bottom.
-    // Right: right, then the side volume pair together, then right-hand buttons.
-    static let placements: [RemoteMappingPlacement] = [
-        .init(button: .up, side: .left, anchor: .init(x: 0.50, y: 0.072), targetY: 0.065),
-        .init(button: .left, side: .left, anchor: .init(x: 0.15, y: 0.185), targetY: 0.19),
-        .init(button: .ok, side: .left, anchor: .init(x: 0.50, y: 0.185), targetY: 0.315),
-        .init(button: .down, side: .left, anchor: .init(x: 0.50, y: 0.295), targetY: 0.44),
-        .init(button: .back, side: .left, anchor: .init(x: 0.27, y: 0.38), targetY: 0.565),
-        .init(button: .home, side: .left, anchor: .init(x: 0.27, y: 0.505), targetY: 0.69),
-        .init(button: .youtube, side: .left, anchor: .init(x: 0.27, y: 0.625), targetY: 0.815),
-        .init(button: .power, side: .left, anchor: .init(x: 0.27, y: 0.74), targetY: 0.94),
-        .init(button: .right, side: .right, anchor: .init(x: 0.83, y: 0.185), targetY: 0.195),
-        .init(button: .volumeUp, side: .right, anchor: .init(x: 0.95, y: 0.25), targetY: 0.32),
-        .init(button: .volumeDown, side: .right, anchor: .init(x: 0.95, y: 0.35), targetY: 0.445),
-        .init(button: .mute, side: .right, anchor: .init(x: 0.71, y: 0.505), targetY: 0.57),
-        .init(button: .netflix, side: .right, anchor: .init(x: 0.71, y: 0.625), targetY: 0.695),
-        .init(button: .input, side: .right, anchor: .init(x: 0.71, y: 0.74), targetY: 0.82),
-    ]
-}
-
-enum GY3LEMappingLayout {
-    static let canvasHeight: CGFloat = 650
-    // Match the 460 × 1380 GY3LE photo (exact 1:3 aspect ratio) without stretching buttons or anchors.
-    static let remoteSize = CGSize(width: 160, height: 480)
-    static let voiceSide: RemoteMappingSide = .left
-    static let voiceAnchor = UnitPoint(x: 0.235, y: 0.425)
-    static let voiceTargetY: CGFloat = 0.565
-    // Left: D-pad (up, left, OK), back, voice (fixed at 0.565), mute, YouTube, power.
-    // Right: right, down, home, front volume rocker (+, -), Netflix, customizable star (★).
-    static let placements: [RemoteMappingPlacement] = [
-        .init(button: .up, side: .left, anchor: .init(x: 0.455, y: 0.055), targetY: 0.065),
-        .init(button: .left, side: .left, anchor: .init(x: 0.175, y: 0.132), targetY: 0.190),
-        .init(button: .ok, side: .left, anchor: .init(x: 0.455, y: 0.132), targetY: 0.315),
-        .init(button: .back, side: .left, anchor: .init(x: 0.235, y: 0.312), targetY: 0.440),
-        .init(button: .mute, side: .left, anchor: .init(x: 0.235, y: 0.540), targetY: 0.690),
-        .init(button: .youtube, side: .left, anchor: .init(x: 0.235, y: 0.652), targetY: 0.815),
-        .init(button: .power, side: .left, anchor: .init(x: 0.235, y: 0.758), targetY: 0.940),
-        .init(button: .right, side: .right, anchor: .init(x: 0.735, y: 0.132), targetY: 0.070),
-        .init(button: .down, side: .right, anchor: .init(x: 0.455, y: 0.215), targetY: 0.205),
-        .init(button: .home, side: .right, anchor: .init(x: 0.660, y: 0.312), targetY: 0.340),
-        .init(button: .volumeUp, side: .right, anchor: .init(x: 0.660, y: 0.425), targetY: 0.475),
-        .init(button: .volumeDown, side: .right, anchor: .init(x: 0.660, y: 0.540), targetY: 0.610),
-        .init(button: .netflix, side: .right, anchor: .init(x: 0.660, y: 0.652), targetY: 0.745),
-        .init(button: .star, side: .right, anchor: .init(x: 0.660, y: 0.758), targetY: 0.880),
-    ]
-}
-
-enum T1RemoteMappingLayout {
-    static let canvasHeight: CGFloat = 650
-    // Match the 480 × 1443 T1 front illustration without stretching buttons or their anchors.
-    static let remoteSize = CGSize(width: 160, height: 160.0 * 1443 / 480)
-    static let voiceAnchor = UnitPoint(x: 0.689, y: 0.373)
-    static let voiceTargetY: CGFloat = 0.57
-    // Only buttons outside the shared Report 1 Enter/arrow channel are customizable so
-    // the rear QWERTY keyboard's Enter and arrow keys always pass straight through.
-    static let placements: [RemoteMappingPlacement] = [
-        .init(button: .back, side: .left, anchor: .init(x: 0.284, y: 0.374), targetY: 0.36),
-        .init(button: .mute, side: .left, anchor: .init(x: 0.291, y: 0.494), targetY: 0.56),
-        .init(button: .power, side: .right, anchor: .init(x: 0.763, y: 0.070), targetY: 0.08),
-        .init(button: .volumeUp, side: .right, anchor: .init(x: 0.985, y: 0.192), targetY: 0.22),
-        .init(button: .volumeDown, side: .right, anchor: .init(x: 0.985, y: 0.256), targetY: 0.37),
-        .init(button: .home, side: .right, anchor: .init(x: 0.690, y: 0.495), targetY: 0.76),
-        .init(button: .menu, side: .right, anchor: .init(x: 0.690, y: 0.604), targetY: 0.91),
-    ]
-}
-
 struct RemoteMappingCanvas: View {
     @EnvironmentObject private var localization: LocalizationStore
 
@@ -177,47 +73,14 @@ struct RemoteMappingCanvas: View {
     var onVoiceSettings: () -> Void = {}
     var remoteModel: RemoteModel = .rc003
     var isOverridden: ((RemoteButton, ButtonTrigger) -> Bool)? = nil
-    private var isGoogle: Bool { remoteModel.isChromecastRemote }
-    private var isGY3LE: Bool { remoteModel.isGoogleStreamerRemote }
-    private var isT1: Bool { remoteModel.isT1Remote }
-    private var placements: [RemoteMappingPlacement] {
-        if isGoogle { return G9N9NMappingLayout.placements }
-        if isGY3LE { return GY3LEMappingLayout.placements }
-        if isT1 { return T1RemoteMappingLayout.placements }
-        return RemoteMappingLayout.buttonPlacements
-    }
-    private var remoteSize: CGSize {
-        if isGoogle { return G9N9NMappingLayout.remoteSize }
-        if isGY3LE { return GY3LEMappingLayout.remoteSize }
-        if isT1 { return T1RemoteMappingLayout.remoteSize }
-        return RemoteMappingLayout.remoteSize
-    }
-    private var canvasHeight: CGFloat {
-        if isGoogle { return G9N9NMappingLayout.canvasHeight }
-        if isGY3LE { return GY3LEMappingLayout.canvasHeight }
-        if isT1 { return T1RemoteMappingLayout.canvasHeight }
-        return RemoteMappingLayout.canvasHeight
-    }
-    private var voiceAnchor: UnitPoint {
-        if isGoogle { return G9N9NMappingLayout.voiceAnchor }
-        if isGY3LE { return GY3LEMappingLayout.voiceAnchor }
-        if isT1 { return T1RemoteMappingLayout.voiceAnchor }
-        return RemoteMappingLayout.voiceAnchor
-    }
-    private var voiceSide: RemoteMappingSide {
-        isGY3LE ? GY3LEMappingLayout.voiceSide : .right
-    }
-    private var voiceTargetY: CGFloat {
-        if isGY3LE { return GY3LEMappingLayout.voiceTargetY }
-        if isT1 { return T1RemoteMappingLayout.voiceTargetY }
-        return RemoteMappingLayout.voiceTargetY
-    }
-    private var illustrationResourceName: String {
-        if isGoogle { return "ChromecastG9N9NPhoto" }
-        if isGY3LE { return "GoogleStreamerGY3LEIllustration" }
-        if isT1 { return "T1RemoteIllustration" }
-        return "BuddyRemoteIllustration"
-    }
+    private var layout: RemoteMappingLayoutSpec { RemoteCatalog.mappingLayout(for: remoteModel) }
+    private var placements: [RemoteMappingPlacement] { layout.placements }
+    private var remoteSize: CGSize { layout.remoteSize }
+    private var canvasHeight: CGFloat { layout.canvasHeight }
+    private var voiceAnchor: UnitPoint { layout.voiceAnchor }
+    private var voiceSide: RemoteMappingSide { layout.voiceSide }
+    private var voiceTargetY: CGFloat { layout.voiceTargetY }
+    private var illustrationResourceName: String { layout.illustrationResource }
 
     var body: some View {
         GeometryReader { geometry in

@@ -151,13 +151,7 @@ enum RemoteDeviceNamePolicy {
     }
 
     private static func cardFamilyOrder(_ model: RemoteModel) -> Int {
-        switch model {
-        case .rc001, .rc003: 0
-        case .t1Remote: 1
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote: 2
-        case .appleSiriRemoteA2854, .appleSiriRemoteA2540: 3
-        case .unknown: 4
-        }
+        RemoteCatalog.descriptor(for: model).cardFamilyOrder
     }
 
     private static func normalizedName(_ name: String) -> String {
@@ -197,28 +191,6 @@ enum RemoteDeviceNamePolicy {
     }
 
     static func isFactoryName(_ name: String, model: RemoteModel) -> Bool {
-        let lowercased = name.lowercased()
-        switch model {
-        case .rc001, .rc003:
-            return XiaomiVoiceRemoteNameMatcher.matches(name) || [
-                "小米蓝牙遥控器 2",
-                "小米蓝牙遥控器 2 pro",
-            ].contains(lowercased)
-        case .appleSiriRemoteA2854, .appleSiriRemoteA2540:
-            let commonNames = ["siri remote", "apple tv remote", "apple remote"]
-            let modelNames = model == .appleSiriRemoteA2854
-                ? ["苹果遥控器 type-c", "apple remote type-c"]
-                : ["苹果遥控器 lightning", "apple remote lightning"]
-            return commonNames.contains(lowercased) || modelNames.contains(lowercased)
-        case .chromecastVoiceRemote:
-            return ["chromecast 遥控器", "chromecast remote"].contains(lowercased)
-        case .googleStreamerVoiceRemote:
-            return ["google tv remote", "google tv streamer voice remote", "google tv 遥控器"].contains(lowercased)
-        case .t1Remote:
-            return T1RemoteProtocol.isCandidateName(name)
-        case .unknown:
-            // 小米发现阶段可能先读到名称、后读到型号；沿用已有发现白名单。
-            return XiaomiVoiceRemoteNameMatcher.matches(name)
-        }
+        RemoteCatalog.descriptor(for: model).factoryNameMatcher(name)
     }
 }

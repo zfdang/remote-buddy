@@ -278,7 +278,7 @@ struct G9N9NProtocolTests {
         #expect(G9N9NProtocol.usages(reportID: 2, data: Data([3, 0x42, 0])) == nil)
         #expect(G9N9NProtocol.usages(reportID: 2, data: Data([0xff, 0xff])) == [])
         #expect(RemoteHIDReportParser.usages(reportID: 2, data: Data([2, 0x42, 0])) == nil)
-        #expect(Set(G9N9NMappingLayout.placements.map(\.button)) == Set(G9N9NProtocol.consumerButtons.values))
+        #expect(Set(ChromecastG9N9NDescriptor.mappingLayout.placements.map(\.button)) == Set(G9N9NProtocol.consumerButtons.values))
     }
 
     @Test func capturedIndexedDescriptorDecodesButtonsAndRejectsAmbiguousReports() {

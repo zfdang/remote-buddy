@@ -9,12 +9,13 @@ enum OnboardingVoiceGesturePrompt {
     ) -> String {
         let isChinese = locale.identifier.lowercased().hasPrefix("zh")
         let snapshot = LocalizationSnapshot(language: isChinese ? .simplifiedChinese : .english)
-        if controlSource == .t1Remote {
-            return snapshot.text(
-                fnTapModeEnabled
-                    ? "onboarding.voice_prompt.t1.fn_tap"
-                    : "onboarding.voice_prompt.t1.hold"
-            )
+        if let descriptor = RemoteCatalog.descriptor(for: controlSource) {
+            if fnTapModeEnabled, let fnTapKey = descriptor.voicePromptFnTapKey {
+                return snapshot.text(fnTapKey)
+            }
+            if !fnTapModeEnabled, let holdKey = descriptor.voicePromptHoldKey {
+                return snapshot.text(holdKey)
+            }
         }
         if fnTapModeEnabled {
             return snapshot.text("onboarding.voice_prompt.generic.fn_tap")

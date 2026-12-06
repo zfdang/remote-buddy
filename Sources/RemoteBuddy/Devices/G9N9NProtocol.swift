@@ -95,6 +95,7 @@ enum G9N9NProtocol {
         var collectionDepth = 0
         var inConsumerControlAppCollection = false
         var seenConsumerControlAppCollection = false
+        var matchedLayout: IndexedConsumerLayout?
 
         func unsignedValue(offset: Int, size: Int) -> UInt32 {
             var value: UInt32 = 0
@@ -160,7 +161,7 @@ enum G9N9NProtocol {
                 collectionDepth -= 1
                 if collectionDepth <= 0 {
                     if inConsumerControlAppCollection {
-                        return nil
+                        return matchedLayout
                     }
                     collectionDepth = 0
                 }
@@ -168,6 +169,7 @@ enum G9N9NProtocol {
             case 0x80: // Input (Main)
                 let flags = unsignedValue(offset: payloadOffset, size: size)
                 if inConsumerControlAppCollection,
+                   matchedLayout == nil,
                    (flags & 0x03) == 0,
                    reportSize == 8,
                    logicalMinimum == 1,
@@ -175,7 +177,7 @@ enum G9N9NProtocol {
                    (1...4).contains(reportCount),
                    reportID > 0,
                    requiredDPadAndOKUsages.isSubset(of: Set(localUsages)) {
-                    return IndexedConsumerLayout(
+                    matchedLayout = IndexedConsumerLayout(
                         reportID: reportID,
                         usages: localUsages,
                         reportCount: reportCount

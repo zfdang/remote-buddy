@@ -78,8 +78,8 @@ struct CompatibleRemoteBindingTests {
 
     @Test func dynamicMatchingAddsExactDeduplicatedPairsOnly() throws {
         let criteria = HIDRemoteMonitor.deviceMatchingCriteria(includeXiaomi: true, includeGoogle: true,
-            additionalIdentities: [alternate, alternate, .xiaomi, .chromecast, .init(vendorID: 0, productID: 0)])
-        #expect(criteria.count == 3)
+            additionalIdentities: [alternate, alternate, .xiaomi, .chromecast, .googleStreamer, .init(vendorID: 0, productID: 0)])
+        #expect(criteria.count == 4)
         #expect(criteria.allSatisfy { $0.count == 2 })
         #expect(criteria.last?["VendorID"] as? Int == 0x1234)
         #expect(criteria.last?["ProductID"] as? Int == 0x5678)
@@ -100,7 +100,7 @@ struct CompatibleRemoteBindingTests {
             #expect(identities == [other])
             let matches = HIDRemoteMonitor.deviceMatchingCriteria(includeXiaomi: discovery.xiaomi,
                 includeGoogle: discovery.google, additionalIdentities: identities)
-            #expect(matches.count == 2)
+            #expect(matches.count == 3)
             #expect(!matches.contains { ($0["VendorID"] as? Int) == Int(alternate.vendorID) })
             let protected = HIDRemoteMonitor.monitorFamilies(targetModel: .rc003, powerKeySuppressed: true, allowsGoogle: true)
             #expect(protected.xiaomi && !protected.google)

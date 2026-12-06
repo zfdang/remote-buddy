@@ -11,6 +11,6 @@ struct RetiredRuntimeBoundaryTests {
             #expect(OnboardingControlSource(rawValue: value) == nil)
         }
         #expect(OnboardingControlMethod.physicalRemote.requiresBluetoothPermission)
-        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .t1Remote, .xiaomiRemote])
+        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .t1Remote, .xiaomiRemote, .googleStreamerRemote])
     }
 }

@@ -260,6 +260,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var onboardingWindowIsActive: () -> Bool
     var hidMonitoringInterrupted = false
     var hidMonitors: [String: HIDRemoteMonitor] = [:]
+    var btleLogMonitors: [UUID: HIDRemoteMonitor] = [:]
     var discoveryHIDMonitor: HIDRemoteMonitor?
     /// Google readiness derives from the shared public Bluetooth bridges.
     var connectedChromecastProfileIDs = Set<UUID>()
@@ -269,14 +270,41 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         let model: RemoteModel
     }
 
+    struct BTLEServerLogMonitorTargetConfiguration: Equatable {
+        let profileID: UUID
+        let bluetoothIdentifier: UUID
+        let model: RemoteModel
+    }
+
     struct HIDMonitoringConfiguration: Equatable {
         let powerKeySuppressed: Bool
         let waitForMatchingServices: Bool
         let allowedLocationIDs: Set<UInt32>?
         let targets: [HIDMonitorTargetConfiguration]
+        let btleLogTargets: [BTLEServerLogMonitorTargetConfiguration]
         let compatibleHIDIdentities: [RemoteHIDIdentity]
         let excludedDiscoveryFingerprints: Set<String>
         let monitoringPermissions: HIDMonitoringPermissions
+
+        init(
+            powerKeySuppressed: Bool,
+            waitForMatchingServices: Bool,
+            allowedLocationIDs: Set<UInt32>?,
+            targets: [HIDMonitorTargetConfiguration],
+            btleLogTargets: [BTLEServerLogMonitorTargetConfiguration] = [],
+            compatibleHIDIdentities: [RemoteHIDIdentity],
+            excludedDiscoveryFingerprints: Set<String>,
+            monitoringPermissions: HIDMonitoringPermissions
+        ) {
+            self.powerKeySuppressed = powerKeySuppressed
+            self.waitForMatchingServices = waitForMatchingServices
+            self.allowedLocationIDs = allowedLocationIDs
+            self.targets = targets
+            self.btleLogTargets = btleLogTargets
+            self.compatibleHIDIdentities = compatibleHIDIdentities
+            self.excludedDiscoveryFingerprints = excludedDiscoveryFingerprints
+            self.monitoringPermissions = monitoringPermissions
+        }
     }
 
     var hidPowerKeySuppressed = false
@@ -427,7 +455,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
               })
         else { return }
         settings.setHIDInputMode(mode, for: targetID)
-        for monitor in Array(hidMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])
+        for monitor in Array(hidMonitors.values) + Array(btleLogMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])
         where monitor.profileID == nil || monitor.profileID == targetID {
             monitor.clearTransientInputState(emitEmptyActiveButtons: false)
         }

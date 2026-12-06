@@ -356,7 +356,7 @@ extension BluetoothRemoteBridge {
             }
             AppLogger.shared.write("ATVV MIC_OPEN remote_request")
         case 0x04:
-            if candidateFamily == .googleATVV && (bytes.count < 4 || bytes[2] != 0x02) {
+            if candidateFamily == .googleATVV && (bytes.count < 4 || (bytes[2] != 0x01 && bytes[2] != 0x02)) {
                 _ = requestMicrophoneClose()
                 stopStreaming(reason: .unsupportedCodec)
                 return
@@ -374,6 +374,10 @@ extension BluetoothRemoteBridge {
             var candidate = capabilities
             if bytes.count >= 3 {
                 let codec = bytes[2]
+                guard codec == 0x01 || codec == 0x02 else {
+                    rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_8khz_codec"))
+                    return
+                }
                 candidate = ATVVCapabilities(
                     version: capabilities.version,
                     codecs: capabilities.codecs,
@@ -577,6 +581,8 @@ extension BluetoothRemoteBridge {
         let gain = settings.gainDB(forBluetoothIdentifier: deviceIdentifier)
         audioDecoder.endStream(
             frameSize: capabilities.frameSize,
+            sampleRate: capabilities.sampleRate,
+            frameFormat: capabilities.frameFormat,
             gainDB: gain,
             onDecoded: { [weak self] samples in
                 guard let self else { return }
@@ -643,8 +649,13 @@ extension BluetoothRemoteBridge {
             AppLogger.shared.write("ATVV STREAM implicit_audio_race")
         }
 
-        let accepted = audioDecoder.append(data, frameSize: capabilities.frameSize,
-            gainDB: settings.gainDB(forBluetoothIdentifier: deviceIdentifier)) { [weak self] samples in
+        let accepted = audioDecoder.append(
+            data,
+            frameSize: capabilities.frameSize,
+            sampleRate: capabilities.sampleRate,
+            frameFormat: capabilities.frameFormat,
+            gainDB: settings.gainDB(forBluetoothIdentifier: deviceIdentifier)
+        ) { [weak self] samples in
             guard let self else { return }
             self.delegate?.bluetoothBridge(self, didDecode: samples)
         }

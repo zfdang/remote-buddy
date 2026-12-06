@@ -454,7 +454,13 @@ extension BluetoothRemoteBridge {
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
                 return
             }
-            if !hasModelNumber && candidateFamily != .googleATVV {
+            if candidateFamily == .googleATVV {
+                if hasModelNumber {
+                    googleReadiness.expectModelNumber()
+                } else {
+                    googleReadiness.resolveModelNumber(nil)
+                }
+            } else if !hasModelNumber {
                 modelFormatResolved = true
                 finishInitializationIfReady(generation: generation)
             }
@@ -627,7 +633,10 @@ extension BluetoothRemoteBridge {
                 AppLogger.shared.write(
                     "BLE MODEL read_failed " + AppLogger.errorFields(error)
                 )
-                if candidateFamily != .googleATVV {
+                if candidateFamily == .googleATVV {
+                    googleReadiness.resolveModelNumber(nil)
+                    notifyGoogleModelIfResolved(generation: generation)
+                } else {
                     modelFormatResolved = true
                     finishInitializationIfReady(generation: generation)
                 }
@@ -641,14 +650,11 @@ extension BluetoothRemoteBridge {
             deviceInformation.hidVersion = RemoteHIDIdentity.productVersionFromPnP(data) ?? deviceInformation.hidVersion
             AppLogger.shared.write("BLE PNP observed \(RemoteHIDIdentity.pnpLogFields(from: data))")
             if candidateFamily == .googleATVV {
-                guard googleReadiness.acceptIdentity(reportedHIDIdentity),
-                      let model = googleReadiness.identifiedModel else {
+                guard googleReadiness.acceptIdentity(reportedHIDIdentity) else {
                     failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
                     return
                 }
-                identifiedModel = model
-                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: model)
-                finishInitializationIfReady(generation: generation)
+                notifyGoogleModelIfResolved(generation: generation)
             } else if enabledFamilies.contains(.t1Remote),
                       candidateFamily == .t1Remote || reportedHIDIdentity == .t1Remote {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
@@ -719,7 +725,10 @@ extension BluetoothRemoteBridge {
             deviceInformation.modelNumber = RemoteDeviceInformation.deviceString(data)
             guard let modelNumber = String(data: data, encoding: .utf8) else {
                 AppLogger.shared.write("BLE MODEL unreadable")
-                if candidateFamily != .googleATVV {
+                if candidateFamily == .googleATVV {
+                    googleReadiness.resolveModelNumber(nil)
+                    notifyGoogleModelIfResolved(generation: generation)
+                } else {
                     modelFormatResolved = true
                     finishInitializationIfReady(generation: generation)
                 }
@@ -728,6 +737,8 @@ extension BluetoothRemoteBridge {
             let normalizedModelNumber = modelNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             if candidateFamily == .googleATVV {
                 AppLogger.shared.write("BLE MODEL observed modelNumber=\(normalizedModelNumber)")
+                googleReadiness.resolveModelNumber(deviceInformation.modelNumber)
+                notifyGoogleModelIfResolved(generation: generation)
                 return
             }
             let identifiedCatalogModel = RemoteModel.identified(by: modelNumber)
@@ -768,5 +779,14 @@ extension BluetoothRemoteBridge {
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
             handleAudio(data)
         }
+    }
+
+    private func notifyGoogleModelIfResolved(generation: UInt64) {
+        guard let model = googleReadiness.identifiedModel else { return }
+        if identifiedModel != model {
+            identifiedModel = model
+            delegate?.bluetoothBridge(self, didIdentifyRemoteModel: model)
+        }
+        finishInitializationIfReady(generation: generation)
     }
 }

@@ -388,11 +388,23 @@ extension BridgeAppModel {
                 model: profile.model
             )
         }
+        let btleLogTargets = settings.remoteDeviceProfiles.compactMap { profile -> BTLEServerLogMonitorTargetConfiguration? in
+            guard RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery,
+                  profile.hidFingerprint == nil,
+                  let bluetoothIdentifier = profile.bluetoothIdentifier
+            else { return nil }
+            return BTLEServerLogMonitorTargetConfiguration(
+                profileID: profile.id,
+                bluetoothIdentifier: bluetoothIdentifier,
+                model: profile.model
+            )
+        }
         let desiredConfiguration = HIDMonitoringConfiguration(
             powerKeySuppressed: powerKeySuppressed,
             waitForMatchingServices: !voiceFunctionMapper.hasMatchingServices,
             allowedLocationIDs: allowedLocationIDs,
             targets: targets,
+            btleLogTargets: btleLogTargets,
             compatibleHIDIdentities: settings.compatibleHIDIdentities(for: .allSupported),
             excludedDiscoveryFingerprints: settings.excludedForgottenHIDFingerprints(),
             monitoringPermissions: permissions.monitoringPermissions
@@ -430,6 +442,12 @@ extension BridgeAppModel {
                 waitForMatchingServices: desiredConfiguration.waitForMatchingServices
             )
         }
+        for target in btleLogTargets {
+            btleLogMonitors[target.profileID] = makeHIDMonitor(
+                profileID: target.profileID,
+                targetFingerprint: nil
+            )
+        }
         startHIDDiscoveryIfNeeded()
         let monitors = Array(hidMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])
         let allMonitorsHealthy = !monitors.isEmpty && monitors.allSatisfy { $0.isMonitoring }
@@ -451,7 +469,9 @@ extension BridgeAppModel {
               appliedHIDMonitoringConfiguration == desiredConfiguration
         else { return false }
         let expectedFingerprints = Set(desiredConfiguration.targets.map(\.fingerprint))
+        let expectedBTLEProfileIDs = Set(desiredConfiguration.btleLogTargets.map(\.profileID))
         guard Set(hidMonitors.keys) == expectedFingerprints,
+              Set(btleLogMonitors.keys) == expectedBTLEProfileIDs,
               let discoveryHIDMonitor
         else { return false }
         let monitors = Array(hidMonitors.values) + [discoveryHIDMonitor]
@@ -461,6 +481,7 @@ extension BridgeAppModel {
 
     func cancelButtonMappingInteractions(device: UUID?) {
         hidMonitors.values.filter { $0.profileID == device }.forEach { $0.cancelMappingInteractions() }
+        btleLogMonitors.values.filter { $0.profileID == device }.forEach { $0.cancelMappingInteractions() }
         if discoveryHIDMonitor?.profileID == device { discoveryHIDMonitor?.cancelMappingInteractions() }
         AppLogger.shared.write("BUTTON CONFIGURATION phase=completed result=interactions_cancelled")
     }
@@ -501,8 +522,10 @@ extension BridgeAppModel {
         appSwitcherCoordinator.cancelAll()
         hidEventSuppressor.stop()
         hidMonitors.values.forEach { $0.stop() }
+        btleLogMonitors.values.forEach { $0.stop() }
         discoveryHIDMonitor?.stop()
         hidMonitors.removeAll()
+        btleLogMonitors.removeAll()
         discoveryHIDMonitor = nil
         remoteInput.activeRemoteButtons = []
         remoteInput.lastObservedRemoteButtonReport = nil
@@ -608,6 +631,7 @@ extension BridgeAppModel {
 
     enum BTLEServerLogDispatchTarget: Equatable {
         case boundMonitor(fingerprint: String, profileID: UUID)
+        case btleLogMonitor(profileID: UUID, model: RemoteModel)
         case drop(reason: String)
     }
 
@@ -621,7 +645,6 @@ extension BridgeAppModel {
             profiles
                 .filter {
                     RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
-                        $0.hidFingerprint != nil &&
                         $0.effectiveHIDInputMode == .bluetoothLogRecovery
                 }
                 .compactMap(\.bluetoothIdentifier)
@@ -631,8 +654,7 @@ extension BridgeAppModel {
            let selectedProfileID,
            let selected = profiles.first(where: {
                $0.id == selectedProfileID &&
-                   RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
-                   $0.hidFingerprint != nil
+                   RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery
            }),
            let bluetoothID = selected.bluetoothIdentifier {
             targets.insert(bluetoothID)
@@ -644,6 +666,7 @@ extension BridgeAppModel {
         peripheral: UUID,
         profiles: [RemoteDeviceProfile],
         boundMonitorFingerprints: Set<String>,
+        btleLogMonitorProfileIDs: Set<UUID> = [],
         isOnboardingComplete: Bool,
         onboardingControlSource: OnboardingControlSource,
         selectedProfileID: UUID?
@@ -661,13 +684,16 @@ extension BridgeAppModel {
         guard eligible else {
             return .drop(reason: "native_full_mode")
         }
-        guard let fingerprint = profile.hidFingerprint else {
+        if let fingerprint = profile.hidFingerprint {
+            guard boundMonitorFingerprints.contains(fingerprint) else {
+                return .drop(reason: "bound_monitor_unavailable")
+            }
+            return .boundMonitor(fingerprint: fingerprint, profileID: profile.id)
+        }
+        guard btleLogMonitorProfileIDs.contains(profile.id) else {
             return .drop(reason: "unbound_hid_profile")
         }
-        guard boundMonitorFingerprints.contains(fingerprint) else {
-            return .drop(reason: "bound_monitor_unavailable")
-        }
-        return .boundMonitor(fingerprint: fingerprint, profileID: profile.id)
+        return .btleLogMonitor(profileID: profile.id, model: profile.model)
     }
 
     func stopBTLEServerLogSource(clearingRedactedObservation: Bool) {
@@ -679,6 +705,7 @@ extension BridgeAppModel {
             AppLogger.shared.write("HID BTLE_LOG source=stopped")
         }
         hidMonitors.values.forEach { $0.cancelBTLEServerLogInteractions() }
+        btleLogMonitors.values.forEach { $0.cancelBTLEServerLogInteractions() }
         if clearingRedactedObservation {
             btleServerLogRedactedObserved = false
         }
@@ -756,6 +783,7 @@ extension BridgeAppModel {
             peripheral: attributed.peripheral,
             profiles: settings.remoteDeviceProfiles,
             boundMonitorFingerprints: Set(hidMonitors.keys),
+            btleLogMonitorProfileIDs: Set(btleLogMonitors.keys),
             isOnboardingComplete: settings.isOnboardingComplete,
             onboardingControlSource: settings.onboardingControlSource,
             selectedProfileID: settings.selectedRemoteProfileID
@@ -768,6 +796,17 @@ extension BridgeAppModel {
                 bluetoothLoggingProfileStatus = .installed
             }
             targetMonitor.handleBTLEServerLogReport(reportID: attributed.reportID, data: attributed.data)
+        case let .btleLogMonitor(profileID, model):
+            guard let targetMonitor = btleLogMonitors[profileID] else { return }
+            btleServerLogRedactedObserved = false
+            if bluetoothLoggingProfileStatus != .installed {
+                bluetoothLoggingProfileStatus = .installed
+            }
+            targetMonitor.handleBluetoothOnlyBTLEServerLogReport(
+                reportID: attributed.reportID,
+                data: attributed.data,
+                model: model
+            )
         case let .drop(reason):
             if reason == "unbound_hid_profile", let bridge = connections.bridges[attributed.peripheral] {
                 learnSelectedRemoteHIDIdentity(bridge)
@@ -1032,12 +1071,21 @@ extension BridgeAppModel {
             guard let self, let monitor else {
                 return profileID.map { ($0, true) }
             }
-            guard let resolvedProfileID = self.resolveProfileIDForMonitor(
-                monitor,
-                profileID: profileID,
-                fingerprint: fingerprint,
-                registerIfMissing: true
-            ) else { return nil }
+            let resolvedProfileID: UUID
+            if let fingerprint {
+                guard let resolved = self.resolveProfileIDForMonitor(
+                    monitor,
+                    profileID: profileID,
+                    fingerprint: fingerprint,
+                    registerIfMissing: true
+                ) else { return nil }
+                resolvedProfileID = resolved
+            } else {
+                guard let profileID,
+                      self.settings.remoteDeviceProfiles.contains(where: { $0.id == profileID })
+                else { return nil }
+                resolvedProfileID = profileID
+            }
             self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
             self.selectRemoteProfile(resolvedProfileID)
             self.remoteInput.lastRemoteButtonPress = button

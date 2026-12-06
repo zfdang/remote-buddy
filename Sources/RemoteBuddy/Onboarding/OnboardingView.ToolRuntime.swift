@@ -181,7 +181,7 @@ extension OnboardingView {
         case .xiaomiRemote: return "appletvremote.gen4.fill"
         case .t1Remote: return "keyboard"
         case .siriRemote: return "appletvremote.gen4.fill"
-        case .chromecastRemote: return "tv.and.hifispeaker.fill"
+        case .chromecastRemote, .googleStreamerRemote: return "tv.and.hifispeaker.fill"
         case .unselected: return "circle"
         }
     }

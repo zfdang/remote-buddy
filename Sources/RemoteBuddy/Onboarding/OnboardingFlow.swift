@@ -14,7 +14,7 @@ enum OnboardingControlValidationPolicy {
             return source.matches(reportingModel)
         }
         switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             return true
         case .unselected:
             return false
@@ -49,7 +49,7 @@ enum OnboardingSecureInputPolicy {
     ) -> Bool {
         guard step == .remote || step == .controls else { return false }
         switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             return true
         case .unselected:
             return false
@@ -245,6 +245,11 @@ enum OnboardingRemotePhotoKind: Equatable {
                 return .bundled(resourceName: selectedDevice.illustrationResource)
             }
             return .bundled(resourceName: RemoteSetupDevice.chromecastG9N9N.illustrationResource)
+        case .googleStreamerRemote:
+            if let selectedDevice, selectedDevice.onboardingSource == .googleStreamerRemote {
+                return .bundled(resourceName: selectedDevice.illustrationResource)
+            }
+            return .bundled(resourceName: RemoteSetupDevice.googleStreamerGY3LE.illustrationResource)
         case .unselected:
             return .placeholder
         }

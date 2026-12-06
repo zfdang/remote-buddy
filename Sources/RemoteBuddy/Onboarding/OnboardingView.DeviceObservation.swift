@@ -177,7 +177,7 @@ extension OnboardingView {
     func prepareSelectedControlConnection() {
         guard allowsHardwareMonitoring else { return }
         switch settings.onboardingControlSource {
-        case .xiaomiRemote, .t1Remote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .chromecastRemote, .googleStreamerRemote:
             model.refreshRemoteDiscovery()
             model.applyHIDSettings()
         case .siriRemote:
@@ -224,7 +224,7 @@ extension OnboardingView {
 
     func selectedControlAcceptsVoice(_ source: RemoteInputSource?) -> Bool {
         switch settings.onboardingControlSource {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             return source == .bluetoothRemote &&
                 (model.activePhysicalVoiceControlSource.map { $0 == settings.onboardingControlSource }
                     ?? selectedPhysicalRemoteProfileMatchesSource)
@@ -244,6 +244,8 @@ extension OnboardingView {
             return model.isAppleSiriRemote
         case .chromecastRemote:
             return model.isChromecastRemote
+        case .googleStreamerRemote:
+            return model.isGoogleStreamerRemote
         case .unselected:
             return false
         }

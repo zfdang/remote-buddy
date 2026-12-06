@@ -218,8 +218,9 @@ extension AppSettings {
         case .rc001, .rc003: source = .xiaomiRemote
         case .t1Remote: source = .t1Remote
         case .chromecastVoiceRemote: source = .chromecastRemote
+        case .googleStreamerVoiceRemote: source = .googleStreamerRemote
         case .appleSiriRemoteA2540, .appleSiriRemoteA2854: source = .siriRemote
-        case .googleStreamerVoiceRemote, .unknown, nil: source = .unselected
+        case .unknown, nil: source = .unselected
         }
         setOnboardingControlSource(source)
     }
@@ -229,7 +230,7 @@ extension AppSettings {
         guard onboardingControlSource != source else { return }
         onboardingControlSource = source
         switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             onboardingRemoteAvailability = .hasRemote
         case .unselected:
             onboardingRemoteAvailability = .unselected

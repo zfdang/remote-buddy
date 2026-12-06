@@ -102,7 +102,7 @@ extension OnboardingView {
                 "onboarding.remote.siri_pairing.second",
                 "onboarding.remote.siri_pairing.third"
             )
-        case .chromecastRemote:
+        case .chromecastRemote, .googleStreamerRemote:
             return (
                 "onboarding.remote.chromecast_pairing.title",
                 "onboarding.remote.chromecast_pairing.first",
@@ -138,7 +138,7 @@ extension OnboardingView {
             return "onboarding.controls.t1.detail"
         case .siriRemote:
             return "onboarding.controls.siri.detail"
-        case .chromecastRemote:
+        case .chromecastRemote, .googleStreamerRemote:
             return "onboarding.controls.chromecast.detail"
         case .unselected:
             return "onboarding.controls.detail"
@@ -169,6 +169,11 @@ extension OnboardingView {
             return [
                 .power, .up, .left, .ok, .right, .down, .back,
                 .home, .volumeUp, .volumeDown, .mute, .youtube, .netflix, .input,
+            ]
+        case .googleStreamerRemote:
+            return [
+                .power, .up, .left, .ok, .right, .down, .back,
+                .home, .volumeUp, .volumeDown, .mute, .youtube, .netflix, .star,
             ]
         case .unselected:
             return nil
@@ -535,7 +540,7 @@ extension OnboardingView {
 
     static func remoteNotFoundRecoveryDetailKey(for source: OnboardingControlSource) -> String {
         switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote:
+        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             return "onboarding.recovery.remote.not_found.physical_detail"
         case .unselected:
             return "onboarding.recovery.remote.not_found.detail"

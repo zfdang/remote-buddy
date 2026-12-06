@@ -16,7 +16,8 @@ enum RemoteSetupDevice: String, CaseIterable, Identifiable {
         case .xiaomi: return .xiaomiRemote
         case .t1Remote: return .t1Remote
         case .chromecastG9N9N: return .chromecastRemote
-        case .googleStreamerGY3LE, .siriRemote: return nil
+        case .googleStreamerGY3LE: return .googleStreamerRemote
+        case .siriRemote: return nil
         }
     }
 

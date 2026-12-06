@@ -85,6 +85,7 @@ extension BridgeAppModel {
     static func canLearnHIDIdentity(model: RemoteModel, source: OnboardingControlSource) -> Bool {
         switch source {
         case .chromecastRemote: return model.isChromecastRemote
+        case .googleStreamerRemote: return model.isGoogleStreamerRemote
         case .t1Remote: return model.isT1Remote
         case .xiaomiRemote: return model == .rc001 || model == .rc003
         default: return false

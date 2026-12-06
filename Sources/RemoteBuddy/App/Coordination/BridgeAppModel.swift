@@ -125,6 +125,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             return connectedRemoteProfileIDs.contains { id in
                 settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isChromecastRemote == true
             }
+        case .googleStreamerRemote:
+            return connectedRemoteProfileIDs.contains { id in
+                settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isGoogleStreamerRemote == true
+            }
         case .unselected:
             return false
         }
@@ -136,6 +140,9 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
                 .flatMap { id in settings.remoteDeviceProfiles.first { $0.id == id } }
             if profile?.model.isChromecastRemote == true {
                 return .chromecastRemote
+            }
+            if profile?.model.isGoogleStreamerRemote == true {
+                return .googleStreamerRemote
             }
             if profile?.model.isT1Remote == true {
                 return .t1Remote

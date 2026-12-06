@@ -57,6 +57,7 @@
 "connection.status.connected_to_device" = "Remote connected";
 "connection.status.apple_remote_connected" = "Apple Remote connected";
 "connection.status.chromecast_connected" = "Chromecast remote connected";
+"connection.status.google_streamer_connected" = "Google TV Streamer Remote connected";
 "connection.status.reconnecting" = "Connection lost; preparing to reconnect";
 "connection.error.voice_service_timeout" = "Timed out connecting to the remote's Bluetooth voice service. Press a remote button to wake it and try again.";
 "connection.error.invalid_voice_response" = "The remote returned an invalid voice capability response";
@@ -694,6 +695,8 @@
 "onboarding.control_source.siri_remote.detail" = "Use the physical voice button: hold to speak and release to stop.";
 "onboarding.control_source.chromecast_remote.title" = "Chromecast Voice Remote";
 "onboarding.control_source.chromecast_remote.detail" = "Choose hold-to-talk or tap once to start and again to stop.";
+"onboarding.control_source.google_streamer_remote.title" = "Google TV Streamer Voice Remote (GY3LE)";
+"onboarding.control_source.google_streamer_remote.detail" = "Choose hold-to-talk or tap once to start and again to stop.";
 "onboarding.gesture.hold" = "Hold to Talk";
 "onboarding.gesture.toggle" = "Press to Start/Stop";
 "onboarding.remote_availability.illustration" = "Use a physical remote when available";
@@ -709,6 +712,7 @@
 "onboarding.remote.siri_pairing.second" = "Hold Back and Volume Up together for about 5 seconds, then connect when the remote appears.";
 "onboarding.remote.siri_pairing.third" = "Its Bluetooth name may not say “Apple Remote.” After resetting it, look for the newly appearing device instead of relying on the name.";
 "onboarding.remote.chromecast_pairing.title" = "Pair a Google remote (G9N9N)";
+"onboarding.remote.google_streamer_pairing.title" = "Pair a Google remote (GY3LE)";
 "onboarding.remote.chromecast_pairing.first" = "Open System Settings → Bluetooth and keep the remote near your Mac.";
 "onboarding.remote.chromecast_pairing.second" = "Hold Back + Home together for about 3 seconds until the indicator starts flashing.";
 "onboarding.remote.t1_pairing.title" = "Pair a T1-Remote (or compatible clone)";
@@ -768,6 +772,7 @@
 "onboarding.controls.xiaomi.detail" = "Press three different control buttons on the Xiaomi remote, such as an arrow, OK, Back, Home, or volume.";
 "onboarding.controls.siri.detail" = "Press three different control buttons on the Apple Remote, such as an arrow, center, Back, TV, Play, or volume.";
 "onboarding.controls.chromecast.detail" = "Press three different control buttons on Chromecast Voice Remote, such as an arrow, OK, Back, Home, Mute, or volume.";
+"onboarding.controls.google_streamer.detail" = "Press three different regular buttons on your Google TV Streamer remote, such as the D-pad, OK, Back, Home, Mute, Volume, or Star.";
 "onboarding.controls.t1.detail" = "Press three different customizable buttons on the front of T1-Remote, such as Back, Home, Menu, Mute, Volume, or Power.";
 "onboarding.controls.mobile_slot" = "Control %@";
 "onboarding.controls.ready" = "Button detection passed";
@@ -1142,7 +1147,7 @@
 "remote.catalog.illustration" = "Device schematic illustration";
 "remote.catalog.unsupported_notice" = "Not supported yet. Stay tuned.";
 "google.remote.unsupported_protocol" = "This remote does not offer supported ATVV v1.0 / 16 kHz audio. Buttons and audio require separate validation.";
-"google.remote.unconfirmed_identity" = "The Bluetooth PnP identity could not be confirmed as Chromecast Remote (18D1:9450).";
+"google.remote.unconfirmed_identity" = "Could not confirm Bluetooth PnP ID for a supported Google remote (18D1:9450 / 18D1:9451).";
 "t1.remote.unconfirmed_identity" = "The Bluetooth PnP identity could not be confirmed as a compatible T1-Remote.";
 "t1.remote.microphone_refused" = "The T1 remote refused to open its microphone. Pair it again in Bluetooth settings and retry.";
 "google.remote.microphone_refused" = "The remote refused to open its microphone. Pair it again and retry.";
@@ -1341,11 +1346,14 @@
 
 "onboarding.remote.chromecast.single_waiting_detail" = "Press OK on its own first for native Full Support. If single presses do not register, enable Bluetooth log key recovery below and install the logging profile.";
 "onboarding.remote.chromecast.full_ready_detail" = "Single-key report received: native Full Support active (Voice key and all 14 buttons work).";
+"onboarding.remote.google_streamer.full_ready_detail" = "Single-key report received: native Full Support active for GY3LE (Voice key and all 14 buttons work).";
 "onboarding.remote.chromecast.btle_log_ready_detail" = "Single-key input received via Bluetooth logging profile: Voice key and all 14 buttons are ready.";
 "onboarding.remote.chromecast.btle_log_prompt" = "G9N9N uses two integration paths: press OK alone for native Full Support; if single presses do not respond (e.g. 0x011B / 26.7 / 26.0 batches), enable Bluetooth log key recovery below and install the profile.";
+"onboarding.remote.google_streamer.btle_log_prompt" = "GY3LE uses native Full Support first (press OK alone to verify); if single presses do not respond, enable Bluetooth log key recovery below and install the profile.";
 "onboarding.remote.chromecast.btle_log_disclosure" = "Single key not responding? Enable Bluetooth Log Compatibility (Optional)";
 
 "onboarding.summary.g9n9n_mode" = "G9N9N Support Mode";
+"onboarding.summary.google_mode" = "Google Remote Support Mode";
 
 "connection.g9n9n.compatibility_doc_link" = "Read G9N9N Compatibility Docs ↗";
 "connection.g9n9n.voice_button_mode.title" = "Voice Button Mode";

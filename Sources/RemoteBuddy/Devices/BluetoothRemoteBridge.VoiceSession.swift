@@ -489,7 +489,7 @@ extension BluetoothRemoteBridge {
         currentAttemptUsesCachedTarget = false
         lifecycle = .ready(generation)
         finishRemoteWakeRecovery(result: "ready")
-        state = .ready(peripheral.name ?? (googleCandidate ? "G9N9N" : (t1Candidate ? "T1-Remote" : "MI RC")))
+        state = .ready(peripheral.name ?? (googleCandidate ? (identifiedModel == .googleStreamerVoiceRemote ? "GY3LE" : "G9N9N") : (t1Candidate ? "T1-Remote" : "MI RC")))
     }
 
     func scheduleMicrophoneKeepalive() {

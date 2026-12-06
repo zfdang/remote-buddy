@@ -100,7 +100,12 @@ struct LocalizationResourceDefaultTests {
         #expect(store.text(RemoteModel.appleSiriRemoteA2854.localizationKey) == "苹果遥控器第 7 代")
         #expect(store.text(RemoteModel.appleSiriRemoteA2540.localizationKey) == "苹果遥控器第 6 代")
         #expect(store.text(RemoteModel.chromecastVoiceRemote.localizationKey) == "G9N9N")
+        #expect(store.text(RemoteModel.googleStreamerVoiceRemote.localizationKey) == "GY3LE")
         #expect(store.text(RemoteModel.t1Remote.localizationKey) == "T1-Remote")
+        #expect(store.text(OnboardingControlSource.googleStreamerRemote.titleKey) == "Google TV Streamer 语音遥控器（GY3LE）")
+        #expect(store.text(OnboardingControlSource.googleStreamerRemote.detailKey) == "支持按住说话或按一次说话。")
+        #expect(RemoteButton.star.displayName(using: store) == "星号键")
+        #expect(RemoteButton.star.shortDisplayName(using: store) == "★")
 
         let unknownProfile = RemoteDeviceProfile(
             model: .unknown,
@@ -115,7 +120,12 @@ struct LocalizationResourceDefaultTests {
         #expect(store.text(RemoteModel.appleSiriRemoteA2854.localizationKey) == "Apple Remote (7th Generation)")
         #expect(store.text(RemoteModel.appleSiriRemoteA2540.localizationKey) == "Apple Remote (6th Generation)")
         #expect(store.text(RemoteModel.chromecastVoiceRemote.localizationKey) == "G9N9N")
+        #expect(store.text(RemoteModel.googleStreamerVoiceRemote.localizationKey) == "GY3LE")
         #expect(store.text(RemoteModel.t1Remote.localizationKey) == "T1-Remote")
+        #expect(store.text(OnboardingControlSource.googleStreamerRemote.titleKey) == "Google TV Streamer Voice Remote (GY3LE)")
+        #expect(store.text(OnboardingControlSource.googleStreamerRemote.detailKey) == "Choose hold-to-talk or tap once to start and again to stop.")
+        #expect(RemoteButton.star.displayName(using: store) == "Star button")
+        #expect(RemoteButton.star.shortDisplayName(using: store) == "★")
         #expect(store.text(unknownProfile.displayNameFallbackKey) == "Unrecognized Remote")
     }
 

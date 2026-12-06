@@ -298,6 +298,8 @@ struct CommonPhraseStorageTests {
     @Test func deviceButtonListsMatchEachRemoteLayout() {
         #expect(CommonPhraseStore.extraButtonRows(for: .chromecastVoiceRemote)
             == [[.home, .mute], [.youtube, .netflix], [.power, .input]])
+        #expect(CommonPhraseStore.extraButtonRows(for: .googleStreamerVoiceRemote)
+            == [[.mute, .home], [.youtube, .netflix], [.power, .star]])
         #expect(CommonPhraseStore.extraButtonRows(for: .rc001)
             == [[nil, .volumeUp], [.home, .volumeDown], [.menu, .tv]])
         #expect(CommonPhraseStore.extraButtonRows(for: .rc003)
@@ -306,6 +308,8 @@ struct CommonPhraseStorageTests {
             == [[.mute, .home], [nil, .menu]])
         #expect(CommonPhraseStore.buttons(for: .chromecastVoiceRemote)
             == [.ok, .left, .up, .right, .down, .home, .mute, .youtube, .netflix, .power, .input])
+        #expect(CommonPhraseStore.buttons(for: .googleStreamerVoiceRemote)
+            == [.ok, .left, .up, .right, .down, .mute, .home, .youtube, .netflix, .power, .star])
         #expect(CommonPhraseStore.buttons(for: .rc003)
             == [.ok, .left, .up, .right, .down, .volumeUp, .home, .volumeDown, .menu, .tv])
         #expect(CommonPhraseStore.buttons(for: .t1Remote)
@@ -316,6 +320,15 @@ struct CommonPhraseStorageTests {
         #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: .t1Remote)).height == 550)
         #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: .rc003)).height == 640)
         #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: .chromecastVoiceRemote)).height == 640)
+        #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: .googleStreamerVoiceRemote)).height == 640)
+
+        let gy3leMappings = AppSettings.defaultMappings(for: .googleStreamerVoiceRemote)
+        #expect(gy3leMappings.parsedButtonBindings.count == 14)
+        #expect(gy3leMappings.parsedButtonBindings[.star] == .playPause)
+        #expect(gy3leMappings.parsedButtonBindings[.input] == nil)
+        #expect(gy3leMappings.parsedApplicationButtonProfiles.keys.sorted()
+            == [AppSettings.defaultChromecastChromeBundleID, AppSettings.defaultChromecastSafariBundleID].sorted())
+        #expect(RemoteDeviceNamePolicy.isFactoryName("Google TV Remote", model: .googleStreamerVoiceRemote))
     }
 
     @Test func allPhraseButtonLocalizationKeysResolveInBothLanguages() throws {

@@ -2,7 +2,8 @@
 
 These three SVG files are original schematic drawings distributed under the
 project's GPL-3.0-only license. Matching transparent PNGs in the parent directory
-are the app's thumbnails. They contain no copied manufacturer photographs,
+are the app's thumbnails for the schematic assets (`SiriRemoteA2854Illustration.png`
+and `T1RemoteIllustration.png`). They contain no copied manufacturer photographs,
 logos, or traced image paths. Buttons use generic symbols or short text labels.
 
 The Siri drawing depicts the third-generation USB-C remote (A2854); it does not
@@ -24,7 +25,6 @@ Planned device illustrations are original schematic assets. The G9N9N photo is s
 To regenerate a thumbnail from its editable vector source, from the repo root:
 
 ```sh
-rsvg-convert Resources/RemoteIllustrations/GoogleStreamerGY3LEIllustration.svg -o Resources/GoogleStreamerGY3LEIllustration.png
 rsvg-convert Resources/RemoteIllustrations/SiriRemoteA2854Illustration.svg -o Resources/SiriRemoteA2854Illustration.png
 rsvg-convert Resources/RemoteIllustrations/T1RemoteIllustration.svg -o Resources/T1RemoteIllustration.png
 ```
@@ -42,3 +42,5 @@ swift scripts/generate-remote-layout-reference.swift Resources/BuddyRemoteIllust
 ```
 
 The app uses the supplied real photograph in `Resources/ChromecastG9N9NPhoto.png`, with its background removed and small “Remote Buddy / 遥控搭子” text on the lower body. The website uses the supplied handheld and side-by-side photographs. It has no SVG source. Button connector anchors follow the photograph.
+
+`Resources/GoogleStreamerGY3LEIllustration.png` (`460 × 1380`) is likewise processed from `assets/gy3le.jpg` with a transparent background and centered “Remote Buddy / 遥控搭子” text along the remote body; `GY3LEMappingLayout` button connector anchors follow this processed PNG rather than `GoogleStreamerGY3LEIllustration.svg`.

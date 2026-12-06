@@ -151,11 +151,63 @@ struct G9N9NProtocolTests {
         let pnp = try #require(RemoteHIDIdentity.fromPnP(Data([1, 0xD1, 0x18, 0x51, 0x94, 0x01, 0x00])))
         #expect(pnp == .googleStreamer)
         var readiness = G9N9NReadiness()
-        #expect(readiness.acceptIdentity(pnp))
+        let identityAccepted = readiness.acceptIdentity(pnp)
+        #expect(identityAccepted)
         #expect(readiness.identifiedModel == .googleStreamerVoiceRemote)
         #expect(!readiness.isReady)
-        #expect(readiness.acceptCapabilities(caps))
+        let capsAccepted = readiness.acceptCapabilities(caps)
+        #expect(capsAccepted)
         #expect(readiness.isReady)
+    }
+
+    @Test func googleStreamerStarButtonDecodesWithoutChangingChromecastInput() {
+        for usage: UInt16 in [0x0089, 0x0189, 0x0079, 0x022A] {
+            let low = UInt8(usage & 0xFF)
+            let high = UInt8(usage >> 8)
+            let gy3leUsages = G9N9NProtocol.usages(
+                reportID: 2,
+                data: Data([2, low, high]),
+                model: .googleStreamerVoiceRemote
+            )
+            #expect(gy3leUsages == [RemoteButton.star.hidUsage])
+            #expect(BTLEServerReportLog.isValidG9N9NShortReport(.init(reportID: 2, data: Data([low, high]))))
+        }
+        #expect(
+            G9N9NProtocol.usages(reportID: 2, data: Data([2, 0x89, 0x00]), model: .chromecastVoiceRemote)
+                == [RemoteButton.input.hidUsage]
+        )
+        #expect(
+            G9N9NProtocol.usages(reportID: 2, data: Data([2, 0x89, 0x01]), model: .chromecastVoiceRemote)
+                == [RemoteButton.input.hidUsage]
+        )
+    }
+
+    @Test func indexedConsumerLayoutParserSupportsChromecastAndGY3LEVariants() throws {
+        let g9n9nLayout = try #require(G9N9NProtocol.parseIndexedConsumerLayout(G9N9NProtocol.indexedConsumerDescriptor))
+        #expect(g9n9nLayout.reportID == 1)
+        #expect(g9n9nLayout.reportCount == 2)
+        #expect(g9n9nLayout.usages.count == 17)
+
+        let gy3leDescriptor = Data([
+            0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01, 0x85, 0x01,
+            0x0a, 0x9e, 0x01, 0x09, 0x42, 0x09, 0x43, 0x09, 0x44,
+            0x09, 0x45, 0x09, 0x41, 0x09, 0xe2, 0x0a, 0x23, 0x02,
+            0x0a, 0x24, 0x02, 0x09, 0xe9, 0x09, 0xea, 0x09, 0x77,
+            0x09, 0x78, 0x0a, 0x2a, 0x02,
+            0x15, 0x01, 0x25, 0x0e, 0x95, 0x02, 0x75, 0x08, 0x81, 0x00, 0xc0,
+        ])
+        let gy3leLayout = try #require(G9N9NProtocol.parseIndexedConsumerLayout(gy3leDescriptor))
+        #expect(gy3leLayout.reportID == 1)
+        #expect(gy3leLayout.reportCount == 2)
+        #expect(gy3leLayout.usages.last == 0x022A)
+
+        let starPress = G9N9NProtocol.usages(
+            reportID: 1,
+            data: Data([1, 14, 0]),
+            descriptor: gy3leDescriptor,
+            model: .googleStreamerVoiceRemote
+        )
+        #expect(starPress == [RemoteButton.star.hidUsage])
     }
 
     @Test func identityAndAudioDiscoveryCanFinishInEitherOrder() throws {
@@ -402,6 +454,45 @@ struct G9N9NProtocolTests {
             code: CBATTError.insufficientAuthentication.rawValue)))
         #expect(!G9N9NProtocol.requiresPairing(NSError(domain: CBATTErrorDomain,
             code: CBATTError.attributeNotFound.rawValue)))
+    }
+
+    @Test @MainActor func googleModelProfilesIsolateChromecastAndStreamerHIDIdentities() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        _ = try #require(settings.registerHIDRemote(fingerprint: "fp-g9n9n", model: .chromecastVoiceRemote))
+        _ = try #require(settings.registerHIDRemote(fingerprint: "fp-gy3le", model: .googleStreamerVoiceRemote))
+
+        #expect(HIDRemoteMonitor.matchesGoogleProtocol(
+            identity: .chromecast, fingerprint: "fp-g9n9n", profiles: settings.remoteDeviceProfiles))
+        #expect(!HIDRemoteMonitor.matchesGoogleProtocol(
+            identity: .googleStreamer, fingerprint: "fp-g9n9n", profiles: settings.remoteDeviceProfiles))
+        #expect(HIDRemoteMonitor.matchesGoogleProtocol(
+            identity: .googleStreamer, fingerprint: "fp-gy3le", profiles: settings.remoteDeviceProfiles))
+        #expect(!HIDRemoteMonitor.matchesGoogleProtocol(
+            identity: .chromecast, fingerprint: "fp-gy3le", profiles: settings.remoteDeviceProfiles))
+
+        let g9n9nCandidate = RemoteHIDCandidate(
+            binding: RemoteHIDBinding(identity: .chromecast, fingerprint: "fp-g9n9n"),
+            name: "Chromecast Remote"
+        )
+        let gy3leCandidate = RemoteHIDCandidate(
+            binding: RemoteHIDBinding(identity: .googleStreamer, fingerprint: "fp-gy3le"),
+            name: "Google TV Remote"
+        )
+        #expect(BridgeAppModel.resolveHIDCandidate(
+            forModel: .googleStreamerVoiceRemote,
+            identity: .googleStreamer,
+            expectedName: nil,
+            availableCandidates: [g9n9nCandidate, gy3leCandidate],
+            boundFingerprints: []
+        ) == gy3leCandidate)
+        #expect(BridgeAppModel.resolveHIDCandidate(
+            forModel: .chromecastVoiceRemote,
+            identity: .chromecast,
+            expectedName: nil,
+            availableCandidates: [g9n9nCandidate, gy3leCandidate],
+            boundFingerprints: []
+        ) == g9n9nCandidate)
     }
 
     @Test func atvvDrivenVoiceUsesSoftwareShortcutRatherThanXiaomiFnMapping() {

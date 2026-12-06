@@ -18,19 +18,23 @@ extension HIDRemoteMonitor {
         data: Data,
         descriptor: Data? = nil,
         source: String = "simulated",
-        origin: HIDReportOrigin? = nil
+        origin: HIDReportOrigin? = nil,
+        model: RemoteModel? = nil
     ) {
         let previous = currentReportIsGoogle
+        let previousModel = currentReportGoogleModel
         let previousT1 = currentReportIsT1
         let previousDescriptor = currentReportDescriptor
         let previousOrigin = currentReportOrigin
         defer {
             currentReportIsGoogle = previous
+            currentReportGoogleModel = previousModel
             currentReportIsT1 = previousT1
             currentReportDescriptor = previousDescriptor
             currentReportOrigin = previousOrigin
         }
         currentReportIsGoogle = true
+        currentReportGoogleModel = model
         currentReportIsT1 = false
         currentReportDescriptor = descriptor
         currentReportOrigin = origin ?? (source == "btle_log" ? .btleServerLog : .simulated)
@@ -85,8 +89,8 @@ extension HIDRemoteMonitor {
             return "native_full_mode"
         }
         if let descriptor = currentReportDescriptor {
-            if G9N9NProtocol.usesIndexedConsumerLayout(descriptor) {
-                guard reportID == 1, (1...2).contains(data.count) else {
+            if let layout = G9N9NProtocol.parseIndexedConsumerLayout(descriptor) {
+                guard reportID == layout.reportID, (1...layout.reportCount).contains(data.count) else {
                     return "descriptor_report_mismatch"
                 }
             } else {
@@ -153,7 +157,11 @@ extension HIDRemoteMonitor {
             isRemoteButtonReport = reportID == T1RemoteProtocol.consumerReportID ||
                 reportID == T1RemoteProtocol.systemControlReportID
         } else {
-            isRemoteButtonReport = reportID == 1 || (currentReportIsGoogle && reportID == 2)
+            let indexedReportID = currentReportIsGoogle
+                ? G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor)?.reportID
+                : nil
+            isRemoteButtonReport = reportID == 1 ||
+                (currentReportIsGoogle && (reportID == 2 || reportID == indexedReportID))
         }
         if isRemoteButtonReport {
             diagnosticLogger("HID REPORT raw source=\(source) device=\(deviceFingerprint ?? targetFingerprint ?? "unbound") " +
@@ -191,17 +199,22 @@ extension HIDRemoteMonitor {
         // On IOHID device callbacks ("device"), report-ID-prefixed descriptors always
         // carry the ID byte, so a shortened [1, 0] release is never payload-only Power.
         let payloadOnly = currentReportOrigin == .btleServerLog
-        let indexedGoogleReport = currentReportIsGoogle && reportID == 1 &&
-            G9N9NProtocol.usesIndexedConsumerLayout(currentReportDescriptor)
-        let googleData = !payloadOnly && indexedGoogleReport &&
-            (source == "device" || googleIndexedReportsIncludeID) && data == Data([1, 0])
-            ? Data([1, 0, 0]) : data
+        let indexedLayout = currentReportIsGoogle
+            ? G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor)
+            : nil
+        let googleData = !payloadOnly &&
+            indexedLayout?.reportID == reportID &&
+            indexedLayout?.reportCount == 2 &&
+            (source == "device" || googleIndexedReportsIncludeID) &&
+            data == Data([UInt8(reportID), 0])
+            ? Data([UInt8(reportID), 0, 0]) : data
         let decoded = currentReportIsGoogle
             ? G9N9NProtocol.usages(
                 reportID: reportID,
                 data: googleData,
                 descriptor: currentReportDescriptor,
-                payloadOnly: payloadOnly
+                payloadOnly: payloadOnly,
+                model: currentReportGoogleModel
             )
             : RemoteHIDReportParser.usages(reportID: reportID, data: data)
         guard let usages = decoded else {
@@ -253,9 +266,11 @@ extension HIDRemoteMonitor {
         source: String,
         parsed: ParsedHIDReport
     ) {
-        if currentReportIsGoogle, reportID == 1,
-           G9N9NProtocol.usesIndexedConsumerLayout(currentReportDescriptor),
-           data.count == 3, data.first == 1 {
+        if currentReportIsGoogle,
+           let layout = G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor),
+           reportID == layout.reportID,
+           data.count == layout.reportCount + 1,
+           data.first == UInt8(layout.reportID) {
             googleIndexedReportsIncludeID = true
         }
         let usages = parsed.mappedUsages

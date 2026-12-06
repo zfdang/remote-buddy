@@ -102,9 +102,16 @@ extension OnboardingView {
                 "onboarding.remote.siri_pairing.second",
                 "onboarding.remote.siri_pairing.third"
             )
-        case .chromecastRemote, .googleStreamerRemote:
+        case .chromecastRemote:
             return (
                 "onboarding.remote.chromecast_pairing.title",
+                "onboarding.remote.chromecast_pairing.first",
+                "onboarding.remote.chromecast_pairing.second",
+                "onboarding.remote.chromecast_pairing.third"
+            )
+        case .googleStreamerRemote:
+            return (
+                "onboarding.remote.google_streamer_pairing.title",
                 "onboarding.remote.chromecast_pairing.first",
                 "onboarding.remote.chromecast_pairing.second",
                 "onboarding.remote.chromecast_pairing.third"
@@ -138,8 +145,10 @@ extension OnboardingView {
             return "onboarding.controls.t1.detail"
         case .siriRemote:
             return "onboarding.controls.siri.detail"
-        case .chromecastRemote, .googleStreamerRemote:
+        case .chromecastRemote:
             return "onboarding.controls.chromecast.detail"
+        case .googleStreamerRemote:
+            return "onboarding.controls.google_streamer.detail"
         case .unselected:
             return "onboarding.controls.detail"
         }
@@ -222,9 +231,12 @@ extension OnboardingView {
                     completionSummaryLine("appletvremote.gen4", "onboarding.summary.remote", value: name)
                 }
                 if summary.g9n9nInputMode == .bluetoothLogRecovery {
+                    let modeTitleKey = settings.selectedRemoteProfile?.model.isGoogleStreamerRemote == true
+                        ? "onboarding.summary.google_mode"
+                        : "onboarding.summary.g9n9n_mode"
                     completionSummaryLine(
                         "doc.badge.gearshape",
-                        "onboarding.summary.g9n9n_mode",
+                        modeTitleKey,
                         value: localization.text("connection.g9n9n.integration.btle_log_profile")
                     )
                 }

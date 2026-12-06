@@ -63,15 +63,20 @@ enum BTLEServerReportLog {
                 return true
             }
             for byte in report.data where byte != 0 {
-                guard let decoded = G9N9NProtocol.usages(
-                    reportID: 1,
-                    data: Data([byte]),
-                    descriptor: G9N9NProtocol.indexedConsumerDescriptor,
-                    payloadOnly: true
-                ),
-                decoded.count == 1,
-                let usage = decoded.first,
-                RemoteButton.usageMap[usage] != nil
+                let decoded = [RemoteModel.chromecastVoiceRemote, .googleStreamerVoiceRemote]
+                    .compactMap { model in
+                        G9N9NProtocol.usages(
+                            reportID: 1,
+                            data: Data([byte]),
+                            descriptor: G9N9NProtocol.indexedConsumerDescriptor,
+                            payloadOnly: true,
+                            model: model
+                        )
+                    }
+                    .first(where: { $0.count == 1 })
+                guard let decoded,
+                      let usage = decoded.first,
+                      RemoteButton.usageMap[usage] != nil
                 else {
                     return false
                 }
@@ -83,7 +88,8 @@ enum BTLEServerReportLog {
                 return true
             }
             let usage = UInt16(report.data[0]) | (UInt16(report.data[1]) << 8)
-            return G9N9NProtocol.consumerButtons[usage] != nil
+            return G9N9NProtocol.consumerButton(for: usage, model: .chromecastVoiceRemote) != nil ||
+                G9N9NProtocol.consumerButton(for: usage, model: .googleStreamerVoiceRemote) != nil
         default:
             return false
         }

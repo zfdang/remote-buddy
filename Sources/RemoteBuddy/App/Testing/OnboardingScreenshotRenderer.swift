@@ -188,12 +188,18 @@ enum OnboardingScreenshotRenderer {
             settings: settings,
             initialAudioDevices: screenshotAudioDevices
         )
-        if settings.onboardingControlSource == .chromecastRemote {
-            let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
+            let isGY3LE = settings.onboardingControlSource == .googleStreamerRemote
+            let profileID = settings.registerBluetoothRemote(
+                identifier: UUID(),
+                model: isGY3LE ? .googleStreamerVoiceRemote : .chromecastVoiceRemote
+            )
             settings.selectRemoteProfile(profileID)
             model.configureRemoteCardsForSettingsScreenshot(
-                profileIDs: [profileID], systemNames: [profileID: "Chromecast Remote"],
-                batteryLevels: [profileID: 64], powerStates: [profileID: .onBattery]
+                profileIDs: [profileID],
+                systemNames: [profileID: isGY3LE ? "Google TV Remote" : "Chromecast Remote"],
+                batteryLevels: [profileID: 64],
+                powerStates: [profileID: .onBattery]
             )
         }
         if verifiedPreview { model.isAudioOutputVerified = true }

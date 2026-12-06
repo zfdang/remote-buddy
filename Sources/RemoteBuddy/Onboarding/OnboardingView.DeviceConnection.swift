@@ -211,9 +211,12 @@ extension OnboardingView {
     private var physicalRemoteButtonStatusDetail: String {
         if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
             if chromecastSingleKeyObserved {
+                let fullReadyKey = settings.onboardingControlSource == .googleStreamerRemote
+                    ? "onboarding.remote.google_streamer.full_ready_detail"
+                    : "onboarding.remote.chromecast.full_ready_detail"
                 let key = settings.g9n9nInputMode(for: settings.selectedRemoteProfileID) == .bluetoothLogRecovery
                     ? "onboarding.remote.chromecast.btle_log_ready_detail"
-                    : "onboarding.remote.chromecast.full_ready_detail"
+                    : fullReadyKey
                 return localization.text(key)
             }
             if observedRemoteButtons.isEmpty && !remoteInputDiagnostic.shouldShowVoiceButtonCorrection {
@@ -257,7 +260,10 @@ extension OnboardingView {
             .buttonStyle(.plain)
 
             if isExpanded {
-                Text(localization.text("onboarding.remote.chromecast.btle_log_prompt"))
+                let promptKey = settings.onboardingControlSource == .googleStreamerRemote
+                    ? "onboarding.remote.google_streamer.btle_log_prompt"
+                    : "onboarding.remote.chromecast.btle_log_prompt"
+                Text(localization.text(promptKey))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -40,6 +40,24 @@ enum G9N9NProtocol {
         0x0089: .input,
     ]
 
+    static func consumerButton(for usage: UInt16, model: RemoteModel? = nil) -> RemoteButton? {
+        if model == .googleStreamerVoiceRemote {
+            switch usage {
+            case 0x0089, 0x0189, 0x0079, 0x022A:
+                return .star
+            default:
+                break
+            }
+        }
+        return consumerButtons[usage]
+    }
+
+    struct IndexedConsumerLayout: Equatable {
+        let reportID: UInt32
+        let usages: [UInt16]
+        let reportCount: Int
+    }
+
     // The validated G9N9N report 1 contains
     // two 8-bit indices into the descriptor's usage list, not 16-bit usages.
     static let indexedConsumerDescriptor = Data([
@@ -56,14 +74,128 @@ enum G9N9NProtocol {
         0x0041, 0x00e2, 0x0221, 0x0223, 0x0224, 0x00e9,
         0x00ea, 0x0077, 0x0078, 0x0079, 0x0089,
     ]
+    private static let requiredDPadAndOKUsages: Set<UInt16> = [
+        0x0041, 0x0042, 0x0043, 0x0044, 0x0045,
+    ]
+
+    static func parseIndexedConsumerLayout(_ descriptor: Data?) -> IndexedConsumerLayout? {
+        guard let descriptor, !descriptor.isEmpty else { return nil }
+        if descriptor.starts(with: indexedConsumerDescriptor) {
+            return IndexedConsumerLayout(reportID: 1, usages: indexedConsumerUsages, reportCount: 2)
+        }
+        let bytes = Array(descriptor)
+        var index = 0
+        var usagePage: UInt32 = 0
+        var reportID: UInt32 = 0
+        var reportSize = 0
+        var reportCount = 0
+        var logicalMinimum: Int32?
+        var logicalMaximum: Int32?
+        var localUsages: [UInt16] = []
+        var collectionDepth = 0
+        var inConsumerControlAppCollection = false
+        var seenConsumerControlAppCollection = false
+
+        func unsignedValue(offset: Int, size: Int) -> UInt32 {
+            var value: UInt32 = 0
+            for i in 0..<size {
+                value |= UInt32(bytes[offset + i]) << (8 * i)
+            }
+            return value
+        }
+
+        func signedValue(offset: Int, size: Int) -> Int32 {
+            switch size {
+            case 1: return Int32(Int8(bitPattern: bytes[offset]))
+            case 2:
+                let raw = UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
+                return Int32(Int16(bitPattern: raw))
+            case 4:
+                return Int32(bitPattern: unsignedValue(offset: offset, size: 4))
+            default:
+                return 0
+            }
+        }
+
+        while index < bytes.count {
+            let header = bytes[index]
+            if header == 0xFE { return nil }
+            let sizeCode = header & 0x03
+            let size = sizeCode == 3 ? 4 : Int(sizeCode)
+            let payloadOffset = index + 1
+            guard payloadOffset + size <= bytes.count else { return nil }
+            let itemTagAndType = header & 0xFC
+            index = payloadOffset + size
+
+            switch itemTagAndType {
+            case 0x04: // Usage Page (Global)
+                usagePage = unsignedValue(offset: payloadOffset, size: size)
+            case 0x84: // Report ID (Global)
+                reportID = unsignedValue(offset: payloadOffset, size: size)
+            case 0x14: // Logical Minimum (Global)
+                logicalMinimum = signedValue(offset: payloadOffset, size: size)
+            case 0x24: // Logical Maximum (Global)
+                logicalMaximum = signedValue(offset: payloadOffset, size: size)
+            case 0x74: // Report Size (Global)
+                reportSize = Int(unsignedValue(offset: payloadOffset, size: size))
+            case 0x94: // Report Count (Global)
+                reportCount = Int(unsignedValue(offset: payloadOffset, size: size))
+            case 0x08: // Usage (Local)
+                let usage = UInt16(truncatingIfNeeded: unsignedValue(offset: payloadOffset, size: size))
+                if inConsumerControlAppCollection, usagePage == 0x0C {
+                    localUsages.append(usage)
+                } else if !inConsumerControlAppCollection {
+                    localUsages = [usage]
+                }
+            case 0xA0: // Collection (Main)
+                let collectionType = unsignedValue(offset: payloadOffset, size: size)
+                if collectionDepth == 0 && !seenConsumerControlAppCollection &&
+                    usagePage == 0x0C && collectionType == 0x01 && localUsages.last == 0x0001 {
+                    inConsumerControlAppCollection = true
+                    seenConsumerControlAppCollection = true
+                    localUsages.removeAll()
+                }
+                collectionDepth += 1
+            case 0xC0: // End Collection (Main)
+                collectionDepth -= 1
+                if collectionDepth <= 0 {
+                    if inConsumerControlAppCollection {
+                        return nil
+                    }
+                    collectionDepth = 0
+                }
+                localUsages.removeAll()
+            case 0x80: // Input (Main)
+                let flags = unsignedValue(offset: payloadOffset, size: size)
+                if inConsumerControlAppCollection,
+                   (flags & 0x03) == 0,
+                   reportSize == 8,
+                   logicalMinimum == 1,
+                   logicalMaximum == Int32(localUsages.count),
+                   (1...4).contains(reportCount),
+                   reportID > 0,
+                   requiredDPadAndOKUsages.isSubset(of: Set(localUsages)) {
+                    return IndexedConsumerLayout(
+                        reportID: reportID,
+                        usages: localUsages,
+                        reportCount: reportCount
+                    )
+                }
+                localUsages.removeAll()
+            case 0x90, 0xB0: // Output / Feature (Main)
+                localUsages.removeAll()
+            default:
+                break
+            }
+        }
+        return nil
+    }
 
     // The validated HID version 0x0110 unit appends a vendor collection with other
     // report IDs after this complete report 1 collection. Report 1 is unchanged.
     static func usesIndexedConsumerLayout(_ descriptor: Data?) -> Bool {
-        descriptor?.starts(with: indexedConsumerDescriptor) ?? false
+        parseIndexedConsumerLayout(descriptor) != nil
     }
-
-
 
     /// Known Consumer Control layouts, with or without their report-ID byte.
     /// Malformed or unrelated reports are ignored; unknown usages in a valid
@@ -72,26 +204,29 @@ enum G9N9NProtocol {
         reportID: UInt32,
         data: Data,
         descriptor: Data? = nil,
-        payloadOnly: Bool = false
+        payloadOnly: Bool = false,
+        model: RemoteModel? = nil
     ) -> Set<UInt16>? {
-        if usesIndexedConsumerLayout(descriptor) {
-            guard reportID == 1 else { return nil }
+        if let layout = parseIndexedConsumerLayout(descriptor) {
+            guard reportID == layout.reportID else { return nil }
             let bytes: [UInt8]
             if payloadOnly {
                 bytes = Array(data)
-                guard bytes.count == 1 || bytes.count == 2 else { return nil }
+                guard (1...layout.reportCount).contains(bytes.count) else { return nil }
             } else {
                 // A zero-only shortened snapshot can only release keys.
                 if data == Data([0]) { return [] }
                 var parsed = Array(data)
-                if parsed.count == 3, parsed.first == 1 { parsed.removeFirst() }
-                guard parsed.count == 2 else { return nil }
+                if parsed.count == layout.reportCount + 1, parsed.first == UInt8(layout.reportID) {
+                    parsed.removeFirst()
+                }
+                guard parsed.count == layout.reportCount else { return nil }
                 bytes = parsed
             }
-            guard bytes.allSatisfy({ Int($0) <= indexedConsumerUsages.count }) else { return nil }
+            guard bytes.allSatisfy({ Int($0) <= layout.usages.count }) else { return nil }
             return Set(bytes.compactMap { index -> UInt16? in
                 guard index != 0,
-                      let button = consumerButtons[indexedConsumerUsages[Int(index) - 1]] else { return nil }
+                      let button = consumerButton(for: layout.usages[Int(index) - 1], model: model) else { return nil }
                 return button.hidUsage
             })
         }
@@ -103,7 +238,7 @@ enum G9N9NProtocol {
         for offset in stride(from: 0, to: bytes.count, by: 2) {
             let usage = UInt16(bytes[offset]) | UInt16(bytes[offset + 1]) << 8
             if usage == 0 { continue }
-            guard let button = consumerButtons[usage] else { continue }
+            guard let button = consumerButton(for: usage, model: model) else { continue }
             usages.insert(button.hidUsage)
         }
         return usages

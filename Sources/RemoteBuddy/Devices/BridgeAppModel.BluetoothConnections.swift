@@ -434,7 +434,10 @@ extension BridgeAppModel {
             || !connectedChromecastProfileIDs.isEmpty
         if let selectedRemoteProfileID = settings.selectedRemoteProfileID,
                   connectedChromecastProfileIDs.contains(selectedRemoteProfileID) {
-            connectionStatus = LocalizedMessage("connection.status.chromecast_connected")
+            let isGY3LE = settings.remoteDeviceProfiles.first { $0.id == selectedRemoteProfileID }?.model.isGoogleStreamerRemote == true
+            connectionStatus = LocalizedMessage(
+                isGY3LE ? "connection.status.google_streamer_connected" : "connection.status.chromecast_connected"
+            )
         } else if let selectedBluetoothBridge,
            let state = connections.states[ObjectIdentifier(selectedBluetoothBridge)] {
             connectionStatus = state.message
@@ -444,7 +447,10 @@ extension BridgeAppModel {
         }) {
             connectionStatus = ready.message
         } else if !connectedChromecastProfileIDs.isEmpty {
-            connectionStatus = LocalizedMessage("connection.status.chromecast_connected")
+            let isGY3LE = settings.remoteDeviceProfiles.first { connectedChromecastProfileIDs.contains($0.id) }?.model.isGoogleStreamerRemote == true
+            connectionStatus = LocalizedMessage(
+                isGY3LE ? "connection.status.google_streamer_connected" : "connection.status.chromecast_connected"
+            )
         } else if let state = allStates.first {
             connectionStatus = state.message
         } else {

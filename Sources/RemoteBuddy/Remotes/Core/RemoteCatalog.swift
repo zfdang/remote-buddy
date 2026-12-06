@@ -135,4 +135,68 @@ enum RemoteCatalog {
             return .placeholder
         }
     }
+
+    static let bluetoothAdmissionRules: [RemoteBluetoothAdmissionRule] = [
+        RemoteBluetoothAdmissionRule(
+            family: .googleATVV,
+            defaultRecognizedName: "G9N9N",
+            matchesCandidateName: { G9N9NProtocol.isCandidateName($0) }
+        ),
+        RemoteBluetoothAdmissionRule(
+            family: .t1Remote,
+            defaultRecognizedName: "T1-Remote",
+            matchesCandidateName: { T1RemoteProtocol.isCandidateName($0) }
+        ),
+        RemoteBluetoothAdmissionRule(
+            family: .xiaomi,
+            defaultRecognizedName: "小米蓝牙语音遥控器",
+            matchesCandidateName: { XiaomiVoiceRemoteNameMatcher.matches($0) }
+        ),
+    ]
+
+    static func standardHIDIdentities(for families: Set<RemoteProtocolFamily>) -> [RemoteHIDIdentity] {
+        var seen = Set<RemoteHIDIdentity>()
+        var result: [RemoteHIDIdentity] = []
+        for descriptor in allDescriptors {
+            guard let family = descriptor.protocolFamily,
+                  families.contains(family),
+                  let identity = descriptor.standardHIDIdentity,
+                  seen.insert(identity).inserted else {
+                continue
+            }
+            result.append(identity)
+        }
+        return result
+    }
+
+    @MainActor
+    static func makeHIDAdapters() -> [RemoteProtocolFamily: any RemoteHIDProtocolAdapter] {
+        [
+            .xiaomi: XiaomiHIDAdapter(),
+            .googleATVV: GoogleATVVHIDAdapter(),
+            .t1Remote: T1RemoteHIDAdapter(),
+        ]
+    }
+
+    static func hidKeyMappingSpec(for family: RemoteHIDMappingFamily) -> RemoteHIDKeyMappingSpec {
+        switch family {
+        case .xiaomi:
+            return XiaomiHIDAdapter.keyMappingSpec
+        case .t1Remote:
+            return T1RemoteHIDAdapter.keyMappingSpec
+        }
+    }
+
+    static let allHIDKeyMappingSpecs: [RemoteHIDKeyMappingSpec] = [
+        XiaomiHIDAdapter.keyMappingSpec,
+        T1RemoteHIDAdapter.keyMappingSpec,
+    ]
+
+    static func allowsHIDSeizure(for family: RemoteProtocolFamily) -> Bool {
+        allDescriptors.first { $0.protocolFamily == family }?.allowsHIDSeizure ?? true
+    }
+
+    static func requiresPowerKeySuppressionForHIDMonitoring(for family: RemoteProtocolFamily) -> Bool {
+        allDescriptors.first { $0.protocolFamily == family }?.requiresPowerKeySuppressionForHIDMonitoring ?? true
+    }
 }

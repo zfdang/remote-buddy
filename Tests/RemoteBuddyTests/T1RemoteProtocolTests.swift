@@ -63,7 +63,7 @@ struct T1RemoteProtocolTests {
         let profileID = UUID()
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             runtimePermissions: { true },
             actionPerformer: { _, _, _ in true },
@@ -169,36 +169,36 @@ struct T1RemoteProtocolTests {
         let id = UUID()
         #expect(!VoiceRemoteAdmission.decide(
             identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-            name: "T1-Remote", advertisedName: nil, allowsT1Remote: false
+            name: "T1-Remote", advertisedName: nil, enabledFamilies: .xiaomiOnly
         ).isAdopted)
         #expect(VoiceRemoteAdmission.decide(
             identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-            name: "T1-Remote", advertisedName: nil, allowsT1Remote: true
+            name: "T1-Remote", advertisedName: nil, enabledFamilies: [.xiaomi, .t1Remote]
         ).isAdopted)
         // During explicit T1 onboarding, renamed OEM clones advertising ATVV are admitted as T1.
         #expect(VoiceRemoteAdmission.decide(
             identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-            name: "Bloepum Remote", advertisedName: nil, allowsT1Remote: true, adoptUnidentifiedATVVAsT1: true
+            name: "Bloepum Remote", advertisedName: nil, enabledFamilies: [.xiaomi, .t1Remote], adoptUnidentifiedATVVAsT1: true
         ).isAdopted)
         // Unnamed ATVV peripherals must stay rejected even during T1 onboarding.
         for unnamed in [nil, "", "   "] as [String?] {
             #expect(VoiceRemoteAdmission.decide(
                 identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-                name: unnamed, advertisedName: nil, allowsT1Remote: true, adoptUnidentifiedATVVAsT1: true
+                name: unnamed, advertisedName: nil, enabledFamilies: [.xiaomi, .t1Remote], adoptUnidentifiedATVVAsT1: true
             ) == .rejectUnnamed)
         }
         // Foreign and non-T1 named ATVV products remain rejected even with T1 onboarding fallback.
         for foreign in ["RemoteG10", "G10", "Chromecast Remote", "Chromecast", "GY3LE", "Google TV Streamer", "Siri Remote", "G9N9N"] {
             #expect(!VoiceRemoteAdmission.decide(
                 identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-                name: foreign, advertisedName: nil, allowsT1Remote: true, adoptUnidentifiedATVVAsT1: true
+                name: foreign, advertisedName: nil, enabledFamilies: [.xiaomi, .t1Remote], adoptUnidentifiedATVVAsT1: true
             ).isAdopted)
         }
         // Unrecognized non-T1 names are also rejected when T1 onboarding fallback is inactive.
         for other in ["GY3LE", "Google TV Streamer", "Unrelated microphone"] {
             #expect(!VoiceRemoteAdmission.decide(
                 identifier: id, targetIdentifier: nil, advertisesVoiceService: true,
-                name: other, advertisedName: nil, allowsT1Remote: true, adoptUnidentifiedATVVAsT1: false
+                name: other, advertisedName: nil, enabledFamilies: [.xiaomi, .t1Remote], adoptUnidentifiedATVVAsT1: false
             ).isAdopted)
         }
     }
@@ -364,7 +364,7 @@ struct T1RemoteProtocolTests {
         var logs: [String] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             runtimePermissions: { true },
             nativeSuppressionAvailable: { true },
             actionPerformer: { _, _, _ in true },
@@ -391,7 +391,7 @@ struct T1RemoteProtocolTests {
         let logger = AppLogger(logURL: url)
         let monitor = HIDRemoteMonitor(
             settings: AppSettings(defaults: EphemeralUserDefaults()),
-            allowsT1Remote: true, runtimePermissions: { true }, nativeSuppressionAvailable: { true },
+            enabledFamilies: [.xiaomi, .t1Remote], runtimePermissions: { true }, nativeSuppressionAvailable: { true },
             actionPerformer: { _, _, _ in true }, diagnosticLogger: { logger.write($0) }
         )
         monitor.connectSimulatedDevice(fingerprint: "verified-device", profileID: nil)
@@ -449,11 +449,12 @@ struct T1RemoteProtocolTests {
     }
 
     @Test func t1DevicesOpenMonitoredWithoutSeizureAttemptWhileOthersTrySeizeFirst() {
-        #expect(!HIDRemoteMonitor.shouldAttemptSeizure(isT1Device: true))
-        #expect(HIDRemoteMonitor.shouldAttemptSeizure(isT1Device: false))
+        #expect(!HIDRemoteMonitor.shouldAttemptSeizure(for: .t1Remote))
+        #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .xiaomi))
+        #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .googleATVV))
 
         var t1OpenOptions: [IOOptionBits] = []
-        let t1Outcome = HIDRemoteMonitor.openDevice(isT1Device: true) { option in
+        let t1Outcome = HIDRemoteMonitor.openDevice(for: .t1Remote) { option in
             t1OpenOptions.append(option)
             return kIOReturnSuccess
         }
@@ -461,7 +462,7 @@ struct T1RemoteProtocolTests {
         #expect(t1Outcome == .monitored(seizeAttemptResult: nil))
 
         var otherOpenOptions: [IOOptionBits] = []
-        let fallbackOutcome = HIDRemoteMonitor.openDevice(isT1Device: false) { option in
+        let fallbackOutcome = HIDRemoteMonitor.openDevice(for: .xiaomi) { option in
             otherOpenOptions.append(option)
             return option == IOOptionBits(kIOHIDOptionsTypeSeizeDevice) ? kIOReturnExclusiveAccess : kIOReturnSuccess
         }
@@ -484,7 +485,7 @@ struct T1RemoteProtocolTests {
         let settings = AppSettings(defaults: defaults)
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             runtimePermissions: { true },
             nativeSuppressionAvailable: { true },
             actionPerformer: { _, _, _ in true },
@@ -612,7 +613,7 @@ struct T1RemoteProtocolTests {
 
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             runtimePermissions: { true },
             nativeSuppressionAvailable: { true },
             actionPerformer: { _, _, _ in true },
@@ -645,7 +646,7 @@ struct T1RemoteProtocolTests {
         var performedActions: [ButtonAction] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             scheduler: clock,
             runtimePermissions: { true },
@@ -729,7 +730,7 @@ struct T1RemoteProtocolTests {
             settings: settings,
             delegate: spy,
             targetIdentifier: UUID(),
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             audioPipeline: audioPipeline,
             scheduleMicrophoneClose: clock.voiceSchedule
         )
@@ -834,7 +835,7 @@ struct T1RemoteProtocolTests {
             settings: settings,
             delegate: spy,
             targetIdentifier: UUID(),
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             audioPipeline: audioPipeline,
             scheduleMicrophoneClose: clock.voiceSchedule
         )
@@ -904,7 +905,7 @@ struct T1RemoteProtocolTests {
         var performedActions: [RemoteButton] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             runtimePermissions: { true },
             nativeSuppressionAvailable: { true },
@@ -1009,7 +1010,7 @@ struct T1RemoteProtocolTests {
         let suppressor = KeyboardEventSuppressor(uptime: { 0 }, permissionsGranted: { true })
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             eventSuppressor: suppressor,
             ownsEventSuppressor: false,
@@ -1106,7 +1107,7 @@ struct T1RemoteProtocolTests {
         var postedEvents: [(CGKeyCode, Bool, CGEventFlags)] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             eventSuppressor: suppressor,
             ownsEventSuppressor: false,
@@ -1209,7 +1210,7 @@ struct T1RemoteProtocolTests {
 
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsT1Remote: true,
+            enabledFamilies: [.xiaomi, .t1Remote],
             profileID: profileID,
             eventSuppressor: suppressor,
             ownsEventSuppressor: false,

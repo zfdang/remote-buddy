@@ -288,8 +288,8 @@ struct LocalDiagnosticTests {
             customName: "Living Room",
             bluetoothIdentifier: UUID(uuidString: "DEEA022C-813B-5851-318E-37394085A944"),
             gainDB: 14.5,
-            g9n9nInputMode: .bluetoothLogRecovery,
-            g9n9nVoiceButtonMode: .holdToTalk,
+            hidInputMode: .bluetoothLogRecovery,
+            voiceButtonMode: .holdToTalk,
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
         settings.remoteDeviceProfiles = [profile]
@@ -325,8 +325,8 @@ struct LocalDiagnosticTests {
         #expect(summary.contains("系统 Fn 键占用 / System Fn Key Usage: assigned"))
         #expect(summary.contains("语音快捷键兼容提示 / Voice Shortcut Warning: karabiner"))
         #expect(summary.contains("已配置遥控器 / Saved Remotes: 1 (selected=\(profile.id.uuidString))"))
-        #expect(summary.contains("g9n9nInput=bluetooth_log_recovery"))
-        #expect(summary.contains("g9n9nVoiceButton=hold_to_talk"))
+        #expect(summary.contains("hidInput=bluetooth_log_recovery"))
+        #expect(summary.contains("voiceButton=hold_to_talk"))
         #expect(summary.contains("gain=14.5dB"))
         #expect(summary.contains("G9N9N 蓝牙日志恢复 / G9N9N BTLE Log Recovery: 已开启 (Enabled) (profile=installed)"))
         #expect(summary.contains("音频输出 / Audio Output:"))

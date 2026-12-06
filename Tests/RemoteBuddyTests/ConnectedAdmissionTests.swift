@@ -8,19 +8,19 @@ struct ConnectedAdmissionTests {
     func googleCandidatePassesBothStages(name: String) {
         let identifier = UUID()
         #expect(VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: identifier,
-            advertisesVoiceService: true, name: name, advertisedName: nil, allowsG9N9N: true).isAdopted)
-        #expect(!VoiceRemoteAdmission.rejectsConnectedProduct(name: name, allowsG9N9N: true))
+            advertisesVoiceService: true, name: name, advertisedName: nil, enabledFamilies: .allSupported).isAdopted)
+        #expect(!VoiceRemoteAdmission.rejectsConnectedProduct(name: name, enabledFamilies: .allSupported))
         #expect(!VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: UUID(),
-            advertisesVoiceService: true, name: name, advertisedName: nil, allowsG9N9N: true).isAdopted)
+            advertisesVoiceService: true, name: name, advertisedName: nil, enabledFamilies: .allSupported).isAdopted)
     }
 
     @Test(arguments: ["Remote G10", "g10", "remoteg10"])
     func unsupportedProductsRemainRejected(name: String) {
-        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: name, allowsG9N9N: true))
+        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: name, enabledFamilies: .allSupported))
     }
 
     @Test func xiaomiOnlyModeStillRejectsChromecast() {
-        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: "Chromecast", allowsG9N9N: false))
+        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: "Chromecast", enabledFamilies: .xiaomiOnly))
     }
 
     @Test func xiaomiMiBotIsRecognizedWithoutASavedIdentity() {

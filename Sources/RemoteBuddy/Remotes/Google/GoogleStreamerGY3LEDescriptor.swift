@@ -77,10 +77,18 @@ enum GoogleStreamerGY3LEDescriptor {
         controlsDetailKey: "onboarding.controls.google_streamer.detail",
         usageGuide: { profile, duration in
             GoogleRemoteShared.usageGuide(
-                voiceMode: profile.effectiveG9N9NVoiceButtonMode,
+                voiceMode: profile.effectiveVoiceButtonMode,
                 voiceAutoStopDuration: duration
             )
         },
+        protocolFamily: .googleATVV,
+        standardHIDIdentity: .googleStreamer,
+        requiresPowerKeySuppressionForHIDMonitoring: false,
+        allowsHIDSeizure: true,
+        hasHardwareVoiceKey: false,
+        supportsSmartToggleVoiceButton: true,
+        supportsBluetoothLogKeyRecovery: true,
+        allowsHIDIdentityFallbackWithoutNameMatch: true,
         factoryNameMatcher: { name in
             ["google tv remote", "google tv streamer voice remote", "google tv 遥控器"].contains(name.lowercased())
         }

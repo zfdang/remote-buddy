@@ -181,9 +181,12 @@ final class HIDRemoteMonitor {
     }
 
     let settings: AppSettings
-    let allowsG9N9N: Bool
-    let allowsT1Remote: Bool
-    var currentReportIsGoogle = false
+    let enabledFamilies: Set<RemoteProtocolFamily>
+    let protocolAdapters: [RemoteProtocolFamily: any RemoteHIDProtocolAdapter] = RemoteCatalog.makeHIDAdapters()
+    var t1Adapter: T1RemoteHIDAdapter? {
+        protocolAdapters[.t1Remote] as? T1RemoteHIDAdapter
+    }
+    var currentReportFamily: RemoteProtocolFamily = .xiaomi
     var currentReportGoogleModel: RemoteModel?
     /// Reports recovered from the BTLEServer log never reached macOS, so no native key event follows them.
     var currentReportOrigin: HIDReportOrigin = .iohid
@@ -192,11 +195,6 @@ final class HIDRemoteMonitor {
     var btleLogOwnsAppSwitcher = false
     var nativeGoogleIOHIDObserved = false
     var lastGoogleReportByOrigin: [HIDReportOrigin: (reportID: UInt32, usages: Set<UInt16>, time: TimeInterval)] = [:]
-    var currentReportIsT1 = false
-    var t1VoiceHoldActive = false
-
-    var t1ReportUsageState = T1ReportUsageState()
-    var t1PassthroughUsageState = T1ReportUsageState()
     var activeT1PassthroughUsages: Set<UInt16> = []
     var interceptedT1PassthroughUsages: Set<UInt16> = []
     var t1PassthroughExpiryTokens: [UInt16: UUID] = [:]
@@ -204,14 +202,17 @@ final class HIDRemoteMonitor {
     var t1PassthroughHardCeilingTimers: [UInt16: HIDRemoteScheduledTask] = [:]
     var suppressedUntilReleasedT1PassthroughUsages: Set<UInt16> = []
     var suppressedT1PassthroughExpiryTimers: [UInt16: HIDRemoteScheduledTask] = [:]
-    var lastT1MouseHeader: Data?
-    var lastT1MouseLogTime: TimeInterval = 0
     var currentReportDescriptor: Data?
     var googleIndexedReportsIncludeID = false
     var reportedModel: RemoteModel {
-        if currentReportIsGoogle { return currentReportGoogleModel ?? .chromecastVoiceRemote }
-        if currentReportIsT1 { return .t1Remote }
-        return .unknown
+        switch currentReportFamily {
+        case .googleATVV:
+            return currentReportGoogleModel ?? .chromecastVoiceRemote
+        case .t1Remote:
+            return .t1Remote
+        case .xiaomi:
+            return .unknown
+        }
     }
     let eventSuppressor: KeyboardEventSuppressor
     let ownsEventSuppressor: Bool
@@ -301,8 +302,7 @@ final class HIDRemoteMonitor {
 
     init(
         settings: AppSettings,
-        allowsG9N9N: Bool = false,
-        allowsT1Remote: Bool = false,
+        enabledFamilies: Set<RemoteProtocolFamily> = .xiaomiOnly,
         profileID: UUID? = nil,
         targetFingerprint: String? = nil,
         excludedFingerprints: @escaping () -> Set<String> = { [] },
@@ -342,8 +342,7 @@ final class HIDRemoteMonitor {
         appSwitcherCoordinator: HIDAppSwitcherCoordinator? = nil
     ) {
         self.settings = settings
-        self.allowsG9N9N = allowsG9N9N
-        self.allowsT1Remote = allowsT1Remote
+        self.enabledFamilies = enabledFamilies
         self.profileID = profileID
         self.targetFingerprint = targetFingerprint
         self.excludedFingerprints = excludedFingerprints
@@ -445,15 +444,17 @@ final class HIDRemoteMonitor {
         stop()
         self.allowedLocationIDs = allowedLocationIDs
         let targetModel = settings.remoteDeviceProfiles.first { $0.id == profileID }?.model
+        let targetDescriptor = targetModel.map(RemoteCatalog.descriptor(for:))
         // An absent service is a normal reconnect state. Observe matching devices so
         // their arrival can reapply mappings, but never open or route unsafe input.
         let waitingForServices = waitForMatchingServices && !powerKeySuppressed &&
-            targetFingerprint != nil && targetModel?.isGoogleRemote != true
+            targetFingerprint != nil && (targetDescriptor?.requiresPowerKeySuppressionForHIDMonitoring ?? true)
         isWaitingForMatchingServices = waitingForServices
-        let families = Self.monitorFamilies(targetModel: targetModel,
-            powerKeySuppressed: powerKeySuppressed || waitingForServices, allowsGoogle: allowsG9N9N)
-        let allowT1 = Self.monitorsT1Family(targetModel: targetModel,
-            powerKeySuppressed: powerKeySuppressed || waitingForServices, allowsT1Remote: allowsT1Remote)
+        let monitored = Self.monitoredFamilies(
+            targetModel: targetModel,
+            powerKeySuppressed: powerKeySuppressed || waitingForServices,
+            enabledFamilies: enabledFamilies
+        )
         let permissions = permissionSnapshot()
         let inputGranted = permissions.inputMonitoringGranted
         let accessibilityGranted = permissions.accessibilityGranted
@@ -463,7 +464,7 @@ final class HIDRemoteMonitor {
         guard HIDPermissionGate.canMonitor(
             inputMonitoringGranted: inputGranted,
             accessibilityGranted: accessibilityGranted,
-            powerKeySuppressed: families.xiaomi || families.google || allowT1
+            powerKeySuppressed: !monitored.isEmpty
         ) else {
             if !inputGranted {
                 updateStatus(LocalizedMessage("button_mapping.permission.input_monitoring_required"))
@@ -477,14 +478,8 @@ final class HIDRemoteMonitor {
         }
 
         let matches = Self.deviceMatchingCriteria(
-            includeXiaomi: families.xiaomi,
-            includeGoogle: families.google,
-            includeT1: allowT1,
-            additionalIdentities: settings.compatibleHIDIdentities(
-                includeXiaomi: families.xiaomi,
-                includeGoogle: families.google,
-                includeT1: allowT1
-            )
+            enabledFamilies: monitored,
+            additionalIdentities: settings.compatibleHIDIdentities(for: monitored)
         )
         guard !matches.isEmpty else {
             updateStatus(LocalizedMessage("button_mapping.error.power_suppression_failed"))

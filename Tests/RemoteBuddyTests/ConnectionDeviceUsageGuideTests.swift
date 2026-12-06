@@ -7,12 +7,12 @@ struct ConnectionDeviceUsageGuideTests {
     private func makeProfile(
         model: RemoteModel,
         customName: String,
-        voiceButtonMode: G9N9NVoiceButtonMode? = nil
+        voiceButtonMode: RemoteVoiceButtonMode? = nil
     ) -> RemoteDeviceProfile {
         RemoteDeviceProfile(
             model: model,
             customName: customName,
-            g9n9nVoiceButtonMode: voiceButtonMode,
+            voiceButtonMode: voiceButtonMode,
             mappings: AppSettings.defaultMappings(for: model)
         )
     }

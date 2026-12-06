@@ -76,10 +76,18 @@ enum ChromecastG9N9NDescriptor {
         controlsDetailKey: "onboarding.controls.chromecast.detail",
         usageGuide: { profile, duration in
             GoogleRemoteShared.usageGuide(
-                voiceMode: profile.effectiveG9N9NVoiceButtonMode,
+                voiceMode: profile.effectiveVoiceButtonMode,
                 voiceAutoStopDuration: duration
             )
         },
+        protocolFamily: .googleATVV,
+        standardHIDIdentity: .chromecast,
+        requiresPowerKeySuppressionForHIDMonitoring: false,
+        allowsHIDSeizure: true,
+        hasHardwareVoiceKey: false,
+        supportsSmartToggleVoiceButton: true,
+        supportsBluetoothLogKeyRecovery: true,
+        allowsHIDIdentityFallbackWithoutNameMatch: true,
         factoryNameMatcher: { name in
             ["chromecast 遥控器", "chromecast remote"].contains(name.lowercased())
         }

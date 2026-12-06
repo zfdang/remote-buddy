@@ -393,11 +393,7 @@ extension BridgeAppModel {
             waitForMatchingServices: !voiceFunctionMapper.hasMatchingServices,
             allowedLocationIDs: allowedLocationIDs,
             targets: targets,
-            compatibleHIDIdentities: settings.compatibleHIDIdentities(
-                includeXiaomi: true,
-                includeGoogle: true,
-                includeT1: true
-            ),
+            compatibleHIDIdentities: settings.compatibleHIDIdentities(for: .allSupported),
             excludedDiscoveryFingerprints: settings.excludedForgottenHIDFingerprints(),
             monitoringPermissions: permissions.monitoringPermissions
         )
@@ -624,18 +620,18 @@ extension BridgeAppModel {
         var targets = Set(
             profiles
                 .filter {
-                    $0.model.isGoogleRemote &&
+                    RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
                         $0.hidFingerprint != nil &&
-                        $0.effectiveG9N9NInputMode == .bluetoothLogRecovery
+                        $0.effectiveHIDInputMode == .bluetoothLogRecovery
                 }
                 .compactMap(\.bluetoothIdentifier)
         )
         if !isOnboardingComplete,
-           (onboardingControlSource == .chromecastRemote || onboardingControlSource == .googleStreamerRemote),
+           RemoteCatalog.descriptor(for: onboardingControlSource)?.supportsBluetoothLogKeyRecovery == true,
            let selectedProfileID,
            let selected = profiles.first(where: {
                $0.id == selectedProfileID &&
-                   $0.model.isGoogleRemote &&
+                   RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
                    $0.hidFingerprint != nil
            }),
            let bluetoothID = selected.bluetoothIdentifier {
@@ -653,13 +649,14 @@ extension BridgeAppModel {
         selectedProfileID: UUID?
     ) -> BTLEServerLogDispatchTarget {
         guard let profile = profiles.first(where: {
-            $0.model.isGoogleRemote && $0.bluetoothIdentifier == peripheral
+            RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
+                $0.bluetoothIdentifier == peripheral
         }) else {
             return .drop(reason: "no_matching_profile")
         }
-        let eligible = profile.effectiveG9N9NInputMode == .bluetoothLogRecovery ||
+        let eligible = profile.effectiveHIDInputMode == .bluetoothLogRecovery ||
             (!isOnboardingComplete &&
-                (onboardingControlSource == .chromecastRemote || onboardingControlSource == .googleStreamerRemote) &&
+                RemoteCatalog.descriptor(for: onboardingControlSource)?.supportsBluetoothLogKeyRecovery == true &&
                 profile.id == selectedProfileID)
         guard eligible else {
             return .drop(reason: "native_full_mode")
@@ -934,8 +931,7 @@ extension BridgeAppModel {
     ) -> HIDRemoteMonitor {
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
-            allowsT1Remote: true,
+            enabledFamilies: .allSupported,
             profileID: profileID,
             targetFingerprint: targetFingerprint,
             excludedFingerprints: excludedFingerprints,
@@ -1003,17 +999,17 @@ extension BridgeAppModel {
             let origin = monitor?.currentReportOrigin ?? .iohid
             if let profileID, buttons.count == 1 {
                 if origin == .btleServerLog {
-                    if self.settings.recordG9N9NBluetoothLogRecoveryIntegration(for: profileID) {
+                    if self.settings.recordBluetoothLogRecoveryIntegration(for: profileID) {
                         self.synchronizeBTLEServerLogSource()
                         AppLogger.shared.write(
-                            "REMOTE HID g9n9n_mode=bluetooth_log_recovery reason=btle_log_observed profile=\(profileID.uuidString)"
+                            "REMOTE HID input_mode=bluetooth_log_recovery reason=btle_log_observed profile=\(profileID.uuidString)"
                         )
                     }
                 } else if origin == .iohid,
-                          self.settings.recordG9N9NNativeIOHIDIntegration(for: profileID) {
+                          self.settings.recordNativeIOHIDIntegration(for: profileID) {
                     self.synchronizeBTLEServerLogSource()
                     AppLogger.shared.write(
-                        "REMOTE HID g9n9n_mode=full reason=native_iohid_observed profile=\(profileID.uuidString)"
+                        "REMOTE HID input_mode=full reason=native_iohid_observed profile=\(profileID.uuidString)"
                     )
                 }
             }
@@ -1025,9 +1021,9 @@ extension BridgeAppModel {
         }
         monitor.onNativeGoogleIOHIDVerified = { [weak self] profileID in
             guard let self else { return }
-            if let profileID, self.settings.recordG9N9NNativeIOHIDIntegration(for: profileID) {
+            if let profileID, self.settings.recordNativeIOHIDIntegration(for: profileID) {
                 AppLogger.shared.write(
-                    "REMOTE HID g9n9n_mode=full reason=native_iohid_verified profile=\(profileID.uuidString)"
+                    "REMOTE HID input_mode=full reason=native_iohid_verified profile=\(profileID.uuidString)"
                 )
             }
             self.synchronizeBTLEServerLogSource()

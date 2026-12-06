@@ -65,7 +65,7 @@ enum GoogleRemoteShared {
     }
 
     static func usageGuide(
-        voiceMode: G9N9NVoiceButtonMode,
+        voiceMode: RemoteVoiceButtonMode,
         voiceAutoStopDuration: VoiceAutoStopDuration
     ) -> ConnectionDeviceUsageGuide {
         let minuteText = String(voiceAutoStopDuration.minutes)

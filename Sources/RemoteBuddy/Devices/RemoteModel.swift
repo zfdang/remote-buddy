@@ -36,7 +36,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     }
 
     var isAppleSiriRemote: Bool {
-        self == .appleSiriRemoteA2854 || self == .appleSiriRemoteA2540
+        RemoteCatalog.descriptor(for: self).controlSource == .siriRemote
     }
 
     /// Google Chromecast G9N9N layout and Consumer Control report family.
@@ -51,16 +51,17 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
 
     /// Google ATVV remote family (Chromecast G9N9N and Google TV Streamer GY3LE).
     var isGoogleRemote: Bool {
-        isChromecastRemote || isGoogleStreamerRemote
+        RemoteCatalog.descriptor(for: self).protocolFamily == .googleATVV
     }
 
     var isT1Remote: Bool {
-        self == .t1Remote
+        RemoteCatalog.descriptor(for: self).protocolFamily == .t1Remote
     }
 
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
-        isGoogleRemote || isT1Remote
+        let family = RemoteCatalog.descriptor(for: self).protocolFamily
+        return family == .googleATVV || family == .t1Remote
     }
 
     /// 按 DIS 型号串识别型号。规则集中在 `RemoteCatalog`。

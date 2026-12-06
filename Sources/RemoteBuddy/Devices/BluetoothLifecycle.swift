@@ -88,8 +88,7 @@ enum BluetoothDiscoveryScanPolicy {
         advertisesVoiceService: Bool,
         advertisedName: String?,
         peripheralName: String?,
-        allowsG9N9N: Bool = true,
-        allowsT1Remote: Bool = true
+        enabledFamilies: Set<RemoteProtocolFamily> = .allSupported
     ) -> Bool {
         if let targetIdentifier {
             return identifier == targetIdentifier
@@ -100,17 +99,11 @@ enum BluetoothDiscoveryScanPolicy {
         if advertisesVoiceService {
             return true
         }
-        if XiaomiVoiceRemoteNameMatcher.matches(advertisedName) ||
-            XiaomiVoiceRemoteNameMatcher.matches(peripheralName) {
-            return true
-        }
-        if allowsG9N9N,
-           G9N9NProtocol.isCandidateName(advertisedName) || G9N9NProtocol.isCandidateName(peripheralName) {
-            return true
-        }
-        if allowsT1Remote,
-           T1RemoteProtocol.isCandidateName(advertisedName) || T1RemoteProtocol.isCandidateName(peripheralName) {
-            return true
+        for rule in RemoteCatalog.bluetoothAdmissionRules
+        where enabledFamilies.contains(rule.family) || rule.family == .xiaomi {
+            if rule.matchesCandidateName(advertisedName) || rule.matchesCandidateName(peripheralName) {
+                return true
+            }
         }
         if ForeignVoiceRemoteProduct.isRejected(name: advertisedName) ||
             ForeignVoiceRemoteProduct.isRejected(name: peripheralName) {
@@ -169,11 +162,13 @@ enum VoiceRemoteAdmission {
     /// Candidate admission still requires the model/codec handshake before ready.
     static func rejectsConnectedProduct(
         name: String?,
-        allowsG9N9N: Bool,
-        allowsT1Remote: Bool = false
+        enabledFamilies: Set<RemoteProtocolFamily> = .xiaomiOnly
     ) -> Bool {
-        if allowsG9N9N, G9N9NProtocol.isCandidateName(name) { return false }
-        if allowsT1Remote, T1RemoteProtocol.isCandidateName(name) { return false }
+        if RemoteCatalog.bluetoothAdmissionRules.contains(where: {
+            $0.family != .xiaomi && enabledFamilies.contains($0.family) && $0.matchesCandidateName(name)
+        }) {
+            return false
+        }
         return ForeignVoiceRemoteProduct.isRejected(name: name)
     }
 
@@ -192,18 +187,16 @@ enum VoiceRemoteAdmission {
         advertisesVoiceService: Bool,
         name: String?,
         advertisedName: String?,
-        allowsG9N9N: Bool = false,
-        allowsT1Remote: Bool = false,
+        enabledFamilies: Set<RemoteProtocolFamily> = .xiaomiOnly,
         adoptUnidentifiedATVVAsT1: Bool = false
     ) -> VoiceRemoteAdmissionDecision {
         let nameForMatch = Self.resolvedName(advertisedName: advertisedName, peripheralName: name)
-        if allowsG9N9N, G9N9NProtocol.isCandidateName(nameForMatch) {
+        for rule in RemoteCatalog.bluetoothAdmissionRules
+        where rule.family != .xiaomi && enabledFamilies.contains(rule.family) && rule.matchesCandidateName(nameForMatch) {
             if let targetIdentifier, identifier != targetIdentifier { return .ignore }
-            return targetIdentifier == nil ? .adoptRecognizedName(nameForMatch ?? "G9N9N") : .adoptSavedIdentity
-        }
-        if allowsT1Remote, T1RemoteProtocol.isCandidateName(nameForMatch) {
-            if let targetIdentifier, identifier != targetIdentifier { return .ignore }
-            return targetIdentifier == nil ? .adoptRecognizedName(nameForMatch ?? "T1-Remote") : .adoptSavedIdentity
+            return targetIdentifier == nil
+                ? .adoptRecognizedName(nameForMatch ?? rule.defaultRecognizedName)
+                : .adoptSavedIdentity
         }
         // 别的产品优先否决，且优先于已保存身份：早先版本误把 Chromecast Remote 存成
         // Xiaomi 档案的情况真实发生过，只按 UUID 采纳会让这个错误一直重连下去。
@@ -218,7 +211,7 @@ enum VoiceRemoteAdmission {
             return .adoptRecognizedName(recognized)
         }
         guard advertisesVoiceService else { return .ignore }
-        if adoptUnidentifiedATVVAsT1, allowsT1Remote,
+        if adoptUnidentifiedATVVAsT1, enabledFamilies.contains(.t1Remote),
            let trimmedName = nameForMatch?.trimmingCharacters(in: .whitespacesAndNewlines),
            !trimmedName.isEmpty,
            !ForeignVoiceRemoteProduct.isExcludedFromT1CloneFallback(trimmedName) {

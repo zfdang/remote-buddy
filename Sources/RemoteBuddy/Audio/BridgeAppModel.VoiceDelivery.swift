@@ -132,10 +132,8 @@ extension BridgeAppModel {
         neutralizeVoiceKey: Bool,
         suppressPowerKey: Bool
     ) -> Bool {
-        voiceFunctionMapper.additionalIdentities = Set(settings.compatibleHIDIdentities(
-            includeXiaomi: true, includeGoogle: false))
-        voiceFunctionMapper.t1Identities = Set(settings.compatibleHIDIdentities(
-            includeXiaomi: false, includeGoogle: false, includeT1: true))
+        voiceFunctionMapper.additionalIdentities = Set(settings.compatibleHIDIdentities(for: [.xiaomi]))
+        voiceFunctionMapper.t1Identities = Set(settings.compatibleHIDIdentities(for: [.t1Remote]))
         let applied = voiceFunctionMapper.apply(
             suppressPowerKey: suppressPowerKey,
             neutralizeVoiceKey: neutralizeVoiceKey

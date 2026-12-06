@@ -43,16 +43,16 @@ struct ConnectionDeviceUsageGuide: Equatable, Sendable {
     }
 }
 
-struct G9N9NVoiceButtonModeSelector: View {
-    let selection: G9N9NVoiceButtonMode
+struct RemoteVoiceButtonModeSelector: View {
+    let selection: RemoteVoiceButtonMode
     let isDisabled: Bool
-    let onSelect: (G9N9NVoiceButtonMode) -> Void
+    let onSelect: (RemoteVoiceButtonMode) -> Void
 
     @EnvironmentObject private var localization: LocalizationStore
-    @State private var hoveredMode: G9N9NVoiceButtonMode?
+    @State private var hoveredMode: RemoteVoiceButtonMode?
 
     private struct Option {
-        let mode: G9N9NVoiceButtonMode
+        let mode: RemoteVoiceButtonMode
         let titleKey: String
         let symbol: String
         let tint: Color

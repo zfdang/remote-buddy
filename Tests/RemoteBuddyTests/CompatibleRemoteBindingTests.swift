@@ -77,7 +77,7 @@ struct CompatibleRemoteBindingTests {
     }
 
     @Test func dynamicMatchingAddsExactDeduplicatedPairsOnly() throws {
-        let criteria = HIDRemoteMonitor.deviceMatchingCriteria(includeXiaomi: true, includeGoogle: true,
+        let criteria = HIDRemoteMonitor.deviceMatchingCriteria(enabledFamilies: [.xiaomi, .googleATVV],
             additionalIdentities: [alternate, alternate, .xiaomi, .chromecast, .googleStreamer, .init(vendorID: 0, productID: 0)])
         #expect(criteria.count == 4)
         #expect(criteria.allSatisfy { $0.count == 2 })
@@ -92,22 +92,44 @@ struct CompatibleRemoteBindingTests {
             let other = RemoteHIDIdentity(vendorID: 0x2345, productID: 0x6789)
             #expect(settings.bindCompatibleHID(.init(identity: alternate, fingerprint: "xiaomi"), to: xiaomi))
             #expect(settings.bindCompatibleHID(.init(identity: other, fingerprint: "google"), to: google))
-            let blocked = HIDRemoteMonitor.monitorFamilies(targetModel: .rc003, powerKeySuppressed: false, allowsGoogle: true)
-            #expect(!blocked.xiaomi && !blocked.google)
-            let discovery = HIDRemoteMonitor.monitorFamilies(targetModel: nil, powerKeySuppressed: false, allowsGoogle: true)
-            #expect(!discovery.xiaomi && discovery.google)
-            let identities = settings.compatibleHIDIdentities(includeXiaomi: discovery.xiaomi, includeGoogle: discovery.google)
+            let blocked = HIDRemoteMonitor.monitoredFamilies(
+                targetModel: .rc003,
+                powerKeySuppressed: false,
+                enabledFamilies: [.xiaomi, .googleATVV]
+            )
+            #expect(blocked.isEmpty)
+            let discovery = HIDRemoteMonitor.monitoredFamilies(
+                targetModel: nil,
+                powerKeySuppressed: false,
+                enabledFamilies: [.xiaomi, .googleATVV]
+            )
+            #expect(discovery == [.googleATVV])
+            let identities = settings.compatibleHIDIdentities(for: discovery)
             #expect(identities == [other])
-            let matches = HIDRemoteMonitor.deviceMatchingCriteria(includeXiaomi: discovery.xiaomi,
-                includeGoogle: discovery.google, additionalIdentities: identities)
+            let matches = HIDRemoteMonitor.deviceMatchingCriteria(
+                enabledFamilies: discovery,
+                additionalIdentities: identities
+            )
             #expect(matches.count == 3)
             #expect(!matches.contains { ($0["VendorID"] as? Int) == Int(alternate.vendorID) })
-            let protected = HIDRemoteMonitor.monitorFamilies(targetModel: .rc003, powerKeySuppressed: true, allowsGoogle: true)
-            #expect(protected.xiaomi && !protected.google)
-            let pendingXiaomi = HIDRemoteMonitor.monitorFamilies(targetModel: .unknown, powerKeySuppressed: true, allowsGoogle: true)
-            #expect(pendingXiaomi.xiaomi && !pendingXiaomi.google)
-            let unsafePending = HIDRemoteMonitor.monitorFamilies(targetModel: .unknown, powerKeySuppressed: false, allowsGoogle: true)
-            #expect(!unsafePending.xiaomi && !unsafePending.google)
+            let protected = HIDRemoteMonitor.monitoredFamilies(
+                targetModel: .rc003,
+                powerKeySuppressed: true,
+                enabledFamilies: [.xiaomi, .googleATVV]
+            )
+            #expect(protected == [.xiaomi])
+            let pendingXiaomi = HIDRemoteMonitor.monitoredFamilies(
+                targetModel: .unknown,
+                powerKeySuppressed: true,
+                enabledFamilies: [.xiaomi, .googleATVV]
+            )
+            #expect(pendingXiaomi == [.xiaomi])
+            let unsafePending = HIDRemoteMonitor.monitoredFamilies(
+                targetModel: .unknown,
+                powerKeySuppressed: false,
+                enabledFamilies: [.xiaomi, .googleATVV]
+            )
+            #expect(unsafePending.isEmpty)
         }
     }
 
@@ -116,7 +138,7 @@ struct CompatibleRemoteBindingTests {
             let google = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
             #expect(settings.bindCompatibleHID(.init(identity: .chromecast, fingerprint: "google"), to: google))
             @MainActor func recognized(_ identity: RemoteHIDIdentity, _ fingerprint: String) -> Bool {
-                HIDRemoteMonitor.matchesGoogleProtocol(identity: identity, fingerprint: fingerprint,
+                HIDRemoteMonitor.matchesProtocolFamily(.googleATVV, identity: identity, fingerprint: fingerprint,
                     profiles: settings.remoteDeviceProfiles)
             }
             #expect(recognized(.chromecast, "google"))

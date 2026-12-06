@@ -84,6 +84,12 @@ enum T1RemoteDescriptor {
         voicePromptHoldKey: "onboarding.voice_prompt.t1.hold",
         voicePromptFnTapKey: "onboarding.voice_prompt.t1.fn_tap",
         usageGuide: { _, duration in usageGuide(voiceAutoStopDuration: duration) },
+        protocolFamily: .t1Remote,
+        standardHIDIdentity: .t1Remote,
+        requiresPowerKeySuppressionForHIDMonitoring: true,
+        allowsHIDSeizure: false,
+        hasHardwareVoiceKey: true,
+        showsManualCompatibleHIDPicker: true,
         factoryNameMatcher: { T1RemoteProtocol.isCandidateName($0) }
     )
 }

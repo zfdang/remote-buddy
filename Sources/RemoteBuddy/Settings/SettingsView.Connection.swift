@@ -196,18 +196,19 @@ extension SettingsView {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if profile.model.isGoogleRemote {
-                        let voiceMode = profile.effectiveG9N9NVoiceButtonMode
+                    let descriptor = RemoteCatalog.descriptor(for: profile.model)
+                    if descriptor.supportsSmartToggleVoiceButton {
+                        let voiceMode = profile.effectiveVoiceButtonMode
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .center, spacing: 8) {
                                 Text(localization.text("connection.g9n9n.voice_button_mode.title"))
                                     .font(.headline)
                                 Spacer(minLength: 12)
-                                G9N9NVoiceButtonModeSelector(
-                                    selection: settings.g9n9nVoiceButtonMode(for: profile.id),
+                                RemoteVoiceButtonModeSelector(
+                                    selection: settings.voiceButtonMode(for: profile.id),
                                     isDisabled: model.isVoiceConfigurationBusy
                                 ) { selectedMode in
-                                    settings.setG9N9NVoiceButtonMode(selectedMode, for: profile.id)
+                                    settings.setVoiceButtonMode(selectedMode, for: profile.id)
                                 }
                             }
                             Text(localization.text(
@@ -221,10 +222,10 @@ extension SettingsView {
                         }
                     }
                     let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
-                    let chromecastSupportMode = profile.model.isGoogleRemote ? profile.effectiveG9N9NInputMode : nil
+                    let supportMode = descriptor.supportsBluetoothLogKeyRecovery ? profile.effectiveHIDInputMode : nil
                     connectionHardwareCard(
                         information: hardwareInformation,
-                        chromecastSupportMode: chromecastSupportMode
+                        supportMode: supportMode
                     )
                     if let usageGuide = ConnectionDeviceUsageGuide.make(
                         for: profile,
@@ -239,7 +240,7 @@ extension SettingsView {
 
     private func connectionHardwareCard(
         information: RemoteDeviceInformation?,
-        chromecastSupportMode: G9N9NInputMode?
+        supportMode: RemoteHIDInputMode?
     ) -> some View {
         let groups = Self.connectionDeviceReadings(information, localization: localization)
         return VStack(alignment: .leading, spacing: 12) {
@@ -250,11 +251,11 @@ extension SettingsView {
                     connectionDeviceInformation(readings)
                 }
             }
-            if chromecastSupportMode != nil {
+            if supportMode != nil {
                 Divider()
             }
-            if let chromecastSupportMode {
-                connectionIntegrationModeRow(for: chromecastSupportMode)
+            if let supportMode {
+                connectionIntegrationModeRow(for: supportMode)
             }
         }
         .padding(12)
@@ -324,7 +325,7 @@ extension SettingsView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func connectionIntegrationModeRow(for mode: G9N9NInputMode) -> some View {
+    private func connectionIntegrationModeRow(for mode: RemoteHIDInputMode) -> some View {
         let valueKey = switch mode {
         case .full:
             "connection.g9n9n.integration.native_hid"

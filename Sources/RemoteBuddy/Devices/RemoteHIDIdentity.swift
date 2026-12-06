@@ -1,7 +1,7 @@
 import Foundation
 import IOKit.hid
 
-struct RemoteHIDIdentity: Codable, Hashable {
+struct RemoteHIDIdentity: Codable, Hashable, Sendable {
     let vendorID: UInt16
     let productID: UInt16
 
@@ -9,15 +9,15 @@ struct RemoteHIDIdentity: Codable, Hashable {
     static let chromecast = Self(vendorID: 0x18D1, productID: 0x9450)
     static let googleStreamer = Self(vendorID: 0x18D1, productID: 0x9451)
     static let t1Remote = Self(vendorID: T1RemoteProtocol.vendorID, productID: T1RemoteProtocol.productID)
-    var isGoogleRemote: Bool { self == .chromecast || self == .googleStreamer }
+    var isGoogleRemote: Bool { googleRemoteModel != nil }
     var googleRemoteModel: RemoteModel? {
-        switch self {
-        case .chromecast: return .chromecastVoiceRemote
-        case .googleStreamer: return .googleStreamerVoiceRemote
-        default: return nil
-        }
+        RemoteCatalog.allDescriptors.first {
+            $0.protocolFamily == .googleATVV && $0.standardHIDIdentity == self
+        }?.model
     }
-    var isStandard: Bool { self == .xiaomi || isGoogleRemote || self == .t1Remote }
+    var isStandard: Bool {
+        RemoteCatalog.allDescriptors.contains { $0.standardHIDIdentity == self }
+    }
     var matchingDictionary: [String: Any] {
         [kIOHIDVendorIDKey: Int(vendorID), kIOHIDProductIDKey: Int(productID)]
     }

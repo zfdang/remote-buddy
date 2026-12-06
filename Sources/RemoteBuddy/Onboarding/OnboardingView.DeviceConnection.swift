@@ -214,7 +214,7 @@ extension OnboardingView {
                 let fullReadyKey = settings.onboardingControlSource == .googleStreamerRemote
                     ? "onboarding.remote.google_streamer.full_ready_detail"
                     : "onboarding.remote.chromecast.full_ready_detail"
-                let key = settings.g9n9nInputMode(for: settings.selectedRemoteProfileID) == .bluetoothLogRecovery
+                let key = settings.hidInputMode(for: settings.selectedRemoteProfileID) == .bluetoothLogRecovery
                     ? "onboarding.remote.chromecast.btle_log_ready_detail"
                     : fullReadyKey
                 return localization.text(key)

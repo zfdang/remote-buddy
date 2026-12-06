@@ -498,65 +498,67 @@ extension AppSettings {
         remoteDeviceProfiles[index].gainDB = gainDB
     }
 
-    func g9n9nInputMode(for profileID: UUID?) -> G9N9NInputMode {
+    func hidInputMode(for profileID: UUID?) -> RemoteHIDInputMode {
         guard let profileID,
               let profile = remoteDeviceProfiles.first(where: { $0.id == profileID }) else {
             return .full
         }
-        return profile.effectiveG9N9NInputMode
+        return profile.effectiveHIDInputMode
     }
 
-    func setG9N9NInputMode(_ mode: G9N9NInputMode, for profileID: UUID?) {
+    func setHIDInputMode(_ mode: RemoteHIDInputMode, for profileID: UUID?) {
         // Hardware compatibility mode can only be determined during initial or add-device setup.
         guard !isOnboardingComplete, onboardingPurpose != .integration,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isGoogleRemote else { return }
-        let stored: G9N9NInputMode? = mode == .full ? nil : mode
-        guard remoteDeviceProfiles[index].g9n9nInputMode != stored else { return }
-        remoteDeviceProfiles[index].g9n9nInputMode = stored
+              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery
+        else { return }
+        let stored: RemoteHIDInputMode? = mode == .full ? nil : mode
+        guard remoteDeviceProfiles[index].hidInputMode != stored else { return }
+        remoteDeviceProfiles[index].hidInputMode = stored
     }
 
     @discardableResult
-    func recordG9N9NBluetoothLogRecoveryIntegration(for profileID: UUID?) -> Bool {
+    func recordBluetoothLogRecoveryIntegration(for profileID: UUID?) -> Bool {
         guard g9n9nBluetoothLogRecoveryEnabled,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isGoogleRemote,
-              remoteDeviceProfiles[index].effectiveG9N9NInputMode != .bluetoothLogRecovery
+              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery,
+              remoteDeviceProfiles[index].effectiveHIDInputMode != .bluetoothLogRecovery
         else { return false }
-        remoteDeviceProfiles[index].g9n9nInputMode = .bluetoothLogRecovery
+        remoteDeviceProfiles[index].hidInputMode = .bluetoothLogRecovery
         return true
     }
 
     @discardableResult
-    func recordG9N9NNativeIOHIDIntegration(for profileID: UUID?) -> Bool {
+    func recordNativeIOHIDIntegration(for profileID: UUID?) -> Bool {
         guard let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isGoogleRemote,
-              remoteDeviceProfiles[index].effectiveG9N9NInputMode == .bluetoothLogRecovery
+              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery,
+              remoteDeviceProfiles[index].effectiveHIDInputMode == .bluetoothLogRecovery
         else { return false }
-        remoteDeviceProfiles[index].g9n9nInputMode = nil
+        remoteDeviceProfiles[index].hidInputMode = nil
         return true
     }
 
-    func g9n9nVoiceButtonMode(for profileID: UUID?) -> G9N9NVoiceButtonMode {
+    func voiceButtonMode(for profileID: UUID?) -> RemoteVoiceButtonMode {
         guard let profileID,
               let profile = remoteDeviceProfiles.first(where: { $0.id == profileID }) else {
             return .holdToTalk
         }
-        return profile.effectiveG9N9NVoiceButtonMode
+        return profile.effectiveVoiceButtonMode
     }
 
-    func setG9N9NVoiceButtonMode(_ mode: G9N9NVoiceButtonMode, for profileID: UUID?) {
+    func setVoiceButtonMode(_ mode: RemoteVoiceButtonMode, for profileID: UUID?) {
         guard let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isGoogleRemote else { return }
-        let stored: G9N9NVoiceButtonMode? = mode == .smartToggle ? nil : mode
-        guard remoteDeviceProfiles[index].g9n9nVoiceButtonMode != stored else { return }
-        remoteDeviceProfiles[index].g9n9nVoiceButtonMode = stored
+              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsSmartToggleVoiceButton
+        else { return }
+        let stored: RemoteVoiceButtonMode? = mode == .smartToggle ? nil : mode
+        guard remoteDeviceProfiles[index].voiceButtonMode != stored else { return }
+        remoteDeviceProfiles[index].voiceButtonMode = stored
         AppLogger.shared.write(
-            "SETTINGS VOICE_BUTTON_MODE g9n9n_mode=\(mode.rawValue) profile=\(profileID.uuidString)"
+            "SETTINGS VOICE_BUTTON_MODE mode=\(mode.rawValue) profile=\(profileID.uuidString)"
         )
     }
 
@@ -573,28 +575,23 @@ extension AppSettings {
     }
 
     func compatibleHIDIdentities(
-        includeXiaomi: Bool,
-        includeGoogle: Bool,
-        includeT1: Bool = false
+        for families: Set<RemoteProtocolFamily>
     ) -> [RemoteHIDIdentity] {
         let valid = compatibleHIDBindings
         return remoteDeviceProfiles.compactMap { profile in
             guard let binding = profile.compatibleHIDBinding, valid.contains(binding),
-                  (includeGoogle && profile.model.isGoogleRemote) ||
-                    (includeT1 && profile.model.isT1Remote) ||
-                    (includeXiaomi && (profile.model == .rc001 || profile.model == .rc003)) else { return nil }
+                  let family = RemoteCatalog.descriptor(for: profile.model).protocolFamily,
+                  families.contains(family) else { return nil }
             return binding.identity
         }
     }
 
     @discardableResult
     func bindCompatibleHID(_ binding: RemoteHIDBinding, to profileID: UUID) -> Bool {
-        guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .googleStreamerVoiceRemote, .t1Remote].contains(remoteDeviceProfiles[index].model),
-              binding.identity != .xiaomi || !remoteDeviceProfiles[index].model.isATVVRemote,
-              binding.identity != .chromecast || remoteDeviceProfiles[index].model.isChromecastRemote,
-              binding.identity != .googleStreamer || remoteDeviceProfiles[index].model.isGoogleStreamerRemote,
-              binding.identity != .t1Remote || remoteDeviceProfiles[index].model.isT1Remote,
+        guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) else { return false }
+        let descriptor = RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model)
+        guard descriptor.protocolFamily != nil,
+              !binding.identity.isStandard || descriptor.standardHIDIdentity == binding.identity,
               binding.identity.vendorID != 0, !binding.fingerprint.isEmpty,
               !remoteDeviceProfiles.contains(where: {
                   $0.id != profileID && $0.hidFingerprint == binding.fingerprint

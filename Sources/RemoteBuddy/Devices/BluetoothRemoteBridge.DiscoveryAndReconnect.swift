@@ -43,8 +43,8 @@ extension BluetoothRemoteBridge {
               acceptsCandidateIdentifier(candidate.identifier) else { return }
         let decision = VoiceRemoteAdmission.decide(identifier: candidate.identifier,
             targetIdentifier: targetIdentifier, advertisesVoiceService: true,
-            name: candidate.name, advertisedName: nil, allowsG9N9N: allowsG9N9N,
-            allowsT1Remote: allowsT1Remote, adoptUnidentifiedATVVAsT1: adoptUnidentifiedATVVAsT1())
+            name: candidate.name, advertisedName: nil, enabledFamilies: enabledFamilies,
+            adoptUnidentifiedATVVAsT1: adoptUnidentifiedATVVAsT1())
         guard decision.isAdopted else {
             reject(candidate, reason: decision.logReason, source: "wake_system_connected")
             return
@@ -158,8 +158,7 @@ extension BluetoothRemoteBridge {
                             advertisesVoiceService: serviceMatch,
                             advertisedName: advertisedName,
                             peripheralName: advertisement.name,
-                            allowsG9N9N: self.allowsG9N9N,
-                            allowsT1Remote: self.allowsT1Remote
+                            enabledFamilies: self.enabledFamilies
                         ) else {
                             self.ignoredUnrelatedDiscoveryCount &+= 1
                             return
@@ -167,8 +166,7 @@ extension BluetoothRemoteBridge {
                         let decision = VoiceRemoteAdmission.decide(identifier: advertisement.identifier,
                             targetIdentifier: self.targetIdentifier, advertisesVoiceService: serviceMatch,
                             name: advertisement.name, advertisedName: advertisement.name,
-                            allowsG9N9N: self.allowsG9N9N,
-                            allowsT1Remote: self.allowsT1Remote,
+                            enabledFamilies: self.enabledFamilies,
                             adoptUnidentifiedATVVAsT1: self.adoptUnidentifiedATVVAsT1())
                         switch decision {
                         case .adoptSavedIdentity, .adoptRecognizedName: break
@@ -211,8 +209,7 @@ extension BluetoothRemoteBridge {
             advertisesVoiceService: advertisesVoiceService,
             name: name,
             advertisedName: advertisedName,
-            allowsG9N9N: allowsG9N9N,
-            allowsT1Remote: allowsT1Remote,
+            enabledFamilies: enabledFamilies,
             adoptUnidentifiedATVVAsT1: adoptUnidentifiedATVVAsT1()
         )
         switch decision {
@@ -224,16 +221,19 @@ extension BluetoothRemoteBridge {
                 advertisedName: advertisedName,
                 peripheralName: name
             )
-            googleCandidate = allowsG9N9N && (
-                G9N9NProtocol.isCandidateName(resolvedName) ||
-                cachedProfile?.model.isGoogleRemote == true
-            )
-            t1Candidate = !googleCandidate && allowsT1Remote && (
-                T1RemoteProtocol.isCandidateName(resolvedName) ||
-                cachedProfile?.model.isT1Remote == true ||
-                (adoptUnidentifiedATVVAsT1() &&
-                    XiaomiVoiceRemoteNameMatcher.recognizedName(resolvedName) == nil)
-            )
+            if enabledFamilies.contains(.googleATVV),
+               G9N9NProtocol.isCandidateName(resolvedName) ||
+                   cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .googleATVV }) == true {
+                candidateFamily = .googleATVV
+            } else if enabledFamilies.contains(.t1Remote),
+                      T1RemoteProtocol.isCandidateName(resolvedName) ||
+                      cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .t1Remote }) == true ||
+                      (adoptUnidentifiedATVVAsT1() &&
+                          XiaomiVoiceRemoteNameMatcher.recognizedName(resolvedName) == nil) {
+                candidateFamily = .t1Remote
+            } else {
+                candidateFamily = .xiaomi
+            }
         default:
             break
         }
@@ -344,7 +344,7 @@ extension BluetoothRemoteBridge {
         modelFormatResolved = false
         googleReadiness = G9N9NReadiness()
         t1Readiness = T1RemoteReadiness()
-        t1Candidate = false
+        candidateFamily = .xiaomi
         identifiedModel = nil
         reportedHIDIdentity = nil
         capabilities = Self.defaultCapabilities
@@ -373,9 +373,9 @@ extension BluetoothRemoteBridge {
                     self.lifecycle == .awaitingCapabilities(generation)
             else { return }
             let timeoutKey: String
-            if self.googleCandidate && !self.googleReadiness.identityConfirmed {
+            if self.candidateFamily == .googleATVV && !self.googleReadiness.identityConfirmed {
                 timeoutKey = "google.remote.unconfirmed_identity"
-            } else if self.t1Candidate && self.capabilitiesConfirmed && !self.t1Readiness.identityConfirmed {
+            } else if self.candidateFamily == .t1Remote && self.capabilitiesConfirmed && !self.t1Readiness.identityConfirmed {
                 timeoutKey = "t1.remote.unconfirmed_identity"
             } else {
                 timeoutKey = "connection.error.voice_service_timeout"

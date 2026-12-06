@@ -85,6 +85,15 @@ struct RemoteDescriptor: Sendable {
     let voicePromptFnTapKey: String?
     let usageGuide: (@Sendable (RemoteDeviceProfile, VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide?)?
     let factoryNameMatcher: @Sendable (String) -> Bool
+    let protocolFamily: RemoteProtocolFamily?
+    let standardHIDIdentity: RemoteHIDIdentity?
+    let requiresPowerKeySuppressionForHIDMonitoring: Bool
+    let allowsHIDSeizure: Bool
+    let hasHardwareVoiceKey: Bool
+    let supportsSmartToggleVoiceButton: Bool
+    let supportsBluetoothLogKeyRecovery: Bool
+    let allowsHIDIdentityFallbackWithoutNameMatch: Bool
+    let showsManualCompatibleHIDPicker: Bool
 
     init(
         model: RemoteModel,
@@ -115,6 +124,15 @@ struct RemoteDescriptor: Sendable {
         voicePromptHoldKey: String? = nil,
         voicePromptFnTapKey: String? = nil,
         usageGuide: (@Sendable (RemoteDeviceProfile, VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide?)? = nil,
+        protocolFamily: RemoteProtocolFamily? = nil,
+        standardHIDIdentity: RemoteHIDIdentity? = nil,
+        requiresPowerKeySuppressionForHIDMonitoring: Bool = false,
+        allowsHIDSeizure: Bool = true,
+        hasHardwareVoiceKey: Bool = false,
+        supportsSmartToggleVoiceButton: Bool = false,
+        supportsBluetoothLogKeyRecovery: Bool = false,
+        allowsHIDIdentityFallbackWithoutNameMatch: Bool = false,
+        showsManualCompatibleHIDPicker: Bool = false,
         factoryNameMatcher: @escaping @Sendable (String) -> Bool
     ) {
         self.model = model
@@ -145,6 +163,15 @@ struct RemoteDescriptor: Sendable {
         self.voicePromptHoldKey = voicePromptHoldKey
         self.voicePromptFnTapKey = voicePromptFnTapKey
         self.usageGuide = usageGuide
+        self.protocolFamily = protocolFamily
+        self.standardHIDIdentity = standardHIDIdentity
+        self.requiresPowerKeySuppressionForHIDMonitoring = requiresPowerKeySuppressionForHIDMonitoring
+        self.allowsHIDSeizure = allowsHIDSeizure
+        self.hasHardwareVoiceKey = hasHardwareVoiceKey
+        self.supportsSmartToggleVoiceButton = supportsSmartToggleVoiceButton
+        self.supportsBluetoothLogKeyRecovery = supportsBluetoothLogKeyRecovery
+        self.allowsHIDIdentityFallbackWithoutNameMatch = allowsHIDIdentityFallbackWithoutNameMatch
+        self.showsManualCompatibleHIDPicker = showsManualCompatibleHIDPicker
         self.factoryNameMatcher = factoryNameMatcher
     }
 }

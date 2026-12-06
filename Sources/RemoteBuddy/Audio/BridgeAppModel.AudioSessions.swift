@@ -15,7 +15,7 @@ extension BridgeAppModel {
         // delivering voice or finishing buffered Fn-tap audio.
         hasActiveVirtualAudioSource || voiceSession.pendingStart.identifier != nil ||
             voiceFnTapSession.hasPendingAudioSession || longRecordingRequested ||
-            g9n9nSmartToggle.isActive
+            smartToggle.isActive
     }
 
     var hasPendingBluetoothVoiceWork: Bool {

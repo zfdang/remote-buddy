@@ -90,11 +90,9 @@ final class BluetoothRemoteBridge: NSObject {
     )
 
     let settings: AppSettings
-    let allowsG9N9N: Bool
-    let allowsT1Remote: Bool
+    let enabledFamilies: Set<RemoteProtocolFamily>
     let adoptUnidentifiedATVVAsT1: () -> Bool
-    var googleCandidate = false
-    var t1Candidate = false
+    var candidateFamily: RemoteProtocolFamily = .xiaomi
     var googleReadiness = G9N9NReadiness()
     var t1Readiness = T1RemoteReadiness()
     var maxMicrophoneKeepaliveExtensions: Int {
@@ -295,7 +293,7 @@ final class BluetoothRemoteBridge: NSObject {
         self.nowUptime = nowUptime
         shouldRun = true
         generationCounter &+= 1
-        t1Candidate = true
+        candidateFamily = .t1Remote
         capabilities = Self.defaultCapabilities
         capabilitiesConfirmed = true
         modelFormatResolved = true
@@ -313,7 +311,7 @@ final class BluetoothRemoteBridge: NSObject {
         self.nowUptime = nowUptime
         shouldRun = true
         generationCounter &+= 1
-        googleCandidate = true
+        candidateFamily = .googleATVV
         capabilities = Self.defaultCapabilities
         capabilitiesConfirmed = true
         modelFormatResolved = true
@@ -396,8 +394,7 @@ final class BluetoothRemoteBridge: NSObject {
         settings: AppSettings,
         delegate: BluetoothRemoteBridgeDelegate,
         targetIdentifier: UUID? = nil,
-        allowsG9N9N: Bool = false,
-        allowsT1Remote: Bool = false,
+        enabledFamilies: Set<RemoteProtocolFamily> = .xiaomiOnly,
         adoptUnidentifiedATVVAsT1: @escaping () -> Bool = { false },
         audioPipeline: BluetoothAudioPipeline = BluetoothAudioPipeline(),
         voiceDiagnosticLogger: @escaping (String) -> Void = { AppLogger.shared.write($0) },
@@ -411,8 +408,7 @@ final class BluetoothRemoteBridge: NSObject {
         self.audioDecoder = audioPipeline
         self.voiceDiagnosticLogger = voiceDiagnosticLogger
         self.scheduleMicrophoneClose = scheduleMicrophoneClose
-        self.allowsG9N9N = allowsG9N9N
-        self.allowsT1Remote = allowsT1Remote
+        self.enabledFamilies = enabledFamilies
         self.adoptUnidentifiedATVVAsT1 = adoptUnidentifiedATVVAsT1
         self.delegate = delegate
         self.targetIdentifier = targetIdentifier

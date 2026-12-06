@@ -65,4 +65,108 @@ struct CatalogExtensibilityTests {
         #expect(RemoteCatalog.model(matchingDISModelNumber: "GY3LE") == nil)
         #expect(RemoteCatalog.model(matchingDISModelNumber: "") == nil)
     }
+
+    @Test @MainActor func runtimeProtocolAdaptersAdmissionRulesAndMappingSpecsAlignWithCatalog() {
+        #expect(Set(RemoteCatalog.bluetoothAdmissionRules.map(\.family)) == RemoteProtocolFamily.allSupported)
+
+        let id = UUID()
+        #expect(VoiceRemoteAdmission.decide(
+            identifier: id,
+            targetIdentifier: nil,
+            advertisesVoiceService: true,
+            name: "Chromecast",
+            advertisedName: nil,
+            enabledFamilies: .xiaomiOnly
+        ) == .rejectForeignProduct("chromecast"))
+        #expect(VoiceRemoteAdmission.decide(
+            identifier: id,
+            targetIdentifier: nil,
+            advertisesVoiceService: true,
+            name: "Chromecast",
+            advertisedName: nil,
+            enabledFamilies: [.xiaomi, .googleATVV]
+        ) == .adoptRecognizedName("Chromecast"))
+        #expect(VoiceRemoteAdmission.decide(
+            identifier: id,
+            targetIdentifier: nil,
+            advertisesVoiceService: true,
+            name: "T1-Remote",
+            advertisedName: nil,
+            enabledFamilies: [.xiaomi, .t1Remote]
+        ) == .adoptRecognizedName("T1-Remote"))
+
+        #expect(RemoteCatalog.standardHIDIdentities(for: [.xiaomi]) == [.xiaomi])
+        #expect(Set(RemoteCatalog.standardHIDIdentities(for: .allSupported)) == [
+            .xiaomi, .chromecast, .googleStreamer, .t1Remote,
+        ])
+        #expect(RemoteCatalog.allowsHIDSeizure(for: .xiaomi))
+        #expect(RemoteCatalog.allowsHIDSeizure(for: .googleATVV))
+        #expect(!RemoteCatalog.allowsHIDSeizure(for: .t1Remote))
+
+        let adapters = RemoteCatalog.makeHIDAdapters()
+        #expect(Set(adapters.keys) == RemoteProtocolFamily.allSupported)
+        #expect(adapters[.xiaomi]?.allowsDeviceSeizure == true)
+        #expect(adapters[.googleATVV]?.allowsDeviceSeizure == true)
+        #expect(adapters[.t1Remote]?.allowsDeviceSeizure == false)
+
+        if case let .mapped(report, voiceHoldChanged) = adapters[.xiaomi]?.decodeReport(
+            reportID: 1,
+            data: Data([
+                UInt8(RemoteButton.power.hidUsage & 0xFF),
+                UInt8(RemoteButton.power.hidUsage >> 8),
+            ]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .rc003,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        ) {
+            #expect(report.mappedUsages == [RemoteButton.power.hidUsage])
+            #expect(voiceHoldChanged == nil)
+        } else {
+            Issue.record("Expected XiaomiHIDAdapter to decode power press report")
+        }
+
+        if case let .mapped(report, voiceHoldChanged) = adapters[.googleATVV]?.decodeReport(
+            reportID: 2,
+            data: Data([0x42, 0x00, 0x00, 0x00]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .chromecastVoiceRemote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        ) {
+            #expect(report.mappedUsages == [RemoteButton.up.hidUsage])
+            #expect(voiceHoldChanged == nil)
+        } else {
+            Issue.record("Expected GoogleATVVHIDAdapter to decode up press report")
+        }
+
+        if case let .mapped(report, voiceHoldChanged) = adapters[.t1Remote]?.decodeReport(
+            reportID: T1RemoteProtocol.keyboardReportID,
+            data: Data([0x01, 0x00, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00]),
+            descriptor: nil,
+            origin: .iohid,
+            source: "device",
+            model: .t1Remote,
+            googleIndexedReportsIncludeID: false,
+            now: 0
+        ) {
+            #expect(report.mappedUsages.isEmpty)
+            #expect(voiceHoldChanged == true)
+            adapters[.t1Remote]?.resetState()
+        } else {
+            Issue.record("Expected T1RemoteHIDAdapter to decode voice hold key report")
+        }
+
+        let xiaomiSpec = RemoteCatalog.hidKeyMappingSpec(for: .xiaomi)
+        let t1Spec = RemoteCatalog.hidKeyMappingSpec(for: .t1Remote)
+        #expect(xiaomiSpec.standardIdentities == [.xiaomi])
+        #expect(!xiaomiSpec.requiresCompleteMapping)
+        #expect(t1Spec.standardIdentities == [.t1Remote])
+        #expect(t1Spec.requiresCompleteMapping)
+        #expect(Set(RemoteCatalog.allHIDKeyMappingSpecs.map(\.family)) == [.xiaomi, .t1Remote])
+    }
 }

@@ -7,7 +7,7 @@ import Testing
 struct G9N9NSmartToggleTests {
     private func makeSmartToggleFixture(
         initialTimeMs: UInt64 = 1_000,
-        voiceButtonMode: G9N9NVoiceButtonMode = .smartToggle,
+        voiceButtonMode: RemoteVoiceButtonMode = .smartToggle,
         fnTapModeEnabled: Bool = false
     ) throws -> (
         model: BridgeAppModel,
@@ -25,7 +25,7 @@ struct G9N9NSmartToggleTests {
 
         let bridgeID = UUID()
         let profileID = settings.registerBluetoothRemote(identifier: bridgeID, model: .chromecastVoiceRemote)
-        settings.setG9N9NVoiceButtonMode(voiceButtonMode, for: profileID)
+        settings.setVoiceButtonMode(voiceButtonMode, for: profileID)
         settings.selectRemoteProfile(profileID)
 
         let micDevice = AudioDeviceInfo(
@@ -87,7 +87,7 @@ struct G9N9NSmartToggleTests {
             settings: settings,
             delegate: model,
             targetIdentifier: bridgeID,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             audioPipeline: BluetoothAudioPipeline(queue: audioQueue),
             voiceDiagnosticLogger: { _ in },
             scheduleMicrophoneClose: clock.voiceSchedule
@@ -280,21 +280,21 @@ struct G9N9NSmartToggleTests {
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         let xiaomiID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
 
-        #expect(settings.g9n9nVoiceButtonMode(for: googleID) == .smartToggle)
-        #expect(settings.g9n9nVoiceButtonMode(for: xiaomiID) == .holdToTalk)
+        #expect(settings.voiceButtonMode(for: googleID) == .smartToggle)
+        #expect(settings.voiceButtonMode(for: xiaomiID) == .holdToTalk)
 
-        settings.setG9N9NVoiceButtonMode(.holdToTalk, for: googleID)
-        settings.setG9N9NVoiceButtonMode(.smartToggle, for: xiaomiID)
-        #expect(settings.g9n9nVoiceButtonMode(for: googleID) == .holdToTalk)
-        #expect(settings.g9n9nVoiceButtonMode(for: xiaomiID) == .holdToTalk)
+        settings.setVoiceButtonMode(.holdToTalk, for: googleID)
+        settings.setVoiceButtonMode(.smartToggle, for: xiaomiID)
+        #expect(settings.voiceButtonMode(for: googleID) == .holdToTalk)
+        #expect(settings.voiceButtonMode(for: xiaomiID) == .holdToTalk)
 
         let reloaded = AppSettings(defaults: defaults)
-        #expect(reloaded.g9n9nVoiceButtonMode(for: googleID) == .holdToTalk)
-        #expect(reloaded.remoteDeviceProfiles.first(where: { $0.id == googleID })?.g9n9nVoiceButtonMode == .holdToTalk)
+        #expect(reloaded.voiceButtonMode(for: googleID) == .holdToTalk)
+        #expect(reloaded.remoteDeviceProfiles.first(where: { $0.id == googleID })?.voiceButtonMode == .holdToTalk)
 
-        reloaded.setG9N9NVoiceButtonMode(.smartToggle, for: googleID)
-        #expect(reloaded.g9n9nVoiceButtonMode(for: googleID) == .smartToggle)
-        #expect(reloaded.remoteDeviceProfiles.first(where: { $0.id == googleID })?.g9n9nVoiceButtonMode == nil)
+        reloaded.setVoiceButtonMode(.smartToggle, for: googleID)
+        #expect(reloaded.voiceButtonMode(for: googleID) == .smartToggle)
+        #expect(reloaded.remoteDeviceProfiles.first(where: { $0.id == googleID })?.voiceButtonMode == nil)
 
         let localization = LocalizationStore(settings: reloaded)
         for key in [
@@ -332,7 +332,7 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 1_250)
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         #expect(model.isStreaming)
         #expect(model.shouldKeepVirtualAudioActive)
         #expect(model.voiceKeyLatch.isHeld)
@@ -343,7 +343,7 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 1_280)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
         await flushAudio()
-        guard case .handsFreeActive = model.g9n9nSmartToggle.phase else {
+        guard case .handsFreeActive = model.smartToggle.phase else {
             Issue.record("Expected handsFreeActive phase after reopen")
             return
         }
@@ -354,7 +354,7 @@ struct G9N9NSmartToggleTests {
         // 4. Second press sends 0x08 -> Host sends 0x0D 00 -> remote confirms 0x00 -> clean stop.
         clock.advance(to: 5_000)
         bridge.simulateControlPacketForTesting(Data([0x08]))
-        guard case .closing = model.g9n9nSmartToggle.phase else {
+        guard case .closing = model.smartToggle.phase else {
             Issue.record("Expected closing phase after second press")
             return
         }
@@ -362,7 +362,7 @@ struct G9N9NSmartToggleTests {
 
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.voiceSession.isActive)
         #expect(!model.isStreaming)
         #expect(!model.voiceKeyLatch.isHeld)
@@ -381,16 +381,16 @@ struct G9N9NSmartToggleTests {
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
         await flushAudio()
         #expect(model.isStreaming)
-        #expect(model.g9n9nSmartToggle.isActive)
+        #expect(model.smartToggle.isActive)
         clock.advance(to: 1_200)
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         clock.advance(to: 1_230)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
-        guard case .handsFreeActive = model.g9n9nSmartToggle.phase else {
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        guard case .handsFreeActive = model.smartToggle.phase else {
             Issue.record("Expected handsFreeActive phase")
             return
         }
@@ -398,7 +398,7 @@ struct G9N9NSmartToggleTests {
         // Second physical press sends 04 03 02 02 directly -> must send MIC_CLOSE (0x0D 02), NOT replace stream.
         clock.advance(to: 4_000)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x02]))
-        guard case .closing = model.g9n9nSmartToggle.phase else {
+        guard case .closing = model.smartToggle.phase else {
             Issue.record("Expected closing phase")
             return
         }
@@ -409,7 +409,7 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 4_180)
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x02])])
         #expect(keyEdges() == [true, false])
@@ -433,7 +433,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.voiceSession.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
@@ -454,7 +454,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -472,13 +472,13 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 1_200)
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         #expect(writtenCommands() == [Data([0x0C, 0x00])])
 
         // Second press 0x08 arrives before 04 00 02: immediately stops session and sends 0x0D 01.
         clock.advance(to: 1_220)
         bridge.simulateControlPacketForTesting(Data([0x08]))
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
         #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x01])])
@@ -511,7 +511,7 @@ struct G9N9NSmartToggleTests {
         // Quick tap release reopens without sending stop tap yet.
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         #expect(writtenCommands() == [Data([0x0C, 0x00])])
         #expect(keyEdges() == [true, false])
 
@@ -542,22 +542,22 @@ struct G9N9NSmartToggleTests {
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
         await flushAudio()
         #expect(model.isStreaming)
-        #expect(model.g9n9nSmartToggle.isActive)
+        #expect(model.smartToggle.isActive)
         clock.advance(to: 1_200)
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         clock.advance(to: 1_230)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
         await flushAudio()
-        #expect(model.g9n9nSmartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
-        guard case .handsFreeActive = model.g9n9nSmartToggle.phase else {
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        guard case .handsFreeActive = model.smartToggle.phase else {
             Issue.record("Expected handsFreeActive phase")
             return
         }
 
         model.bluetoothBridge(bridge, didChange: .reconnecting)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.voiceSession.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
@@ -583,7 +583,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -604,7 +604,7 @@ struct G9N9NSmartToggleTests {
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
 
-        #expect(model.g9n9nSmartToggle.isAwaitingReopen)
+        #expect(model.smartToggle.isAwaitingReopen)
         #expect(writtenCommands() == [Data([0x0C, 0x00])])
         #expect(model.voiceKeyLatch.isHeld)
         #expect(keyEdges() == [true])
@@ -612,7 +612,7 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 2_320)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
         await flushAudio()
-        guard case .handsFreeActive = model.g9n9nSmartToggle.phase else {
+        guard case .handsFreeActive = model.smartToggle.phase else {
             Issue.record("Expected handsFreeActive phase after zero-audio delayed reopen")
             return
         }
@@ -637,7 +637,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -658,7 +658,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -681,7 +681,7 @@ struct G9N9NSmartToggleTests {
         await flushAudio()
 
         #expect(writtenCommands().isEmpty)
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -712,7 +712,7 @@ struct G9N9NSmartToggleTests {
 
         bridge.simulateControlPacketForTesting(Data([0x00]))
         await flushAudio()
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }
@@ -742,7 +742,7 @@ struct G9N9NSmartToggleTests {
         // Original 5s stream-stop watchdog must still fire if 0x00 never arrives.
         clock.advance(to: 9_000)
         await flushAudio()
-        #expect(!model.g9n9nSmartToggle.isActive)
+        #expect(!model.smartToggle.isActive)
         #expect(!model.isStreaming)
         #expect(keyEdges() == [true, false])
     }

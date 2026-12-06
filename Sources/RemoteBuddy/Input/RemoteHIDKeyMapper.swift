@@ -2,7 +2,7 @@ import Foundation
 import IOKit.hid
 import IOKit.hidsystem
 
-struct HIDUsageMapping: Codable, Equatable {
+struct HIDUsageMapping: Codable, Equatable, Sendable {
     static let sourceKey = "HIDKeyboardModifierMappingSrc"
     static let destinationKey = "HIDKeyboardModifierMappingDst"
 
@@ -109,16 +109,7 @@ enum RemoteHIDKeyMappingPolicy {
     }
 
     static func managedSourceUsages(for family: RemoteHIDMappingFamily) -> Set<UInt64> {
-        switch family {
-        case .xiaomi:
-            return [remoteVoiceKey.source, suppressedRemotePowerKey.source]
-        case .t1Remote:
-            return [
-                neutralT1VoiceSearchKey.source,
-                neutralT1VoiceHoldKey.source,
-                suppressedT1PowerKey.source,
-            ]
-        }
+        RemoteCatalog.hidKeyMappingSpec(for: family).managedSourceUsages
     }
 
     static func readbackMatchesManagedSources(
@@ -187,7 +178,7 @@ enum RemoteHIDKeyMappingPolicy {
     }
 }
 
-enum RemoteHIDMappingFamily: String, Codable, Equatable {
+enum RemoteHIDMappingFamily: String, Codable, Equatable, Sendable {
     case xiaomi
     case t1Remote = "t1_remote"
 }
@@ -229,45 +220,7 @@ final class RemoteHIDKeyMapper {
 
     static let maximumRestoreFailureAttempts = 5
 
-    private struct OriginalMappings: Codable {
-        let voice: HIDUsageMapping?
-        let power: HIDUsageMapping?
-        let family: RemoteHIDMappingFamily?
-        let t1Search: HIDUsageMapping?
-        let t1Hold: HIDUsageMapping?
-        let t1Power: HIDUsageMapping?
-        let failedRestoreAttempts: Int?
-
-        init(
-            voice: HIDUsageMapping? = nil,
-            power: HIDUsageMapping? = nil,
-            family: RemoteHIDMappingFamily? = nil,
-            t1Search: HIDUsageMapping? = nil,
-            t1Hold: HIDUsageMapping? = nil,
-            t1Power: HIDUsageMapping? = nil,
-            failedRestoreAttempts: Int? = nil
-        ) {
-            self.voice = voice
-            self.power = power
-            self.family = family
-            self.t1Search = t1Search
-            self.t1Hold = t1Hold
-            self.t1Power = t1Power
-            self.failedRestoreAttempts = failedRestoreAttempts
-        }
-
-        func withFailedRestoreAttempts(_ count: Int) -> OriginalMappings {
-            OriginalMappings(
-                voice: voice,
-                power: power,
-                family: family,
-                t1Search: t1Search,
-                t1Hold: t1Hold,
-                t1Power: t1Power,
-                failedRestoreAttempts: count
-            )
-        }
-    }
+    private typealias OriginalMappings = RemoteHIDOriginalMappings
 
     private struct RecoveryJournal: Codable {
         let bootID: String
@@ -316,8 +269,10 @@ final class RemoteHIDKeyMapper {
 
     private func matchingServices() -> [RemoteHIDMappingService] {
         serviceProvider?() ?? Self.systemServices(
-            additionalIdentities: additionalIdentities,
-            t1Identities: t1Identities
+            additionalIdentitiesByFamily: [
+                .xiaomi: additionalIdentities,
+                .t1Remote: t1Identities,
+            ]
         )
     }
 
@@ -332,32 +287,15 @@ final class RemoteHIDKeyMapper {
               applied.neutralizeVoiceKey == neutralizeVoiceKey
         else { return .needsReapply }
 
-        let expectedVoiceMapping = neutralizeVoiceKey
-            ? RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey
-            : RemoteHIDKeyMappingPolicy.remoteVoiceKey
-
         var liveRegistryIDs = Set<UInt64>()
         for service in services {
             guard let registryID = service.registryID,
                   applied.serviceRegistryIDs.contains(registryID)
             else { return .needsReapply }
             let mappings = service.readMappings()
-            switch service.family {
-            case .xiaomi:
-                guard mappings.contains(expectedVoiceMapping) else { return .needsReapply }
-                if suppressPowerKey,
-                   !mappings.contains(RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey) {
-                    return .needsReapply
-                }
-            case .t1Remote:
-                guard mappings.contains(RemoteHIDKeyMappingPolicy.neutralT1VoiceSearchKey),
-                      mappings.contains(RemoteHIDKeyMappingPolicy.neutralT1VoiceHoldKey)
-                else { return .needsReapply }
-                if suppressPowerKey,
-                   !mappings.contains(RemoteHIDKeyMappingPolicy.suppressedT1PowerKey) {
-                    return .needsReapply
-                }
-            }
+            guard RemoteCatalog.hidKeyMappingSpec(for: service.family)
+                .matchesApplied(mappings, suppressPowerKey, neutralizeVoiceKey)
+            else { return .needsReapply }
             liveRegistryIDs.insert(registryID)
         }
 
@@ -546,7 +484,8 @@ final class RemoteHIDKeyMapper {
             )
         }
 
-        let requiresCompleteMapping = neutralizeVoiceKey || services.contains { $0.family == .t1Remote }
+        let requiresCompleteMapping = neutralizeVoiceKey ||
+            services.contains { RemoteCatalog.hidKeyMappingSpec(for: $0.family).requiresCompleteMapping }
         var snapshots: [Int: [HIDUsageMapping]] = [:]
         var appliedIndices: [Int] = []
         var newlyStoredRegistryIDs = Set<UInt64>()
@@ -562,44 +501,8 @@ final class RemoteHIDKeyMapper {
             let current = service.readMappings()
             snapshots[index] = current
             if originalMappings[registryID] == nil {
-                switch service.family {
-                case .xiaomi:
-                    let currentPower = current.first {
-                        $0.source == RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey.source
-                    }
-                    let currentVoice = current.first {
-                        $0.source == RemoteHIDKeyMappingPolicy.remoteVoiceKey.source
-                    }
-                    // Recover older unjournaled sessions without saving our own output as input.
-                    originalMappings[registryID] = OriginalMappings(
-                        voice: [RemoteHIDKeyMappingPolicy.remoteVoiceKey,
-                                RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey].contains(currentVoice)
-                            ? nil : currentVoice,
-                        power: currentPower == RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey
-                            ? nil
-                            : currentPower,
-                        family: .xiaomi
-                    )
-                case .t1Remote:
-                    let currentSearch = current.first {
-                        $0.source == RemoteHIDKeyMappingPolicy.neutralT1VoiceSearchKey.source
-                    }
-                    let currentHold = current.first {
-                        $0.source == RemoteHIDKeyMappingPolicy.neutralT1VoiceHoldKey.source
-                    }
-                    let currentPower = current.first {
-                        $0.source == RemoteHIDKeyMappingPolicy.suppressedT1PowerKey.source
-                    }
-                    originalMappings[registryID] = OriginalMappings(
-                        family: .t1Remote,
-                        t1Search: currentSearch == RemoteHIDKeyMappingPolicy.neutralT1VoiceSearchKey
-                            ? nil : currentSearch,
-                        t1Hold: currentHold == RemoteHIDKeyMappingPolicy.neutralT1VoiceHoldKey
-                            ? nil : currentHold,
-                        t1Power: currentPower == RemoteHIDKeyMappingPolicy.suppressedT1PowerKey
-                            ? nil : currentPower
-                    )
-                }
+                originalMappings[registryID] = RemoteCatalog.hidKeyMappingSpec(for: service.family)
+                    .extractOriginal(current)
                 newlyStoredRegistryIDs.insert(registryID)
             }
         }
@@ -627,30 +530,12 @@ final class RemoteHIDKeyMapper {
                 continue
             }
             let current = snapshots[index] ?? service.readMappings()
-            let desired: [HIDUsageMapping]
-            switch service.family {
-            case .xiaomi:
-                desired = RemoteHIDKeyMappingPolicy.applying(
-                    to: current,
-                    voiceMapping: neutralizeVoiceKey
-                        ? RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey
-                        : RemoteHIDKeyMappingPolicy.remoteVoiceKey,
-                    powerMapping: suppressPowerKey
-                        ? RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey
-                        : originalMappings[registryID]?.power
-                )
-            case .t1Remote:
-                let original = originalMappings[registryID]
-                desired = RemoteHIDKeyMappingPolicy.applyingT1(
-                    to: current,
-                    neutralizeVoiceKeys: true,
-                    originalSearchMapping: original?.t1Search,
-                    originalHoldMapping: original?.t1Hold,
-                    powerMapping: suppressPowerKey
-                        ? RemoteHIDKeyMappingPolicy.suppressedT1PowerKey
-                        : original?.t1Power
-                )
-            }
+            let desired = RemoteCatalog.hidKeyMappingSpec(for: service.family).desiredMappings(
+                current,
+                suppressPowerKey,
+                neutralizeVoiceKey,
+                originalMappings[registryID]
+            )
             let writeSucceeded = service.setMappings(desired)
             let readback = writeSucceeded ? service.readMappings() : []
             let readbackVerified = writeSucceeded && RemoteHIDKeyMappingPolicy.readbackMatchesExpected(
@@ -755,22 +640,8 @@ final class RemoteHIDKeyMapper {
                   let original = originalMappings[registryID]
             else { continue }
             let family = original.family ?? service.family
-            let restored: [HIDUsageMapping]
-            switch family {
-            case .xiaomi:
-                restored = RemoteHIDKeyMappingPolicy.restoring(
-                    originalVoiceMapping: original.voice,
-                    originalPowerMapping: original.power,
-                    in: service.readMappings()
-                )
-            case .t1Remote:
-                restored = RemoteHIDKeyMappingPolicy.restoringT1(
-                    originalSearchMapping: original.t1Search,
-                    originalHoldMapping: original.t1Hold,
-                    originalPowerMapping: original.t1Power,
-                    in: service.readMappings()
-                )
-            }
+            let restored = RemoteCatalog.hidKeyMappingSpec(for: family)
+                .restoredMappings(service.readMappings(), original)
             let writeSucceeded = service.setMappings(restored)
             let restoreVerified = writeSucceeded && RemoteHIDKeyMappingPolicy.readbackMatchesExpected(
                 desired: restored,
@@ -852,16 +723,14 @@ final class RemoteHIDKeyMapper {
     }
 
     private static func systemServices(
-        additionalIdentities: Set<RemoteHIDIdentity>,
-        t1Identities: Set<RemoteHIDIdentity>
+        additionalIdentitiesByFamily: [RemoteHIDMappingFamily: Set<RemoteHIDIdentity>]
     ) -> [RemoteHIDMappingService] {
         let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? []
         return services.compactMap { service in
             guard let family = targetFamily(
                 service,
-                additionalIdentities: additionalIdentities,
-                t1Identities: t1Identities
+                additionalIdentitiesByFamily: additionalIdentitiesByFamily
             ) else { return nil }
             return RemoteHIDMappingService(
                 registryID: registryID(service),
@@ -891,8 +760,7 @@ final class RemoteHIDKeyMapper {
 
     private static func targetFamily(
         _ service: IOHIDServiceClient,
-        additionalIdentities: Set<RemoteHIDIdentity>,
-        t1Identities: Set<RemoteHIDIdentity>
+        additionalIdentitiesByFamily: [RemoteHIDMappingFamily: Set<RemoteHIDIdentity>]
     ) -> RemoteHIDMappingFamily? {
         let vendor = IOHIDServiceClientCopyProperty(
             service,
@@ -905,11 +773,12 @@ final class RemoteHIDKeyMapper {
         guard let vendor, let product,
               (1...65535).contains(vendor.intValue), (0...65535).contains(product.intValue) else { return nil }
         let identity = RemoteHIDIdentity(vendorID: UInt16(vendor.intValue), productID: UInt16(product.intValue))
-        if identity == .t1Remote || t1Identities.contains(identity) {
-            return .t1Remote
-        }
-        if identity == .xiaomi || additionalIdentities.contains(identity) {
-            return .xiaomi
+        // Check non-Xiaomi specs first (or in catalog order where T1 comes before Xiaomi).
+        for spec in RemoteCatalog.allHIDKeyMappingSpecs.reversed() {
+            if spec.standardIdentities.contains(identity) ||
+                additionalIdentitiesByFamily[spec.family]?.contains(identity) == true {
+                return spec.family
+            }
         }
         return nil
     }

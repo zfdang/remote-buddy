@@ -271,7 +271,7 @@ extension BluetoothRemoteBridge {
         let capsSubmission = submitControlWrite(ATVVProtocol.getCapabilitiesV10)
         if !capsSubmission.isAccepted {
             AppLogger.shared.write("ATVV CAPABILITIES write_failed submission=\(capsSubmission.logDescription)")
-            if googleCandidate {
+            if candidateFamily == .googleATVV {
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
             } else {
                 scheduleReconnect(bypassCachedTarget: currentAttemptUsesCachedTarget)
@@ -302,15 +302,15 @@ extension BluetoothRemoteBridge {
                 AppLogger.shared.write("ATVV CAPS ignored_stale_phase")
                 return
             }
-            guard let parsed = ATVVCapabilities.parse(data, allowingLegacyLayout: !googleCandidate) else {
+            guard let parsed = ATVVCapabilities.parse(data, allowingLegacyLayout: candidateFamily != .googleATVV) else {
                 failInitialization(LocalizedMessage("connection.error.invalid_voice_response"))
                 return
             }
-            if googleCandidate && !googleReadiness.acceptCapabilities(parsed) {
+            if candidateFamily == .googleATVV && !googleReadiness.acceptCapabilities(parsed) {
                 rejectUnsupportedAudio(LocalizedMessage("google.remote.unsupported_protocol"))
                 return
             }
-            if t1Candidate && !t1Readiness.acceptCapabilities(parsed) {
+            if candidateFamily == .t1Remote && !t1Readiness.acceptCapabilities(parsed) {
                 rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_16khz_codec"))
                 return
             }
@@ -330,7 +330,7 @@ extension BluetoothRemoteBridge {
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
             let toggleStopRequested = delegate?.bluetoothBridgeShouldCloseStreamingOnRemoteOpenRequest(self) ?? false
             if ATVVSessionGate.shouldCloseStreamingOnRemoteOpenRequest(
-                isT1Candidate: t1Candidate,
+                isT1Candidate: candidateFamily == .t1Remote,
                 isStreaming: streaming,
                 allowsToggleStop: toggleStopRequested
             ) {
@@ -343,7 +343,7 @@ extension BluetoothRemoteBridge {
                     delegate?.bluetoothBridgeDidRequestStopToggleVoice(self)
                 }
                 if requestMicrophoneClose() {
-                    let reason = t1Candidate ? "t1_second_press" : "toggle_second_press"
+                    let reason = candidateFamily == .t1Remote ? "t1_second_press" : "toggle_second_press"
                     AppLogger.shared.write("ATVV MIC_CLOSE requested reason=\(reason)")
                 } else {
                     AppLogger.shared.write("ATVV MIC_OPEN toggle_close_already_pending")
@@ -356,7 +356,7 @@ extension BluetoothRemoteBridge {
             }
             AppLogger.shared.write("ATVV MIC_OPEN remote_request")
         case 0x04:
-            if googleCandidate && (bytes.count < 4 || bytes[2] != 0x02) {
+            if candidateFamily == .googleATVV && (bytes.count < 4 || bytes[2] != 0x02) {
                 _ = requestMicrophoneClose()
                 stopStreaming(reason: .unsupportedCodec)
                 return
@@ -450,10 +450,10 @@ extension BluetoothRemoteBridge {
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
             handleRemoteStreamStop(reason: .remoteNotification)
         case 0x0C:
-            guard googleCandidate || t1Candidate, lifecycle.acceptsProtocolData(generation: generation) else { return }
+            guard candidateFamily != .xiaomi, lifecycle.acceptsProtocolData(generation: generation) else { return }
             handleRemoteStreamStop(reason: .remoteMicrophoneRefused)
             state = .failed(
-                t1Candidate
+                candidateFamily == .t1Remote
                     ? LocalizedMessage("t1.remote.microphone_refused")
                     : LocalizedMessage("google.remote.microphone_refused")
             )
@@ -471,14 +471,14 @@ extension BluetoothRemoteBridge {
     func finishInitializationIfReady(generation: UInt64) {
         guard ATVVSessionGate.canTransitionToReady(
             capabilitiesConfirmed: capabilitiesConfirmed,
-            isGoogleCandidate: googleCandidate,
+            isGoogleCandidate: candidateFamily == .googleATVV,
             googleReady: googleReadiness.isReady,
-            isT1Candidate: t1Candidate,
+            isT1Candidate: candidateFamily == .t1Remote,
             t1Ready: t1Readiness.isReady,
             modelFormatResolved: modelFormatResolved
         ),
         lifecycle == .awaitingCapabilities(generation), let peripheral else { return }
-        if t1Candidate && t1Readiness.isReady && identifiedModel == nil {
+        if candidateFamily == .t1Remote && t1Readiness.isReady && identifiedModel == nil {
             identifiedModel = .t1Remote
             delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .t1Remote)
         }
@@ -489,13 +489,18 @@ extension BluetoothRemoteBridge {
         currentAttemptUsesCachedTarget = false
         lifecycle = .ready(generation)
         finishRemoteWakeRecovery(result: "ready")
-        state = .ready(peripheral.name ?? (googleCandidate ? (identifiedModel == .googleStreamerVoiceRemote ? "GY3LE" : "G9N9N") : (t1Candidate ? "T1-Remote" : "MI RC")))
+        let fallbackName = switch candidateFamily {
+        case .googleATVV: identifiedModel == .googleStreamerVoiceRemote ? "GY3LE" : "G9N9N"
+        case .t1Remote: "T1-Remote"
+        case .xiaomi: "MI RC"
+        }
+        state = .ready(peripheral.name ?? fallbackName)
     }
 
     func scheduleMicrophoneKeepalive() {
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
-        guard googleCandidate || t1Candidate, streaming, !microphoneClosePending,
+        guard candidateFamily != .xiaomi, streaming, !microphoneClosePending,
               streamStopWatchdog == nil,
               let generation = currentGeneration() else { return }
         microphoneKeepalive = scheduleMicrophoneClose(TimeInterval(VoiceAutoStopDuration.keepaliveIntervalSeconds)) { [weak self] in
@@ -618,7 +623,7 @@ extension BluetoothRemoteBridge {
         cancelledMicrophoneOpenAt = nil
         if !streaming {
             let receivedAt = nowUptime()
-            let cooldown = ATVVSessionGate.audioAfterStopCooldown(isT1Candidate: t1Candidate)
+            let cooldown = ATVVSessionGate.audioAfterStopCooldown(isT1Candidate: candidateFamily == .t1Remote)
             if let lastStopAt, ATVVSessionGate.shouldIgnoreAudioAfterStop(
                 stoppedAt: lastStopAt,
                 now: receivedAt,

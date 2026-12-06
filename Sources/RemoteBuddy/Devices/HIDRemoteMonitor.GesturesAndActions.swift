@@ -620,13 +620,11 @@ extension HIDRemoteMonitor {
         nonRepeatableReleaseTimers.values.forEach { $0.cancel() }
         nonRepeatableReleaseTimers.removeAll()
         nonRepeatablePressedButtons.removeAll()
-        let wasT1VoiceHeld = t1VoiceHoldActive
-        t1VoiceHoldActive = false
+        let wasT1VoiceHeld = t1Adapter?.voiceHoldActive ?? false
+        protocolAdapters.values.forEach { $0.resetState() }
         if wasT1VoiceHeld {
             onT1VoiceHoldChanged?(profileID, false)
         }
-        lastT1MouseHeader = nil
-        lastT1MouseLogTime = 0
         resetGestureRecognition()
         activeUsages.removeAll()
         btleLogActiveUsages.removeAll()
@@ -684,15 +682,12 @@ extension HIDRemoteMonitor {
         nonRepeatableReleaseTimers.values.forEach { $0.cancel() }
         nonRepeatableReleaseTimers.removeAll()
         nonRepeatablePressedButtons.removeAll()
-        let wasT1VoiceHeld = t1VoiceHoldActive
-        t1VoiceHoldActive = false
+        let wasT1VoiceHeld = t1Adapter?.voiceHoldActive ?? false
+        protocolAdapters.values.forEach { $0.resetState() }
         if wasT1VoiceHeld {
             onT1VoiceHoldChanged?(profileID, false)
         }
-        t1ReportUsageState.reset()
         clearT1PassthroughTracking()
-        lastT1MouseHeader = nil
-        lastT1MouseLogTime = 0
         resetGestureRecognition()
         activeUsages.removeAll()
         if emitEmptyActiveButtons {

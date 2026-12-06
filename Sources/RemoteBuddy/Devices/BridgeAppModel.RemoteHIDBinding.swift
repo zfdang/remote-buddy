@@ -17,14 +17,8 @@ extension BridgeAppModel {
         guard case .ready = bridge.state,
               let profileID = remoteProfileID(for: bridge),
               let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .googleStreamerVoiceRemote, .t1Remote].contains(profile.model)
+              let fallbackIdentity = RemoteCatalog.descriptor(for: profile.model).standardHIDIdentity
         else { return }
-        let fallbackIdentity: RemoteHIDIdentity = switch profile.model {
-        case .chromecastVoiceRemote: .chromecast
-        case .googleStreamerVoiceRemote: .googleStreamer
-        case .t1Remote: .t1Remote
-        default: .xiaomi
-        }
         let identity = bridge.reportedHIDIdentity ?? fallbackIdentity
         if !identity.isStandard {
             guard !settings.isOnboardingComplete, settings.selectedRemoteProfileID == profileID,
@@ -74,29 +68,27 @@ extension BridgeAppModel {
         ) {
             return matched
         }
-        // When a Google remote's macOS Bluetooth name differs from its HID name
+        // When a remote's macOS Bluetooth name differs from its HID name
         // (or has not resolved yet), fall back to a unique unbound standard candidate.
-        guard model.isGoogleRemote, identity.googleRemoteModel == model else {
+        let descriptor = RemoteCatalog.descriptor(for: model)
+        guard descriptor.allowsHIDIdentityFallbackWithoutNameMatch,
+              descriptor.standardHIDIdentity == identity else {
             return nil
         }
-        let googleMatches = RemoteHIDCandidate.unambiguous(unboundCandidates).filter {
+        let standardMatches = RemoteHIDCandidate.unambiguous(unboundCandidates).filter {
             $0.binding.identity == identity
         }
-        return googleMatches.count == 1 ? googleMatches.first : nil
+        return standardMatches.count == 1 ? standardMatches.first : nil
     }
 
     static func canLearnHIDIdentity(model: RemoteModel, source: OnboardingControlSource) -> Bool {
-        switch source {
-        case .chromecastRemote: return model.isChromecastRemote
-        case .googleStreamerRemote: return model.isGoogleStreamerRemote
-        case .t1Remote: return model.isT1Remote
-        case .xiaomiRemote: return model == .rc001 || model == .rc003
-        default: return false
-        }
+        let descriptor = RemoteCatalog.descriptor(for: model)
+        return descriptor.protocolFamily != nil && descriptor.controlSource == source
     }
 
     static func showsManualCompatibleHIDPicker(model: RemoteModel, source: OnboardingControlSource) -> Bool {
-        !model.isGoogleRemote && canLearnHIDIdentity(model: model, source: source)
+        RemoteCatalog.descriptor(for: model).showsManualCompatibleHIDPicker &&
+            canLearnHIDIdentity(model: model, source: source)
     }
 
     @discardableResult
@@ -104,14 +96,10 @@ extension BridgeAppModel {
         guard let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
               settings.allowsSetupCandidate(hidFingerprint: candidate.id, model: profile.model),
               let identifier = profile.bluetoothIdentifier,
-              let bridge = connections.bridges[identifier], case .ready = bridge.state,
-              !profile.model.isChromecastRemote || bridge.identifiedModel == .chromecastVoiceRemote,
-              !profile.model.isGoogleStreamerRemote || bridge.identifiedModel == .googleStreamerVoiceRemote,
-              !profile.model.isT1Remote || bridge.identifiedModel == .t1Remote,
-              candidate.binding.identity != .xiaomi || !profile.model.isATVVRemote,
-              candidate.binding.identity != .chromecast || profile.model.isChromecastRemote,
-              candidate.binding.identity != .googleStreamer || profile.model.isGoogleStreamerRemote,
-              candidate.binding.identity != .t1Remote || profile.model.isT1Remote,
+              let bridge = connections.bridges[identifier], case .ready = bridge.state else { return false }
+        let descriptor = RemoteCatalog.descriptor(for: profile.model)
+        guard !profile.model.isATVVRemote || bridge.identifiedModel == profile.model,
+              !candidate.binding.identity.isStandard || descriptor.standardHIDIdentity == candidate.binding.identity,
               RemoteHIDCandidate.available().contains(candidate),
               !isStreaming, !voiceKeyLatch.isHeld,
               !voiceFnTapSession.requiresCleanupBeforeMapping else { return false }

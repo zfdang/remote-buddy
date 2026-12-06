@@ -36,27 +36,27 @@ struct RemoteInputPresentationTests {
         settings.selectRemoteProfile(profile)
         let model = BridgeAppModel(settings: settings, rc003VoiceExtensionTestEnabled: true)
         let bridge = BluetoothRemoteBridge(settings: settings, delegate: model, targetIdentifier: id,
-            allowsG9N9N: remote.isChromecastRemote)
+            enabledFamilies: remote.isChromecastRemote ? [.xiaomi, .googleATVV] : .xiaomiOnly)
         model.connections.bridges[id] = bridge
         model.voiceSession.activeDeviceIdentifier = id
 
         if remote.isChromecastRemote {
-            model.g9n9nSmartToggle.beginPhysicalPress(bridgeID: id, at: 0)
-            let generation = model.g9n9nSmartToggle.enterAwaitingReopen(bridgeID: id)
-            model.g9n9nSmartToggleBridge = bridge
+            model.smartToggle.state.beginPhysicalPress(bridgeID: id, at: 0)
+            let generation = model.smartToggle.state.enterAwaitingReopen(bridgeID: id)
+            model.smartToggle.bridge = bridge
             model.scheduleG9N9NSmartToggleReopenTimeout(generation: generation)
-            #expect(model.g9n9nSmartToggleReopenTimer != nil)
+            #expect(model.smartToggle.reopenTimer != nil)
         } else {
-            model.rc003VoiceExtensionActive = true
-            model.rc003VoiceExtensionBridge = bridge
-            model.scheduleRC003VoiceExtensionOpenTimeout(generation: model.rc003VoiceExtensionGeneration)
-            #expect(model.rc003VoiceExtensionOpenTimer != nil)
+            model.rc003VoiceExtension.isActive = true
+            model.rc003VoiceExtension.bridge = bridge
+            model.scheduleRC003VoiceExtensionOpenTimeout(generation: model.rc003VoiceExtension.generation)
+            #expect(model.rc003VoiceExtension.openTimer != nil)
         }
 
         settings.selectRemoteProfile(other)
         model.bluetoothBridge(bridge, didChange: .stopped)
-        #expect(model.g9n9nSmartToggleReopenTimer == nil)
-        #expect(model.rc003VoiceExtensionOpenTimer == nil)
+        #expect(model.smartToggle.reopenTimer == nil)
+        #expect(model.rc003VoiceExtension.openTimer == nil)
         #expect(model.voiceSession.activeDeviceIdentifier == nil)
     }
 

@@ -138,7 +138,9 @@ extension OnboardingView {
             microphoneReady: onboardingAudioReady, voiceKeyMode: settings.voiceKeyMode,
             tapModeEnabled: settings.voiceFnTapModeEnabled, voiceTool: settings.onboardingVoiceTool,
             binding: settings.verifiedVoiceToolBinding,
-            g9n9nInputMode: profile?.model.isGoogleRemote == true ? profile?.effectiveG9N9NInputMode : nil)
+            hidInputMode: profile.map { RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery } == true
+                ? profile?.effectiveHIDInputMode
+                : nil)
     }
 
     var completeContent: some View {
@@ -156,7 +158,7 @@ extension OnboardingView {
                 if let name = summary.remoteName {
                     completionSummaryLine("appletvremote.gen4", "onboarding.summary.remote", value: name)
                 }
-                if summary.g9n9nInputMode == .bluetoothLogRecovery {
+                if summary.hidInputMode == .bluetoothLogRecovery {
                     let modeTitleKey = settings.selectedRemoteProfile?.model.isGoogleStreamerRemote == true
                         ? "onboarding.summary.google_mode"
                         : "onboarding.summary.g9n9n_mode"

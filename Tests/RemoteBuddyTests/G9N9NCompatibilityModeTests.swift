@@ -17,26 +17,26 @@ struct G9N9NCompatibilityModeTests {
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         let xiaomiID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
 
-        #expect(settings.g9n9nInputMode(for: googleID) == .full)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: xiaomiID)
+        #expect(settings.hidInputMode(for: googleID) == .full)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: xiaomiID)
 
         let reloaded = AppSettings(defaults: defaults)
-        #expect(reloaded.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
-        #expect(reloaded.g9n9nInputMode(for: xiaomiID) == .full)
+        #expect(reloaded.hidInputMode(for: googleID) == .bluetoothLogRecovery)
+        #expect(reloaded.hidInputMode(for: xiaomiID) == .full)
 
         // Completed setup or integration-only flow cannot mutate mode via onboarding helper.
         reloaded.completeOnboarding()
-        reloaded.setG9N9NInputMode(.full, for: googleID)
-        #expect(reloaded.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        reloaded.setHIDInputMode(.full, for: googleID)
+        #expect(reloaded.hidInputMode(for: googleID) == .bluetoothLogRecovery)
 
         SettingsPageBehavior.beginIntegrationSetup(tool: .doubao, settings: reloaded)
-        reloaded.setG9N9NInputMode(.full, for: googleID)
-        #expect(reloaded.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        reloaded.setHIDInputMode(.full, for: googleID)
+        #expect(reloaded.hidInputMode(for: googleID) == .bluetoothLogRecovery)
 
         SettingsPageBehavior.beginDeviceSetup(settings: reloaded)
-        reloaded.setG9N9NInputMode(.full, for: googleID)
-        #expect(AppSettings(defaults: defaults).g9n9nInputMode(for: googleID) == .full)
+        reloaded.setHIDInputMode(.full, for: googleID)
+        #expect(AppSettings(defaults: defaults).hidInputMode(for: googleID) == .full)
     }
 
     @Test func onboardingDetectionRequiresSingleKeyProofBeforePassingRemoteStep() {
@@ -98,7 +98,7 @@ struct G9N9NCompatibilityModeTests {
         let settings = AppSettings(defaults: defaults)
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(googleID)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.completeOnboarding()
 
         var logs: [String] = []
@@ -141,7 +141,7 @@ struct G9N9NCompatibilityModeTests {
             let settings = AppSettings(defaults: defaults)
             let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
             settings.selectRemoteProfile(googleID)
-            settings.setG9N9NInputMode(.full, for: googleID)
+            settings.setHIDInputMode(.full, for: googleID)
             settings.completeOnboarding()
 
             var actions: [ButtonAction] = []
@@ -259,7 +259,7 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote,
             bluetoothIdentifier: nativeBLE,
             hidFingerprint: "fp-native",
-            g9n9nInputMode: nil,
+            hidInputMode: nil,
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
         let logProfile = RemoteDeviceProfile(
@@ -267,7 +267,7 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote,
             bluetoothIdentifier: logBLE,
             hidFingerprint: "fp-log",
-            g9n9nInputMode: .bluetoothLogRecovery,
+            hidInputMode: .bluetoothLogRecovery,
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
 
@@ -329,7 +329,7 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote,
             bluetoothIdentifier: logBLE,
             hidFingerprint: nil,
-            g9n9nInputMode: .bluetoothLogRecovery,
+            hidInputMode: .bluetoothLogRecovery,
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
         let unboundB = RemoteDeviceProfile(
@@ -337,7 +337,7 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote,
             bluetoothIdentifier: secondBLE,
             hidFingerprint: nil,
-            g9n9nInputMode: nil,
+            hidInputMode: nil,
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
         #expect(
@@ -411,20 +411,20 @@ struct G9N9NCompatibilityModeTests {
         settings.onboardingPurpose = .initialSetup
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(googleID)
-        settings.setG9N9NInputMode(.full, for: googleID)
+        settings.setHIDInputMode(.full, for: googleID)
         settings.completeOnboarding()
 
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
-        #expect(settings.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
+        #expect(settings.hidInputMode(for: googleID) == .bluetoothLogRecovery)
 
         // Simulate relaunch/reload before cancelling Add Device onboarding.
         let reloaded = AppSettings(defaults: defaults)
-        #expect(reloaded.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        #expect(reloaded.hidInputMode(for: googleID) == .bluetoothLogRecovery)
         reloaded.dismissOnboarding()
 
-        #expect(reloaded.g9n9nInputMode(for: googleID) == .full)
-        #expect(AppSettings(defaults: defaults).g9n9nInputMode(for: googleID) == .full)
+        #expect(reloaded.hidInputMode(for: googleID) == .full)
+        #expect(AppSettings(defaults: defaults).hidInputMode(for: googleID) == .full)
     }
 
     @Test func g9n9nCompatibilityGuideLinkTargetsLocalizedWebsitePages() {
@@ -503,8 +503,8 @@ struct G9N9NCompatibilityModeTests {
         settings.completeOnboarding()
 
         // Cannot record `.bluetoothLogRecovery` while opt-in toggle is off.
-        #expect(!settings.recordG9N9NBluetoothLogRecoveryIntegration(for: googleID))
-        #expect(settings.g9n9nInputMode(for: googleID) == .full)
+        #expect(!settings.recordBluetoothLogRecoveryIntegration(for: googleID))
+        #expect(settings.hidInputMode(for: googleID) == .full)
 
         let simulatedStatus = OSAllocatedUnfairLock(initialState: BluetoothLoggingProfileStatus.unknown)
         let model = BridgeAppModel(
@@ -524,8 +524,8 @@ struct G9N9NCompatibilityModeTests {
         model.started = true
         model.setG9N9NBluetoothLogRecoveryEnabled(true)
         #expect(settings.g9n9nBluetoothLogRecoveryEnabled)
-        #expect(settings.recordG9N9NBluetoothLogRecoveryIntegration(for: googleID))
-        #expect(settings.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        #expect(settings.recordBluetoothLogRecoveryIntegration(for: googleID))
+        #expect(settings.hidInputMode(for: googleID) == .bluetoothLogRecovery)
         await model.bluetoothLoggingProfileRefreshTask?.value
 
         // With `.unknown` (before confirmation or under restricted query permissions), reader never starts.
@@ -598,7 +598,7 @@ struct G9N9NCompatibilityModeTests {
         model.setG9N9NBluetoothLogRecoveryEnabled(false)
         let restarted = AppSettings(defaults: defaults)
         #expect(!restarted.g9n9nBluetoothLogRecoveryEnabled)
-        #expect(restarted.g9n9nInputMode(for: googleID) == .bluetoothLogRecovery)
+        #expect(restarted.hidInputMode(for: googleID) == .bluetoothLogRecovery)
 
         let summary = OnboardingCompletionSummary(
             purpose: .initialSetup,
@@ -609,13 +609,13 @@ struct G9N9NCompatibilityModeTests {
             tapModeEnabled: true,
             voiceTool: .voiceBuddy,
             binding: nil,
-            g9n9nInputMode: .bluetoothLogRecovery
+            hidInputMode: .bluetoothLogRecovery
         )
-        #expect(summary.g9n9nInputMode == .bluetoothLogRecovery)
+        #expect(summary.hidInputMode == .bluetoothLogRecovery)
 
         // Native IOHID single-key recovery resets the profile back to standard `.full` mode.
-        #expect(restarted.recordG9N9NNativeIOHIDIntegration(for: googleID))
-        #expect(restarted.g9n9nInputMode(for: googleID) == .full)
+        #expect(restarted.recordNativeIOHIDIntegration(for: googleID))
+        #expect(restarted.hidInputMode(for: googleID) == .full)
     }
 
     @Test func unattributedRedactedReportsRefreshProfileAndStopWhenRemoved() async throws {
@@ -648,7 +648,7 @@ struct G9N9NCompatibilityModeTests {
         }
         model.started = true
         model.setG9N9NBluetoothLogRecoveryEnabled(true)
-        #expect(settings.recordG9N9NBluetoothLogRecoveryIntegration(for: googleID))
+        #expect(settings.recordBluetoothLogRecoveryIntegration(for: googleID))
         await model.bluetoothLoggingProfileRefreshTask?.value
         #expect(model.bluetoothLoggingProfileStatus == .installed)
         #expect(model.btleServerReportLogSource != nil)
@@ -702,7 +702,7 @@ struct G9N9NCompatibilityModeTests {
         let settings = AppSettings(defaults: defaults)
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         let nativeID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.bindHIDFingerprint("fp-g9n9n-cancel", to: googleID)
         settings.bindHIDFingerprint("fp-native-other", to: nativeID)
         settings.setBaseBinding(
@@ -735,7 +735,7 @@ struct G9N9NCompatibilityModeTests {
         var logActions: [(RemoteButton, ButtonTrigger, ButtonAction)] = []
         let logMonitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: googleID,
             targetFingerprint: "fp-g9n9n-cancel",
             scheduler: logScheduler,
@@ -755,8 +755,7 @@ struct G9N9NCompatibilityModeTests {
         var nativeActions: [(RemoteButton, ButtonTrigger, ButtonAction)] = []
         let nativeMonitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: false,
-            allowsT1Remote: false,
+            enabledFamilies: .xiaomiOnly,
             profileID: nativeID,
             targetFingerprint: "fp-native-other",
             scheduler: nativeScheduler,
@@ -857,14 +856,14 @@ struct G9N9NCompatibilityModeTests {
 
         let settings = AppSettings(defaults: defaults)
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.completeOnboarding()
         settings.frontmostApplicationBundleIdentifier = { nil }
 
         var actions: [ButtonAction] = []
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: googleID,
             runtimePermissions: { true },
             nativeSuppressionAvailable: { true },
@@ -925,7 +924,7 @@ struct G9N9NCompatibilityModeTests {
         let settings = AppSettings(defaults: defaults)
         let googleBLE = UUID()
         let googleID = settings.registerBluetoothRemote(identifier: googleBLE, model: .chromecastVoiceRemote)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.bindHIDFingerprint("fp-g9n9n-periodic", to: googleID)
         settings.completeOnboarding()
 
@@ -979,13 +978,13 @@ struct G9N9NCompatibilityModeTests {
         let settings = AppSettings(defaults: defaults)
         let googleBLE = UUID()
         let googleID = settings.registerBluetoothRemote(identifier: googleBLE, model: .chromecastVoiceRemote)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.bindHIDFingerprint("fp-g9n9n-throttle", to: googleID)
         settings.completeOnboarding()
 
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: googleID,
             targetFingerprint: "fp-g9n9n-throttle",
             runtimePermissions: { true },
@@ -1080,7 +1079,7 @@ struct G9N9NCompatibilityModeTests {
         let settings = AppSettings(defaults: defaults)
         let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         let nativeID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
-        settings.setG9N9NInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
         settings.bindHIDFingerprint("fp-g9n9n-switcher", to: googleID)
         settings.bindHIDFingerprint("fp-native-switcher", to: nativeID)
         settings.setBaseBinding(
@@ -1122,7 +1121,7 @@ struct G9N9NCompatibilityModeTests {
 
         let logMonitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: googleID,
             targetFingerprint: "fp-g9n9n-switcher",
             scheduler: scheduler,
@@ -1137,8 +1136,7 @@ struct G9N9NCompatibilityModeTests {
 
         let nativeMonitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: false,
-            allowsT1Remote: false,
+            enabledFamilies: .xiaomiOnly,
             profileID: nativeID,
             targetFingerprint: "fp-native-switcher",
             scheduler: scheduler,
@@ -1238,7 +1236,7 @@ struct G9N9NCompatibilityModeTests {
         )
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: profile,
             scheduler: clock,
             runtimePermissions: { true },

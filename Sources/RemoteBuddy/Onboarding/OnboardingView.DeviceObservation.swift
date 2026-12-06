@@ -158,9 +158,9 @@ extension OnboardingView {
             if observed.count == 1 {
                 chromecastSingleKeyObserved = true
                 if origin == .btleServerLog {
-                    model.setG9N9NInputMode(.bluetoothLogRecovery, for: settings.selectedRemoteProfileID)
+                    model.setHIDInputMode(.bluetoothLogRecovery, for: settings.selectedRemoteProfileID)
                 } else if origin == .iohid {
-                    model.setG9N9NInputMode(.full, for: settings.selectedRemoteProfileID)
+                    model.setHIDInputMode(.full, for: settings.selectedRemoteProfileID)
                 }
             }
             recordRemoteControlButtons(observed, source: "physical_remote")

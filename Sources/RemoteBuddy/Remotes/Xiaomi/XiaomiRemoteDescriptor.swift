@@ -71,6 +71,7 @@ enum XiaomiRemoteDescriptor {
         ]
     )
 
+    @Sendable
     static func isFactoryName(_ name: String) -> Bool {
         let lowercased = name.lowercased()
         return XiaomiVoiceRemoteNameMatcher.matches(name) || [
@@ -102,6 +103,12 @@ enum XiaomiRemoteDescriptor {
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",
         usageGuide: { _, _ in usageGuide },
+        protocolFamily: .xiaomi,
+        standardHIDIdentity: .xiaomi,
+        requiresPowerKeySuppressionForHIDMonitoring: true,
+        allowsHIDSeizure: true,
+        hasHardwareVoiceKey: true,
+        showsManualCompatibleHIDPicker: true,
         factoryNameMatcher: isFactoryName
     )
 
@@ -126,6 +133,12 @@ enum XiaomiRemoteDescriptor {
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",
         usageGuide: { _, _ in usageGuide },
+        protocolFamily: .xiaomi,
+        standardHIDIdentity: .xiaomi,
+        requiresPowerKeySuppressionForHIDMonitoring: true,
+        allowsHIDSeizure: true,
+        hasHardwareVoiceKey: true,
+        showsManualCompatibleHIDPicker: true,
         factoryNameMatcher: isFactoryName
     )
 }

@@ -30,9 +30,6 @@ final class RemoteInputPresentation: ObservableObject {
 final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     static let longRecordingOpenTimeout: TimeInterval = 5
     static let longRecordingCloseTimeout: TimeInterval = 2
-    static let rc003VoiceExtensionOpenTimeout: TimeInterval = 5
-    static let rc003VoiceExtensionInterval: TimeInterval = 8
-    static let rc003VoiceExtensionMaximumDuration: TimeInterval = 120
 
     let connections = BluetoothConnectionRegistry()
     let voiceSession = VoiceSessionRuntime()
@@ -251,21 +248,9 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var longRecordingGeneration: UInt64 = 0
     var longRecordingOpenTimer: DispatchSourceTimer?
     var longRecordingCloseTimer: DispatchSourceTimer?
-    let rc003VoiceExtensionTestEnabled: Bool
-    weak var rc003VoiceExtensionBridge: BluetoothRemoteBridge?
-    var rc003VoiceExtensionActive = false
-    var rc003VoiceExtensionAwaitingReopen = false
-    var rc003VoiceExtensionGeneration: UInt64 = 0
-    var rc003VoiceExtensionDidReceiveAudio = false
-    var rc003VoiceExtensionTimer: DispatchSourceTimer?
-    var rc003VoiceExtensionOpenTimer: DispatchSourceTimer?
-    var rc003VoiceExtensionDeadlineTimer: DispatchSourceTimer?
-    var g9n9nSmartToggle = G9N9NSmartToggleState()
-    weak var g9n9nSmartToggleBridge: BluetoothRemoteBridge?
-    var g9n9nSmartToggleReopenTimer: DispatchSourceTimer?
-    var g9n9nSmartToggleDeadlineTimer: DispatchSourceTimer?
+    let rc003VoiceExtension: RC003VoiceExtensionController
+    let smartToggle = G9N9NSmartToggleController()
     var voiceSilenceNoticeTracker = VoiceSilenceNoticeTracker()
-    var voiceSilenceNoticeTimer: DispatchSourceTimer?
     lazy var voiceSilenceNoticeController = VoiceSilenceNoticeController()
     var onVoiceSilenceNoticePresented: ((_ title: String, _ text: String) -> Void)?
     var actionFeedbackCenter: ActionFeedbackCenter = .shared
@@ -322,7 +307,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     var isRC003VoiceExtensionTestEnabled: Bool {
-        rc003VoiceExtensionTestEnabled
+        rc003VoiceExtension.isEnabled
     }
 
     init(
@@ -349,7 +334,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         self.onboardingWindowIsActive = onboardingWindowIsActive
 
         self.loginItemService = loginItemService
-        self.rc003VoiceExtensionTestEnabled = rc003VoiceExtensionTestEnabled
+        self.rc003VoiceExtension = RC003VoiceExtensionController(isEnabled: rc003VoiceExtensionTestEnabled)
         commonPhrases.onWillOpen = { [weak self] in self?.cancelPendingCommonPhraseButtonActions() }
         audioDevices = initialAudioDevices
         self.hidEventSuppressor.onSystemDisabled = { [weak self] in
@@ -409,7 +394,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             forInfoDictionaryKey: "CFBundleShortVersionString"
         ) as? String ?? "development"
         AppLogger.shared.write(
-            "APP START version=\(version) rc003_test=\(rc003VoiceExtensionTestEnabled)"
+            "APP START version=\(version) rc003_test=\(rc003VoiceExtension.isEnabled)"
         )
     }
 
@@ -423,13 +408,8 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         completedUpdateHIDRecoveryWorkItem = nil
         cancelHIDFilterRetry()
         cancelLongRecordingTimers()
-        rc003VoiceExtensionTimer?.cancel()
-        rc003VoiceExtensionTimer = nil
-        rc003VoiceExtensionOpenTimer?.cancel()
-        rc003VoiceExtensionOpenTimer = nil
-        rc003VoiceExtensionDeadlineTimer?.cancel()
-        rc003VoiceExtensionDeadlineTimer = nil
-        cancelG9N9NSmartToggleTimers()
+        rc003VoiceExtension.cancelTimers()
+        smartToggle.cancelTimers()
         applicationIntegrationStatusExpiry?.cancel()
         applicationIntegrationStatusExpiry = nil
         voiceKeyReleaseRetry?.cancel()
@@ -438,26 +418,28 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
 
     private(set) var isTerminating = false
 
-    func setG9N9NInputMode(_ mode: G9N9NInputMode, for profileID: UUID? = nil) {
+    func setHIDInputMode(_ mode: RemoteHIDInputMode, for profileID: UUID? = nil) {
         guard !settings.isOnboardingComplete,
               settings.onboardingPurpose != .integration,
               let targetID = profileID ?? settings.selectedRemoteProfileID,
-              settings.remoteDeviceProfiles.contains(where: { $0.id == targetID && $0.model.isGoogleRemote })
+              settings.remoteDeviceProfiles.contains(where: {
+                  $0.id == targetID && RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery
+              })
         else { return }
-        settings.setG9N9NInputMode(mode, for: targetID)
+        settings.setHIDInputMode(mode, for: targetID)
         for monitor in Array(hidMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])
         where monitor.profileID == nil || monitor.profileID == targetID {
             monitor.clearTransientInputState(emitEmptyActiveButtons: false)
         }
         synchronizeBTLEServerLogSource()
-        AppLogger.shared.write("REMOTE HID g9n9n_mode=\(mode.rawValue) profile=\(targetID.uuidString)")
+        AppLogger.shared.write("REMOTE HID input_mode=\(mode.rawValue) profile=\(targetID.uuidString)")
     }
 
     func prepareForTermination() {
         isTerminating = true
         commonPhrases.close(reason: "app_terminating")
-        voiceSilenceNoticeTimer?.cancel()
-        voiceSilenceNoticeTimer = nil
+        smartToggle.silenceNoticeTimer?.cancel()
+        smartToggle.silenceNoticeTimer = nil
         voiceSilenceNoticeTracker.endSession()
         voiceSilenceNoticeController.dismiss(reason: "app_terminating")
     }

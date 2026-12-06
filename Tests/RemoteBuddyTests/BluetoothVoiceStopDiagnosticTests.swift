@@ -26,7 +26,7 @@ struct BluetoothVoiceStopDiagnosticTests {
         let queue = DispatchQueue(label: "voice-stop-diagnostics")
         var logs: [String] = []
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            allowsT1Remote: true, audioPipeline: BluetoothAudioPipeline(queue: queue),
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue),
             voiceDiagnosticLogger: { logs.append($0) }, scheduleMicrophoneClose: clock.voiceSchedule)
         defer { bridge.stop() }
         bridge.testingControlWriteHandler = { _ in reason != .closeRetryExhausted }
@@ -64,7 +64,7 @@ struct BluetoothVoiceStopDiagnosticTests {
         let queue = DispatchQueue(label: "voice-stop-overlap")
         var logs: [String] = []
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            allowsT1Remote: true, audioPipeline: BluetoothAudioPipeline(queue: queue),
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue),
             voiceDiagnosticLogger: { logs.append($0) })
         defer { bridge.stop() }
         bridge.testingControlWriteHandler = { _ in true }
@@ -97,7 +97,7 @@ struct BluetoothVoiceStopDiagnosticTests {
     @Test func rejectedStartPacketLeavesNegotiatedCapabilitiesIntact() {
         let delegate = Delegate()
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: EphemeralUserDefaults()),
-            delegate: delegate, allowsT1Remote: true)
+            delegate: delegate, enabledFamilies: .allSupported)
         defer { bridge.stop() }
         bridge.simulateT1ReadyStateForTesting()
         let previous = bridge.capabilities
@@ -112,7 +112,7 @@ struct BluetoothVoiceStopDiagnosticTests {
         let delegate = Delegate()
         let queue = DispatchQueue(label: "voice-stop-reject")
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            allowsT1Remote: true, audioPipeline: BluetoothAudioPipeline(queue: queue))
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue))
         defer { bridge.stop() }
         bridge.simulateT1ReadyStateForTesting()
         func flush() async {
@@ -135,7 +135,7 @@ struct BluetoothVoiceStopDiagnosticTests {
         let delegate = Delegate()
         let queue = DispatchQueue(label: "voice-stop-fail")
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            allowsT1Remote: true, audioPipeline: BluetoothAudioPipeline(queue: queue))
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue))
         defer { bridge.stop() }
         bridge.simulateT1ReadyStateForTesting()
         func flush() async {

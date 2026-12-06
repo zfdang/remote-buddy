@@ -299,9 +299,12 @@ struct SettingsDiagnosticSnapshot: Equatable {
                     "software=\(info?.softwareRevision ?? "unknown")", "voice=\(info?.protocolVersion ?? "unknown")",
                     "gain=\(String(format: "%.1fdB", gain))",
                 ]
-                if profile.model.isGoogleRemote {
-                    fields.append("g9n9nInput=\(profile.effectiveG9N9NInputMode.rawValue)")
-                    fields.append("g9n9nVoiceButton=\(profile.effectiveG9N9NVoiceButtonMode.rawValue)")
+                let descriptor = RemoteCatalog.descriptor(for: profile.model)
+                if descriptor.supportsBluetoothLogKeyRecovery {
+                    fields.append("hidInput=\(profile.effectiveHIDInputMode.rawValue)")
+                }
+                if descriptor.supportsSmartToggleVoiceButton {
+                    fields.append("voiceButton=\(profile.effectiveVoiceButtonMode.rawValue)")
                 }
                 if profile.compatibleHIDBinding != nil {
                     fields.append("hidBinding=configured")

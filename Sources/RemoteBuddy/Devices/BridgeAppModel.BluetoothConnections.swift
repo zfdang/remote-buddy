@@ -18,8 +18,7 @@ extension BridgeAppModel {
                 settings: settings,
                 delegate: self,
                 targetIdentifier: identifier,
-                allowsG9N9N: true,
-                allowsT1Remote: true
+                enabledFamilies: .allSupported
             )
             observeRemoteHIDIdentity(bridge)
             connections.bridges[identifier] = bridge
@@ -62,8 +61,7 @@ extension BridgeAppModel {
         let bridge = BluetoothRemoteBridge(
             settings: settings,
             delegate: self,
-            allowsG9N9N: true,
-            allowsT1Remote: true,
+            enabledFamilies: .allSupported,
             adoptUnidentifiedATVVAsT1: { [weak self] in
                 guard let self else { return false }
                 return self.settings.onboardingStep == .remote &&
@@ -226,15 +224,15 @@ extension BridgeAppModel {
                 voiceSession.stopRequested = false
             }
             if let bridge = connections.bridges[identifier] {
-                if rc003VoiceExtensionTestEnabled,
-                   rc003VoiceExtensionActive,
-                   rc003VoiceExtensionBridge === bridge {
+                if rc003VoiceExtension.isEnabled,
+                   rc003VoiceExtension.isActive,
+                   rc003VoiceExtension.bridge === bridge {
                     finishRC003VoiceExtensionTest(reason: "onboarding_remote_removed")
                 }
                 if longRecordingBridge === bridge {
                     finishLongRecording(reason: "onboarding_remote_removed")
                 }
-                if g9n9nSmartToggle.ownerBridgeID == identifier || g9n9nSmartToggleBridge === bridge {
+                if smartToggle.ownerBridgeID == identifier || smartToggle.bridge === bridge {
                     clearG9N9NSmartToggleState(reason: "onboarding_remote_removed")
                 }
             }

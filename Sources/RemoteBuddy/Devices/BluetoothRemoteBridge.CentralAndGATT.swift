@@ -204,8 +204,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         else { return }
         if VoiceRemoteAdmission.rejectsConnectedProduct(
             name: peripheral.name,
-            allowsG9N9N: allowsG9N9N,
-            allowsT1Remote: allowsT1Remote
+            enabledFamilies: enabledFamilies
         ) {
             reject(peripheral, reason: "foreign_product", source: "did_connect")
             central.cancelPeripheralConnection(peripheral)
@@ -317,7 +316,7 @@ extension BluetoothRemoteBridge {
               lifecycle.acceptsInitializationCallback(generation: generation)
         else { return }
         if let error {
-            if googleCandidate, G9N9NProtocol.requiresPairing(error) {
+            if candidateFamily == .googleATVV, G9N9NProtocol.requiresPairing(error) {
                 failInitialization(LocalizedMessage("google.remote.pairing_required"))
                 return
             }
@@ -352,7 +351,7 @@ extension BluetoothRemoteBridge {
                 softwareRevisionUUID, manufacturerNameUUID], for: deviceInformationService)
         } else {
             deviceInformation.manufacturerReading = .notFound
-            if googleCandidate {
+            if candidateFamily == .googleATVV {
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
             } else {
                 modelFormatResolved = true
@@ -428,7 +427,7 @@ extension BluetoothRemoteBridge {
         if service.uuid == deviceInformationServiceUUID {
             if let error {
                 deviceInformation.manufacturerReading = .notFound
-                if googleCandidate, G9N9NProtocol.requiresPairing(error) {
+                if candidateFamily == .googleATVV, G9N9NProtocol.requiresPairing(error) {
                     failInitialization(LocalizedMessage("google.remote.pairing_required"))
                     return
                 }
@@ -437,7 +436,7 @@ extension BluetoothRemoteBridge {
                     "BLE MODEL characteristic_discovery_failed " +
                         AppLogger.errorFields(error)
                 )
-                if googleCandidate {
+                if candidateFamily == .googleATVV {
                     failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
                     return
                 }
@@ -451,11 +450,11 @@ extension BluetoothRemoteBridge {
             }
             let hasModelNumber = characteristics.contains(where: { $0.uuid == modelNumberUUID })
             let hasPnPID = characteristics.contains(where: { $0.uuid == pnpIDUUID })
-            if googleCandidate && !hasPnPID {
+            if candidateFamily == .googleATVV && !hasPnPID {
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
                 return
             }
-            if !hasModelNumber && !googleCandidate {
+            if !hasModelNumber && candidateFamily != .googleATVV {
                 modelFormatResolved = true
                 finishInitializationIfReady(generation: generation)
             }
@@ -468,7 +467,7 @@ extension BluetoothRemoteBridge {
             return
         }
         if let error {
-            if googleCandidate, G9N9NProtocol.requiresPairing(error) {
+            if candidateFamily == .googleATVV, G9N9NProtocol.requiresPairing(error) {
                 failInitialization(LocalizedMessage("google.remote.pairing_required"))
                 return
             }
@@ -542,7 +541,7 @@ extension BluetoothRemoteBridge {
             return
         }
         if let error {
-            if googleCandidate, G9N9NProtocol.requiresPairing(error) {
+            if candidateFamily == .googleATVV, G9N9NProtocol.requiresPairing(error) {
                 failInitialization(LocalizedMessage("google.remote.pairing_required"))
                 return
             }
@@ -591,7 +590,7 @@ extension BluetoothRemoteBridge {
             AppLogger.shared.write(
                 "BLE GATT read_failed uuid=\(characteristic.uuid.uuidString) " + AppLogger.errorFields(error)
             )
-            if googleCandidate, G9N9NProtocol.requiresPairing(error),
+            if candidateFamily == .googleATVV, G9N9NProtocol.requiresPairing(error),
                characteristic.uuid == pnpIDUUID || characteristic.uuid == audioUUID || characteristic.uuid == controlUUID {
                 failInitialization(LocalizedMessage("google.remote.pairing_required"))
                 return
@@ -610,7 +609,7 @@ extension BluetoothRemoteBridge {
                 hasObservedPowerState = false
                 lastObservedPowerState = nil
                 delegate?.bluetoothBridge(self, didUpdatePowerState: nil)
-            } else if characteristic.uuid == pnpIDUUID, googleCandidate {
+            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .googleATVV {
                 if G9N9NProtocol.requiresPairing(error) {
                     failInitialization(LocalizedMessage("google.remote.pairing_required"))
                     return
@@ -619,7 +618,7 @@ extension BluetoothRemoteBridge {
                     "BLE PNP G9N9N read_failed " + AppLogger.errorFields(error)
                 )
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
-            } else if characteristic.uuid == pnpIDUUID, t1Candidate {
+            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .t1Remote {
                 AppLogger.shared.write(
                     "BLE PNP T1 read_failed " + AppLogger.errorFields(error)
                 )
@@ -628,7 +627,7 @@ extension BluetoothRemoteBridge {
                 AppLogger.shared.write(
                     "BLE MODEL read_failed " + AppLogger.errorFields(error)
                 )
-                if !googleCandidate {
+                if candidateFamily != .googleATVV {
                     modelFormatResolved = true
                     finishInitializationIfReady(generation: generation)
                 }
@@ -641,7 +640,7 @@ extension BluetoothRemoteBridge {
             deviceInformation.identity = reportedHIDIdentity
             deviceInformation.hidVersion = RemoteHIDIdentity.productVersionFromPnP(data) ?? deviceInformation.hidVersion
             AppLogger.shared.write("BLE PNP observed \(RemoteHIDIdentity.pnpLogFields(from: data))")
-            if googleCandidate {
+            if candidateFamily == .googleATVV {
                 guard googleReadiness.acceptIdentity(reportedHIDIdentity),
                       let model = googleReadiness.identifiedModel else {
                     failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
@@ -650,7 +649,8 @@ extension BluetoothRemoteBridge {
                 identifiedModel = model
                 delegate?.bluetoothBridge(self, didIdentifyRemoteModel: model)
                 finishInitializationIfReady(generation: generation)
-            } else if allowsT1Remote, (t1Candidate || reportedHIDIdentity == .t1Remote) {
+            } else if enabledFamilies.contains(.t1Remote),
+                      candidateFamily == .t1Remote || reportedHIDIdentity == .t1Remote {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
                     $0.bluetoothIdentifier == peripheral.identifier
                 }
@@ -671,7 +671,7 @@ extension BluetoothRemoteBridge {
                     failInitialization(LocalizedMessage("t1.remote.unconfirmed_identity"))
                     return
                 }
-                t1Candidate = true
+                candidateFamily = .t1Remote
                 identifiedModel = .t1Remote
                 delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .t1Remote)
                 finishInitializationIfReady(generation: generation)
@@ -719,24 +719,23 @@ extension BluetoothRemoteBridge {
             deviceInformation.modelNumber = RemoteDeviceInformation.deviceString(data)
             guard let modelNumber = String(data: data, encoding: .utf8) else {
                 AppLogger.shared.write("BLE MODEL unreadable")
-                if !googleCandidate {
+                if candidateFamily != .googleATVV {
                     modelFormatResolved = true
                     finishInitializationIfReady(generation: generation)
                 }
                 return
             }
             let normalizedModelNumber = modelNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            if googleCandidate {
+            if candidateFamily == .googleATVV {
                 AppLogger.shared.write("BLE MODEL observed modelNumber=\(normalizedModelNumber)")
                 return
             }
             let identifiedCatalogModel = RemoteModel.identified(by: modelNumber)
             if let identifiedCatalogModel,
-               !identifiedCatalogModel.isT1Remote,
-               !identifiedCatalogModel.isGoogleRemote {
-                t1Candidate = false
+               RemoteCatalog.descriptor(for: identifiedCatalogModel).protocolFamily == .xiaomi {
+                candidateFamily = .xiaomi
             }
-            if t1Candidate {
+            if candidateFamily == .t1Remote {
                 AppLogger.shared.write(
                     "BLE MODEL T1 observed modelNumber=\(normalizedModelNumber)"
                 )

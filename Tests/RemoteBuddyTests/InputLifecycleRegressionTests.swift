@@ -526,7 +526,7 @@ struct InputLifecycleRegressionTests {
         )
         let monitorA = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: remoteAProfile,
             eventSuppressor: filter,
             ownsEventSuppressor: false,
@@ -643,7 +643,7 @@ struct InputLifecycleRegressionTests {
         )
         let monitorA = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: remoteAProfile,
             scheduler: clock,
             runtimePermissions: { true },
@@ -765,7 +765,7 @@ struct InputLifecycleRegressionTests {
         model.appSwitcherCoordinator = coordinator
         let monitor = HIDRemoteMonitor(
             settings: settings,
-            allowsG9N9N: true,
+            enabledFamilies: [.xiaomi, .googleATVV],
             profileID: profile,
             scheduler: clock,
             runtimePermissions: { true },

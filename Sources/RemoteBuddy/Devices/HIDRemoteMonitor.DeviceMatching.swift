@@ -14,12 +14,10 @@ extension HIDRemoteMonitor {
         DispatchQueue.main.async { [weak self] in self?.onCandidateAvailable?() }
         guard !isWaitingForMatchingServices else { return }
         let deviceMetadata = metadata(for: device)
-        currentReportIsGoogle = allowsG9N9N && isGoogleDevice(device, metadata: deviceMetadata)
-        currentReportGoogleModel = currentReportIsGoogle ? deviceMetadata.identity?.googleRemoteModel : nil
-        currentReportIsT1 = !currentReportIsGoogle && allowsT1Remote && isT1Device(device, metadata: deviceMetadata)
-        guard !isGoogleCandidateIdentity(device, metadata: deviceMetadata) || currentReportIsGoogle else { return }
-        guard !isT1CandidateIdentity(device, metadata: deviceMetadata) || currentReportIsT1 else { return }
-        guard currentReportIsGoogle || Self.isLocationAllowed(
+        guard let resolvedFamily = resolvedReportFamily(for: device, metadata: deviceMetadata) else { return }
+        currentReportFamily = resolvedFamily.family
+        currentReportGoogleModel = resolvedFamily.googleModel
+        guard currentReportFamily == .googleATVV || Self.isLocationAllowed(
             locationID: deviceMetadata.locationID,
             allowedLocationIDs: allowedLocationIDs
         ) else {
@@ -105,15 +103,15 @@ extension HIDRemoteMonitor {
         case failed(seizeAttemptResult: IOReturn?, monitorResult: IOReturn)
     }
 
-    nonisolated static func shouldAttemptSeizure(isT1Device: Bool) -> Bool {
-        !isT1Device
+    nonisolated static func shouldAttemptSeizure(for family: RemoteProtocolFamily) -> Bool {
+        RemoteCatalog.allowsHIDSeizure(for: family)
     }
 
     nonisolated static func openDevice(
-        isT1Device: Bool,
+        for family: RemoteProtocolFamily,
         openWithOptions: (IOOptionBits) -> IOReturn
     ) -> DeviceOpenResult {
-        let shouldSeize = shouldAttemptSeizure(isT1Device: isT1Device)
+        let shouldSeize = shouldAttemptSeizure(for: family)
         var seizeAttemptResult: IOReturn?
         if shouldSeize {
             let seizeResult = openWithOptions(IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
@@ -134,8 +132,8 @@ extension HIDRemoteMonitor {
         _ device: IOHIDDevice,
         fingerprint: String
     ) -> Bool {
-        let isT1 = allowsT1Remote && !isGoogleDevice(device) && isT1Device(device)
-        switch Self.openDevice(isT1Device: isT1, openWithOptions: { IOHIDDeviceOpen(device, $0) }) {
+        let family = resolvedReportFamily(for: device, metadata: metadata(for: device))?.family ?? .xiaomi
+        switch Self.openDevice(for: family, openWithOptions: { IOHIDDeviceOpen(device, $0) }) {
         case .seized:
             registerDeviceReportCallbackIfNeeded(device)
             activeDevice = device
@@ -264,7 +262,7 @@ extension HIDRemoteMonitor {
             rawCandidates = probedDevices
         }
         let googleCandidates = rawCandidates
-            .filter { allowsG9N9N && isGoogleDevice($0) }
+            .filter { enabledFamilies.contains(.googleATVV) && isGoogleDevice($0) }
             .map { ($0, metadata(for: $0).fingerprint) }
         switch Self.resolveBTLEServerLogCandidate(
             candidates: googleCandidates,
@@ -315,13 +313,11 @@ extension HIDRemoteMonitor {
         }
         guard !isWaitingForMatchingServices else { return }
         let deviceMetadata = metadata(for: device)
-        currentReportIsGoogle = allowsG9N9N && isGoogleDevice(device, metadata: deviceMetadata)
-        currentReportGoogleModel = currentReportIsGoogle ? deviceMetadata.identity?.googleRemoteModel : nil
-        currentReportIsT1 = !currentReportIsGoogle && allowsT1Remote && isT1Device(device, metadata: deviceMetadata)
+        guard let resolvedFamily = resolvedReportFamily(for: device, metadata: deviceMetadata) else { return }
+        currentReportFamily = resolvedFamily.family
+        currentReportGoogleModel = resolvedFamily.googleModel
         currentReportDescriptor = deviceMetadata.reportDescriptor
-        guard !isGoogleCandidateIdentity(device, metadata: deviceMetadata) || currentReportIsGoogle else { return }
-        guard !isT1CandidateIdentity(device, metadata: deviceMetadata) || currentReportIsT1 else { return }
-        guard currentReportIsGoogle || Self.isLocationAllowed(
+        guard currentReportFamily == .googleATVV || Self.isLocationAllowed(
             locationID: deviceMetadata.locationID,
             allowedLocationIDs: allowedLocationIDs
         ) else {
@@ -379,7 +375,7 @@ extension HIDRemoteMonitor {
                     device,
                     fingerprint: fingerprint
                 ) else {
-                    t1ReportUsageState.reset()
+                    t1Adapter?.resetReportState()
                     clearT1PassthroughTracking()
                     diagnosticLogger("HID REPORT rejected reason=device_activation_failed path=\(path.logName)")
                     return
@@ -483,68 +479,82 @@ extension HIDRemoteMonitor {
         return .probe
     }
 
-    nonisolated static func deviceMatchingCriteria(includeXiaomi: Bool, includeGoogle: Bool,
-                                       includeT1: Bool = false,
-                                       additionalIdentities: [RemoteHIDIdentity] = []) -> [[String: Any]] {
+    nonisolated static func deviceMatchingCriteria(
+        enabledFamilies: Set<RemoteProtocolFamily>,
+        additionalIdentities: [RemoteHIDIdentity] = []
+    ) -> [[String: Any]] {
         // IOHIDManager does not constrain matching by Product name. A name-only
         // dictionary acts as a wildcard and can open unrelated keyboards that
         // another remapper owns, failing the entire manager with exclusive access.
+        let standardIdentities = RemoteCatalog.standardHIDIdentities(for: enabledFamilies)
+        var included = Set<RemoteHIDIdentity>()
         var matches: [[String: Any]] = []
-        if includeXiaomi {
-            matches.append([kIOHIDVendorIDKey as String: 0x2717,
-                            kIOHIDProductIDKey as String: 0x32B8])
+        for identity in standardIdentities where identity.vendorID != 0 && included.insert(identity).inserted {
+            matches.append(identity.matchingDictionary)
         }
-        if includeGoogle {
-            matches.append([kIOHIDVendorIDKey as String: G9N9NProtocol.vendorID,
-                            kIOHIDProductIDKey as String: G9N9NProtocol.productID])
-            matches.append(RemoteHIDIdentity.googleStreamer.matchingDictionary)
-        }
-        if includeT1 {
-            matches.append(RemoteHIDIdentity.t1Remote.matchingDictionary)
-        }
-        var included = Set(matches.compactMap { match -> RemoteHIDIdentity? in
-            guard let vendor = match[kIOHIDVendorIDKey] as? Int,
-                  let product = match[kIOHIDProductIDKey] as? Int else { return nil }
-            return RemoteHIDIdentity(vendorID: UInt16(vendor), productID: UInt16(product))
-        })
         for identity in additionalIdentities where identity.vendorID != 0 && included.insert(identity).inserted {
             matches.append(identity.matchingDictionary)
         }
         return matches
     }
 
-    nonisolated static func monitorFamilies(targetModel: RemoteModel?, powerKeySuppressed: Bool,
-                                allowsGoogle: Bool) -> (xiaomi: Bool, google: Bool) {
-        let xiaomi = powerKeySuppressed && (targetModel == nil || targetModel == .unknown || targetModel == .rc001 || targetModel == .rc003)
-        let google = allowsGoogle && (targetModel == nil || targetModel?.isGoogleRemote == true)
-        return (xiaomi, google)
+    nonisolated static func monitoredFamilies(
+        targetModel: RemoteModel?,
+        powerKeySuppressed: Bool,
+        enabledFamilies: Set<RemoteProtocolFamily>
+    ) -> Set<RemoteProtocolFamily> {
+        var result: Set<RemoteProtocolFamily> = []
+        for family in enabledFamilies {
+            if RemoteCatalog.requiresPowerKeySuppressionForHIDMonitoring(for: family), !powerKeySuppressed {
+                continue
+            }
+            if let targetModel {
+                let targetFamily = RemoteCatalog.descriptor(for: targetModel).protocolFamily
+                if family == .xiaomi {
+                    guard targetModel == .unknown || targetFamily == .xiaomi else { continue }
+                } else {
+                    guard targetFamily == family else { continue }
+                }
+            }
+            result.insert(family)
+        }
+        return result
     }
 
-    nonisolated static func monitorsT1Family(targetModel: RemoteModel?, powerKeySuppressed: Bool,
-                                 allowsT1Remote: Bool) -> Bool {
-        allowsT1Remote && powerKeySuppressed && (targetModel == nil || targetModel?.isT1Remote == true)
-    }
-
-    nonisolated static func matchesGoogleProtocol(identity: RemoteHIDIdentity, fingerprint: String,
-                                      profiles: [RemoteDeviceProfile]) -> Bool {
-        let matching = profiles.filter { $0.model.isGoogleRemote && $0.hidFingerprint == fingerprint }
-        if identity.isGoogleRemote, matching.isEmpty { return true }
+    nonisolated static func matchesProtocolFamily(
+        _ family: RemoteProtocolFamily,
+        identity: RemoteHIDIdentity,
+        fingerprint: String,
+        profiles: [RemoteDeviceProfile]
+    ) -> Bool {
+        let matching = profiles.filter {
+            RemoteCatalog.descriptor(for: $0.model).protocolFamily == family &&
+                $0.hidFingerprint == fingerprint
+        }
+        if RemoteCatalog.standardHIDIdentities(for: [family]).contains(identity), matching.isEmpty {
+            return true
+        }
         return matching.contains { profile in
             (profile.compatibleHIDBinding?.identity == identity &&
              profile.compatibleHIDBinding?.fingerprint == fingerprint) ||
-                (profile.compatibleHIDBinding == nil && identity.googleRemoteModel == profile.model)
+                (profile.compatibleHIDBinding == nil &&
+                 RemoteCatalog.descriptor(for: profile.model).standardHIDIdentity == identity)
         }
     }
 
-    nonisolated static func matchesT1Protocol(identity: RemoteHIDIdentity, fingerprint: String,
-                                  profiles: [RemoteDeviceProfile]) -> Bool {
-        let matching = profiles.filter { $0.model.isT1Remote && $0.hidFingerprint == fingerprint }
-        if identity == .t1Remote, matching.isEmpty { return true }
-        return matching.contains { profile in
-            (profile.compatibleHIDBinding?.identity == identity &&
-             profile.compatibleHIDBinding?.fingerprint == fingerprint) ||
-                (profile.compatibleHIDBinding == nil && identity == .t1Remote)
+    func resolvedReportFamily(
+        for device: IOHIDDevice,
+        metadata: CachedDeviceMetadata
+    ) -> (family: RemoteProtocolFamily, googleModel: RemoteModel?)? {
+        if enabledFamilies.contains(.googleATVV), isGoogleDevice(device, metadata: metadata) {
+            return (.googleATVV, metadata.identity?.googleRemoteModel)
         }
+        guard !isGoogleCandidateIdentity(device, metadata: metadata) else { return nil }
+        if enabledFamilies.contains(.t1Remote), isT1Device(device, metadata: metadata) {
+            return (.t1Remote, nil)
+        }
+        guard !isT1CandidateIdentity(device, metadata: metadata) else { return nil }
+        return (.xiaomi, nil)
     }
 
     func metadata(for device: IOHIDDevice) -> CachedDeviceMetadata {
@@ -564,30 +574,36 @@ extension HIDRemoteMonitor {
 
     func isGoogleCandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
-        return identity.isGoogleRemote || settings.compatibleHIDIdentities(
-            includeXiaomi: false, includeGoogle: true).contains(identity)
+        return identity.isGoogleRemote || settings.compatibleHIDIdentities(for: [.googleATVV]).contains(identity)
     }
 
     func isGoogleDevice(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         let resolved = metadata ?? self.metadata(for: device)
         guard let fingerprint = resolved.fingerprint,
               let identity = resolved.identity else { return false }
-        return Self.matchesGoogleProtocol(identity: identity, fingerprint: fingerprint,
-            profiles: settings.remoteDeviceProfiles)
+        return Self.matchesProtocolFamily(
+            .googleATVV,
+            identity: identity,
+            fingerprint: fingerprint,
+            profiles: settings.remoteDeviceProfiles
+        )
     }
 
     func isT1CandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
-        return identity == .t1Remote || settings.compatibleHIDIdentities(
-            includeXiaomi: false, includeGoogle: false, includeT1: true).contains(identity)
+        return identity == .t1Remote || settings.compatibleHIDIdentities(for: [.t1Remote]).contains(identity)
     }
 
     func isT1Device(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         let resolved = metadata ?? self.metadata(for: device)
         guard let fingerprint = resolved.fingerprint,
               let identity = resolved.identity else { return false }
-        return Self.matchesT1Protocol(identity: identity, fingerprint: fingerprint,
-            profiles: settings.remoteDeviceProfiles)
+        return Self.matchesProtocolFamily(
+            .t1Remote,
+            identity: identity,
+            fingerprint: fingerprint,
+            profiles: settings.remoteDeviceProfiles
+        )
     }
 
     nonisolated static func shouldPromoteDiscoveryReport(usages: Set<UInt16>) -> Bool {

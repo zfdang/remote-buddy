@@ -21,36 +21,49 @@ extension HIDRemoteMonitor {
         origin: HIDReportOrigin? = nil,
         model: RemoteModel? = nil
     ) {
-        let previous = currentReportIsGoogle
-        let previousModel = currentReportGoogleModel
-        let previousT1 = currentReportIsT1
-        let previousDescriptor = currentReportDescriptor
-        let previousOrigin = currentReportOrigin
-        defer {
-            currentReportIsGoogle = previous
-            currentReportGoogleModel = previousModel
-            currentReportIsT1 = previousT1
-            currentReportDescriptor = previousDescriptor
-            currentReportOrigin = previousOrigin
-        }
-        currentReportIsGoogle = true
-        currentReportGoogleModel = model
-        currentReportIsT1 = false
-        currentReportDescriptor = descriptor
-        currentReportOrigin = origin ?? (source == "btle_log" ? .btleServerLog : .simulated)
-        handleSimulatedReport(reportID: reportID, data: data, source: source)
+        handleSimulatedReport(
+            family: .googleATVV,
+            reportID: reportID,
+            data: data,
+            descriptor: descriptor,
+            source: source,
+            origin: origin,
+            model: model
+        )
     }
 
     func handleSimulatedT1Report(reportID: UInt32, data: Data) {
-        let previousGoogle = currentReportIsGoogle
-        let previousT1 = currentReportIsT1
+        handleSimulatedReport(
+            family: .t1Remote,
+            reportID: reportID,
+            data: data
+        )
+    }
+
+    private func handleSimulatedReport(
+        family: RemoteProtocolFamily,
+        reportID: UInt32,
+        data: Data,
+        descriptor: Data? = nil,
+        source: String = "simulated",
+        origin: HIDReportOrigin? = nil,
+        model: RemoteModel? = nil
+    ) {
+        let previousFamily = currentReportFamily
+        let previousModel = currentReportGoogleModel
+        let previousDescriptor = currentReportDescriptor
+        let previousOrigin = currentReportOrigin
         defer {
-            currentReportIsGoogle = previousGoogle
-            currentReportIsT1 = previousT1
+            currentReportFamily = previousFamily
+            currentReportGoogleModel = previousModel
+            currentReportDescriptor = previousDescriptor
+            currentReportOrigin = previousOrigin
         }
-        currentReportIsGoogle = false
-        currentReportIsT1 = true
-        handleSimulatedReport(reportID: reportID, data: data)
+        currentReportFamily = family
+        currentReportGoogleModel = model
+        currentReportDescriptor = descriptor
+        currentReportOrigin = origin ?? (source == "btle_log" ? .btleServerLog : .simulated)
+        handleSimulatedReport(reportID: reportID, data: data, source: source)
     }
 
     func handleSimulatedReport(reportID: UInt32, data: Data, source: String = "simulated") {
@@ -78,14 +91,16 @@ extension HIDRemoteMonitor {
     }
 
     func shouldRejectBTLEServerLogGoogleReport(reportID: UInt32, data: Data) -> String? {
-        guard currentReportIsGoogle, currentReportOrigin == .btleServerLog else { return nil }
+        guard currentReportFamily == .googleATVV, currentReportOrigin == .btleServerLog else { return nil }
         if nativeGoogleIOHIDObserved {
             return "native_iohid_verified"
         }
         if settings.isOnboardingComplete,
            let profileID,
-           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID && $0.model.isGoogleRemote }),
-           profile.effectiveG9N9NInputMode == .full {
+           let profile = settings.remoteDeviceProfiles.first(where: {
+               $0.id == profileID && RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery
+           }),
+           profile.effectiveHIDInputMode == .full {
             return "native_full_mode"
         }
         if let descriptor = currentReportDescriptor {
@@ -103,7 +118,7 @@ extension HIDRemoteMonitor {
     }
 
     func recordNativeGoogleIOHIDIfNeeded(usages: Set<UInt16>, origin: HIDReportOrigin) {
-        guard currentReportIsGoogle, origin == .iohid, usages.count == 1 else { return }
+        guard currentReportFamily == .googleATVV, origin == .iohid, usages.count == 1 else { return }
         if !nativeGoogleIOHIDObserved {
             nativeGoogleIOHIDObserved = true
             onNativeGoogleIOHIDVerified?(profileID)
@@ -118,7 +133,7 @@ extension HIDRemoteMonitor {
         origin: HIDReportOrigin,
         now: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) -> Bool {
-        guard currentReportIsGoogle, origin == .iohid || origin == .btleServerLog else {
+        guard currentReportFamily == .googleATVV, origin == .iohid || origin == .btleServerLog else {
             return false
         }
         defer { lastGoogleReportByOrigin[origin] = (reportID, usages, now) }
@@ -152,79 +167,40 @@ extension HIDRemoteMonitor {
     }
 
     func parseReport(reportID: UInt32, data: Data, source: String) -> ParsedHIDReport? {
-        let isRemoteButtonReport: Bool
-        if currentReportIsT1 {
-            isRemoteButtonReport = reportID == T1RemoteProtocol.consumerReportID ||
-                reportID == T1RemoteProtocol.systemControlReportID
-        } else {
-            let indexedReportID = currentReportIsGoogle
-                ? G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor)?.reportID
-                : nil
-            isRemoteButtonReport = reportID == 1 ||
-                (currentReportIsGoogle && (reportID == 2 || reportID == indexedReportID))
-        }
-        if isRemoteButtonReport {
+        guard let adapter = protocolAdapters[currentReportFamily] else { return nil }
+        if adapter.shouldLogRawReport(reportID: reportID, descriptor: currentReportDescriptor) {
             diagnosticLogger("HID REPORT raw source=\(source) device=\(deviceFingerprint ?? targetFingerprint ?? "unbound") " +
                 "id=\(reportID) bytes=\(data.count) payload=\(Self.boundedDiagnosticHIDPayload(data))")
         }
-        if currentReportIsT1 {
-            let decoded = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: reportID, data: data)
-            switch decoded.result {
-            case let .usages(usages, voiceHoldPressed):
-                if reportID == T1RemoteProtocol.keyboardReportID,
-                   t1VoiceHoldActive != voiceHoldPressed {
-                    t1VoiceHoldActive = voiceHoldPressed
-                    diagnosticLogger("HID T1 voice key source=\(source) usage=0x00AA down=\(voiceHoldPressed)")
-                    onT1VoiceHoldChanged?(profileID, voiceHoldPressed)
-                }
-                return ParsedHIDReport(
-                    mappedUsages: t1ReportUsageState.update(reportID: reportID, usages: usages),
-                    observedPassthroughUsages: t1PassthroughUsageState.update(
-                        reportID: reportID,
-                        usages: decoded.observedPassthroughUsages
-                    )
-                )
-            case .ignore:
-                logIgnoredT1Report(reportID: reportID, data: data, source: source)
-                refreshActiveUsageExpiries()
-                return nil
-            case .invalid:
-                diagnosticLogger(
-                    "HID REPORT rejected reason=parse_failed source=\(source) " +
-                        "id=\(reportID) bytes=\(data.count)"
-                )
-                return nil
+        switch adapter.decodeReport(
+            reportID: reportID,
+            data: data,
+            descriptor: currentReportDescriptor,
+            origin: currentReportOrigin,
+            source: source,
+            model: currentReportGoogleModel,
+            googleIndexedReportsIncludeID: googleIndexedReportsIncludeID,
+            now: ProcessInfo.processInfo.systemUptime
+        ) {
+        case let .mapped(parsed, voiceHoldChanged):
+            if let voiceHoldChanged {
+                diagnosticLogger("HID T1 voice key source=\(source) usage=0x00AA down=\(voiceHoldChanged)")
+                onT1VoiceHoldChanged?(profileID, voiceHoldChanged)
             }
-        }
-        // On IOHID device callbacks ("device"), report-ID-prefixed descriptors always
-        // carry the ID byte, so a shortened [1, 0] release is never payload-only Power.
-        let payloadOnly = currentReportOrigin == .btleServerLog
-        let indexedLayout = currentReportIsGoogle
-            ? G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor)
-            : nil
-        let googleData = !payloadOnly &&
-            indexedLayout?.reportID == reportID &&
-            indexedLayout?.reportCount == 2 &&
-            (source == "device" || googleIndexedReportsIncludeID) &&
-            data == Data([UInt8(reportID), 0])
-            ? Data([UInt8(reportID), 0, 0]) : data
-        let decoded = currentReportIsGoogle
-            ? G9N9NProtocol.usages(
-                reportID: reportID,
-                data: googleData,
-                descriptor: currentReportDescriptor,
-                payloadOnly: payloadOnly,
-                model: currentReportGoogleModel
-            )
-            : RemoteHIDReportParser.usages(reportID: reportID, data: data)
-        guard let usages = decoded else {
+            return parsed
+        case let .ignored(logMessage):
+            if let logMessage {
+                diagnosticLogger(logMessage)
+            }
+            refreshActiveUsageExpiries()
+            return nil
+        case .invalid:
             diagnosticLogger(
                 "HID REPORT rejected reason=parse_failed source=\(source) " +
                     "id=\(reportID) bytes=\(data.count)"
             )
             return nil
         }
-        return ParsedHIDReport(mappedUsages: usages, observedPassthroughUsages: [])
     }
 
     private static func boundedDiagnosticHIDPayload(_ data: Data) -> String {
@@ -234,39 +210,13 @@ extension HIDRemoteMonitor {
         return data.map { String(format: "%02X", $0) }.joined(separator: " ")
     }
 
-    func logIgnoredT1Report(reportID: UInt32, data: Data, source: String) {
-        if reportID == T1RemoteProtocol.vendorReportID {
-            diagnosticLogger(
-                "HID T1 vendor_report source=\(source) id=\(reportID) bytes=\(data.count) payload=\(Self.boundedDiagnosticHIDPayload(data))"
-            )
-            return
-        }
-        if reportID == T1RemoteProtocol.mouseReportID {
-            let header = data.prefix(2)
-            let now = ProcessInfo.processInfo.systemUptime
-            let hasMotionOrButtons = data.dropFirst().contains(where: { $0 != 0 })
-            let shouldLog = header != lastT1MouseHeader ||
-                (hasMotionOrButtons && now - lastT1MouseLogTime >= 0.5)
-            guard shouldLog else { return }
-            lastT1MouseHeader = header
-            lastT1MouseLogTime = now
-            diagnosticLogger(
-                "HID T1 mouse_report source=\(source) id=\(reportID) bytes=\(data.count) payload=\(Self.boundedDiagnosticHIDPayload(data))"
-            )
-            return
-        }
-        diagnosticLogger(
-            "HID T1 ignored_report source=\(source) id=\(reportID) bytes=\(data.count)"
-        )
-    }
-
     func processParsedReport(
         reportID: UInt32,
         data: Data,
         source: String,
         parsed: ParsedHIDReport
     ) {
-        if currentReportIsGoogle,
+        if currentReportFamily == .googleATVV,
            let layout = G9N9NProtocol.parseIndexedConsumerLayout(currentReportDescriptor),
            reportID == layout.reportID,
            data.count == layout.reportCount + 1,
@@ -744,7 +694,7 @@ extension HIDRemoteMonitor {
             armNativeSuppression(button: button, edge: .up, fromBTLEServerLog: wasFromBTLEServerLog)
         }
         activeUsages.remove(usage)
-        t1ReportUsageState.remove(usage)
+        t1Adapter?.removeActiveUsage(usage)
         _ = onRuntimeButton?(profileID, button, .release)
         emitActiveButtons()
     }
@@ -814,7 +764,7 @@ extension HIDRemoteMonitor {
         t1PassthroughHardCeilingTimers.removeValue(forKey: usage)?.cancel()
         let wasActive = activeT1PassthroughUsages.remove(usage) != nil
         let wasIntercepted = interceptedT1PassthroughUsages.remove(usage) != nil
-        t1PassthroughUsageState.remove(usage)
+        t1Adapter?.removePassthroughUsage(usage)
         guard wasActive || wasIntercepted else { return }
         guard let button = RemoteButton.usageMap[usage] else { return }
         if wasIntercepted {
@@ -840,7 +790,7 @@ extension HIDRemoteMonitor {
     }
 
     func clearT1PassthroughTracking() {
-        t1PassthroughUsageState.reset()
+        t1Adapter?.resetPassthroughState()
         activeT1PassthroughUsages.removeAll()
         interceptedT1PassthroughUsages.removeAll()
         t1PassthroughExpiryTokens.removeAll()

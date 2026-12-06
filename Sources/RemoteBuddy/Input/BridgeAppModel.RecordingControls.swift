@@ -13,7 +13,7 @@ extension BridgeAppModel {
         }
         guard isConnected,
               !voiceSession.isActive,
-              !g9n9nSmartToggle.isActive,
+              !smartToggle.isActive,
               longRecordingCloseTimer == nil,
               let bridge = selectedBluetoothBridge
         else {
@@ -128,56 +128,56 @@ extension BridgeAppModel {
     }
 
     func scheduleRC003VoiceExtensionOpenTimeout(generation: UInt64) {
-        rc003VoiceExtensionOpenTimer?.cancel()
+        rc003VoiceExtension.openTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + Self.rc003VoiceExtensionOpenTimeout)
+        timer.schedule(deadline: .now() + RC003VoiceExtensionController.openTimeout)
         timer.setEventHandler { [weak self] in
             guard let self,
-                  self.rc003VoiceExtensionActive,
-                  self.rc003VoiceExtensionAwaitingReopen,
-                  self.rc003VoiceExtensionGeneration == generation
+                  self.rc003VoiceExtension.isActive,
+                  self.rc003VoiceExtension.isAwaitingReopen,
+                  self.rc003VoiceExtension.generation == generation
             else { return }
             self.finishRC003VoiceExtensionTest(reason: "reopen_timeout")
         }
-        rc003VoiceExtensionOpenTimer = timer
+        rc003VoiceExtension.openTimer = timer
         timer.resume()
     }
 
     func scheduleRC003VoiceExtensionDeadline(generation: UInt64) {
-        rc003VoiceExtensionDeadlineTimer?.cancel()
+        rc003VoiceExtension.deadlineTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + Self.rc003VoiceExtensionMaximumDuration)
+        timer.schedule(deadline: .now() + RC003VoiceExtensionController.maximumDuration)
         timer.setEventHandler { [weak self] in
             guard let self,
-                  self.rc003VoiceExtensionActive,
-                  self.rc003VoiceExtensionGeneration == generation
+                  self.rc003VoiceExtension.isActive,
+                  self.rc003VoiceExtension.generation == generation
             else { return }
             self.finishRC003VoiceExtensionTest(reason: "safe_timeout")
         }
-        rc003VoiceExtensionDeadlineTimer = timer
+        rc003VoiceExtension.deadlineTimer = timer
         timer.resume()
     }
 
     func startRC003VoiceExtensionTimer() {
-        guard rc003VoiceExtensionTimer == nil,
-              rc003VoiceExtensionActive,
-              !rc003VoiceExtensionAwaitingReopen,
-              rc003VoiceExtensionDidReceiveAudio,
-              let bridge = rc003VoiceExtensionBridge
+        guard rc003VoiceExtension.extensionTimer == nil,
+              rc003VoiceExtension.isActive,
+              !rc003VoiceExtension.isAwaitingReopen,
+              rc003VoiceExtension.didReceiveAudio,
+              let bridge = rc003VoiceExtension.bridge
         else { return }
-        let generation = rc003VoiceExtensionGeneration
+        let generation = rc003VoiceExtension.generation
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(
-            deadline: .now() + Self.rc003VoiceExtensionInterval,
-            repeating: Self.rc003VoiceExtensionInterval
+            deadline: .now() + RC003VoiceExtensionController.interval,
+            repeating: RC003VoiceExtensionController.interval
         )
         timer.setEventHandler { [weak self, weak bridge] in
             guard let self,
                   let bridge,
-                  self.rc003VoiceExtensionActive,
-                  !self.rc003VoiceExtensionAwaitingReopen,
-                  self.rc003VoiceExtensionGeneration == generation,
-                  self.rc003VoiceExtensionDidReceiveAudio
+                  self.rc003VoiceExtension.isActive,
+                  !self.rc003VoiceExtension.isAwaitingReopen,
+                  self.rc003VoiceExtension.generation == generation,
+                  self.rc003VoiceExtension.didReceiveAudio
             else { return }
             guard bridge.requestMicrophoneExtend() else {
                 AppLogger.shared.write("RC003 EXTENSION MIC_EXTEND failed")
@@ -186,25 +186,15 @@ extension BridgeAppModel {
             }
             AppLogger.shared.write("RC003 EXTENSION MIC_EXTEND sent")
         }
-        rc003VoiceExtensionTimer = timer
+        rc003VoiceExtension.extensionTimer = timer
         timer.resume()
     }
 
     func finishRC003VoiceExtensionTest(reason: String) {
-        guard rc003VoiceExtensionActive || rc003VoiceExtensionAwaitingReopen else { return }
-        let bridge = rc003VoiceExtensionBridge
+        guard rc003VoiceExtension.isActive || rc003VoiceExtension.isAwaitingReopen else { return }
+        let bridge = rc003VoiceExtension.bridge
         let wasStreaming = voiceSession.isActive
-        rc003VoiceExtensionActive = false
-        rc003VoiceExtensionAwaitingReopen = false
-        rc003VoiceExtensionDidReceiveAudio = false
-        rc003VoiceExtensionGeneration &+= 1
-        rc003VoiceExtensionTimer?.cancel()
-        rc003VoiceExtensionTimer = nil
-        rc003VoiceExtensionOpenTimer?.cancel()
-        rc003VoiceExtensionOpenTimer = nil
-        rc003VoiceExtensionDeadlineTimer?.cancel()
-        rc003VoiceExtensionDeadlineTimer = nil
-        rc003VoiceExtensionBridge = nil
+        rc003VoiceExtension.reset()
         if wasStreaming {
             _ = bridge?.requestMicrophoneClose()
             AppLogger.shared.write("RC003 EXTENSION stopping reason=\(reason) close_requested=true")
@@ -223,10 +213,10 @@ extension BridgeAppModel {
         identifier: UUID
     ) {
         cancelG9N9NSmartToggleTimers()
-        g9n9nSmartToggleBridge = bridge
+        smartToggle.bridge = bridge
         voiceSession.isActive = false
         voiceSession.loggedBluetoothVoiceAudioDeviceIdentifier = nil
-        let generation = g9n9nSmartToggle.enterAwaitingReopen(bridgeID: identifier)
+        let generation = smartToggle.state.enterAwaitingReopen(bridgeID: identifier)
         let opened = bridge.requestMicrophoneOpen()
         AppLogger.shared.write(
             "G9N9N SMART_TOGGLE awaiting_reopen opened=\(opened) generation=\(generation)"
@@ -239,34 +229,34 @@ extension BridgeAppModel {
     }
 
     func scheduleG9N9NSmartToggleReopenTimeout(generation: UInt64) {
-        g9n9nSmartToggleReopenTimer?.cancel()
+        smartToggle.reopenTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + G9N9NSmartToggleState.reopenTimeout)
         timer.setEventHandler { [weak self] in
             guard let self,
-                  self.g9n9nSmartToggle.isAwaitingReopen,
-                  self.g9n9nSmartToggle.generation == generation
+                  self.smartToggle.isAwaitingReopen,
+                  self.smartToggle.generation == generation
             else { return }
             self.abortG9N9NSmartToggleSession(reason: "reopen_timeout", requestClose: true)
         }
-        g9n9nSmartToggleReopenTimer = timer
+        smartToggle.reopenTimer = timer
         timer.resume()
     }
 
     func scheduleG9N9NSmartToggleDeadline(generation: UInt64) {
-        g9n9nSmartToggleDeadlineTimer?.cancel()
+        smartToggle.deadlineTimer?.cancel()
         let timeoutSeconds = settings.voiceAutoStopDuration.timeInterval
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + timeoutSeconds)
         timer.setEventHandler { [weak self] in
             guard let self,
-                  case let .handsFreeActive(bridgeID) = self.g9n9nSmartToggle.phase,
-                  self.g9n9nSmartToggle.generation == generation
+                  case let .handsFreeActive(bridgeID) = self.smartToggle.phase,
+                  self.smartToggle.generation == generation
             else { return }
-            let bridge = self.g9n9nSmartToggleBridge
+            let bridge = self.smartToggle.bridge
             let maxMinutes = self.settings.voiceAutoStopDuration.minutes
             if bridge?.streaming == true {
-                _ = self.g9n9nSmartToggle.enterClosing(bridgeID: bridgeID)
+                _ = self.smartToggle.state.enterClosing(bridgeID: bridgeID)
                 self.cancelG9N9NSmartToggleTimers()
                 _ = bridge?.requestMicrophoneClose()
                 AppLogger.shared.write("G9N9N SMART_TOGGLE stopping reason=safe_timeout max_minutes=\(maxMinutes)")
@@ -274,13 +264,13 @@ extension BridgeAppModel {
                 self.abortG9N9NSmartToggleSession(reason: "safe_timeout", requestClose: true)
             }
         }
-        g9n9nSmartToggleDeadlineTimer = timer
+        smartToggle.deadlineTimer = timer
         timer.resume()
     }
 
     func abortG9N9NSmartToggleSession(reason: String, requestClose: Bool) {
-        guard g9n9nSmartToggle.isActive else { return }
-        let bridge = g9n9nSmartToggleBridge
+        guard smartToggle.isActive else { return }
+        let bridge = smartToggle.bridge
         clearG9N9NSmartToggleState(reason: reason)
         if requestClose {
             _ = bridge?.requestMicrophoneClose()
@@ -294,20 +284,20 @@ extension BridgeAppModel {
     }
 
     func startVoiceSilenceNoticeMonitoring(generation: UInt64) {
-        voiceSilenceNoticeTimer?.cancel()
+        smartToggle.silenceNoticeTimer?.cancel()
         voiceSilenceNoticeTracker.beginSession()
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in
             guard let self,
-                  case let .handsFreeActive(bridgeID) = self.g9n9nSmartToggle.phase,
-                  self.g9n9nSmartToggle.generation == generation,
-                  let bridge = self.g9n9nSmartToggleBridge,
+                  case let .handsFreeActive(bridgeID) = self.smartToggle.phase,
+                  self.smartToggle.generation == generation,
+                  let bridge = self.smartToggle.bridge,
                   bridge.deviceIdentifier == bridgeID
             else { return }
             _ = self.evaluateVoiceSilenceNotice(now: bridge.nowUptime())
         }
-        voiceSilenceNoticeTimer = timer
+        smartToggle.silenceNoticeTimer = timer
         timer.resume()
     }
 
@@ -326,21 +316,15 @@ extension BridgeAppModel {
     }
 
     func clearG9N9NSmartToggleState(reason: String) {
-        guard g9n9nSmartToggle.isActive else { return }
+        guard smartToggle.isActive else { return }
         cancelG9N9NSmartToggleTimers()
         voiceSilenceNoticeTracker.endSession()
         voiceSilenceNoticeController.dismiss(reason: reason)
-        g9n9nSmartToggleBridge = nil
-        g9n9nSmartToggle.reset()
+        smartToggle.reset()
         AppLogger.shared.write("G9N9N SMART_TOGGLE cleared reason=\(reason)")
     }
 
     func cancelG9N9NSmartToggleTimers() {
-        g9n9nSmartToggleReopenTimer?.cancel()
-        g9n9nSmartToggleReopenTimer = nil
-        g9n9nSmartToggleDeadlineTimer?.cancel()
-        g9n9nSmartToggleDeadlineTimer = nil
-        voiceSilenceNoticeTimer?.cancel()
-        voiceSilenceNoticeTimer = nil
+        smartToggle.cancelTimers()
     }
 }

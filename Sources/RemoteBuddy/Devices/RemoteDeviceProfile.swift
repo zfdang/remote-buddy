@@ -131,15 +131,14 @@ struct RemoteDeviceMappings: Codable, Equatable {
     }
 }
 
-/// Operating mode for Chromecast G9N9N remotes: full native single-key support via IOHID,
-/// or full single-key support recovered via the opt-in `.mobileconfig` Bluetooth logging profile.
-enum G9N9NInputMode: String, Codable, Equatable, CaseIterable {
+/// Operating mode for remotes with optional Bluetooth logging key recovery.
+enum RemoteHIDInputMode: String, Codable, Equatable, CaseIterable, Sendable {
     case full = "full"
     case bluetoothLogRecovery = "bluetooth_log_recovery"
 }
 
-/// Physical voice button behavior for Chromecast G9N9N remotes.
-enum G9N9NVoiceButtonMode: String, Codable, Equatable, CaseIterable {
+/// Physical voice button behavior for remotes that support smart toggle mode.
+enum RemoteVoiceButtonMode: String, Codable, Equatable, CaseIterable, Sendable {
     case holdToTalk = "hold_to_talk"
     case smartToggle = "smart_toggle"
 }
@@ -154,18 +153,22 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
     var hidFingerprint: String?
     var gainDB: Double?
     var compatibleHIDBinding: RemoteHIDBinding?
-    var g9n9nInputMode: G9N9NInputMode?
-    var g9n9nVoiceButtonMode: G9N9NVoiceButtonMode?
+    var hidInputMode: RemoteHIDInputMode?
+    var voiceButtonMode: RemoteVoiceButtonMode?
     var seededDefaultApplicationProfiles: [String]?
     var mappings: RemoteDeviceMappings
 
     var displayNameFallbackKey: String { model.localizationKey }
-    var effectiveG9N9NInputMode: G9N9NInputMode {
-        model.isGoogleRemote ? (g9n9nInputMode ?? .full) : .full
+    var effectiveHIDInputMode: RemoteHIDInputMode {
+        RemoteCatalog.descriptor(for: model).supportsBluetoothLogKeyRecovery
+            ? (hidInputMode ?? .full)
+            : .full
     }
 
-    var effectiveG9N9NVoiceButtonMode: G9N9NVoiceButtonMode {
-        model.isGoogleRemote ? (g9n9nVoiceButtonMode ?? .smartToggle) : .holdToTalk
+    var effectiveVoiceButtonMode: RemoteVoiceButtonMode {
+        RemoteCatalog.descriptor(for: model).supportsSmartToggleVoiceButton
+            ? (voiceButtonMode ?? .smartToggle)
+            : .holdToTalk
     }
 
     enum CodingKeys: String, CodingKey {
@@ -178,8 +181,8 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         case hidFingerprint
         case gainDB
         case compatibleHIDBinding
-        case g9n9nInputMode
-        case g9n9nVoiceButtonMode
+        case hidInputMode
+        case voiceButtonMode
         case seededDefaultApplicationProfiles
         case mappings
     }
@@ -194,8 +197,8 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         hidFingerprint: String? = nil,
         compatibleHIDBinding: RemoteHIDBinding? = nil,
         gainDB: Double? = nil,
-        g9n9nInputMode: G9N9NInputMode? = nil,
-        g9n9nVoiceButtonMode: G9N9NVoiceButtonMode? = nil,
+        hidInputMode: RemoteHIDInputMode? = nil,
+        voiceButtonMode: RemoteVoiceButtonMode? = nil,
         seededDefaultApplicationProfiles: [String]? = nil,
         mappings: RemoteDeviceMappings
     ) {
@@ -208,8 +211,8 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.hidFingerprint = hidFingerprint
         self.gainDB = gainDB
         self.compatibleHIDBinding = compatibleHIDBinding
-        self.g9n9nInputMode = g9n9nInputMode
-        self.g9n9nVoiceButtonMode = g9n9nVoiceButtonMode
+        self.hidInputMode = hidInputMode
+        self.voiceButtonMode = voiceButtonMode
         self.seededDefaultApplicationProfiles = seededDefaultApplicationProfiles?.isEmpty == true
             ? nil
             : seededDefaultApplicationProfiles
@@ -227,10 +230,10 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.hidFingerprint = try container.decodeIfPresent(String.self, forKey: .hidFingerprint)
         self.gainDB = try container.decodeIfPresent(Double.self, forKey: .gainDB)
         self.compatibleHIDBinding = try container.decodeIfPresent(RemoteHIDBinding.self, forKey: .compatibleHIDBinding)
-        self.g9n9nInputMode = try container.decodeIfPresent(G9N9NInputMode.self, forKey: .g9n9nInputMode)
-        self.g9n9nVoiceButtonMode = try container.decodeIfPresent(
-            G9N9NVoiceButtonMode.self,
-            forKey: .g9n9nVoiceButtonMode
+        self.hidInputMode = try container.decodeIfPresent(RemoteHIDInputMode.self, forKey: .hidInputMode)
+        self.voiceButtonMode = try container.decodeIfPresent(
+            RemoteVoiceButtonMode.self,
+            forKey: .voiceButtonMode
         )
         let decodedSeeded = try container.decodeIfPresent(
             [String].self,

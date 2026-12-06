@@ -15,6 +15,7 @@ extension HIDRemoteMonitor {
         guard !isWaitingForMatchingServices else { return }
         let deviceMetadata = metadata(for: device)
         currentReportIsGoogle = allowsG9N9N && isGoogleDevice(device, metadata: deviceMetadata)
+        currentReportGoogleModel = currentReportIsGoogle ? deviceMetadata.identity?.googleRemoteModel : nil
         currentReportIsT1 = !currentReportIsGoogle && allowsT1Remote && isT1Device(device, metadata: deviceMetadata)
         guard !isGoogleCandidateIdentity(device, metadata: deviceMetadata) || currentReportIsGoogle else { return }
         guard !isT1CandidateIdentity(device, metadata: deviceMetadata) || currentReportIsT1 else { return }
@@ -315,6 +316,7 @@ extension HIDRemoteMonitor {
         guard !isWaitingForMatchingServices else { return }
         let deviceMetadata = metadata(for: device)
         currentReportIsGoogle = allowsG9N9N && isGoogleDevice(device, metadata: deviceMetadata)
+        currentReportGoogleModel = currentReportIsGoogle ? deviceMetadata.identity?.googleRemoteModel : nil
         currentReportIsT1 = !currentReportIsGoogle && allowsT1Remote && isT1Device(device, metadata: deviceMetadata)
         currentReportDescriptor = deviceMetadata.reportDescriptor
         guard !isGoogleCandidateIdentity(device, metadata: deviceMetadata) || currentReportIsGoogle else { return }
@@ -495,6 +497,7 @@ extension HIDRemoteMonitor {
         if includeGoogle {
             matches.append([kIOHIDVendorIDKey as String: G9N9NProtocol.vendorID,
                             kIOHIDProductIDKey as String: G9N9NProtocol.productID])
+            matches.append(RemoteHIDIdentity.googleStreamer.matchingDictionary)
         }
         if includeT1 {
             matches.append(RemoteHIDIdentity.t1Remote.matchingDictionary)
@@ -513,7 +516,7 @@ extension HIDRemoteMonitor {
     nonisolated static func monitorFamilies(targetModel: RemoteModel?, powerKeySuppressed: Bool,
                                 allowsGoogle: Bool) -> (xiaomi: Bool, google: Bool) {
         let xiaomi = powerKeySuppressed && (targetModel == nil || targetModel == .unknown || targetModel == .rc001 || targetModel == .rc003)
-        let google = allowsGoogle && (targetModel == nil || targetModel?.isChromecastRemote == true)
+        let google = allowsGoogle && (targetModel == nil || targetModel?.isGoogleRemote == true)
         return (xiaomi, google)
     }
 
@@ -524,12 +527,12 @@ extension HIDRemoteMonitor {
 
     nonisolated static func matchesGoogleProtocol(identity: RemoteHIDIdentity, fingerprint: String,
                                       profiles: [RemoteDeviceProfile]) -> Bool {
-        let matching = profiles.filter { $0.model.isChromecastRemote && $0.hidFingerprint == fingerprint }
-        if identity == .chromecast, matching.isEmpty { return true }
+        let matching = profiles.filter { $0.model.isGoogleRemote && $0.hidFingerprint == fingerprint }
+        if identity.isGoogleRemote, matching.isEmpty { return true }
         return matching.contains { profile in
             (profile.compatibleHIDBinding?.identity == identity &&
              profile.compatibleHIDBinding?.fingerprint == fingerprint) ||
-                (profile.compatibleHIDBinding == nil && identity == .chromecast)
+                (profile.compatibleHIDBinding == nil && identity.googleRemoteModel == profile.model)
         }
     }
 
@@ -561,7 +564,7 @@ extension HIDRemoteMonitor {
 
     func isGoogleCandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
-        return identity == .chromecast || settings.compatibleHIDIdentities(
+        return identity.isGoogleRemote || settings.compatibleHIDIdentities(
             includeXiaomi: false, includeGoogle: true).contains(identity)
     }
 

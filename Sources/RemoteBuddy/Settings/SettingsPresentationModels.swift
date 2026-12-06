@@ -299,7 +299,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
                     "software=\(info?.softwareRevision ?? "unknown")", "voice=\(info?.protocolVersion ?? "unknown")",
                     "gain=\(String(format: "%.1fdB", gain))",
                 ]
-                if profile.model.isChromecastRemote {
+                if profile.model.isGoogleRemote {
                     fields.append("g9n9nInput=\(profile.effectiveG9N9NInputMode.rawValue)")
                     fields.append("g9n9nVoiceButton=\(profile.effectiveG9N9NVoiceButtonMode.rawValue)")
                 }
@@ -477,7 +477,7 @@ enum RemoteBatteryPresentationPolicy {
         level: Int?,
         powerState: RemotePowerState?
     ) -> Bool {
-        if model.isChromecastRemote { return level != nil }
+        if model.isGoogleRemote { return level != nil }
         guard model.isAppleSiriRemote else { return true }
         guard level == nil else { return true }
         return powerState == .charging || powerState == .externalPower

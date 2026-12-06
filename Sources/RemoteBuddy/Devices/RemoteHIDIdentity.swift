@@ -9,7 +9,15 @@ struct RemoteHIDIdentity: Codable, Hashable {
     static let chromecast = Self(vendorID: 0x18D1, productID: 0x9450)
     static let googleStreamer = Self(vendorID: 0x18D1, productID: 0x9451)
     static let t1Remote = Self(vendorID: T1RemoteProtocol.vendorID, productID: T1RemoteProtocol.productID)
-    var isStandard: Bool { self == .xiaomi || self == .chromecast || self == .googleStreamer || self == .t1Remote }
+    var isGoogleRemote: Bool { self == .chromecast || self == .googleStreamer }
+    var googleRemoteModel: RemoteModel? {
+        switch self {
+        case .chromecast: return .chromecastVoiceRemote
+        case .googleStreamer: return .googleStreamerVoiceRemote
+        default: return nil
+        }
+    }
+    var isStandard: Bool { self == .xiaomi || isGoogleRemote || self == .t1Remote }
     var matchingDictionary: [String: Any] {
         [kIOHIDVendorIDKey: Int(vendorID), kIOHIDProductIDKey: Int(productID)]
     }

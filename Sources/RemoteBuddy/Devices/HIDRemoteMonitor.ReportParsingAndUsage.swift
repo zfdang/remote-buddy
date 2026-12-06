@@ -80,7 +80,7 @@ extension HIDRemoteMonitor {
         }
         if settings.isOnboardingComplete,
            let profileID,
-           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID && $0.model.isChromecastRemote }),
+           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID && $0.model.isGoogleRemote }),
            profile.effectiveG9N9NInputMode == .full {
             return "native_full_mode"
         }

@@ -161,11 +161,11 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
 
     var displayNameFallbackKey: String { model.localizationKey }
     var effectiveG9N9NInputMode: G9N9NInputMode {
-        model.isChromecastRemote ? (g9n9nInputMode ?? .full) : .full
+        model.isGoogleRemote ? (g9n9nInputMode ?? .full) : .full
     }
 
     var effectiveG9N9NVoiceButtonMode: G9N9NVoiceButtonMode {
-        model.isChromecastRemote ? (g9n9nVoiceButtonMode ?? .smartToggle) : .holdToTalk
+        model.isGoogleRemote ? (g9n9nVoiceButtonMode ?? .smartToggle) : .holdToTalk
     }
 
     enum CodingKeys: String, CodingKey {

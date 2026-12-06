@@ -642,12 +642,13 @@ extension BluetoothRemoteBridge {
             deviceInformation.hidVersion = RemoteHIDIdentity.productVersionFromPnP(data) ?? deviceInformation.hidVersion
             AppLogger.shared.write("BLE PNP observed \(RemoteHIDIdentity.pnpLogFields(from: data))")
             if googleCandidate {
-                guard googleReadiness.acceptIdentity(reportedHIDIdentity) else {
+                guard googleReadiness.acceptIdentity(reportedHIDIdentity),
+                      let model = googleReadiness.identifiedModel else {
                     failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
                     return
                 }
-                identifiedModel = .chromecastVoiceRemote
-                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .chromecastVoiceRemote)
+                identifiedModel = model
+                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: model)
                 finishInitializationIfReady(generation: generation)
             } else if allowsT1Remote, (t1Candidate || reportedHIDIdentity == .t1Remote) {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
@@ -732,7 +733,7 @@ extension BluetoothRemoteBridge {
             let identifiedCatalogModel = RemoteModel.identified(by: modelNumber)
             if let identifiedCatalogModel,
                !identifiedCatalogModel.isT1Remote,
-               !identifiedCatalogModel.isChromecastRemote {
+               !identifiedCatalogModel.isGoogleRemote {
                 t1Candidate = false
             }
             if t1Candidate {

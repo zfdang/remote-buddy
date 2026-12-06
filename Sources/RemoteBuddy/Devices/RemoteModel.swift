@@ -72,13 +72,18 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         self == .googleStreamerVoiceRemote
     }
 
+    /// Google ATVV remote family (Chromecast G9N9N and Google TV Streamer GY3LE).
+    var isGoogleRemote: Bool {
+        isChromecastRemote || isGoogleStreamerRemote
+    }
+
     var isT1Remote: Bool {
         self == .t1Remote
     }
 
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
-        isChromecastRemote || isGoogleStreamerRemote || isT1Remote
+        isGoogleRemote || isT1Remote
     }
 
     /// 按 DIS 型号串识别型号。规则集中在 `XiaomiRemoteCatalog`——这里不再单独写名单。

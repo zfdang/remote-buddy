@@ -511,7 +511,7 @@ extension AppSettings {
         guard !isOnboardingComplete, onboardingPurpose != .integration,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isChromecastRemote else { return }
+              remoteDeviceProfiles[index].model.isGoogleRemote else { return }
         let stored: G9N9NInputMode? = mode == .full ? nil : mode
         guard remoteDeviceProfiles[index].g9n9nInputMode != stored else { return }
         remoteDeviceProfiles[index].g9n9nInputMode = stored
@@ -522,7 +522,7 @@ extension AppSettings {
         guard g9n9nBluetoothLogRecoveryEnabled,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isChromecastRemote,
+              remoteDeviceProfiles[index].model.isGoogleRemote,
               remoteDeviceProfiles[index].effectiveG9N9NInputMode != .bluetoothLogRecovery
         else { return false }
         remoteDeviceProfiles[index].g9n9nInputMode = .bluetoothLogRecovery
@@ -533,7 +533,7 @@ extension AppSettings {
     func recordG9N9NNativeIOHIDIntegration(for profileID: UUID?) -> Bool {
         guard let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isChromecastRemote,
+              remoteDeviceProfiles[index].model.isGoogleRemote,
               remoteDeviceProfiles[index].effectiveG9N9NInputMode == .bluetoothLogRecovery
         else { return false }
         remoteDeviceProfiles[index].g9n9nInputMode = nil
@@ -551,7 +551,7 @@ extension AppSettings {
     func setG9N9NVoiceButtonMode(_ mode: G9N9NVoiceButtonMode, for profileID: UUID?) {
         guard let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              remoteDeviceProfiles[index].model.isChromecastRemote else { return }
+              remoteDeviceProfiles[index].model.isGoogleRemote else { return }
         let stored: G9N9NVoiceButtonMode? = mode == .smartToggle ? nil : mode
         guard remoteDeviceProfiles[index].g9n9nVoiceButtonMode != stored else { return }
         remoteDeviceProfiles[index].g9n9nVoiceButtonMode = stored
@@ -580,7 +580,7 @@ extension AppSettings {
         let valid = compatibleHIDBindings
         return remoteDeviceProfiles.compactMap { profile in
             guard let binding = profile.compatibleHIDBinding, valid.contains(binding),
-                  (includeGoogle && profile.model.isChromecastRemote) ||
+                  (includeGoogle && profile.model.isGoogleRemote) ||
                     (includeT1 && profile.model.isT1Remote) ||
                     (includeXiaomi && (profile.model == .rc001 || profile.model == .rc003)) else { return nil }
             return binding.identity
@@ -590,9 +590,10 @@ extension AppSettings {
     @discardableResult
     func bindCompatibleHID(_ binding: RemoteHIDBinding, to profileID: UUID) -> Bool {
         guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .t1Remote].contains(remoteDeviceProfiles[index].model),
-              binding.identity != .xiaomi || (!remoteDeviceProfiles[index].model.isChromecastRemote && !remoteDeviceProfiles[index].model.isT1Remote),
+              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .googleStreamerVoiceRemote, .t1Remote].contains(remoteDeviceProfiles[index].model),
+              binding.identity != .xiaomi || !remoteDeviceProfiles[index].model.isATVVRemote,
               binding.identity != .chromecast || remoteDeviceProfiles[index].model.isChromecastRemote,
+              binding.identity != .googleStreamer || remoteDeviceProfiles[index].model.isGoogleStreamerRemote,
               binding.identity != .t1Remote || remoteDeviceProfiles[index].model.isT1Remote,
               binding.identity.vendorID != 0, !binding.fingerprint.isEmpty,
               !remoteDeviceProfiles.contains(where: {

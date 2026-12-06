@@ -151,7 +151,7 @@ extension BridgeAppModel {
         }
         let isSmartToggleEligible = !isSmartToggleContinuation &&
             !longRecordingRequested &&
-            bridge.identifiedModel?.isChromecastRemote == true &&
+            bridge.identifiedModel?.isGoogleRemote == true &&
             settings.g9n9nVoiceButtonMode(for: profileID) == .smartToggle
         voiceSession.begin(deviceIdentifier: identifier)
         if isSmartToggleEligible {

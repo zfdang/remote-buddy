@@ -226,7 +226,7 @@ extension BluetoothRemoteBridge {
             )
             googleCandidate = allowsG9N9N && (
                 G9N9NProtocol.isCandidateName(resolvedName) ||
-                cachedProfile?.model.isChromecastRemote == true
+                cachedProfile?.model.isGoogleRemote == true
             )
             t1Candidate = !googleCandidate && allowsT1Remote && (
                 T1RemoteProtocol.isCandidateName(resolvedName) ||

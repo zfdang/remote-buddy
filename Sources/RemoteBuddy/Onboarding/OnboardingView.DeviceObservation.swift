@@ -102,7 +102,7 @@ extension OnboardingView {
               observation.profileID == settings.selectedRemoteProfileID,
               selectedPhysicalRemoteProfileMatchesSource,
               !observation.buttons.isEmpty else { return }
-        if settings.onboardingControlSource == .chromecastRemote {
+        if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
             handleChromecastObservedButtons(observation.buttons, origin: observation.origin)
             return
         }
@@ -119,7 +119,7 @@ extension OnboardingView {
         guard settings.onboardingControlMethod == .physicalRemote,
               selectedPhysicalRemoteProfileMatchesSource,
               !buttons.isEmpty else { return }
-        if settings.onboardingControlSource == .chromecastRemote {
+        if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
             handleChromecastObservedButtons(buttons, origin: nil)
             return
         }
@@ -136,7 +136,7 @@ extension OnboardingView {
               selectedPhysicalRemoteProfileMatchesSource else { return }
         // Chromecast relies strictly on complete multi-key reports (`$lastObservedRemoteButtonReport` /
         // `$activeRemoteButtons`) so representative keys from background devices cannot mimic single presses.
-        if settings.onboardingControlSource == .chromecastRemote {
+        if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
             return
         }
         if settings.onboardingStep == .remote {

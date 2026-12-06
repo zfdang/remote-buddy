@@ -317,7 +317,7 @@ enum ChromecastOnboardingDetection {
         source: OnboardingControlSource,
         singleKeyObserved: Bool
     ) -> Bool {
-        step == .remote && source == .chromecastRemote && !singleKeyObserved
+        step == .remote && (source == .chromecastRemote || source == .googleStreamerRemote) && !singleKeyObserved
     }
 }
 

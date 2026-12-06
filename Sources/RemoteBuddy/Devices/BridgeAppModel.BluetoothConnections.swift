@@ -422,7 +422,7 @@ extension BridgeAppModel {
             return profileID
         })
         connectedChromecastProfileIDs = Set(connectedBluetoothProfileIDs.filter { id in
-            settings.remoteDeviceProfiles.first { $0.id == id }?.model.isChromecastRemote == true
+            settings.remoteDeviceProfiles.first { $0.id == id }?.model.isGoogleRemote == true
         })
         connectedRemoteProfileIDs = connectedBluetoothProfileIDs
             .union(connectedChromecastProfileIDs)

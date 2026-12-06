@@ -478,7 +478,7 @@ struct ProductBoundaryTests {
         #expect(RemoteSetupDevice.chromecastG9N9N.googleHardwareModelNumber == "G9N9N")
         #expect(RemoteSetupDevice.googleStreamerGY3LE.googleHardwareModelNumber == "GY3LE")
         #expect(RemoteSetupDevice.allCases.filter(\.canStartSetup) == [
-            .chromecastG9N9N, .t1Remote, .xiaomi,
+            .chromecastG9N9N, .t1Remote, .xiaomi, .googleStreamerGY3LE,
         ])
         // Listing non-Xiaomi devices must not admit them through the Xiaomi hardware bridge.
         #expect(XiaomiRemoteCatalog.entry(matchingDISModelNumber: "G9N9N") == nil)
@@ -543,7 +543,10 @@ struct ProductBoundaryTests {
     }
 
     @Test @MainActor func googleSelectionKeepsItsOwnIllustrationAndConnectionValidation() throws {
-        for device in [RemoteSetupDevice.chromecastG9N9N] {
+        for (device, expectedSource) in [
+            (RemoteSetupDevice.chromecastG9N9N, OnboardingControlSource.chromecastRemote),
+            (RemoteSetupDevice.googleStreamerGY3LE, OnboardingControlSource.googleStreamerRemote),
+        ] {
             let defaults = EphemeralUserDefaults()
             let settings = AppSettings(defaults: defaults)
             let view = OnboardingView(model: BridgeAppModel(settings: settings, initialAudioDevices: []))
@@ -551,7 +554,7 @@ struct ProductBoundaryTests {
             view.selectDevice(device)
             view.continueFlow()
             #expect(settings.onboardingStep == .remote)
-            #expect(settings.onboardingControlSource == .chromecastRemote)
+            #expect(settings.onboardingControlSource == expectedSource)
             let restored = AppSettings(defaults: defaults)
             #expect(restored.onboardingDevice == device)
             #expect(OnboardingRemotePhotoKind.resolve(source: restored.onboardingControlSource,
@@ -563,8 +566,8 @@ struct ProductBoundaryTests {
             #expect(view.physicalRemotePairingKeys.thirdStep == "onboarding.remote.chromecast_pairing.third")
             #expect(view.controlsDetailKey == "onboarding.controls.chromecast.detail")
         }
-        #expect(!RemoteSetupDevice.googleStreamerGY3LE.canStartSetup)
-        #expect(RemoteSetupDevice.googleStreamerGY3LE.onboardingSource == nil)
+        #expect(RemoteSetupDevice.googleStreamerGY3LE.canStartSetup)
+        #expect(RemoteSetupDevice.googleStreamerGY3LE.onboardingSource == .googleStreamerRemote)
         #expect(OnboardingRemotePhotoKind.resolve(source: .chromecastRemote,
             selectedModel: .rc003, selectedDevice: .xiaomi)
             == .bundled(resourceName: RemoteSetupDevice.chromecastG9N9N.illustrationResource))
@@ -591,7 +594,7 @@ struct ProductBoundaryTests {
     }
 
     @Test func wizardRequiresEachPermissionAndKeepsRemoteControl() {
-        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .t1Remote, .xiaomiRemote])
+        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .t1Remote, .xiaomiRemote, .googleStreamerRemote])
         let ready = OnboardingCapabilities(
             bluetoothGranted: true,
             inputMonitoringGranted: true,

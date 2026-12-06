@@ -6,12 +6,28 @@ import CoreBluetooth
 enum G9N9NProtocol {
     static let vendorID = 0x18D1
     static let productID = 0x9450
+    static let googleStreamerProductID = 0x9451
+
+    static func isGoogleStreamerCandidateName(_ raw: String?) -> Bool {
+        guard let raw else { return false }
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            .replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
+        return [
+            "google tv remote",
+            "google tv streamer remote",
+            "google tv streamer voice remote",
+            "gy3le",
+        ].contains(name)
+    }
 
     static func isCandidateName(_ raw: String?) -> Bool {
         guard let raw else { return false }
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             .replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
-        return ["chromecast", "chromecast remote", "chromecast voice remote", "chromecast 遥控器", "g9n9n"].contains(name)
+        if ["chromecast", "chromecast remote", "chromecast voice remote", "chromecast 遥控器", "g9n9n"].contains(name) {
+            return true
+        }
+        return isGoogleStreamerCandidateName(raw)
     }
 
     static let consumerButtons: [UInt16: RemoteButton] = [
@@ -111,12 +127,14 @@ enum G9N9NProtocol {
 struct G9N9NReadiness {
     private(set) var identityConfirmed = false
     private(set) var audioConfirmed = false
+    private(set) var identifiedModel: RemoteModel?
     var isReady: Bool { identityConfirmed && audioConfirmed }
 
     // Retail model and DIS model strings can differ across compatible versions.
     // Validate the same peripheral's PnP identity, never gate on its model string.
     @discardableResult mutating func acceptIdentity(_ identity: RemoteHIDIdentity?) -> Bool {
-        identityConfirmed = identity == .chromecast
+        identifiedModel = identity?.googleRemoteModel
+        identityConfirmed = identifiedModel != nil
         return identityConfirmed
     }
 

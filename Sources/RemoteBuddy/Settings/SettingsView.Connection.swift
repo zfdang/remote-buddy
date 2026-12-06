@@ -196,7 +196,7 @@ extension SettingsView {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if profile.model.isChromecastRemote {
+                    if profile.model.isGoogleRemote {
                         let voiceMode = profile.effectiveG9N9NVoiceButtonMode
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .center, spacing: 8) {
@@ -221,7 +221,7 @@ extension SettingsView {
                         }
                     }
                     let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
-                    let chromecastSupportMode = profile.model.isChromecastRemote ? profile.effectiveG9N9NInputMode : nil
+                    let chromecastSupportMode = profile.model.isGoogleRemote ? profile.effectiveG9N9NInputMode : nil
                     connectionHardwareCard(
                         information: hardwareInformation,
                         chromecastSupportMode: chromecastSupportMode

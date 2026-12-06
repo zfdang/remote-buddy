@@ -217,7 +217,7 @@ extension BridgeAppModel {
     }
 
     func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
-        if settings.selectedRemoteProfile?.model.isChromecastRemote == true {
+        if settings.selectedRemoteProfile?.model.isGoogleRemote == true {
             cancelHIDMappingRecovery(reason: "google_atvv_voice")
             return
         }
@@ -624,18 +624,18 @@ extension BridgeAppModel {
         var targets = Set(
             profiles
                 .filter {
-                    $0.model.isChromecastRemote &&
+                    $0.model.isGoogleRemote &&
                         $0.hidFingerprint != nil &&
                         $0.effectiveG9N9NInputMode == .bluetoothLogRecovery
                 }
                 .compactMap(\.bluetoothIdentifier)
         )
         if !isOnboardingComplete,
-           onboardingControlSource == .chromecastRemote,
+           (onboardingControlSource == .chromecastRemote || onboardingControlSource == .googleStreamerRemote),
            let selectedProfileID,
            let selected = profiles.first(where: {
                $0.id == selectedProfileID &&
-                   $0.model.isChromecastRemote &&
+                   $0.model.isGoogleRemote &&
                    $0.hidFingerprint != nil
            }),
            let bluetoothID = selected.bluetoothIdentifier {
@@ -653,13 +653,13 @@ extension BridgeAppModel {
         selectedProfileID: UUID?
     ) -> BTLEServerLogDispatchTarget {
         guard let profile = profiles.first(where: {
-            $0.model.isChromecastRemote && $0.bluetoothIdentifier == peripheral
+            $0.model.isGoogleRemote && $0.bluetoothIdentifier == peripheral
         }) else {
             return .drop(reason: "no_matching_profile")
         }
         let eligible = profile.effectiveG9N9NInputMode == .bluetoothLogRecovery ||
             (!isOnboardingComplete &&
-                onboardingControlSource == .chromecastRemote &&
+                (onboardingControlSource == .chromecastRemote || onboardingControlSource == .googleStreamerRemote) &&
                 profile.id == selectedProfileID)
         guard eligible else {
             return .drop(reason: "native_full_mode")

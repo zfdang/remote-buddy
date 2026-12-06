@@ -209,7 +209,7 @@ extension OnboardingView {
     }
 
     private var physicalRemoteButtonStatusDetail: String {
-        if settings.onboardingControlSource == .chromecastRemote {
+        if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
             if chromecastSingleKeyObserved {
                 let key = settings.g9n9nInputMode(for: settings.selectedRemoteProfileID) == .bluetoothLogRecovery
                     ? "onboarding.remote.chromecast.btle_log_ready_detail"
@@ -267,7 +267,7 @@ extension OnboardingView {
                 if settings.g9n9nBluetoothLogRecoveryEnabled,
                    selectedControlConnected,
                    let profile = settings.selectedRemoteProfile,
-                   profile.model.isChromecastRemote,
+                   profile.model.isGoogleRemote,
                    profile.hidFingerprint == nil {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .top, spacing: 6) {

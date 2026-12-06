@@ -442,7 +442,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         guard !settings.isOnboardingComplete,
               settings.onboardingPurpose != .integration,
               let targetID = profileID ?? settings.selectedRemoteProfileID,
-              settings.remoteDeviceProfiles.contains(where: { $0.id == targetID && $0.model.isChromecastRemote })
+              settings.remoteDeviceProfiles.contains(where: { $0.id == targetID && $0.model.isGoogleRemote })
         else { return }
         settings.setG9N9NInputMode(mode, for: targetID)
         for monitor in Array(hidMonitors.values) + (discoveryHIDMonitor.map { [$0] } ?? [])

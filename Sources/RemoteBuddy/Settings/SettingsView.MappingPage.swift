@@ -65,7 +65,7 @@ extension SettingsView {
     }
 
     private var isSelectedChromecastBluetoothLogRecovery: Bool {
-        settings.selectedRemoteProfile?.model.isChromecastRemote == true &&
+        settings.selectedRemoteProfile?.model.isGoogleRemote == true &&
             settings.g9n9nInputMode(for: settings.selectedRemoteProfileID) == .bluetoothLogRecovery
     }
 

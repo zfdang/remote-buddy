@@ -203,7 +203,7 @@ extension OnboardingView {
             microphoneReady: onboardingAudioReady, voiceKeyMode: settings.voiceKeyMode,
             tapModeEnabled: settings.voiceFnTapModeEnabled, voiceTool: settings.onboardingVoiceTool,
             binding: settings.verifiedVoiceToolBinding,
-            g9n9nInputMode: profile?.model.isChromecastRemote == true ? profile?.effectiveG9N9NInputMode : nil)
+            g9n9nInputMode: profile?.model.isGoogleRemote == true ? profile?.effectiveG9N9NInputMode : nil)
     }
 
     var completeContent: some View {
@@ -404,7 +404,7 @@ extension OnboardingView {
             return false
         }
         if settings.onboardingStep == .remote,
-           settings.onboardingControlSource == .chromecastRemote,
+           (settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote),
            failure == .remoteButtonNotReady {
             return false
         }

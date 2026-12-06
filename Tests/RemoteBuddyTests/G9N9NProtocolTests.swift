@@ -74,7 +74,10 @@ struct G9N9NProtocolTests {
         let matches = HIDRemoteMonitor.deviceMatchingCriteria(includeXiaomi: xiaomi, includeGoogle: google)
         var allowed: Set<String> = []
         if xiaomi { allowed.insert("10007:12984") }
-        if google { allowed.insert("\(G9N9NProtocol.vendorID):\(G9N9NProtocol.productID)") }
+        if google {
+            allowed.insert("\(G9N9NProtocol.vendorID):\(G9N9NProtocol.productID)")
+            allowed.insert("\(G9N9NProtocol.vendorID):\(G9N9NProtocol.googleStreamerProductID)")
+        }
         #expect(matches.count == allowed.count)
         for match in matches {
             // Every OR clause needs identifiers: IOKit ignores a Product-only
@@ -127,18 +130,32 @@ struct G9N9NProtocolTests {
         try #require(ATVVCapabilities.parse(Data(bytes), allowingLegacyLayout: false))
     }
 
-    @Test func discoveryDoesNotAdoptEveryAtvvDeviceOrTheStreamerModel() {
+    @Test func discoveryAdoptsG9N9NAndGY3LEWhileRejectingUnrelatedAtvvDevices() {
         let id = UUID()
-        #expect(!VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
-            advertisesVoiceService: true, name: "Chromecast Remote", advertisedName: nil).isAdopted)
-        #expect(VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
-            advertisesVoiceService: true, name: "Chromecast Remote", advertisedName: nil,
-            allowsG9N9N: true).isAdopted)
-        for name in ["RemoteG10", "GY3LE", "Google TV Streamer", "Unrelated microphone"] {
+        for name in ["Chromecast Remote", "Google TV Remote", "GY3LE"] {
+            #expect(!VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
+                advertisesVoiceService: true, name: name, advertisedName: nil).isAdopted)
+            #expect(VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
+                advertisesVoiceService: true, name: name, advertisedName: nil,
+                allowsG9N9N: true).isAdopted)
+        }
+        for name in ["RemoteG10", "Google TV Streamer", "Unrelated microphone"] {
             #expect(!VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
                 advertisesVoiceService: true, name: name, advertisedName: nil,
                 allowsG9N9N: true).isAdopted)
         }
+    }
+
+    @Test func googleStreamerIdentityAndCapabilitiesBecomeReadyAsGY3LE() throws {
+        let caps = try capabilities()
+        let pnp = try #require(RemoteHIDIdentity.fromPnP(Data([1, 0xD1, 0x18, 0x51, 0x94, 0x01, 0x00])))
+        #expect(pnp == .googleStreamer)
+        var readiness = G9N9NReadiness()
+        #expect(readiness.acceptIdentity(pnp))
+        #expect(readiness.identifiedModel == .googleStreamerVoiceRemote)
+        #expect(!readiness.isReady)
+        #expect(readiness.acceptCapabilities(caps))
+        #expect(readiness.isReady)
     }
 
     @Test func identityAndAudioDiscoveryCanFinishInEitherOrder() throws {

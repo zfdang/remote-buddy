@@ -184,6 +184,7 @@ final class HIDRemoteMonitor {
     let allowsG9N9N: Bool
     let allowsT1Remote: Bool
     var currentReportIsGoogle = false
+    var currentReportGoogleModel: RemoteModel?
     /// Reports recovered from the BTLEServer log never reached macOS, so no native key event follows them.
     var currentReportOrigin: HIDReportOrigin = .iohid
     var btleLogActiveUsages = Set<UInt16>()
@@ -208,7 +209,7 @@ final class HIDRemoteMonitor {
     var currentReportDescriptor: Data?
     var googleIndexedReportsIncludeID = false
     var reportedModel: RemoteModel {
-        if currentReportIsGoogle { return .chromecastVoiceRemote }
+        if currentReportIsGoogle { return currentReportGoogleModel ?? .chromecastVoiceRemote }
         if currentReportIsT1 { return .t1Remote }
         return .unknown
     }
@@ -447,7 +448,7 @@ final class HIDRemoteMonitor {
         // An absent service is a normal reconnect state. Observe matching devices so
         // their arrival can reapply mappings, but never open or route unsafe input.
         let waitingForServices = waitForMatchingServices && !powerKeySuppressed &&
-            targetFingerprint != nil && targetModel?.isChromecastRemote != true
+            targetFingerprint != nil && targetModel?.isGoogleRemote != true
         isWaitingForMatchingServices = waitingForServices
         let families = Self.monitorFamilies(targetModel: targetModel,
             powerKeySuppressed: powerKeySuppressed || waitingForServices, allowsGoogle: allowsG9N9N)

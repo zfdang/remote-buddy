@@ -17,11 +17,14 @@ extension BridgeAppModel {
         guard case .ready = bridge.state,
               let profileID = remoteProfileID(for: bridge),
               let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .t1Remote].contains(profile.model)
+              [RemoteModel.rc001, .rc003, .chromecastVoiceRemote, .googleStreamerVoiceRemote, .t1Remote].contains(profile.model)
         else { return }
-        let fallbackIdentity: RemoteHIDIdentity = profile.model.isChromecastRemote
-            ? .chromecast
-            : (profile.model.isT1Remote ? .t1Remote : .xiaomi)
+        let fallbackIdentity: RemoteHIDIdentity = switch profile.model {
+        case .chromecastVoiceRemote: .chromecast
+        case .googleStreamerVoiceRemote: .googleStreamer
+        case .t1Remote: .t1Remote
+        default: .xiaomi
+        }
         let identity = bridge.reportedHIDIdentity ?? fallbackIdentity
         if !identity.isStandard {
             guard !settings.isOnboardingComplete, settings.selectedRemoteProfileID == profileID,
@@ -71,15 +74,15 @@ extension BridgeAppModel {
         ) {
             return matched
         }
-        // When a Chromecast remote's macOS Bluetooth name differs from its HID name
-        // (or has not resolved yet), fall back to a unique unbound standard 18D1:9450 candidate.
-        guard model.isChromecastRemote, identity == .chromecast else {
+        // When a Google remote's macOS Bluetooth name differs from its HID name
+        // (or has not resolved yet), fall back to a unique unbound standard candidate.
+        guard model.isGoogleRemote, identity.googleRemoteModel == model else {
             return nil
         }
-        let chromecastMatches = RemoteHIDCandidate.unambiguous(unboundCandidates).filter {
-            $0.binding.identity == .chromecast
+        let googleMatches = RemoteHIDCandidate.unambiguous(unboundCandidates).filter {
+            $0.binding.identity == identity
         }
-        return chromecastMatches.count == 1 ? chromecastMatches.first : nil
+        return googleMatches.count == 1 ? googleMatches.first : nil
     }
 
     static func canLearnHIDIdentity(model: RemoteModel, source: OnboardingControlSource) -> Bool {
@@ -93,7 +96,7 @@ extension BridgeAppModel {
     }
 
     static func showsManualCompatibleHIDPicker(model: RemoteModel, source: OnboardingControlSource) -> Bool {
-        !model.isChromecastRemote && canLearnHIDIdentity(model: model, source: source)
+        !model.isGoogleRemote && canLearnHIDIdentity(model: model, source: source)
     }
 
     @discardableResult
@@ -103,9 +106,11 @@ extension BridgeAppModel {
               let identifier = profile.bluetoothIdentifier,
               let bridge = connections.bridges[identifier], case .ready = bridge.state,
               !profile.model.isChromecastRemote || bridge.identifiedModel == .chromecastVoiceRemote,
+              !profile.model.isGoogleStreamerRemote || bridge.identifiedModel == .googleStreamerVoiceRemote,
               !profile.model.isT1Remote || bridge.identifiedModel == .t1Remote,
               candidate.binding.identity != .xiaomi || !profile.model.isATVVRemote,
               candidate.binding.identity != .chromecast || profile.model.isChromecastRemote,
+              candidate.binding.identity != .googleStreamer || profile.model.isGoogleStreamerRemote,
               candidate.binding.identity != .t1Remote || profile.model.isT1Remote,
               RemoteHIDCandidate.available().contains(candidate),
               !isStreaming, !voiceKeyLatch.isHeld,

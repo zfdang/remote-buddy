@@ -44,12 +44,12 @@ struct ConnectionDeviceUsageGuide: Equatable {
             return xiaomiGuide()
         case .t1Remote:
             return t1Guide(minutes: voiceAutoStopDuration.minutes)
-        case .chromecastVoiceRemote:
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
             return chromecastGuide(
                 voiceMode: profile.effectiveG9N9NVoiceButtonMode,
                 minutes: voiceAutoStopDuration.minutes
             )
-        case .appleSiriRemoteA2540, .appleSiriRemoteA2854, .googleStreamerVoiceRemote, .unknown:
+        case .appleSiriRemoteA2540, .appleSiriRemoteA2854, .unknown:
             return nil
         }
     }

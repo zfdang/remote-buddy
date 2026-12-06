@@ -105,7 +105,7 @@ struct LocalizationResourceDefaultTests {
         #expect(store.text(OnboardingControlSource.googleStreamerRemote.titleKey) == "Google TV Streamer 语音遥控器（GY3LE）")
         #expect(store.text(OnboardingControlSource.googleStreamerRemote.detailKey) == "支持按住说话或按一次说话。")
         #expect(RemoteButton.star.displayName(using: store) == "星号键")
-        #expect(RemoteButton.star.shortDisplayName(using: store) == "★")
+        #expect(RemoteButton.star.shortLabel(using: store) == "★")
 
         let unknownProfile = RemoteDeviceProfile(
             model: .unknown,
@@ -125,7 +125,7 @@ struct LocalizationResourceDefaultTests {
         #expect(store.text(OnboardingControlSource.googleStreamerRemote.titleKey) == "Google TV Streamer Voice Remote (GY3LE)")
         #expect(store.text(OnboardingControlSource.googleStreamerRemote.detailKey) == "Choose hold-to-talk or tap once to start and again to stop.")
         #expect(RemoteButton.star.displayName(using: store) == "Star button")
-        #expect(RemoteButton.star.shortDisplayName(using: store) == "★")
+        #expect(RemoteButton.star.shortLabel(using: store) == "★")
         #expect(store.text(unknownProfile.displayNameFallbackKey) == "Unrecognized Remote")
     }
 

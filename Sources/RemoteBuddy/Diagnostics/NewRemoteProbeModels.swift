@@ -279,10 +279,17 @@ struct NewRemoteProbeAudioPacketSummary: Equatable, Codable {
     let byteCount: Int
 }
 
-/// Privacy-safe protocol metadata summary of BLE audio stream packets.
+struct NewRemoteProbeAudioPacketSample: Equatable, Codable {
+    let elapsedMilliseconds: Int
+    let byteCount: Int
+    let payloadHex: String
+}
+
+/// Protocol metadata and bounded raw voice frame sample summary of BLE audio stream packets.
 /// Stores packet counts, byte lengths, relative packet timing for the first 24 packets,
-/// and leading protocol header prefixes (up to 16 hex bytes of the first 8 packets),
-/// without decoding or saving any voice audio or transcripts.
+/// leading protocol header prefixes (up to 16 hex bytes of the first 8 packets), and up to
+/// 640 bytes / 32 packets of complete raw packet hex (first 3-5 frames) to verify framing
+/// and codec endianness without decoding or saving full voice recordings or transcripts.
 struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     var characteristicUUIDs: [String] = []
     var packetCount: Int = 0
@@ -293,10 +300,14 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
     var lastPacketElapsedMilliseconds: Int? = nil
     var sampleHeaderPrefixesHex: [String] = []
     var samplePacketTimeline: [NewRemoteProbeAudioPacketSummary] = []
+    var sampleAudioPackets: [NewRemoteProbeAudioPacketSample] = []
+    var sampleAudioBytes: Int = 0
 
     static let maxSampleHeaderCount = 8
     static let maxHeaderPrefixBytes = 16
     static let maxSamplePacketTimelineCount = 24
+    static let maxSampleAudioPackets = 32
+    static let maxSampleAudioBytes = 640
 
     var streamDurationMilliseconds: Int {
         guard let first = firstPacketElapsedMilliseconds, let last = lastPacketElapsedMilliseconds else {
@@ -341,6 +352,30 @@ struct NewRemoteProbeAudioStreamStats: Equatable, Codable {
             let prefix = data.prefix(Self.maxHeaderPrefixBytes)
             let hex = prefix.map { String(format: "%02X", $0) }.joined(separator: " ")
             sampleHeaderPrefixesHex.append("\(data.count)B: \(hex)")
+        }
+        if sampleAudioPackets.count < Self.maxSampleAudioPackets {
+            if sampleAudioBytes + data.count <= Self.maxSampleAudioBytes {
+                let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
+                sampleAudioPackets.append(
+                    NewRemoteProbeAudioPacketSample(
+                        elapsedMilliseconds: elapsedMilliseconds,
+                        byteCount: data.count,
+                        payloadHex: hex
+                    )
+                )
+                sampleAudioBytes += data.count
+            } else if sampleAudioPackets.isEmpty, !data.isEmpty {
+                let clipped = data.prefix(Self.maxSampleAudioBytes)
+                let hex = clipped.map { String(format: "%02X", $0) }.joined(separator: " ")
+                sampleAudioPackets.append(
+                    NewRemoteProbeAudioPacketSample(
+                        elapsedMilliseconds: elapsedMilliseconds,
+                        byteCount: data.count,
+                        payloadHex: hex
+                    )
+                )
+                sampleAudioBytes = clipped.count
+            }
         }
     }
 }
@@ -585,7 +620,7 @@ struct NewRemoteProbeReport: Equatable {
         var lines: [String] = []
         lines.append("RemoteBuddy New Remote Probe Log")
         lines.append("probe_schema=2")
-        lines.append("privacy_note=gatt_hid_keycode_protocol_metadata_only_no_audio_or_transcripts")
+        lines.append("privacy_note=gatt_hid_keycode_protocol_metadata_and_bounded_voice_frame_samples_no_full_audio_or_transcripts")
         lines.append("generated_at=\(timestampFormatter.string(from: generatedAt))")
         lines.append("app_version=\(appVersion)")
         lines.append("app_build=\(appBuild)")
@@ -773,6 +808,20 @@ struct NewRemoteProbeReport: Equatable {
                 "+\(max(0, entry.elapsedMilliseconds - baseMs))ms:\(entry.byteCount)B"
             }
             lines.append("  audio_packet_timeline=\(timeline.joined(separator: " "))")
+        }
+        if !attempt.audioStreamStats.sampleAudioPackets.isEmpty {
+            let baseMs = attempt.audioStreamStats.firstPacketElapsedMilliseconds
+                ?? attempt.audioStreamStats.sampleAudioPackets[0].elapsedMilliseconds
+            lines.append(
+                "  audio_frame_sample_packets=\(attempt.audioStreamStats.sampleAudioPackets.count) " +
+                    "audio_frame_sample_bytes=\(attempt.audioStreamStats.sampleAudioBytes)"
+            )
+            for (index, sample) in attempt.audioStreamStats.sampleAudioPackets.enumerated() {
+                lines.append(
+                    "  AUDIO_SAMPLE #\(index + 1) +\(max(0, sample.elapsedMilliseconds - baseMs))ms " +
+                        "bytes=\(sample.byteCount) hex=\(sample.payloadHex)"
+                )
+            }
         }
         for event in attempt.controlEvents.prefix(40) {
             if let hex = event.payloadHex {

@@ -601,12 +601,6 @@ extension SettingsView {
             }
 
             HStack(spacing: 8) {
-                Button(localization.text("open_url.shortcuts_template")) {
-                    openURLTestFeedback = nil
-                    setMappingURLString("shortcuts://run-shortcut?name=", for: button, trigger: trigger)
-                }
-                .compatibilityButtonStyle(.standard)
-
                 Spacer()
 
                 Button(localization.text("common.action.clear")) {

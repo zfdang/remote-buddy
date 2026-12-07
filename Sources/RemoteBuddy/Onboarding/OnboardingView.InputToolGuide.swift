@@ -545,6 +545,7 @@ private struct OnboardingInputMethodGuideView<StepContent: View>: View {
                 .foregroundStyle(
                     isViewed ? Color.green : isSelected ? Color.white : Color.primary
                 )
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: stepTitle(step.titleKey))

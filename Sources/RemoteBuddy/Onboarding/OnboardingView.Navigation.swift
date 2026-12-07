@@ -96,7 +96,10 @@ extension OnboardingView {
                             "\(progress.viewed)", "\(progress.total)"
                         ]).text(using: localization))
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
                             .fixedSize()
                             .accessibilityIdentifier("onboarding.guide.progress")
                     }

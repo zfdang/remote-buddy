@@ -586,6 +586,21 @@ extension SettingsView {
             }
 
             HStack(spacing: 8) {
+                TextField(localization.text("open_url.shortcuts_name_placeholder"), text: $shortcutNameDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12))
+                    .accessibilityIdentifier("button-mapping.shortcuts-name-field")
+
+                Button(localization.text("open_url.shortcuts_generate")) {
+                    guard let url = CustomActionURLPolicy.shortcutsRunURL(name: shortcutNameDraft) else { return }
+                    openURLTestFeedback = nil
+                    setMappingURLString(url.absoluteString, for: button, trigger: trigger)
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(CustomActionURLPolicy.shortcutsRunURL(name: shortcutNameDraft) == nil)
+            }
+
+            HStack(spacing: 8) {
                 Button(localization.text("open_url.shortcuts_template")) {
                     openURLTestFeedback = nil
                     setMappingURLString("shortcuts://run-shortcut?name=", for: button, trigger: trigger)

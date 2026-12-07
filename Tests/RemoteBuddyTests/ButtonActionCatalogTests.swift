@@ -284,6 +284,30 @@ struct ButtonActionCatalogTests {
         #expect(double.urlString == "shortcuts://run-shortcut?name=Combo")
     }
 
+    @Test func shortcutsRunURLPercentEncodesPlainNames() {
+        #expect(CustomActionURLPolicy.shortcutsRunURL(name: nil) == nil)
+        #expect(CustomActionURLPolicy.shortcutsRunURL(name: "   ") == nil)
+
+        let name = " 早安工作流 & Q1 "
+        guard let url = CustomActionURLPolicy.shortcutsRunURL(name: name) else {
+            Issue.record("expected encoded shortcuts URL")
+            return
+        }
+        #expect(url.scheme == "shortcuts")
+        #expect(url.host == "run-shortcut")
+        let absolute = url.absoluteString
+        #expect(absolute.hasPrefix("shortcuts://run-shortcut?name="))
+        #expect(absolute.contains("%20"))
+        #expect(!absolute.contains(" "))
+        #expect(!absolute.contains("&"))
+
+        let decodedName = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "name" })?.value
+        #expect(decodedName == "早安工作流 & Q1")
+        #expect(CustomActionURLPolicy.validatedURL(from: absolute) != nil)
+        #expect(CustomActionURLPolicy.summaryLabel(for: absolute) == "shortcuts: 早安工作流 & Q1")
+    }
+
     @Test @MainActor func textSnippetActionValidatesAndPersistsAcrossProfilesAndOverrides() throws {
         #expect(ButtonAction.textSnippet.category == .commonPhrases)
         #expect(ButtonAction.textSnippet.requiresNonSecureInput == true)

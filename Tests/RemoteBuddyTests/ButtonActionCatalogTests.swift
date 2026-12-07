@@ -308,6 +308,16 @@ struct ButtonActionCatalogTests {
         #expect(CustomActionURLPolicy.summaryLabel(for: absolute) == "shortcuts: 早安工作流 & Q1")
     }
 
+    @Test func shortcutNameDecodesGeneratedAndRawURLs() {
+        let generated = CustomActionURLPolicy.shortcutsRunURL(name: " 早安工作流 & Q1 ")
+        #expect(generated != nil)
+        #expect(CustomActionURLPolicy.shortcutName(from: generated?.absoluteString) == "早安工作流 & Q1")
+        #expect(CustomActionURLPolicy.shortcutName(from: "shortcuts://run-shortcut?name=%E6%97%A9%E5%AE%89") == "早安")
+        #expect(CustomActionURLPolicy.shortcutName(from: "shortcuts://run-shortcut?name=") == nil)
+        #expect(CustomActionURLPolicy.shortcutName(from: "https://example.com") == nil)
+        #expect(CustomActionURLPolicy.shortcutName(from: nil) == nil)
+    }
+
     @Test @MainActor func textSnippetActionValidatesAndPersistsAcrossProfilesAndOverrides() throws {
         #expect(ButtonAction.textSnippet.category == .commonPhrases)
         #expect(ButtonAction.textSnippet.requiresNonSecureInput == true)

@@ -639,6 +639,7 @@
 "onboarding.voice_tool.guide.title" = "Set up your voice app";
 "onboarding.voice_tool.guide.detail" = "Review every step for the selected app. Remote Buddy never changes third-party settings.";
 "onboarding.voice_tool.guide.continue_hint" = "View each setup step on the right before continuing.";
+"onboarding.voice_tool.guide.progress" = "%1$@ of %2$@ viewed";
 "onboarding.voice_tool.guide.microphone_hint" = "Confirm the microphone choice in step 3 before continuing.";
 "onboarding.voice_tool.guide.microphone_detail" = "In %@’s voice input settings, choose automatic microphone selection if available. Otherwise, choose “%@”.";
 "onboarding.voice_tool.guide.match_shortcut" = "Shortcut: %@ · Mode: %@";

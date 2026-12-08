@@ -17,6 +17,23 @@ struct ComposerCoordinateFallback: Sendable {
     let minimumWindowWidth: Double
     let minimumWindowHeight: Double
     let maximumBottomInset: Double
+    let preferredWindowTitles: [String]
+
+    init(
+        horizontalRatio: Double,
+        verticalRatio: Double,
+        minimumWindowWidth: Double,
+        minimumWindowHeight: Double,
+        maximumBottomInset: Double,
+        preferredWindowTitles: [String] = []
+    ) {
+        self.horizontalRatio = horizontalRatio
+        self.verticalRatio = verticalRatio
+        self.minimumWindowWidth = minimumWindowWidth
+        self.minimumWindowHeight = minimumWindowHeight
+        self.maximumBottomInset = maximumBottomInset
+        self.preferredWindowTitles = preferredWindowTitles
+    }
 }
 
 struct ComposerFocusProfile: Sendable {

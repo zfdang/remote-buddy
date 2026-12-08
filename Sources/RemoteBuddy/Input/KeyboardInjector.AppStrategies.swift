@@ -26,8 +26,9 @@ extension KeyboardInjector {
         _ windows: [(title: String, frame: CGRect)]
     ) -> CGRect? {
         let eligible = windows.filter { weChatComposerFocusPoint(windowFrame: $0.frame) != nil }
-        // 主窗口标题为「微信 / WeChat」；独立聊天窗口的标题是联系人名，也要能命中。
-        let titled = eligible.filter { $0.title == "微信" || $0.title == "WeChat" }
+        // 主窗口标题优先；独立聊天窗口的标题是联系人名，也要能命中。
+        let preferredTitles = AppIntegrationCatalog.definition(for: .weChat).focus.coordinateFallback?.preferredWindowTitles ?? []
+        let titled = eligible.filter { preferredTitles.contains($0.title) }
         let pool = titled.isEmpty ? eligible : titled
         return pool.map(\.frame).max { $0.width * $0.height < $1.width * $1.height }
     }

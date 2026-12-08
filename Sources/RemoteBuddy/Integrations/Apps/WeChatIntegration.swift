@@ -21,7 +21,8 @@ enum WeChatIntegration {
                 verticalRatio: 0.85,
                 minimumWindowWidth: 320,
                 minimumWindowHeight: 400,
-                maximumBottomInset: 100
+                maximumBottomInset: 100,
+                preferredWindowTitles: ["微信", "WeChat"]
             )
         )
     )

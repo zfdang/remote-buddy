@@ -86,6 +86,7 @@ struct AppIntegrationCatalogTests {
         #expect(AppIntegrationCatalog.isExcludedComposerText("Search field"))
         #expect(!AppIntegrationCatalog.isExcludedComposerText("message input"))
         #expect(AppIntegrationCatalog.definition(for: .weChat).focus.coordinateFallback?.horizontalRatio == 0.68)
+        #expect(AppIntegrationCatalog.definition(for: .weChat).focus.coordinateFallback?.preferredWindowTitles == ["微信", "WeChat"])
     }
 
     @Test func weChatScoresOnlyItsVerifiedComposerIdentifier() {

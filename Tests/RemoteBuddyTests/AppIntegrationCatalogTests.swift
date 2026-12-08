@@ -119,4 +119,23 @@ struct AppIntegrationCatalogTests {
         )
         #expect(definition.launchBundleIdentifiers == ["com.example.primary"])
     }
+
+    @Test func composerFocusProfileNormalizesEvidenceStringsOnInit() {
+        let profile = ComposerFocusProfile(
+            verifiedExactRawLabels: ["Message Input"],
+            verifiedExactIdentifiers: ["Prompt-Textarea"],
+            verifiedNormalizedLabels: ["Write your draft…"],
+            verifiedTextAreaLabels: ["Prompt."],
+            verifiedTextAreaLabelPrefixes: ["Describe a task…"],
+            exactComposerIdentifier: "Chat_Input_Field",
+            specificHints: ["Ask Anything"]
+        )
+        #expect(profile.verifiedExactRawLabels == ["message input"])
+        #expect(profile.verifiedExactIdentifiers == ["prompt-textarea"])
+        #expect(profile.verifiedNormalizedLabels == ["write your draft"])
+        #expect(profile.verifiedTextAreaLabels == ["prompt"])
+        #expect(profile.verifiedTextAreaLabelPrefixes == ["describe a task"])
+        #expect(profile.exactComposerIdentifier == "Chat_Input_Field")
+        #expect(profile.specificHints == ["ask anything"])
+    }
 }

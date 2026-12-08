@@ -52,15 +52,15 @@ struct ComposerFocusProfile: Sendable {
         specificHints: [String] = [],
         coordinateFallback: ComposerCoordinateFallback? = nil
     ) {
-        self.verifiedExactRawLabels = verifiedExactRawLabels
-        self.verifiedExactIdentifiers = verifiedExactIdentifiers
-        self.verifiedNormalizedLabels = verifiedNormalizedLabels
-        self.verifiedTextAreaLabels = verifiedTextAreaLabels
-        self.verifiedTextAreaLabelPrefixes = verifiedTextAreaLabelPrefixes
+        self.verifiedExactRawLabels = verifiedExactRawLabels.map { $0.lowercased() }
+        self.verifiedExactIdentifiers = verifiedExactIdentifiers.map { $0.lowercased() }
+        self.verifiedNormalizedLabels = verifiedNormalizedLabels.map(AppIntegrationCatalog.normalizedLabel)
+        self.verifiedTextAreaLabels = verifiedTextAreaLabels.map(AppIntegrationCatalog.normalizedLabel)
+        self.verifiedTextAreaLabelPrefixes = verifiedTextAreaLabelPrefixes.map(AppIntegrationCatalog.normalizedLabel)
         self.verifiedControl = verifiedControl
         self.verifiedOnly = verifiedOnly
         self.exactComposerIdentifier = exactComposerIdentifier
-        self.specificHints = specificHints
+        self.specificHints = specificHints.map { $0.lowercased() }
         self.coordinateFallback = coordinateFallback
     }
 

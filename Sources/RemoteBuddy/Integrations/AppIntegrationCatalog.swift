@@ -212,16 +212,19 @@ enum AppIntegrationCatalog {
         "输入消息", "消息输入", "发送消息"
     ]
 
+    private static let excludedComposerTerms: [String] = [
+        "search", "find", "filter", "password", "passcode", "secret", "api key",
+        "token", "rename", "title", "terminal", "console", "monaco", "code editor",
+        "搜索", "查找", "筛选", "密码", "密钥", "令牌", "重命名", "标题", "终端", "代码编辑器"
+    ]
+
     static func containsHint(_ hints: [String], in text: String) -> Bool {
-        hints.contains { text.contains($0) }
+        let normalized = text.lowercased()
+        return hints.contains { normalized.contains($0.lowercased()) }
     }
 
     static func isExcludedComposerText(_ text: String) -> Bool {
-        let excluded = [
-            "search", "find", "filter", "password", "passcode", "secret", "api key",
-            "token", "rename", "title", "terminal", "console", "monaco", "code editor",
-            "搜索", "查找", "筛选", "密码", "密钥", "令牌", "重命名", "标题", "终端", "代码编辑器"
-        ]
-        return excluded.contains { text.contains($0) }
+        let normalized = text.lowercased()
+        return excludedComposerTerms.contains { normalized.contains($0) }
     }
 }

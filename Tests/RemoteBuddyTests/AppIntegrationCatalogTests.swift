@@ -63,7 +63,11 @@ struct AppIntegrationCatalogTests {
             localization.select(language)
             for definition in AppIntegrationCatalog.all {
                 #expect(!definition.displayName(using: localization).isEmpty)
+                if let titleKey = definition.titleLocalizationKey {
+                    #expect(localization.text(titleKey) != titleKey)
+                }
                 #expect(!localization.text(definition.detailKey).isEmpty)
+                #expect(localization.text(definition.detailKey) != definition.detailKey)
                 #expect(definition.integration.displayName(using: localization) == definition.displayName(using: localization))
                 #expect(definition.integration.detailKey == definition.detailKey)
             }
@@ -79,6 +83,7 @@ struct AppIntegrationCatalogTests {
         #expect(AppIntegrationCatalog.normalizedLabel("Write your draft…") == "write your draft")
         #expect(AppIntegrationCatalog.containsHint(AppIntegrationCatalog.commonComposerHints, in: "Message input"))
         #expect(AppIntegrationCatalog.isExcludedComposerText("search field"))
+        #expect(AppIntegrationCatalog.isExcludedComposerText("Search field"))
         #expect(!AppIntegrationCatalog.isExcludedComposerText("message input"))
         #expect(AppIntegrationCatalog.definition(for: .weChat).focus.coordinateFallback?.horizontalRatio == 0.68)
     }

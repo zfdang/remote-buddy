@@ -1024,6 +1024,7 @@ struct HeldVoiceShortcutTests {
         #expect(loaded.voiceTapModeEnabled)
         #expect(defaults.object(forKey: "voiceTapModeEnabled") != nil)
         #expect(defaults.bool(forKey: "voiceTapModeEnabled"))
+        #expect(defaults.object(forKey: "voiceFnTapModeEnabled") == nil)
         #expect(loaded.onboardingVoiceTrigger?.voiceTapModeEnabled == true)
 
         let reencoded = try JSONEncoder().encode(
@@ -1039,6 +1040,12 @@ struct HeldVoiceShortcutTests {
         loaded.voiceTapModeEnabled = false
         let reloaded = AppSettings(defaults: defaults)
         #expect(!reloaded.voiceTapModeEnabled)
+
+        // If a stale legacy key coexists with the new key, keep the new value and remove the legacy key.
+        defaults.set(true, forKey: "voiceFnTapModeEnabled")
+        let cleaned = AppSettings(defaults: defaults)
+        #expect(!cleaned.voiceTapModeEnabled)
+        #expect(defaults.object(forKey: "voiceFnTapModeEnabled") == nil)
     }
 
 }

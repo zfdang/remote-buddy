@@ -607,10 +607,14 @@ final class AppSettings: ObservableObject {
         g9n9nBluetoothLogRecoveryEnabled = defaults.bool(forKey: Keys.g9n9nBluetoothLogRecoveryEnabled)
         if defaults.object(forKey: Keys.voiceTapModeEnabled) != nil {
             voiceTapModeEnabled = defaults.bool(forKey: Keys.voiceTapModeEnabled)
+            if defaults.object(forKey: Keys.legacyVoiceFnTapModeEnabled) != nil {
+                defaults.removeObject(forKey: Keys.legacyVoiceFnTapModeEnabled)
+            }
         } else if defaults.object(forKey: Keys.legacyVoiceFnTapModeEnabled) != nil {
             let migrated = defaults.bool(forKey: Keys.legacyVoiceFnTapModeEnabled)
             voiceTapModeEnabled = migrated
             defaults.set(migrated, forKey: Keys.voiceTapModeEnabled)
+            defaults.removeObject(forKey: Keys.legacyVoiceFnTapModeEnabled)
         } else {
             voiceTapModeEnabled = false
         }

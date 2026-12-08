@@ -765,7 +765,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         let trimmed = freeformButtonLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let customID = "custom-\(UUID().uuidString.prefix(8))"
-        let hasEvents = !freeformButtonEvents.isEmpty || !freeformButtonMacOSKeyEvents.isEmpty || !freeformButtonBTLEEvents.isEmpty
+        let hasEvents = freeformButtonEvents.contains(where: \.shouldMarkButtonCaptured) ||
+            !freeformButtonMacOSKeyEvents.isEmpty ||
+            freeformButtonBTLEEvents.contains(where: \.shouldMarkButtonCaptured)
         let record = NewRemoteProbeButtonRecord(
             customID: customID,
             customLabel: trimmed,
@@ -818,6 +820,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         buttonRecords[index].status = .pending
         buttonRecords[index].events.removeAll()
         buttonRecords[index].macOSKeyEvents.removeAll()
+        buttonRecords[index].btleServerEvents.removeAll()
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -874,7 +877,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].events.count < 20 {
             buttonRecords[index].events.append(sample)
-            buttonRecords[index].status = .captured
+            if sample.shouldMarkButtonCaptured {
+                buttonRecords[index].status = .captured
+            }
         }
     }
 
@@ -917,7 +922,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
         if buttonRecords[index].events.count < 20 {
             buttonRecords[index].events.append(sample)
-            buttonRecords[index].status = .captured
+            if sample.shouldMarkButtonCaptured {
+                buttonRecords[index].status = .captured
+            }
         }
     }
 

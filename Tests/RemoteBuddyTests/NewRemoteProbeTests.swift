@@ -444,4 +444,110 @@ struct NewRemoteProbeTests {
         ))
         #expect(pending.isEmpty)
     }
+
+    @Test func hidEventSampleFiltersAllZeroReleaseReportsAndValues() {
+        let report2Press = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 100,
+            kind: "report",
+            reportID: 2,
+            byteCount: 3,
+            rawHex: "02 05 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(!report2Press.isAllZeroRelease)
+        #expect(report2Press.shouldMarkButtonCaptured)
+
+        let report2Release = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 200,
+            kind: "report",
+            reportID: 2,
+            byteCount: 3,
+            rawHex: "02 00 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(report2Release.isAllZeroRelease)
+        #expect(!report2Release.shouldMarkButtonCaptured)
+
+        let report1Release = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 300,
+            kind: "report",
+            reportID: 1,
+            byteCount: 7,
+            rawHex: "01 00 00 00 00 00 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(report1Release.isAllZeroRelease)
+        #expect(!report1Release.shouldMarkButtonCaptured)
+
+        let report1Press = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 310,
+            kind: "report",
+            reportID: 1,
+            byteCount: 7,
+            rawHex: "01 01 00 00 00 00 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(!report1Press.isAllZeroRelease)
+        #expect(report1Press.shouldMarkButtonCaptured)
+
+        let report0Release = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 400,
+            kind: "report",
+            reportID: 0,
+            byteCount: 8,
+            rawHex: "00 00 00 00 00 00 00 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(report0Release.isAllZeroRelease)
+        #expect(!report0Release.shouldMarkButtonCaptured)
+
+        let report0Press = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 410,
+            kind: "report",
+            reportID: 0,
+            byteCount: 8,
+            rawHex: "00 01 00 00 00 00 00 00",
+            usagePage: nil,
+            usage: nil,
+            integerValue: nil
+        )
+        #expect(!report0Press.isAllZeroRelease)
+        #expect(report0Press.shouldMarkButtonCaptured)
+
+        let valuePress = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 500,
+            kind: "value",
+            reportID: 2,
+            byteCount: nil,
+            rawHex: nil,
+            usagePage: 0x0C,
+            usage: 0x41,
+            integerValue: 1
+        )
+        #expect(!valuePress.isAllZeroRelease)
+        #expect(valuePress.shouldMarkButtonCaptured)
+
+        let valueRelease = NewRemoteProbeHIDEventSample(
+            elapsedMilliseconds: 550,
+            kind: "value",
+            reportID: 2,
+            byteCount: nil,
+            rawHex: nil,
+            usagePage: 0x0C,
+            usage: 0x41,
+            integerValue: 0
+        )
+        #expect(valueRelease.isAllZeroRelease)
+        #expect(!valueRelease.shouldMarkButtonCaptured)
+    }
 }

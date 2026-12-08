@@ -100,6 +100,28 @@ struct NewRemoteProbeHIDEventSample: Equatable, Codable {
     let usagePage: Int?
     let usage: Int?
     let integerValue: Int?
+
+    var isAllZeroRelease: Bool {
+        switch kind {
+        case "value":
+            return (integerValue ?? 0) == 0
+        case "report":
+            guard let rawHex, !rawHex.isEmpty else { return false }
+            let parsedBytes = rawHex.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+            guard !parsedBytes.isEmpty else { return false }
+            var payload = parsedBytes[...]
+            if reportID > 0, payload.count > 1, payload.first == UInt8(truncatingIfNeeded: reportID) {
+                payload = payload.dropFirst()
+            }
+            return !payload.isEmpty && payload.allSatisfy { $0 == 0 }
+        default:
+            return false
+        }
+    }
+
+    var shouldMarkButtonCaptured: Bool {
+        !isAllZeroRelease
+    }
 }
 
 struct NewRemoteProbeMacOSKeyEvent: Equatable, Codable {

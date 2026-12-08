@@ -410,4 +410,38 @@ struct NewRemoteProbeTests {
             allowUnattributedWhenRedacted: false
         ))
     }
+
+    @Test func btleServerConsumeAttributionPreventsCrosstalkAfterConsumingDispatch() {
+        let target = UUID()
+        let other = UUID()
+        var pending: [(peripheral: UUID, timestamp: TimeInterval)] = [
+            (target, 10.000),
+        ]
+
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 10.016,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+        #expect(pending.isEmpty)
+
+        // A second report 24ms later (e.g. mouse packet without its own dispatch) must not match target.
+        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 10.040,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+
+        // Foreign indication is consumed when a foreign report arrives so later target dispatch isn't tainted.
+        pending = [(other, 20.000)]
+        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 20.010,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+        #expect(pending.isEmpty)
+    }
 }

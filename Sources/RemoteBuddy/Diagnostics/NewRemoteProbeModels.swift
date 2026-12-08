@@ -271,6 +271,26 @@ enum NewRemoteProbeVoiceNotificationClassifier {
     }
 }
 
+struct NewRemoteProbeMicOpenCandidate: Equatable, Sendable {
+    let label: String
+    let payload: Data
+}
+
+enum NewRemoteProbeVoiceMicOpenProbe {
+    static func fallbackCandidates(
+        version: UInt16,
+        codec: UInt8,
+        primaryPayload: Data
+    ) -> [NewRemoteProbeMicOpenCandidate] {
+        let raw: [NewRemoteProbeMicOpenCandidate] = [
+            NewRemoteProbeMicOpenCandidate(label: "legacy_codec_explicit", payload: Data([0x0C, 0x00, codec])),
+            NewRemoteProbeMicOpenCandidate(label: "v10_mode_htt", payload: Data([0x0C, 0x03])),
+            NewRemoteProbeMicOpenCandidate(label: "v10_mode_ptt", payload: Data([0x0C, 0x01])),
+        ]
+        return raw.filter { $0.payload != primaryPayload }
+    }
+}
+
 struct NewRemoteProbeVoicePacketEvent: Equatable, Codable {
     let elapsedMilliseconds: Int
     let direction: String // "tx" or "rx"

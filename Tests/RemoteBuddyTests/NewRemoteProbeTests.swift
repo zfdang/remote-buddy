@@ -411,40 +411,6 @@ struct NewRemoteProbeTests {
         ))
     }
 
-    @Test func btleServerConsumeAttributionPreventsCrosstalkAfterConsumingDispatch() {
-        let target = UUID()
-        let other = UUID()
-        var pending: [(peripheral: UUID, timestamp: TimeInterval)] = [
-            (target, 10.000),
-        ]
-
-        #expect(NewRemoteProbeBTLEServerReader.consumeAttribution(
-            at: 10.016,
-            targetPeripheral: target,
-            pendingIndications: &pending,
-            allowUnattributedWhenRedacted: false
-        ))
-        #expect(pending.isEmpty)
-
-        // A second report 24ms later (e.g. mouse packet without its own dispatch) must not match target.
-        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
-            at: 10.040,
-            targetPeripheral: target,
-            pendingIndications: &pending,
-            allowUnattributedWhenRedacted: false
-        ))
-
-        // Foreign indication is consumed when a foreign report arrives so later target dispatch isn't tainted.
-        pending = [(other, 20.000)]
-        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
-            at: 20.010,
-            targetPeripheral: target,
-            pendingIndications: &pending,
-            allowUnattributedWhenRedacted: false
-        ))
-        #expect(pending.isEmpty)
-    }
-
     @Test func hidEventSampleFiltersAllZeroReleaseReportsAndValues() {
         let report2Press = NewRemoteProbeHIDEventSample(
             elapsedMilliseconds: 100,
@@ -549,5 +515,62 @@ struct NewRemoteProbeTests {
         )
         #expect(valueRelease.isAllZeroRelease)
         #expect(!valueRelease.shouldMarkButtonCaptured)
+    }
+
+    @Test func micOpenProbeFallbackCandidatesExcludePrimaryCommand() {
+        let v10Fallbacks = NewRemoteProbeVoiceMicOpenProbe.fallbackCandidates(
+            version: 0x0100,
+            codec: 0x02,
+            primaryPayload: Data([0x0C, 0x00])
+        )
+        #expect(v10Fallbacks.map(\.payload) == [
+            Data([0x0C, 0x00, 0x02]),
+            Data([0x0C, 0x03]),
+            Data([0x0C, 0x01]),
+        ])
+
+        let legacyFallbacks = NewRemoteProbeVoiceMicOpenProbe.fallbackCandidates(
+            version: 0x0004,
+            codec: 0x02,
+            primaryPayload: Data([0x0C, 0x00, 0x02])
+        )
+        #expect(legacyFallbacks.map(\.payload) == [
+            Data([0x0C, 0x03]),
+            Data([0x0C, 0x01]),
+        ])
+    }
+
+    @Test func btleServerConsumeAttributionPreventsCrosstalkAfterConsumingDispatch() {
+        let target = UUID()
+        let other = UUID()
+        var pending: [(peripheral: UUID, timestamp: TimeInterval)] = [
+            (target, 10.000),
+        ]
+
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 10.016,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+        #expect(pending.isEmpty)
+
+        // A second report 24ms later (e.g. mouse packet without its own dispatch) must not match target.
+        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 10.040,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+
+        // Foreign indication is consumed when a foreign report arrives so later target dispatch isn't tainted.
+        pending = [(other, 20.000)]
+        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 20.010,
+            targetPeripheral: target,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        ))
+        #expect(pending.isEmpty)
     }
 }

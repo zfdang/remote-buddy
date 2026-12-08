@@ -9,12 +9,12 @@ enum WeChatIntegration {
         titleLocalizationKey: "application.wechat",
         detailKey: "application_integration.weChat.detail",
         focus: ComposerFocusProfile(
-            // Verified in the live WeChat accessibility tree; other text fields must not win.
-            exactComposerIdentifier: "chat_input_field",
             // WeChat exposes unlabeled search fields and a message list. Generic hints must never
             // score them: that would skip the coordinate fallback below and let the wrong element
             // be focused. Only the verified identifier may win.
             verifiedOnly: true,
+            // Verified in the live WeChat accessibility tree; other text fields must not win.
+            exactComposerIdentifier: "chat_input_field",
             // WeChat self-draws its composer, so some windows expose no AX candidate at all.
             coordinateFallback: ComposerCoordinateFallback(
                 horizontalRatio: 0.68,

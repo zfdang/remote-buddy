@@ -230,7 +230,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     private var voiceToolCancellable: AnyCancellable?
     private var applicationIntegrationCancellable: AnyCancellable?
     private var remoteDiscoverySettingsCancellable: AnyCancellable?
-    private var onboardingVoiceShortcutResetCancellable: AnyCancellable?
     var voiceKeyLatch = VoiceKeyLatch()
     var voiceKeyReleaseRetry: ScheduledOperation?
     var voiceKeyReleaseRetryGeneration: UInt64 = 0
@@ -243,7 +242,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var voiceKeyActivationGeneration: UInt64 = 0
     var pendingVoiceKeyActivationCompletion: ((Bool) -> Void)?
     var pendingVoiceToolMappingRefresh = false
-    var pendingTemporaryVoiceShortcut: (state: VoiceShortcutState, completion: (Bool) -> Void)?
+    var pendingTemporaryVoiceShortcut: (state: VoiceShortcutState, resetGeneration: UInt64, completion: (Bool) -> Void)?
     weak var longRecordingBridge: BluetoothRemoteBridge?
     var longRecordingRequested = false
     var longRecordingGeneration: UInt64 = 0
@@ -376,18 +375,9 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             // on the next run-loop turn and let the single demand predicate decide.
             .dropFirst().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.synchronizeBluetoothDiscovery() }
-        onboardingVoiceShortcutResetCancellable = settings.$onboardingCompletedVersion
-            .removeDuplicates()
-            .dropFirst()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                let hadPendingOrSecondary = self.pendingTemporaryVoiceShortcut != nil || self.settings.voiceShortcutState.isSecondary
-                if !self.settings.isOnboardingComplete || hadPendingOrSecondary {
-                    self.resetVoiceShortcutToPrimary()
-                    self.voiceToolDidChange()
-                }
-            }
+        settings.onVoiceShortcutResetToPrimary = { [weak self] hadSecondaryState in
+            self?.handleVoiceShortcutResetToPrimary(hadSecondaryState: hadSecondaryState)
+        }
         audio.output.onConfigurationChange = { @Sendable [weak self] in
             DispatchQueue.main.async { [weak self] in self?.scheduleAudioRecovery(reason: "engine_configuration_change") }
         }

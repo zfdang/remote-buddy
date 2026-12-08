@@ -309,9 +309,16 @@ final class AppSettings: ObservableObject {
     // Session-only voice trigger state. Starts in `.primary`, switches to `.secondary(mode)`
     // via mapped buttons, and always resets to `.primary` when passing through onboarding.
     @Published var voiceShortcutState: VoiceShortcutState = .primary
+    private(set) var voiceShortcutResetGeneration: UInt64 = 0
+    /// Synchronously notifies the runtime controller when settings reset to `.primary`
+    /// so queued temporary switches are cancelled immediately without relying on Combine.
+    var onVoiceShortcutResetToPrimary: ((_ hadSecondaryState: Bool) -> Void)?
 
     func resetVoiceShortcutToPrimary() {
+        let hadSecondaryState = voiceShortcutState.isSecondary
         voiceShortcutState = .primary
+        voiceShortcutResetGeneration &+= 1
+        onVoiceShortcutResetToPrimary?(hadSecondaryState)
     }
 
     /// 自动停麦安全上限（分钟），适用于 G9N9N、T1 等点按免提或硬件保活收音模式。

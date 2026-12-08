@@ -157,16 +157,17 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
 
-    func resetVoiceShortcutToPrimary() {
+    func handleVoiceShortcutResetToPrimary(hadSecondaryState: Bool) {
         let pendingChange = pendingTemporaryVoiceShortcut
         pendingTemporaryVoiceShortcut = nil
-        settings.resetVoiceShortcutToPrimary()
         pendingChange?.completion(false)
+        if hadSecondaryState {
+            voiceToolDidChange()
+        }
     }
 
     func verifyOnboardingVoiceBinding() {
         guard settings.stagedVoiceToolBinding != nil else { return }
-        resetVoiceShortcutToPrimary()
         settings.verifyOnboardingVoiceBinding()
     }
 
@@ -181,7 +182,9 @@ extension BridgeAppModel {
         guard canRefreshHIDMappingsNow else { return }
         if let change = pendingTemporaryVoiceShortcut, !isVoiceConfigurationBusy {
             pendingTemporaryVoiceShortcut = nil
-            if !settings.isTestingVoiceTrigger, settings.onboardingVoiceTool != .macosDictation {
+            if change.resetGeneration == settings.voiceShortcutResetGeneration,
+               !settings.isTestingVoiceTrigger,
+               settings.onboardingVoiceTool != .macosDictation {
                 settings.voiceShortcutState = change.state
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
@@ -209,7 +212,7 @@ extension BridgeAppModel {
         let currentState = previousChange?.state ?? settings.voiceShortcutState
         let nextState = currentState.toggling(to: target, primary: settings.voiceKeyMode)
         let willChange = nextState != settings.voiceShortcutState
-        pendingTemporaryVoiceShortcut = willChange ? (nextState, completion) : nil
+        pendingTemporaryVoiceShortcut = willChange ? (nextState, settings.voiceShortcutResetGeneration, completion) : nil
         previousChange?.completion(false)
         guard willChange else {
             completion(false)

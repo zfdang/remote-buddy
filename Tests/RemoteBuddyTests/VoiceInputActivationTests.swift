@@ -845,6 +845,21 @@ struct VoiceInputActivationTests {
         #expect(settings.voiceShortcutState == .primary)
         #expect(settings.effectiveVoiceKeyMode == primary)
 
+        // Pressing a button whose shortcut matches primary is a no-op from primary and resets from secondary.
+        var primaryFromPrimaryApplied: Bool?
+        model.toggleTemporaryVoiceShortcut(primary) { primaryFromPrimaryApplied = $0 }
+        #expect(primaryFromPrimaryApplied == false)
+        #expect(settings.voiceShortcutState == .primary)
+        #expect(settings.effectiveVoiceKeyMode == primary)
+
+        #expect(model.performExternalConfiguredAction(actionB))
+        #expect(settings.voiceShortcutState == .secondary(shortcutB))
+        var primaryFromSecondaryApplied: Bool?
+        model.toggleTemporaryVoiceShortcut(primary) { primaryFromSecondaryApplied = $0 }
+        #expect(primaryFromSecondaryApplied == true)
+        #expect(settings.voiceShortcutState == .primary)
+        #expect(settings.effectiveVoiceKeyMode == primary)
+
         // Queued toggles during streaming supersede earlier pending switches and apply the latest target on release.
         var applied: [String] = []
         model.isStreaming = true
@@ -915,6 +930,29 @@ struct VoiceInputActivationTests {
         #expect(incompleteSettings.voiceShortcutState == .primary)
         #expect(incompleteModel.pendingTemporaryVoiceShortcut == nil)
         #expect(skipPendingApplied == false)
+
+        // 6. Entering or restarting onboarding when onboardingCompletedVersion is already 0
+        // synchronously cancels queued switches so releasing voice never re-applies secondary.
+        for resetThroughWizard in [
+            { SettingsPageBehavior.beginDeviceSetup(settings: incompleteSettings) },
+            { SettingsPageBehavior.beginIntegrationSetup(tool: .weixin, settings: incompleteSettings) },
+            { incompleteSettings.restartOnboarding() },
+        ] {
+            incompleteSettings.onboardingCompletedVersion = 0
+            incompleteModel.isStreaming = true
+            var raceApplied: Bool?
+            incompleteModel.toggleTemporaryVoiceShortcut(shortcutA) { raceApplied = $0 }
+            #expect(incompleteModel.pendingTemporaryVoiceShortcut != nil)
+
+            resetThroughWizard()
+
+            #expect(incompleteModel.pendingTemporaryVoiceShortcut == nil)
+            #expect(raceApplied == false)
+            #expect(incompleteSettings.voiceShortcutState == .primary)
+            incompleteModel.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: {})
+            #expect(incompleteSettings.voiceShortcutState == .primary)
+            #expect(incompleteSettings.effectiveVoiceKeyMode == .suggestedShortcut)
+        }
     }
 
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {

@@ -104,7 +104,7 @@ struct AppIntegrationDefinition: Sendable {
         self.presetApplication = presetApplication
         self.bundleIdentifier = bundleIdentifier
         self.foregroundBundleIdentifiers = foregroundBundleIdentifiers ?? [bundleIdentifier]
-        self.launchBundleIdentifiers = launchBundleIdentifiers ?? self.foregroundBundleIdentifiers
+        self.launchBundleIdentifiers = launchBundleIdentifiers ?? [bundleIdentifier]
         precondition(!self.foregroundBundleIdentifiers.isEmpty && !self.launchBundleIdentifiers.isEmpty,
                      "App integration '\(id)' needs at least one bundle identifier.")
         self.title = title

@@ -107,4 +107,16 @@ struct AppIntegrationCatalogTests {
                                                             integration: .weChat, windowFrame: window) == nil)
         }
     }
+
+    @Test func defaultLaunchBundleIdentifiersUsesOnlyPrimaryBundleIdentifier() {
+        let definition = AppIntegrationDefinition(
+            integration: .antigravity,
+            bundleIdentifier: "com.example.primary",
+            foregroundBundleIdentifiers: ["com.example.primary", "com.example.alias"],
+            launchBundleIdentifiers: nil,
+            title: "Example",
+            detailKey: "application_integration.antigravity.detail"
+        )
+        #expect(definition.launchBundleIdentifiers == ["com.example.primary"])
+    }
 }

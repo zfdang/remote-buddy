@@ -106,7 +106,9 @@ enum KeyboardInjector {
     /// is set, so the composer scan keeps retrying for longer than that.
     static let composerFocusMaximumAttempts = 12
     static let composerFocusRetryMilliseconds = 250
-    static let weChatBundleIdentifier = "com.tencent.xinWeChat"
+    static var weChatBundleIdentifier: String {
+        AppIntegrationCatalog.definition(for: .weChat).bundleIdentifier
+    }
     static let weChatComposerHorizontalRatio = 0.68
     static let weChatComposerVerticalRatio = 0.85
     /// One scroll action moves the conversation by this many lines; the 100ms

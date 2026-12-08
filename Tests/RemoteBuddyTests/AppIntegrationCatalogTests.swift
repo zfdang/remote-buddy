@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import RemoteBuddy
+
+@Suite("App integration catalog")
+@MainActor
+struct AppIntegrationCatalogTests {
+    @Test func catalogCoversEveryIntegrationWithUniqueMetadata() {
+        #expect(AppIntegrationCatalog.all.map(\.id) == ApplicationIntegration.allCases.map(\.rawValue))
+
+        var ids: Set<String> = []
+        var presets: Set<PresetApplication> = []
+        var foregroundBundleIdentifiers: Set<String> = []
+        for definition in AppIntegrationCatalog.all {
+            #expect(ids.insert(definition.id).inserted)
+            #expect(!definition.foregroundBundleIdentifiers.isEmpty)
+            #expect(!definition.launchBundleIdentifiers.isEmpty)
+            #expect(!definition.detailKey.isEmpty)
+            #expect(AppIntegrationCatalog.definition(for: definition.integration).id == definition.id)
+            #expect(AppIntegrationCatalog.definition(for: definition.id)?.id == definition.id)
+            if let preset = definition.presetApplication {
+                #expect(presets.insert(preset).inserted)
+                #expect(AppIntegrationCatalog.definition(for: preset)?.id == definition.id)
+            }
+            for bundleIdentifier in definition.foregroundBundleIdentifiers {
+                #expect(foregroundBundleIdentifiers.insert(bundleIdentifier).inserted)
+                #expect(AppIntegrationCatalog.matching(bundleIdentifier) == definition.integration)
+            }
+        }
+    }
+
+    @Test func integrationEnumIsAThinViewOverTheCatalog() {
+        for integration in ApplicationIntegration.allCases {
+            let definition = AppIntegrationCatalog.definition(for: integration)
+            #expect(integration.bundleIdentifier == definition.bundleIdentifier)
+            #expect(integration.title == definition.title)
+            #expect(integration.detailKey == definition.detailKey)
+        }
+        #expect(ApplicationIntegration.matching("com.openai.chat") == .chatGPT)
+        #expect(ApplicationIntegration.matching("com.openai.codex") == .chatGPT)
+        #expect(ApplicationIntegration.matching("com.unknown.app") == nil)
+        #expect(ApplicationIntegration.matching(nil) == nil)
+    }
+
+    @Test func presetApplicationsUseCatalogLaunchMetadata() {
+        for definition in AppIntegrationCatalog.all {
+            guard let preset = definition.presetApplication else { continue }
+            #expect(preset.bundleIdentifier == definition.launchBundleIdentifiers[0])
+            #expect(preset.bundleIdentifiers == definition.launchBundleIdentifiers)
+            #expect(preset.focusStrategy == definition.focusStrategy)
+        }
+        // Codex has no foreground integration descriptor, so it keeps its own preset rule.
+        #expect(PresetApplication.codex.focusStrategy == .accessibilityComposer)
+        #expect(PresetApplication.chatGPT.focusStrategy == nil)
+        #expect(PresetApplication.feishu.bundleIdentifiers == ["com.electron.lark", "com.bytedance.macos.feishu"])
+    }
+
+    @Test func localizedNamesAndDetailsAreAvailableInBothLanguages() {
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            let settings = AppSettings(defaults: EphemeralUserDefaults())
+            let localization = LocalizationStore(settings: settings)
+            localization.select(language)
+            for definition in AppIntegrationCatalog.all {
+                #expect(!definition.displayName(using: localization).isEmpty)
+                #expect(!localization.text(definition.detailKey).isEmpty)
+                #expect(definition.integration.displayName(using: localization) == definition.displayName(using: localization))
+                #expect(definition.integration.detailKey == definition.detailKey)
+            }
+            #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).count == ApplicationIntegration.allCases.count)
+        }
+    }
+
+    @Test func composerEvidenceIsDeclaredPerDescriptor() {
+        #expect(AppIntegrationCatalog.definition(for: .weChat).focus.exactComposerIdentifier == "chat_input_field")
+        #expect(AppIntegrationCatalog.definition(for: .claude).focus.verifiedExactIdentifiers.contains("prompt-textarea"))
+        #expect(AppIntegrationCatalog.definition(for: .deepSeek).focus.verifiedOnly)
+        #expect(AppIntegrationCatalog.definition(for: .workBuddy).focus.verifiedControl == .workBuddyComposer)
+        #expect(AppIntegrationCatalog.normalizedLabel("Write your draft…") == "write your draft")
+        #expect(AppIntegrationCatalog.containsHint(AppIntegrationCatalog.commonComposerHints, in: "Message input"))
+        #expect(AppIntegrationCatalog.isExcludedComposerText("search field"))
+        #expect(!AppIntegrationCatalog.isExcludedComposerText("message input"))
+    }
+}

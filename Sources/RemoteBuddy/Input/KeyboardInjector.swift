@@ -109,8 +109,6 @@ enum KeyboardInjector {
     static var weChatBundleIdentifier: String {
         AppIntegrationCatalog.definition(for: .weChat).bundleIdentifier
     }
-    static let weChatComposerHorizontalRatio = 0.68
-    static let weChatComposerVerticalRatio = 0.85
     /// One scroll action moves the conversation by this many lines; the 100ms
     /// repeat interval turns a held D-pad key into a steady scroll.
     static let scrollLineCount: Int32 = 3

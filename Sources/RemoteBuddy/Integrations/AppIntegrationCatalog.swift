@@ -1,11 +1,22 @@
 import Foundation
 
-/// Declarative description of how a composer is recognized inside an integrated app.
-/// The rules mirror the accessibility strings that were previously hardcoded in
-/// `KeyboardInjector.Accessibility`; adding an app must not require touching that file.
+/// Declarative description of how a composer is recognized and reached inside an integrated app.
+/// The evidence mirrors the accessibility strings that used to be hardcoded in
+/// `KeyboardInjector.Accessibility`; that file now only interprets profiles.
+/// Per-app fallbacks that are not composer evidence (for example WeChat's coordinate click)
+/// are declared here as well, so `KeyboardInjector` keeps no per-app constants.
 enum ComposerVerifiedControl: Equatable, Sendable {
     case none
     case workBuddyComposer
+}
+
+/// Coordinate-click fallback for apps whose UI is self-drawn and exposes no AX composer candidate.
+struct ComposerCoordinateFallback: Sendable {
+    let horizontalRatio: Double
+    let verticalRatio: Double
+    let minimumWindowWidth: Double
+    let minimumWindowHeight: Double
+    let maximumBottomInset: Double
 }
 
 struct ComposerFocusProfile: Sendable {
@@ -26,6 +37,8 @@ struct ComposerFocusProfile: Sendable {
     let exactComposerIdentifier: String?
     /// Additional free-text hints used for the generic 200-point score.
     let specificHints: [String]
+    /// Coordinate click used when the app exposes no AX composer candidate.
+    let coordinateFallback: ComposerCoordinateFallback?
 
     init(
         verifiedExactRawLabels: [String] = [],
@@ -36,7 +49,8 @@ struct ComposerFocusProfile: Sendable {
         verifiedControl: ComposerVerifiedControl = .none,
         verifiedOnly: Bool = false,
         exactComposerIdentifier: String? = nil,
-        specificHints: [String] = []
+        specificHints: [String] = [],
+        coordinateFallback: ComposerCoordinateFallback? = nil
     ) {
         self.verifiedExactRawLabels = verifiedExactRawLabels
         self.verifiedExactIdentifiers = verifiedExactIdentifiers
@@ -47,6 +61,7 @@ struct ComposerFocusProfile: Sendable {
         self.verifiedOnly = verifiedOnly
         self.exactComposerIdentifier = exactComposerIdentifier
         self.specificHints = specificHints
+        self.coordinateFallback = coordinateFallback
     }
 
     static let generic = ComposerFocusProfile()
@@ -164,8 +179,7 @@ enum AppIntegrationCatalog {
         definition(matching: bundleIdentifier)?.integration
     }
 
-    /// Non-English display names first, then alphabetical, matching the previous
-    /// `ApplicationIntegration.sortedForDisplay` behavior.
+    /// Non-English display names first, then alphabetical, with the raw id as a stable tie-breaker.
     static func sortedDefinitions(using localize: (String) -> String) -> [AppIntegrationDefinition] {
         all.sorted { lhs, rhs in
             let lhsName = lhs.displayName(using: localize)
@@ -184,6 +198,8 @@ enum AppIntegrationCatalog {
         sortedDefinitions(using: { localization.text($0) })
     }
 
+    /// Single implementation of composer label normalization.
+    /// `KeyboardInjector.normalizedComposerLabel` forwards here so the two cannot drift.
     static func normalizedLabel(_ value: String) -> String {
         value.precomposedStringWithCompatibilityMapping.lowercased()
             .replacingOccurrences(of: "’", with: "'")

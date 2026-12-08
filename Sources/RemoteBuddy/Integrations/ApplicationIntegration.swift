@@ -24,16 +24,6 @@ enum ApplicationIntegration: String, CaseIterable, Identifiable, Sendable {
         definition.displayName(using: localization)
     }
 
-    /// Groups non-English display names separately before English names, then sorts alphabetically.
-    static func sortedForDisplay(using localize: (String) -> String) -> [Self] {
-        AppIntegrationCatalog.sortedDefinitions(using: localize).map(\.integration)
-    }
-
-    @MainActor
-    static func sortedForDisplay(using localization: LocalizationStore) -> [Self] {
-        AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration)
-    }
-
     static func matching(_ bundleIdentifier: String?) -> Self? {
         AppIntegrationCatalog.matching(bundleIdentifier)
     }

@@ -6,7 +6,8 @@ import Testing
 @MainActor
 struct AppIntegrationCatalogTests {
     @Test func catalogCoversEveryIntegrationWithUniqueMetadata() {
-        #expect(AppIntegrationCatalog.all.map(\.id) == ApplicationIntegration.allCases.map(\.rawValue))
+        #expect(AppIntegrationCatalog.all.count == ApplicationIntegration.allCases.count)
+        #expect(Set(AppIntegrationCatalog.all.map(\.id)) == Set(ApplicationIntegration.allCases.map(\.rawValue)))
 
         var ids: Set<String> = []
         var presets: Set<PresetApplication> = []
@@ -79,5 +80,26 @@ struct AppIntegrationCatalogTests {
         #expect(AppIntegrationCatalog.containsHint(AppIntegrationCatalog.commonComposerHints, in: "Message input"))
         #expect(AppIntegrationCatalog.isExcludedComposerText("search field"))
         #expect(!AppIntegrationCatalog.isExcludedComposerText("message input"))
+        #expect(AppIntegrationCatalog.definition(for: .weChat).focus.coordinateFallback?.horizontalRatio == 0.68)
+    }
+
+    @Test func weChatScoresOnlyItsVerifiedComposerIdentifier() {
+        let window = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        func candidate(_ placeholder: String, identifier: String = "") -> KeyboardInjector.AccessibilityTextCandidate {
+            .init(role: "AXTextArea", identifier: identifier, title: "", description: "", help: "",
+                  placeholder: placeholder, context: "",
+                  frame: CGRect(x: 350, y: 620, width: 600, height: 140), enabled: true)
+        }
+        #expect(AppIntegrationCatalog.definition(for: .weChat).focus.verifiedOnly)
+        #expect(KeyboardInjector.integratedComposerScore(candidate("", identifier: "chat_input_field"),
+                                                        integration: .weChat, windowFrame: window) == 400)
+        // The same label is scorable for an app that allows generic hints, so a nil score for
+        // WeChat proves the verified-only rule instead of an unrelated exclusion.
+        #expect(KeyboardInjector.integratedComposerScore(candidate("Message input"),
+                                                        integration: .chatGPT, windowFrame: window) != nil)
+        for placeholder in ["message", "Message input", "输入", "编辑消息", "chat_input"] {
+            #expect(KeyboardInjector.integratedComposerScore(candidate(placeholder),
+                                                            integration: .weChat, windowFrame: window) == nil)
+        }
     }
 }

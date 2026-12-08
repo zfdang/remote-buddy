@@ -698,9 +698,9 @@ extension KeyboardInjector {
         let bounds: CGRect
     }
 
-    /// Walks front-to-back on-screen windows to confirm `point` hits a normal-layer
-    /// window owned by `processIdentifier` without any visible window from another
-    /// process or higher layer occluding it.
+    /// Walks front-to-back on-screen windows (matching `CGWindowListCopyWindowInfo`'s
+    /// documented front-to-back z-order) so `first(where:)` selects the topmost visible
+    /// window at `point` and confirms it belongs to `processIdentifier` at `layer == 0`.
     static func topmostWindowMatchesProcess(
         _ windows: [OnScreenWindowSummary],
         processIdentifier: pid_t,
@@ -739,9 +739,9 @@ extension KeyboardInjector {
         }
     }
 
-    /// Uses AX hit-testing first and only falls back to CoreGraphics window z-order
-    /// when AX hit-testing returns an error (such as on self-drawn windows).
-    /// An explicit AX hit on another process always fails closed.
+    /// Uses AX hit-testing first and falls back to CoreGraphics window z-order
+    /// whenever AX hit-testing fails or does not resolve a PID (`error != .success || pid == nil`).
+    /// An explicit AX hit resolving another process's PID always fails closed.
     static func processHitTestMatches(
         processIdentifier: pid_t,
         axHitTest: () -> (error: AXError, pid: pid_t?),

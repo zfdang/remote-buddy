@@ -187,8 +187,8 @@ final class VoiceInputDestinationCoordinator {
         completion: @escaping (VoiceInputDestinationWaitResult) -> Void
     ) -> VoiceInputDestinationWait {
         if usesAsyncSnapshots { return waitForAsyncSnapshot(completion: completion) }
-        // Direct, explicit voice typing may target search fields or custom editors.
-        // Protected/sensitive fields must still be refused.
+        // Allow search fields and custom/self-drawn editors while still refusing
+        // protected or sensitive destinations.
         if snapshot().isSensitiveDestination {
             onStateChange(.cancelled(.sensitiveDestination))
             return .cancelled(.sensitiveDestination)

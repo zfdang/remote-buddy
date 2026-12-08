@@ -1606,6 +1606,13 @@ struct ApplicationIntegrationTests {
         ))
         #expect(fallbackCalls == 2)
 
+        #expect(KeyboardInjector.processHitTestMatches(
+            processIdentifier: targetPID,
+            axHitTest: { (.success, nil) },
+            windowListFallback: { fallbackCalls += 1; return true }
+        ))
+        #expect(fallbackCalls == 3)
+
         let point = CGPoint(x: 500, y: 500)
         let targetWindow = KeyboardInjector.OnScreenWindowSummary(
             ownerPID: targetPID,

@@ -166,4 +166,147 @@ struct DestinationCoordinationTests {
         #expect(results == [.cancelled(.timedOut)])
         #expect(clock.activeCount == 0)
     }
+
+    @Test func resolveRequiresEditableDestinationMatchesLaunchFocusStrategy() {
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openWeChat, shortcut: nil),
+                applicationProfile: nil
+            ) == .application(bundleIdentifier: PresetApplication.weChat.bundleIdentifier, requiresEditableDestination: false)
+        )
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openSafari, shortcut: nil),
+                applicationProfile: nil
+            ) == .application(bundleIdentifier: PresetApplication.safari.bundleIdentifier, requiresEditableDestination: false)
+        )
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openCodex, shortcut: nil),
+                applicationProfile: nil
+            ) == .application(bundleIdentifier: PresetApplication.codex.bundleIdentifier, requiresEditableDestination: true)
+        )
+
+        let noFocusProfile = CustomApplicationProfile(
+            displayName: "Custom",
+            bundleIdentifier: "example.custom",
+            applicationPath: "/Applications/Custom.app",
+            focusStrategy: .none
+        )
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openCustomApplication, shortcut: nil),
+                applicationProfile: noFocusProfile
+            ) == .application(bundleIdentifier: "example.custom", requiresEditableDestination: false)
+        )
+
+        let shortcutProfile = CustomApplicationProfile(
+            displayName: "CustomShortcut",
+            bundleIdentifier: "example.shortcut",
+            applicationPath: "/Applications/CustomShortcut.app",
+            focusStrategy: .keyboardShortcut
+        )
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openCustomApplication, shortcut: nil),
+                applicationProfile: shortcutProfile
+            ) == .application(bundleIdentifier: "example.shortcut", requiresEditableDestination: true)
+        )
+
+        let accessibilityProfile = CustomApplicationProfile(
+            displayName: "CustomAX",
+            bundleIdentifier: "example.ax",
+            applicationPath: "/Applications/CustomAX.app",
+            focusStrategy: .recordedAccessibility
+        )
+        #expect(
+            VoiceInputDestinationIntent.resolve(
+                configured: .init(action: .openCustomApplication, shortcut: nil),
+                applicationProfile: accessibilityProfile
+            ) == .application(bundleIdentifier: "example.ax", requiresEditableDestination: true)
+        )
+    }
+
+    @Test func nonEditableApplicationSwitchBecomesReadyOnAppActivationWhileStillBlockingSensitiveDestinations() {
+        let clock = ControlledTestScheduler()
+        var current = field("other", editable: true)
+        var results: [VoiceInputDestinationWaitResult] = []
+        let coordinator = VoiceInputDestinationCoordinator(schedule: clock.voiceSchedule, snapshot: { current })
+        coordinator.beginTargetSwitch(
+            intent: .application(bundleIdentifier: "target", requiresEditableDestination: false)
+        )
+        _ = coordinator.waitUntilReady { results.append($0) }
+        clock.fire(afterMilliseconds: 50)
+        #expect(results.isEmpty)
+
+        current = VoiceInputDestinationSnapshot(
+            bundleIdentifier: "target",
+            role: "AXWindow",
+            subrole: "",
+            enabled: true,
+            editable: false,
+            protectedContent: false,
+            semanticText: ""
+        )
+        clock.fire(afterMilliseconds: 50)
+        #expect(results == [.ready])
+
+        for sensitiveSnapshot in [
+            VoiceInputDestinationSnapshot(
+                bundleIdentifier: "target",
+                role: "AXWindow",
+                subrole: "",
+                enabled: true,
+                editable: false,
+                protectedContent: false,
+                semanticText: "",
+                secureInputEnabled: true
+            ),
+            VoiceInputDestinationSnapshot(
+                bundleIdentifier: "target",
+                role: "AXSecureTextField",
+                subrole: "AXSecureTextField",
+                enabled: true,
+                editable: false,
+                protectedContent: true,
+                semanticText: ""
+            ),
+        ] {
+            let sensitiveClock = ControlledTestScheduler()
+            var sensitiveResults: [VoiceInputDestinationWaitResult] = []
+            let sensitiveCoordinator = VoiceInputDestinationCoordinator(
+                schedule: sensitiveClock.voiceSchedule,
+                snapshot: { sensitiveSnapshot }
+            )
+            sensitiveCoordinator.beginTargetSwitch(
+                intent: .application(bundleIdentifier: "target", requiresEditableDestination: false)
+            )
+            let waitResult = sensitiveCoordinator.waitUntilReady { sensitiveResults.append($0) }
+            guard case .cancelled(.sensitiveDestination) = waitResult else {
+                Issue.record("Expected synchronous sensitive destination cancellation, got \(waitResult)")
+                continue
+            }
+            #expect(sensitiveResults.isEmpty)
+
+            // Also verify async poll cancellation when target becomes sensitive after wait starts.
+            let pollClock = ControlledTestScheduler()
+            var pollCurrent = field("other", editable: true)
+            var pollResults: [VoiceInputDestinationWaitResult] = []
+            let pollCoordinator = VoiceInputDestinationCoordinator(
+                schedule: pollClock.voiceSchedule,
+                snapshot: { pollCurrent }
+            )
+            pollCoordinator.beginTargetSwitch(
+                intent: .application(bundleIdentifier: "target", requiresEditableDestination: false)
+            )
+            let pollWait = pollCoordinator.waitUntilReady { pollResults.append($0) }
+            guard case .waiting = pollWait else {
+                Issue.record("Expected waiting before target activates")
+                continue
+            }
+            pollCurrent = sensitiveSnapshot
+            pollClock.fire(afterMilliseconds: 50)
+            #expect(pollResults == [.cancelled(.sensitiveDestination)])
+        }
+    }
 }

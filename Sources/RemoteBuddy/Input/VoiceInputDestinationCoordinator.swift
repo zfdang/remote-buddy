@@ -28,7 +28,7 @@ enum VoiceInputDestinationState: Equatable {
 }
 
 enum VoiceInputDestinationIntent: Equatable {
-    case application(bundleIdentifier: String)
+    case application(bundleIdentifier: String, requiresEditableDestination: Bool = true)
     case shortcut
     case focusInput
 
@@ -37,10 +37,16 @@ enum VoiceInputDestinationIntent: Equatable {
         applicationProfile: CustomApplicationProfile?
     ) -> VoiceInputDestinationIntent? {
         if let application = configured.action.presetApplication {
-            return .application(bundleIdentifier: application.bundleIdentifier)
+            return .application(
+                bundleIdentifier: application.bundleIdentifier,
+                requiresEditableDestination: application.focusStrategy != nil
+            )
         }
         if configured.action == .openCustomApplication, let applicationProfile {
-            return .application(bundleIdentifier: applicationProfile.bundleIdentifier)
+            return .application(
+                bundleIdentifier: applicationProfile.bundleIdentifier,
+                requiresEditableDestination: applicationProfile.focusStrategy != .none
+            )
         }
         if configured.action == .focusInput { return .focusInput }
         if configured.action == .customShortcut, configured.shortcut != nil {
@@ -399,9 +405,12 @@ final class VoiceInputDestinationCoordinator {
         guard request.initialSnapshotCaptured else { return .waiting }
         if current.isSensitiveDestination { return .cancelled(.sensitiveDestination) }
         switch request.intent {
-        case let .application(expectedBundleIdentifier):
+        case let .application(expectedBundleIdentifier, requiresEditableDestination):
             if current.bundleIdentifier == expectedBundleIdentifier {
                 request.observedExpectedApplication = true
+                if !requiresEditableDestination {
+                    return .ready
+                }
                 return current.isSafeEditableDestination ? .ready : .waiting
             }
             if request.observedExpectedApplication {
@@ -474,7 +483,7 @@ final class VoiceInputDestinationCoordinator {
 private extension VoiceInputDestinationIntent {
     var logValue: String {
         switch self {
-        case let .application(bundleIdentifier): return "application:\(bundleIdentifier)"
+        case let .application(bundleIdentifier, _): return "application:\(bundleIdentifier)"
         case .shortcut: return "shortcut"
         case .focusInput: return "focus_input"
         }

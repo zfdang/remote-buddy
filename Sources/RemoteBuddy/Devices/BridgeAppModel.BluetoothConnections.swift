@@ -272,6 +272,7 @@ extension BridgeAppModel {
     }
 
     func completeOnboardingSetup() {
+        resetVoiceShortcutToPrimary()
         finalizeOnboardingSetup {
             settings.completeOnboarding()
         }
@@ -279,6 +280,7 @@ extension BridgeAppModel {
 
     func skipOnboardingSetup() {
         guard !settings.isOnboardingComplete, !settings.canDismissOnboarding else { return }
+        resetVoiceShortcutToPrimary()
         finalizeOnboardingSetup {
             settings.skipOnboarding()
         }
@@ -295,6 +297,7 @@ extension BridgeAppModel {
 
     func dismissOnboardingSetup() {
         guard settings.canDismissOnboarding else { return }
+        resetVoiceShortcutToPrimary()
         removeUncommittedOnboardingRemotes()
         settings.dismissOnboarding()
         if let profileID = settings.selectedRemoteProfileID {

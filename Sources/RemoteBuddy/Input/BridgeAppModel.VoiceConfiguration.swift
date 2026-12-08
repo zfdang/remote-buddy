@@ -157,12 +157,17 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
 
-    func verifyOnboardingVoiceBinding() {
-        guard settings.stagedVoiceToolBinding != nil else { return }
+    func resetVoiceShortcutToPrimary() {
         let pendingChange = pendingTemporaryVoiceShortcut
         pendingTemporaryVoiceShortcut = nil
-        settings.verifyOnboardingVoiceBinding()
+        settings.resetVoiceShortcutToPrimary()
         pendingChange?.completion(false)
+    }
+
+    func verifyOnboardingVoiceBinding() {
+        guard settings.stagedVoiceToolBinding != nil else { return }
+        resetVoiceShortcutToPrimary()
+        settings.verifyOnboardingVoiceBinding()
     }
 
     var canRefreshHIDMappingsNow: Bool {
@@ -177,7 +182,7 @@ extension BridgeAppModel {
         if let change = pendingTemporaryVoiceShortcut, !isVoiceConfigurationBusy {
             pendingTemporaryVoiceShortcut = nil
             if !settings.isTestingVoiceTrigger, settings.onboardingVoiceTool != .macosDictation {
-                settings.temporaryVoiceKeyMode = change.mode
+                settings.voiceShortcutState = change.state
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
                 change.completion(true)
@@ -201,14 +206,10 @@ extension BridgeAppModel {
 
     func toggleTemporaryVoiceShortcut(_ target: VoiceKeyMode, completion: @escaping (Bool) -> Void) {
         let previousChange = pendingTemporaryVoiceShortcut
-        let selected = if let previousChange {
-            previousChange.mode
-        } else {
-            settings.temporaryVoiceKeyMode
-        }
-        let next = selected == target || target == settings.voiceKeyMode ? nil : target
-        let willChange = next != settings.temporaryVoiceKeyMode
-        pendingTemporaryVoiceShortcut = willChange ? (next, completion) : nil
+        let currentState = previousChange?.state ?? settings.voiceShortcutState
+        let nextState = currentState.toggling(to: target, primary: settings.voiceKeyMode)
+        let willChange = nextState != settings.voiceShortcutState
+        pendingTemporaryVoiceShortcut = willChange ? (nextState, completion) : nil
         previousChange?.completion(false)
         guard willChange else {
             completion(false)

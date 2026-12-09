@@ -551,7 +551,6 @@ extension BluetoothRemoteBridge {
         initializationTimeoutWorkItem = nil
         cancelCapabilitiesRetry()
         reconnectPolicy.reset()
-        wakeRecoveryLatch.clearFailureLatch()
         currentAttemptUsesCachedTarget = false
         lifecycle = .ready(generation)
         finishRemoteWakeRecovery(result: "ready")

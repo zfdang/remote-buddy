@@ -154,7 +154,6 @@ final class BluetoothRemoteBridge: NSObject {
     var requestedReconnectDelay: TimeInterval?
     var reconnectPolicy = BluetoothReconnectPolicy()
     var transientUnauthorizedRetryCount = 0
-    var wakeRecoveryLatch = BluetoothWakeRecoveryPolicy.WakeRecoveryLatch()
     var currentAttemptUsesCachedTarget = false
     var generationCounter: UInt64 = 0
     var lifecycle: BluetoothLifecyclePhase = .stopped
@@ -470,7 +469,6 @@ final class BluetoothRemoteBridge: NSObject {
 
     func start() {
         shouldRun = true
-        wakeRecoveryLatch.clearFailureLatch()
         reconnectWorkItem?.cancel()
         reconnectPolicy.reset()
         transientUnauthorizedRetryCount = 0
@@ -486,7 +484,6 @@ final class BluetoothRemoteBridge: NSObject {
 
     func stop() {
         shouldRun = false
-        wakeRecoveryLatch.clearFailureLatch()
         reconnectWorkItem?.cancel()
         stopBatteryPolling(reason: "bridge_stopped")
         reconnectPolicy.reset()
@@ -502,13 +499,7 @@ final class BluetoothRemoteBridge: NSObject {
         state = .stopped
     }
 
-    func reconnectNow(
-        clearWakeFailureLatch: Bool = true,
-        resetReconnectPolicy: Bool = true
-    ) {
-        if clearWakeFailureLatch {
-            wakeRecoveryLatch.clearFailureLatch()
-        }
+    func reconnectNow() {
         guard shouldRun else { return }
         guard !systemSuspension.isSuspended else {
             systemSuspension.markConnectionCycleNeeded()
@@ -519,9 +510,7 @@ final class BluetoothRemoteBridge: NSObject {
         }
         _ = systemSuspension.consumeConnectionCycleNeeded()
         reconnectWorkItem?.cancel()
-        if resetReconnectPolicy {
-            reconnectPolicy.reset()
-        }
+        reconnectPolicy.reset()
         transientUnauthorizedRetryCount = 0
         stopScan()
         if let central, let peripheral, peripheral.state != .disconnected {
@@ -551,12 +540,6 @@ final class BluetoothRemoteBridge: NSObject {
             )
             return
         }
-        guard wakeRecoveryLatch.shouldAllowRecovery(reason: reason) else {
-            AppLogger.shared.write(
-                "BLE RECOVERY phase=skipped cause=wake_recovery_failed trigger=\(reason)"
-            )
-            return
-        }
         let centralState = central.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
             "BLE RECOVERY phase=requested trigger=\(reason) state=\(state.logDescription) " +
@@ -564,16 +547,12 @@ final class BluetoothRemoteBridge: NSObject {
                 "central_state=\(centralState) " +
                 "generation=\(generationCounter)"
         )
-        wakeRecoveryLatch.noteRecoveryStarted(reason: reason)
-        reconnectNow(clearWakeFailureLatch: reason != "system_wake")
+        reconnectNow()
     }
 
     func setSystemSuspended(_ suspended: Bool, reason: String) {
         if suspended {
             guard systemSuspension.suspend(phase: lifecycle) else { return }
-            if !lifecycle.isReady, wakeRecoveryLatch.noteAttemptFailedIfWakeInFlight() {
-                AppLogger.shared.write("BLE WAKE RECOVERY latched reason=suspended_before_ready")
-            }
             stopBatteryPolling(reason: "system_suspended")
             stopScan()
             if !lifecycle.isReady {
@@ -614,16 +593,10 @@ final class BluetoothRemoteBridge: NSObject {
     func resumeConnectionCycleIfNeeded(reason: String) {
         guard shouldRun, !lifecycle.isReady else { return }
         guard systemSuspension.consumeConnectionCycleNeeded() else { return }
-        let preservePausedState = wakeRecoveryLatch.wakeRecoveryFailed ||
-            reconnectPolicy.isCachedTargetPaused
         AppLogger.shared.write(
             "BLE SYSTEM_SUSPENSION phase=recovering result=requested reason=\(reason) " +
-                "lifecycle=\(String(describing: lifecycle)) " +
-                "preserve_paused=\(preservePausedState)"
+                "lifecycle=\(String(describing: lifecycle))"
         )
-        reconnectNow(
-            clearWakeFailureLatch: !preservePausedState,
-            resetReconnectPolicy: !preservePausedState
-        )
+        reconnectNow()
     }
 }

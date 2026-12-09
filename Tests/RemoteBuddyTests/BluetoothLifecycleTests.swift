@@ -167,113 +167,6 @@ struct BluetoothLifecycleTests {
         ))
     }
 
-    @Test func wakeRecoveryFailureLatchesAcrossRepeatedSleepCyclesUntilManualOrActivityRecovery() {
-        var latch = BluetoothWakeRecoveryPolicy.WakeRecoveryLatch()
-        #expect(latch.shouldAllowRecovery(reason: "system_wake"))
-
-        latch.noteRecoveryStarted(reason: "system_wake")
-        let didLatch = latch.noteAttemptFailedIfWakeInFlight()
-        #expect(didLatch)
-        #expect(latch.wakeRecoveryFailed)
-        #expect(!latch.shouldAllowRecovery(reason: "system_wake"))
-        #expect(latch.shouldAllowRecovery(reason: "manual"))
-
-        latch.clearFailureLatch()
-        #expect(!latch.wakeRecoveryFailed)
-        #expect(latch.shouldAllowRecovery(reason: "system_wake"))
-    }
-
-    @Test @MainActor func bridgeSkipsRepeatedSystemWakeHandshakesAfterFailedWakeRecovery() throws {
-        let values = EphemeralUserDefaults()
-
-        final class DummyDelegate: BluetoothRemoteBridgeDelegate {
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
-            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
-            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
-            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
-        }
-
-        let delegate = DummyDelegate()
-        var reconnectSchedules = 0
-        let bridge = BluetoothRemoteBridge(
-            settings: AppSettings(defaults: values),
-            delegate: delegate,
-            targetIdentifier: UUID(),
-            scheduleReconnect: { _, _ in reconnectSchedules += 1 }
-        )
-        bridge.shouldRun = true
-
-        bridge.recoverVoiceLink(reason: "system_wake")
-        #expect(reconnectSchedules == 1)
-        #expect(bridge.wakeRecoveryLatch.wakeRecoveryInFlight)
-
-        _ = bridge.nextAutomaticReconnectDelay(bypassCachedTarget: true, failedCachedTargetAttempt: false)
-        #expect(bridge.wakeRecoveryLatch.wakeRecoveryFailed)
-
-        bridge.recoverVoiceLink(reason: "system_wake")
-        #expect(reconnectSchedules == 1)
-
-        bridge.reconnectNow()
-        #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
-        #expect(reconnectSchedules == 2)
-    }
-
-    @Test @MainActor func cachedTargetHitPreservesWakeRecoveryUntilReadySoHandshakeFailureLatches() throws {
-        let values = EphemeralUserDefaults()
-
-        final class DummyDelegate: BluetoothRemoteBridgeDelegate {
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
-            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
-            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
-            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
-            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
-        }
-
-        let targetID = UUID()
-        let delegate = DummyDelegate()
-        var reconnectSchedules = 0
-        let bridge = BluetoothRemoteBridge(
-            settings: AppSettings(defaults: values),
-            delegate: delegate,
-            targetIdentifier: targetID,
-            scheduleReconnect: { _, _ in reconnectSchedules += 1 }
-        )
-        bridge.shouldRun = true
-
-        // 1. Wake triggers recovery and marks wakeRecoveryInFlight.
-        bridge.recoverVoiceLink(reason: "system_wake")
-        #expect(reconnectSchedules == 1)
-        #expect(bridge.wakeRecoveryLatch.wakeRecoveryInFlight)
-
-        // 2. Adopting a cached CoreBluetooth peripheral must NOT clear wakeRecoveryInFlight.
-        let decision = bridge.admitCandidate(
-            identifier: targetID,
-            advertisesVoiceService: true,
-            name: "MI RC",
-            advertisedName: nil
-        )
-        #expect(decision.isAdopted)
-        #expect(bridge.wakeRecoveryLatch.wakeRecoveryInFlight)
-        #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
-
-        // 3. Subsequent initialization/handshake failure schedules a reconnect and latches the wake failure.
-        bridge.failInitialization(LocalizedMessage("connection.error.voice_service_timeout"))
-        #expect(reconnectSchedules == 2)
-        #expect(!bridge.wakeRecoveryLatch.wakeRecoveryInFlight)
-        #expect(bridge.wakeRecoveryLatch.wakeRecoveryFailed)
-
-        // 4. Next wake must NOT initiate another handshake while latched.
-        bridge.recoverVoiceLink(reason: "system_wake")
-        #expect(reconnectSchedules == 2)
-    }
-
     @Test func discoveryScanPreFilterRejectsUnrelatedPeripheralsAndAdmitsSupportedRemotes() {
         let target = UUID()
         let other = UUID()
@@ -1609,15 +1502,14 @@ struct BluetoothLifecycleTests {
             }
         )
         bridge.shouldRun = true
-        bridge.wakeRecoveryLatch.noteRecoveryStarted(reason: "system_wake")
 
         // Four retries with short exponential backoff (~2.25s window), each leaving a
-        // fresh central-creation work item pending.
+        // fresh central-creation work item pending without consuming the normal reconnect budget.
         for expectedDelay in [0.15, 0.3, 0.6, 1.2] {
             bridge.scheduleTransientUnauthorizedRetry()
             #expect(bridge.lifecycle == .stopped)
             #expect(bridge.state == .reconnecting)
-            #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
+            #expect(bridge.reconnectFailureCountForTesting == 0)
             #expect(scheduledDelays.last == expectedDelay)
             #expect(scheduledDelays.count == Int(bridge.transientUnauthorizedRetryCount))
         }
@@ -1630,7 +1522,7 @@ struct BluetoothLifecycleTests {
         #expect(scheduledDelays.count == 4)
         #expect(bridge.transientUnauthorizedRetryCount == 4)
         #expect(bridge.state == .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied)))
-        #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
 
         // Reaching poweredOn confirms permission desync recovered even before didConnect.
         bridge.lifecycle = .scanning(1)
@@ -1810,78 +1702,54 @@ struct BluetoothLifecycleTests {
         #expect(written.isEmpty)
     }
 
-    @Test @MainActor func resumeConnectionCyclePreservesLatchedWakeFailureAndPausedCachedTarget() {
-        var pausedReconnectSchedules = 0
-        let pausedBridge = BluetoothRemoteBridge(
+    @Test @MainActor func systemWakeResetsPausedCachedTargetForFreshBoundedRecovery() {
+        var reconnectSchedules = 0
+        let bridge = BluetoothRemoteBridge(
             settings: AppSettings(defaults: EphemeralUserDefaults()),
             delegate: NoopBridgeDelegate(),
             targetIdentifier: UUID(),
-            scheduleReconnect: { _, _ in pausedReconnectSchedules += 1 }
+            scheduleReconnect: { _, _ in reconnectSchedules += 1 }
         )
-        defer { pausedBridge.stop() }
-        pausedBridge.shouldRun = true
+        defer { bridge.stop() }
+        bridge.shouldRun = true
 
-        // Drive both wakeRecoveryFailed and cachedTargetFailureCount to their paused/latched states.
-        pausedBridge.recoverVoiceLink(reason: "system_wake")
-        #expect(pausedReconnectSchedules == 1)
-        _ = pausedBridge.nextAutomaticReconnectDelay(
-            bypassCachedTarget: true,
-            failedCachedTargetAttempt: false
-        )
-        #expect(pausedBridge.wakeRecoveryLatch.wakeRecoveryFailed)
-
+        // Exhaust cached-target retries so blind cached connects pause before sleep.
         for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
-            pausedBridge.simulateDiscoveryFailureReconnectForTesting(
+            bridge.simulateDiscoveryFailureReconnectForTesting(
                 bypassCachedTarget: true,
                 currentAttemptUsesCachedTarget: true
             )
         }
-        #expect(pausedBridge.cachedTargetFailureCountForTesting == BluetoothReconnectPolicy.maximumCachedTargetFailures)
-        #expect(!pausedBridge.allowsCachedTargetRetrievalForTesting)
+        #expect(bridge.cachedTargetFailureCountForTesting == BluetoothReconnectPolicy.maximumCachedTargetFailures)
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+        #expect(!bridge.advanceCachedTargetRetrievalPermissionForTesting())
+        let schedulesBeforeFirstWake = reconnectSchedules
 
-        let baselineSchedules = pausedReconnectSchedules
-        pausedBridge.lifecycle = .scanning(1)
-        pausedBridge.setSystemSuspended(true, reason: "test_sleep")
-        pausedBridge.setSystemSuspended(false, reason: "test_wake")
-        pausedBridge.resumeConnectionCycleIfNeeded(reason: "system_did_wake")
+        // A new system wake grants one fresh bounded recovery window.
+        bridge.recoverVoiceLink(reason: "system_wake")
+        #expect(reconnectSchedules == schedulesBeforeFirstWake + 1)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
+        #expect(bridge.cachedTargetFailureCountForTesting == 0)
+        #expect(bridge.allowsCachedTargetRetrievalForTesting)
 
-        // Resume restarts passive discovery without clearing the latched failure or cached-target pause.
-        #expect(pausedReconnectSchedules == baselineSchedules + 1)
-        #expect(pausedBridge.wakeRecoveryLatch.wakeRecoveryFailed)
-        #expect(pausedBridge.cachedTargetFailureCountForTesting == BluetoothReconnectPolicy.maximumCachedTargetFailures)
-        #expect(!pausedBridge.allowsCachedTargetRetrievalForTesting)
+        // Failing the wake window again re-pauses blind cached connects after 3 attempts
+        // rather than retrying unboundedly.
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            bridge.simulateDiscoveryFailureReconnectForTesting(
+                bypassCachedTarget: true,
+                currentAttemptUsesCachedTarget: true
+            )
+        }
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+        #expect(!bridge.advanceCachedTargetRetrievalPermissionForTesting())
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+        let schedulesBeforeSecondWake = reconnectSchedules
 
-        // Manual reconnect still clears both states immediately.
-        pausedBridge.reconnectNow()
-        #expect(!pausedBridge.wakeRecoveryLatch.wakeRecoveryFailed)
-        #expect(pausedBridge.cachedTargetFailureCountForTesting == 0)
-        #expect(pausedBridge.allowsCachedTargetRetrievalForTesting)
-
-        // When not latched and not paused, resume still resets reconnect backoff as usual.
-        var freshReconnectSchedules = 0
-        let freshBridge = BluetoothRemoteBridge(
-            settings: AppSettings(defaults: EphemeralUserDefaults()),
-            delegate: NoopBridgeDelegate(),
-            targetIdentifier: UUID(),
-            scheduleReconnect: { _, _ in freshReconnectSchedules += 1 }
-        )
-        defer { freshBridge.stop() }
-        freshBridge.simulateDiscoveryFailureReconnectForTesting(
-            bypassCachedTarget: true,
-            currentAttemptUsesCachedTarget: true
-        )
-        #expect(freshBridge.reconnectFailureCountForTesting == 1)
-        #expect(freshBridge.cachedTargetFailureCountForTesting == 1)
-        #expect(!freshBridge.allowsCachedTargetRetrievalForTesting)
-
-        freshBridge.lifecycle = .scanning(1)
-        freshBridge.setSystemSuspended(true, reason: "test_sleep")
-        freshBridge.setSystemSuspended(false, reason: "test_wake")
-        freshBridge.resumeConnectionCycleIfNeeded(reason: "system_did_wake")
-
-        #expect(freshReconnectSchedules == 2)
-        #expect(freshBridge.reconnectFailureCountForTesting == 0)
-        #expect(freshBridge.cachedTargetFailureCountForTesting == 0)
-        #expect(freshBridge.allowsCachedTargetRetrievalForTesting)
+        // A subsequent wake resets the bounded budget again.
+        bridge.recoverVoiceLink(reason: "system_wake")
+        #expect(reconnectSchedules == schedulesBeforeSecondWake + 1)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
+        #expect(bridge.cachedTargetFailureCountForTesting == 0)
+        #expect(bridge.allowsCachedTargetRetrievalForTesting)
     }
 }

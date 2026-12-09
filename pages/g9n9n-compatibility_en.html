@@ -91,11 +91,11 @@
           <tr>
             <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
             <td><code>—</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer Log (2-key chords in <code>IOHID</code>)</span></td>
+            <td><span class="device-status is-supported">BTLEServer Log (14 keys)</span></td>
             <td>Supported</td>
             <td>Supported</td>
             <td>Untested</td>
-            <td><code>MaxInputReportSize=3B</code>; public <code>IOHID</code> receives 2-key combos (<code>01 07 04</code> / <code>01 07 03</code>) only; raw BLE trace pending.</td>
+            <td><code>MaxInputReportSize=3B</code>; single-key events do not reach public <code>IOHID</code> (raw BLE trace pending).</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/256">#256</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">Debug notes</a></td>
           </tr>
           <tr>
@@ -105,7 +105,7 @@
             <td>Supported</td>
             <td>Supported</td>
             <td>Untested</td>
-            <td>Report ID <code>1</code> declares 3B; single press/release emits 1B (<code>03</code>/<code>00</code>) dropped by <code>BTLEServer</code>; 2-key chords (3B incl. ID) pass to <code>IOHID</code>.</td>
+            <td>Report ID <code>1</code> declares 3B; single press/release emits 1B (<code>03</code>/<code>00</code>) dropped by <code>BTLEServer</code>.</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">PacketLogger capture</a></td>
           </tr>
           <tr>

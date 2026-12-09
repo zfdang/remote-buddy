@@ -221,7 +221,10 @@ extension BridgeAppModel {
         smartToggle.bridge = bridge
         voiceSession.isActive = false
         voiceSession.loggedBluetoothVoiceAudioDeviceIdentifier = nil
-        let generation = smartToggle.state.enterAwaitingReopen(bridgeID: identifier)
+        let generation = smartToggle.state.enterAwaitingReopen(
+            bridgeID: identifier,
+            isRollover: preserveSessionTimers
+        )
         let opened = bridge.requestMicrophoneOpen()
         AppLogger.shared.write(
             "G9N9N SMART_TOGGLE awaiting_reopen opened=\(opened) generation=\(generation) " +
@@ -285,8 +288,9 @@ extension BridgeAppModel {
             else { return }
             let bridge = self.smartToggle.bridge
             let maxMinutes = self.settings.voiceAutoStopDuration.minutes
+            let now = bridge?.nowUptime() ?? ProcessInfo.processInfo.systemUptime
             let suppressStopTap = self.settings.effectiveVoiceTapModeEnabled &&
-                self.voiceSilenceNoticeTracker.didPresent
+                self.voiceSilenceNoticeTracker.isCurrentlySilent(now: now)
             if bridge?.streaming == true {
                 self.smartToggle.suppressNextTapStopOnClose = suppressStopTap
                 _ = self.smartToggle.state.enterClosing(bridgeID: bridgeID)

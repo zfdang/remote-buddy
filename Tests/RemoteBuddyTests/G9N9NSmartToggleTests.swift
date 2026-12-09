@@ -989,7 +989,9 @@ struct G9N9NSmartToggleTests {
 
         _ = state.enterAwaitingReopen(bridgeID: id)
         #expect(state.sessionGeneration == initialSessionGen)
-        #expect(state.enterHandsFreeActive(bridgeID: id) != nil)
+        let initialTransition = state.enterHandsFreeActive(bridgeID: id)
+        #expect(initialTransition != nil)
+        #expect(initialTransition?.isRollover == false)
         #expect(state.sessionGeneration == initialSessionGen)
 
         // Enter segment rollover: keeps sessionGeneration and still allows second-press stop.
@@ -1008,9 +1010,11 @@ struct G9N9NSmartToggleTests {
             incomingSessionID: 1
         ))
 
-        // Reopen after rollover still preserves sessionGeneration.
-        _ = state.enterAwaitingReopen(bridgeID: id)
-        #expect(state.enterHandsFreeActive(bridgeID: id) != nil)
+        // Reopen after rollover preserves sessionGeneration and reports isRollover == true.
+        _ = state.enterAwaitingReopen(bridgeID: id, isRollover: true)
+        let rolloverTransition = state.enterHandsFreeActive(bridgeID: id)
+        #expect(rolloverTransition != nil)
+        #expect(rolloverTransition?.isRollover == true)
         #expect(state.sessionGeneration == initialSessionGen)
 
         // New physical press advances sessionGeneration.
@@ -1261,5 +1265,130 @@ struct G9N9NSmartToggleTests {
         #expect(!activeModel.smartToggle.isActive)
         #expect(!activeModel.isStreaming)
         #expect(activeKeyEdges() == [true, false, true, false])
+    }
+
+    @Test func tapModeSafeTimeoutEmitsStopTapWhenAudioResumesAfterSilenceNotice() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, _, keyEdges) = fixture
+        bridge.deviceInformation.hidVersion = 0x0110
+        model.settings.voiceAutoStopDuration = .threeMinutes
+        model.onVoiceSilenceNoticePresented = { _, _ in }
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
+        await flushAudio()
+        clock.advance(to: 1_300)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_330)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(keyEdges() == [true, false])
+
+        // Silence notice fires at t=63.0s after audio at t=3.0s.
+        model.voiceSilenceNoticeTracker.audioReceived(at: 3.0)
+        clock.advance(to: 63_000)
+        #expect(model.evaluateVoiceSilenceNotice(now: 63.0))
+        #expect(model.voiceSilenceNoticeTracker.didPresent)
+
+        // User resumes speaking at t=150.0s (within 60s of the 181.33s safe_timeout).
+        clock.advance(to: 150_000)
+        model.bluetoothBridge(bridge, didDecode: [300, -280, 220])
+        #expect(!model.voiceSilenceNoticeTracker.isCurrentlySilent(now: 181.33))
+
+        // At safe_timeout, audio was recent so stop tap MUST still be emitted.
+        clock.advance(to: 181_330)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        clock.advance(to: 182_000)
+        #expect(!model.smartToggle.isActive)
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false, true, false])
+    }
+
+    @Test func handsFree011BRolloverReopensOnRemoteNotificationStop0002() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.deviceInformation.hidVersion = 0x011B
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
+        await flushAudio()
+        clock.advance(to: 2_290)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 2_320)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+
+        // 55s rollover sends MIC_CLOSE; remote answers with 00 02 (remoteNotification).
+        clock.advance(to: 57_320)
+        #expect(model.smartToggle.state.isRollingOverSegment)
+        #expect(writtenCommands().last == Data([0x0D, 0x00]))
+
+        clock.advance(to: 57_350)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .awaitingReopen(bridgeID: bridge.deviceIdentifier!, isRollover: true))
+        #expect(writtenCommands().last == Data([0x0C, 0x00]))
+
+        clock.advance(to: 57_380)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true, false])
+    }
+
+    @Test func handsFree011BRolloverEntersAwaitingReopenDirectlyWhenNotStreaming() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.deviceInformation.hidVersion = 0x011B
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
+        await flushAudio()
+        clock.advance(to: 2_290)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 2_320)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+
+        // Simulate bridge.streaming already false (mic already closed) before the 55s rollover timer fires.
+        bridge.audioDecoder.reset()
+        bridge.simulateMicrophoneOpenedForTesting(false)
+        await flushAudio()
+        #expect(!bridge.streaming)
+        let commandsBeforeRollover = writtenCommands().count
+
+        clock.advance(to: 57_320)
+        #expect(model.smartToggle.phase == .awaitingReopen(bridgeID: bridge.deviceIdentifier!, isRollover: true))
+        #expect(Array(writtenCommands().dropFirst(commandsBeforeRollover)) == [Data([0x0C, 0x00])])
+
+        clock.advance(to: 57_350)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true, false])
     }
 }

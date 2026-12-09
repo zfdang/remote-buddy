@@ -21,7 +21,7 @@ struct G9N9NSmartToggleState: Equatable {
     enum Phase: Equatable {
         case idle
         case physicalPressed(bridgeID: UUID, startedAt: TimeInterval, physicalReleasedAt: TimeInterval?)
-        case awaitingReopen(bridgeID: UUID)
+        case awaitingReopen(bridgeID: UUID, isRollover: Bool)
         case handsFreeActive(bridgeID: UUID)
         case rollingOverSegment(bridgeID: UUID)
         case closing(bridgeID: UUID)
@@ -38,7 +38,7 @@ struct G9N9NSmartToggleState: Equatable {
         case .idle:
             return nil
         case let .physicalPressed(id, _, _),
-             let .awaitingReopen(id),
+             let .awaitingReopen(id, _),
              let .handsFreeActive(id),
              let .rollingOverSegment(id),
              let .closing(id):
@@ -134,17 +134,17 @@ struct G9N9NSmartToggleState: Equatable {
     }
 
     @discardableResult
-    mutating func enterAwaitingReopen(bridgeID: UUID) -> UInt64 {
+    mutating func enterAwaitingReopen(bridgeID: UUID, isRollover: Bool = false) -> UInt64 {
         generation &+= 1
-        phase = .awaitingReopen(bridgeID: bridgeID)
+        phase = .awaitingReopen(bridgeID: bridgeID, isRollover: isRollover)
         return generation
     }
 
-    mutating func enterHandsFreeActive(bridgeID: UUID) -> UInt64? {
-        guard case .awaitingReopen(bridgeID) = phase else { return nil }
+    mutating func enterHandsFreeActive(bridgeID: UUID) -> (generation: UInt64, isRollover: Bool)? {
+        guard case let .awaitingReopen(ownerID, isRollover) = phase, ownerID == bridgeID else { return nil }
         generation &+= 1
         phase = .handsFreeActive(bridgeID: bridgeID)
-        return generation
+        return (generation, isRollover)
     }
 
     @discardableResult
@@ -167,7 +167,7 @@ struct G9N9NSmartToggleState: Equatable {
         switch phase {
         case let .physicalPressed(id, _, releasedAt):
             return id == bridgeID && releasedAt != nil
-        case let .awaitingReopen(id),
+        case let .awaitingReopen(id, _),
              let .handsFreeActive(id),
              let .rollingOverSegment(id),
              let .closing(id):
@@ -191,7 +191,7 @@ struct G9N9NSmartToggleState: Equatable {
             if interaction == 0x03 { return true }
             if let incomingSessionID, incomingSessionID != activeSessionID { return true }
             return false
-        case let .awaitingReopen(id), let .rollingOverSegment(id):
+        case let .awaitingReopen(id, _), let .rollingOverSegment(id):
             guard id == bridgeID else { return false }
             return interaction == 0x03
         case let .physicalPressed(id, _, releasedAt):
@@ -209,7 +209,7 @@ struct G9N9NSmartToggleState: Equatable {
             generation &+= 1
             phase = .closing(bridgeID: bridgeID)
             return generation
-        case let .awaitingReopen(id), let .handsFreeActive(id), let .rollingOverSegment(id):
+        case let .awaitingReopen(id, _), let .handsFreeActive(id), let .rollingOverSegment(id):
             guard id == bridgeID else { return nil }
             generation &+= 1
             phase = .closing(bridgeID: bridgeID)

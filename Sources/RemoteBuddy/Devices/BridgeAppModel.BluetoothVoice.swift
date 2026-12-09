@@ -215,15 +215,16 @@ extension BridgeAppModel {
                     "RC003 EXTENSION physical_segment_reopened trace=\(voiceSession.activeBluetoothVoiceTraceID ?? 0)"
                 )
             } else if isSmartToggleContinuation {
-                let isRollover = smartToggle.deadlineTimer != nil
-                if let phaseGeneration = smartToggle.state.enterHandsFreeActive(bridgeID: identifier) {
+                var isRollover = false
+                if let transition = smartToggle.state.enterHandsFreeActive(bridgeID: identifier) {
+                    isRollover = transition.isRollover
                     smartToggle.cancelSegmentTimers()
-                    if !isRollover {
+                    if !transition.isRollover {
                         scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
                         startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
                     }
                     if requiresHandsFreeSegmentRollover(for: bridge) {
-                        scheduleG9N9NSmartToggleSegmentRollover(generation: phaseGeneration)
+                        scheduleG9N9NSmartToggleSegmentRollover(generation: transition.generation)
                     }
                 }
                 AppLogger.shared.write(

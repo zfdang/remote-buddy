@@ -96,12 +96,19 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             resetPeripheral(reason: .bluetoothPoweredOff)
             state = .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.off))
         case .unauthorized:
+            // On macOS a freshly created manager can report `.unauthorized` for a
+            // brief window after system wake while the app still holds permission.
+            // Retry with a new manager instead of latching a false permission denial.
+            let event: BluetoothCentralRecoveryEvent =
+                CBManager.authorization == .allowedAlways ? .transientUnauthorized : .unauthorized
             applyCentralRecovery(
-                .unauthorized,
+                event,
                 central: central,
                 generation: generation
             )
-            state = .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied))
+            if event == .unauthorized {
+                state = .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied))
+            }
         case .unsupported:
             applyCentralRecovery(
                 .unsupported,
@@ -158,6 +165,9 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             self.central = nil
             centralGeneration = nil
             lifecycle = .stopped
+            if event == .transientUnauthorized {
+                scheduleTransientUnauthorizedRetry()
+            }
             return
         }
         guard !systemSuspension.isSuspended else {
@@ -219,6 +229,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         }
         connectionTimeoutWorkItem?.cancel()
         connectionTimeoutWorkItem = nil
+        transientUnauthorizedRetryCount = 0
         lifecycle = .discovering(generation)
         state = .discovering
         startInitializationTimeout(generation: generation)

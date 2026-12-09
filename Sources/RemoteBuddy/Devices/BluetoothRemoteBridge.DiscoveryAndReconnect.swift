@@ -450,6 +450,45 @@ extension BluetoothRemoteBridge {
         finishAttempt(reconnectAfter: delay)
     }
 
+    /// Rebuild the central after a transient wake-time `.unauthorized` report.
+    /// Uses a short fixed backoff separate from `reconnectPolicy` so a stale
+    /// manager state cannot consume the normal reconnect budget or latch the
+    /// wake-recovery failure flag.
+    func scheduleTransientUnauthorizedRetry() {
+        guard shouldRun else { return }
+        guard !systemSuspension.isSuspended else {
+            systemSuspension.markConnectionCycleNeeded()
+            return
+        }
+        guard transientUnauthorizedRetryCount < Self.maximumTransientUnauthorizedRetries else {
+            AppLogger.shared.write(
+                "BLE CENTRAL transient_unauthorized exhausted " +
+                    "count=\(transientUnauthorizedRetryCount)"
+            )
+            state = .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied))
+            return
+        }
+
+        transientUnauthorizedRetryCount += 1
+        let attempt = transientUnauthorizedRetryCount
+        // 0.15s / 0.3s / 0.6s: enough for CoreBluetooth to settle after wake but
+        // still near-instant from the user's perspective.
+        let delay = 0.15 * pow(2, Double(attempt - 1))
+        reconnectWorkItem?.cancel()
+        publishReconnectingState()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.shouldRun, !self.systemSuspension.isSuspended else { return }
+            self.reconnectWorkItem = nil
+            self.startFreshConnectionCycle()
+        }
+        reconnectWorkItem = work
+        AppLogger.shared.write(
+            "BLE CENTRAL transient_unauthorized retry attempt=\(attempt) " +
+                "delay_ms=\(Int((delay * 1_000).rounded()))"
+        )
+        scheduleReconnect(delay, work)
+    }
+
     func nextAutomaticReconnectDelay(
         bypassCachedTarget: Bool,
         failedCachedTargetAttempt: Bool

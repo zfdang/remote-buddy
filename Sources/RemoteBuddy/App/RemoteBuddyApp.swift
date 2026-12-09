@@ -375,16 +375,18 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
 
     private func observeAppearance() {
         model.settings.$appearanceMode
+            .dropFirst()
             .removeDuplicates()
-            .receive(on: RunLoop.main)
             .sink { [weak self] mode in
                 self?.applyAppearanceMode(mode)
             }
             .store(in: &subscriptions)
     }
 
-    func applyAppearanceMode(_ mode: AppAppearanceMode) {
-        NSApp.appearance = mode.appKitAppearance
+    private func applyAppearanceMode(_ mode: AppAppearanceMode) {
+        let appearance = mode.appKitAppearance
+        NSApp.appearance = appearance
+        settingsWindowController?.window?.appearance = appearance
     }
 
     private func observeLocalization() {

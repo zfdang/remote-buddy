@@ -1,8 +1,9 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 /// User-selectable color appearance for Remote Buddy windows and panels.
-enum AppAppearanceMode: String, CaseIterable, Codable, Identifiable {
+enum AppAppearanceMode: String, CaseIterable, Identifiable {
     case system
     case light
     case dark
@@ -28,6 +29,17 @@ enum AppAppearanceMode: String, CaseIterable, Codable, Identifiable {
             return NSAppearance(named: .aqua)
         case .dark:
             return NSAppearance(named: .darkAqua)
+        }
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch self {
+        case .system:
+            return nil
+        case .light:
+            return .light
+        case .dark:
+            return .dark
         }
     }
 }

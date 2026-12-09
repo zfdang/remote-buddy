@@ -18,6 +18,30 @@ struct AppAppearanceModeTests {
         #expect(AppAppearanceMode.dark.appKitAppearance?.name == .darkAqua)
     }
 
+    @Test func swiftUIPreferredColorSchemeMapping() {
+        #expect(AppAppearanceMode.system.preferredColorScheme == nil)
+        #expect(AppAppearanceMode.light.preferredColorScheme == .light)
+        #expect(AppAppearanceMode.dark.preferredColorScheme == .dark)
+    }
+
+    @Test @MainActor func windowAppearanceUpdatesAcrossModeTransitions() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+
+        window.appearance = AppAppearanceMode.dark.appKitAppearance
+        #expect(window.appearance?.name == .darkAqua)
+
+        window.appearance = AppAppearanceMode.light.appKitAppearance
+        #expect(window.appearance?.name == .aqua)
+
+        window.appearance = AppAppearanceMode.system.appKitAppearance
+        #expect(window.appearance == nil)
+    }
+
     @Test @MainActor func defaultAppearanceModeIsSystem() {
         let (defaults, suiteName) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }

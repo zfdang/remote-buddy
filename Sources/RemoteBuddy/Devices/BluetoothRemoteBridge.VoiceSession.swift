@@ -286,10 +286,10 @@ extension BluetoothRemoteBridge {
         scheduleCapabilitiesRetry(generation: generation)
     }
 
-    func scheduleCapabilitiesRetry(generation: UInt64) {
+    func scheduleCapabilitiesRetry(generation: UInt64, after explicitDelay: TimeInterval? = nil) {
         capabilitiesRetryWorkItem?.cancel()
         capabilitiesRetryWorkItem = nil
-        guard let delay = BluetoothCapabilitiesRetryPolicy.nextDelay(afterAttempt: capabilitiesRetryAttempt) else {
+        guard let delay = explicitDelay ?? BluetoothCapabilitiesRetryPolicy.nextDelay(afterAttempt: capabilitiesRetryAttempt) else {
             capabilitiesRetryToken = nil
             return
         }
@@ -310,15 +310,27 @@ extension BluetoothRemoteBridge {
               lifecycle == .awaitingCapabilities(generation),
               !capabilitiesConfirmed
         else { return }
-        let attempt = capabilitiesRetryAttempt + 1
-        capabilitiesRetryAttempt = attempt
         if acknowledgedWrites.hasPendingWork || unacknowledgedWrites.hasPendingWork {
+            let deferral = capabilitiesRetryDeferralCount + 1
+            capabilitiesRetryDeferralCount = deferral
+            guard deferral <= BluetoothCapabilitiesRetryPolicy.maximumDeferrals else {
+                AppLogger.shared.write(
+                    "ATVV CAPABILITIES retry_deferred_exhausted deferrals=\(deferral - 1) reason=write_in_flight"
+                )
+                return
+            }
             AppLogger.shared.write(
-                "ATVV CAPABILITIES retry_deferred attempt=\(attempt) reason=write_in_flight"
+                "ATVV CAPABILITIES retry_deferred count=\(deferral) reason=write_in_flight"
             )
-            scheduleCapabilitiesRetry(generation: generation)
+            scheduleCapabilitiesRetry(
+                generation: generation,
+                after: BluetoothCapabilitiesRetryPolicy.deferredRetryDelay
+            )
             return
         }
+        capabilitiesRetryDeferralCount = 0
+        let attempt = capabilitiesRetryAttempt + 1
+        capabilitiesRetryAttempt = attempt
         let submission = submitControlWrite(ATVVProtocol.getCapabilitiesV10)
         if submission.isAccepted {
             AppLogger.shared.write(
@@ -337,6 +349,7 @@ extension BluetoothRemoteBridge {
         capabilitiesRetryWorkItem?.cancel()
         capabilitiesRetryWorkItem = nil
         capabilitiesRetryAttempt = 0
+        capabilitiesRetryDeferralCount = 0
     }
 
     func handleControl(_ data: Data) {

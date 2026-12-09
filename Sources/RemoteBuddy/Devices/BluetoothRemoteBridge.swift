@@ -146,6 +146,7 @@ final class BluetoothRemoteBridge: NSObject {
     var capabilitiesRetryWorkItem: ScheduledOperation?
     var capabilitiesRetryToken: UUID?
     var capabilitiesRetryAttempt = 0
+    var capabilitiesRetryDeferralCount = 0
     let scheduleCapabilitiesRetryOp: OperationScheduler
     let disconnectWatchdog = BluetoothDisconnectWatchdog()
     var capabilitiesRequested = false
@@ -239,6 +240,11 @@ final class BluetoothRemoteBridge: NSObject {
 
     func enqueueAcknowledgedWriteForTesting(_ data: Data) -> Bool {
         acknowledgedWrites.enqueue(data)
+    }
+
+    func clearPendingWritesForTesting() {
+        acknowledgedWrites.reset()
+        unacknowledgedWrites.reset()
     }
 
     var hasPendingWriteWorkForTesting: Bool {

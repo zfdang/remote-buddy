@@ -1645,8 +1645,8 @@ struct BluetoothLifecycleTests {
         #expect(written == Array(repeating: ATVVProtocol.getCapabilitiesV10, count: 3))
         #expect(!bridge.hasPendingCapabilitiesRetryForTesting)
 
-        // When a control write is already in flight, an attempt defers without double-queuing
-        // while keeping the bounded retry schedule moving forward.
+        // When a control write is already in flight, an attempt defers without burning
+        // retry quota; once pending writes clear, all 3 retries still execute.
         let deferredScheduler = ControlledTestScheduler()
         var deferredWrites: [Data] = []
         let deferredBridge = BluetoothRemoteBridge(
@@ -1666,7 +1666,37 @@ struct BluetoothLifecycleTests {
 
         deferredScheduler.runNext()
         #expect(deferredWrites.isEmpty)
-        #expect(deferredScheduler.tasks.map(\.delay) == [600, 1200])
+        #expect(deferredBridge.capabilitiesRetryAttempt == 0)
+        #expect(deferredScheduler.tasks.map(\.delay) == [600, 500])
+
+        deferredBridge.clearPendingWritesForTesting()
+        #expect(!deferredBridge.hasPendingWriteWorkForTesting)
+        deferredScheduler.runAll()
+        #expect(deferredScheduler.tasks.map(\.delay) == [600, 500, 1200, 2400])
+        #expect(deferredWrites == Array(repeating: ATVVProtocol.getCapabilitiesV10, count: 3))
+        #expect(!deferredBridge.hasPendingCapabilitiesRetryForTesting)
+
+        // Repeated deferrals while a write stays stuck remain bounded by maximumDeferrals.
+        let stuckScheduler = ControlledTestScheduler()
+        var stuckWrites: [Data] = []
+        let stuckBridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(),
+            scheduleCapabilitiesRetry: stuckScheduler.voiceSchedule
+        )
+        defer { stuckBridge.stop() }
+        stuckBridge.testingControlWriteHandler = { data in
+            stuckWrites.append(data)
+            return true
+        }
+
+        stuckBridge.simulateAwaitingCapabilitiesForTesting()
+        #expect(stuckBridge.enqueueUnacknowledgedWriteForTesting(Data([0x0A])))
+        stuckScheduler.runAll()
+        #expect(stuckWrites.isEmpty)
+        #expect(stuckScheduler.tasks.map(\.delay) == [600, 500, 500, 500])
+        #expect(stuckBridge.capabilitiesRetryAttempt == 0)
+        #expect(!stuckBridge.hasPendingCapabilitiesRetryForTesting)
     }
 
     @Test @MainActor func capabilitiesRetryCancelsOnSuspendAndPeripheralReset() throws {
@@ -1748,6 +1778,39 @@ struct BluetoothLifecycleTests {
         // A subsequent wake resets the bounded budget again.
         bridge.recoverVoiceLink(reason: "system_wake")
         #expect(reconnectSchedules == schedulesBeforeSecondWake + 1)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
+        #expect(bridge.cachedTargetFailureCountForTesting == 0)
+        #expect(bridge.allowsCachedTargetRetrievalForTesting)
+    }
+
+    @Test @MainActor func resumeConnectionCycleAfterSleepResetsPausedCachedTargetBudget() {
+        var reconnectSchedules = 0
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(),
+            targetIdentifier: UUID(),
+            scheduleReconnect: { _, _ in reconnectSchedules += 1 }
+        )
+        defer { bridge.stop() }
+        bridge.shouldRun = true
+
+        // Pause blind cached connects before sleep, then suspend during an unready scanning phase.
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            bridge.simulateDiscoveryFailureReconnectForTesting(
+                bypassCachedTarget: true,
+                currentAttemptUsesCachedTarget: true
+            )
+        }
+        #expect(bridge.cachedTargetFailureCountForTesting == BluetoothReconnectPolicy.maximumCachedTargetFailures)
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+
+        let schedulesBeforeSleep = reconnectSchedules
+        bridge.lifecycle = .scanning(1)
+        bridge.setSystemSuspended(true, reason: "test_sleep")
+        bridge.setSystemSuspended(false, reason: "test_wake")
+        bridge.resumeConnectionCycleIfNeeded(reason: "system_did_wake")
+
+        #expect(reconnectSchedules == schedulesBeforeSleep + 1)
         #expect(bridge.reconnectFailureCountForTesting == 0)
         #expect(bridge.cachedTargetFailureCountForTesting == 0)
         #expect(bridge.allowsCachedTargetRetrievalForTesting)

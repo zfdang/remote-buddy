@@ -393,9 +393,13 @@ struct BluetoothReconnectPolicy {
 }
 
 enum BluetoothCapabilitiesRetryPolicy {
-    /// Relative retry delays inside the 8s initialization timeout after the initial
-    /// `GET_CAPS` write: retries at +0.6s, +1.8s, and +4.2s, leaving 3.8s before timeout.
+    /// Relative delays (seconds) between bounded in-place `GET_CAPS` retries after
+    /// the initial write (+0.6s, +1.8s, +4.2s). The 8s initialization timeout starts
+    /// at GATT connect and remains the overall cap, so later retries only fire if
+    /// service discovery and subscription leave enough remaining budget.
     static let retryDelays: [TimeInterval] = [0.6, 1.2, 2.4]
+    static let deferredRetryDelay: TimeInterval = 0.5
+    static let maximumDeferrals = 3
 
     static func nextDelay(afterAttempt attempt: Int) -> TimeInterval? {
         guard retryDelays.indices.contains(attempt) else { return nil }

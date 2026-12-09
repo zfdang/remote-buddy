@@ -1,3 +1,4 @@
+import CoreBluetooth
 import Foundation
 import Testing
 @testable import RemoteBuddy
@@ -1565,6 +1566,25 @@ struct BluetoothLifecycleTests {
         #expect(!transition.shouldRetryTransientUnauthorized)
     }
 
+    @Test func unauthorizedClassificationDependsOnCBManagerAuthorization() {
+        #expect(
+            BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: .allowedAlways)
+                == .transientUnauthorized
+        )
+        #expect(
+            BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: .denied)
+                == .unauthorized
+        )
+        #expect(
+            BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: .restricted)
+                == .unauthorized
+        )
+        #expect(
+            BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: .notDetermined)
+                == .unauthorized
+        )
+    }
+
     @Test @MainActor func transientUnauthorizedSchedulesBoundedRetriesAndRestoresState() throws {
         final class DummyDelegate: BluetoothRemoteBridgeDelegate {
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
@@ -1591,9 +1611,9 @@ struct BluetoothLifecycleTests {
         bridge.shouldRun = true
         bridge.wakeRecoveryLatch.noteRecoveryStarted(reason: "system_wake")
 
-        // Three retries with short exponential backoff, each leaving a fresh
-        // central-creation work item pending.
-        for expectedDelay in [0.15, 0.3, 0.6] {
+        // Four retries with short exponential backoff (~2.25s window), each leaving a
+        // fresh central-creation work item pending.
+        for expectedDelay in [0.15, 0.3, 0.6, 1.2] {
             bridge.scheduleTransientUnauthorizedRetry()
             #expect(bridge.lifecycle == .stopped)
             #expect(bridge.state == .reconnecting)
@@ -1601,14 +1621,14 @@ struct BluetoothLifecycleTests {
             #expect(scheduledDelays.last == expectedDelay)
             #expect(scheduledDelays.count == Int(bridge.transientUnauthorizedRetryCount))
         }
-        #expect(scheduledDelays.count == 3)
-        #expect(executedWork.count == 3)
+        #expect(scheduledDelays.count == 4)
+        #expect(executedWork.count == 4)
 
         // After the budget is spent the bridge surfaces a real permission denial
         // instead of retrying forever.
         bridge.scheduleTransientUnauthorizedRetry()
-        #expect(scheduledDelays.count == 3)
-        #expect(bridge.transientUnauthorizedRetryCount == 3)
+        #expect(scheduledDelays.count == 4)
+        #expect(bridge.transientUnauthorizedRetryCount == 4)
         #expect(bridge.state == .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied)))
         #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
 
@@ -1617,10 +1637,21 @@ struct BluetoothLifecycleTests {
         _ = bridge.applyCentralRecoveryTransition(.poweredOn, generation: 1)
         #expect(bridge.transientUnauthorizedRetryCount == 0)
 
-        // Stale retry callback must be ignored once lifecycle is no longer stopped.
+        // Superseded retry callback must be ignored even while lifecycle remains .stopped.
         bridge.lifecycle = .stopped
         bridge.scheduleTransientUnauthorizedRetry()
         #expect(bridge.transientUnauthorizedRetryCount == 1)
+        let supersededWork = try #require(executedWork.last)
+        let replacement = DispatchWorkItem {}
+        bridge.reconnectWorkItem = replacement
+        supersededWork.perform()
+        #expect(bridge.lifecycle == .stopped)
+        #expect(bridge.central == nil)
+        #expect(bridge.reconnectWorkItem === replacement)
+
+        // Stale retry callback must be ignored once lifecycle is no longer stopped.
+        bridge.scheduleTransientUnauthorizedRetry()
+        #expect(bridge.transientUnauthorizedRetryCount == 2)
         bridge.lifecycle = .scanning(2)
         executedWork.last?.perform()
         #expect(bridge.lifecycle == .scanning(2))

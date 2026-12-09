@@ -88,7 +88,7 @@ final class BluetoothRemoteBridge: NSObject {
         selectedCodec: 0x02,
         sampleRate: 16_000
     )
-    static let maximumTransientUnauthorizedRetries = 3
+    static let maximumTransientUnauthorizedRetries = 4
 
     let settings: AppSettings
     let enabledFamilies: Set<RemoteProtocolFamily>

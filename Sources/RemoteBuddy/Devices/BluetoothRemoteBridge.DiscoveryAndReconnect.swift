@@ -472,7 +472,7 @@ extension BluetoothRemoteBridge {
 
         transientUnauthorizedRetryCount += 1
         let attempt = transientUnauthorizedRetryCount
-        // 0.15s / 0.3s / 0.6s: enough for CoreBluetooth to settle after wake but
+        // 0.15s / 0.3s / 0.6s / 1.2s (~2.25s total): enough for CoreBluetooth/TCC to settle after wake while
         // still near-instant from the user's perspective.
         let delay = 0.15 * pow(2, Double(attempt - 1))
         reconnectWorkItem?.cancel()

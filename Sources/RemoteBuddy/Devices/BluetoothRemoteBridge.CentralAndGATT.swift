@@ -72,6 +72,14 @@ final class BluetoothRemotePeripheralDelegateProxy: NSObject, @preconcurrency CB
     }
 }
 
+extension BluetoothCentralRecoveryPolicy {
+    static func unauthorizedEvent(
+        for authorization: CBManagerAuthorization
+    ) -> BluetoothCentralRecoveryEvent {
+        authorization == .allowedAlways ? .transientUnauthorized : .unauthorized
+    }
+}
+
 extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard self.central === central, let generation = centralGeneration else { return }
@@ -99,8 +107,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             // On macOS a freshly created manager can report `.unauthorized` for a
             // brief window after system wake while the app still holds permission.
             // Retry with a new manager instead of latching a false permission denial.
-            let event: BluetoothCentralRecoveryEvent =
-                CBManager.authorization == .allowedAlways ? .transientUnauthorized : .unauthorized
+            let event = BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: CBManager.authorization)
             applyCentralRecovery(
                 event,
                 central: central,
@@ -232,7 +239,6 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         }
         connectionTimeoutWorkItem?.cancel()
         connectionTimeoutWorkItem = nil
-        transientUnauthorizedRetryCount = 0
         lifecycle = .discovering(generation)
         state = .discovering
         startInitializationTimeout(generation: generation)

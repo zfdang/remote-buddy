@@ -10,7 +10,7 @@
 
 ## 模板
 
-```markdown
+````markdown
 # <应用名> 推荐映射
 
 macOS bundle id：`<bundle.id>`（可选：Windows 对应 `<App.exe>`）
@@ -25,23 +25,24 @@ macOS bundle id：`<bundle.id>`（可选：Windows 对应 `<App.exe>`）
 
 ## macOS 配置片段
 
-​```json
+```json
 "<bundle.id>": {
   "name": "<应用名>",
   "buttons": {
     "ok": {"longPress": {"action": "shiftReturn"}}
   }
 }
-​```
+```
 
 ## 配置注意
 - 仅写该应用特有的配置约束（换行方式、快捷键差异、聚焦限制等）。
-```
+````
 
 ## 写作要求
 
 - **只写与基线的差异**；没有差异的应用不需要单独建文档。
 - 表格三档固定为「单击 / 双击 / 长按」，动作名必须与 `ButtonAction` 一致。
 - 「配置片段」必须是可直接写入 `applicationButtonProfiles` 的合法 JSON，且与表格完全一致。
+- 写入具体设备前，必须按目标 `devices/<设备>.md` 的可映射键位过滤或重映射，不写入该设备不存在或直通保留的按键。
 - 不要覆盖方向键、电源、音量的长按默认连发（`repeatSingleClick`）。
 - 「配置注意」最多 3–4 条，只写会改变配置结果或聚焦行为的事项。

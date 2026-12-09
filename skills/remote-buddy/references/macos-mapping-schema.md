@@ -6,13 +6,13 @@
 
 ```bash
 defaults read com.zfdang.remote-buddy selectedRemoteProfileID
-plutil -extract remoteDeviceProfiles raw -o - \
-  ~/Library/Preferences/com.zfdang.remote-buddy.plist | base64 -D
+defaults export com.zfdang.remote-buddy - | \
+  plutil -extract remoteDeviceProfiles raw -o - - | base64 -D
 ```
 
 在输出的 JSON 数组中找到 **与 `selectedRemoteProfileID` 相同 `id`** 的 profile，读取：
 
-- `model`：型号标识（`rc001` / `rc003` / `chromecast_voice_remote` / `t1_remote`）
+- `model`：型号标识（`rc001` / `rc003` / `chromecast_voice_remote` / `google_streamer_voice_remote` / `t1_remote` / `apple_siri_remote_a2854` / `apple_siri_remote_a2540`）
 - `lastObservedSystemName`：系统看到的设备名（例如「小米蓝牙语音遥控器」）
 
 按 `model` 选择对应设备文档：
@@ -21,17 +21,18 @@ plutil -extract remoteDeviceProfiles raw -o - \
 |---|---|
 | `rc001` / `rc003` | `devices/xiaomi.md` |
 | `chromecast_voice_remote` | `devices/chromecast-g9n9n.md` |
+| `google_streamer_voice_remote` | 参考 `devices/chromecast-g9n9n.md`（差异：右下角为 `star`，无 `input`） |
 | `t1_remote` | `devices/t1.md` |
-| 其它 / 读不到 / 有多台设备 | **先向用户确认**，不要默认按小米处理 |
+| `apple_siri_remote_a2854` / `apple_siri_remote_a2540` / 其它 / 读不到 / 有多台设备 | **先向用户确认**（Siri Remote 使用独立设置页，不套用通用按键表；未知或多台设备不要默认按小米处理） |
 
 如需确认遥控器当前是否在线，可配合 `system_profiler SPBluetoothDataType` 查看蓝牙连接状态。
 
 ## 二、安全读写流程
 
-1. **备份原配置**：
+1. **备份原配置**（通过 `defaults export` 读取 `cfprefsd` 当前生效状态）：
    ```bash
-   cp ~/Library/Preferences/com.zfdang.remote-buddy.plist \
-      ~/Library/Preferences/com.zfdang.remote-buddy.plist.bak.$(date +%Y%m%d-%H%M%S)
+   defaults export com.zfdang.remote-buddy \
+     ~/Library/Preferences/com.zfdang.remote-buddy.plist.bak.$(date +%Y%m%d-%H%M%S)
    ```
 2. **先退出 Remote Buddy**（避免内存中的 `AppSettings` 或 `cfprefsd` 覆盖修改）：
    ```bash
@@ -47,11 +48,11 @@ plutil -extract remoteDeviceProfiles raw -o - \
    ```bash
    open -a "Remote Buddy"
    sleep 2
-   plutil -extract remoteDeviceProfiles raw -o - \
-     ~/Library/Preferences/com.zfdang.remote-buddy.plist | base64 -D
+   defaults export com.zfdang.remote-buddy - | \
+     plutil -extract remoteDeviceProfiles raw -o - - | base64 -D
    grep -n "SETTINGS decode_failed" ~/Library/Logs/RemoteBuddy/*.log 2>/dev/null | tail -n 5
    ```
-   若日志出现 `SETTINGS decode_failed`，说明写入的 JSON 格式或字段名不合法，立即从备份恢复并修正。
+   若日志出现 `SETTINGS decode_failed`，说明写入的 JSON 格式或字段名不合法：先退出 Remote Buddy，再执行 `defaults import com.zfdang.remote-buddy <备份文件>` 恢复（不要直接 `cp` 覆盖 plist 文件，以免被 `cfprefsd` 内存缓存覆写）并修正 JSON。
 
 ## 三、查询目标应用的 Bundle ID（配置分应用覆盖用）
 

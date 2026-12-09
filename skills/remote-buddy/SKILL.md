@@ -21,7 +21,7 @@ description: 帮助用户完成 Remote Buddy（遥控搭子）在 macOS 与 Wind
 ## 核心安全规则
 
 1. **权限边界**：macOS 的蓝牙、输入监控、辅助功能受系统 TCC 保护，**无法通过脚本静默授权**；只能检测状态、用系统设置 URL 直达对应页面，并引导用户手动勾选后验证。
-2. **改配置前先备份**：修改 macOS `com.zfdang.remote-buddy` 配置前，必须先备份 `~/Library/Preferences/com.zfdang.remote-buddy.plist`，并先退出 Remote Buddy 再写入，写入后重启并读回校验（同时检查 `~/Library/Logs/RemoteBuddy/` 是否出现 `SETTINGS decode_failed`）。
+2. **改配置前先备份**：修改 macOS `com.zfdang.remote-buddy` 配置前，必须先通过 `defaults export` 备份当前配置，退出 Remote Buddy 后再写入，写入后重启并经 `defaults export` 读回校验（同时检查 `~/Library/Logs/RemoteBuddy/` 是否出现 `SETTINGS decode_failed`；若需恢复，先退出 App 再用 `defaults import` 还原）。
 3. **不要猜设备型号**：写入或推荐具体键位前，先识别当前遥控器型号（G9N9N / 小米 2 / T1）；无法识别、型号未知或存在多台设备时，先向用户确认，不要默认按小米处理。
 4. **严格遵守 macOS 映射 Schema**：
    - `buttonBindings` 仅接受动作字符串；写成对象会导致解码失败并重置配置。
@@ -45,8 +45,8 @@ description: 帮助用户完成 Remote Buddy（遥控搭子）在 macOS 与 Wind
 
 ### 场景 C：按键映射与分应用配置
 1. **识别设备**：在 macOS 上按 `references/macos-mapping-schema.md` 读取 `selectedRemoteProfileID` 与 `remoteDeviceProfiles` 确定 `model`，再读取对应的 `devices/<设备>.md`。
-2. **确认方案**：以 `mappings/default.md` 为基线，叠加对应 `apps/<应用>.md`。如果用户只需要参考方案，直接输出推荐键位，不改动本地配置；如果用户提出自定义需求，仅修改指定按键，其余保持不变。
-3. **安全写入（macOS）**：备份 plist → 退出 Remote Buddy → 查找目标应用 `CFBundleIdentifier` → 按 `references/macos-mapping-schema.md` 写入 → 重启 App 并读回校验。
+2. **确认方案**：以 `mappings/default.md` 为基线，叠加对应 `apps/<应用>.md`，并按目标 `devices/<设备>.md` 的可映射键位过滤或重映射（例如非小米设备跳过 `tv` / `menu`，T1 不覆盖直通的方向与 OK 键）。如果用户只需要参考方案，直接输出推荐键位，不改动本地配置；如果用户提出自定义需求，仅修改指定按键，其余保持不变。
+3. **安全写入（macOS）**：`defaults export` 备份 → 退出 Remote Buddy → 查找目标应用 `CFBundleIdentifier` → 按 `references/macos-mapping-schema.md` 写入 → 重启 App 并读回校验。
 4. **交付结果**：向用户列出最终生效的键位表，以及恢复默认基线的方法。
 
 ## 目录索引

@@ -26,7 +26,9 @@ uname -m
 - **图形界面**：在「系统设置 → 隐私与安全性」底部点击「仍要打开」，或右键 `.pkg` 选择「打开」按向导安装。
 - **命令行安装**（需管理员密码，请由用户确认执行）：
   ```bash
-  sudo installer -pkg ~/Downloads/Remote_Buddy_*_macOS_*.pkg -target /
+  ls ~/Downloads/Remote_Buddy_*.pkg
+  # 替换为确认后的安装包文件名（切勿误选 Uninstaller 卸载包）
+  sudo installer -pkg ~/Downloads/Remote_Buddy_<版本号>_macOS_<arm64|intel>.pkg -target /
   ```
 
 > 首次安装或驱动版本变化时会短暂中断系统音频并重启 `coreaudiod`，属正常现象。

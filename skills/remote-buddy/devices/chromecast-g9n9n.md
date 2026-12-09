@@ -5,7 +5,7 @@
 `up` `down` `left` `right` `ok` `back` `home` `mute`
 `volume_up` `volume_down` `youtube` `netflix` `input`（输入源）`power`（共 14 个）
 
-出厂默认：`youtube` = 上一首，`netflix` = 下一首，`input` = 播放/暂停。
+出厂默认：`mute` = `returnKey`（长按 `commandReturn`），`youtube` = 上一首，`netflix` = 下一首，`input` = 播放/暂停；Safari / Chrome 已内置默认分应用覆盖，写入自定义规则前先读取现有配置。
 
 ## 语音方式
 

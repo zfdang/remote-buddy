@@ -474,6 +474,25 @@ struct BluetoothCentralRecoveryTransition: Equatable {
     let shouldStartFreshConnectionCycle: Bool
     let shouldReleaseCentral: Bool
     let shouldResetReconnectPolicy: Bool
+    let shouldRetryTransientUnauthorized: Bool
+
+    init(
+        phase: BluetoothLifecyclePhase,
+        shouldCancelScheduledReconnect: Bool,
+        shouldDiscover: Bool,
+        shouldStartFreshConnectionCycle: Bool,
+        shouldReleaseCentral: Bool,
+        shouldResetReconnectPolicy: Bool,
+        shouldRetryTransientUnauthorized: Bool = false
+    ) {
+        self.phase = phase
+        self.shouldCancelScheduledReconnect = shouldCancelScheduledReconnect
+        self.shouldDiscover = shouldDiscover
+        self.shouldStartFreshConnectionCycle = shouldStartFreshConnectionCycle
+        self.shouldReleaseCentral = shouldReleaseCentral
+        self.shouldResetReconnectPolicy = shouldResetReconnectPolicy
+        self.shouldRetryTransientUnauthorized = shouldRetryTransientUnauthorized
+    }
 }
 
 enum BluetoothCentralRecoveryPolicy {
@@ -538,7 +557,8 @@ enum BluetoothCentralRecoveryPolicy {
                 shouldDiscover: false,
                 shouldStartFreshConnectionCycle: false,
                 shouldReleaseCentral: true,
-                shouldResetReconnectPolicy: false
+                shouldResetReconnectPolicy: false,
+                shouldRetryTransientUnauthorized: shouldRun
             )
         case .unauthorized, .unsupported:
             return BluetoothCentralRecoveryTransition(

@@ -92,6 +92,7 @@ extension BluetoothRemoteBridge {
         central = manager
         centralGeneration = generation
         if manager.state == .poweredOn {
+            transientUnauthorizedRetryCount = 0
             discoverOrScan(using: manager, generation: generation)
         }
     }
@@ -476,11 +477,20 @@ extension BluetoothRemoteBridge {
         let delay = 0.15 * pow(2, Double(attempt - 1))
         reconnectWorkItem?.cancel()
         publishReconnectingState()
+        weak var scheduledWork: DispatchWorkItem?
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.shouldRun, !self.systemSuspension.isSuspended else { return }
+            guard let self,
+                  self.shouldRun,
+                  !self.systemSuspension.isSuspended,
+                  self.lifecycle == .stopped,
+                  self.central == nil,
+                  let scheduledWork,
+                  self.reconnectWorkItem === scheduledWork
+            else { return }
             self.reconnectWorkItem = nil
             self.startFreshConnectionCycle()
         }
+        scheduledWork = work
         reconnectWorkItem = work
         AppLogger.shared.write(
             "BLE CENTRAL transient_unauthorized retry attempt=\(attempt) " +

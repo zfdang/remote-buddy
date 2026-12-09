@@ -1538,8 +1538,17 @@ struct BluetoothLifecycleTests {
             shouldDiscover: false,
             shouldStartFreshConnectionCycle: false,
             shouldReleaseCentral: true,
-            shouldResetReconnectPolicy: false
+            shouldResetReconnectPolicy: false,
+            shouldRetryTransientUnauthorized: true
         ))
+
+        let stoppedTransition = BluetoothCentralRecoveryPolicy.transition(
+            from: .scanning(generation),
+            generation: generation,
+            event: .transientUnauthorized,
+            shouldRun: false
+        )
+        #expect(!stoppedTransition.shouldRetryTransientUnauthorized)
     }
 
     @Test func realUnauthorizedStillLatchesPermissionDenial() {
@@ -1553,6 +1562,7 @@ struct BluetoothLifecycleTests {
 
         #expect(transition.shouldReleaseCentral)
         #expect(transition.phase == .stopped)
+        #expect(!transition.shouldRetryTransientUnauthorized)
     }
 
     @Test @MainActor func transientUnauthorizedSchedulesBoundedRetriesAndRestoresState() throws {
@@ -1579,18 +1589,19 @@ struct BluetoothLifecycleTests {
             }
         )
         bridge.shouldRun = true
+        bridge.wakeRecoveryLatch.noteRecoveryStarted(reason: "system_wake")
 
         // Three retries with short exponential backoff, each leaving a fresh
         // central-creation work item pending.
         for expectedDelay in [0.15, 0.3, 0.6] {
             bridge.scheduleTransientUnauthorizedRetry()
             #expect(bridge.lifecycle == .stopped)
+            #expect(bridge.state == .reconnecting)
+            #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
+            #expect(scheduledDelays.last == expectedDelay)
             #expect(scheduledDelays.count == Int(bridge.transientUnauthorizedRetryCount))
         }
         #expect(scheduledDelays.count == 3)
-        #expect(scheduledDelays[0] == 0.15)
-        #expect(scheduledDelays[1] == 0.3)
-        #expect(scheduledDelays[2] == 0.6)
         #expect(executedWork.count == 3)
 
         // After the budget is spent the bridge surfaces a real permission denial
@@ -1598,10 +1609,22 @@ struct BluetoothLifecycleTests {
         bridge.scheduleTransientUnauthorizedRetry()
         #expect(scheduledDelays.count == 3)
         #expect(bridge.transientUnauthorizedRetryCount == 3)
-        guard case .bluetoothUnavailable = bridge.state else {
-            Issue.record("expected bluetoothUnavailable after retry exhaustion")
-            return
-        }
+        #expect(bridge.state == .bluetoothUnavailable(LocalizedMessage(BluetoothStatusKeys.permissionDenied)))
+        #expect(!bridge.wakeRecoveryLatch.wakeRecoveryFailed)
+
+        // Reaching poweredOn confirms permission desync recovered even before didConnect.
+        bridge.lifecycle = .scanning(1)
+        _ = bridge.applyCentralRecoveryTransition(.poweredOn, generation: 1)
+        #expect(bridge.transientUnauthorizedRetryCount == 0)
+
+        // Stale retry callback must be ignored once lifecycle is no longer stopped.
+        bridge.lifecycle = .stopped
+        bridge.scheduleTransientUnauthorizedRetry()
+        #expect(bridge.transientUnauthorizedRetryCount == 1)
+        bridge.lifecycle = .scanning(2)
+        executedWork.last?.perform()
+        #expect(bridge.lifecycle == .scanning(2))
+        #expect(bridge.central == nil)
 
         // A manual reconnect clears the budget so the next wake can retry again.
         bridge.reconnectNow()

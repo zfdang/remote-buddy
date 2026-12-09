@@ -141,6 +141,9 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             event: event,
             shouldRun: shouldRun
         )
+        if event == .poweredOn {
+            transientUnauthorizedRetryCount = 0
+        }
         if transition.shouldCancelScheduledReconnect {
             reconnectWorkItem?.cancel()
             reconnectWorkItem = nil
@@ -165,7 +168,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             self.central = nil
             centralGeneration = nil
             lifecycle = .stopped
-            if event == .transientUnauthorized {
+            if transition.shouldRetryTransientUnauthorized {
                 scheduleTransientUnauthorizedRetry()
             }
             return

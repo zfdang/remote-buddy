@@ -465,6 +465,7 @@ final class BluetoothRemoteBridge: NSObject {
         reconnectWorkItem?.cancel()
         stopBatteryPolling(reason: "bridge_stopped")
         reconnectPolicy.reset()
+        transientUnauthorizedRetryCount = 0
         stopScan()
         closeMicrophoneIfNeeded()
         resetSession(reason: .bridgeStopped)

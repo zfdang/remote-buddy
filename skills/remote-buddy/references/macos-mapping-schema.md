@@ -27,7 +27,9 @@ defaults export com.zfdang.remote-buddy - | \
 
 如需确认遥控器当前是否在线，可配合 `system_profiler SPBluetoothDataType` 查看蓝牙连接状态。
 
-## 二、安全读写流程
+## 二、安全读写流程（防止覆盖丢失其它遥控器或已有字段）
+
+> `remoteDeviceProfiles` 保存**全部**遥控器的配置数组；`defaults write ... remoteDeviceProfiles -data` 会**整体替换整个数组**。严禁只构造单个 profile 或只拼装局部字段直接写入，否则会抹掉其它遥控器以及 `id`、`model`、`gainDB`、`bluetoothIdentifier` 等已有配置。
 
 1. **备份原配置**（通过 `defaults export` 读取 `cfprefsd` 当前生效状态）：
    ```bash
@@ -39,20 +41,29 @@ defaults export com.zfdang.remote-buddy - | \
    osascript -e 'tell application "Remote Buddy" to quit'
    sleep 1
    ```
-3. **写入 Data 类型配置**（JSON 需编码为 UTF-8 hex，**不是** base64）：
+3. **读出完整数组并做最小局部修改**：
+   ```bash
+   defaults export com.zfdang.remote-buddy - | \
+     plutil -extract remoteDeviceProfiles raw -o - - | base64 -D > /tmp/rb_profiles_before.json
+   ```
+   - 以 `/tmp/rb_profiles_before.json` 的**完整数组**作为修改基线 `$JSON`。
+   - 仅定位 `id` 等于 `selectedRemoteProfileID` 的目标 profile，且只修改用户指定按键或 `mappings.applicationButtonProfiles[<bundleID>]` 对应条目；`apps/*.md` 中的片段**必须并入 `mappings.applicationButtonProfiles`**，不能当作整个 `mappings` 或 `remoteDeviceProfiles` 覆盖写入。
+   - 完整保留数组中其它遥控器 profile 以及目标 profile 下其余已有字段（如 `id`、`model`、`gainDB`、`bluetoothIdentifier`、`seededDefaultApplicationProfiles`、已有的分应用配置等）。
+4. **编码并写回完整数组**（JSON 需编码为 UTF-8 hex，**不是** base64）：
    ```bash
    HEX=$(printf '%s' "$JSON" | xxd -p | tr -d '\n')
    defaults write com.zfdang.remote-buddy remoteDeviceProfiles -data "$HEX"
    ```
-4. **重启并读回校验**：
+5. **重启、读回对比差异并校验日志**：
    ```bash
    open -a "Remote Buddy"
    sleep 2
    defaults export com.zfdang.remote-buddy - | \
-     plutil -extract remoteDeviceProfiles raw -o - - | base64 -D
+     plutil -extract remoteDeviceProfiles raw -o - - | base64 -D > /tmp/rb_profiles_after.json
+   diff -u <(jq -S . /tmp/rb_profiles_before.json) <(jq -S . /tmp/rb_profiles_after.json)
    grep -n "SETTINGS decode_failed" ~/Library/Logs/RemoteBuddy/*.log 2>/dev/null | tail -n 5
    ```
-   若日志出现 `SETTINGS decode_failed`，说明写入的 JSON 格式或字段名不合法：先退出 Remote Buddy，再执行 `defaults import com.zfdang.remote-buddy <备份文件>` 恢复（不要直接 `cp` 覆盖 plist 文件，以免被 `cfprefsd` 内存缓存覆写）并修正 JSON。
+   确认 `diff` 中只有预期变更且其它遥控器与无关字段完整保留。若日志出现 `SETTINGS decode_failed` 或非预期变更，先退出 Remote Buddy，再执行 `defaults import com.zfdang.remote-buddy <备份文件>` 恢复（不要直接 `cp` 覆盖 plist 文件，以免被 `cfprefsd` 内存缓存覆写）并修正 JSON。
 
 ## 三、查询目标应用的 Bundle ID（配置分应用覆盖用）
 

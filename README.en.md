@@ -32,7 +32,7 @@ This repository is the native **macOS 14 and later** edition (Apple Silicon and 
 
 <img src="pages/assets/screenshots/readme-mapping.jpg" alt="Button mapping" width="640">
 
-Want an AI assistant to help install Remote Buddy, configure macOS/Windows permissions, or set up per-app button mappings? Install the bundled [Remote Buddy Agent Skill](skills/remote-buddy/) with `npx skills add zfdang/remote-buddy --skill remote-buddy`, or browse the device and app mapping guides directly.
+Want an AI assistant to help install Remote Buddy, configure macOS/Windows permissions, or set up per-app button mappings? Install the bundled [Remote Buddy Agent Skill](skills/remote-buddy/) with `npx skills add zfdang/remote-buddy --skill remote-buddy -g` (omit `-g` for project-local installation; prompts to choose target agents and requires Node.js ≥ 22.20), or browse the device and app mapping guides directly.
 
 ## What can it do?
 

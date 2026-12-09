@@ -45,9 +45,9 @@ ls -ld /Library/Audio/Plug-Ins/HAL/RemoteBuddyMic.driver 2>/dev/null || \
 
 ---
 
-## 二、系统权限配置（半自动闭环）
+## 二、系统权限配置（引导流程）
 
-Remote Buddy 在 macOS 上需要三项核心隐私权限，受 TCC 保护**无法通过命令行静默勾选**，但可以用以下命令直达设置页并引导用户完成：
+Remote Buddy 在 macOS 上需要三项核心隐私权限，受 TCC 保护**无法通过命令行静默勾选**，可用以下命令直达设置页并引导用户完成：
 
 | 权限 | 用途 | 一键打开设置页 |
 |---|---|---|
@@ -58,8 +58,9 @@ Remote Buddy 在 macOS 上需要三项核心隐私权限，受 TCC 保护**无�
 ### 常见权限排障
 
 1. **权限假性失效（Permission Desync）**：
-   - 表现：系统设置里明明已勾选 Remote Buddy，但 App 仍提示无权限或按键/快捷键无效（常见于手动覆盖安装或签名变化后）。
-   - 解决：在对应隐私页选中 `Remote Buddy` → 点底部 **`-` 号彻底删除**（不要只取消勾选）→ 点 `+` 重新添加 `/Applications/Remote Buddy.app` → 退出并重新打开 Remote Buddy。
+   - 表现：系统设置里明明已勾选 Remote Buddy，但 App 仍提示无权限或按键/快捷键无效。
+   - **常规 TCC 状态不同步**：在对应隐私页先将 `Remote Buddy` 开关**关闭再重新开启**，必要时重启 Remote Buddy。
+   - **签名变化或旧授权条目失效**（例如开发签名变化或手动覆盖安装后仍被拦截）：再在对应隐私页选中 `Remote Buddy` → 点底部 **`-` 号删除旧条目** → 点 `+` 重新添加 `/Applications/Remote Buddy.app` 并开启 → 退出并重新打开 Remote Buddy。
 2. **G9N9N 短报文批次按键无反应**：
    - 批次 `26.7` / `26.0` / `0x011B` 等需要启用「蓝牙日志全键兼容」，并在「系统设置 → 通用 → 设备管理」安装对应的 `.mobileconfig` 描述文件。
    - 详情见 `devices/chromecast-g9n9n.md`。

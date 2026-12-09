@@ -1,4 +1,4 @@
-# Google Chromecast Voice Remote（g9n9n）
+# Google Chromecast Voice Remote（G9N9N / chromecast_voice_remote）
 
 ## 可映射键
 

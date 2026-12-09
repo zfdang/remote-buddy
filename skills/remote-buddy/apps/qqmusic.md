@@ -1,6 +1,6 @@
 # QQ音乐 推荐映射
 
-bundle id：`com.tencent.QQMusicMac`
+macOS bundle id：`com.tencent.QQMusicMac`（Windows 对应 `QQMusic.exe`）
 
 ## 与基线的差异
 
@@ -14,17 +14,17 @@ bundle id：`com.tencent.QQMusicMac`
 
 未列出的键继承全局基线；↑ / ↓ 保持方向键用于列表导航，不要改为切歌。
 
-## 配置片段
+## macOS 配置片段
 
 ```json
 "com.tencent.QQMusicMac": {
   "name": "QQ音乐",
   "buttons": {
-    "ok":   {"singleClick": {"action": "playPause"}, "longPress": {"action": "disabled"}},
-    "left": {"singleClick": {"action": "previousCommandLeft"}},
-    "right":{"singleClick": {"action": "nextCommandRight"}},
-    "tv":   {"singleClick": {"action": "playPause"}, "doubleClick": {"action": "disabled"}},
-    "menu": {"singleClick": {"action": "disabled"}}
+    "ok":    {"singleClick": {"action": "playPause"}, "longPress": {"action": "disabled"}},
+    "left":  {"singleClick": {"action": "previousCommandLeft"}},
+    "right": {"singleClick": {"action": "nextCommandRight"}},
+    "tv":    {"singleClick": {"action": "playPause"}, "doubleClick": {"action": "disabled"}},
+    "menu":  {"singleClick": {"action": "disabled"}}
   }
 }
 ```

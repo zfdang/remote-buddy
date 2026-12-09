@@ -32,7 +32,7 @@ Remote Buddy（遥控搭子）把遥控器变成电脑上的语音输入按钮�
 
 <img src="pages/assets/screenshots/readme-mapping.jpg" alt="按键映射" width="640">
 
-不确定每个键该配什么？仓库附带一份[按键功能分配推荐方案](Resources/Skills/remote-buddy/)：包含全局基线、各设备可映射键与使用差异，以及部分应用的推荐差异，可照着配置再按需微调。也欢迎按目录中的模板补充更多设备与应用方案，一起完善这份指南。
+不确定怎么安装、配置权限或分配按键？仓库附带一份通用的 [Remote Buddy Agent Skill 与配置指南](skills/remote-buddy/)：覆盖 macOS / Windows 安装与权限配置、全局按键基线、各设备键位差异以及常见应用推荐映射。欢迎按目录中的模板补充更多设备与应用方案。
 
 ## 能做什么
 

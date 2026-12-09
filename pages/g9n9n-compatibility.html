@@ -135,17 +135,17 @@
             <td>支持（probe）</td>
             <td>支持（probe）</td>
             <td>待测</td>
-            <td>无公开 <code>IOHIDDevice</code>，Report ID <code>2</code> 为 2B 紧凑码 <code>01</code>–<code>0D</code>、音量走 Report ID <code>1</code> (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz）；全键手感与音质待实测。</td>
+            <td>G9N9N 外观；无公开 <code>IOHIDDevice</code>，Report ID <code>2</code> 为 2B 紧凑码 <code>01</code>–<code>0D</code>、音量走 Report ID <code>1</code> (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz）；全键手感与音质待实测。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/374">#374</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/376">PR #376</a></td>
           </tr>
           <tr>
             <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
-            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code></span></td>
+            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code> · GY3LE 外观</span></td>
             <td><code>IOHID</code>（仅 9 键）</td>
             <td><span class="device-status is-planned">不支持</span></td>
             <td><span class="device-status is-planned">不支持</span></td>
             <td><strong>—</strong>（无音频流）</td>
-            <td>音量±/静音/电源/星号 5 键按下无 BLE 码、仅松手发全零包；首集合声明 Keyboard (<code>0x01:0x06</code>) 易被 Karabiner 抢占；<code>GET_CAPS</code> 返回 10B (16 kHz/240B) 但语音键仅松手发 <code>00 02</code>、<code>MIC_OPEN</code> 无响应。</td>
+            <td><strong>GY3LE 外观</strong>（非 G9N9N 外观，右下角星号键）；音量±/静音/电源/星号 5 键按下无 BLE 码、仅松手发全零包；首集合声明 Keyboard (<code>0x01:0x06</code>) 易被 Karabiner 抢占；<code>GET_CAPS</code> 返回 10B (16 kHz/240B) 但语音键仅松手发 <code>00 02</code>、<code>MIC_OPEN</code> 无响应。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/probe-detected-remotes.md">Probe 台账抓包</a></td>
           </tr>
         </tbody>

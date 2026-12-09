@@ -135,17 +135,17 @@
             <td>Supported (probe)</td>
             <td>Supported (probe)</td>
             <td>Untested</td>
-            <td>No public <code>IOHIDDevice</code>; Report ID <code>2</code> compact 2B codes <code>01</code>–<code>0D</code>, volume on Report ID <code>1</code> (6B); 8 kHz IMA-ADPCM / 134B frames upsampled to 16 kHz.</td>
+            <td>G9N9N shell; no public <code>IOHIDDevice</code>; Report ID <code>2</code> compact 2B codes <code>01</code>–<code>0D</code>, volume on Report ID <code>1</code> (6B); 8 kHz IMA-ADPCM / 134B frames upsampled to 16 kHz.</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/374">#374</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/376">PR #376</a></td>
           </tr>
           <tr>
             <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
-            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code></span></td>
+            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code> · GY3LE shell</span></td>
             <td><code>IOHID</code> (9 keys only)</td>
             <td><span class="device-status is-planned">Unsupported</span></td>
             <td><span class="device-status is-planned">Unsupported</span></td>
             <td><strong>—</strong> (no audio stream)</td>
-            <td>Volume±/Mute/Power/Star emit no BLE press code (zero-filled release only); top Keyboard collection (<code>0x01:0x06</code>) intercepted by Karabiner; <code>GET_CAPS</code> returns 10B (16 kHz/240B) but voice sends <code>00 02</code> on release only and <code>MIC_OPEN</code> gets no response.</td>
+            <td><strong>GY3LE shell</strong> (not G9N9N; star key at bottom-right); Volume±/Mute/Power/Star emit no BLE press code (zero-filled release only); top Keyboard collection (<code>0x01:0x06</code>) intercepted by Karabiner; <code>GET_CAPS</code> returns 10B (16 kHz/240B) but voice sends <code>00 02</code> on release only and <code>MIC_OPEN</code> gets no response.</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/probe-detected-remotes.md">Probe ledger capture</a></td>
           </tr>
         </tbody>

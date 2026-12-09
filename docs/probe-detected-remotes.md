@@ -16,13 +16,13 @@
 
 以下样机已通过维护者本地实机探测与底层蓝牙抓包验证，无法支持语音音频或缺少全部按键码，保留作为协议边界对照：
 
-### `18D1:9451 / 0x0105 / ZTKA-IR57 / FW 26.5`（无 ATVV 音频流样本）
+### `18D1:9451 / 0x0105 / ZTKA-IR57 / FW 26.5`（GY3LE 外观，无 ATVV 音频流样本）
 
 ![该样本电池仓 PCB 丝印（可见 Google Mode:GY3LE 与同侧叠印的两个 AAA 1.5V + 标识）](images/gy3le-clone-ztka-ir57-battery-pcb.jpg)
 
 | 维度 | 实测结果（2026-12-08 / build 1125–1126 / macOS 15.8.3 arm64） |
 | --- | --- |
-| **外观与硬件标识** | 带星号键外壳；电池仓绿板丝印拼写 `Google Mode:GY3LE`、`Pkwy.Mountain View.CA`，同侧叠印两枚 `AAA 1.5V +` 极性标识；蓝牙公开地址前缀 `00:4F:08` |
+| **外观与硬件标识** | GY3LE 外观（右下角带星号键，非 G9N9N 外观）；电池仓绿板丝印拼写 `Google Mode:GY3LE`、`Pkwy.Mountain View.CA`，同侧叠印两枚 `AAA 1.5V +` 极性标识；蓝牙公开地址前缀 `00:4F:08` |
 | **BLE / DIS 身份** | 广播名 `Google TV Remote`，`2A29=Google Inc.`，`2A24=ZTKA-IR57`，`2A25=25091QUH1000GO`，`2A26=26.5`，`2A27=PVT`，`2A28=V1.02`，`2A2A=FE 00 experimental`，`2A50=18D1:9451 version=0x0105` |
 | **HID 与按键表现** | 描述符首集合声明为 Keyboard（`0x01:0x06`，默认会被 Karabiner-Elements 独占抢占返回 `-536870203`）；Report ID `2` 仅列 13 个 Usage 却声明 `Logical Maximum = 15`。放行 Karabiner 后，方向 / OK / 返回 / 主页 / YouTube / Netflix 共 9 键通过 `IOHID` 正常上报；音量+ / 音量- / 静音 / 电源 / 星号共 5 键按下无 BLE 按下码，仅在松手发全零清零包（`01 00 00 00 00 00 00` / `02 00 00`） |
 | **语音（ATVV）表现** | 仅响应标准 6 字节 `GET_CAPS`（`0A 01 00 00 03 03`）并返回非常规 10 字节 `CAPS_RESP`（`0B 01 00 02 03 00 F0 01 00 1A`，16 kHz / `frame_size=240`）；按语音键时遥控器指示灯闪烁，但 `AB5E0004` 仅在松手/点按发 `00 02`（`AUDIO_STOP, reason=0x02`），无 `0x04` / `0x08` 亦无音频包；主动写入 `0C 00`、`0C 00 02`、`0C 03`、`0C 01` 及监听 `18030002` / `FED6` / `FED8` 均无响应 |

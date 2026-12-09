@@ -25,14 +25,14 @@
 
 | HID | Model / FW / SW / HW | 厂商 / 广播名 | 普通键 | 长按语音 | 点按免提 | 时长上限 | 报文与协议备注 | 来源 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `0x0105` | `ZTKA-IR57` / `V3.4.2.1` / `V1.04` / `PVT` | `—` / `Google TV Remote` | `BTLEServer 日志`（14 键） | 支持（probe） | 支持（probe） | 待测 | 无公开 `IOHIDDevice`，Report ID `2` 为 2B 紧凑码 `01`–`0D`、音量走 Report ID `1` (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz）；全键手感与音质待实测 | [#374](https://github.com/zfdang/remote-buddy/issues/374) · [PR #376](https://github.com/zfdang/remote-buddy/pull/376) |
-| `0x0105` | `ZTKA-IR57` / `26.5` / `V1.02` / `PVT` | `Google Inc.` / `Google TV Remote` | `IOHID`（仅 9 键） | **不支持** | **不支持** | **—**（无音频流） | 音量±/静音/电源/星号 5 键按下无 BLE 码、仅松手发全零包；首集合声明 Keyboard (`0x01:0x06`) 易被 Karabiner 抢占；`GET_CAPS` 返回 10B (16 kHz/240B) 但语音键仅松手发 `00 02`、`MIC_OPEN` 无响应 | [Probe 台账抓包](probe-detected-remotes.md) |
+| `0x0105` | `ZTKA-IR57` / `V3.4.2.1` / `V1.04` / `PVT` | `—` / `Google TV Remote` | `BTLEServer 日志`（14 键） | 支持（probe） | 支持（probe） | 待测 | G9N9N 外观；无公开 `IOHIDDevice`，Report ID `2` 为 2B 紧凑码 `01`–`0D`、音量走 Report ID `1` (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz）；全键手感与音质待实测 | [#374](https://github.com/zfdang/remote-buddy/issues/374) · [PR #376](https://github.com/zfdang/remote-buddy/pull/376) |
+| `0x0105` | `ZTKA-IR57` / `26.5` / `V1.02` / `PVT` | `Google Inc.` / `Google TV Remote` | `IOHID`（仅 9 键） | **不支持** | **不支持** | **—**（无音频流） | **GY3LE 外观**（非 G9N9N 外观，右下角星号键）；音量±/静音/电源/星号 5 键按下无 BLE 码、仅松手发全零包；首集合声明 Keyboard (`0x01:0x06`) 易被 Karabiner 抢占；`GET_CAPS` 返回 10B (16 kHz/240B) 但语音键仅松手发 `00 02`、`MIC_OPEN` 无响应 | [Probe 台账抓包](probe-detected-remotes.md) |
 
 ## 二、协议与实测补充
 
 - **`A3 / 26.5` 15 秒上限对照**：[#370](https://github.com/zfdang/remote-buddy/issues/370) 中两位用户完成四组 `MIC_EXTEND` 对照（不发、每 5s、`0E FF`、`0E 00`），均在 14.77–15.0s 收到设备发出的 `00 02` (`AUDIO_STOP`)；`MIC_OPEN` 均返回 `reopen_timeout` / `aborted`。
 - **`0x011B` 延迟停止与 60 秒上限**：[#280](https://github.com/zfdang/remote-buddy/issues/280) 实测快速短按时硬件在松手后 1.28–1.30s 才上报停止且期间无音频样本，当前按 1.0–1.5s 零音频窗口识别短按并触发 `MIC_OPEN` 免提；连续录音约 60.6s 静默断流且无 `AUDIO_STOP`，当前未实现主机端分段重开。
-- **`18D1:9451` 型号识别边界**：代码按 `2A24` 型号字符串分派——`ZTKA-IR57` 走 G9N9N 路径，其余值或读取失败回退到 GY3LE（日志 `BLE MODEL fallback=google_streamer_voice_remote`）。由于 [#374](https://github.com/zfdang/remote-buddy/issues/374)（`FW V3.4.2.1`）与无音频流样本（`FW 26.5`，见 [Probe 台账](probe-detected-remotes.md)）均上报 `2A24=ZTKA-IR57`，仅靠 `VID:PID` 或 `2A24` 无法唯一区分，需结合固件版本与实测结果确认。
+- **`18D1:9451` 型号识别边界**：代码按 `2A24` 型号字符串分派——`ZTKA-IR57` 走 G9N9N 路径，其余值或读取失败回退到 GY3LE（日志 `BLE MODEL fallback=google_streamer_voice_remote`）。由于 [#374](https://github.com/zfdang/remote-buddy/issues/374)（`FW V3.4.2.1`）与 GY3LE 外观的无音频流样本（`FW 26.5`，见 [Probe 台账](probe-detected-remotes.md)）均上报 `2A24=ZTKA-IR57`，仅靠 `VID:PID` 或 `2A24` 无法唯一区分，需结合固件版本与实测结果确认。
 
 ---
 

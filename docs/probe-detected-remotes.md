@@ -2,7 +2,7 @@
 
 本文件按**用户报告**登记通过「检测新遥控器」向导采集到的遥控器信息。每条记录直接链接到对应的 issue，可从结论回到原始 probe 日志与讨论。数据来自 probe 报告的 `Device Summary` 与 `[BLE_IDENTITY]` 段，未提交 probe 报告的型号不进入本表。
 
-型号结论与接入方式见 [G9N9N 兼容型号速查](g9n9n-compatibility.md#已知型号速查收到-probe-报告时先对照此表)；本表只负责「哪份报告、看到什么、结论是什么」的对应关系。
+型号结论与接入方式见 [G9N9N 批次对照表](g9n9n-compatibility.md#批次对照表收到-probe-报告时先对照此表)；本表只负责「哪份报告、看到什么、结论是什么」的对应关系。
 
 ## 有完整 probe 报告
 
@@ -40,13 +40,13 @@
 
 | 报告 | 设备身份 | 实测要点 |
 | --- | --- | --- |
-| [#370 — A3 / 固件 26.5](https://github.com/zfdang/remote-buddy/issues/370) | `18D1:9450`，DIS `A3`，`0x0110`，固件 `26.5-GLOBAL`，硬件 `CR PVT/MP` | 按住说话在 15 秒被遥控器 `AUDIO_STOP`，`MIC_EXTEND` 无效；待 `MIC_OPEN` 与对照实验确认 |
+| [#370 — A3 / 固件 26.5](https://github.com/zfdang/remote-buddy/issues/370) | `18D1:9450`，型号 `A3`，`0x0110`，固件 `26.5`，软件 `26.5-GLOBAL`，硬件 `CR PVT/MP` | 两位用户四组对照已确认：按住说话有约 **15 秒**固件硬上限（14.77–15.0 秒），结束帧均为遥控器 `00 02`；`MIC_EXTEND`（不发 / 5 秒 / `0E FF` / `0E 00`）无法续期，`MIC_OPEN` 无响应导致智能切换不可用。普通按键走原生 HID；建议退换 `0x0110 / 26.2` 批次，详见 [兼容性指南](g9n9n-compatibility.md) |
 | [#365 — GY3LE](https://github.com/zfdang/remote-buddy/issues/365) | `18D1:9451`，广播名 `Google TV Remote` | 用户自报 VID/PID 与广播名，无 probe、无受控抓包，按键与语音格式均未实测 |
 | [#377 — Windows Home 键](https://github.com/zfdang/remote-buddy/issues/377) | G9N9N 兼容款，HID `0x011B` | Home 键映射显示桌面时原生 `VK_BROWSER_HOME` 同时打开浏览器首页；附 `app.log`，非 probe 报告 |
 
 ## 收到新报告时
 
 1. 在本表登记 issue 链接、probe 的 `Device Summary` 与 `[BLE_IDENTITY]` 字段。
-2. 有完整 probe 日志的，核对按键报文形状与语音格式，在 [型号速查表](g9n9n-compatibility.md#已知型号速查收到-probe-报告时先对照此表) 更新对应型号或新增一行。
+2. 有完整 probe 日志的，核对按键报文形状与语音格式，在 [批次对照表](g9n9n-compatibility.md#批次对照表收到-probe-报告时先对照此表) 更新对应批次或新增一行。
 3. 只有 Device Summary 的，先归入「仅有摘要」区，等完整日志再定型号。
 4. 结论有变化时保留原始报告链接，不要删除历史记录。

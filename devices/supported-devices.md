@@ -54,14 +54,14 @@
 
 <p><img src="../pages/assets/devices/g9n9j-in-hand.jpg" width="180" alt="Google G9N9N 遥控器真实照片" /></p>
 
-- **原生 HID**：已实测 `0x0110 / 固件 26.2`，单键按下与松开均可通过 `IOHID` 正常送达，支持语音及全部 14 颗普通按键的映射。
-- **蓝牙日志恢复**：固件 `26.7`、`26.0` 以及 HID `0x011B` 等批次可能因报文长度问题收不到原生单键。先在向导中单键验证，收不到时可手动安装内置 `.mobileconfig` 并主动启用蓝牙日志恢复（默认关闭），即可恢复全部 14 颗普通按键与语音体验。理论上该机制可绕过 macOS 限制支持任何类型的硬件，但遇到此前未见过的特殊硬件版本仍需单独适配。
-- **语音**：默认短按开启免提，再按语音键或按其他键停止。也可切换为按住说话。
-- **会话长度（按批次分化）**：主机每 10 秒发送 `ATVV MIC_EXTEND`，可在「通用」设置中调整保护性自动停麦上限（3 / 5 / 10 / 15 / 30 分钟，默认 5 分钟）；但是否能超过 60 秒取决于硬件固件：`0x0110 / 固件 26.2` 已验证通过 `MIC_EXTEND` 保活可突破 60 秒硬件限制持续至所设自动停麦上限；`HID 0x011B`（`zhuhai_jieli` 杰理兼容款，见 [#280](https://github.com/zfdang/remote-buddy/issues/280)）固件会忽略 `MIC_EXTEND` 并在约 **60.6 秒**静默断流（无 `AUDIO_STOP`），当前版本单次录音仍受约 60 秒上限限制；`A3 / 26.5-GLOBAL`（`CR PVT/MP`，同为 `HID 0x0110`，见 [#370](https://github.com/zfdang/remote-buddy/issues/370)）按住说话约 **15 秒**固件硬上限、`MIC_EXTEND` 无效且 `MIC_OPEN` 无响应，建议退换 `0x0110 / 26.2` 已验证批次；`26.7` 与 `26.0` 的长时保活行为待真机验证。
+- **IOHID 通道**：已测 `18D1:9450 / 0x0110 / A0 / 固件 26.2`（[#367](https://github.com/zfdang/remote-buddy/issues/367)）与 `A3 / 固件 26.5-GLOBAL`（[#370](https://github.com/zfdang/remote-buddy/issues/370)）可通过 `IOHID` 直接上送单键按下与松开，无需描述文件。
+- **`BTLEServer` 日志通道**：`26.7`（[抓包记录](../docs/g9n9n-hardware-debugging.md)）、`26.0`（[#256](https://github.com/zfdang/remote-buddy/issues/256) / [windows#118](https://github.com/zfdang/remote-buddy-windows/issues/118)）、`0x011B`（[brightac#7](https://github.com/brightac/remote-buddy/issues/7) / [#280](https://github.com/zfdang/remote-buddy/issues/280)）以及 `18D1:9451 / ZTKA-IR57 / V3.4.2.1`（[#374](https://github.com/zfdang/remote-buddy/issues/374)）因报文长度短于描述符或无公开 `IOHIDDevice`，在向导开启「蓝牙日志全键兼容」并安装内置 `.mobileconfig` 后可在内存中恢复 14 颗普通按键。
+- **语音**：默认支持短按免提（`MIC_OPEN`），再按语音键或按其他键停止；也可切换为纯按住说话。
+- **会话长度（按批次分化）**：主机每 10 秒发送 `ATVV MIC_EXTEND`，可在「通用」设置中调整保护性自动停麦上限（3 / 5 / 10 / 15 / 30 分钟，默认 5 分钟）；是否能突破 60 秒取决于具体固件：`0x0110 / A0 / 固件 26.2` 已验证通过 `MIC_EXTEND` 可突破 60 秒持续至所设自动停麦上限；`HID 0x011B`（`zhuhai_jieli`，见 [#280](https://github.com/zfdang/remote-buddy/issues/280)）忽略 `MIC_EXTEND` 并在约 **60.6 秒**静默断流（无 `AUDIO_STOP`）；`A3 / 26.5-GLOBAL`（`CR PVT/MP`，同为 `HID 0x0110`，见 [#370](https://github.com/zfdang/remote-buddy/issues/370)）按住说话有约 **15 秒**固件硬上限、`MIC_EXTEND` 无效且 `MIC_OPEN` 无响应（不支持点按免提）；`26.7`、`26.0` 与 `ZTKA-IR57` 的长时保活待真机验证。
 - **供电**：两节 AAA 电池；有电量读数时应用显示百分比。
 - **设置**：向导单按 OK，然后逐个测试三个不同普通按键。语音键保持固定语音用途。
-- **实购验证链接**：[拼多多本次测试设备](https://mobile.yangkeduo.com/goods.html?ps=wI005ehWCi)，实购约 ¥15。
-- **资料**：[使用指南](../docs/g9n9n-compatibility.md)、[实机验证](../docs/g9n9n-hardware-debugging.md)。
+- **实购验证链接**：[拼多多本次测试设备（`0x0110 / 26.2`）](https://mobile.yangkeduo.com/goods.html?ps=wI005ehWCi)，实购约 ¥15。
+- **资料**：[硬件版本实测汇总](../docs/g9n9n-compatibility.md)、[实机验证](../docs/g9n9n-hardware-debugging.md)。
 
 ## Google TV Streamer Voice Remote（GY3LE，计划支持）
 

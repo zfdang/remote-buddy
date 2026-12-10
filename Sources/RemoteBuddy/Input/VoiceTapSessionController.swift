@@ -62,6 +62,7 @@ final class VoiceTapSessionController {
     private var triggerIsPressed = false
     /// Once the first start tap is sent, the rest of the start sequence must follow.
     private var startSequenceBegan = false
+    private var shuttingDown = false
     private var keyReleaseRetryTask: ScheduledOperation?
     private var nextKeyReleaseRetryDelay: TimeInterval = 1
     private var idleCompletions: [(Bool) -> Void] = []
@@ -285,13 +286,14 @@ final class VoiceTapSessionController {
     func shutdown() {
         isEnabled = false
         isSuspended = true
+        shuttingDown = true
         suppressAudioUntilRemoteStop = false
         pendingVoice = nil
         let needsStopTap: Bool
         switch phase {
         case .active, .draining: needsStopTap = true
-        case .starting where triggerIsPressed || startSequenceBegan:
-            // Finish the start pulses before issuing a full-duration stop pulse.
+        case .starting where triggerIsPressed:
+            // Let the in-flight key-down finish its release; remaining start taps will be aborted.
             remoteEnded = true
             preRoll.removeAll()
             return
@@ -374,6 +376,12 @@ final class VoiceTapSessionController {
     /// Tools such as macOS Dictation start on a double press but stop on one press.
     private func performStartTaps(remaining: Int, generation sessionGeneration: UInt64) {
         guard phase == .starting(sessionGeneration), generation == sessionGeneration else { return }
+        guard !shuttingDown else {
+            logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+            resetSessionState()
+            runIdleCompletions()
+            return
+        }
         guard validateStart() else {
             cancelSessionAwaitingDestination(generation: sessionGeneration)
             return
@@ -389,12 +397,32 @@ final class VoiceTapSessionController {
                 return
             }
             if remaining > 1 {
+                if self.shuttingDown {
+                    self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+                    self.resetSessionState()
+                    self.runIdleCompletions()
+                    return
+                }
                 self.scheduledTasks.append(self.schedule(self.startTapGap) { [weak self] in
                     self?.performStartTaps(remaining: remaining - 1, generation: sessionGeneration)
                 })
                 return
             }
             self.startSequenceBegan = false
+            if self.shuttingDown {
+                self.generation &+= 1
+                self.cancelScheduledTasks()
+                let token = self.generation
+                self.phase = .stopping(token)
+                self.performTriggerTap(generation: token) { [weak self] stopSuccess in
+                    guard let self, self.generation == token else { return }
+                    if !stopSuccess { self.onFailure(.stopTapFailed) }
+                    self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+                    self.resetSessionState()
+                    self.runIdleCompletions()
+                }
+                return
+            }
             self.phase = .active(sessionGeneration)
             if !self.preRoll.isEmpty {
                 self.enqueuePreRollAudio(self.preRoll)
@@ -550,6 +578,7 @@ final class VoiceTapSessionController {
     private func resetSessionState() {
         phase = .idle
         startSequenceBegan = false
+        shuttingDown = false
         preRoll.removeAll(keepingCapacity: false)
         remoteEnded = false
         drainOperationID = nil

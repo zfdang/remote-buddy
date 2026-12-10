@@ -287,4 +287,30 @@ struct RuntimeAuditRegressionTests {
         #expect(!monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .btleServerLog, now: 10.080))
         #expect(monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .iohid, now: 10.100))
     }
+
+    @Test func shutdownDuringMultiTapStartAbortsRemainingStartTapsAndSkipsDrain() {
+        let scheduler = ControlledTestScheduler()
+        var keys: [Bool] = []
+        var drainCalls = 0
+        let session = VoiceTapSessionController(
+            startDelay: 0,
+            startTapCount: { 2 },
+            schedule: scheduler.voiceSchedule,
+            setTriggerPressed: { keys.append($0); return true },
+            enqueueAudio: { _ in Issue.record("Shutdown start should not enqueue audio") },
+            drainAudio: { _, done in drainCalls += 1; done() },
+            onFailure: { _ in Issue.record("Shutdown should not fail") }
+        )
+        session.setEnabled(true)
+        #expect(session.startVoice())
+        scheduler.fire(afterMilliseconds: 0)
+        #expect(keys == [true])
+
+        // Shutdown while the first tap of a 2-tap start sequence is still pressed.
+        session.shutdown()
+        scheduler.runAll()
+        #expect(keys == [true, false])
+        #expect(drainCalls == 0)
+        #expect(!session.requiresCleanupBeforeMapping)
+    }
 }

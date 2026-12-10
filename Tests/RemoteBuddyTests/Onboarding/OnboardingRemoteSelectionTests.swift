@@ -141,3 +141,25 @@ struct G9N9NOnboardingTests {
         #expect(!allows(.controls, capabilities))
     }
 }
+
+@Suite("Onboarding device page policy")
+@MainActor
+struct OnboardingDevicePagePolicyTests {
+    @Test @MainActor func devicePagePolicyMatchesViewForEverySelection() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.setOnboardingStep(.remoteAvailability)
+        let view = OnboardingView(model: BridgeAppModel(settings: settings, initialAudioDevices: []))
+        #expect(!view.canContinue)
+        for device in RemoteSetupDevice.allCases {
+            view.selectDevice(device)
+            #expect(OnboardingFlowPolicy.canContinue(from: .remoteAvailability, voiceTool: .unselected,
+                remoteAvailability: settings.onboardingRemoteAvailability,
+                selectedDevice: device, capabilities: view.capabilities) == view.canContinue)
+            #expect(view.canContinue == device.canStartSetup)
+            #expect(view.failureReason == nil)
+        }
+        #expect(!OnboardingFlowPolicy.canContinue(from: .remoteAvailability, voiceTool: .unselected,
+            capabilities: .init()))
+    }
+}

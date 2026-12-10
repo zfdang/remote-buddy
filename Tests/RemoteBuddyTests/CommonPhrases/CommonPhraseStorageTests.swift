@@ -680,3 +680,27 @@ struct CommonPhraseOwnershipTests {
         }
     }
 }
+
+@Suite("Common phrase file size limits")
+struct CommonPhraseFileLimitTests {
+    @Test func phraseFileReadEnforcesLimitBeforeDecoding() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(repeating: 32, count: CommonPhraseStore.maximumImportBytes + 1).write(to: url)
+        #expect(throws: CommonPhraseFileReader.ReadError.self) { try CommonPhraseStore.readImport(from: url) }
+        let archive = CommonPhraseArchive(entries: [CommonPhrase(id: "test", text: "测试",
+            label: "测试")], bindings: ["ok": "test"])
+        try JSONEncoder().encode(archive).write(to: url)
+        #expect(try CommonPhraseStore.readImport(from: url) == archive)
+        try Data(repeating: 0, count: 12).write(to: url)
+        #expect(throws: Error.self) { try CommonPhraseStore.readImport(from: url) }
+    }
+
+    @Test func boundedReaderAcceptsExactLimitAndRejectsOneExtraByte() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(repeating: 7, count: 128).write(to: url)
+        #expect(try CommonPhraseFileReader.read(from: url, maximumBytes: 128).count == 128)
+        #expect(throws: CommonPhraseFileReader.ReadError.self) { try CommonPhraseFileReader.read(from: url, maximumBytes: 127) }
+    }
+}

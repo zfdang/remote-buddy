@@ -56,3 +56,46 @@ struct BluetoothDiscoverySequenceTests {
                           "connected_peripheral:2", "connected_peripheral:3", "scan"])
     }
 }
+
+@Suite("Bluetooth write queue and scan watchdog")
+@MainActor
+struct BluetoothQueueAndWatchdogTests {
+    @Test func progressRefreshesWriteTimeoutWhileRepeatedPumpsDoNot() throws {
+        let clock = ControlledTestScheduler()
+        var budget = 0
+        var sent: [Data] = []
+        var failures = 0
+        let queue = FlowControlledBluetoothWriteQueue(scheduler: clock, canSend: { budget > 0 },
+            send: { sent.append($0); budget -= 1 }, onFailure: { failures += 1 })
+        for value: UInt8 in [1, 2, 3] { #expect(queue.enqueue(Data([value]))) }
+        let old = try #require(clock.tasks.first)
+        budget = 1
+        queue.pump()
+        #expect(sent == [Data([1])])
+        #expect(old.cancelled)
+        #expect(clock.tasks.count == 2)
+        old.fire(includingCancelled: true)
+        #expect(failures == 0)
+        queue.pump()
+        #expect(clock.tasks.count == 2)
+        clock.tasks[1].fire()
+        #expect(failures == 1)
+    }
+
+    @Test func scanningWatchdogRechecksConnectedDevicesAndIgnoresStaleCycles() throws {
+        let clock = ControlledTestScheduler()
+        let watchdog = BluetoothScanWatchdog(scheduler: clock)
+        var rediscoveries = 0
+        watchdog.arm(isCurrent: { true }, rediscover: { rediscoveries += 1 })
+        let old = try #require(clock.tasks.first)
+        watchdog.arm(isCurrent: { true }, rediscover: { rediscoveries += 1 })
+        old.fire(includingCancelled: true)
+        #expect(rediscoveries == 0)
+        clock.fire(afterMilliseconds: 20_000)
+        #expect(rediscoveries == 1)
+        watchdog.arm(isCurrent: { true }, rediscover: { rediscoveries += 1 })
+        watchdog.cancel()
+        clock.tasks.last?.fire(includingCancelled: true)
+        #expect(rediscoveries == 1)
+    }
+}

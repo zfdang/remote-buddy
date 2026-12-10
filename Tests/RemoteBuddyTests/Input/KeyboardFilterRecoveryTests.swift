@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import Testing
 @testable import RemoteBuddy
@@ -145,5 +146,34 @@ struct StandaloneModifierRecoveryTests {
         clock.runAll()
         #expect(recovery.permitsPress(55))
         #expect(edges.filter { $0 }.count == 1)
+    }
+}
+
+@Suite("Keyboard event filtering")
+struct KeyboardEventFilteringTests {
+    @Test func freshPhysicalKeyDownClearsStaleHeldState() throws {
+        let suppressor = KeyboardEventSuppressor()
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 38, keyDown: true))
+        suppressor.arm(nativeEvents: [.keyboard(keyCode: 38)], edge: .down)
+        #expect(suppressor.handle(type: .keyDown, event: event))
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        #expect(suppressor.handle(type: .keyDown, event: event))
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: 0)
+        #expect(!suppressor.handle(type: .keyDown, event: event))
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+        #expect(!suppressor.handle(type: .keyDown, event: event))
+    }
+
+    @Test func injectedKeysDoNotConsumeRemoteSuppression() throws {
+        // This checks event ownership, not expiry. AppKit event creation can take
+        // longer than the 180 ms pending window on a busy build machine.
+        let suppressor = KeyboardEventSuppressor(uptime: { 0 })
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 38, keyDown: true))
+        suppressor.arm(nativeEvents: [.keyboard(keyCode: 38)], edge: .down)
+        event.setIntegerValueField(.eventSourceUserData, value: KeyboardInjector.syntheticEventMarker)
+        #expect(!suppressor.handle(type: .keyDown, event: event))
+        let physical = try #require(CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: 38, keyDown: true))
+        #expect(physical.getIntegerValueField(.eventSourceUserData) != KeyboardInjector.syntheticEventMarker)
+        #expect(suppressor.handle(type: .keyDown, event: physical))
     }
 }

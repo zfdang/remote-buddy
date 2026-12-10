@@ -216,3 +216,39 @@ struct AudioStreamStartTests {
         #expect(decoder.append(first, frameSize: 120, gainDB: 0) == clean.append(first, frameSize: 120, gainDB: 0))
     }
 }
+
+@Suite("Audio startup generation lifecycle")
+@MainActor
+struct AudioStartupGenerationLifecycleTests {
+    @Test func staleAudioStartupCannotStopNewSession() async throws {
+        let values = EphemeralUserDefaults()
+        let model = BridgeAppModel(settings: AppSettings(defaults: values))
+        model.started = true
+        defer { model.started = false }
+        model.audio.startupGeneration = 2
+        model.audio.output.registerPendingVoiceBuffer()
+        model.finishAudioStartup(generation: 1, configurationGeneration: 1, configured: false, devices: [])
+        // Wait for the actual production cleanup queue; no live HAL device is allocated.
+        await withCheckedContinuation { continuation in
+            model.audio.preparationQueue.async { continuation.resume() }
+        }
+        #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 1)
+    }
+
+    @Test func startupAlwaysTargetsOwnedMicrophoneAndRejectsStaleEnumeration() throws {
+        let values = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: values)
+        let model = BridgeAppModel(settings: settings)
+        model.started = true
+        defer { model.started = false }
+        model.audio.startupGeneration = 2
+        // Represents the main-actor handoff after a slow background enumeration.
+        var requests: [String] = []
+        model.prepareAudioStartup(generation: 1, devices: [], configureOutput: { uid, _ in requests.append(uid) })
+        #expect(requests.isEmpty)
+        model.prepareAudioStartup(generation: 2, devices: [], configureOutput: { uid, _ in requests.append(uid) })
+        #expect(requests == [BuddyMicrophoneDevicePolicy.deviceUID])
+        #expect(settings.selectedAudioDeviceUID == BuddyMicrophoneDevicePolicy.deviceUID)
+        #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 0)
+    }
+}

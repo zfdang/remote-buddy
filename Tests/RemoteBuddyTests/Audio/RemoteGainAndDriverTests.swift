@@ -1,5 +1,5 @@
-import Foundation
 import Combine
+import Foundation
 import Testing
 @testable import RemoteBuddy
 
@@ -110,5 +110,28 @@ struct RemoteGainAndDriverTests {
         #expect(settings.onboardingStep == .voiceTrigger)
         #expect(settings.voiceKeyMode == .suggestedShortcut)
         #expect(OnboardingStep.visibleCases[4] == .voiceTrigger)
+    }
+}
+
+@Suite("Gain normalization boundaries")
+@MainActor
+struct GainNormalizationBoundaryTests {
+    @Test @MainActor func corruptGainCannotReachIntegerFormatting() throws {
+        let defaults = EphemeralUserDefaults()
+        for (value, expected) in [(Double.nan, 10.0), (.infinity, 10), (-20, 0), (30, 24), (12, 12)] {
+            defaults.set(value, forKey: "gainDB")
+            #expect(AppSettings(defaults: defaults).gainDB == expected)
+        }
+    }
+
+    @Test @MainActor func directGainAssignmentNormalizesBeforePublishingOrPersisting() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        for (value, expected) in [(Double.nan, 10.0), (.infinity, 10), (-1, 0), (99, 24)] {
+            settings.gainDB = value
+            #expect(settings.gainDB == expected)
+            #expect(defaults.double(forKey: "gainDB") == expected)
+            #expect(Int(settings.gainDB) == Int(expected))
+        }
     }
 }

@@ -186,3 +186,16 @@ struct DestinationCoordinationTests {
         #expect(clock.activeCount == 0)
     }
 }
+
+@Suite("Sensitive bank card destination filtering")
+@MainActor
+struct SensitiveDestinationFilterTests {
+    @Test func bankCardMetadataIsSensitiveAcrossInsertionAndVoiceDestinations() {
+        for text in ["银行卡号码", "借记卡", "信用卡"] {
+            #expect(!CommonPhraseInserter.permitsInsertion(role: "AXTextField", subrole: "",
+                enabled: true, protectedContent: false, identifier: text))
+            #expect(VoiceInputDestinationSnapshot(bundleIdentifier: "editor", role: "AXTextField", subrole: "",
+                enabled: true, editable: true, protectedContent: false, semanticText: text).isSensitiveDestination)
+        }
+    }
+}

@@ -141,3 +141,20 @@ struct LocalizationResourceDefaultTests {
         #expect(!StatusItemActionResolver.shouldShowMenu(eventType: nil, modifierFlags: nil))
     }
 }
+
+@Suite("Localization snapshot immutability")
+@MainActor
+struct LocalizationSnapshotImmutabilityTests {
+    @Test @MainActor func immutableLocalizationSnapshotKeepsItsLanguageWhenUISelectionChanges() throws {
+        let defaults = EphemeralUserDefaults()
+        let store = LocalizationStore(settings: AppSettings(defaults: defaults),
+                                      resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
+        store.select(.english)
+        let snapshot = store.snapshot
+        store.select(.simplifiedChinese)
+        #expect(snapshot.locale.identifier == "en")
+        #expect(store.locale.identifier == "zh-Hans")
+        #expect(snapshot.text("common.action.cancel") == "Cancel")
+        #expect(store.text("common.action.cancel") != snapshot.text("common.action.cancel"))
+    }
+}

@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import Testing
 @testable import RemoteBuddy
 
@@ -342,4 +343,26 @@ struct ShortcutSequenceTests {
         #expect(posted[3].flags.isEmpty)
     }
 
+}
+
+@Suite("Shortcut capture coordinator lifetime")
+@MainActor
+struct ShortcutCaptureCoordinatorLifetimeTests {
+    @Test @MainActor func sharedCaptureUsesLatestCallbackAndDoesNotRetainCoordinator() {
+        var oldCalls = 0
+        var newCalls = 0
+        var coordinator: ShortcutCaptureView.Coordinator? = .init(
+            onCapture: { _ in oldCalls += 1 }, onFailure: { _ in })
+        weak let observed = coordinator
+        let callback = coordinator!.captureHandler()
+        coordinator!.onCapture = { _ in newCalls += 1 }
+        let shortcut = CustomKeyboardShortcut(keyCode: 8, modifierFlags: .command, keyLabel: "C")
+        callback(shortcut)
+        #expect(oldCalls == 0)
+        #expect(newCalls == 1)
+        coordinator = nil
+        #expect(observed == nil)
+        callback(shortcut)
+        #expect(newCalls == 1)
+    }
 }

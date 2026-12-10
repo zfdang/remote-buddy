@@ -70,3 +70,44 @@ struct MappingStorageConsistencyTests {
         #expect(AppSettings(defaults: values).action(for: .right) == .commandPaste)
     }
 }
+
+@Suite("Power mapping persistence")
+@MainActor
+struct PowerMappingPersistenceTests {
+    @Test @MainActor func powerMappingRemainsFreelyEditableAndResettable() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+
+        settings.setAction(.commandReturn, for: .power, trigger: .singleClick)
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.action(for: .power) == .commandReturn)
+
+        settings.setAction(.escape, for: .power, trigger: .singleClick)
+        #expect(settings.action(for: .power) == .escape)
+
+        settings.resetBindings()
+        #expect(settings.action(for: .power) == AppSettings.defaultBindings[.power])
+        #expect(settings.action(for: .power) != .toggleLongRecording)
+    }
+}
+
+@Suite("Profile binding reset isolation")
+@MainActor
+struct ProfileBindingResetIsolationTests {
+    @Test func resetBindingsPersistsCompleteSelectedProfileAndKeepsOtherDevices() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let first = settings.registerBluetoothRemote(identifier: UUID())
+        let second = settings.registerBluetoothRemote(identifier: UUID())
+        settings.selectRemoteProfile(second)
+        settings.setAction(.commandCopy, for: .left)
+        settings.selectRemoteProfile(first)
+        settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil),
+            for: .left, trigger: .singleClick, profileID: first)
+        settings.resetBindings()
+        let restored = AppSettings(defaults: defaults)
+        #expect(restored.configuredBaseAction(for: .left, trigger: .singleClick, profileID: first).action == .arrowLeft)
+        restored.selectRemoteProfile(second)
+        #expect(restored.configuredAction(for: .left, trigger: .singleClick).action == .commandCopy)
+    }
+}

@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 import Testing
@@ -134,5 +135,32 @@ struct AccessibilityFrameScoringTests {
         #expect(KeyboardInjector.usesWeChatComposerFallback(bundleIdentifier: "com.tencent.xinWeChat"))
         #expect(!KeyboardInjector.usesWeChatComposerFallback(bundleIdentifier: "com.apple.Safari"))
         #expect(!KeyboardInjector.usesWeChatComposerFallback(bundleIdentifier: nil))
+    }
+}
+
+@Suite("Accessibility traversal budget")
+@MainActor
+struct AccessibilityTraversalBudgetTests {
+    @Test func childExpansionStopsBeforeMoreIPCWhenTimeOrNodeBudgetIsExhausted() {
+        var time: TimeInterval = 0
+        var roles = 0
+        var frames = 0
+        var budget = AccessibilityTraversalBudget(maximumNodes: 100, maximumDuration: 1, uptime: { time })
+        let result = KeyboardInjector.accessibilityChildPriority(role: {
+            roles += 1
+            time = 2
+            return "AXTextArea"
+        }, frame: { frames += 1; return nil }, windowFrame: nil, budget: &budget)
+        #expect(result == nil)
+        #expect(roles == 1 && frames == 0)
+        time = 0
+        budget = AccessibilityTraversalBudget(maximumNodes: 1, uptime: { time })
+        let first = KeyboardInjector.accessibilityChildPriority(role: { "AXTextArea" }, frame: { nil },
+            windowFrame: nil, budget: &budget)
+        #expect(first != nil)
+        let second = KeyboardInjector.accessibilityChildPriority(role: { roles += 1; return "AXTextArea" },
+            frame: { frames += 1; return nil }, windowFrame: nil, budget: &budget)
+        #expect(second == nil)
+        #expect(roles == 1 && frames == 0)
     }
 }

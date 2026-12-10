@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import Testing
 @testable import RemoteBuddy
 
@@ -154,5 +155,96 @@ struct VoiceShortcutKeyboardTests {
         } else {
             Issue.record("Expected shortcut for fallback key code")
         }
+    }
+}
+
+@Suite("Secure input and voice modifier boundaries")
+@MainActor
+struct SecureInputVoiceModifierBoundaryTests {
+    private func field(secure: Bool) -> VoiceInputDestinationSnapshot {
+        VoiceInputDestinationSnapshot(bundleIdentifier: "editor", role: "AXTextArea", subrole: "",
+            enabled: true, editable: true, protectedContent: false, semanticText: "Composer",
+            secureInputEnabled: secure)
+    }
+
+    @Test func secureInputWithoutAXMarkersRejectsSyncAndAsyncDestinations() {
+        #expect(field(secure: true).isSensitiveDestination)
+        let direct = VoiceInputDestinationCoordinator(snapshot: { field(secure: true) })
+        let result = direct.waitUntilReady { _ in Issue.record("Direct validation should be synchronous in this test") }
+        guard case .cancelled(.sensitiveDestination) = result else {
+            Issue.record("Secure Input was accepted"); return
+        }
+
+        let clock = ControlledTestScheduler()
+        var replies: [(VoiceInputDestinationSnapshot) -> Void] = []
+        var asyncResults: [VoiceInputDestinationWaitResult] = []
+        let asyncCoordinator = VoiceInputDestinationCoordinator(
+            schedule: clock.voiceSchedule,
+            querySnapshot: { replies.append($0) }
+        )
+        _ = asyncCoordinator.waitUntilReady { asyncResults.append($0) }
+        replies[0](field(secure: true))
+        #expect(asyncResults == [.cancelled(.sensitiveDestination)])
+    }
+
+    @Test func secureInputBlocksNewVoiceKeyDownButAllowsCleanup() {
+        for mode in VoiceKeyMode.allCases {
+            var edges: [Bool] = []
+            let post: KeyboardInjector.KeyStatePoster = { _, down, _ in edges.append(down); return true }
+            #expect(!KeyboardInjector.setVoiceKeyPressed(mode, isPressed: true,
+                accessibilityTrusted: { true }, keyStatePoster: post, secureInputEnabled: { true }))
+            #expect(edges.isEmpty)
+            #expect(KeyboardInjector.setVoiceKeyPressed(mode, isPressed: false,
+                accessibilityTrusted: { true }, keyStatePoster: post, secureInputEnabled: { true }))
+            if case .shortcut = mode { #expect(edges.isEmpty) }
+            else { #expect(edges == [false]) }
+        }
+    }
+
+    @Test(arguments: [VoiceKeyMode.function, .leftCommand, .rightCommand, .leftOption, .rightOption])
+    func voiceModifierReleaseDoesNotReinheritItsOwnHIDFlags(mode: VoiceKeyMode) throws {
+        let own = ShortcutEventSequence.modifierFlags(for: mode.keyCode)
+        let down = try #require(KeyboardInjector.makeMarkedKeyEvent(code: mode.keyCode, isDown: true,
+            flags: mode.eventFlags, marker: KeyboardInjector.orderedVoiceEventMarker,
+            hardwareFlags: { .maskShift }))
+        let up = try #require(KeyboardInjector.makeMarkedKeyEvent(code: mode.keyCode, isDown: false,
+            flags: [], marker: KeyboardInjector.orderedVoiceEventMarker,
+            hardwareFlags: { own.union(.maskShift) }))
+        #expect(down.flags.contains(mode.eventFlags))
+        #expect(up.flags == .maskShift)
+    }
+
+    @Test func physicalModifiersSurviveSyntheticModifierRelease() throws {
+        let down = try #require(KeyboardInjector.makeMarkedKeyEvent(code: 55, isDown: true,
+            flags: .maskCommand, marker: KeyboardInjector.orderedVoiceEventMarker, hardwareFlags: { .maskShift }))
+        #expect(down.type == .flagsChanged)
+        #expect(down.flags.contains([.maskShift, .maskCommand]))
+        let up = try #require(KeyboardInjector.makeMarkedKeyEvent(code: 55, isDown: false,
+            flags: [], marker: KeyboardInjector.orderedVoiceEventMarker, hardwareFlags: { .maskShift }))
+        #expect(up.type == .flagsChanged)
+        #expect(up.flags == .maskShift)
+        #expect(up.getIntegerValueField(.eventSourceUserData) == KeyboardInjector.orderedVoiceEventMarker)
+        // A private source gets its own table ID rather than the enum's -1 sentinel.
+        #expect(up.getIntegerValueField(.eventSourceStateID) != Int64(CGEventSourceStateID.hidSystemState.rawValue))
+        #expect(up.getIntegerValueField(.eventSourceStateID) == down.getIntegerValueField(.eventSourceStateID))
+    }
+
+    @Test func functionKeyTapsReleaseEvenWhenHIDStillReportsThePostedFnFlag() throws {
+        let inherited: CGEventFlags = [.maskSecondaryFn, .maskShift]
+        var edges: [Bool] = []
+        for _ in 0..<3 { // Double start followed by a single stop.
+            for down in [true, false] {
+                let event = try #require(KeyboardInjector.makeMarkedKeyEvent(
+                    code: VoiceKeyMode.function.keyCode, isDown: down,
+                    flags: down ? .maskSecondaryFn : [],
+                    marker: KeyboardInjector.orderedVoiceEventMarker,
+                    hardwareFlags: { inherited }
+                ))
+                #expect(event.type == .flagsChanged)
+                #expect(event.flags.contains(.maskShift))
+                edges.append(event.flags.contains(.maskSecondaryFn))
+            }
+        }
+        #expect(edges == [true, false, true, false, true, false])
     }
 }

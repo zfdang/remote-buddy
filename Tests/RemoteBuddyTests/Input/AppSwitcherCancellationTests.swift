@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
@@ -503,6 +504,56 @@ struct AppSwitcherReleaseRecoveryTests {
         #expect(session.isActive)
         clock.runAll()
         #expect(releases == 2)
+        #expect(!session.isActive)
+    }
+}
+
+@Suite("App switcher session lifetime boundaries")
+@MainActor
+struct AppSwitcherSessionLifetimeBoundaryTests {
+    @Test func genericSwitcherHoldsCommandAndRepeatedTriggersExtendItsLifetime() throws {
+        let clock = ControlledTestScheduler()
+        var edges: [(CGKeyCode, Bool)] = []
+        let session = KeyboardInjector.AppSwitcherSession(
+            hardwareFlags: { [] },
+            keyStatePoster: { code, down, _, _ in
+                edges.append((code, down)); return true
+            }
+        )
+        #expect(session.triggerTemporarily(schedule: clock.voiceSchedule))
+        let old = try #require(clock.tasks.first)
+        #expect(session.isActive)
+        #expect(edges.map { $0.0 } == [55, 48, 48])
+        #expect(session.triggerTemporarily(schedule: clock.voiceSchedule))
+        old.fire(includingCancelled: true)
+        #expect(session.isActive)
+        clock.fire(afterMilliseconds: 1000)
+        #expect(!session.isActive)
+        #expect(edges.last?.0 == 55 && edges.last?.1 == false)
+        let forwarded = KeyboardInjector.AppSwitcherSession(
+            hardwareFlags: { [] },
+            keyStatePoster: { _, _, _, _ in true }
+        )
+        #expect(KeyboardInjector.send(.appSwitcher, accessibilityTrusted: { true },
+            keyPoster: { _, _ in Issue.record("Switcher must use a held session") }, appSwitcherSession: forwarded))
+        #expect(forwarded.isActive)
+        #expect(forwarded.cancel())
+    }
+
+    @Test func failedSwitcherReleaseKeepsOwnershipUntilCleanupCanSucceed() {
+        let clock = ControlledTestScheduler()
+        var canRelease = false
+        let session = KeyboardInjector.AppSwitcherSession(
+            hardwareFlags: { [] },
+            keyStatePoster: { code, down, _, _ in
+                code != 55 || down || canRelease
+            }
+        )
+        #expect(session.triggerTemporarily(schedule: clock.voiceSchedule))
+        clock.fire(afterMilliseconds: 1000)
+        #expect(session.isActive)
+        canRelease = true
+        #expect(session.confirm())
         #expect(!session.isActive)
     }
 }

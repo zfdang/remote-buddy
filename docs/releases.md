@@ -76,7 +76,7 @@ scripts/verify-release-package.sh
 
 Sparkle 从 `https://remote.zfdang.com/appcast-arm64.xml` 或 `appcast-intel.xml` 检查正式版本。应用内置
 `SUPublicEDKey`，下载的 PKG 必须通过对应 Ed25519 公钥验证，才会开始安装。
-通过菜单或设置中的“检查更新”可以手动触发；开启设置中的“接收更新通知”（默认开启）时会进行后台检查。
+通过菜单或设置中的“检查更新”可以手动触发；开启设置中的“接收更新通知”（默认开启）后，会在打开设置中的版本区域或启用开关时自动查询更新信息；不启用 Sparkle 周期性后台定时检查。
 版本比较使用递增的 CFBundleVersion（完整 Git 提交计数），显示采用完整发布标签。
 
 main 的发布构建从仓库 Actions Secret `SPARKLE_PRIVATE_KEY` 读取签名私钥，

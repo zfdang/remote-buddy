@@ -78,12 +78,11 @@ final class KeyboardEventSuppressor {
     /// Keeps the callback's `userInfo` object alive until the tap RunLoop drains.
     private var tapOwner: Unmanaged<KeyboardEventSuppressor>?
     private var tapReady = false
-    private var virtualTapRunning = false
     private(set) var didTapCreationFailDespitePermissions = false
     var isRunning: Bool {
         guard tapReady else { return false }
         if let tapOperations { return tapOperations.isEnabled() }
-        if AppLogger.isTestProcess(), eventTap == nil { return virtualTapRunning }
+        if AppLogger.isTestProcess(), eventTap == nil { return true }
         return eventTap.map { CGEvent.tapIsEnabled(tap: $0) } == true
     }
     /// Terminal recovery failure, delivered outside the WindowServer callback.
@@ -117,7 +116,6 @@ final class KeyboardEventSuppressor {
         // (mouse and trackpad included) until the test process exits. Keep the usual
         // start/stop/isRunning semantics with a purely in-memory state instead.
         if AppLogger.isTestProcess() {
-            virtualTapRunning = true
             tapReady = true
             didTapCreationFailDespitePermissions = false
             return true
@@ -171,7 +169,6 @@ final class KeyboardEventSuppressor {
     func stop() {
         tapRecoveryGeneration += 1
         didTapCreationFailDespitePermissions = false
-        virtualTapRunning = false
         lock.lock()
         pendingEvents.removeAll()
         heldEventCounts.removeAll()

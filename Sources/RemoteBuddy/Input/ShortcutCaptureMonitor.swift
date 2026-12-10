@@ -78,13 +78,14 @@ final class ShortcutCaptureMonitor: @unchecked Sendable {
         guard accessibilityTrusted() else {
             return .failure(.accessibilityPermissionRequired)
         }
+
+        resetCaptureState()
+
         // A test runner must never install a session-wide event tap: its main queue is
         // not a UI run loop, so an undrained callback can stall all session input
         // (including mouse clicks) until the process exits. Recording is driven by the
         // injected callback in tests, so report success without touching WindowServer.
         if AppLogger.isTestProcess() { return .success(()) }
-
-        resetCaptureState()
 
         let owner = Unmanaged.passRetained(self)
         let context = owner.toOpaque()

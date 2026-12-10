@@ -1254,4 +1254,95 @@ struct G9N9NSmartToggleTests {
         clock.advance(to: 2_500)
         #expect(keyEdges() == [true, false])
     }
+
+    /// PR #437 review: Manual Reset Voice State during deferred MIC_CLOSE must keep
+    /// suppressing a delayed `04 00 02` reply even if it arrives past the 2s window.
+    @Test func manualResetDuringDeferredMicOpenSuppressesDelayedReplyOutsideSuppressionWindow() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        // 1. Short tap -> quick release -> settle delay -> host writes MIC_OPEN (0C 00).
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_300)
+        #expect(keyEdges() == [true, false])
+
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_420)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // 2. Second press arrives while MIC_OPEN is in flight (enters deferral).
+        clock.advance(to: 1_585)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+        await flushAudio()
+        clock.advance(to: 1_900)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+        #expect(keyEdges() == [true, false, true, false])
+
+        // 3. User triggers Reset Voice State while the bridge is in deferral.
+        model.resetVoiceState()
+        await flushAudio()
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // 4. Delayed 04 00 02 00 arrives 2.5s later (outside the 2s suppression window):
+        //    must be closed with MIC_CLOSE(0x00) and never start a ghost session.
+        clock.advance(to: 4_400)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(!bridge.streaming)
+        #expect(!model.isStreaming)
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x00])])
+        #expect(keyEdges() == [true, false, true, false])
+    }
+
+    /// PR #437 review: A benign `0x0C` received during deferred MIC_CLOSE must preserve the
+    /// cancelled in-flight open state so a subsequent delayed `04 00 02` cannot start a ghost stream.
+    @Test func benignMicRefusedDuringDeferredOpenStillSuppressesDelayedAudioStart() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_250)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_370)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // Second press enters deferral while MIC_OPEN is in flight.
+        clock.advance(to: 1_535)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+        await flushAudio()
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // Benign 0x0C arrives during the cancelled-open window.
+        clock.advance(to: 1_560)
+        bridge.simulateControlPacketForTesting(Data([0x0C, 0x0F, 0x80]))
+        await flushAudio()
+        guard case .ready = bridge.state else {
+            Issue.record("Expected bridge to remain ready on benign close-race 0x0C, got \(bridge.state)")
+            return
+        }
+
+        // Delayed 04 00 02 00 arrives afterwards: must be closed cleanly, not start streaming.
+        clock.advance(to: 1_620)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(!bridge.streaming)
+        #expect(!model.isStreaming)
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x00])])
+        #expect(keyEdges() == [true, false])
+    }
 }

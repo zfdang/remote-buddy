@@ -306,18 +306,12 @@ extension BridgeAppModel {
     ) {
         guard smartToggle.isActive else { return }
         let bridge = smartToggle.bridge
-        let ownerIdentifier = smartToggle.ownerBridgeID ?? bridge?.deviceIdentifier
         clearG9N9NSmartToggleState(reason: reason)
         if requestClose {
             _ = bridge?.requestMicrophoneClose()
         }
-        if let ownerIdentifier {
-            _ = voiceSession.pendingStart.cancel(ifOwnedBy: ownerIdentifier)
-            voiceSession.stopRequested = false
-        }
         voiceSession.end()
         voiceSession.pendingKeyRelease = nil
-        voiceSession.commandAudio.cancel()
         if suppressStopTap {
             _ = voiceTapSession.cancelVoiceWithoutStopTap()
         } else {
@@ -401,13 +395,10 @@ extension BridgeAppModel {
         if longRecordingRequested || longRecordingBridge != nil {
             finishLongRecording(reason: "manual_reset")
         }
-        voiceSession.pendingStart.cancel()
-        voiceSession.stopRequested = false
-        voiceSession.pendingKeyRelease = nil
-        voiceSession.commandAudio.cancel()
         voiceSession.end()
+        voiceSession.pendingKeyRelease = nil
         for bridge in connections.bridges.values {
-            bridge.closeMicrophoneIfNeeded()
+            bridge.closeMicrophoneForManualReset()
         }
         _ = voiceTapSession.cancelVoiceWithoutStopTap()
         releaseVoiceKeyIfNeeded(forceSoftware: true)

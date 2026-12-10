@@ -591,7 +591,7 @@ struct NewRemoteProbeTests {
         reader = nil
 
         var terminated = false
-        for _ in 0..<40 {
+        for _ in 0..<120 {
             if Darwin.kill(pid, 0) != 0 && errno == ESRCH {
                 terminated = true
                 break

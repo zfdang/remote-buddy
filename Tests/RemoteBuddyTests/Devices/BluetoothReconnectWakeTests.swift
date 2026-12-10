@@ -245,60 +245,130 @@ struct BluetoothReconnectWakeTests {
     }
 
     @Test @MainActor func ordinaryDiscoverySettlesSystemConnectedReconnectsWithoutDoubleWaiting() throws {
+        struct MockCandidate: Equatable {
+            let id: UUID
+            let name: String?
+        }
+
+        let targetID = UUID()
+        let remote = MockCandidate(id: targetID, name: "Chromecast Remote")
         var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
         let bridge = BluetoothRemoteBridge(
             settings: AppSettings(defaults: EphemeralUserDefaults()),
             delegate: NoopBridgeDelegate(),
-            targetIdentifier: UUID(),
+            targetIdentifier: targetID,
             scheduleReconnect: { delay, work in scheduled.append((delay, work)) }
         )
         defer { bridge.stop() }
         bridge.shouldRun = true
 
-        // 1. Fresh launch (consecutiveFailureCount == 0) connects immediately without settle delay.
+        var connects: [(MockCandidate, BluetoothDiscoverySequence.Source)] = []
+        var scanCount = 0
+        func runDiscovery(
+            cached: MockCandidate? = remote,
+            systemConnected: [MockCandidate] = [remote]
+        ) {
+            bridge.runDiscoverySequence(
+                generation: bridge.generationCounter,
+                identifier: { (candidate: MockCandidate) in candidate.id },
+                name: { $0.name },
+                cachedTarget: { _ in cached },
+                systemConnectedCandidates: { systemConnected },
+                performConnect: { candidate, source in connects.append((candidate, source)) },
+                scan: { scanCount += 1 }
+            )
+        }
+
+        // 1. Fresh launch (consecutiveFailureCount == 0) connects cachedTarget immediately without settle delay.
         bridge.generationCounter &+= 1
         bridge.lifecycle = .scanning(bridge.generationCounter)
-        var connectCount = 0
-        #expect(!bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
-            connectCount += 1
-        })
-        #expect(connectCount == 1)
+        runDiscovery(cached: remote, systemConnected: [remote])
+        #expect(connects.count == 1)
+        #expect(connects.last?.0 == remote)
+        #expect(connects.last?.1 == .cachedTarget)
         #expect(scheduled.isEmpty)
 
-        // 2. Reconnect pass (consecutiveFailureCount > 0) settles 500ms before connecting.
+        // 2. Reconnect with cachedTarget present in systemConnectedCandidates settles 500ms before connecting.
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: false,
+            currentAttemptUsesCachedTarget: false
+        )
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        let schedulesBeforeCachedSettle = scheduled.count
+        runDiscovery(cached: remote, systemConnected: [remote])
+        #expect(connects.count == 1)
+        #expect(scheduled.count == schedulesBeforeCachedSettle + 1)
+        let cachedSettle = try #require(scheduled.last)
+        #expect(cachedSettle.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        cachedSettle.work.perform()
+        #expect(connects.count == 2)
+        #expect(connects.last?.1 == .cachedTarget)
+
+        // 3. Reconnect with cachedTarget bypassed hits connectedCandidates, settles 500ms, and respects generation.
         bridge.simulateDiscoveryFailureReconnectForTesting(
             bypassCachedTarget: true,
             currentAttemptUsesCachedTarget: false
         )
         bridge.generationCounter &+= 1
         bridge.lifecycle = .scanning(bridge.generationCounter)
-        let schedulesBeforeSettle = scheduled.count
-        #expect(bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
-            connectCount += 1
-        })
-        #expect(connectCount == 1)
-        #expect(scheduled.count == schedulesBeforeSettle + 1)
-        let settleWork = try #require(scheduled.last)
-        #expect(settleWork.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
-        settleWork.work.perform()
-        #expect(connectCount == 2)
+        let schedulesBeforeSystemSettle = scheduled.count
+        runDiscovery(cached: remote, systemConnected: [remote])
+        #expect(connects.count == 2)
+        #expect(scheduled.count == schedulesBeforeSystemSettle + 1)
+        let staleSystemSettle = try #require(scheduled.last)
+        #expect(staleSystemSettle.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
 
-        // 3. Stale settle work after generation change must not fire connect.
-        #expect(bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
-            connectCount += 1
-        })
-        let staleSettle = try #require(scheduled.last)
+        // Generation change cancels stale settle work.
         bridge.generationCounter &+= 1
         bridge.lifecycle = .scanning(bridge.generationCounter)
-        staleSettle.work.perform()
-        #expect(connectCount == 2)
+        staleSystemSettle.work.perform()
+        #expect(connects.count == 2)
 
-        // 4. When wake recovery already settled this cycle, ordinary discovery connects immediately.
+        // Fresh reconnect pass on connectedCandidates executes connect after settle fires.
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: true,
+            currentAttemptUsesCachedTarget: false
+        )
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        runDiscovery(cached: remote, systemConnected: [remote])
+        let liveSystemSettle = try #require(scheduled.last)
+        #expect(liveSystemSettle.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        liveSystemSettle.work.perform()
+        #expect(connects.count == 3)
+        #expect(connects.last?.1 == .systemConnected)
+
+        // 4. Adopting cachedTarget when target is NOT in systemConnectedCandidates clears the wake gate
+        //    and connects immediately without settling.
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: false,
+            currentAttemptUsesCachedTarget: false
+        )
+        #expect(bridge.isSystemConnectedWakeSuppressedForTesting)
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        let schedulesBeforeOfflineCached = scheduled.count
+        runDiscovery(cached: remote, systemConnected: [])
+        #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
+        #expect(scheduled.count == schedulesBeforeOfflineCached)
+        #expect(connects.count == 4)
+        #expect(connects.last?.1 == .cachedTarget)
+
+        // 5. When wake recovery already settled this cycle, ordinary discovery connects immediately.
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: true,
+            currentAttemptUsesCachedTarget: false
+        )
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
         bridge.systemConnectedSettleSatisfied = true
-        #expect(!bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
-            connectCount += 1
-        })
-        #expect(connectCount == 3)
+        let schedulesBeforePreSettled = scheduled.count
+        runDiscovery(cached: remote, systemConnected: [remote])
+        #expect(scheduled.count == schedulesBeforePreSettled)
+        #expect(connects.count == 5)
+        #expect(connects.last?.1 == .systemConnected)
         #expect(!bridge.isSystemConnectedSettleSatisfiedForTesting)
+        #expect(scanCount == 0)
     }
 }

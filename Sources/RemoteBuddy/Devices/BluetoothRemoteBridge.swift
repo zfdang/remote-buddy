@@ -285,27 +285,6 @@ final class BluetoothRemoteBridge: NSObject {
     }
 
     @discardableResult
-    func simulateDiscoverySystemConnectedSettleForTesting(
-        isSystemConnected: Bool,
-        onConnect: @escaping () -> Void
-    ) -> Bool {
-        guard case let .scanning(generation) = lifecycle else { return false }
-        let alreadySettled = systemConnectedSettleSatisfied
-        systemConnectedSettleSatisfied = false
-        let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
-            isSystemConnected: isSystemConnected,
-            consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
-            alreadySettled: alreadySettled
-        )
-        guard shouldSettle else {
-            onConnect()
-            return false
-        }
-        scheduleSettledDiscoveryAction(generation: generation, source: "connected_peripheral", action: onConnect)
-        return true
-    }
-
-    @discardableResult
     func advanceCachedTargetRetrievalPermissionForTesting() -> Bool {
         reconnectPolicy.nextCachedTargetRetrievalPermission()
     }

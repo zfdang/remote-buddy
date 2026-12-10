@@ -173,57 +173,24 @@ extension BluetoothRemoteBridge {
         else { return }
         resetPeripheral()
         ignoredUnrelatedDiscoveryCount = 0
-        let alreadySettled = systemConnectedSettleSatisfied
-        systemConnectedSettleSatisfied = false
-        var cachedSystemConnectedCandidates: [CBPeripheral]?
-        let systemConnectedCandidates: () -> [CBPeripheral] = { [self] in
-            if let cachedSystemConnectedCandidates {
-                return cachedSystemConnectedCandidates
-            }
-            let candidates = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
-                .filter { acceptsCandidateIdentifier($0.identifier) }
-            cachedSystemConnectedCandidates = candidates
-            return candidates
-        }
-
-        BluetoothDiscoverySequence.run(
-            cachedTarget: { () -> CBPeripheral? in
-                guard reconnectPolicy.nextCachedTargetRetrievalPermission(),
-                      let identifier = targetIdentifier else { return nil }
-                return central.retrievePeripherals(withIdentifiers: [identifier]).first
+        runDiscoverySequence(
+            generation: generation,
+            identifier: { (candidate: CBPeripheral) in candidate.identifier },
+            name: { $0.name },
+            cachedTarget: { identifier in
+                central.retrievePeripherals(withIdentifiers: [identifier]).first
             },
-            connectedCandidates: {
-                let candidates = systemConnectedCandidates()
-                if let targetIdentifier,
-                   !candidates.contains(where: { $0.identifier == targetIdentifier }) {
-                    _ = systemConnectedWakeGate.observeSystemConnected(false)
-                }
-                if !candidates.isEmpty {
-                    AppLogger.shared.write(
-                        "BLE SYSTEM CONNECTED CANDIDATES count=\(candidates.count) names=" +
-                            candidates.map { "\(AppLogger.deviceName($0.name))[\($0.identifier)]" }.joined(separator: ",")
-                    )
-                }
-                return candidates
+            systemConnectedCandidates: {
+                central.retrieveConnectedPeripherals(withServices: [serviceUUID])
             },
-            adopt: { candidate, source in
-                guard acceptsCandidateIdentifier(candidate.identifier) else { return false }
-                let isSystemConnected = source == .systemConnected ||
-                    systemConnectedCandidates().contains(where: { $0.identifier == candidate.identifier })
-                let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
-                    isSystemConnected: isSystemConnected,
-                    consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
-                    alreadySettled: alreadySettled
-                )
-                return adopt(
+            performConnect: { [weak self, weak central] candidate, source in
+                guard let self, let central, self.central === central else { return }
+                self.connect(
                     candidate,
                     using: central,
                     generation: generation,
                     source: source.rawValue,
-                    advertisesVoiceService: true,
-                    advertisedName: nil,
-                    usesCachedTarget: source == .cachedTarget,
-                    shouldSettleBeforeConnect: shouldSettle
+                    usesCachedTarget: source == .cachedTarget
                 )
             },
             scan: {
@@ -285,6 +252,96 @@ extension BluetoothRemoteBridge {
         )
     }
 
+    func runDiscoverySequence<Candidate>(
+        generation: UInt64,
+        identifier: (Candidate) -> UUID,
+        name: (Candidate) -> String?,
+        cachedTarget: (UUID) -> Candidate?,
+        systemConnectedCandidates: () -> [Candidate],
+        performConnect: @escaping (Candidate, BluetoothDiscoverySequence.Source) -> Void,
+        scan: () -> Void
+    ) {
+        let alreadySettled = systemConnectedSettleSatisfied
+        systemConnectedSettleSatisfied = false
+        var cachedSystemConnected: [Candidate]?
+        func resolveSystemConnected() -> [Candidate] {
+            if let cachedSystemConnected {
+                return cachedSystemConnected
+            }
+            let candidates = systemConnectedCandidates()
+                .filter { acceptsCandidateIdentifier(identifier($0)) }
+            if let targetIdentifier,
+               !candidates.contains(where: { identifier($0) == targetIdentifier }) {
+                _ = systemConnectedWakeGate.observeSystemConnected(false)
+            }
+            cachedSystemConnected = candidates
+            return candidates
+        }
+
+        BluetoothDiscoverySequence.run(
+            cachedTarget: { () -> Candidate? in
+                guard reconnectPolicy.nextCachedTargetRetrievalPermission(),
+                      let targetIdentifier else { return nil }
+                return cachedTarget(targetIdentifier)
+            },
+            connectedCandidates: { () -> [Candidate] in
+                let candidates = resolveSystemConnected()
+                if !candidates.isEmpty {
+                    AppLogger.shared.write(
+                        "BLE SYSTEM CONNECTED CANDIDATES count=\(candidates.count) names=" +
+                            candidates.map {
+                                "\(AppLogger.deviceName(name($0)))[\(identifier($0))]"
+                            }.joined(separator: ",")
+                    )
+                }
+                return candidates
+            },
+            adopt: { (candidate: Candidate, source: BluetoothDiscoverySequence.Source) -> Bool in
+                let candidateID = identifier(candidate)
+                let candidateName = name(candidate)
+                guard acceptsCandidateIdentifier(candidateID) else { return false }
+                let decision = admitCandidate(
+                    identifier: candidateID,
+                    advertisesVoiceService: true,
+                    name: candidateName,
+                    advertisedName: nil
+                )
+                switch decision {
+                case .adoptSavedIdentity, .adoptRecognizedName:
+                    let isSystemConnected = source == .systemConnected ||
+                        resolveSystemConnected().contains(where: { identifier($0) == candidateID })
+                    let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+                        isSystemConnected: isSystemConnected,
+                        consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
+                        alreadySettled: alreadySettled
+                    )
+                    if shouldSettle {
+                        scheduleSettledDiscoveryAction(
+                            generation: generation,
+                            source: source.rawValue
+                        ) {
+                            performConnect(candidate, source)
+                        }
+                    } else {
+                        performConnect(candidate, source)
+                    }
+                    return true
+                case .ignore:
+                    return false
+                case .rejectForeignProduct, .rejectUnrecognizedName, .rejectUnnamed:
+                    recordAdmissionRejection(
+                        identifier: candidateID,
+                        decision: decision,
+                        source: source.rawValue,
+                        name: candidateName
+                    )
+                    return false
+                }
+            },
+            scan: scan
+        )
+    }
+
     /// Evaluates candidate admission and updates remote family flags.
     @discardableResult
     func admitCandidate(
@@ -340,8 +397,7 @@ extension BluetoothRemoteBridge {
         source: String,
         advertisesVoiceService: Bool,
         advertisedName: String?,
-        usesCachedTarget: Bool = false,
-        shouldSettleBeforeConnect: Bool = false
+        usesCachedTarget: Bool = false
     ) -> Bool {
         let decision = admitCandidate(
             identifier: candidate.identifier,
@@ -351,26 +407,13 @@ extension BluetoothRemoteBridge {
         )
         switch decision {
         case .adoptSavedIdentity, .adoptRecognizedName:
-            if shouldSettleBeforeConnect {
-                scheduleSettledDiscoveryAction(generation: generation, source: source) { [weak self, weak central] in
-                    guard let self, let central, self.central === central else { return }
-                    self.connect(
-                        candidate,
-                        using: central,
-                        generation: generation,
-                        source: source,
-                        usesCachedTarget: usesCachedTarget
-                    )
-                }
-            } else {
-                connect(
-                    candidate,
-                    using: central,
-                    generation: generation,
-                    source: source,
-                    usesCachedTarget: usesCachedTarget
-                )
-            }
+            connect(
+                candidate,
+                using: central,
+                generation: generation,
+                source: source,
+                usesCachedTarget: usesCachedTarget
+            )
             return true
         case .ignore:
             return false

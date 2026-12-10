@@ -78,10 +78,12 @@ final class KeyboardEventSuppressor {
     /// Keeps the callback's `userInfo` object alive until the tap RunLoop drains.
     private var tapOwner: Unmanaged<KeyboardEventSuppressor>?
     private var tapReady = false
+    private var virtualTapRunning = false
     private(set) var didTapCreationFailDespitePermissions = false
     var isRunning: Bool {
         guard tapReady else { return false }
         if let tapOperations { return tapOperations.isEnabled() }
+        if AppLogger.isTestProcess(), eventTap == nil { return virtualTapRunning }
         return eventTap.map { CGEvent.tapIsEnabled(tap: $0) } == true
     }
     /// Terminal recovery failure, delivered outside the WindowServer callback.
@@ -107,6 +109,18 @@ final class KeyboardEventSuppressor {
         if eventTap != nil {
             didTapCreationFailDespitePermissions = false
             return isRunning
+        }
+
+        // A test runner must never install a session-wide event tap. Its main queue is
+        // driven by the test harness instead of a UI run loop, so a tap callback that
+        // cannot be drained stalls WindowServer input delivery for the whole session
+        // (mouse and trackpad included) until the test process exits. Keep the usual
+        // start/stop/isRunning semantics with a purely in-memory state instead.
+        if AppLogger.isTestProcess() {
+            virtualTapRunning = true
+            tapReady = true
+            didTapCreationFailDespitePermissions = false
+            return true
         }
 
         let eventMask = CGEventMask(1 << CGEventType.keyDown.rawValue) |
@@ -157,6 +171,7 @@ final class KeyboardEventSuppressor {
     func stop() {
         tapRecoveryGeneration += 1
         didTapCreationFailDespitePermissions = false
+        virtualTapRunning = false
         lock.lock()
         pendingEvents.removeAll()
         heldEventCounts.removeAll()

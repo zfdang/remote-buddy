@@ -255,7 +255,7 @@ struct AudioConfigurationRetryTests {
         try await withModel { model in
             defer {
                 model.audio.observedHardwareAddresses.removeAll()
-                model.audio.registeredListener = nil
+                model.audio.resetRegisteredListenerForTesting()
             }
 
             var firstPassAttempts: [AudioObjectPropertySelector] = []

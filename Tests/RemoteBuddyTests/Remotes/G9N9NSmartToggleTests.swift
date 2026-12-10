@@ -1111,4 +1111,100 @@ struct G9N9NSmartToggleTests {
             return
         }
     }
+
+    /// #435-2: In tap mode, aborting an in-flight smart-toggle reopen via second press,
+    /// reopen timeout, or disconnect must emit exactly one start tap paired with one stop tap.
+    @Test func tapModeSmartToggleAbortsAndDisconnectMaintainStartStopTapParity() async throws {
+        // 1. Second press while MIC_OPEN is in flight, followed by benign 0x0C race.
+        do {
+            let fixture = try makeSmartToggleFixture(
+                voiceButtonMode: .smartToggle,
+                tapModeEnabled: true
+            )
+            let (model, bridge, clock, flushAudio, _, _, keyEdges) = fixture
+            defer {
+                model.started = false
+                bridge.stop()
+            }
+
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+            await flushAudio()
+            clock.advance(to: 1_300)
+            #expect(keyEdges() == [true, false])
+
+            bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+            await flushAudio()
+            clock.advance(to: 1_420) // MIC_OPEN sent
+            clock.advance(to: 1_585) // second press arrives while MIC_OPEN is in flight
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+            await flushAudio()
+            clock.advance(to: 1_610) // benign 0x0C race arrives
+            bridge.simulateControlPacketForTesting(Data([0x0C, 0x0F, 0x80]))
+            await flushAudio()
+            clock.advance(to: 2_200)
+
+            #expect(!model.smartToggle.isActive)
+            #expect(!model.isStreaming)
+            #expect(keyEdges() == [true, false, true, false])
+        }
+
+        // 2. Reopen timeout in tap mode emits exactly one stop tap.
+        do {
+            let fixture = try makeSmartToggleFixture(
+                voiceButtonMode: .smartToggle,
+                tapModeEnabled: true
+            )
+            let (model, bridge, clock, flushAudio, _, _, keyEdges) = fixture
+            defer {
+                model.started = false
+                bridge.stop()
+            }
+
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+            await flushAudio()
+            clock.advance(to: 1_300)
+            #expect(keyEdges() == [true, false])
+
+            bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+            await flushAudio()
+            clock.advance(to: 1_420) // MIC_OPEN sent
+            clock.advance(to: 6_420) // 5s reopen timeout fires
+            await flushAudio()
+            clock.advance(to: 7_000)
+
+            #expect(!model.smartToggle.isActive)
+            #expect(!model.isStreaming)
+            #expect(keyEdges() == [true, false, true, false])
+        }
+
+        // 3. Disconnect during awaitingReopen in tap mode emits exactly one stop tap (not 0 or 2).
+        do {
+            let fixture = try makeSmartToggleFixture(
+                voiceButtonMode: .smartToggle,
+                tapModeEnabled: true
+            )
+            let (model, bridge, clock, flushAudio, _, _, keyEdges) = fixture
+            defer {
+                model.started = false
+                bridge.stop()
+            }
+
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+            await flushAudio()
+            clock.advance(to: 1_300)
+            #expect(keyEdges() == [true, false])
+
+            bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+            await flushAudio()
+            #expect(model.smartToggle.isAwaitingReopen)
+
+            model.bluetoothBridge(bridge, didChange: .reconnecting)
+            await flushAudio()
+            clock.advance(to: 2_000)
+
+            #expect(!model.smartToggle.isActive)
+            #expect(!model.isStreaming)
+            #expect(keyEdges() == [true, false, true, false])
+        }
+    }
 }

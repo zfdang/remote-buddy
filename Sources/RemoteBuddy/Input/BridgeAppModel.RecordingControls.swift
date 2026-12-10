@@ -306,11 +306,18 @@ extension BridgeAppModel {
     ) {
         guard smartToggle.isActive else { return }
         let bridge = smartToggle.bridge
+        let ownerIdentifier = smartToggle.ownerBridgeID ?? bridge?.deviceIdentifier
         clearG9N9NSmartToggleState(reason: reason)
         if requestClose {
             _ = bridge?.requestMicrophoneClose()
         }
+        if let ownerIdentifier {
+            _ = voiceSession.pendingStart.cancel(ifOwnedBy: ownerIdentifier)
+            voiceSession.stopRequested = false
+        }
         voiceSession.end()
+        voiceSession.pendingKeyRelease = nil
+        voiceSession.commandAudio.cancel()
         if suppressStopTap {
             _ = voiceTapSession.cancelVoiceWithoutStopTap()
         } else {

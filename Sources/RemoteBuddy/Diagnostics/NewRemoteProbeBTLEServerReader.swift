@@ -17,6 +17,8 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
 
     private let targetPeripheral: UUID?
     private let onEvent: @Sendable (Event) -> Void
+    private let executableURL: URL
+    private let arguments: [String]
     private let queue = DispatchQueue(label: "RemoteBuddy.NewRemoteProbeBTLEServerReader")
     private let runningLock = OSAllocatedUnfairLock(initialState: false)
     private var process: Process?
@@ -27,14 +29,29 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
 
     init(
         targetPeripheral: UUID?,
+        executableURL: URL = URL(fileURLWithPath: "/usr/bin/log"),
+        arguments: [String] = [
+            "stream", "--style", "ndjson", "--level", "debug",
+            "--predicate", BTLEServerReportLog.predicate,
+        ],
         onEvent: @escaping @Sendable (Event) -> Void
     ) {
         self.targetPeripheral = targetPeripheral
+        self.executableURL = executableURL
+        self.arguments = arguments
         self.onEvent = onEvent
     }
 
     deinit {
-        stop()
+        runningLock.withLock { $0 = false }
+        let readSource = self.readSource
+        let process = self.process
+        let queue = self.queue
+        Self.tearDownResources(readSource: readSource, process: process, queue: queue)
+    }
+
+    var activeProcessIdentifierForTesting: Int32? {
+        queue.sync { process?.processIdentifier }
     }
 
     func start() {
@@ -63,11 +80,8 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
     private func launch() {
         guard runningLock.withLock({ $0 }), process == nil else { return }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = [
-            "stream", "--style", "ndjson", "--level", "debug",
-            "--predicate", BTLEServerReportLog.predicate,
-        ]
+        process.executableURL = executableURL
+        process.arguments = arguments
         let pipe = Pipe()
         let output = pipe.fileHandleForReading
         process.standardOutput = pipe
@@ -203,19 +217,27 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
     }
 
     private func releaseResources() {
-        readSource?.cancel()
-        readSource = nil
-        output = nil
-        guard let process else { return }
+        let readSource = self.readSource
+        let process = self.process
+        self.readSource = nil
+        self.output = nil
         self.process = nil
-        if process.isRunning {
-            let pid = process.processIdentifier
-            process.terminate()
-            if pid > 0 {
-                queue.asyncAfter(deadline: .now() + .milliseconds(150)) {
-                    if process.isRunning {
-                        _ = Darwin.kill(pid, SIGKILL)
-                    }
+        Self.tearDownResources(readSource: readSource, process: process, queue: queue)
+    }
+
+    private static func tearDownResources(
+        readSource: DispatchSourceRead?,
+        process: Process?,
+        queue: DispatchQueue
+    ) {
+        readSource?.cancel()
+        guard let process, process.isRunning else { return }
+        let pid = process.processIdentifier
+        process.terminate()
+        if pid > 0 {
+            queue.asyncAfter(deadline: .now() + .milliseconds(150)) {
+                if process.isRunning {
+                    _ = Darwin.kill(pid, SIGKILL)
                 }
             }
         }

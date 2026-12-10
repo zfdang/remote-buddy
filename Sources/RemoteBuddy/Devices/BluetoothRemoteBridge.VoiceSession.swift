@@ -885,10 +885,11 @@ extension BluetoothRemoteBridge {
     }
 
     func failInitialization(_ message: LocalizedMessage) {
+        let generationText = currentGeneration().map(String.init) ?? "none"
         let peripheralState = peripheral.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
             "BLE INITIALIZATION failed reason=\(message.key) phase=\(lifecycle) " +
-                "peripheral_state=\(peripheralState)"
+                "generation=\(generationText) peripheral_state=\(peripheralState)"
         )
         state = .failed(message)
         resetSession(reason: .initializationFailed)

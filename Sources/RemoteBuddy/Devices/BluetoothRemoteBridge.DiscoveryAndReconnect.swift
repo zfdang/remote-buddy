@@ -71,7 +71,6 @@ extension BluetoothRemoteBridge {
         stopScan()
         reconnectWorkItem?.cancel()
         remoteWakeStartedAt = ProcessInfo.processInfo.systemUptime
-        reconnectPolicy.reset()
         weak var scheduledWork: DispatchWorkItem?
         let work = DispatchWorkItem { [weak self] in
             guard let self,
@@ -83,7 +82,41 @@ extension BluetoothRemoteBridge {
                   self.reconnectWorkItem === scheduledWork
             else { return }
             self.reconnectWorkItem = nil
+            self.reconnectPolicy.reset()
+            self.systemConnectedSettleSatisfied = true
             self.startFreshConnectionCycle()
+        }
+        scheduledWork = work
+        reconnectWorkItem = work
+        scheduleReconnect(settleDelay, work)
+    }
+
+    /// Delays an ordinary discovery connect to a system-connected peripheral during reconnect
+    /// so `BTLEServer` can finish SMP encryption even when triggered by backoff or `scanWatchdog`.
+    func scheduleSettledDiscoveryAction(
+        generation: UInt64,
+        source: String,
+        action: @escaping () -> Void
+    ) {
+        let settleDelay = BluetoothReconnectWakePolicy.systemConnectedSettleDelay
+        AppLogger.shared.write(
+            "BLE CONNECTING source=\(source) result=settling " +
+                "generation=\(generation) settle_ms=\(Int((settleDelay * 1_000).rounded()))"
+        )
+        stopScan()
+        reconnectWorkItem?.cancel()
+        weak var scheduledWork: DispatchWorkItem?
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  self.shouldRun,
+                  !self.systemSuspension.isSuspended,
+                  self.lifecycle == .scanning(generation),
+                  self.peripheral == nil,
+                  let scheduledWork,
+                  self.reconnectWorkItem === scheduledWork
+            else { return }
+            self.reconnectWorkItem = nil
+            action()
         }
         scheduledWork = work
         reconnectWorkItem = work
@@ -140,6 +173,18 @@ extension BluetoothRemoteBridge {
         else { return }
         resetPeripheral()
         ignoredUnrelatedDiscoveryCount = 0
+        let alreadySettled = systemConnectedSettleSatisfied
+        systemConnectedSettleSatisfied = false
+        var cachedSystemConnectedCandidates: [CBPeripheral]?
+        let systemConnectedCandidates: () -> [CBPeripheral] = { [self] in
+            if let cachedSystemConnectedCandidates {
+                return cachedSystemConnectedCandidates
+            }
+            let candidates = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
+                .filter { acceptsCandidateIdentifier($0.identifier) }
+            cachedSystemConnectedCandidates = candidates
+            return candidates
+        }
 
         BluetoothDiscoverySequence.run(
             cachedTarget: { () -> CBPeripheral? in
@@ -148,8 +193,7 @@ extension BluetoothRemoteBridge {
                 return central.retrievePeripherals(withIdentifiers: [identifier]).first
             },
             connectedCandidates: {
-                let candidates = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
-                    .filter { acceptsCandidateIdentifier($0.identifier) }
+                let candidates = systemConnectedCandidates()
                 if let targetIdentifier,
                    !candidates.contains(where: { $0.identifier == targetIdentifier }) {
                     _ = systemConnectedWakeGate.observeSystemConnected(false)
@@ -164,6 +208,13 @@ extension BluetoothRemoteBridge {
             },
             adopt: { candidate, source in
                 guard acceptsCandidateIdentifier(candidate.identifier) else { return false }
+                let isSystemConnected = source == .systemConnected ||
+                    systemConnectedCandidates().contains(where: { $0.identifier == candidate.identifier })
+                let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+                    isSystemConnected: isSystemConnected,
+                    consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
+                    alreadySettled: alreadySettled
+                )
                 return adopt(
                     candidate,
                     using: central,
@@ -171,7 +222,8 @@ extension BluetoothRemoteBridge {
                     source: source.rawValue,
                     advertisesVoiceService: true,
                     advertisedName: nil,
-                    usesCachedTarget: source == .cachedTarget
+                    usesCachedTarget: source == .cachedTarget,
+                    shouldSettleBeforeConnect: shouldSettle
                 )
             },
             scan: {
@@ -288,7 +340,8 @@ extension BluetoothRemoteBridge {
         source: String,
         advertisesVoiceService: Bool,
         advertisedName: String?,
-        usesCachedTarget: Bool = false
+        usesCachedTarget: Bool = false,
+        shouldSettleBeforeConnect: Bool = false
     ) -> Bool {
         let decision = admitCandidate(
             identifier: candidate.identifier,
@@ -298,13 +351,26 @@ extension BluetoothRemoteBridge {
         )
         switch decision {
         case .adoptSavedIdentity, .adoptRecognizedName:
-            connect(
-                candidate,
-                using: central,
-                generation: generation,
-                source: source,
-                usesCachedTarget: usesCachedTarget
-            )
+            if shouldSettleBeforeConnect {
+                scheduleSettledDiscoveryAction(generation: generation, source: source) { [weak self, weak central] in
+                    guard let self, let central, self.central === central else { return }
+                    self.connect(
+                        candidate,
+                        using: central,
+                        generation: generation,
+                        source: source,
+                        usesCachedTarget: usesCachedTarget
+                    )
+                }
+            } else {
+                connect(
+                    candidate,
+                    using: central,
+                    generation: generation,
+                    source: source,
+                    usesCachedTarget: usesCachedTarget
+                )
+            }
             return true
         case .ignore:
             return false
@@ -482,7 +548,7 @@ extension BluetoothRemoteBridge {
             else { return }
             let peripheralState = self.peripheral.map { String($0.state.rawValue) } ?? "none"
             AppLogger.shared.write(
-                "BLE CONNECT TIMEOUT generation=\(generation) " +
+                "BLE CONNECT TIMEOUT phase=\(self.lifecycle) generation=\(generation) " +
                     "peripheral_state=\(peripheralState) " +
                     "cached_target=\(self.currentAttemptUsesCachedTarget)"
             )
@@ -529,8 +595,7 @@ extension BluetoothRemoteBridge {
                 startDisconnectTimeout()
                 return
             }
-            // Even when CBPeripheral.state already reports `.disconnected`, cancel defensively so
-            // bluetoothd drops any lingering client session attachment before waiting for reconnect.
+            // Defensively cancel any pending local CoreBluetooth connection attempt before entering backoff.
             central.cancelPeripheralConnection(peripheral)
         }
         finishAttempt(reconnectAfter: delay)

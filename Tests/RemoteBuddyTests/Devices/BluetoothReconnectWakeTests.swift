@@ -134,19 +134,42 @@ struct BluetoothReconnectWakeTests {
         #expect(gate.observeSystemConnected(true))
     }
 
-    @Test @MainActor func bridgeSuppressesLevelTriggeredWakeAfterUnreadyFailureAndSettlesOnRisingEdge() {
-        var scheduledDelays: [TimeInterval] = []
+    @Test func ordinaryDiscoverySettlePolicyAppliesOnlyToUnsettledSystemConnectedReconnects() {
+        #expect(BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+            isSystemConnected: true,
+            consecutiveFailureCount: 1,
+            alreadySettled: false
+        ))
+        #expect(!BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+            isSystemConnected: false,
+            consecutiveFailureCount: 1,
+            alreadySettled: false
+        ))
+        #expect(!BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+            isSystemConnected: true,
+            consecutiveFailureCount: 0,
+            alreadySettled: false
+        ))
+        #expect(!BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+            isSystemConnected: true,
+            consecutiveFailureCount: 2,
+            alreadySettled: true
+        ))
+    }
+
+    @Test @MainActor func bridgeSuppressesLevelTriggeredWakeAfterUnreadyFailureAndSettlesOnRisingEdge() throws {
+        var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
         let bridge = BluetoothRemoteBridge(
             settings: AppSettings(defaults: EphemeralUserDefaults()),
             delegate: NoopBridgeDelegate(),
             targetIdentifier: UUID(),
-            scheduleReconnect: { delay, _ in scheduledDelays.append(delay) }
+            scheduleReconnect: { delay, work in scheduled.append((delay, work)) }
         )
         defer { bridge.stop() }
         bridge.shouldRun = true
 
         // 1. Unexpected disconnect from .ready (e.g. MIC failure) still allows first rising-edge recovery
-        //    with the BTLEServer encryption settle delay.
+        //    with the BTLEServer encryption settle delay, and keeps backoff intact until the work executes.
         bridge.simulateReadyStateForTesting()
         let unexpectedError = NSError(
             domain: CBErrorDomain,
@@ -155,12 +178,31 @@ struct BluetoothReconnectWakeTests {
         bridge.handleDisconnect(error: unexpectedError)
         #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
         #expect(bridge.reconnectFailureCountForTesting == 1)
-        let schedulesAfterReadyDrop = scheduledDelays.count
+        let schedulesAfterReadyDrop = scheduled.count
 
         #expect(bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
-        #expect(scheduledDelays.count == schedulesAfterReadyDrop + 1)
-        #expect(scheduledDelays.last == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        #expect(scheduled.count == schedulesAfterReadyDrop + 1)
+        let firstWake = try #require(scheduled.last)
+        #expect(firstWake.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        // Backoff is NOT reset before the 500ms settle work actually fires.
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+
+        // If the settle work is superseded by suspension, executing it must be a no-op and preserve backoff.
+        bridge.setSystemSuspended(true, reason: "test_suspend")
+        firstWake.work.perform()
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+        #expect(!bridge.isSystemConnectedSettleSatisfiedForTesting)
+        bridge.setSystemSuspended(false, reason: "test_resume")
+
+        // Re-scheduling and executing a valid settle work item resets backoff and starts a fresh cycle.
+        let generationBeforeWake = bridge.generationCounter
+        #expect(bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
+        let liveWake = try #require(scheduled.last)
+        #expect(liveWake.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        liveWake.work.perform()
         #expect(bridge.reconnectFailureCountForTesting == 0)
+        #expect(bridge.generationCounter == generationBeforeWake + 1)
+        #expect(bridge.lifecycle == .scanning(bridge.generationCounter))
 
         // 2. Failing during an unready phase arms the edge gate so persistent BTLEServer links
         //    cannot wipe out backoff or bypassCachedTarget every 2 seconds.
@@ -173,20 +215,25 @@ struct BluetoothReconnectWakeTests {
         #expect(bridge.isSystemConnectedWakeSuppressedForTesting)
         #expect(bridge.reconnectFailureCountForTesting == 1)
         #expect(!bridge.allowsCachedTargetRetrievalForTesting)
-        let schedulesAfterUnreadyFailure = scheduledDelays.count
+        let schedulesAfterUnreadyFailure = scheduled.count
 
         #expect(!bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
-        #expect(scheduledDelays.count == schedulesAfterUnreadyFailure)
+        #expect(scheduled.count == schedulesAfterUnreadyFailure)
         #expect(bridge.reconnectFailureCountForTesting == 1)
         #expect(!bridge.allowsCachedTargetRetrievalForTesting)
 
-        // 3. Disappearance clears the gate, and the subsequent rising edge schedules settle-delayed recovery.
+        // 3. Disappearance clears the gate, and a stale generation must not execute an older settle item.
         #expect(!bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: false))
         #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
         #expect(bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
-        #expect(scheduledDelays.count == schedulesAfterUnreadyFailure + 1)
-        #expect(scheduledDelays.last == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
-        #expect(bridge.reconnectFailureCountForTesting == 0)
+        let staleGenerationWake = try #require(scheduled.last)
+        #expect(staleGenerationWake.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .waitingReconnect(bridge.generationCounter)
+        let generationAfterBump = bridge.generationCounter
+        staleGenerationWake.work.perform()
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+        #expect(bridge.generationCounter == generationAfterBump)
 
         // 4. Manual reconnect always clears suppression immediately.
         bridge.generationCounter &+= 1
@@ -195,5 +242,63 @@ struct BluetoothReconnectWakeTests {
         #expect(bridge.isSystemConnectedWakeSuppressedForTesting)
         bridge.reconnectNow()
         #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
+    }
+
+    @Test @MainActor func ordinaryDiscoverySettlesSystemConnectedReconnectsWithoutDoubleWaiting() throws {
+        var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(),
+            targetIdentifier: UUID(),
+            scheduleReconnect: { delay, work in scheduled.append((delay, work)) }
+        )
+        defer { bridge.stop() }
+        bridge.shouldRun = true
+
+        // 1. Fresh launch (consecutiveFailureCount == 0) connects immediately without settle delay.
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        var connectCount = 0
+        #expect(!bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
+            connectCount += 1
+        })
+        #expect(connectCount == 1)
+        #expect(scheduled.isEmpty)
+
+        // 2. Reconnect pass (consecutiveFailureCount > 0) settles 500ms before connecting.
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: true,
+            currentAttemptUsesCachedTarget: false
+        )
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        let schedulesBeforeSettle = scheduled.count
+        #expect(bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
+            connectCount += 1
+        })
+        #expect(connectCount == 1)
+        #expect(scheduled.count == schedulesBeforeSettle + 1)
+        let settleWork = try #require(scheduled.last)
+        #expect(settleWork.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        settleWork.work.perform()
+        #expect(connectCount == 2)
+
+        // 3. Stale settle work after generation change must not fire connect.
+        #expect(bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
+            connectCount += 1
+        })
+        let staleSettle = try #require(scheduled.last)
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .scanning(bridge.generationCounter)
+        staleSettle.work.perform()
+        #expect(connectCount == 2)
+
+        // 4. When wake recovery already settled this cycle, ordinary discovery connects immediately.
+        bridge.systemConnectedSettleSatisfied = true
+        #expect(!bridge.simulateDiscoverySystemConnectedSettleForTesting(isSystemConnected: true) {
+            connectCount += 1
+        })
+        #expect(connectCount == 3)
+        #expect(!bridge.isSystemConnectedSettleSatisfiedForTesting)
     }
 }

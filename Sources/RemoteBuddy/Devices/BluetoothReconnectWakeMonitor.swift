@@ -41,6 +41,17 @@ enum BluetoothReconnectWakePolicy {
         default: return false
         }
     }
+
+    /// Ordinary reconnect passes (`discoverOrScan` via `cachedTarget` or `connectedCandidates`)
+    /// also wait `systemConnectedSettleDelay` before attaching to a system-connected peripheral
+    /// unless this cycle already settled via `scheduleSystemConnectedWakeRecovery` or has no prior failure.
+    static func shouldSettleSystemConnectedAttempt(
+        isSystemConnected: Bool,
+        consecutiveFailureCount: Int,
+        alreadySettled: Bool
+    ) -> Bool {
+        isSystemConnected && consecutiveFailureCount > 0 && !alreadySettled
+    }
 }
 
 /// Edge-trigger gate for system-connected wake recovery.

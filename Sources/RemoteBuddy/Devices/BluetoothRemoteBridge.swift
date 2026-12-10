@@ -141,6 +141,7 @@ final class BluetoothRemoteBridge: NSObject {
     let scanWatchdog = BluetoothScanWatchdog()
     let reconnectWakeMonitor = BluetoothReconnectWakeMonitor()
     var systemConnectedWakeGate = BluetoothSystemConnectedWakeGate()
+    var systemConnectedSettleSatisfied = false
     var remoteWakeStartedAt: TimeInterval?
     var reconnectWorkItem: DispatchWorkItem?
     let scheduleReconnect: (TimeInterval, DispatchWorkItem) -> Void
@@ -273,12 +274,34 @@ final class BluetoothRemoteBridge: NSObject {
     var hasPendingCapabilitiesRetryForTesting: Bool { capabilitiesRetryWorkItem != nil }
     var capabilitiesConfirmedForTesting: Bool { capabilitiesConfirmed }
     var isSystemConnectedWakeSuppressedForTesting: Bool { systemConnectedWakeGate.awaitingDisappearance }
+    var isSystemConnectedSettleSatisfiedForTesting: Bool { systemConnectedSettleSatisfied }
 
     @discardableResult
     func simulateSystemConnectedWakePollForTesting(isSystemConnected: Bool, reason: String = "test_poll") -> Bool {
         guard canRecoverRemoteWake else { return false }
         guard systemConnectedWakeGate.observeSystemConnected(isSystemConnected) else { return false }
         scheduleSystemConnectedWakeRecovery(reason: reason)
+        return true
+    }
+
+    @discardableResult
+    func simulateDiscoverySystemConnectedSettleForTesting(
+        isSystemConnected: Bool,
+        onConnect: @escaping () -> Void
+    ) -> Bool {
+        guard case let .scanning(generation) = lifecycle else { return false }
+        let alreadySettled = systemConnectedSettleSatisfied
+        systemConnectedSettleSatisfied = false
+        let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
+            isSystemConnected: isSystemConnected,
+            consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
+            alreadySettled: alreadySettled
+        )
+        guard shouldSettle else {
+            onConnect()
+            return false
+        }
+        scheduleSettledDiscoveryAction(generation: generation, source: "connected_peripheral", action: onConnect)
         return true
     }
 
@@ -504,6 +527,7 @@ final class BluetoothRemoteBridge: NSObject {
         reconnectWorkItem?.cancel()
         reconnectPolicy.reset()
         systemConnectedWakeGate.reset()
+        systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
         guard !systemSuspension.isSuspended else {
             systemSuspension.markConnectionCycleNeeded()
@@ -521,6 +545,7 @@ final class BluetoothRemoteBridge: NSObject {
         stopBatteryPolling(reason: "bridge_stopped")
         reconnectPolicy.reset()
         systemConnectedWakeGate.reset()
+        systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
         transientRejectionLoggedAt.removeAll()
         stopScan()
@@ -547,11 +572,14 @@ final class BluetoothRemoteBridge: NSObject {
         reconnectWorkItem?.cancel()
         reconnectPolicy.reset()
         systemConnectedWakeGate.reset()
+        systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
         stopScan()
+        let generationText = currentGeneration().map(String.init) ?? "none"
         let peripheralState = peripheral.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
-            "BLE RECONNECT manual phase=\(lifecycle) peripheral_state=\(peripheralState)"
+            "BLE RECONNECT manual phase=\(lifecycle) generation=\(generationText) " +
+                "peripheral_state=\(peripheralState)"
         )
         if let central, let peripheral {
             if peripheral.state != .disconnected {

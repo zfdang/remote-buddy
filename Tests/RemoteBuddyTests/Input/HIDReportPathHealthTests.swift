@@ -133,10 +133,7 @@ struct HIDReportPathHealthTests {
     }
 
     @Test func monitorNeverDropsManagerReportsSolelyBecauseDeviceCallbackIsRegistered() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let root = try testRepositoryRootURL()
         let matchingSource = try String(
             contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Devices/HIDRemoteMonitor.DeviceMatching.swift"),
             encoding: .utf8

@@ -251,7 +251,7 @@ extension ApplicationIntegrationTests {
     }
 
     @Test func automaticIntegrationSourceCannotEnableUndocumentedAccessibilityAttributes() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = try testRepositoryRootURL()
         let accessibilitySource = try String(contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Input/KeyboardInjector.Accessibility.swift"))
         let start = try #require(accessibilitySource.range(of: "static func focusIntegratedApplication("))
         let strategiesSource = try String(contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Input/KeyboardInjector.AppStrategies.swift"))
@@ -476,7 +476,7 @@ extension ApplicationIntegrationTests {
     }
 
     @Test func workBuddyComposerInspectionFixtureMatchesTheProductionWalker() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = try testRepositoryRootURL()
         let data = try Data(contentsOf: root.appendingPathComponent("docs/testing-fixtures/workbuddy-composer-5.11.3.json"))
         let fixture = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let rows = try #require(fixture["nodes"] as? [[String: Any]])

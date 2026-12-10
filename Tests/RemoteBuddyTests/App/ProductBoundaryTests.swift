@@ -7,8 +7,7 @@ import Testing
 @Suite("Product privacy boundaries")
 struct ProductBoundaryTests {
     @Test @MainActor func onboardingLoadsReplacementJPEGsAndRetainsDarkPNGSelection() throws {
-        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
+        let resources = try testRepositoryRootURL().appendingPathComponent("Resources")
         let bundle = try #require(Bundle(path: resources.path))
         let paired = [
             "bageshuo-menu", "bageshuo-settings", "bageshuo-input-microphone",
@@ -56,8 +55,7 @@ struct ProductBoundaryTests {
     }
 
     @Test func referencedLocalizationKeysExistInAllSupportedLanguages() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
+        let root = try testRepositoryRootURL()
         let resources = root.appendingPathComponent("Resources")
         let appSources = root.appendingPathComponent("Sources/RemoteBuddy")
         let fileManager = FileManager.default
@@ -459,8 +457,7 @@ struct ProductBoundaryTests {
     }
 
     @Test @MainActor func plannedRemoteIllustrationsLoadWithoutUsingTheXiaomiImage() throws {
-        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
+        let resources = try testRepositoryRootURL().appendingPathComponent("Resources")
         let bundle = try #require(Bundle(path: resources.path))
         let planned = RemoteSetupDevice.allCases.filter { $0 != .xiaomi }
         #expect(Set(planned.map(\.illustrationResource)).count == 4)

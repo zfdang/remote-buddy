@@ -156,11 +156,11 @@ struct EphemeralUserDefaultsTests {
     }
 
     @Test func repositoryAvoidsDiskBackedUserDefaultsSuites() throws {
-        let root = try repositoryRoot()
+        let root = try testRepositoryRootURL()
         let allowed = [
             "Sources/RemoteBuddy/Onboarding/OnboardingInputSourceSwitcher.swift",
             "Sources/RemoteBuddy/Settings/EphemeralUserDefaults.swift",
-            "Tests/RemoteBuddyTests/EphemeralUserDefaultsTests.swift",
+            "Tests/RemoteBuddyTests/App/EphemeralUserDefaultsTests.swift",
         ]
         var unexpected: [String] = []
 
@@ -181,16 +181,5 @@ struct EphemeralUserDefaultsTests {
         }
 
         #expect(unexpected.isEmpty, "Unexpected UserDefaults(suiteName:) usages: \(unexpected)")
-    }
-
-    private func repositoryRoot(filePath: String = #filePath) throws -> URL {
-        var current = URL(fileURLWithPath: filePath).deletingLastPathComponent()
-        while current.path != "/" {
-            if FileManager.default.fileExists(atPath: current.appendingPathComponent("Package.swift").path) {
-                return current
-            }
-            current.deleteLastPathComponent()
-        }
-        throw NSError(domain: "EphemeralUserDefaultsTests", code: 1)
     }
 }

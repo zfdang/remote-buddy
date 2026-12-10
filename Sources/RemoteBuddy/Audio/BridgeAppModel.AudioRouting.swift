@@ -59,7 +59,7 @@ extension BridgeAppModel {
         audio.beginConfiguration(
             generation: configurationGeneration,
             deviceUID: deviceUID,
-            adoptExistingWaiters: !audio.suspensionState.isSuspended && started && !isTerminating
+            adoptExistingWaiters: allowsInFlightAudioConfiguration && started && !isTerminating
         )
         configureAudioOutputWithRetry(deviceUID: deviceUID,
             generation: configurationGeneration, configure: configure) { [weak self] configured in
@@ -300,7 +300,7 @@ extension BridgeAppModel {
         audio.configurationGeneration &+= 1
         let generation = audio.configurationGeneration
         let deviceUID = settings.selectedAudioDeviceUID
-        let shouldAdoptWaiters = started && !isTerminating && !audio.suspensionState.isSuspended
+        let shouldAdoptWaiters = started && !isTerminating && allowsInFlightAudioConfiguration
         audio.beginConfiguration(
             generation: generation,
             deviceUID: deviceUID,
@@ -318,7 +318,7 @@ extension BridgeAppModel {
                 guard let self else { return }
                 guard self.started,
                       !self.isTerminating,
-                      !self.audio.suspensionState.isSuspended,
+                      self.allowsInFlightAudioConfiguration,
                       self.audio.configurationGeneration == generation
                 else {
                     self.audio.resolveConfigurationWaiters(generation: generation, configured: false)
@@ -365,14 +365,14 @@ extension BridgeAppModel {
                           self.audio.configurationGeneration == generation,
                           !self.isTerminating else { completion(false); return }
                     guard !configured, retriesRemaining > 0, !deviceUID.isEmpty,
-                          !self.audio.suspensionState.isSuspended,
+                          self.allowsInFlightAudioConfiguration,
                           self.audio.startupPending || self.shouldKeepVirtualAudioActive
                     else { completion(configured); return }
                     AppLogger.shared.write("AUDIO CONFIGURE retry_scheduled generation=\(generation) delay_ms=250 remaining=\(retriesRemaining)")
                     scheduleRetry(0.25) { [weak self] in
                         guard let self, self.started,
                               self.audio.configurationGeneration == generation,
-                              !self.isTerminating, !self.audio.suspensionState.isSuspended,
+                              !self.isTerminating, self.allowsInFlightAudioConfiguration,
                               self.audio.startupPending || self.shouldKeepVirtualAudioActive
                         else { completion(false); return }
                         attempt(retriesRemaining: retriesRemaining - 1)
@@ -453,10 +453,17 @@ extension BridgeAppModel {
         configureVirtualAudioOutput(reason: reason, completion: completion)
     }
 
+    /// Screen sleep defers virtual-audio suspension while an active voice/recording source
+    /// is running, whereas system sleep and inactive sessions always cancel in-flight audio work.
+    var allowsInFlightAudioConfiguration: Bool {
+        !audio.suspensionState.isSuspended ||
+            (!audio.suspensionState.suspendsHIDMonitoring && hasActiveVirtualAudioSource)
+    }
+
     private func activeInFlightConfigurationGeneration(for deviceUID: String) -> UInt64? {
         guard started,
               !isTerminating,
-              !audio.suspensionState.isSuspended,
+              allowsInFlightAudioConfiguration,
               let activeGeneration = audio.activeConfigurationGeneration,
               activeGeneration == audio.configurationGeneration,
               audio.activeConfigurationDeviceUID == deviceUID
@@ -646,7 +653,7 @@ extension BridgeAppModel {
                 guard let self,
                       self.started,
                       !self.isTerminating,
-                      !self.audio.suspensionState.isSuspended,
+                      self.allowsInFlightAudioConfiguration,
                       self.audio.recoveryGeneration == generation
                 else { return }
                 if coalesced.includesHardwareChange {
@@ -656,7 +663,7 @@ extension BridgeAppModel {
                             guard let self,
                                   self.started,
                                   !self.isTerminating,
-                                  !self.audio.suspensionState.isSuspended,
+                                  self.allowsInFlightAudioConfiguration,
                                   self.audio.recoveryGeneration == generation
                             else { return }
                             self.publishAudioDevices(refreshedDevices)

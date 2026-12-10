@@ -219,4 +219,34 @@ struct AudioConfigurationRetryTests {
             #expect(sleepResults == [false])
         }
     }
+
+    @Test func deferredScreenSleepAllowsInFlightConfigurationToComplete() async throws {
+        try await withModel { model in
+            model.started = true
+            model.voiceSession.isActive = true
+            defer {
+                model.audio.invalidatePendingWork()
+                model.voiceSession.isActive = false
+                model.started = false
+            }
+
+            var pendingDone: ((Bool) -> Void)?
+            var results: [Bool] = []
+            model.configureVirtualAudioOutput(
+                reason: "bluetooth_voice_start",
+                configureOutput: { _, done in pendingDone = done },
+                completion: { results.append($0) }
+            )
+
+            // Screen sleep defers suspension while a voice source is active.
+            model.handleSystemAudioLifecycle(.screenDidSleep)
+            #expect(model.audio.suspensionState.isSuspended)
+            #expect(model.allowsInFlightAudioConfiguration)
+
+            pendingDone?(true)
+            await mainQueueTurn()
+            await mainQueueTurn()
+            #expect(results == [true])
+        }
+    }
 }

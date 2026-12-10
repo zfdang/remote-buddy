@@ -1027,4 +1027,88 @@ struct G9N9NSmartToggleTests {
         cancelClock.advance(to: 1_500)
         #expect(cancelCommands().isEmpty)
     }
+
+    /// #434: When a second physical press (`04 03 02`) arrives while host `MIC_OPEN` (`0C 00`)
+    /// is still in flight, do not write `MIC_CLOSE` immediately (which triggers `0x0C` refusal
+    /// and a BLE reconnect on G9N9N). Wait for the delayed `04 00 02 00` reply and close it then.
+    @Test func secondPressAudioStartWhileMicOpenInFlightDefersMicCloseUntilDelayedReply() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        // 1. Short tap -> quick release -> settle delay -> host writes MIC_OPEN (0C 00).
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_250)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_370)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+        #expect(model.smartToggle.isAwaitingReopen)
+
+        // 2. 165ms later, before 04 00 02 00 arrives, second physical press arrives as 04 03 02 60.
+        //    Must abort smart toggle and release key WITHOUT writing MIC_CLOSE immediately.
+        clock.advance(to: 1_535)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+        await flushAudio()
+        #expect(!model.smartToggle.isActive)
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false])
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // 3. Delayed reply to the in-flight 0C 00 arrives: recognized via preserved
+        //    hostMicrophoneOpenSentAt and safely closed with MIC_CLOSE(0x00).
+        clock.advance(to: 1_620)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false])
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x00])])
+
+        // Capture-mode fallback must have been cancelled and never fire at +1000ms.
+        clock.advance(to: 3_000)
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x00])])
+    }
+
+    /// #434 defense-in-depth: A `0x0C` refusal arriving during a local close / cancelled-open
+    /// race must stop cleanly without failing the bridge or triggering a BLE reconnect.
+    @Test func micRefusedDuringCancelledOpenRaceDoesNotFailOrReconnect() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, _, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_250)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_370)
+        clock.advance(to: 1_535)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+        await flushAudio()
+
+        // Remote replies 0C 0F 80 right after the cancelled open: bridge stays .ready.
+        clock.advance(to: 1_560)
+        bridge.simulateControlPacketForTesting(Data([0x0C, 0x0F, 0x80]))
+        await flushAudio()
+        guard case .ready = bridge.state else {
+            Issue.record("Expected bridge to remain ready on benign close-race 0x0C, got \(bridge.state)")
+            return
+        }
+        #expect(keyEdges() == [true, false])
+
+        // An unexpected 0x0C outside any close/cancel race still transitions to .failed.
+        clock.advance(to: 5_000)
+        bridge.simulateControlPacketForTesting(Data([0x0C, 0x0F, 0x80]))
+        guard case .failed = bridge.state else {
+            Issue.record("Expected unexpected 0x0C to fail the bridge, got \(bridge.state)")
+            return
+        }
+    }
 }

@@ -166,11 +166,14 @@ struct BluetoothVoiceStopDiagnosticTests {
         defer { bridge.stop() }
         bridge.simulateChromecastReadyStateForTesting()
         #expect(bridge.isLifecycleReadyForTesting)
+        #expect(bridge.allowsCachedTargetRetrievalForTesting)
 
         bridge.simulateControlPacketForTesting(Data([0x0C]))
 
         #expect(bridge.state == .failed(LocalizedMessage("google.remote.microphone_refused")))
         #expect(!bridge.isLifecycleReadyForTesting)
         #expect(scheduledDelays.count == 1)
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+        #expect(bridge.cachedTargetFailureCountForTesting == 0)
     }
 }

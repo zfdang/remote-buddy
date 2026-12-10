@@ -296,6 +296,18 @@ extension BluetoothRemoteBridge {
             guard rejectedIdentifiers.insert(identifier).inserted else { return }
         } else {
             permanent = false
+            let now = nowUptime()
+            let key = "\(identifier.uuidString)|\(decision.logReason)"
+            if let lastLoggedAt = transientRejectionLoggedAt[key],
+               now - lastLoggedAt < Self.transientRejectionLogCooldown {
+                return
+            }
+            if transientRejectionLoggedAt.count >= 64 {
+                transientRejectionLoggedAt = transientRejectionLoggedAt.filter {
+                    now - $0.value < Self.transientRejectionLogCooldown
+                }
+            }
+            transientRejectionLoggedAt[key] = now
         }
         AppLogger.shared.write(
             "BLE REJECTED reason=\(decision.logReason) source=\(source) permanent=\(permanent) " +

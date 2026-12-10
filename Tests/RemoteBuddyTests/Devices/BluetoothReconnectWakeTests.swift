@@ -1,3 +1,4 @@
+import CoreBluetooth
 import Foundation
 import Testing
 @testable import RemoteBuddy
@@ -106,5 +107,93 @@ struct BluetoothReconnectWakeTests {
         #expect(observed.first?.0 == profile)
         #expect(observed.first?.1 == "remote-a")
         monitor.disconnectSimulatedDevice()
+    }
+
+    @Test func systemConnectedWakeGateSuppressesPersistentLinkUntilDisappearanceOrReset() {
+        var gate = BluetoothSystemConnectedWakeGate()
+        #expect(!gate.awaitingDisappearance)
+        #expect(gate.observeSystemConnected(true))
+
+        // After an unready connection/GATT failure, a persistently held BTLEServer link
+        // must not retrigger immediate wake recovery on every 2s poll.
+        gate.recordUnreadyFailure()
+        #expect(gate.awaitingDisappearance)
+        #expect(!gate.observeSystemConnected(true))
+        #expect(!gate.observeSystemConnected(true))
+
+        // Once the remote disappears from system-connected peripherals, the next rising edge recovers.
+        #expect(!gate.observeSystemConnected(false))
+        #expect(!gate.awaitingDisappearance)
+        #expect(gate.observeSystemConnected(true))
+
+        // Explicit reset (ready, manual reconnect, HID activity, Bluetooth power-on) clears suppression.
+        gate.recordUnreadyFailure()
+        #expect(gate.awaitingDisappearance)
+        gate.reset()
+        #expect(!gate.awaitingDisappearance)
+        #expect(gate.observeSystemConnected(true))
+    }
+
+    @Test @MainActor func bridgeSuppressesLevelTriggeredWakeAfterUnreadyFailureAndSettlesOnRisingEdge() {
+        var scheduledDelays: [TimeInterval] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(),
+            targetIdentifier: UUID(),
+            scheduleReconnect: { delay, _ in scheduledDelays.append(delay) }
+        )
+        defer { bridge.stop() }
+        bridge.shouldRun = true
+
+        // 1. Unexpected disconnect from .ready (e.g. MIC failure) still allows first rising-edge recovery
+        //    with the BTLEServer encryption settle delay.
+        bridge.simulateReadyStateForTesting()
+        let unexpectedError = NSError(
+            domain: CBErrorDomain,
+            code: CBError.connectionTimeout.rawValue
+        )
+        bridge.handleDisconnect(error: unexpectedError)
+        #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+        let schedulesAfterReadyDrop = scheduledDelays.count
+
+        #expect(bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
+        #expect(scheduledDelays.count == schedulesAfterReadyDrop + 1)
+        #expect(scheduledDelays.last == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
+
+        // 2. Failing during an unready phase arms the edge gate so persistent BTLEServer links
+        //    cannot wipe out backoff or bypassCachedTarget every 2 seconds.
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .discovering(bridge.generationCounter)
+        bridge.simulateDiscoveryFailureReconnectForTesting(
+            bypassCachedTarget: true,
+            currentAttemptUsesCachedTarget: false
+        )
+        #expect(bridge.isSystemConnectedWakeSuppressedForTesting)
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+        let schedulesAfterUnreadyFailure = scheduledDelays.count
+
+        #expect(!bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
+        #expect(scheduledDelays.count == schedulesAfterUnreadyFailure)
+        #expect(bridge.reconnectFailureCountForTesting == 1)
+        #expect(!bridge.allowsCachedTargetRetrievalForTesting)
+
+        // 3. Disappearance clears the gate, and the subsequent rising edge schedules settle-delayed recovery.
+        #expect(!bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: false))
+        #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
+        #expect(bridge.simulateSystemConnectedWakePollForTesting(isSystemConnected: true))
+        #expect(scheduledDelays.count == schedulesAfterUnreadyFailure + 1)
+        #expect(scheduledDelays.last == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
+        #expect(bridge.reconnectFailureCountForTesting == 0)
+
+        // 4. Manual reconnect always clears suppression immediately.
+        bridge.generationCounter &+= 1
+        bridge.lifecycle = .discovering(bridge.generationCounter)
+        bridge.handleDisconnect(error: unexpectedError)
+        #expect(bridge.isSystemConnectedWakeSuppressedForTesting)
+        bridge.reconnectNow()
+        #expect(!bridge.isSystemConnectedWakeSuppressedForTesting)
     }
 }

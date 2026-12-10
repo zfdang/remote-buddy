@@ -140,6 +140,7 @@ final class BluetoothRemoteBridge: NSObject {
     var scanSubscription: UUID?
     let scanWatchdog = BluetoothScanWatchdog()
     let reconnectWakeMonitor = BluetoothReconnectWakeMonitor()
+    var systemConnectedWakeGate = BluetoothSystemConnectedWakeGate()
     var remoteWakeStartedAt: TimeInterval?
     var reconnectWorkItem: DispatchWorkItem?
     let scheduleReconnect: (TimeInterval, DispatchWorkItem) -> Void
@@ -271,6 +272,15 @@ final class BluetoothRemoteBridge: NSObject {
     var isBatteryPollingActiveForTesting: Bool { batteryPollingActive }
     var hasPendingCapabilitiesRetryForTesting: Bool { capabilitiesRetryWorkItem != nil }
     var capabilitiesConfirmedForTesting: Bool { capabilitiesConfirmed }
+    var isSystemConnectedWakeSuppressedForTesting: Bool { systemConnectedWakeGate.awaitingDisappearance }
+
+    @discardableResult
+    func simulateSystemConnectedWakePollForTesting(isSystemConnected: Bool, reason: String = "test_poll") -> Bool {
+        guard canRecoverRemoteWake else { return false }
+        guard systemConnectedWakeGate.observeSystemConnected(isSystemConnected) else { return false }
+        scheduleSystemConnectedWakeRecovery(reason: reason)
+        return true
+    }
 
     @discardableResult
     func advanceCachedTargetRetrievalPermissionForTesting() -> Bool {
@@ -493,6 +503,7 @@ final class BluetoothRemoteBridge: NSObject {
         shouldRun = true
         reconnectWorkItem?.cancel()
         reconnectPolicy.reset()
+        systemConnectedWakeGate.reset()
         transientUnauthorizedRetryCount = 0
         guard !systemSuspension.isSuspended else {
             systemSuspension.markConnectionCycleNeeded()
@@ -509,6 +520,7 @@ final class BluetoothRemoteBridge: NSObject {
         reconnectWorkItem?.cancel()
         stopBatteryPolling(reason: "bridge_stopped")
         reconnectPolicy.reset()
+        systemConnectedWakeGate.reset()
         transientUnauthorizedRetryCount = 0
         transientRejectionLoggedAt.removeAll()
         stopScan()
@@ -534,15 +546,23 @@ final class BluetoothRemoteBridge: NSObject {
         _ = systemSuspension.consumeConnectionCycleNeeded()
         reconnectWorkItem?.cancel()
         reconnectPolicy.reset()
+        systemConnectedWakeGate.reset()
         transientUnauthorizedRetryCount = 0
         stopScan()
-        if let central, let peripheral, peripheral.state != .disconnected {
-            requestedReconnectDelay = 0.1
-            lifecycle = .disconnecting(lifecycle.generation ?? generationCounter)
-            publishReconnectingState()
+        let peripheralState = peripheral.map { String($0.state.rawValue) } ?? "none"
+        AppLogger.shared.write(
+            "BLE RECONNECT manual phase=\(lifecycle) peripheral_state=\(peripheralState)"
+        )
+        if let central, let peripheral {
+            if peripheral.state != .disconnected {
+                requestedReconnectDelay = 0.1
+                lifecycle = .disconnecting(lifecycle.generation ?? generationCounter)
+                publishReconnectingState()
+                central.cancelPeripheralConnection(peripheral)
+                startDisconnectTimeout()
+                return
+            }
             central.cancelPeripheralConnection(peripheral)
-            startDisconnectTimeout()
-            return
         }
         finishAttempt(reconnectAfter: 0.1)
     }

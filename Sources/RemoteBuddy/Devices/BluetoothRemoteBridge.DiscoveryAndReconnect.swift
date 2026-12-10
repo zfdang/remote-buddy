@@ -29,6 +29,7 @@ extension BluetoothRemoteBridge {
         AppLogger.shared.write("BLE WAKE RECOVERY trigger=\(reason) phase=\(lifecycle) result=retry_now")
         remoteWakeStartedAt = ProcessInfo.processInfo.systemUptime
         reconnectPolicy.reset()
+        systemConnectedWakeGate.reset()
         startFreshConnectionCycle()
     }
 
@@ -36,9 +37,11 @@ extension BluetoothRemoteBridge {
     /// owns the connection: the same CBPeripheral object can survive a retry.
     func recoverSystemConnectedRemote(reason: String) {
         guard canRecoverRemoteWake, let central, central.state == .poweredOn,
-              let targetIdentifier,
-              let candidate = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
-                .first(where: { $0.identifier == targetIdentifier }),
+              let targetIdentifier else { return }
+        let candidate = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
+            .first(where: { $0.identifier == targetIdentifier })
+        guard systemConnectedWakeGate.observeSystemConnected(candidate != nil),
+              let candidate,
               acceptsCandidateIdentifier(candidate.identifier) else { return }
         let decision = VoiceRemoteAdmission.decide(identifier: candidate.identifier,
             targetIdentifier: targetIdentifier, advertisesVoiceService: true,
@@ -53,10 +56,38 @@ extension BluetoothRemoteBridge {
             )
             return
         }
-        AppLogger.shared.write("BLE WAKE RECOVERY trigger=\(reason) phase=\(lifecycle) result=system_connected")
+        scheduleSystemConnectedWakeRecovery(reason: reason)
+    }
+
+    /// Delays attaching to a freshly system-connected remote briefly so `BTLEServer` can
+    /// finish SMP encryption before Remote Buddy initiates `central.connect` and GATT discovery.
+    func scheduleSystemConnectedWakeRecovery(reason: String) {
+        let expectedGeneration = lifecycle.generation
+        let settleDelay = BluetoothReconnectWakePolicy.systemConnectedSettleDelay
+        AppLogger.shared.write(
+            "BLE WAKE RECOVERY trigger=\(reason) phase=\(lifecycle) " +
+                "result=system_connected settle_ms=\(Int((settleDelay * 1_000).rounded()))"
+        )
+        stopScan()
+        reconnectWorkItem?.cancel()
         remoteWakeStartedAt = ProcessInfo.processInfo.systemUptime
         reconnectPolicy.reset()
-        startFreshConnectionCycle()
+        weak var scheduledWork: DispatchWorkItem?
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  self.shouldRun,
+                  !self.systemSuspension.isSuspended,
+                  self.canRecoverRemoteWake,
+                  self.lifecycle.generation == expectedGeneration,
+                  let scheduledWork,
+                  self.reconnectWorkItem === scheduledWork
+            else { return }
+            self.reconnectWorkItem = nil
+            self.startFreshConnectionCycle()
+        }
+        scheduledWork = work
+        reconnectWorkItem = work
+        scheduleReconnect(settleDelay, work)
     }
 
     func monitorRemoteWake() {
@@ -119,6 +150,10 @@ extension BluetoothRemoteBridge {
             connectedCandidates: {
                 let candidates = central.retrieveConnectedPeripherals(withServices: [serviceUUID])
                     .filter { acceptsCandidateIdentifier($0.identifier) }
+                if let targetIdentifier,
+                   !candidates.contains(where: { $0.identifier == targetIdentifier }) {
+                    _ = systemConnectedWakeGate.observeSystemConnected(false)
+                }
                 if !candidates.isEmpty {
                     AppLogger.shared.write(
                         "BLE SYSTEM CONNECTED CANDIDATES count=\(candidates.count) names=" +
@@ -445,7 +480,12 @@ extension BluetoothRemoteBridge {
                   self.currentGeneration() == generation,
                   self.lifecycle == .connecting(generation)
             else { return }
-            AppLogger.shared.write("BLE CONNECT TIMEOUT")
+            let peripheralState = self.peripheral.map { String($0.state.rawValue) } ?? "none"
+            AppLogger.shared.write(
+                "BLE CONNECT TIMEOUT generation=\(generation) " +
+                    "peripheral_state=\(peripheralState) " +
+                    "cached_target=\(self.currentAttemptUsesCachedTarget)"
+            )
             self.connectionTimeoutWorkItem = nil
             self.scheduleReconnect(bypassCachedTarget: self.currentAttemptUsesCachedTarget)
         }
@@ -461,11 +501,14 @@ extension BluetoothRemoteBridge {
 
     func scheduleReconnect(bypassCachedTarget: Bool = false) {
         guard shouldRun else { return }
+        if !lifecycle.isReady {
+            systemConnectedWakeGate.recordUnreadyFailure()
+        }
         guard !systemSuspension.isSuspended else {
             disconnectWatchdog.cancel()
             reconnectWorkItem?.cancel()
             reconnectWorkItem = nil
-            if let central, let peripheral, peripheral.state != .disconnected {
+            if let central, let peripheral {
                 central.cancelPeripheralConnection(peripheral)
             }
             finishAttempt(reconnectAfter: 0)
@@ -478,12 +521,17 @@ extension BluetoothRemoteBridge {
             bypassCachedTarget: bypassCachedTarget || currentAttemptUsesCachedTarget,
             failedCachedTargetAttempt: currentAttemptUsesCachedTarget
         )
-        if let central, let peripheral, peripheral.state != .disconnected {
-            requestedReconnectDelay = delay
-            lifecycle = .disconnecting(lifecycle.generation ?? generationCounter)
+        if let central, let peripheral {
+            if peripheral.state != .disconnected {
+                requestedReconnectDelay = delay
+                lifecycle = .disconnecting(lifecycle.generation ?? generationCounter)
+                central.cancelPeripheralConnection(peripheral)
+                startDisconnectTimeout()
+                return
+            }
+            // Even when CBPeripheral.state already reports `.disconnected`, cancel defensively so
+            // bluetoothd drops any lingering client session attachment before waiting for reconnect.
             central.cancelPeripheralConnection(peripheral)
-            startDisconnectTimeout()
-            return
         }
         finishAttempt(reconnectAfter: delay)
     }

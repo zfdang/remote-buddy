@@ -462,6 +462,7 @@
 "remote.voice_button.help" = "使用麦克风键进行语音输入；触发热键在输入法集成中设置。";
 "remote.voice_button.accessibility_label" = "语音输入键，热键可配置";
 "menu.open_settings" = "打开设置…";
+"menu.reset_voice_state" = "复位语音状态";
 "menu.system_microphone" = "系统默认麦克风";
 "menu.system_microphone.note" = "一般无需修改，在语音输入工具内选麦即可\n此处的改动会影响所有应用";
 "menu.system_microphone.none" = "未检测到可用麦克风";

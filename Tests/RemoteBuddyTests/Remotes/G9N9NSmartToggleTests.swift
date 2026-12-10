@@ -1207,4 +1207,51 @@ struct G9N9NSmartToggleTests {
             #expect(keyEdges() == [true, false, true, false])
         }
     }
+
+    /// #435: Manual Reset Voice State must close the remote mic and clear local smart-toggle
+    /// and tap-session state without sending a stop tap to the host dictation app.
+    @Test func manualResetVoiceStateStopsRemoteMicAndClearsTapSessionWithoutStopTap() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        // Start a hands-free smart-toggle session in tap mode.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_300)
+        #expect(keyEdges() == [true, false])
+
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_420)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        #expect(model.isStreaming)
+
+        // User triggers "Reset Voice State" from the status menu.
+        model.resetVoiceState()
+        await flushAudio()
+        clock.advance(to: 2_000)
+
+        #expect(!model.smartToggle.isActive)
+        #expect(!model.voiceSession.isActive)
+        #expect(!model.isStreaming)
+        #expect(model.voiceTapSession.phase == .idle)
+        #expect(writtenCommands().last == Data([0x0D, 0x00]))
+        // Crucial: no stop tap sent to the host (only the original start tap exists).
+        #expect(keyEdges() == [true, false])
+
+        // Remote's subsequent 0x00 confirmation must also not emit a stop tap.
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        clock.advance(to: 2_500)
+        #expect(keyEdges() == [true, false])
+    }
 }

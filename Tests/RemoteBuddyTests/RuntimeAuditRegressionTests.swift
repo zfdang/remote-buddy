@@ -273,4 +273,18 @@ struct RuntimeAuditRegressionTests {
         }
         #expect(stopCount >= 3)
     }
+
+    @Test func googleCrossOriginReportDedupConsumesMatchedPeerAndPreservesRapidSecondPress() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let monitor = HIDRemoteMonitor(settings: settings, enabledFamilies: [.googleATVV])
+        monitor.currentReportFamily = .googleATVV
+
+        // First press arrives via btle_log, then its duplicate via iohid 20ms later.
+        #expect(!monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .btleServerLog, now: 10.000))
+        #expect(monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .iohid, now: 10.020))
+
+        // Rapid genuine second press arrives 60ms later via btle_log: must NOT be swallowed by the consumed duplicate.
+        #expect(!monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .btleServerLog, now: 10.080))
+        #expect(monitor.isDuplicateGoogleReport(reportID: 1, usages: [0x41], origin: .iohid, now: 10.100))
+    }
 }

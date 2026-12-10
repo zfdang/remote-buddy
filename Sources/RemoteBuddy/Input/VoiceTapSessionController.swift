@@ -63,6 +63,7 @@ final class VoiceTapSessionController {
     /// Once the first start tap is sent, the rest of the start sequence must follow.
     private var startSequenceBegan = false
     private var shuttingDown = false
+    private var abortPendingStartTaps = false
     private var keyReleaseRetryTask: ScheduledOperation?
     private var nextKeyReleaseRetryDelay: TimeInterval = 1
     private var idleCompletions: [(Bool) -> Void] = []
@@ -152,6 +153,9 @@ final class VoiceTapSessionController {
 
     func suspend(completion: ((Bool) -> Void)? = nil) {
         isSuspended = true
+        if case .starting = phase {
+            abortPendingStartTaps = true
+        }
         terminateCurrentSession(
             remoteHasEnded: true,
             suppressUntilRemoteStop: false,
@@ -376,8 +380,9 @@ final class VoiceTapSessionController {
     /// Tools such as macOS Dictation start on a double press but stop on one press.
     private func performStartTaps(remaining: Int, generation sessionGeneration: UInt64) {
         guard phase == .starting(sessionGeneration), generation == sessionGeneration else { return }
-        guard !shuttingDown else {
-            logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+        guard !shuttingDown, !abortPendingStartTaps, !isSuspended else {
+            let reason = shuttingDown ? "shutdown" : "suspended"
+            logDrainTerminalIfNeeded(result: "cancelled", reason: reason)
             resetSessionState()
             runIdleCompletions()
             return
@@ -397,8 +402,9 @@ final class VoiceTapSessionController {
                 return
             }
             if remaining > 1 {
-                if self.shuttingDown {
-                    self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+                if self.shuttingDown || self.abortPendingStartTaps || self.isSuspended {
+                    let reason = self.shuttingDown ? "shutdown" : "suspended"
+                    self.logDrainTerminalIfNeeded(result: "cancelled", reason: reason)
                     self.resetSessionState()
                     self.runIdleCompletions()
                     return
@@ -535,7 +541,7 @@ final class VoiceTapSessionController {
             releaseTriggerIfNeeded()
             runIdleCompletions()
         case .starting:
-            if triggerIsPressed || startSequenceBegan {
+            if triggerIsPressed || (startSequenceBegan && !abortPendingStartTaps && !isSuspended) {
                 // Keep the start taps' scheduled work, then drain and stop normally.
                 remoteEnded = true
                 preRoll.removeAll()
@@ -579,6 +585,7 @@ final class VoiceTapSessionController {
         phase = .idle
         startSequenceBegan = false
         shuttingDown = false
+        abortPendingStartTaps = false
         preRoll.removeAll(keepingCapacity: false)
         remoteEnded = false
         drainOperationID = nil

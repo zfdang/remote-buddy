@@ -327,6 +327,50 @@ struct RuntimeAuditRegressionTests {
         #expect(!session.requiresCleanupBeforeMapping)
     }
 
+    @Test func suspendDuringMultiTapStartAbortsRemainingStartTapsAndSkipsDrain() {
+        let scheduler = ControlledTestScheduler()
+        var keys: [Bool] = []
+        var drainCalls = 0
+        var completed = false
+        let session = VoiceTapSessionController(
+            startDelay: 0,
+            startTapCount: { 2 },
+            schedule: scheduler.voiceSchedule,
+            setTriggerPressed: { keys.append($0); return true },
+            enqueueAudio: { _ in Issue.record("Suspended start should not enqueue audio") },
+            drainAudio: { _, done in drainCalls += 1; done() },
+            onFailure: { _ in Issue.record("Suspend should not fail") }
+        )
+        session.setEnabled(true)
+        #expect(session.startVoice())
+        scheduler.fire(afterMilliseconds: 0)
+        #expect(keys == [true])
+
+        // Suspend while the first tap is still pressed: release it and abort tap 2.
+        session.suspend { completed = $0 }
+        scheduler.runAll()
+        #expect(keys == [true, false])
+        #expect(drainCalls == 0)
+        #expect(completed)
+        #expect(!session.requiresCleanupBeforeMapping)
+
+        // Resume and test suspending during the inter-tap gap after tap 1 has released.
+        session.resume()
+        keys.removeAll()
+        completed = false
+        #expect(session.startVoice())
+        scheduler.fire(afterMilliseconds: 0)
+        scheduler.fire(afterMilliseconds: 120)
+        #expect(keys == [true, false])
+
+        session.suspend { completed = $0 }
+        #expect(completed)
+        scheduler.runAll()
+        #expect(keys == [true, false])
+        #expect(drainCalls == 0)
+        #expect(!session.requiresCleanupBeforeMapping)
+    }
+
     @Test func transientAdmissionRejectionsDoNotBlockFutureDiscoveryAndBoundIdentityClearsRejection() {
         final class DummyDelegate: BluetoothRemoteBridgeDelegate {
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}

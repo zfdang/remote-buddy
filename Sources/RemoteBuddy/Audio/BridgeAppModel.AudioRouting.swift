@@ -510,28 +510,44 @@ extension BridgeAppModel {
         }
     }
 
-    private func startObservingAudioHardware() {
-        guard audio.observedHardwareAddresses.isEmpty else { return }
-        audio.retainHardwareListener(audioHardwareListener)
-        for selector in [
-            kAudioHardwarePropertyDevices,
-            kAudioHardwarePropertyDefaultInputDevice,
-            kAudioHardwarePropertyDefaultOutputDevice,
-            kAudioHardwarePropertyDefaultSystemOutputDevice,
-        ] {
-            var address = AudioObjectPropertyAddress(
+    static let observedHardwareSelectors: [AudioObjectPropertySelector] = [
+        kAudioHardwarePropertyDevices,
+        kAudioHardwarePropertyDefaultInputDevice,
+        kAudioHardwarePropertyDefaultOutputDevice,
+        kAudioHardwarePropertyDefaultSystemOutputDevice,
+    ]
+
+    func startObservingAudioHardware(
+        registerSelector: ((AudioObjectPropertyAddress) -> OSStatus)? = nil
+    ) {
+        let observedSelectors = Set(audio.observedHardwareAddresses.map(\.mSelector))
+        let missingSelectors = Self.observedHardwareSelectors.filter { !observedSelectors.contains($0) }
+        guard !missingSelectors.isEmpty else { return }
+        if audio.registeredListener == nil {
+            audio.retainHardwareListener(audioHardwareListener)
+        }
+        let listener = audio.registeredListener ?? audioHardwareListener
+        let register: (AudioObjectPropertyAddress) -> OSStatus =
+            registerSelector ?? { [queue = audio.hardwareListenerQueue] address in
+                var mutableAddress = address
+                return AudioObjectAddPropertyListenerBlock(
+                    AudioObjectID(kAudioObjectSystemObject),
+                    &mutableAddress,
+                    queue,
+                    listener
+                )
+            }
+        var addedAny = false
+        for selector in missingSelectors {
+            let address = AudioObjectPropertyAddress(
                 mSelector: selector,
                 mScope: kAudioObjectPropertyScopeGlobal,
                 mElement: kAudioObjectPropertyElementMain
             )
-            let result = AudioObjectAddPropertyListenerBlock(
-                AudioObjectID(kAudioObjectSystemObject),
-                &address,
-                audio.hardwareListenerQueue,
-                audioHardwareListener
-            )
+            let result = register(address)
             if result == noErr {
                 audio.observedHardwareAddresses.append(address)
+                addedAny = true
             } else {
                 AppLogger.shared.write(
                     "AUDIO RECOVERY listener_failed selector=\(selector) " +
@@ -539,8 +555,12 @@ extension BridgeAppModel {
                 )
             }
         }
-        updateVirtualAudioDeviceObservation()
-        AppLogger.shared.write("AUDIO ROUTE_MONITOR started properties=\(Self.audioHardwarePropertyNames(for: audio.observedHardwareAddresses))")
+        if registerSelector == nil {
+            updateVirtualAudioDeviceObservation()
+        }
+        if addedAny {
+            AppLogger.shared.write("AUDIO ROUTE_MONITOR started properties=\(Self.audioHardwarePropertyNames(for: audio.observedHardwareAddresses))")
+        }
     }
 
     func stopObservingAudioHardware() {

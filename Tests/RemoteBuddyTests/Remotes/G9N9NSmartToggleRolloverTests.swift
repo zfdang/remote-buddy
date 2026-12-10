@@ -113,14 +113,14 @@ extension G9N9NSmartToggleTests {
         #expect(writtenCommands().filter { $0 == Data([0x0E, 0x00]) }.count == 2)
         #expect(!writtenCommands().contains(Data([0x0D, 0x00])))
 
-        // User ends the session normally via second press.
+        // User ends the session normally via second press (host sends MIC_CLOSE, remote confirms 0x00 0x00).
         bridge.simulateControlPacketForTesting(Data([0x08]))
         bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
         await flushAudio()
         #expect(!bridge.streaming)
         #expect(!model.isStreaming)
         #expect(!model.smartToggle.isActive)
-        #expect(bridge.lastVoiceStopReason == .remoteNotification)
+        #expect(bridge.lastVoiceStopReason == .localStop)
     }
 
     @Test func tapModeSafeTimeoutSuppressesStopTapAfterSilenceNotice() async throws {

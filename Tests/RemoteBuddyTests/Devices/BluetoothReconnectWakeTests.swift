@@ -190,7 +190,7 @@ struct BluetoothReconnectWakeTests {
         #expect(scheduled.count == schedulesAfterReadyDrop + 1)
         let firstWake = try #require(scheduled.last)
         #expect(firstWake.delay == BluetoothReconnectWakePolicy.systemConnectedSettleDelay)
-        // Backoff is NOT reset before the 500ms settle work actually fires.
+        // Backoff is NOT reset before the 800ms settle work actually fires.
         #expect(bridge.reconnectFailureCountForTesting == 1)
 
         // If the settle work is superseded by suspension, executing it must be a no-op and preserve backoff.
@@ -294,7 +294,7 @@ struct BluetoothReconnectWakeTests {
         #expect(connects.last?.1 == .cachedTarget)
         #expect(scheduled.isEmpty)
 
-        // 2. Reconnect with cachedTarget present in systemConnectedCandidates settles 500ms before connecting.
+        // 2. Reconnect with cachedTarget present in systemConnectedCandidates settles 800ms before connecting.
         bridge.simulateDiscoveryFailureReconnectForTesting(
             bypassCachedTarget: false,
             currentAttemptUsesCachedTarget: false
@@ -311,7 +311,7 @@ struct BluetoothReconnectWakeTests {
         #expect(connects.count == 2)
         #expect(connects.last?.1 == .cachedTarget)
 
-        // 3. Reconnect with cachedTarget bypassed hits connectedCandidates, settles 500ms, and respects generation.
+        // 3. Reconnect with cachedTarget bypassed hits connectedCandidates, settles 800ms, and respects generation.
         bridge.simulateDiscoveryFailureReconnectForTesting(
             bypassCachedTarget: true,
             currentAttemptUsesCachedTarget: false

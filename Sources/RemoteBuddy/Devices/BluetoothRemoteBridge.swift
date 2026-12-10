@@ -401,13 +401,14 @@ final class BluetoothRemoteBridge: NSObject {
     @discardableResult
     func bindVerifiedIdentity(_ identifier: UUID) -> Bool {
         guard targetIdentifier == nil || targetIdentifier == identifier else { return false }
+        rejectedIdentifiers.remove(identifier)
         targetIdentifier = identifier
         return true
     }
 
     func acceptsCandidateIdentifier(_ identifier: UUID) -> Bool {
-        guard !rejectedIdentifiers.contains(identifier) else { return false }
         if let targetIdentifier { return identifier == targetIdentifier }
+        guard !rejectedIdentifiers.contains(identifier) else { return false }
         return !excludedIdentifiers().contains(identifier)
     }
 

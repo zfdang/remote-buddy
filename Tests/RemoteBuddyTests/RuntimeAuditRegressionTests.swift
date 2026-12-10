@@ -326,4 +326,55 @@ struct RuntimeAuditRegressionTests {
         #expect(drainCalls == 0)
         #expect(!session.requiresCleanupBeforeMapping)
     }
+
+    @Test func transientAdmissionRejectionsDoNotBlockFutureDiscoveryAndBoundIdentityClearsRejection() {
+        final class DummyDelegate: BluetoothRemoteBridgeDelegate {
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+        }
+
+        let delegate = DummyDelegate()
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate,
+            enabledFamilies: .allSupported
+        )
+        defer { bridge.stop() }
+
+        let unnamedID = UUID()
+        let unrecognizedID = UUID()
+        let foreignID = UUID()
+
+        bridge.recordAdmissionRejection(
+            identifier: unnamedID,
+            decision: .rejectUnnamed,
+            source: "system_connected",
+            name: nil
+        )
+        bridge.recordAdmissionRejection(
+            identifier: unrecognizedID,
+            decision: .rejectUnrecognizedName("Pending Remote"),
+            source: "system_connected",
+            name: "Pending Remote"
+        )
+        bridge.recordAdmissionRejection(
+            identifier: foreignID,
+            decision: .rejectForeignProduct("chromecast"),
+            source: "system_connected",
+            name: "Chromecast"
+        )
+
+        #expect(bridge.acceptsCandidateIdentifier(unnamedID))
+        #expect(bridge.acceptsCandidateIdentifier(unrecognizedID))
+        #expect(!bridge.acceptsCandidateIdentifier(foreignID))
+
+        #expect(bridge.bindVerifiedIdentity(foreignID))
+        #expect(bridge.acceptsCandidateIdentifier(foreignID))
+    }
 }

@@ -22,10 +22,7 @@ struct VoiceInputActivationTests {
     }
 
     private func useReadyDestination(_ model: BridgeAppModel) {
-        model.voiceInputDestinationCoordinator = VoiceInputDestinationCoordinator(snapshot: {
-            VoiceInputDestinationSnapshot(bundleIdentifier: "test.editor", role: "AXTextArea", subrole: "",
-                enabled: true, editable: true, protectedContent: false, semanticText: "input")
-        })
+        model.voiceInputDestinationCoordinator = makeReadyVoiceDestinationCoordinator()
     }
 
     @Test(arguments: [

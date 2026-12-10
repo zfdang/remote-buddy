@@ -77,9 +77,10 @@ struct BluetoothDiscoveryPromotionTests {
         default: settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
         }
         #expect(!model.shouldDiscoverNewBluetoothRemotes)
-        try await Task.sleep(for: .milliseconds(20))
-        #expect(model.connections.discoveryBridge == nil)
-        #expect(model.connections.states[ObjectIdentifier(discovery)] == nil)
+        try await waitForTestCondition("discovery bridge stopped") {
+            model.connections.discoveryBridge == nil
+                && model.connections.states[ObjectIdentifier(discovery)] == nil
+        }
     }
 
     @Test func registrationPinsTheKnownBridgeIdentity() throws {

@@ -18,98 +18,11 @@ struct G9N9NSmartToggleTests {
         writtenCommands: () -> [Data],
         keyEdges: () -> [Bool]
     ) {
-        let defaults = EphemeralUserDefaults()
-        let settings = AppSettings(defaults: defaults)
-        settings.voiceKeyMode = .rightOption
-        settings.voiceTapModeEnabled = tapModeEnabled
-
-        let bridgeID = UUID()
-        let profileID = settings.registerBluetoothRemote(identifier: bridgeID, model: .chromecastVoiceRemote)
-        settings.setVoiceButtonMode(voiceButtonMode, for: profileID)
-        settings.selectRemoteProfile(profileID)
-
-        let micDevice = AudioDeviceInfo(
-            id: 202,
-            uid: settings.selectedAudioDeviceUID,
-            name: "Test Remote Buddy Mic"
+        try makeChromecastSmartToggleFixture(
+            initialTimeMs: initialTimeMs,
+            voiceButtonMode: voiceButtonMode,
+            tapModeEnabled: tapModeEnabled
         )
-        let model = BridgeAppModel(
-            settings: settings,
-            initialAudioDevices: [micDevice],
-            permissionSnapshotProvider: {
-                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
-            }
-        )
-        model.started = true
-
-        var recordedKeys: [Bool] = []
-        model.voiceKeyStateSetter = { _, down in
-            recordedKeys.append(down)
-            return true
-        }
-        model.voiceTapTrigger = VoiceTapTrigger(selectedMode: { .rightOption }, setKey: { _, down in
-            recordedKeys.append(down)
-            return true
-        })
-        model.voiceInputDestinationCoordinator = VoiceInputDestinationCoordinator(snapshot: {
-            VoiceInputDestinationSnapshot(
-                bundleIdentifier: "test.editor",
-                role: "AXTextArea",
-                subrole: "",
-                enabled: true,
-                editable: true,
-                protectedContent: false,
-                semanticText: "input"
-            )
-        })
-        model.preferredInputSourceMonitor = PreferredInputSourceMonitor(
-            voiceTool: { .unselected },
-            logger: { _ in }
-        )
-        let clock = ControlledTestScheduler()
-        clock.advance(to: initialTimeMs)
-        model.scheduleSmartToggle = clock.voiceSchedule
-        model.voiceTapSession = model.makeVoiceTapSession(schedule: clock.voiceSchedule)
-        model.voiceTapSession.setEnabled(tapModeEnabled)
-
-        let audioQueue = DispatchQueue(label: "g9n9n.smart.toggle.test.\(UUID().uuidString)")
-        let flushAudio: () async -> Void = {
-            await withCheckedContinuation { continuation in
-                audioQueue.async {
-                    DispatchQueue.main.async {
-                        continuation.resume()
-                    }
-                }
-            }
-        }
-
-        var commands: [Data] = []
-        let bridge = BluetoothRemoteBridge(
-            settings: settings,
-            delegate: model,
-            targetIdentifier: bridgeID,
-            enabledFamilies: [.xiaomi, .googleATVV],
-            audioPipeline: BluetoothAudioPipeline(queue: audioQueue),
-            voiceDiagnosticLogger: { _ in },
-            scheduleMicrophoneClose: clock.voiceSchedule
-        )
-        bridge.testingControlWriteHandler = { data in
-            commands.append(data)
-            return true
-        }
-        model.connections.bridges[bridgeID] = bridge
-        bridge.simulateChromecastReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
-        model.connections.states[ObjectIdentifier(bridge)] = .ready("Chromecast Remote")
-        model.refreshBluetoothPresentation()
-        model.cancelVirtualAudioReleaseIfPending(trigger: "smart_toggle_fixture")
-        model.audio.output.simulateReadyForTesting(device: micDevice)
-
-        return (
-            model,
-            bridge,
-            clock,
-            flushAudio,
-            defaults, { commands }, { recordedKeys })
     }
 
     @Test func smartToggleStateMachineEnforcesThresholdsAndSecondPressTriggers() {

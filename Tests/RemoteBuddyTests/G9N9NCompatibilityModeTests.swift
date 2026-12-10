@@ -963,11 +963,10 @@ struct G9N9NCompatibilityModeTests {
 
         // Removing the profile with ZERO subsequent remote reports still stops the log source.
         providerState.withLock { $0 = .notInstalled }
-        for _ in 0..<40 where model.btleServerReportLogSource != nil {
-            try await Task.sleep(nanoseconds: 25_000_000)
+        try await waitForTestCondition("BTLE log source stopped after profile removal") {
+            model.btleServerReportLogSource == nil
         }
         #expect(model.bluetoothLoggingProfileStatus == .notInstalled)
-        #expect(model.btleServerReportLogSource == nil)
 
         // Becoming `.unknown` while running also fails closed without waiting for remote input.
         providerState.withLock { $0 = .installed }
@@ -976,11 +975,10 @@ struct G9N9NCompatibilityModeTests {
         #expect(model.btleServerReportLogSource != nil)
 
         providerState.withLock { $0 = .unknown }
-        for _ in 0..<40 where model.btleServerReportLogSource != nil {
-            try await Task.sleep(nanoseconds: 25_000_000)
+        try await waitForTestCondition("BTLE log source stopped when profile status became unknown") {
+            model.btleServerReportLogSource == nil
         }
         #expect(model.bluetoothLoggingProfileStatus == .unknown)
-        #expect(model.btleServerReportLogSource == nil)
     }
 
     @Test func attributedReportsDoNotResetRedactionRefreshThrottleAndConcurrentRefreshesCoalesce() async throws {
@@ -1076,8 +1074,8 @@ struct G9N9NCompatibilityModeTests {
         let beforeCoalesce = providerCalls.withLock { $0 }
         model.refreshBluetoothLoggingProfileStatus(coalescingIfInFlight: true)
         model.refreshBluetoothLoggingProfileStatus(coalescingIfInFlight: true)
-        for _ in 0..<20 where gate.withLock({ $0 == nil }) {
-            try await Task.sleep(nanoseconds: 5_000_000)
+        try await waitForTestCondition("coalesced profile refresh entered provider") {
+            gate.withLock { $0 != nil }
         }
         #expect(providerCalls.withLock { $0 } == beforeCoalesce + 1)
         gate.withLock { $0 }?.resume(returning: .installed)

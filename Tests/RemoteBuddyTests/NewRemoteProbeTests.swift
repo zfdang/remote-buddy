@@ -588,20 +588,20 @@ struct NewRemoteProbeTests {
         #expect(pid > 0)
         #expect(Darwin.kill(pid, 0) == 0)
 
+        defer {
+            if Darwin.kill(pid, 0) == 0 {
+                _ = Darwin.kill(pid, SIGKILL)
+            }
+        }
         reader = nil
 
-        var terminated = false
-        for _ in 0..<120 {
-            if Darwin.kill(pid, 0) != 0 && errno == ESRCH {
-                terminated = true
-                break
-            }
-            try await Task.sleep(for: .milliseconds(25))
+        try await waitForAsyncCondition(
+            "child process terminated",
+            timeout: .seconds(3),
+            pollInterval: .milliseconds(25)
+        ) {
+            Darwin.kill(pid, 0) != 0 && errno == ESRCH
         }
-        if !terminated {
-            _ = Darwin.kill(pid, SIGKILL)
-        }
-        #expect(terminated)
     }
 
     @MainActor

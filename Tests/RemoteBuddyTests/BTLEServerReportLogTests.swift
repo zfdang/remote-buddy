@@ -476,7 +476,7 @@ struct BTLEServerReportLogTests {
         #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: Data()))
     }
 
-    @Test func stoppingLogSourceClosesThePipeAndReapsTheChild() throws {
+    @Test func stoppingLogSourceClosesThePipeAndReapsTheChild() async throws {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/sleep")
         child.arguments = ["15"]
@@ -490,11 +490,13 @@ struct BTLEServerReportLogTests {
         try #require(started.wait(timeout: .now() + 2) == .success)
         let output = try #require((child.standardOutput as? Pipe)?.fileHandleForReading)
         source.stop()
-        let deadline = Date().addingTimeInterval(2)
-        while child.isRunning && Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.01)
+        try await waitForAsyncCondition(
+            "child process reaped",
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(10)
+        ) {
+            !child.isRunning
         }
-        #expect(!child.isRunning)
         #expect(output.readabilityHandler == nil)
     }
 
@@ -790,18 +792,6 @@ struct BTLEServerReportLogTests {
         #expect(resolved == .installed)
     }
 
-    private func waitUntil(
-        timeout: Duration = .seconds(15),
-        _ label: String,
-        _ condition: () -> Bool
-    ) async throws {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: timeout)
-        while !condition(), clock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(condition(), "Timed out waiting for: \(label)")
-    }
 
     @Test func lineBufferTruncatesOversizedLinesWithoutDroppingSubsequentReports() throws {
         let validLine = #"{"subsystem":"com.apple.bluetooth","process":"BTLEServer","timestamp":"2026-11-20 10:00:00.000000+0800","eventMessage":"Updated input report for ID #2: <private>"}"#
@@ -881,7 +871,7 @@ struct BTLEServerReportLogTests {
         }
         source.start()
 
-        try await waitUntil("BTLE log source started") {
+        try await waitForAsyncCondition("BTLE log source started", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             started.withLock { $0 }
         }
 
@@ -891,10 +881,10 @@ struct BTLEServerReportLogTests {
             try? writer.write(contentsOf: payload)
         }
 
-        try await waitUntil("oversized line truncated") {
+        try await waitForAsyncCondition("oversized line truncated", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             truncated.withLock { $0 }
         }
-        try await waitUntil("subsequent redacted report") {
+        try await waitForAsyncCondition("subsequent redacted report", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             capturedReportID.withLock { $0 == 2 }
         }
     }
@@ -926,7 +916,7 @@ struct BTLEServerReportLogTests {
         defer { source.stop() }
         source.start()
 
-        try await waitUntil("first circuit open") {
+        try await waitForAsyncCondition("first circuit open", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             circuitOpenCount.withLock { $0 >= 1 }
         }
         try await Task.sleep(for: .milliseconds(100))
@@ -941,7 +931,7 @@ struct BTLEServerReportLogTests {
 
         // Confirmed reconnect of a target peripheral resets the breaker and relaunches until tripping again.
         source.notifyPeripheralReconnected(remote)
-        try await waitUntil("relaunched after reconnect and second circuit open") {
+        try await waitForAsyncCondition("relaunched after reconnect and second circuit open", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             circuitOpenCount.withLock { $0 >= 2 }
         }
         try await Task.sleep(for: .milliseconds(100))
@@ -949,7 +939,7 @@ struct BTLEServerReportLogTests {
 
         // Adding a new target peripheral resets the breaker.
         source.updatePeripherals([remote, UUID()])
-        try await waitUntil("relaunched after adding target peripheral") {
+        try await waitForAsyncCondition("relaunched after adding target peripheral", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             launchCount.withLock { $0 >= 7 }
         }
     }

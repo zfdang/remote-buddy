@@ -77,6 +77,52 @@ extension G9N9NSmartToggleTests {
         #expect(writtenCommands().contains(Data([0x0D, 0x07])))
     }
 
+    @Test func longSessionWithContinuousAudioPacketsKeepsWatchdogAliveAcrossKeepalives() async throws {
+        let (model, bridge, clock, flushAudio, _, writtenCommands, _) = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle
+        )
+        bridge.deviceInformation.hidVersion = 0x0110
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        // Enter hands-free mode at t=1_450 with the default 4s audio-stall watchdog active.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
+        await flushAudio()
+        clock.advance(to: 1_300)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_450)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+
+        // Feed audio packets every 2s across 24s (spanning two 10s MIC_EXTEND keepalives).
+        let sampleAudioPacket = Data(repeating: 0x11, count: 20)
+        for step in 1...12 {
+            clock.advance(to: 1_450 + UInt64(step) * 2_000)
+            bridge.handleAudio(sampleAudioPacket)
+        }
+        await flushAudio()
+
+        #expect(bridge.streaming)
+        #expect(model.isStreaming)
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
+        #expect(bridge.lastVoiceStopReason == nil)
+        #expect(writtenCommands().filter { $0 == Data([0x0E, 0x00]) }.count == 2)
+        #expect(!writtenCommands().contains(Data([0x0D, 0x00])))
+
+        // User ends the session normally via second press.
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        #expect(!bridge.streaming)
+        #expect(!model.isStreaming)
+        #expect(!model.smartToggle.isActive)
+        #expect(bridge.lastVoiceStopReason == .remoteNotification)
+    }
+
     @Test func tapModeSafeTimeoutSuppressesStopTapAfterSilenceNotice() async throws {
         // 1. After 60s silence notice in Tap mode: safe_timeout closes the mic WITHOUT emitting a toggle shortcut tap.
         let silentFixture = try makeSmartToggleFixture(

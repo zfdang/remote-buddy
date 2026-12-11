@@ -20,8 +20,6 @@ final class SettingsEntryPointActions {
 
 struct SettingsView: View {
     @ObservedObject var model: BridgeAppModel
-    @ObservedObject var devicePresentation: DeviceConnectionPresentation
-    @ObservedObject var audioPresentation: AudioPresentation
     @ObservedObject var settings: AppSettings
 
     @ObservedObject var loginItemService: LoginItemService
@@ -75,8 +73,6 @@ struct SettingsView: View {
         permissionOverrides: SystemPermissionOverrides? = nil
     ) {
         self.model = model
-        devicePresentation = model.devicePresentation
-        audioPresentation = model.audioPresentation
         settings = model.settings
 
         loginItemService = model.loginItemService

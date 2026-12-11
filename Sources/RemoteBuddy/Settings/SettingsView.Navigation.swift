@@ -97,7 +97,9 @@ extension SettingsView {
     var selectedPage: some View {
         switch SettingsPageBehavior.visibleSection(for: selectedSection) {
         case .connection:
-            connectionPage
+            SettingsObservedPresentation(store: model.devicePresentation) {
+                connectionPage
+            }
         case .integration:
             integrationPage
         case .mapping:
@@ -125,9 +127,15 @@ extension SettingsView {
                 selectSection(.mapping)
             }
         case .permissions:
-            permissionsPage
+            SettingsObservedPresentation(store: model.audioPresentation) {
+                permissionsPage
+            }
         case .general:
-            generalPage
+            SettingsObservedPresentation(store: model.devicePresentation) {
+                SettingsObservedPresentation(store: model.audioPresentation) {
+                    generalPage
+                }
+            }
         case .applicationIntegration:
             applicationIntegrationPage
         case .about:
@@ -156,5 +164,21 @@ extension SettingsView {
             }
             .compatibilityScrollEdgeEffect()
         }
+    }
+}
+
+/// Scopes `@ObservedObject` invalidation to a specific Settings section or control
+/// instead of re-evaluating the entire `SettingsView` hierarchy.
+struct SettingsObservedPresentation<Store: ObservableObject, Content: View>: View {
+    @ObservedObject var store: Store
+    private let content: () -> Content
+
+    init(store: Store, @ViewBuilder content: @escaping () -> Content) {
+        self.store = store
+        self.content = content
+    }
+
+    var body: some View {
+        content()
     }
 }

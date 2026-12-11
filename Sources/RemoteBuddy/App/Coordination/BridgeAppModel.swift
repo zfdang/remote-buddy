@@ -77,6 +77,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     @Published var voiceKeyCompatibilityWarning: VoiceKeyCompatibilityWarning?
     @Published var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus = .unknown
     @Published var btleServerLogRedactedObserved = false
+    @Published var vendorGATTButtonObservedProfileIDs = Set<UUID>()
     var btleServerReportLogSource: BTLEServerReportLogSource?
     var btleServerReportLogGeneration: UInt64 = 0
     var bluetoothLoggingProfileStatusGeneration: UInt64 = 0

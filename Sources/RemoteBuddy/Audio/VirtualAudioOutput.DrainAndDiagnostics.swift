@@ -182,7 +182,7 @@ extension VirtualAudioOutput {
             guard AudioPlayerNodeSafety.reset(player), AudioPlayerNodeSafety.play(player) else {
                 AppLogger.shared.write("AUDIO ERROR player_restart_exception state={\(self.diagnosticState())}")
                 self.stopOnEngineQueue()
-                self.onConfigurationChange?()
+                self.notifyConfigurationChange()
                 return
             }
         }

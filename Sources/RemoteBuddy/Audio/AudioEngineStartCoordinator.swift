@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Result of building, preparing, and starting an audio engine inside a bounded worker.
 enum AudioEngineStartOutcome<Value> {
@@ -8,39 +9,43 @@ enum AudioEngineStartOutcome<Value> {
 }
 
 /// Cancellation token shared with a worker that may be blocked in Core Audio HAL calls.
-final class AudioEngineStartToken: @unchecked Sendable {
-    private let lock = NSLock()
-    private var cancelled = false
+final class AudioEngineStartToken: Sendable {
+    private let cancelled = OSAllocatedUnfairLock(initialState: false)
 
     var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return cancelled
+        cancelled.withLock { $0 }
     }
 
     func cancel() {
-        lock.lock()
-        cancelled = true
-        lock.unlock()
+        cancelled.withLock { $0 = true }
     }
 }
 
 /// Runs Core Audio graph construction and startup off the serial audio output queue
 /// under a bounded wall-clock wait so a wedged HAL call cannot stall future requests.
-struct AudioEngineStartCoordinator {
-    typealias QueueFactory = (_ operationID: UInt64, _ attempt: Int) -> DispatchQueue
+struct AudioEngineStartCoordinator: Sendable {
+    typealias QueueFactory = @Sendable (_ operationID: UInt64, _ attempt: Int) -> DispatchQueue
     typealias Work<Value> = (AudioEngineStartToken) throws -> Value
 
     static let defaultTimeout: TimeInterval = 2
+    static let defaultMaximumAbandonedWorkers = 2
 
     private let timeout: TimeInterval
+    private let maxAbandonedWorkers: Int
+    private let abandonedWorkers = OSAllocatedUnfairLock(initialState: 0)
     private let queueFactory: QueueFactory
+
+    var abandonedWorkerCount: Int {
+        abandonedWorkers.withLock { $0 }
+    }
 
     init(
         timeout: TimeInterval = Self.defaultTimeout,
+        maxAbandonedWorkers: Int = Self.defaultMaximumAbandonedWorkers,
         queueFactory: @escaping QueueFactory = Self.makeQueue
     ) {
         self.timeout = timeout
+        self.maxAbandonedWorkers = max(1, maxAbandonedWorkers)
         self.queueFactory = queueFactory
     }
 
@@ -50,10 +55,16 @@ struct AudioEngineStartCoordinator {
         work: @escaping Work<Value>,
         cleanup: @escaping @Sendable () -> Void
     ) -> AudioEngineStartOutcome<Value> {
+        let saturated = abandonedWorkers.withLock { $0 >= maxAbandonedWorkers }
+        if saturated {
+            return .timedOut
+        }
+
         let token = AudioEngineStartToken()
         let queue = queueFactory(operationID, attempt)
         let semaphore = DispatchSemaphore(value: 0)
         let resultLock = NSLock()
+        let abandonedWorkers = self.abandonedWorkers
         nonisolated(unsafe) var outcome: AudioEngineStartOutcome<Value>?
 
         nonisolated(unsafe) let work = work
@@ -71,6 +82,11 @@ struct AudioEngineStartCoordinator {
                 return false
             }
             if abandoned {
+                defer {
+                    abandonedWorkers.withLock { count in
+                        count = max(0, count - 1)
+                    }
+                }
                 cleanup()
             }
         }
@@ -79,6 +95,7 @@ struct AudioEngineStartCoordinator {
         return resultLock.withLock {
             if let outcome { return outcome }
             token.cancel()
+            abandonedWorkers.withLock { $0 += 1 }
             return .timedOut
         }
     }
@@ -92,6 +109,7 @@ struct AudioEngineStartCoordinator {
         run(operationID: operationID, attempt: attempt, work: start, cleanup: cleanup)
     }
 
+    @Sendable
     private static func makeQueue(operationID: UInt64, attempt: Int) -> DispatchQueue {
         DispatchQueue(
             label: "RemoteBuddy.audioOutput.prepare.\(operationID).\(attempt)",

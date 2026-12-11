@@ -180,6 +180,14 @@ enum CoreAudioDeviceCatalog {
         return "name=\(AppLogger.deviceName(device.name)) id=\(device.id)"
     }
 
+    static func companionInputDevice(for device: AudioDeviceInfo) -> AudioDeviceInfo? {
+        guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return nil }
+        return withPropertyLock {
+            devicesLocked(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: false)
+                .first { $0.uid == BuddyMicrophoneDevicePolicy.deviceUID }
+        }
+    }
+
     static func virtualAudioAudibilitySnapshot(
         for device: AudioDeviceInfo?
     ) -> VirtualAudioDeviceAudibilitySnapshot {
@@ -187,7 +195,11 @@ enum CoreAudioDeviceCatalog {
         let kind = VirtualAudioDeviceDiagnosticKind.classify(device)
         guard kind == .buddyMic || kind == .blackHole2ch else { return .init() }
         return withPropertyLock {
-            virtualAudioAudibilitySnapshotLocked(for: device.id)
+            let inputDeviceID = companionInputDeviceIDLocked(for: device)
+            return virtualAudioAudibilitySnapshotLocked(
+                outputDeviceID: device.id,
+                inputDeviceID: inputDeviceID
+            )
         }
     }
 
@@ -200,18 +212,32 @@ enum CoreAudioDeviceCatalog {
         }
 
         return withPropertyLock {
-            VirtualAudioAudibilityRepair.run(
-                read: { virtualAudioAudibilitySnapshotLocked(for: device.id) },
+            let inputDeviceID = companionInputDeviceIDLocked(for: device)
+            return VirtualAudioAudibilityRepair.run(
+                read: {
+                    virtualAudioAudibilitySnapshotLocked(
+                        outputDeviceID: device.id,
+                        inputDeviceID: inputDeviceID
+                    )
+                },
                 writeMute: { scope, value in
-                    setUInt32PropertyLocked(device.id, selector: kAudioDevicePropertyMute,
-                                            scope: scope, value: value)
+                    let targetID = scope == kAudioDevicePropertyScopeInput ? inputDeviceID : device.id
+                    return setUInt32PropertyLocked(targetID, selector: kAudioDevicePropertyMute,
+                                                   scope: scope, value: value)
                 },
                 writeVolume: { scope, value in
-                    setFloat32PropertyLocked(device.id, selector: kAudioDevicePropertyVolumeScalar,
-                                             scope: scope, value: value)
+                    let targetID = scope == kAudioDevicePropertyScopeInput ? inputDeviceID : device.id
+                    return setFloat32PropertyLocked(targetID, selector: kAudioDevicePropertyVolumeScalar,
+                                                    scope: scope, value: value)
                 }
             )
         }
+    }
+
+    private static func companionInputDeviceIDLocked(for device: AudioDeviceInfo) -> AudioDeviceID {
+        guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return device.id }
+        return devicesLocked(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: false)
+            .first { $0.uid == BuddyMicrophoneDevicePolicy.deviceUID }?.id ?? device.id
     }
 
     private static func defaultDevice(selector: AudioObjectPropertySelector) -> AudioDeviceInfo? {
@@ -257,15 +283,16 @@ enum CoreAudioDeviceCatalog {
     }
 
     private static func virtualAudioAudibilitySnapshotLocked(
-        for deviceID: AudioDeviceID
+        outputDeviceID: AudioDeviceID,
+        inputDeviceID: AudioDeviceID
     ) -> VirtualAudioDeviceAudibilitySnapshot {
         VirtualAudioDeviceAudibilitySnapshot(
             output: deviceLevelObservationLocked(
-                for: deviceID,
+                for: outputDeviceID,
                 scope: kAudioDevicePropertyScopeOutput
             ),
             input: deviceLevelObservationLocked(
-                for: deviceID,
+                for: inputDeviceID,
                 scope: kAudioDevicePropertyScopeInput
             )
         )

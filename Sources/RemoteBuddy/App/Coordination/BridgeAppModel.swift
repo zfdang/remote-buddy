@@ -300,6 +300,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var voiceSilenceNoticeTracker = VoiceSilenceNoticeTracker()
     lazy var voiceSilenceNoticeController = VoiceSilenceNoticeController()
     var onVoiceSilenceNoticePresented: ((_ title: String, _ text: String) -> Void)?
+    var onVoiceAudioStallStopNoticePresented: ((_ title: String, _ text: String, _ tier: NoticeTier) -> Void)?
     var actionFeedbackCenter: ActionFeedbackCenter = .shared
     let hidEventSuppressor: KeyboardEventSuppressor
     var appSwitcherCoordinator = HIDAppSwitcherCoordinator()

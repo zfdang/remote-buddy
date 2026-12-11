@@ -8,6 +8,10 @@ extension G9N9NSmartToggleTests {
             voiceButtonMode: .smartToggle
         )
         bridge.deviceInformation.hidVersion = 0x011B
+        var stallNotices: [(title: String, text: String, tier: NoticeTier)] = []
+        model.onVoiceAudioStallStopNoticePresented = { title, text, tier in
+            stallNotices.append((title, text, tier))
+        }
         defer {
             model.started = false
             bridge.stop()
@@ -38,6 +42,7 @@ extension G9N9NSmartToggleTests {
         clock.advance(to: 12_000)
         #expect(bridge.streaming)
         #expect(!writtenCommands().contains(Data([0x0D, 0x00])))
+        #expect(stallNotices.isEmpty)
 
         // At 4.0s elapsed (8_500 + 4_000 = 12_500): watchdog sends MIC_CLOSE and ends session.
         clock.advance(to: 12_500)
@@ -49,12 +54,20 @@ extension G9N9NSmartToggleTests {
         #expect(writtenCommands().contains(Data([0x0D, 0x00])))
         // Only the initial hands-free reopen MIC_OPEN was sent; no 55s rollover reopen.
         #expect(writtenCommands().filter { $0 == Data([0x0C, 0x00]) }.count == 1)
+        #expect(stallNotices.count == 1)
+        #expect(stallNotices[0].tier == .error)
+        #expect(!stallNotices[0].title.isEmpty)
+        #expect(stallNotices[0].text.contains("4"))
     }
 
     @Test func holdToTalkAudioStallWatchdogEndsSessionAfter4Seconds() async throws {
         let (model, bridge, clock, flushAudio, _, writtenCommands, _) = try makeSmartToggleFixture(
             voiceButtonMode: .holdToTalk
         )
+        var stallNotices: [(title: String, text: String, tier: NoticeTier)] = []
+        model.onVoiceAudioStallStopNoticePresented = { title, text, tier in
+            stallNotices.append((title, text, tier))
+        }
         defer {
             model.started = false
             bridge.stop()
@@ -75,6 +88,7 @@ extension G9N9NSmartToggleTests {
         #expect(!model.isStreaming)
         #expect(bridge.lastVoiceStopReason == .audioStallTimeout)
         #expect(writtenCommands().contains(Data([0x0D, 0x07])))
+        #expect(stallNotices.isEmpty)
     }
 
     @Test func longSessionWithContinuousAudioPacketsKeepsWatchdogAliveAcrossKeepalives() async throws {

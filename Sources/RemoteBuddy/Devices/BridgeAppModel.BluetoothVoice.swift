@@ -201,6 +201,7 @@ extension BridgeAppModel {
             )
 
             cancelVirtualAudioReleaseIfPending(trigger: "bluetooth_voice_start")
+            voiceSilenceNoticeController.dismiss(reason: "new_voice_session")
             if longRecordingRequested, longRecordingBridge === bridge {
                 longRecordingOpenTimer?.cancel()
                 longRecordingOpenTimer = nil
@@ -408,6 +409,23 @@ extension BridgeAppModel {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
+        let wasHandsFreeSmartToggle: Bool
+        if case .handsFreeActive(identifier) = smartToggle.phase {
+            wasHandsFreeSmartToggle = true
+        } else {
+            wasHandsFreeSmartToggle = false
+        }
+        let wasLongRecording = longRecordingBridge === bridge &&
+            (longRecordingRequested || longRecordingCloseTimer != nil)
+        let isTapModeSession = wasHandsFreeSmartToggle ||
+            wasLongRecording ||
+            bridge.identifiedModel?.isT1Remote == true ||
+            settings.effectiveVoiceTapModeEnabled
+        let stoppedByAudioStallTimeout = bridge.lastVoiceStopReason == .audioStallTimeout
+        let stallTimeoutSeconds = max(
+            1,
+            Int((bridge.audioStallTimeout ?? BluetoothRemoteBridge.defaultAudioStallTimeout).rounded())
+        )
         let suppressStopTap = smartToggle.ownerBridgeID == identifier && smartToggle.suppressNextTapStopOnClose
         if smartToggle.ownerBridgeID == identifier {
             clearG9N9NSmartToggleState(reason: "session_stopped")
@@ -467,6 +485,9 @@ extension BridgeAppModel {
         voiceSession.bluetoothVoiceTraceStartedAt = nil
         voiceSession.bluetoothVoiceTailDiagnostics.reset()
         finishBluetoothVoicePlayback(deviceIdentifier: identifier, handledByTapMode: handledByTapMode)
+        if stoppedByAudioStallTimeout && isTapModeSession {
+            presentVoiceAudioStallStopNotice(timeoutSeconds: stallTimeoutSeconds)
+        }
     }
 
     /// Capture has ended, but a held dictation key must outlive all queued PCM.

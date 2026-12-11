@@ -1426,6 +1426,8 @@
 "notice.accessibility.error_prefix" = "错误：";
 "voice.silence_notice.title" = "遥控器仍在免提收音";
 "voice.silence_notice.body" = "已持续 60 秒未收到语音，说完后请再按一次语音键或其他按键结束收音。";
+"voice.audio_stall_stop_notice.title" = "语音输入已自动停止";
+"voice.audio_stall_stop_notice.body" = "持续 %d 秒没有收到语音，系统已主动停止麦克风。请重新按下语音键继续说话。";
 
 // 动作执行反馈 HUD 与显示设置
 "notice.action.open_system_settings" = "打开系统设置";

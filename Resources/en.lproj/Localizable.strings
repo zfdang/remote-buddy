@@ -1424,6 +1424,8 @@
 "notice.accessibility.error_prefix" = "Error: ";
 "voice.silence_notice.title" = "Remote microphone is still listening";
 "voice.silence_notice.body" = "No speech detected for 60 seconds. Press Voice or another button on the remote when you're done to stop hands-free listening.";
+"voice.audio_stall_stop_notice.title" = "Voice input stopped automatically";
+"voice.audio_stall_stop_notice.body" = "No voice audio was received for %d seconds, so the microphone was stopped automatically. Press the Voice button again to continue.";
 
 // Action feedback HUD and visibility settings
 "notice.action.open_system_settings" = "Open System Settings";

@@ -357,6 +357,25 @@ extension BridgeAppModel {
         return true
     }
 
+    func presentVoiceAudioStallStopNotice(timeoutSeconds: Int) {
+        let seconds = max(1, timeoutSeconds)
+        let localization = LocalizationStore(settings: settings)
+        let title = localization.text("voice.audio_stall_stop_notice.title")
+        let text = String(
+            format: localization.text("voice.audio_stall_stop_notice.body"),
+            locale: localization.locale,
+            seconds
+        )
+        AppLogger.shared.write(
+            "VOICE AUDIO_STALL_NOTICE phase=presented timeout_s=\(seconds) tier=\(NoticeTier.error.rawValue)"
+        )
+        if let onVoiceAudioStallStopNoticePresented {
+            onVoiceAudioStallStopNoticePresented(title, text, .error)
+        } else {
+            voiceSilenceNoticeController.present(title: title, text: text, tier: .error)
+        }
+    }
+
     func clearG9N9NSmartToggleState(reason: String) {
         guard smartToggle.isActive else { return }
         cancelG9N9NSmartToggleTimers()

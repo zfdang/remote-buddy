@@ -88,7 +88,10 @@ extension G9N9NSmartToggleTests {
         #expect(!model.isStreaming)
         #expect(bridge.lastVoiceStopReason == .audioStallTimeout)
         #expect(writtenCommands().contains(Data([0x0D, 0x07])))
-        #expect(stallNotices.isEmpty)
+        #expect(stallNotices.count == 1)
+        #expect(stallNotices[0].tier == .error)
+        #expect(!stallNotices[0].title.isEmpty)
+        #expect(stallNotices[0].text.contains("4"))
     }
 
     @Test func longSessionWithContinuousAudioPacketsKeepsWatchdogAliveAcrossKeepalives() async throws {

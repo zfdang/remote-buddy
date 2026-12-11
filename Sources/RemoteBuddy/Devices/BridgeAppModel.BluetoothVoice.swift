@@ -409,18 +409,6 @@ extension BridgeAppModel {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
-        let wasHandsFreeSmartToggle: Bool
-        if case .handsFreeActive(identifier) = smartToggle.phase {
-            wasHandsFreeSmartToggle = true
-        } else {
-            wasHandsFreeSmartToggle = false
-        }
-        let wasLongRecording = longRecordingBridge === bridge &&
-            (longRecordingRequested || longRecordingCloseTimer != nil)
-        let isTapModeSession = wasHandsFreeSmartToggle ||
-            wasLongRecording ||
-            bridge.identifiedModel?.isT1Remote == true ||
-            settings.effectiveVoiceTapModeEnabled
         let stoppedByAudioStallTimeout = bridge.lastVoiceStopReason == .audioStallTimeout
         let stallTimeoutSeconds = max(
             1,
@@ -485,7 +473,7 @@ extension BridgeAppModel {
         voiceSession.bluetoothVoiceTraceStartedAt = nil
         voiceSession.bluetoothVoiceTailDiagnostics.reset()
         finishBluetoothVoicePlayback(deviceIdentifier: identifier, handledByTapMode: handledByTapMode)
-        if stoppedByAudioStallTimeout && isTapModeSession {
+        if stoppedByAudioStallTimeout {
             presentVoiceAudioStallStopNotice(timeoutSeconds: stallTimeoutSeconds)
         }
     }

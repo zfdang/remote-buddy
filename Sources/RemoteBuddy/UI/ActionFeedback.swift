@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import os
 
 /// Categorizes why an external button action could not complete so the HUD can
 /// offer an actionable recovery path without exposing private internal details.
@@ -700,16 +701,15 @@ enum ActionFeedbackLayout {
 }
 
 /// Ensures async completion handlers record at most once when paired with synchronous fallback checks.
-final class ActionFeedbackCompletionGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var didFinish = false
+final class ActionFeedbackCompletionGate: Sendable {
+    private let didFinish = OSAllocatedUnfairLock(initialState: false)
 
     func take() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !didFinish else { return false }
-        didFinish = true
-        return true
+        didFinish.withLock { finished in
+            guard !finished else { return false }
+            finished = true
+            return true
+        }
     }
 }
 

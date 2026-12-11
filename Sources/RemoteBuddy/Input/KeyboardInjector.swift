@@ -3,6 +3,7 @@ import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
+import os
 
 enum KeyboardInjector {
     typealias ApplicationOpener = @Sendable (
@@ -447,20 +448,17 @@ enum KeyboardInjector {
     }
 }
 
-final class ApplicationFocusRequestGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var latestRequestID: UInt64 = 0
+final class ApplicationFocusRequestGate: Sendable {
+    private let latestRequestID = OSAllocatedUnfairLock(initialState: UInt64(0))
 
     func begin() -> UInt64 {
-        lock.lock()
-        defer { lock.unlock() }
-        latestRequestID &+= 1
-        return latestRequestID
+        latestRequestID.withLock { current in
+            current &+= 1
+            return current
+        }
     }
 
     func isCurrent(_ requestID: UInt64) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return requestID == latestRequestID
+        latestRequestID.withLock { $0 == requestID }
     }
 }

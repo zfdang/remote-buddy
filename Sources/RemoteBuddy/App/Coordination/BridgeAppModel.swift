@@ -34,6 +34,8 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     let connections = BluetoothConnectionRegistry()
     let voiceSession = VoiceSessionRuntime()
     let remoteInput = RemoteInputPresentation()
+    let devicePresentation = DeviceConnectionPresentation()
+    let audioPresentation = AudioPresentation()
     let audio: AudioRuntime
 
     let settings: AppSettings
@@ -45,39 +47,82 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var applicationIntegrationStatusExpiry: ScheduledOperation?
     var scheduleApplicationIntegrationStatus: OperationScheduler = ScheduledOperation.mainQueue
     @Published var applicationIntegrationStatus: ApplicationIntegrationPreparationState?
-    @Published var connectionStatus = LocalizedMessage("bluetooth.status.initializing")
+    var connectionStatus: LocalizedMessage {
+        get { devicePresentation.connectionStatus }
+        set { devicePresentation.connectionStatus = newValue }
+    }
     @Published var hidStatus = LocalizedMessage("button_mapping.status.disabled")
     @Published var hidFilterFailureState: HIDFilterFailureState = .none
     @Published var runtimePermissionIssue: RuntimePermissionIssue?
     @Published var runtimePermissionIssueUpdatedAt: Date?
     var runtimePermissionDiagnosisTrigger: String?
     var lastLoggedRuntimePermissionIssueKey: String?
-    @Published var audioStatus = LocalizedMessage("audio.output.none_selected")
-    @Published var buddyMicrophoneStatus = LocalizedMessage("audio.compatibility.checking")
+    var audioStatus: LocalizedMessage {
+        get { audioPresentation.audioStatus }
+        set { audioPresentation.audioStatus = newValue }
+    }
+    var buddyMicrophoneStatus: LocalizedMessage {
+        get { audioPresentation.buddyMicrophoneStatus }
+        set { audioPresentation.buddyMicrophoneStatus = newValue }
+    }
     @Published var isStreaming = false
-    @Published var isConnected = false
+    var isConnected: Bool {
+        get { devicePresentation.isConnected }
+        set { devicePresentation.isConnected = newValue }
+    }
     @Published var isVoiceTriggerEnabled = false
-    @Published var connectedRemoteProfileIDs = Set<UUID>()
-    @Published var remoteBatteryLevels: [UUID: Int] = [:]
-    @Published var remotePowerStates: [UUID: RemotePowerState] = [:]
+    var connectedRemoteProfileIDs: Set<UUID> {
+        get { devicePresentation.connectedRemoteProfileIDs }
+        set { devicePresentation.connectedRemoteProfileIDs = newValue }
+    }
+    var remoteBatteryLevels: [UUID: Int] {
+        get { devicePresentation.remoteBatteryLevels }
+        set { devicePresentation.remoteBatteryLevels = newValue }
+    }
+    var remotePowerStates: [UUID: RemotePowerState] {
+        get { devicePresentation.remotePowerStates }
+        set { devicePresentation.remotePowerStates = newValue }
+    }
     var pendingRemoteBatteryLevels: [UUID: Int] = [:]
     var pendingRemotePowerStates: [UUID: RemotePowerState] = [:]
     var pendingRemoteModels: [UUID: RemoteModel] = [:]
-    @Published var remoteSystemDeviceNames: [UUID: String] = [:]
-    @Published var remoteDeviceInformation: [UUID: RemoteDeviceInformation] = [:]
-    @Published var audioDevices: [AudioDeviceInfo] = []
-    @Published var isAudioOutputReady = false {
-        didSet { if isAudioOutputReady { isAudioOutputVerified = true } }
+    var remoteSystemDeviceNames: [UUID: String] {
+        get { devicePresentation.remoteSystemDeviceNames }
+        set { devicePresentation.remoteSystemDeviceNames = newValue }
+    }
+    var remoteDeviceInformation: [UUID: RemoteDeviceInformation] {
+        get { devicePresentation.remoteDeviceInformation }
+        set { devicePresentation.remoteDeviceInformation = newValue }
+    }
+    var audioDevices: [AudioDeviceInfo] {
+        get { audioPresentation.audioDevices }
+        set { audioPresentation.audioDevices = newValue }
+    }
+    var isAudioOutputReady: Bool {
+        get { audioPresentation.isAudioOutputReady }
+        set { audioPresentation.isAudioOutputReady = newValue }
     }
     /// The last configuration of the selected output succeeded. Idle release stops
     /// the engine but keeps this result; a failed configuration or stop clears it.
-    @Published var isAudioOutputVerified = false
+    var isAudioOutputVerified: Bool {
+        get { audioPresentation.isAudioOutputVerified }
+        set { audioPresentation.isAudioOutputVerified = newValue }
+    }
     @Published var activeVoiceSource: RemoteInputSource?
     @Published var voiceShortcutStatus = LocalizedMessage("voice_button.status.preparing")
     @Published var voiceKeyCompatibilityWarning: VoiceKeyCompatibilityWarning?
-    @Published var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus = .unknown
-    @Published var btleServerLogRedactedObserved = false
-    @Published var vendorGATTButtonObservedProfileIDs = Set<UUID>()
+    var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus {
+        get { devicePresentation.bluetoothLoggingProfileStatus }
+        set { devicePresentation.bluetoothLoggingProfileStatus = newValue }
+    }
+    var btleServerLogRedactedObserved: Bool {
+        get { devicePresentation.btleServerLogRedactedObserved }
+        set { devicePresentation.btleServerLogRedactedObserved = newValue }
+    }
+    var vendorGATTButtonObservedProfileIDs: Set<UUID> {
+        get { devicePresentation.vendorGATTButtonObservedProfileIDs }
+        set { devicePresentation.vendorGATTButtonObservedProfileIDs = newValue }
+    }
     var btleServerReportLogSource: BTLEServerReportLogSource?
     var btleServerReportLogGeneration: UInt64 = 0
     var bluetoothLoggingProfileStatusGeneration: UInt64 = 0
@@ -255,6 +300,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var voiceSilenceNoticeTracker = VoiceSilenceNoticeTracker()
     lazy var voiceSilenceNoticeController = VoiceSilenceNoticeController()
     var onVoiceSilenceNoticePresented: ((_ title: String, _ text: String) -> Void)?
+    var onVoiceAudioStallStopNoticePresented: ((_ title: String, _ text: String, _ tier: NoticeTier) -> Void)?
     var actionFeedbackCenter: ActionFeedbackCenter = .shared
     let hidEventSuppressor: KeyboardEventSuppressor
     var appSwitcherCoordinator = HIDAppSwitcherCoordinator()

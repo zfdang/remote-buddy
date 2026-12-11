@@ -391,9 +391,27 @@ final class AppLogger: @unchecked Sendable {
             fields.append(errorFields(domain: underlying.domain, code: underlying.code, fieldPrefix: "underlying"))
         }
         if let path = cocoaError.userInfo[NSFilePathErrorKey] as? String {
-            fields.append("path=\(path)")
+            fields.append("path=\(redactedPath(path))")
         }
         return fields.joined(separator: " ")
+    }
+
+    static func redactedPath(
+        _ path: String,
+        homeDirectoryPath: String = FileManager.default.homeDirectoryForCurrentUser.path
+    ) -> String {
+        var home = homeDirectoryPath
+        while home.count > 1, home.hasSuffix("/") {
+            home.removeLast()
+        }
+        guard !home.isEmpty, home != "/" else { return path }
+        if path == home {
+            return "~"
+        }
+        if path.hasPrefix(home + "/") {
+            return "~" + String(path.dropFirst(home.count))
+        }
+        return path
     }
 
     static func errorFields(

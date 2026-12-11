@@ -183,6 +183,83 @@ struct AudioEngineStartCoordinatorTests {
         #expect(secondResults == [false])
         #expect(logs.values.contains { $0.contains("operation_id=2 phase=started") })
     }
+
+    @Test func coordinatorShortCircuitsWhenAbandonedWorkerLimitIsReachedAndRecoversAfterRelease() {
+        let gate = DispatchSemaphore(value: 0)
+        let cleanupDone = DispatchSemaphore(value: 0)
+        let started = LockedIntBox()
+        defer { gate.signal() }
+
+        let coordinator = AudioEngineStartCoordinator(timeout: 0.05, maxAbandonedWorkers: 1)
+        let first: AudioEngineStartOutcome<Int> = coordinator.run(
+            operationID: 10,
+            attempt: 1,
+            work: { _ in
+                started.increment()
+                _ = gate.wait(timeout: .now() + 2)
+                return 1
+            },
+            cleanup: {
+                cleanupDone.signal()
+            }
+        )
+        if case .timedOut = first {} else { Issue.record("Expected first attempt to time out") }
+        #expect(coordinator.abandonedWorkerCount == 1)
+
+        // While the abandoned worker limit is reached, additional attempts short-circuit without spawning new work.
+        let second: AudioEngineStartOutcome<Int> = coordinator.run(
+            operationID: 11,
+            attempt: 1,
+            work: { _ in
+                started.increment()
+                return 2
+            },
+            cleanup: {}
+        )
+        guard case .saturated(let abandonedWorkers) = second else {
+            Issue.record("Expected saturated coordinator to short-circuit with .saturated")
+            return
+        }
+        #expect(abandonedWorkers == 1)
+        #expect(started.current == 1)
+
+        // Once the wedged worker finishes and cleans up, new work is admitted again.
+        gate.signal()
+        #expect(cleanupDone.wait(timeout: .now() + 1) == .success)
+        let deadline = Date().addingTimeInterval(1)
+        while coordinator.abandonedWorkerCount > 0, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.005))
+        }
+        #expect(coordinator.abandonedWorkerCount == 0)
+
+        let third: AudioEngineStartOutcome<Int> = coordinator.run(
+            operationID: 12,
+            attempt: 1,
+            work: { _ in
+                started.increment()
+                return 3
+            },
+            cleanup: {}
+        )
+        guard case .ready(let value) = third else {
+            Issue.record("Expected coordinator to recover after abandoned worker released")
+            return
+        }
+        #expect(value == 3)
+        #expect(started.current == 2)
+    }
+
+    @Test func virtualAudioOutputConfigurationChangeHandlerIsThreadSafe() {
+        let output = VirtualAudioOutput(logger: { _ in })
+        let invoked = LockedIntBox()
+        output.onConfigurationChange = {
+            invoked.increment()
+        }
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in
+            output.notifyConfigurationChange()
+        }
+        #expect(invoked.current == 8)
+    }
 }
 
 @Suite("ATVV stream start ordering")

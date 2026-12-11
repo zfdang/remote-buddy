@@ -68,6 +68,31 @@ struct VoiceSilenceNoticeTests {
         #expect(presented.count == 1)
     }
 
+    @Test @MainActor func bridgeAppModelPresentsErrorNoticeWhenAudioStallStopsVoice() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: values(defaults))
+        settings.applicationLanguage = .simplifiedChinese
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+
+        var presented: [(title: String, text: String, tier: NoticeTier)] = []
+        model.onVoiceAudioStallStopNoticePresented = { title, text, tier in
+            presented.append((title, text, tier))
+        }
+
+        model.presentVoiceAudioStallStopNotice(timeoutSeconds: 4)
+        #expect(presented.count == 1)
+        #expect(presented[0].tier == .error)
+        #expect(!presented[0].title.isEmpty)
+        #expect(presented[0].text.contains("持续 4 秒没有收到语音"))
+
+        settings.applicationLanguage = .english
+        model.presentVoiceAudioStallStopNotice(timeoutSeconds: 4)
+        #expect(presented.count == 2)
+        #expect(presented[1].tier == .error)
+        #expect(!presented[1].title.isEmpty)
+        #expect(presented[1].text.contains("4 seconds"))
+    }
+
     @Test func noticePaletteContrastMeetsAccessibilityThresholds() {
         for dark in [false, true] {
             for tier in NoticeTier.allCases {

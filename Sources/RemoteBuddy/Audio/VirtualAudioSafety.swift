@@ -2,6 +2,7 @@
 import AudioExceptionGuard
 import CoreAudio
 import Foundation
+import os
 
 enum AudioEngineSafety {
     enum Failure: Error { case objectiveCException }
@@ -36,31 +37,34 @@ enum VirtualAudioDrainOutcome: String, Equatable {
 }
 
 /// Protects cache state without holding a lock during CoreAudio calls.
-final class AudibilityCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var generation: UInt64 = 0
-    private var cached: (deviceID: AudioObjectID, checkTime: TimeInterval, healthy: Bool)?
+final class AudibilityCache: Sendable {
+    private struct CacheState {
+        var generation: UInt64 = 0
+        var cached: (deviceID: AudioObjectID, checkTime: TimeInterval, healthy: Bool)?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: CacheState())
 
     func invalidate() {
-        lock.withLock {
-            generation &+= 1
-            cached = nil
+        state.withLock {
+            $0.generation &+= 1
+            $0.cached = nil
         }
     }
 
     func value(for deviceID: AudioObjectID, at time: TimeInterval, query: () -> Bool) -> Bool {
         for _ in 0..<4 {
-            let state = lock.withLock { () -> (Bool?, UInt64) in
-                if let cached, cached.deviceID == deviceID, time - cached.checkTime < 2.0 {
-                    return (cached.healthy, generation)
+            let snapshot = state.withLock { current -> (Bool?, UInt64) in
+                if let cached = current.cached, cached.deviceID == deviceID, time - cached.checkTime < 2.0 {
+                    return (cached.healthy, current.generation)
                 }
-                return (nil, generation)
+                return (nil, current.generation)
             }
-            if let value = state.0 { return value }
+            if let value = snapshot.0 { return value }
             let value = query()
-            let accepted = lock.withLock { () -> Bool in
-                guard generation == state.1 else { return false }
-                cached = (deviceID, time, value)
+            let accepted = state.withLock { current -> Bool in
+                guard current.generation == snapshot.1 else { return false }
+                current.cached = (deviceID, time, value)
                 return true
             }
             if accepted { return value }

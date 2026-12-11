@@ -155,7 +155,23 @@ final class VirtualAudioOutput: @unchecked Sendable {
         get { cachedOutputState.status }
         set { updateOutputState { $0.status = newValue } }
     }
-    var onConfigurationChange: (() -> Void)?
+    private var configurationChangeHandler: (@Sendable () -> Void)?
+    var onConfigurationChange: (@Sendable () -> Void)? {
+        get {
+            outputStateLock.lock()
+            defer { outputStateLock.unlock() }
+            return configurationChangeHandler
+        }
+        set {
+            outputStateLock.lock()
+            configurationChangeHandler = newValue
+            outputStateLock.unlock()
+        }
+    }
+
+    func notifyConfigurationChange() {
+        onConfigurationChange?()
+    }
 
     init(
         logger: @escaping (String) -> Void = { AppLogger.shared.write($0) },
@@ -338,6 +354,15 @@ final class VirtualAudioOutput: @unchecked Sendable {
                     )
                     continue
                 }
+                status = LocalizedMessage("audio.output.selected_unavailable")
+                return false
+            case .saturated(let abandonedWorkers):
+                logger(
+                    "AUDIO CONFIGURE operation_id=\(operationID) attempt=\(attempt) " +
+                        "phase=rejected result=failed reason=abandoned_worker_limit " +
+                        "abandoned_workers=\(abandonedWorkers) queue=audio_output " +
+                        "elapsed_ms=\(elapsedMilliseconds())"
+                )
                 status = LocalizedMessage("audio.output.selected_unavailable")
                 return false
             }
@@ -581,7 +606,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 if !scheduled {
                     AppLogger.shared.write("AUDIO ERROR schedule_exception")
                     self.stopOnEngineQueue()
-                    self.onConfigurationChange?()
+                    self.notifyConfigurationChange()
                     return
                 }
             }
@@ -695,7 +720,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
                     "AUDIO ENGINE configuration_changed generation=\(generation) " +
                         "phase=observed result=pending queue=audio_output"
                 )
-                self.onConfigurationChange?()
+                self.notifyConfigurationChange()
             }
         }
     }

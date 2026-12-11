@@ -201,6 +201,7 @@ extension BridgeAppModel {
             )
 
             cancelVirtualAudioReleaseIfPending(trigger: "bluetooth_voice_start")
+            voiceSilenceNoticeController.dismiss(reason: "new_voice_session")
             if longRecordingRequested, longRecordingBridge === bridge {
                 longRecordingOpenTimer?.cancel()
                 longRecordingOpenTimer = nil
@@ -408,6 +409,11 @@ extension BridgeAppModel {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
+        let stoppedByAudioStallTimeout = bridge.lastVoiceStopReason == .audioStallTimeout
+        let stallTimeoutSeconds = max(
+            1,
+            Int((bridge.audioStallTimeout ?? BluetoothRemoteBridge.defaultAudioStallTimeout).rounded())
+        )
         let suppressStopTap = smartToggle.ownerBridgeID == identifier && smartToggle.suppressNextTapStopOnClose
         if smartToggle.ownerBridgeID == identifier {
             clearG9N9NSmartToggleState(reason: "session_stopped")
@@ -467,6 +473,9 @@ extension BridgeAppModel {
         voiceSession.bluetoothVoiceTraceStartedAt = nil
         voiceSession.bluetoothVoiceTailDiagnostics.reset()
         finishBluetoothVoicePlayback(deviceIdentifier: identifier, handledByTapMode: handledByTapMode)
+        if stoppedByAudioStallTimeout {
+            presentVoiceAudioStallStopNotice(timeoutSeconds: stallTimeoutSeconds)
+        }
     }
 
     /// Capture has ended, but a held dictation key must outlive all queued PCM.

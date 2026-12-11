@@ -1,28 +1,21 @@
 import Foundation
+import os
 
 /// Shares one process-wide permission timer across all HID remote monitors.
 final class HIDPermissionPoll: @unchecked Sendable {
-    final class Subscription: @unchecked Sendable {
-        private let lock = NSLock()
-        private var owner: HIDPermissionPoll?
-        private var token: UUID?
+    final class Subscription: Sendable {
+        private let binding: OSAllocatedUnfairLock<(HIDPermissionPoll, UUID)?>
 
         fileprivate init(owner: HIDPermissionPoll, token: UUID) {
-            self.owner = owner
-            self.token = token
+            self.binding = OSAllocatedUnfairLock(initialState: (owner, token))
         }
 
         func cancel() {
-            let cancellation: (HIDPermissionPoll, UUID)?
-            lock.lock()
-            if let owner, let token {
-                cancellation = (owner, token)
-                self.owner = nil
-                self.token = nil
-            } else {
-                cancellation = nil
+            let cancellation = binding.withLock { current -> (HIDPermissionPoll, UUID)? in
+                let value = current
+                current = nil
+                return value
             }
-            lock.unlock()
             if let cancellation {
                 cancellation.0.unsubscribe(cancellation.1)
             }

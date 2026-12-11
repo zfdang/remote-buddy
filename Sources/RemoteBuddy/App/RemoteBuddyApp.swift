@@ -355,7 +355,7 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         .store(in: &subscriptions)
 
         Publishers.CombineLatest(
-            model.$connectionStatus,
+            model.devicePresentation.$connectionStatus,
             model.$isStreaming
         )
         .receive(on: RunLoop.main)

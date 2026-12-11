@@ -404,24 +404,26 @@ extension SettingsView {
     }
 
     private var mappingDevicePicker: some View {
-        let profiles = RemoteDeviceNamePolicy.sortedForCards(
-            settings.remoteDeviceProfiles,
-            modelName: remoteBaseModelName,
-            systemName: { model.systemDeviceName(for: $0) }
-        )
-        return Picker(localization.text("remote.device.selector"), selection: Binding<UUID?>(
-            get: { settings.selectedRemoteProfileID },
-            set: { if let id = $0 { model.selectRemoteProfile(id) } }
-        )) {
-            if profiles.isEmpty || settings.selectedRemoteProfileID == nil {
-                Text(localization.text("remote.device.select_placeholder")).tag(Optional<UUID>.none)
+        SettingsObservedPresentation(store: model.devicePresentation) {
+            let profiles = RemoteDeviceNamePolicy.sortedForCards(
+                settings.remoteDeviceProfiles,
+                modelName: remoteBaseModelName,
+                systemName: { model.systemDeviceName(for: $0) }
+            )
+            Picker(localization.text("remote.device.selector"), selection: Binding<UUID?>(
+                get: { settings.selectedRemoteProfileID },
+                set: { if let id = $0 { model.selectRemoteProfile(id) } }
+            )) {
+                if profiles.isEmpty || settings.selectedRemoteProfileID == nil {
+                    Text(localization.text("remote.device.select_placeholder")).tag(Optional<UUID>.none)
+                }
+                ForEach(profiles) { profile in
+                    Text(remoteModelName(profile)).tag(Optional(profile.id))
+                }
             }
-            ForEach(profiles) { profile in
-                Text(remoteModelName(profile)).tag(Optional(profile.id))
-            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 340)
+            .disabled(profiles.isEmpty)
         }
-        .pickerStyle(.menu)
-        .frame(maxWidth: 340)
-        .disabled(profiles.isEmpty)
     }
 }

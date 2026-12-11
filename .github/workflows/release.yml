@@ -184,7 +184,10 @@ jobs:
       - name: Test Swift package
         run: |
           if [[ "$BUILD_ARCH" == "x86_64" ]]; then
-            swift test --arch x86_64 --disable-keychain
+            # The runner is arm64; --arch alone only cross-compiles the test
+            # bundle. Run the whole toolchain (including the Swift Testing
+            # helper) under Rosetta so it can dlopen the x86_64 bundle.
+            arch -x86_64 swift test --arch x86_64 --disable-keychain
           else
             swift test --disable-keychain
           fi

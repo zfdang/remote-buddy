@@ -216,7 +216,11 @@ struct AudioEngineStartCoordinatorTests {
             },
             cleanup: {}
         )
-        if case .timedOut = second {} else { Issue.record("Expected saturated coordinator to short-circuit") }
+        guard case .saturated(let abandonedWorkers) = second else {
+            Issue.record("Expected saturated coordinator to short-circuit with .saturated")
+            return
+        }
+        #expect(abandonedWorkers == 1)
         #expect(started.current == 1)
 
         // Once the wedged worker finishes and cleans up, new work is admitted again.

@@ -356,6 +356,15 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 }
                 status = LocalizedMessage("audio.output.selected_unavailable")
                 return false
+            case .saturated(let abandonedWorkers):
+                logger(
+                    "AUDIO CONFIGURE operation_id=\(operationID) attempt=\(attempt) " +
+                        "phase=rejected result=failed reason=abandoned_worker_limit " +
+                        "abandoned_workers=\(abandonedWorkers) queue=audio_output " +
+                        "elapsed_ms=\(elapsedMilliseconds())"
+                )
+                status = LocalizedMessage("audio.output.selected_unavailable")
+                return false
             }
             if builtGraph != nil {
                 break

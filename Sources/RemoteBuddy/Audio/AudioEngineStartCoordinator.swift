@@ -6,6 +6,7 @@ enum AudioEngineStartOutcome<Value> {
     case ready(Value)
     case failed(Error)
     case timedOut
+    case saturated(abandonedWorkers: Int)
 }
 
 /// Cancellation token shared with a worker that may be blocked in Core Audio HAL calls.
@@ -23,7 +24,7 @@ final class AudioEngineStartToken: Sendable {
 
 /// Runs Core Audio graph construction and startup off the serial audio output queue
 /// under a bounded wall-clock wait so a wedged HAL call cannot stall future requests.
-struct AudioEngineStartCoordinator: Sendable {
+final class AudioEngineStartCoordinator: Sendable {
     typealias QueueFactory = @Sendable (_ operationID: UInt64, _ attempt: Int) -> DispatchQueue
     typealias Work<Value> = (AudioEngineStartToken) throws -> Value
 
@@ -40,9 +41,9 @@ struct AudioEngineStartCoordinator: Sendable {
     }
 
     init(
-        timeout: TimeInterval = Self.defaultTimeout,
-        maxAbandonedWorkers: Int = Self.defaultMaximumAbandonedWorkers,
-        queueFactory: @escaping QueueFactory = Self.makeQueue
+        timeout: TimeInterval = AudioEngineStartCoordinator.defaultTimeout,
+        maxAbandonedWorkers: Int = AudioEngineStartCoordinator.defaultMaximumAbandonedWorkers,
+        queueFactory: @escaping QueueFactory = AudioEngineStartCoordinator.makeQueue
     ) {
         self.timeout = timeout
         self.maxAbandonedWorkers = max(1, maxAbandonedWorkers)
@@ -55,9 +56,9 @@ struct AudioEngineStartCoordinator: Sendable {
         work: @escaping Work<Value>,
         cleanup: @escaping @Sendable () -> Void
     ) -> AudioEngineStartOutcome<Value> {
-        let saturated = abandonedWorkers.withLock { $0 >= maxAbandonedWorkers }
-        if saturated {
-            return .timedOut
+        let activeAbandonedWorkers = abandonedWorkers.withLock { $0 }
+        if activeAbandonedWorkers >= maxAbandonedWorkers {
+            return .saturated(abandonedWorkers: activeAbandonedWorkers)
         }
 
         let token = AudioEngineStartToken()

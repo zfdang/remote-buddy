@@ -149,7 +149,47 @@ struct G9N9NButtonMappingTests {
             monitor.handleVendorGATTButtonEvent(button, isDown: false, model: .chromecastVoiceRemote)
             #expect(active.isEmpty)
             #expect(performed == [button])
+            #expect(monitor.status != LocalizedMessage("button_mapping.error.filter_unavailable"))
         }
+    }
+
+    @Test func vendorTVControlTestHelperRespectsBridgeLifecycleState() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        final class RecordingDelegate: BluetoothRemoteBridgeDelegate {
+            var events: [(RemoteButton, Bool)] = []
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridge(
+                _ bridge: BluetoothRemoteBridge,
+                didReceiveVendorButtonEvent button: RemoteButton,
+                isDown: Bool
+            ) {
+                events.append((button, isDown))
+            }
+        }
+        let delegate = RecordingDelegate()
+        let bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: delegate,
+            enabledFamilies: .allSupported
+        )
+        // Before ready, protocol data must be ignored.
+        #expect(bridge.simulateVendorTVControlPacketForTesting(Data([0x00, 0x00, 0x1A])) == false)
+        #expect(delegate.events.isEmpty)
+
+        bridge.simulateChromecastReadyStateForTesting()
+        #expect(bridge.simulateVendorTVControlPacketForTesting(Data([0x00, 0x00, 0x1A])) == true)
+        #expect(bridge.simulateVendorTVControlPacketForTesting(Data([0x01, 0x00, 0x1A])) == true)
+        #expect(delegate.events.count == 2)
+        #expect(delegate.events[0].0 == .power && delegate.events[0].1 == true)
+        #expect(delegate.events[1].0 == .power && delegate.events[1].1 == false)
     }
 
     @Test func iohidReleaseReportDoesNotCancelHeldVendorGATTButton() throws {

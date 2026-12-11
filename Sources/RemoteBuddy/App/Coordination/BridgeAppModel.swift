@@ -477,6 +477,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         voiceInputDestinationCoordinator.shutdown()
         voiceTapSession.shutdown()
         connections.stopAll()
+        vendorGATTButtonObservedProfileIDs.removeAll()
         voiceSession.end()
         releaseVoiceKeyIfNeeded()
         stopHIDMonitors()

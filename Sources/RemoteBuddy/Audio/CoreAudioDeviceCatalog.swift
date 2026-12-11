@@ -86,20 +86,22 @@ enum CoreAudioDeviceCatalog {
         ) == noErr else { return [] }
 
         let count = Int(size) / MemoryLayout<AudioDeviceID>.size
-        guard count > 0 else { return [] }
-        var deviceIDs = Array(repeating: AudioDeviceID(0), count: count)
-        let result = deviceIDs.withUnsafeMutableBufferPointer { buffer -> OSStatus in
-            guard let baseAddress = buffer.baseAddress else { return OSStatus(-1) }
-            return AudioObjectGetPropertyData(
-                AudioObjectID(kAudioObjectSystemObject),
-                &address,
-                0,
-                nil,
-                &size,
-                baseAddress
-            )
+        var deviceIDs: [AudioDeviceID] = []
+        if count > 0 {
+            deviceIDs = Array(repeating: AudioDeviceID(0), count: count)
+            let result = deviceIDs.withUnsafeMutableBufferPointer { buffer -> OSStatus in
+                guard let baseAddress = buffer.baseAddress else { return OSStatus(-1) }
+                return AudioObjectGetPropertyData(
+                    AudioObjectID(kAudioObjectSystemObject),
+                    &address,
+                    0,
+                    nil,
+                    &size,
+                    baseAddress
+                )
+            }
+            guard result == noErr else { return [] }
         }
-        guard result == noErr else { return [] }
 
         // Hidden devices (kAudioDevicePropertyIsHidden == 1) are omitted from
         // kAudioHardwarePropertyDevices by CoreAudio, so resolve our hidden
@@ -193,8 +195,10 @@ enum CoreAudioDeviceCatalog {
     static func companionInputDevice(for device: AudioDeviceInfo) -> AudioDeviceInfo? {
         guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return nil }
         return withPropertyLock {
-            devicesLocked(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: false)
-                .first { $0.uid == BuddyMicrophoneDevicePolicy.deviceUID }
+            guard let inputDeviceID = deviceIDByUIDLocked(BuddyMicrophoneDevicePolicy.deviceUID),
+                  channelCount(for: inputDeviceID, scope: kAudioDevicePropertyScopeInput) > 0
+            else { return nil }
+            return deviceInfo(for: inputDeviceID)
         }
     }
 
@@ -246,8 +250,10 @@ enum CoreAudioDeviceCatalog {
 
     private static func companionInputDeviceIDLocked(for device: AudioDeviceInfo) -> AudioDeviceID {
         guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return device.id }
-        return devicesLocked(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: false)
-            .first { $0.uid == BuddyMicrophoneDevicePolicy.deviceUID }?.id ?? device.id
+        guard let inputDeviceID = deviceIDByUIDLocked(BuddyMicrophoneDevicePolicy.deviceUID),
+              channelCount(for: inputDeviceID, scope: kAudioDevicePropertyScopeInput) > 0
+        else { return device.id }
+        return inputDeviceID
     }
 
     private static func deviceIDByUIDLocked(_ uid: String) -> AudioDeviceID? {

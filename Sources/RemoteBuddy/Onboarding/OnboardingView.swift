@@ -11,6 +11,8 @@ struct OnboardingView: View {
     }
 
     @ObservedObject var model: BridgeAppModel
+    @ObservedObject var devicePresentation: DeviceConnectionPresentation
+    @ObservedObject var audioPresentation: AudioPresentation
     @ObservedObject var settings: AppSettings
     @EnvironmentObject var localization: LocalizationStore
     @Environment(\.colorScheme) var colorScheme
@@ -82,7 +84,8 @@ struct OnboardingView: View {
         permissionOverrides: SystemPermissionOverrides? = nil
     ) {
         self.model = model
-
+        devicePresentation = model.devicePresentation
+        audioPresentation = model.audioPresentation
         settings = model.settings
         self.allowsHardwareMonitoring = allowsHardwareMonitoring
         self.systemFunctionKeyAvailableOverride = systemFunctionKeyAvailableOverride
@@ -177,7 +180,7 @@ struct OnboardingView: View {
                 break
             }
         }
-        .onReceive(model.$isConnected.removeDuplicates()) { isConnected in
+        .onReceive(devicePresentation.$isConnected.removeDuplicates()) { isConnected in
             guard isConnected else { return }
             routeConnectedPhysicalRemoteIfNeeded()
         }

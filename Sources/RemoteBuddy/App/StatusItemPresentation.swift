@@ -87,7 +87,7 @@ enum StatusItemPresentation: String, Equatable {
 
     @MainActor
     static func publisher(model: BridgeAppModel) -> AnyPublisher<Self, Never> {
-        publisher(physicalConnected: model.$isConnected.eraseToAnyPublisher(),
+        publisher(physicalConnected: model.devicePresentation.$isConnected.eraseToAnyPublisher(),
             isStreaming: model.$isStreaming.eraseToAnyPublisher(),
             isPreparing: model.$applicationIntegrationStatus.map { $0?.isPreparingVoiceInput == true }.eraseToAnyPublisher())
     }

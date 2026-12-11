@@ -1,9 +1,16 @@
 import SwiftUI
 
 struct G9N9NBluetoothLoggingSection: View {
-    @ObservedObject var model: BridgeAppModel
+    let model: BridgeAppModel
+    @ObservedObject var devicePresentation: DeviceConnectionPresentation
     @ObservedObject var settings: AppSettings
     @EnvironmentObject private var localization: LocalizationStore
+
+    init(model: BridgeAppModel, settings: AppSettings) {
+        self.model = model
+        self.devicePresentation = model.devicePresentation
+        self.settings = settings
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -27,7 +34,7 @@ struct G9N9NBluetoothLoggingSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     statusRow
 
-                    if model.btleServerLogRedactedObserved {
+                    if devicePresentation.btleServerLogRedactedObserved {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
@@ -73,7 +80,7 @@ struct G9N9NBluetoothLoggingSection: View {
     }
 
     private var statusRow: some View {
-        let (icon, tint, key): (String, Color, String) = switch model.bluetoothLoggingProfileStatus {
+        let (icon, tint, key): (String, Color, String) = switch devicePresentation.bluetoothLoggingProfileStatus {
         case .installed:
             ("checkmark.circle.fill", .green, "g9n9n.btle_log.status.installed")
         case .notInstalled:
@@ -86,7 +93,7 @@ struct G9N9NBluetoothLoggingSection: View {
                 .foregroundStyle(tint)
             Text(localization.text(key))
                 .font(.caption.weight(.medium))
-                .foregroundStyle(model.bluetoothLoggingProfileStatus == .installed ? .primary : .secondary)
+                .foregroundStyle(devicePresentation.bluetoothLoggingProfileStatus == .installed ? .primary : .secondary)
         }
     }
 }

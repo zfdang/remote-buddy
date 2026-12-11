@@ -101,6 +101,16 @@ enum CoreAudioDeviceCatalog {
         }
         guard result == noErr else { return [] }
 
+        // Hidden devices (kAudioDevicePropertyIsHidden == 1) are omitted from
+        // kAudioHardwarePropertyDevices by CoreAudio, so resolve our hidden
+        // output-only virtual sink explicitly by UID.
+        if scope == kAudioDevicePropertyScopeOutput,
+           !onlyDefaultCapable,
+           let hiddenOutputID = deviceIDByUIDLocked(BuddyMicrophoneDevicePolicy.outputDeviceUID),
+           !deviceIDs.contains(hiddenOutputID) {
+            deviceIDs.append(hiddenOutputID)
+        }
+
         var seenUIDs = Set<String>()
         return deviceIDs.compactMap { deviceID -> AudioDeviceInfo? in
             guard channelCount(for: deviceID, scope: scope) > 0,
@@ -238,6 +248,32 @@ enum CoreAudioDeviceCatalog {
         guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return device.id }
         return devicesLocked(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: false)
             .first { $0.uid == BuddyMicrophoneDevicePolicy.deviceUID }?.id ?? device.id
+    }
+
+    private static func deviceIDByUIDLocked(_ uid: String) -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var cfUID: CFString = uid as CFString
+        var deviceID = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = withUnsafePointer(to: &cfUID) { pointer in
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject),
+                &address,
+                UInt32(MemoryLayout<CFString>.size),
+                pointer,
+                &size,
+                &deviceID
+            )
+        }
+        guard status == noErr,
+              deviceID != AudioDeviceID(kAudioObjectUnknown),
+              deviceID != AudioDeviceID(kAudioObjectSystemObject)
+        else { return nil }
+        return deviceID
     }
 
     private static func defaultDevice(selector: AudioObjectPropertySelector) -> AudioDeviceInfo? {

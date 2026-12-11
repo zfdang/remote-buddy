@@ -32,6 +32,21 @@ struct LocalDiagnosticTests {
         #expect(!detail.contains("user supplied text"))
     }
 
+    @Test func diagnosticErrorPathsRedactCurrentHomeDirectoryOnly() {
+        #expect(AppLogger.redactedPath("/Users/alice/Library/Logs/RemoteBuddy/app.log", homeDirectoryPath: "/Users/alice") == "~/Library/Logs/RemoteBuddy/app.log")
+        #expect(AppLogger.redactedPath("/Users/alice", homeDirectoryPath: "/Users/alice/") == "~")
+        #expect(AppLogger.redactedPath("/Users/alice2/Library/Logs/app.log", homeDirectoryPath: "/Users/alice") == "/Users/alice2/Library/Logs/app.log")
+        #expect(AppLogger.redactedPath("/Library/Audio/Plug-Ins/HAL", homeDirectoryPath: "/Users/alice") == "/Library/Audio/Plug-Ins/HAL")
+
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let error = NSError(domain: NSCocoaErrorDomain, code: 260, userInfo: [
+            NSFilePathErrorKey: home + "/Library/Logs/RemoteBuddy/test.log",
+        ])
+        let detail = AppLogger.errorFields(error)
+        #expect(detail.contains("path=~/Library/Logs/RemoteBuddy/test.log"))
+        #expect(!detail.contains(home))
+    }
+
     @Test func disabledLoggingDoesNotCreateAnEventFile() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

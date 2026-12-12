@@ -163,6 +163,7 @@ extension BridgeAppModel {
             reason: event.rawValue
         )
         if event == .systemWillSleep || event == .sessionDidResignActive {
+            HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
             let closeReason = event == .systemWillSleep ? "system_sleep" : "session_inactive"
             // Also cancels any in-flight common-phrase insertion and clears routing ownership.
             commonPhrases.close(reason: closeReason)

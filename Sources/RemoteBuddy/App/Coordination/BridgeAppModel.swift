@@ -498,6 +498,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     func stop() {
+        HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
         applicationIntegrationController.stop()
         clearApplicationIntegrationStatus()
         commonPhrases.close(reason: "app_stop")

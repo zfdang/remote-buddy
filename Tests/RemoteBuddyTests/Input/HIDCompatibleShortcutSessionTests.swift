@@ -182,4 +182,19 @@ struct HIDCompatibleShortcutSessionTests {
             #expect(override.shortcutDeliveryMode == nil)
         }
     }
+
+    @Test(arguments: [ShortcutDeliveryMode.standard, .hidCompatible])
+    func injectorLogsWhyThePreviousChordEnded(mode: ShortcutDeliveryMode) {
+        let session = HIDCompatibleShortcutSession()
+        var completions: [String] = []
+        session.send(keyCode: 40, modifiers: leftControl, hardwareFlags: { [] }, eventPoster: { _ in true },
+                     logger: { if $0.contains("phase=completed") { completions.append($0) } })
+        #expect(KeyboardInjector.send(.customShortcut, shortcut: shortcut, shortcutDeliveryMode: mode,
+            accessibilityTrusted: { true }, secureInputEnabled: { false }, shortcutEventPoster: { _ in true },
+            hidShortcutSession: session, hidShortcutEventPoster: { _ in true }, shortcutHardwareFlags: { [] }))
+        session.flushPendingReleaseIfNeeded()
+        let reason = mode == .hidCompatible ? "preempted" : "flushed"
+        #expect(completions.count == 1)
+        #expect(completions.first?.contains("reason=\(reason) ") == true)
+    }
 }

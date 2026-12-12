@@ -224,8 +224,12 @@ enum KeyboardInjector {
         shortcutHardwareFlags rawShortcutFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
     ) -> Bool {
         guard action != .disabled else { return true }
-        // Finish the previous chord before another action samples HID state.
-        hidShortcutSession.flushPendingReleaseIfNeeded()
+        let usesHIDDelivery = action == .customShortcut && shortcutDeliveryMode == .hidCompatible
+            && shortcut?.supportsHIDCompatibleDelivery == true
+        // HID-to-HID preemption is serialized and logged inside the session.
+        if !usesHIDDelivery {
+            hidShortcutSession.flushPendingReleaseIfNeeded()
+        }
         let shortcutHardwareFlags = { hidShortcutSession.filteringReleasedModifiers(rawShortcutFlags()) }
         if action != .appSwitcher, transientAppSwitcher.isActive {
             guard transientAppSwitcher.confirm(restoreMinimizedWindows: false) else { return false }
@@ -430,7 +434,7 @@ enum KeyboardInjector {
                     return submitted
                 }
                 if !eventFlags.isEmpty {
-                    if shortcutDeliveryMode == .hidCompatible, shortcut.supportsHIDCompatibleDelivery {
+                    if usesHIDDelivery {
                         return hidShortcutSession.send(
                             keyCode: CGKeyCode(shortcut.keyCode),
                             modifiers: eventFlags,

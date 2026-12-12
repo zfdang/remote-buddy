@@ -155,18 +155,19 @@ struct AudioEngineStartCoordinatorTests {
             }
         )
 
-        let first = AsyncStream<Bool>.makeStream()
-        let startedAt = ProcessInfo.processInfo.systemUptime
+        let first = AsyncStream<(Bool, Duration)>.makeStream()
+        let startedAt = ContinuousClock.now
         output.configureAsync(deviceUID: device.uid) { ok in
-            first.continuation.yield(ok)
+            // Measure the audio queue's response, excluding delays resuming the test task.
+            first.continuation.yield((ok, startedAt.duration(to: .now)))
             first.continuation.finish()
         }
         var firstResults: [Bool] = []
-        for await value in first.stream { firstResults.append(value) }
-        let elapsed = ProcessInfo.processInfo.systemUptime - startedAt
-
+        for await (value, elapsed) in first.stream {
+            firstResults.append(value)
+            #expect(elapsed < .seconds(2))
+        }
         #expect(firstResults == [false])
-        #expect(elapsed < 2.0)
         #expect(attempts.current == 2)
         #expect(logs.values.contains {
             $0.contains("phase=timed_out") && $0.contains("last_stage=build_graph")

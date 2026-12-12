@@ -135,4 +135,24 @@ struct HIDCompatibleShortcutSessionTests {
         #expect(session.hasPendingRelease)
         session.flushPendingReleaseIfNeeded()
     }
+
+    @Test func scrollAndFocusShortcutIgnoreReleasedControl() throws {
+        let session = HIDCompatibleShortcutSession()
+        let control = leftControl
+        var observed: CGEventFlags = []
+        session.send(keyCode: 38, modifiers: control, hardwareFlags: { observed }, eventPoster: { _ in true })
+        observed = control
+        session.flushPendingReleaseIfNeeded()
+        var scrollFlags: CGEventFlags?
+        KeyboardInjector.postScrollWheel(lines: 1, session: session, hardwareFlags: { observed }) {
+            scrollFlags = $0.flags
+        }
+        #expect(try #require(scrollFlags).isEmpty)
+        var events: [CGEvent] = []
+        KeyboardInjector.postKey(code: 8, flags: .maskCommand, session: session,
+                                 hardwareFlags: { observed }, eventPoster: { _, event in events.append(event) })
+        #expect(events.count == 4)
+        #expect(events.allSatisfy { !$0.flags.contains(.maskControl) })
+        #expect(events.contains { $0.type == .keyDown && $0.flags.contains(.maskCommand) })
+    }
 }

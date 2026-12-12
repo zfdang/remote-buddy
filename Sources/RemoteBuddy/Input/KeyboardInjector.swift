@@ -221,9 +221,12 @@ enum KeyboardInjector {
         shortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post,
         hidShortcutSession: HIDCompatibleShortcutSession = .shared,
         hidShortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.postHID,
-        shortcutHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
+        shortcutHardwareFlags rawShortcutFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
     ) -> Bool {
         guard action != .disabled else { return true }
+        // Finish the previous chord before another action samples HID state.
+        hidShortcutSession.flushPendingReleaseIfNeeded()
+        let shortcutHardwareFlags = { hidShortcutSession.filteringReleasedModifiers(rawShortcutFlags()) }
         if action != .appSwitcher, transientAppSwitcher.isActive {
             guard transientAppSwitcher.confirm(restoreMinimizedWindows: false) else { return false }
         }
@@ -431,7 +434,7 @@ enum KeyboardInjector {
                         return hidShortcutSession.send(
                             keyCode: CGKeyCode(shortcut.keyCode),
                             modifiers: eventFlags,
-                            hardwareFlags: shortcutHardwareFlags,
+                            hardwareFlags: rawShortcutFlags,
                             eventPoster: hidShortcutEventPoster
                         )
                     }

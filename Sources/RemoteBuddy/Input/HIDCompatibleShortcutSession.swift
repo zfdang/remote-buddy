@@ -91,7 +91,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         }
 
         let observedAtStart = hardwareFlags()
-        let physicalAtStart = effectivePhysicalFlagsAtStartLocked(
+        let physicalAtStart = filteringReleasedModifiersLocked(
             observed: observedAtStart,
             now: startedAt
         )
@@ -169,6 +169,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
             )
             if !ownedFlags.isEmpty {
                 unconfirmedReleasedModifiers.formUnion(ownedFlags)
+                unconfirmedReleasedModifiers.formIntersection(hardwareFlags())
                 lastReleaseUptime = uptime()
             }
             let elapsed = Int(max(0, uptime() - startedAt) * 1_000)
@@ -251,7 +252,10 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         )
 
         if !pending.ownedFlags.isEmpty {
+            // A clean snapshot confirms release immediately. A later physical press
+            // of the same key must not be mistaken for our previous chord.
             unconfirmedReleasedModifiers.formUnion(pending.ownedFlags)
+            unconfirmedReleasedModifiers.formIntersection(pending.hardwareFlags())
             lastReleaseUptime = uptime()
         }
 
@@ -296,7 +300,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
                 : event.flags.intersection([.maskSecondaryFn, .maskNumericPad])
             let physical = ShortcutEventSequence.hardwareFlags(
                 hardwareFlags(),
-                excludingOwned: ownedFlags
+                excludingOwned: ownedFlags.union(unconfirmedReleasedModifiers)
             )
             event.flags = synthetic.union(physical).union(intrinsicKeyFlags)
             event.setIntegerValueField(.eventSourceUserData, value: KeyboardInjector.syntheticEventMarker)
@@ -339,7 +343,13 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         return cleanupFailed
     }
 
-    private func effectivePhysicalFlagsAtStartLocked(
+    func filteringReleasedModifiers(_ observed: CGEventFlags) -> CGEventFlags {
+        lock.lock()
+        defer { lock.unlock() }
+        return filteringReleasedModifiersLocked(observed: observed, now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func filteringReleasedModifiersLocked(
         observed: CGEventFlags,
         now: TimeInterval
     ) -> CGEventFlags {

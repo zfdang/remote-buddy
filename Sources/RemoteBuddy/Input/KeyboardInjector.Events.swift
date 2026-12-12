@@ -173,7 +173,9 @@ extension KeyboardInjector {
         )
         down.post(tap: .cghidEventTap)
         up.flags = KeyboardHardwareModifierPolicy.sanitizedEventFlags(
-            flags.union(KeyboardHardwareModifierPolicy.currentForMappedAction())
+            flags.union(HIDCompatibleShortcutSession.shared.filteringReleasedModifiers(
+                KeyboardHardwareModifierPolicy.currentForMappedAction()
+            ))
         )
         AppLogger.shared.write(
             "MAPPED KEY EVENT key_code=\(code) edge=up " +
@@ -288,7 +290,11 @@ extension KeyboardInjector {
             marker: syntheticEventMarker,
             excludingOwnedModifiers: excludingOwnedModifiers,
             isAutorepeat: isAutorepeat,
-            hardwareFlags: { KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags()) })
+            hardwareFlags: {
+                HIDCompatibleShortcutSession.shared.filteringReleasedModifiers(
+                    KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags())
+                )
+            })
     }
 
     static func keyEventType(code: CGKeyCode, isDown: Bool) -> CGEventType {

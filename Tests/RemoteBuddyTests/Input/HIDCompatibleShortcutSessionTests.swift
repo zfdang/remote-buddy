@@ -1,0 +1,112 @@
+import AppKit
+import Testing
+@testable import RemoteBuddy
+
+@MainActor
+struct HIDCompatibleShortcutSessionTests {
+    private let shortcut = CustomKeyboardShortcut(keyCode: 38, modifierFlags: [.control], keyLabel: "J")
+    private let leftControl = ShortcutEventSequence.modifierFlags(for: 59)
+
+    @Test func standardShortcutFlushesHIDBeforeSamplingStaleFlags() {
+        let session = HIDCompatibleShortcutSession()
+        var keys: [Int64] = []
+        var observed: CGEventFlags = []
+        var copyFlags: CGEventFlags = []
+        let capture: (CGEvent) -> Bool = { event in
+            let key = event.getIntegerValueField(.keyboardEventKeycode)
+            keys.append(key)
+            if key == 8 { copyFlags = event.flags }
+            return true
+        }
+        #expect(KeyboardInjector.send(.customShortcut, shortcut: shortcut, shortcutDeliveryMode: .hidCompatible,
+            accessibilityTrusted: { true }, secureInputEnabled: { false }, shortcutEventPoster: { _ in false },
+            hidShortcutSession: session, hidShortcutEventPoster: capture, shortcutHardwareFlags: { observed }))
+        #expect(session.hasPendingRelease)
+        observed = leftControl
+        #expect(KeyboardInjector.send(.commandCopy, accessibilityTrusted: { true }, secureInputEnabled: { false },
+            shortcutEventPoster: capture, hidShortcutSession: session, shortcutHardwareFlags: { observed }))
+        #expect(keys == [59, 38, 38, 59, 55, 8, 8, 55])
+        #expect(copyFlags.contains(.maskCommand))
+        #expect(!copyFlags.contains(.maskControl))
+        #expect(!session.hasPendingRelease)
+    }
+
+    @Test func scheduledReleaseAndBasicKeyBothFinishTheChord() {
+        let session = HIDCompatibleShortcutSession()
+        var release: (() -> Void)?
+        var keys: [Int64] = []
+        for waitForRelease in [true, false] {
+            session.send(keyCode: 38, modifiers: leftControl, hardwareFlags: { [] }, eventPoster: {
+                keys.append($0.getIntegerValueField(.keyboardEventKeycode))
+                return true
+            }, holdScheduler: { _, callback in
+                release = callback
+                return ScheduledOperation {}
+            })
+            if waitForRelease { release?() }
+            #expect(KeyboardInjector.send(.escape, accessibilityTrusted: { true }, secureInputEnabled: { false },
+                keyPoster: { code, _ in keys.append(Int64(code)) }, hidShortcutSession: session))
+            release?()
+            #expect(keys == [59, 38, 38, 59, 53])
+            keys.removeAll()
+        }
+    }
+
+    @Test func confirmedReleasePreservesNewPhysicalControlPress() {
+        let session = HIDCompatibleShortcutSession()
+        var keys: [Int64] = []
+        var observed: CGEventFlags = []
+        var now = 1.0
+        func send() {
+            session.send(keyCode: 38, modifiers: leftControl, hardwareFlags: { observed }, eventPoster: {
+                keys.append($0.getIntegerValueField(.keyboardEventKeycode))
+                return true
+            }, holdDuration: 0, uptime: { now })
+        }
+        send()
+        #expect(keys == [59, 38, 38, 59])
+        keys.removeAll()
+        observed = leftControl
+        now += 0.1
+        send()
+        #expect(keys == [38, 38])
+    }
+
+    @Test func preemptionAndShutdownReleaseEachChordOnce() {
+        let session = HIDCompatibleShortcutSession()
+        var callbacks: [() -> Void] = []
+        var keys: [Int64] = []
+        for key: CGKeyCode in [38, 40] {
+            session.send(keyCode: key, modifiers: leftControl, hardwareFlags: { [] }, eventPoster: {
+                keys.append($0.getIntegerValueField(.keyboardEventKeycode))
+                return true
+            }, holdScheduler: { delay, release in
+                #expect(delay == 0.09)
+                callbacks.append(release)
+                return ScheduledOperation {}
+            })
+        }
+        callbacks.first?()
+        #expect(session.hasPendingRelease)
+        session.flushPendingReleaseIfNeeded()
+        callbacks.last?()
+        session.flushPendingReleaseIfNeeded()
+        #expect(keys == [59, 38, 38, 59, 59, 40, 40, 59])
+        #expect(!session.hasPendingRelease)
+    }
+
+    @Test(arguments: ButtonTrigger.allCases)
+    func deliveryModeRoundTripsWithApplicationOverride(trigger: ButtonTrigger) {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(id)
+        let hid = ConfiguredButtonAction(action: .customShortcut, shortcut: shortcut, shortcutDeliveryMode: .hidCompatible)
+        let standard = ConfiguredButtonAction(action: .customShortcut, shortcut: shortcut)
+        settings.setBaseBinding(hid, for: .mute, trigger: trigger, profileID: id)
+        settings.setApplicationScopedAction(standard, bundleID: "test.app", button: .mute, trigger: trigger)
+        let restored = AppSettings(defaults: defaults)
+        #expect(restored.configuredAction(for: .mute, trigger: trigger, profileID: id) == hid)
+        #expect(restored.applicationScopedAction(bundleID: "test.app", button: .mute, trigger: trigger) == standard)
+    }
+}

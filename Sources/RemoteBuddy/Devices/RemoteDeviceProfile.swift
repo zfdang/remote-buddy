@@ -65,9 +65,11 @@ struct RemoteDeviceMappings: Codable, Equatable {
         self.buttonShortcuts = Dictionary(
             uniqueKeysWithValues: buttonShortcuts.map { ($0.key.rawValue, $0.value) }
         )
-        let encodedDeliveryModes = Dictionary(
+        let encodedDeliveryModes: [String: ShortcutDeliveryMode] = Dictionary(
             uniqueKeysWithValues: buttonShortcutDeliveryModes.compactMap { button, mode in
-                mode == .hidCompatible ? (button.rawValue, mode) : nil
+                guard mode == .hidCompatible, buttonBindings[button] == .customShortcut,
+                      buttonShortcuts[button]?.supportsHIDCompatibleDelivery == true else { return nil }
+                return (button.rawValue, mode)
             }
         )
         self.buttonShortcutDeliveryModes = encodedDeliveryModes.isEmpty ? nil : encodedDeliveryModes
@@ -108,7 +110,8 @@ struct RemoteDeviceMappings: Codable, Equatable {
 
     var parsedButtonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] {
         Dictionary(uniqueKeysWithValues: (buttonShortcutDeliveryModes ?? [:]).compactMap { key, value in
-            guard value == .hidCompatible else { return nil }
+            guard value == .hidCompatible, buttonBindings[key] == .customShortcut,
+                  buttonShortcuts[key]?.supportsHIDCompatibleDelivery == true else { return nil }
             return RemoteButton(rawValue: key).map { ($0, value) }
         })
     }

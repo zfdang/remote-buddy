@@ -226,7 +226,7 @@ extension AppSettings {
     func setShortcut(_ shortcut: CustomKeyboardShortcut?, for button: RemoteButton) {
         withMappingEdit {
             buttonShortcuts[button] = shortcut
-            if shortcut == nil {
+            if shortcut?.supportsHIDCompatibleDelivery != true {
                 buttonShortcutDeliveryModes.removeValue(forKey: button)
             }
         }
@@ -869,6 +869,7 @@ extension AppSettings {
             return
         }
         binding.shortcut = shortcut
+        binding.shortcutDeliveryMode = binding.storedShortcutDeliveryMode
         bindings[trigger] = binding
         secondaryButtonBindings[button] = bindings
     }

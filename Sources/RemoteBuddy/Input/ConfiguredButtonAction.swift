@@ -32,8 +32,13 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var urlString: String?
     var phraseText: String?
 
+    var storedShortcutDeliveryMode: ShortcutDeliveryMode? {
+        guard action == .customShortcut, shortcut?.supportsHIDCompatibleDelivery == true else { return nil }
+        return shortcutDeliveryMode == .hidCompatible ? .hidCompatible : nil
+    }
+
     var effectiveShortcutDeliveryMode: ShortcutDeliveryMode {
-        shortcutDeliveryMode ?? .standard
+        storedShortcutDeliveryMode ?? .standard
     }
 
     init(
@@ -46,10 +51,23 @@ struct ConfiguredButtonAction: Codable, Equatable {
     ) {
         self.action = action
         self.shortcut = shortcut
-        self.shortcutDeliveryMode = shortcutDeliveryMode == .hidCompatible ? .hidCompatible : nil
+        self.shortcutDeliveryMode = shortcutDeliveryMode
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
         self.phraseText = phraseText
+        self.shortcutDeliveryMode = storedShortcutDeliveryMode
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            action: values.decode(ButtonAction.self, forKey: .action),
+            shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
+            shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
+            applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
+            urlString: values.decodeIfPresent(String.self, forKey: .urlString),
+            phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
+        )
     }
 
     static let disabled = ConfiguredButtonAction(action: .disabled, shortcut: nil)
@@ -58,14 +76,10 @@ struct ConfiguredButtonAction: Codable, Equatable {
     /// stale fields left behind when switching from another action type.
     func normalizedForAction() -> ConfiguredButtonAction {
         let normalizedShortcut = action.usesShortcutConfiguration ? shortcut : nil
-        let normalizedDeliveryMode: ShortcutDeliveryMode? =
-            action == .customShortcut && normalizedShortcut != nil && effectiveShortcutDeliveryMode == .hidCompatible
-                ? .hidCompatible
-                : nil
         return ConfiguredButtonAction(
             action: action,
             shortcut: normalizedShortcut,
-            shortcutDeliveryMode: normalizedDeliveryMode,
+            shortcutDeliveryMode: storedShortcutDeliveryMode,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil

@@ -155,4 +155,31 @@ struct HIDCompatibleShortcutSessionTests {
         #expect(events.allSatisfy { !$0.flags.contains(.maskControl) })
         #expect(events.contains { $0.type == .keyDown && $0.flags.contains(.maskCommand) })
     }
+
+    @Test(arguments: ButtonTrigger.allCases)
+    func unsupportedKeysDropHIDModeOnEditAndReload(trigger: ButtonTrigger) throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(id)
+        for key in [CustomKeyboardShortcut(keyCode: 38, modifierFlags: [], keyLabel: "J"),
+                    CustomKeyboardShortcut(keyCode: 59, modifierFlags: [.control], keyLabel: "Ctrl")] {
+            let hid = ConfiguredButtonAction(action: .customShortcut, shortcut: shortcut, shortcutDeliveryMode: .hidCompatible)
+            settings.setBaseBinding(hid, for: .mute, trigger: trigger, profileID: id)
+            settings.setShortcut(key, for: .mute, trigger: trigger)
+            #expect(settings.configuredAction(for: .mute, trigger: trigger).shortcutDeliveryMode == nil)
+            var invalid = hid
+            invalid.shortcut = key
+            let data = try JSONEncoder().encode(invalid)
+            let decoded = try JSONDecoder().decode(ConfiguredButtonAction.self, from: data)
+            #expect(decoded.shortcutDeliveryMode == nil)
+            settings.setBaseBinding(invalid, for: .mute, trigger: trigger, profileID: id)
+            settings.setApplicationScopedAction(invalid, bundleID: "test.app", button: .home, trigger: trigger)
+            let restored = AppSettings(defaults: defaults)
+            #expect(restored.configuredAction(for: .mute, trigger: trigger).shortcutDeliveryMode == nil)
+            let override = restored.applicationScopedAction(bundleID: "test.app", button: .home, trigger: trigger)
+            #expect(override.shortcut == key)
+            #expect(override.shortcutDeliveryMode == nil)
+        }
+    }
 }

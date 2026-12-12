@@ -136,13 +136,7 @@ final class AppSettings: ObservableObject {
                         } else {
                             parsedShortcuts.removeValue(forKey: button)
                         }
-                        if configured.action == .customShortcut,
-                           configured.shortcut != nil,
-                           configured.effectiveShortcutDeliveryMode == .hidCompatible {
-                            parsedDeliveryModes[button] = .hidCompatible
-                        } else {
-                            parsedDeliveryModes.removeValue(forKey: button)
-                        }
+                        parsedDeliveryModes[button] = configured.storedShortcutDeliveryMode
                         if let appID = configured.applicationProfileID {
                             parsedAppIDs[button] = appID
                         } else {
@@ -162,11 +156,7 @@ final class AppSettings: ObservableObject {
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
                         var stored = configured
-                        stored.shortcutDeliveryMode = configured.action == .customShortcut
-                            && configured.shortcut != nil
-                            && configured.effectiveShortcutDeliveryMode == .hidCompatible
-                            ? .hidCompatible
-                            : nil
+                        stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
                         stored.phraseText = configured.action == .textSnippet
                             ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                             : nil
@@ -192,13 +182,7 @@ final class AppSettings: ObservableObject {
                     } else {
                         buttonShortcuts.removeValue(forKey: button)
                     }
-                    if configured.action == .customShortcut,
-                       configured.shortcut != nil,
-                       configured.effectiveShortcutDeliveryMode == .hidCompatible {
-                        buttonShortcutDeliveryModes[button] = .hidCompatible
-                    } else {
-                        buttonShortcutDeliveryModes.removeValue(forKey: button)
-                    }
+                    buttonShortcutDeliveryModes[button] = configured.storedShortcutDeliveryMode
                     if let appID = configured.applicationProfileID {
                         buttonApplicationProfileIDs[button] = appID
                     } else {
@@ -218,11 +202,7 @@ final class AppSettings: ObservableObject {
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]
                     var stored = configured
-                    stored.shortcutDeliveryMode = configured.action == .customShortcut
-                        && configured.shortcut != nil
-                        && configured.effectiveShortcutDeliveryMode == .hidCompatible
-                        ? .hidCompatible
-                        : nil
+                    stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
                     stored.phraseText = configured.action == .textSnippet
                         ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                         : nil

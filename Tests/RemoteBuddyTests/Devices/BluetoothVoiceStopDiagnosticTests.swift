@@ -61,11 +61,13 @@ struct BluetoothVoiceStopDiagnosticTests {
     @Test func drainingAnOldStreamDoesNotSetTheNewStreamsStopReason() async {
         let defaults = EphemeralUserDefaults()
         let delegate = Delegate()
+        let clock = ControlledTestScheduler()
         let queue = DispatchQueue(label: "voice-stop-overlap")
         var logs: [String] = []
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
             enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue),
-            voiceDiagnosticLogger: { logs.append($0) })
+            voiceDiagnosticLogger: { logs.append($0) },
+            scheduleMicrophoneClose: clock.voiceSchedule)
         defer { bridge.stop() }
         bridge.testingControlWriteHandler = { _ in true }
         bridge.simulateT1ReadyStateForTesting()
@@ -110,9 +112,11 @@ struct BluetoothVoiceStopDiagnosticTests {
     @Test func rejectUnsupportedAudioResetsVoiceState() async {
         let defaults = EphemeralUserDefaults()
         let delegate = Delegate()
+        let clock = ControlledTestScheduler()
         let queue = DispatchQueue(label: "voice-stop-reject")
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue))
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue),
+            scheduleMicrophoneClose: clock.voiceSchedule)
         defer { bridge.stop() }
         bridge.simulateT1ReadyStateForTesting()
         func flush() async {
@@ -133,9 +137,11 @@ struct BluetoothVoiceStopDiagnosticTests {
     @Test func failInitializationResetsVoiceState() async {
         let defaults = EphemeralUserDefaults()
         let delegate = Delegate()
+        let clock = ControlledTestScheduler()
         let queue = DispatchQueue(label: "voice-stop-fail")
         let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: defaults), delegate: delegate,
-            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue))
+            enabledFamilies: .allSupported, audioPipeline: BluetoothAudioPipeline(queue: queue),
+            scheduleMicrophoneClose: clock.voiceSchedule)
         defer { bridge.stop() }
         bridge.simulateT1ReadyStateForTesting()
         func flush() async {

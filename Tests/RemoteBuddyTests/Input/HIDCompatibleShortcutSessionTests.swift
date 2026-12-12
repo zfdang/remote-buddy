@@ -109,4 +109,30 @@ struct HIDCompatibleShortcutSessionTests {
         #expect(restored.configuredAction(for: .mute, trigger: trigger, profileID: id) == hid)
         #expect(restored.applicationScopedAction(bundleID: "test.app", button: .mute, trigger: trigger) == standard)
     }
+
+    @Test func staleRecoveryCannotReleaseANewChord() throws {
+        let session = HIDCompatibleShortcutSession()
+        var retry: (() -> Void)?
+        var releases = 0
+        session.send(keyCode: 38, modifiers: leftControl, hardwareFlags: { [] }, eventPoster: { event in
+            if event.type == .flagsChanged && event.flags.isEmpty {
+                releases += 1
+                return false
+            }
+            return true
+        }, holdDuration: 0, recoveryScheduler: { _, callback in
+            retry = callback
+            return ScheduledOperation {}
+        }, uptime: { 1 })
+        let lateCallback = try #require(retry)
+        #expect(releases == 2)
+        let staleFlags = leftControl
+        session.send(keyCode: 40, modifiers: leftControl, hardwareFlags: { staleFlags },
+                     eventPoster: { _ in true }, uptime: { 2 })
+        #expect(session.activeOwnedModifiers == leftControl)
+        lateCallback()
+        #expect(releases == 2)
+        #expect(session.hasPendingRelease)
+        session.flushPendingReleaseIfNeeded()
+    }
 }

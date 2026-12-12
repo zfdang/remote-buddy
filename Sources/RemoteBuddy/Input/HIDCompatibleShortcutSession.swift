@@ -28,6 +28,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
 
     private let lock = NSRecursiveLock()
     private var generation: UInt64 = 0
+    private var recoveries: [CGKeyCode: (id: UUID, operation: ScheduledOperation)] = [:]
     private var pendingRelease: PendingRelease?
     private var unconfirmedReleasedModifiers: CGEventFlags = []
     private var lastReleaseUptime: TimeInterval = 0
@@ -96,6 +97,8 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
             now: startedAt
         )
         let owned = selectedModifiers.filter { modifier in
+            // An earlier failed release can still appear held after the snapshot window.
+            if recoveries[modifier.key] != nil { return true }
             if modifier.sideSpecific {
                 return !physicalAtStart.contains(modifier.deviceBit)
             }
@@ -136,6 +139,8 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         }
 
         for modifier in owned {
+            // This press takes over cleanup for this key. Keep unrelated retries alive.
+            recoveries.removeValue(forKey: modifier.key)?.operation.cancel()
             synthetic.formUnion(modifier.flag)
             synthetic.formUnion(modifier.deviceBit)
             attemptedModifiers.append(modifier)
@@ -384,14 +389,18 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
             logger("HID SHORTCUT RECOVERY result=exhausted attempts=8")
             return
         }
-        _ = schedule(min(1, 0.05 * pow(2, Double(attempt)))) { [weak self] in
+        let id = UUID()
+        let operation = schedule(min(1, 0.05 * pow(2, Double(attempt)))) { [weak self] in
             guard let self else { return }
             self.lock.lock()
             defer { self.lock.unlock() }
+            guard self.recoveries[modifier.key]?.id == id else { return }
+            self.recoveries.removeValue(forKey: modifier.key)
+            let active = self.pendingRelease?.ownedFlags ?? []
             let physical = ShortcutEventSequence.hardwareFlags(
-                hardwareFlags(),
+                self.filteringReleasedModifiers(hardwareFlags()),
                 excludingOwned: ownedFlags
-            )
+            ).union(active)
             if let event = CGEvent(keyboardEventSource: source, virtualKey: modifier.key, keyDown: false) {
                 event.type = .flagsChanged
                 event.flags = physical
@@ -409,5 +418,6 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
                 attempt: attempt + 1
             )
         }
+        recoveries[modifier.key] = (id, operation)
     }
 }

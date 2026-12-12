@@ -419,9 +419,9 @@
     </details>
 
     <details class="troubleshooting-card" id="shortcut-hid-mode">
-      <summary><span class="troubleshooting-question">What does “Use HID compatibility mode” in Custom Shortcut do, and when should I enable it?</span></summary>
+      <summary><span class="troubleshooting-question">When should I enable HID compatibility mode?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>When to use it:</strong> Most apps (browsers, editors, and standard menu shortcuts) work out of the box with the default mode. Enable <strong>Use HID compatibility mode</strong> in the bottom-left corner of the Custom Shortcut editor when a <strong>global hotkey</strong> (such as Doubao IME’s text cleanup shortcut <code>⌃⇧J</code> or other input-method / background-daemon hotkeys) works on your physical keyboard but does not respond when triggered from the remote.</p>
+        <p><strong>Normally, leave this off.</strong> Try the same shortcut on your keyboard and on the remote. Only if it works on the keyboard but fails on the remote in default mode should you try enabling HID compatibility mode in the lower-left corner of the Custom Shortcut window. Doubao text cleanup is one example.</p>
         <p><strong>Why default mode can be ignored by some global hotkeys:</strong></p>
         <ul>
           <li><strong>Different macOS event-tap layer:</strong> Default mode posts shortcuts at the session layer (<code>.cgSessionEventTap</code>), which is fast and minimally intrusive. Some input methods and global hotkey listeners tap keyboard events earlier at the HID layer (<code>.cghidEventTap</code>), so session-layer events bypass them completely.</li>

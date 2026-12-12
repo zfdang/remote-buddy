@@ -419,9 +419,9 @@
     </details>
 
     <details class="troubleshooting-card" id="shortcut-hid-mode">
-      <summary><span class="troubleshooting-question">自定义快捷键里的「使用 HID 兼容模式发送」有什么用？什么时候需要勾选？</span></summary>
+      <summary><span class="troubleshooting-question">什么时候才需要开启 HID 兼容模式？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>适用场景：</strong>绝大多数软件（如浏览器、编辑器、系统菜单快捷键）使用默认模式即可正常触发。如果你把某个按键映射成<strong>全局快捷键</strong>（例如豆包输入法的「文字整理」<code>⌃⇧J</code>、部分输入法或全局工具热键），发现用实体键盘能触发、但用遥控器按了没反应，就可以在自定义快捷键弹窗左下角勾选<strong>「使用 HID 兼容模式发送」</strong>。</p>
+        <p><strong>通常请保持关闭。</strong>先用实体键盘和遥控器分别试一次同一组快捷键。只有实体键盘能触发、遥控器用默认方式却无法触发时，才尝试在自定义快捷键窗口左下角勾选「HID 兼容模式」。例如，豆包输入法的「文字整理」可能需要这个选项。</p>
         <p><strong>为什么默认模式有时触发不了？</strong></p>
         <ul>
           <li><strong>注入层级不同：</strong>默认模式通过 macOS 会话层（<code>.cgSessionEventTap</code>）向当前前台应用发送快捷键，响应快、对其他按键影响最小；但部分输入法和全局热键工具是在更底层的系统事件入口（<code>.cghidEventTap</code>）监听按键的，会话层发送的事件会被它们跳过。</li>

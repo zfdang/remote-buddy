@@ -417,6 +417,25 @@
         <p><strong>Input limits:</strong> Text is never written under secure input (such as password fields). If the target is not an editable text field or the cursor target changes, the action is rejected and surfaced in the UI instead of writing to the wrong place.</p>
       </div>
     </details>
+
+    <details class="troubleshooting-card" id="shortcut-hid-mode">
+      <summary><span class="troubleshooting-question">When should I enable HID compatibility mode?</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>Normally, leave this off.</strong> Try the same shortcut on your keyboard and on the remote. Only if it works on the keyboard but fails on the remote in default mode should you try enabling HID compatibility mode in the lower-left corner of the Custom Shortcut window. Doubao text cleanup is one example.</p>
+        <p><strong>Why default mode can be ignored by some global hotkeys:</strong></p>
+        <ul>
+          <li><strong>Different macOS event-tap layer:</strong> Default mode posts shortcuts at the session layer (<code>.cgSessionEventTap</code>), which is fast and minimally intrusive. Some input methods and global hotkey listeners tap keyboard events earlier at the HID layer (<code>.cghidEventTap</code>), so session-layer events bypass them completely.</li>
+          <li><strong>Key hold duration:</strong> Default mode dispatches key-down and key-up back-to-back with no delay, while some global listeners expect a brief hold before recognizing a chord. HID compatibility mode posts at the HID layer and holds the combination for roughly 90 ms before releasing it.</li>
+        </ul>
+        <p><strong>Recommendations:</strong></p>
+        <ol>
+          <li><strong>Leave it off by default:</strong> Regular app shortcuts (copy/paste, reload, tab switching, command palette, etc.) do not need this option.</li>
+          <li><strong>Enable per shortcut only when needed:</strong> The setting applies only to that individual custom shortcut and requires a key combination with at least one modifier key (<code>Control</code>, <code>Option</code>, <code>Shift</code>, or <code>Command</code>).</li>
+          <li><strong>Still not triggering?</strong> Verify Accessibility / global shortcut permissions in System Settings and make sure focus is not inside a password field or other <a class="text-link" href="#secure-input">Secure Input</a> context.</li>
+          <li>Avoid typing on the physical keyboard while a compatible shortcut is being sent. Pressing the same modifier on the same side near release can cause the shortcut to behave unexpectedly.</li>
+        </ol>
+      </div>
+    </details>
   </section>
 
   <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">

@@ -1339,6 +1339,11 @@
 
 "shortcut.keyboard.help" = "点击修饰键和普通按键来组合快捷键，也可以直接录入。左右按键分别设置。";
 "shortcut.keyboard.use_shortcut" = "使用此快捷键";
+"shortcut.keyboard.hid_mode" = "HID 兼容模式（通常请保持关闭）";
+"shortcut.keyboard.hid_mode.help" = "仅当同一快捷键用实体键盘能触发、用遥控器却无效时，才尝试开启（如豆包输入法的「文字整理」）。";
+"shortcut.keyboard.hid_mode.unsupported_help" = "仅带修饰键的组合快捷键（如 Ctrl/Option/Shift/Command + 字母）支持 HID 兼容模式。";
+"shortcut.keyboard.hid_mode.faq_link" = "说明 (FAQ) ↗";
+"shortcut.keyboard.hid_mode.badge" = "HID 兼容";
 "voice.keyboard.caps_unsupported" = "语音热键不支持 Caps Lock，请选择其他按键。";
 "shortcut.standalone_modifier.left_control_short" = "左 Ctrl";
 "shortcut.standalone_modifier.right_control_short" = "右 Ctrl";

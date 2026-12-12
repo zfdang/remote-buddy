@@ -395,8 +395,9 @@ extension SettingsView {
                 shortcut: configured.action == action ? configured.shortcut : nil,
                 purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
                 baseVoiceMode: action == .toggleTemporaryVoiceShortcut ? settings.voiceKeyMode : nil,
-                onSelect: { shortcut in
-                    setMappingShortcut(shortcut, action: action, for: button, trigger: trigger)
+                deliveryMode: configured.action == action ? configured.effectiveShortcutDeliveryMode : .standard,
+                onSelect: { shortcut, deliveryMode in
+                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode, for: button, trigger: trigger)
                     shortcutCaptureTarget = nil
                 }, onCancel: { shortcutCaptureTarget = nil }
             )
@@ -541,11 +542,24 @@ extension SettingsView {
         configured: ConfiguredButtonAction
     ) -> some View {
         let target = ShortcutEditingTarget(button: button, trigger: trigger)
+        let showsHIDBadge = configured.action == .customShortcut
+            && configured.effectiveShortcutDeliveryMode == .hidCompatible
+            && (configured.shortcut?.supportsHIDCompatibleDelivery ?? false)
         HStack(spacing: 10) {
-            Text(configured.shortcut?.detailedDisplayName(using: localization, showsModifierSymbols: true)
-                 ?? localization.text("shortcut.editor.not_recorded"))
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Text(configured.shortcut?.detailedDisplayName(using: localization, showsModifierSymbols: true)
+                     ?? localization.text("shortcut.editor.not_recorded"))
+                    .font(.headline)
+                if showsHIDBadge {
+                    Text(localization.text("shortcut.keyboard.hid_mode.badge"))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(localization.text("shortcut.keyboard.choose")) {
                 applicationShortcutCaptureProfileID = nil
                 shortcutCaptureAction = configured.action

@@ -108,7 +108,9 @@ extension KeyboardInjector {
     }
 
     private static func currentSyntheticOwnedModifiers() -> CGEventFlags {
-        HeldVoiceShortcut.shared.activeOwnedModifiers.union(AppSwitcherSession.activeSyntheticModifiers)
+        HeldVoiceShortcut.shared.activeOwnedModifiers
+            .union(AppSwitcherSession.activeSyntheticModifiers)
+            .union(HIDCompatibleShortcutSession.shared.activeOwnedModifiers)
     }
 
     @discardableResult
@@ -155,29 +157,36 @@ extension KeyboardInjector {
         return cleared
     }
 
-    static func postKey(code: CGKeyCode, flags: CGEventFlags = []) {
+    static func postKey(
+        code: CGKeyCode, flags: CGEventFlags = [],
+        session: HIDCompatibleShortcutSession = .shared,
+        hardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction,
+        eventPoster: @escaping (CGEventTapLocation, CGEvent) -> Void = { $1.post(tap: $0) }
+    ) {
+        session.flushPendingReleaseIfNeeded()
         _ = clearPhantomHIDModifiersIfNeeded()
         if !flags.isEmpty {
             _ = ShortcutEventSequence.send(keyCode: code, modifiers: flags,
-                hardwareFlags: KeyboardHardwareModifierPolicy.currentForMappedAction, eventPoster: ShortcutEventSequence.post)
+                hardwareFlags: { session.filteringReleasedModifiers(hardwareFlags()) },
+                eventPoster: { ShortcutEventSequence.post($0, eventPoster: eventPoster) })
             return
         }
-        guard let down = makeMappedKeyEvent(code: code, isDown: true, flags: flags),
-              let up = makeMappedKeyEvent(code: code, isDown: false, flags: flags)
+        guard let down = makeMappedKeyEvent(code: code, isDown: true, flags: flags, session: session, hardwareFlags: hardwareFlags),
+              let up = makeMappedKeyEvent(code: code, isDown: false, flags: flags, session: session, hardwareFlags: hardwareFlags)
         else { return }
         AppLogger.shared.write(
             "MAPPED KEY EVENT key_code=\(code) edge=down " +
                 "modifier_flags=\(down.flags.rawValue) result=submitted target_response=unknown"
         )
-        down.post(tap: .cghidEventTap)
+        eventPoster(.cghidEventTap, down)
         up.flags = KeyboardHardwareModifierPolicy.sanitizedEventFlags(
-            flags.union(KeyboardHardwareModifierPolicy.currentForMappedAction())
+            flags.union(session.filteringReleasedModifiers(hardwareFlags()))
         )
         AppLogger.shared.write(
             "MAPPED KEY EVENT key_code=\(code) edge=up " +
                 "modifier_flags=\(up.flags.rawValue) result=submitted target_response=unknown"
         )
-        up.post(tap: .cghidEventTap)
+        eventPoster(.cghidEventTap, up)
     }
 
     static func postKeyState(
@@ -278,6 +287,7 @@ extension KeyboardInjector {
         code: CGKeyCode, isDown: Bool, flags: CGEventFlags,
         excludingOwnedModifiers: CGEventFlags = [],
         isAutorepeat: Bool = false,
+        session: HIDCompatibleShortcutSession = .shared,
         hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.current
     ) -> CGEvent? {
         // The remote's native Home carries Fn even without numeric-pad flags.
@@ -286,7 +296,11 @@ extension KeyboardInjector {
             marker: syntheticEventMarker,
             excludingOwnedModifiers: excludingOwnedModifiers,
             isAutorepeat: isAutorepeat,
-            hardwareFlags: { KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags()) })
+            hardwareFlags: {
+                session.filteringReleasedModifiers(
+                    KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags())
+                )
+            })
     }
 
     static func keyEventType(code: CGKeyCode, isDown: Bool) -> CGEventType {
@@ -404,7 +418,12 @@ extension KeyboardInjector {
 
     /// Positive `lines` scrolls the content toward the beginning of the
     /// conversation, so the up key shows earlier messages.
-    static func postScrollWheel(lines: Int32) {
+    static func postScrollWheel(
+        lines: Int32,
+        session: HIDCompatibleShortcutSession = .shared,
+        hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction,
+        eventPoster: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
+    ) {
         guard let source = CGEventSource(stateID: .hidSystemState),
               let event = CGEvent(
                   scrollWheelEvent2Source: source,
@@ -419,9 +438,9 @@ extension KeyboardInjector {
             windowFrame: frontmostWindowFrame(),
             mouseLocation: currentMouseLocation()
         )
-        event.flags = KeyboardHardwareModifierPolicy.currentForMappedAction()
+        event.flags = session.filteringReleasedModifiers(hardwareFlags())
         event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
-        event.post(tap: .cghidEventTap)
+        eventPoster(event)
     }
 
     static func postSystemKey(type: Int32) {

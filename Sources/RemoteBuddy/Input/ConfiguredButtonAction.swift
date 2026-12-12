@@ -19,25 +19,55 @@ enum ButtonTrigger: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+enum ShortcutDeliveryMode: String, Codable, Equatable, Hashable, Sendable {
+    case standard = "standard"
+    case hidCompatible = "hid_compatible"
+}
+
 struct ConfiguredButtonAction: Codable, Equatable {
     var action: ButtonAction
     var shortcut: CustomKeyboardShortcut?
+    var shortcutDeliveryMode: ShortcutDeliveryMode?
     var applicationProfileID: UUID?
     var urlString: String?
     var phraseText: String?
 
+    var storedShortcutDeliveryMode: ShortcutDeliveryMode? {
+        guard action == .customShortcut, shortcut?.supportsHIDCompatibleDelivery == true else { return nil }
+        return shortcutDeliveryMode == .hidCompatible ? .hidCompatible : nil
+    }
+
+    var effectiveShortcutDeliveryMode: ShortcutDeliveryMode {
+        storedShortcutDeliveryMode ?? .standard
+    }
+
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
+        shortcutDeliveryMode: ShortcutDeliveryMode? = nil,
         applicationProfileID: UUID? = nil,
         urlString: String? = nil,
         phraseText: String? = nil
     ) {
         self.action = action
         self.shortcut = shortcut
+        self.shortcutDeliveryMode = shortcutDeliveryMode
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
         self.phraseText = phraseText
+        self.shortcutDeliveryMode = storedShortcutDeliveryMode
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            action: values.decode(ButtonAction.self, forKey: .action),
+            shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
+            shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
+            applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
+            urlString: values.decodeIfPresent(String.self, forKey: .urlString),
+            phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
+        )
     }
 
     static let disabled = ConfiguredButtonAction(action: .disabled, shortcut: nil)
@@ -45,9 +75,11 @@ struct ConfiguredButtonAction: Codable, Equatable {
     /// Returns a copy retaining only the payload field used by `action`, clearing
     /// stale fields left behind when switching from another action type.
     func normalizedForAction() -> ConfiguredButtonAction {
-        ConfiguredButtonAction(
+        let normalizedShortcut = action.usesShortcutConfiguration ? shortcut : nil
+        return ConfiguredButtonAction(
             action: action,
-            shortcut: action.usesShortcutConfiguration ? shortcut : nil,
+            shortcut: normalizedShortcut,
+            shortcutDeliveryMode: storedShortcutDeliveryMode,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil

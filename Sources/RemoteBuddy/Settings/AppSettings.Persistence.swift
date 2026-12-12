@@ -27,6 +27,7 @@ extension AppSettings {
         let mappings = RemoteDeviceMappings(
             buttonBindings: buttonBindings,
             buttonShortcuts: buttonShortcuts,
+            buttonShortcutDeliveryModes: buttonShortcutDeliveryModes,
             buttonApplicationProfileIDs: buttonApplicationProfileIDs,
             buttonURLs: buttonURLs,
             buttonPhraseTexts: buttonPhraseTexts,

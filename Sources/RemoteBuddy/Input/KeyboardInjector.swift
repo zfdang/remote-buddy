@@ -171,6 +171,7 @@ enum KeyboardInjector {
         guard !isPressed || !secureInputEnabled() else { return false }
         guard accessibilityTrusted() else { return false }
         if isPressed {
+            HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
             cancelPostVoicePhantomModifierSweep()
             _ = clearPhantomHIDModifiersIfNeeded()
         }
@@ -190,6 +191,7 @@ enum KeyboardInjector {
     static func send(
         _ action: ButtonAction,
         shortcut: CustomKeyboardShortcut? = nil,
+        shortcutDeliveryMode: ShortcutDeliveryMode = .standard,
         applicationProfile: CustomApplicationProfile? = nil,
         applicationURL: (String) -> URL? = defaultPresetApplicationURL,
         applicationOpener: ApplicationOpener = { openApplication(at: $0, application: $1, completion: $2) },
@@ -217,9 +219,18 @@ enum KeyboardInjector {
         scrollPoster: ScrollPoster = { postScrollWheel(lines: $0) },
         systemKeyPoster: SystemKeyPoster = postSystemKey,
         shortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post,
-        shortcutHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
+        hidShortcutSession: HIDCompatibleShortcutSession = .shared,
+        hidShortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.postHID,
+        shortcutHardwareFlags rawShortcutFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
     ) -> Bool {
         guard action != .disabled else { return true }
+        let usesHIDDelivery = action == .customShortcut && shortcutDeliveryMode == .hidCompatible
+            && shortcut?.supportsHIDCompatibleDelivery == true
+        // HID-to-HID preemption is serialized and logged inside the session.
+        if !usesHIDDelivery {
+            hidShortcutSession.flushPendingReleaseIfNeeded()
+        }
+        let shortcutHardwareFlags = { hidShortcutSession.filteringReleasedModifiers(rawShortcutFlags()) }
         if action != .appSwitcher, transientAppSwitcher.isActive {
             guard transientAppSwitcher.confirm(restoreMinimizedWindows: false) else { return false }
         }
@@ -423,6 +434,14 @@ enum KeyboardInjector {
                     return submitted
                 }
                 if !eventFlags.isEmpty {
+                    if usesHIDDelivery {
+                        return hidShortcutSession.send(
+                            keyCode: CGKeyCode(shortcut.keyCode),
+                            modifiers: eventFlags,
+                            hardwareFlags: rawShortcutFlags,
+                            eventPoster: hidShortcutEventPoster
+                        )
+                    }
                     return ShortcutEventSequence.send(
                         keyCode: CGKeyCode(shortcut.keyCode),
                         modifiers: eventFlags,

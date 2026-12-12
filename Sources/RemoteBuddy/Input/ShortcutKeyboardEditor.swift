@@ -123,24 +123,41 @@ struct KeyboardShortcutEditor: View {
     /// When the drafted shortcut resolves to this mode, show a note explaining
     /// that the mapped button will switch back to the base voice key.
     let baseVoiceMode: VoiceKeyMode?
-    let onSelect: (CustomKeyboardShortcut) -> Void
+    let onSelect: (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void
     let onCancel: () -> Void
     @EnvironmentObject private var localization: LocalizationStore
     @State private var selection: ShortcutKeyboardSelection
+    @State private var useHIDCompatibleMode: Bool
     @State private var recording = false
     @State private var errorKey: String?
     @State private var replacedFnSelection = false
 
     init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
          baseVoiceMode: VoiceKeyMode? = nil,
-         onSelect: @escaping (CustomKeyboardShortcut) -> Void,
+         deliveryMode: ShortcutDeliveryMode = .standard,
+         onSelect: @escaping (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void,
          onCancel: @escaping () -> Void) {
         let selection = ShortcutKeyboardSelection(shortcut: shortcut)
         _selection = State(initialValue: selection)
+        _useHIDCompatibleMode = State(initialValue: purpose == .mapping && deliveryMode == .hidCompatible)
         self.purpose = purpose
         self.baseVoiceMode = baseVoiceMode
         self.onSelect = onSelect
         self.onCancel = onCancel
+    }
+
+    init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
+         baseVoiceMode: VoiceKeyMode? = nil,
+         onSelect: @escaping (CustomKeyboardShortcut) -> Void,
+         onCancel: @escaping () -> Void) {
+        self.init(
+            shortcut: shortcut,
+            purpose: purpose,
+            baseVoiceMode: baseVoiceMode,
+            deliveryMode: .standard,
+            onSelect: { shortcut, _ in onSelect(shortcut) },
+            onCancel: onCancel
+        )
     }
 
     private var matchesBaseVoiceMode: Bool {
@@ -192,14 +209,47 @@ struct KeyboardShortcutEditor: View {
                 Text(localization.text(hint)).font(.caption).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Spacer()
+            HStack(alignment: .center, spacing: 12) {
+                if purpose == .mapping {
+                    let supportsHIDMode = selection.shortcut?.supportsHIDCompatibleDelivery ?? false
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Toggle(isOn: $useHIDCompatibleMode) {
+                                Text(localization.text("shortcut.keyboard.hid_mode"))
+                                    .font(.callout)
+                            }
+                            .toggleStyle(.checkbox)
+                            .disabled(!supportsHIDMode)
+                            .accessibilityIdentifier("shortcut.keyboard.hid-mode-toggle")
+
+                            Link(
+                                localization.text("shortcut.keyboard.hid_mode.faq_link"),
+                                destination: AppLinks.shortcutHIDModeFAQ(for: localization.locale)
+                            )
+                            .font(.caption)
+                            .accessibilityIdentifier("shortcut.keyboard.hid-mode-faq-link")
+                        }
+                        Text(localization.text(
+                            supportsHIDMode
+                                ? "shortcut.keyboard.hid_mode.help"
+                                : "shortcut.keyboard.hid_mode.unsupported_help"
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 12)
                 Button(localization.text("common.action.cancel")) { recording = false; onCancel() }
                     .buttonStyle(.bordered)
                 Button(localization.text(purpose == .voice ? "voice.keyboard.use_shortcut" : "shortcut.keyboard.use_shortcut")) {
                     guard selection.canUse(for: purpose), let shortcut = selection.shortcut else { return }
                     recording = false
-                    onSelect(shortcut)
+                    let resolvedDeliveryMode: ShortcutDeliveryMode =
+                        (purpose == .mapping && useHIDCompatibleMode && shortcut.supportsHIDCompatibleDelivery)
+                        ? .hidCompatible
+                        : .standard
+                    onSelect(shortcut, resolvedDeliveryMode)
                 }.buttonStyle(.borderedProminent).disabled(!selection.canUse(for: purpose))
             }
         }

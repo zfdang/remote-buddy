@@ -116,6 +116,15 @@ enum ShortcutEventSequence {
         return true
     }
 
+    static func postHID(_ event: CGEvent) -> Bool {
+        postHID(event, eventPoster: { location, event in event.post(tap: location) })
+    }
+
+    static func postHID(_ event: CGEvent, eventPoster: (CGEventTapLocation, CGEvent) -> Void) -> Bool {
+        eventPoster(.cghidEventTap, event)
+        return true
+    }
+
     static func send(
         keyCode: CGKeyCode,
         modifiers requested: CGEventFlags,

@@ -19,22 +19,34 @@ enum ButtonTrigger: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+enum ShortcutDeliveryMode: String, Codable, Equatable, Hashable, Sendable {
+    case standard = "standard"
+    case hidCompatible = "hid_compatible"
+}
+
 struct ConfiguredButtonAction: Codable, Equatable {
     var action: ButtonAction
     var shortcut: CustomKeyboardShortcut?
+    var shortcutDeliveryMode: ShortcutDeliveryMode?
     var applicationProfileID: UUID?
     var urlString: String?
     var phraseText: String?
 
+    var effectiveShortcutDeliveryMode: ShortcutDeliveryMode {
+        shortcutDeliveryMode ?? .standard
+    }
+
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
+        shortcutDeliveryMode: ShortcutDeliveryMode? = nil,
         applicationProfileID: UUID? = nil,
         urlString: String? = nil,
         phraseText: String? = nil
     ) {
         self.action = action
         self.shortcut = shortcut
+        self.shortcutDeliveryMode = shortcutDeliveryMode == .hidCompatible ? .hidCompatible : nil
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
         self.phraseText = phraseText
@@ -45,9 +57,15 @@ struct ConfiguredButtonAction: Codable, Equatable {
     /// Returns a copy retaining only the payload field used by `action`, clearing
     /// stale fields left behind when switching from another action type.
     func normalizedForAction() -> ConfiguredButtonAction {
-        ConfiguredButtonAction(
+        let normalizedShortcut = action.usesShortcutConfiguration ? shortcut : nil
+        let normalizedDeliveryMode: ShortcutDeliveryMode? =
+            action == .customShortcut && normalizedShortcut != nil && effectiveShortcutDeliveryMode == .hidCompatible
+                ? .hidCompatible
+                : nil
+        return ConfiguredButtonAction(
             action: action,
-            shortcut: action.usesShortcutConfiguration ? shortcut : nil,
+            shortcut: normalizedShortcut,
+            shortcutDeliveryMode: normalizedDeliveryMode,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil

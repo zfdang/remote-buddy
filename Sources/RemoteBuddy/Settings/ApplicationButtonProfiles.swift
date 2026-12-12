@@ -297,6 +297,7 @@ extension AppSettings {
             remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
                 buttonBindings: mappings.parsedButtonBindings,
                 buttonShortcuts: mappings.parsedButtonShortcuts,
+                buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
                 buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
                 buttonURLs: mappings.parsedButtonURLs,
                 buttonPhraseTexts: mappings.parsedButtonPhraseTexts,

@@ -58,6 +58,10 @@ enum AppLinks {
         faqSection("button-mapping", for: locale)
     }
 
+    static func shortcutHIDModeFAQ(for locale: Locale) -> URL {
+        faqSection("shortcut-hid-mode", for: locale)
+    }
+
     static func applicationIntegrationFAQ(for locale: Locale) -> URL {
         faqSection("integrations", for: locale)
     }

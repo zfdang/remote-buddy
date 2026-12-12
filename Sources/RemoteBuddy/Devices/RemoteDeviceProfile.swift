@@ -42,6 +42,7 @@ enum RemotePowerState: Equatable {
 struct RemoteDeviceMappings: Codable, Equatable {
     var buttonBindings: [String: ButtonAction]
     var buttonShortcuts: [String: CustomKeyboardShortcut]
+    var buttonShortcutDeliveryModes: [String: ShortcutDeliveryMode]?
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
@@ -51,6 +52,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     init(
         buttonBindings: [RemoteButton: ButtonAction],
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],
+        buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] = [:],
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
@@ -63,6 +65,12 @@ struct RemoteDeviceMappings: Codable, Equatable {
         self.buttonShortcuts = Dictionary(
             uniqueKeysWithValues: buttonShortcuts.map { ($0.key.rawValue, $0.value) }
         )
+        let encodedDeliveryModes = Dictionary(
+            uniqueKeysWithValues: buttonShortcutDeliveryModes.compactMap { button, mode in
+                mode == .hidCompatible ? (button.rawValue, mode) : nil
+            }
+        )
+        self.buttonShortcutDeliveryModes = encodedDeliveryModes.isEmpty ? nil : encodedDeliveryModes
         let applicationProfileIDs = Dictionary(
             uniqueKeysWithValues: buttonApplicationProfileIDs.map { ($0.key.rawValue, $0.value) }
         )
@@ -95,6 +103,13 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var parsedButtonShortcuts: [RemoteButton: CustomKeyboardShortcut] {
         Dictionary(uniqueKeysWithValues: buttonShortcuts.compactMap { key, value in
             RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] {
+        Dictionary(uniqueKeysWithValues: (buttonShortcutDeliveryModes ?? [:]).compactMap { key, value in
+            guard value == .hidCompatible else { return nil }
+            return RemoteButton(rawValue: key).map { ($0, value) }
         })
     }
 

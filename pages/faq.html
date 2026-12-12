@@ -417,6 +417,24 @@
         <p><strong>输入限制：</strong>安全输入（密码框等）下不会写入文本；目标不是可编辑文本框、或光标位置发生变化时，动作会被拒绝并在界面提示，不会误写内容。</p>
       </div>
     </details>
+
+    <details class="troubleshooting-card" id="shortcut-hid-mode">
+      <summary><span class="troubleshooting-question">自定义快捷键里的「使用 HID 兼容模式发送」有什么用？什么时候需要勾选？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>适用场景：</strong>绝大多数软件（如浏览器、编辑器、系统菜单快捷键）使用默认模式即可正常触发。如果你把某个按键映射成<strong>全局快捷键</strong>（例如豆包输入法的「文字整理」<code>⌃⇧J</code>、部分输入法或全局工具热键），发现用实体键盘能触发、但用遥控器按了没反应，就可以在自定义快捷键弹窗左下角勾选<strong>「使用 HID 兼容模式发送」</strong>。</p>
+        <p><strong>为什么默认模式有时触发不了？</strong></p>
+        <ul>
+          <li><strong>注入层级不同：</strong>默认模式通过 macOS 会话层（<code>.cgSessionEventTap</code>）向当前前台应用发送快捷键，响应快、对其他按键影响最小；但部分输入法和全局热键工具是在更底层的系统事件入口（<code>.cghidEventTap</code>）监听按键的，会话层发送的事件会被它们跳过。</li>
+          <li><strong>按下停留时长不同：</strong>默认模式会瞬间发出按下与松开事件；部分全局监听工具还会要求组合键保持按下片刻才会识别。开启「HID 兼容模式」后，遥控搭子会改从底层 HID 入口发送，并自动模拟约 90 毫秒的自然按住再松开。</li>
+        </ul>
+        <p><strong>使用建议：</strong></p>
+        <ol>
+          <li><strong>默认保持关闭即可：</strong>普通应用内快捷键（如复制粘贴、刷新、切换标签页、命令面板等）无需开启。</li>
+          <li><strong>遇到全局热键无响应时再开启：</strong>仅对该条自定义快捷键生效，不影响其他按键；需要包含至少一个修饰键（<code>Control</code> / <code>Option</code> / <code>Shift</code> / <code>Command</code>）的组合快捷键才可选中此项。</li>
+          <li><strong>仍未触发时：</strong>请同时检查「系统设置 → 隐私与安全性 → 辅助功能（或系统与 App 保护覆盖）」权限是否正常，以及当前光标是否停留在密码框等<a class="text-link" href="#secure-input">安全输入区域</a>。</li>
+        </ol>
+      </div>
+    </details>
   </section>
 
   <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">

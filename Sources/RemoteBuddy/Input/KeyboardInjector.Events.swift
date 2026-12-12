@@ -108,7 +108,9 @@ extension KeyboardInjector {
     }
 
     private static func currentSyntheticOwnedModifiers() -> CGEventFlags {
-        HeldVoiceShortcut.shared.activeOwnedModifiers.union(AppSwitcherSession.activeSyntheticModifiers)
+        HeldVoiceShortcut.shared.activeOwnedModifiers
+            .union(AppSwitcherSession.activeSyntheticModifiers)
+            .union(HIDCompatibleShortcutSession.shared.activeOwnedModifiers)
     }
 
     @discardableResult

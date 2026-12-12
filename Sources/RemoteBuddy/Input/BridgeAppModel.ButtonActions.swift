@@ -220,6 +220,7 @@ extension BridgeAppModel {
             handled = KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
+                shortcutDeliveryMode: configured.effectiveShortcutDeliveryMode,
                 applicationProfile: applicationProfile,
                 applicationURL: presetApplicationURL,
                 applicationOpener: presetApplicationOpener,

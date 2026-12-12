@@ -166,6 +166,7 @@ extension AppSettings {
                     gainDB = 10
                     buttonBindings = Self.defaultBindings
                     buttonShortcuts = [:]
+                    buttonShortcutDeliveryModes = [:]
                     buttonApplicationProfileIDs = [:]
                     buttonURLs = [:]
                     buttonPhraseTexts = [:]
@@ -202,6 +203,9 @@ extension AppSettings {
     func setAction(_ action: ButtonAction, for button: RemoteButton) {
         withMappingEdit {
             buttonBindings[button] = action
+            if action != .customShortcut {
+                buttonShortcutDeliveryModes.removeValue(forKey: button)
+            }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
@@ -220,7 +224,23 @@ extension AppSettings {
     }
 
     func setShortcut(_ shortcut: CustomKeyboardShortcut?, for button: RemoteButton) {
-        buttonShortcuts[button] = shortcut
+        withMappingEdit {
+            buttonShortcuts[button] = shortcut
+            if shortcut == nil {
+                buttonShortcutDeliveryModes.removeValue(forKey: button)
+            }
+        }
+    }
+
+    func shortcutDeliveryMode(for button: RemoteButton) -> ShortcutDeliveryMode {
+        buttonShortcutDeliveryModes[button] ?? .standard
+    }
+
+    func shortcutDeliveryMode(for button: RemoteButton, profileID: UUID?) -> ShortcutDeliveryMode {
+        guard let profileID, profileID != selectedRemoteProfileID,
+              let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
+        else { return shortcutDeliveryMode(for: button) }
+        return profile.mappings.parsedButtonShortcutDeliveryModes[button] ?? .standard
     }
 
     func applicationProfileID(for button: RemoteButton) -> UUID? {
@@ -378,6 +398,7 @@ extension AppSettings {
                 return ConfiguredButtonAction(
                     action: bindings[button] ?? .disabled,
                     shortcut: shortcuts[button],
+                    shortcutDeliveryMode: profile.mappings.parsedButtonShortcutDeliveryModes[button],
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
                     urlString: profile.mappings.parsedButtonURLs[button],
                     phraseText: profile.mappings.parsedButtonPhraseTexts[button]
@@ -395,6 +416,7 @@ extension AppSettings {
             return ConfiguredButtonAction(
                 action: buttonBindings[button] ?? .disabled,
                 shortcut: buttonShortcuts[button],
+                shortcutDeliveryMode: buttonShortcutDeliveryModes[button],
                 applicationProfileID: applicationProfileID(for: button),
                 urlString: urlString(for: button),
                 phraseText: phraseText(for: button)
@@ -463,6 +485,7 @@ extension AppSettings {
                 _, saved in saved
             }
             buttonShortcuts = profile.mappings.parsedButtonShortcuts
+            buttonShortcutDeliveryModes = profile.mappings.parsedButtonShortcutDeliveryModes
             buttonApplicationProfileIDs = profile.mappings.parsedButtonApplicationProfileIDs
             buttonURLs = profile.mappings.parsedButtonURLs
             buttonPhraseTexts = profile.mappings.parsedButtonPhraseTexts
@@ -783,12 +806,14 @@ extension AppSettings {
 
         var bindings = secondaryButtonBindings[button] ?? [:]
         let shortcut = bindings[trigger]?.shortcut
+        let shortcutDeliveryMode = action == .customShortcut ? bindings[trigger]?.shortcutDeliveryMode : nil
         let applicationProfileID = bindings[trigger]?.applicationProfileID
         let urlString = bindings[trigger]?.urlString
         let phraseText = action == .textSnippet ? bindings[trigger]?.phraseText : nil
         bindings[trigger] = ConfiguredButtonAction(
             action: action,
             shortcut: shortcut,
+            shortcutDeliveryMode: shortcutDeliveryMode,
             applicationProfileID: applicationProfileID,
             urlString: urlString,
             phraseText: phraseText
@@ -853,6 +878,7 @@ extension AppSettings {
             let mappings = Self.defaultMappings(for: selectedRemoteProfile?.model ?? .unknown)
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]
+            buttonShortcutDeliveryModes = [:]
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
             buttonPhraseTexts = [:]
@@ -899,6 +925,7 @@ extension AppSettings {
         profile.mappings = RemoteDeviceMappings(
             buttonBindings: mappings.parsedButtonBindings,
             buttonShortcuts: mappings.parsedButtonShortcuts,
+            buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
             buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,

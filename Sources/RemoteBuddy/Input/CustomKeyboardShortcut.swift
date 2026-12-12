@@ -76,6 +76,12 @@ struct CustomKeyboardShortcut: Codable, Hashable {
         StandaloneKeyboardModifier.matching(self)
     }
 
+    /// Plain keys and standalone modifiers already post at the HID entry point;
+    /// HID-compatible delivery applies to combinations with modifiers + main key.
+    var supportsHIDCompatibleDelivery: Bool {
+        standaloneModifier == nil && !cgEventFlags.isEmpty
+    }
+
     private static func normalizedModifierFlags(
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags

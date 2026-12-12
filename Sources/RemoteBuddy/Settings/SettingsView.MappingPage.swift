@@ -38,11 +38,16 @@ extension SettingsView {
     func setMappingShortcut(
         _ shortcut: CustomKeyboardShortcut?,
         action: ButtonAction = .customShortcut,
+        deliveryMode: ShortcutDeliveryMode = .standard,
         for button: RemoteButton, trigger: ButtonTrigger
     ) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
         configured.shortcut = shortcut
         if shortcut != nil { configured.action = action }
+        configured.shortcutDeliveryMode =
+            (configured.action == .customShortcut && shortcut != nil && deliveryMode == .hidCompatible)
+            ? .hidCompatible
+            : nil
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
 

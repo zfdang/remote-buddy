@@ -124,6 +124,7 @@ final class AppSettings: ObservableObject {
                     let mappings = remoteDeviceProfiles[index].mappings
                     var parsedBindings = mappings.parsedButtonBindings
                     var parsedShortcuts = mappings.parsedButtonShortcuts
+                    var parsedDeliveryModes = mappings.parsedButtonShortcutDeliveryModes
                     var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                     var parsedURLs = mappings.parsedButtonURLs
                     var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
@@ -134,6 +135,13 @@ final class AppSettings: ObservableObject {
                             parsedShortcuts[button] = shortcut
                         } else {
                             parsedShortcuts.removeValue(forKey: button)
+                        }
+                        if configured.action == .customShortcut,
+                           configured.shortcut != nil,
+                           configured.effectiveShortcutDeliveryMode == .hidCompatible {
+                            parsedDeliveryModes[button] = .hidCompatible
+                        } else {
+                            parsedDeliveryModes.removeValue(forKey: button)
                         }
                         if let appID = configured.applicationProfileID {
                             parsedAppIDs[button] = appID
@@ -154,6 +162,11 @@ final class AppSettings: ObservableObject {
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
                         var stored = configured
+                        stored.shortcutDeliveryMode = configured.action == .customShortcut
+                            && configured.shortcut != nil
+                            && configured.effectiveShortcutDeliveryMode == .hidCompatible
+                            ? .hidCompatible
+                            : nil
                         stored.phraseText = configured.action == .textSnippet
                             ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                             : nil
@@ -163,6 +176,7 @@ final class AppSettings: ObservableObject {
                     remoteDeviceProfiles[index].mappings = RemoteDeviceMappings(
                         buttonBindings: parsedBindings,
                         buttonShortcuts: parsedShortcuts,
+                        buttonShortcutDeliveryModes: parsedDeliveryModes,
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: parsedURLs,
                         buttonPhraseTexts: parsedPhraseTexts,
@@ -177,6 +191,13 @@ final class AppSettings: ObservableObject {
                         buttonShortcuts[button] = shortcut
                     } else {
                         buttonShortcuts.removeValue(forKey: button)
+                    }
+                    if configured.action == .customShortcut,
+                       configured.shortcut != nil,
+                       configured.effectiveShortcutDeliveryMode == .hidCompatible {
+                        buttonShortcutDeliveryModes[button] = .hidCompatible
+                    } else {
+                        buttonShortcutDeliveryModes.removeValue(forKey: button)
                     }
                     if let appID = configured.applicationProfileID {
                         buttonApplicationProfileIDs[button] = appID
@@ -197,6 +218,11 @@ final class AppSettings: ObservableObject {
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]
                     var stored = configured
+                    stored.shortcutDeliveryMode = configured.action == .customShortcut
+                        && configured.shortcut != nil
+                        && configured.effectiveShortcutDeliveryMode == .hidCompatible
+                        ? .hidCompatible
+                        : nil
                     stored.phraseText = configured.action == .textSnippet
                         ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                         : nil
@@ -214,6 +240,10 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonShortcuts: [RemoteButton: CustomKeyboardShortcut] {
         didSet { if oldValue != buttonShortcuts { mappingDidChange() } }
+    }
+
+    @Published var buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] {
+        didSet { if oldValue != buttonShortcutDeliveryModes { mappingDidChange() } }
     }
 
     @Published var buttonApplicationProfileIDs: [RemoteButton: UUID] {
@@ -577,6 +607,7 @@ final class AppSettings: ObservableObject {
             from: defaults, corrupted: &corruptedKeys)
         buttonBindings = Self.defaultBindings.merging(mappings?.parsedButtonBindings ?? [:]) { _, saved in saved }
         buttonShortcuts = mappings?.parsedButtonShortcuts ?? [:]
+        buttonShortcutDeliveryModes = mappings?.parsedButtonShortcutDeliveryModes ?? [:]
         buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
         buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
@@ -696,6 +727,7 @@ final class AppSettings: ObservableObject {
                     _, saved in saved
                 }
                 buttonShortcuts = selected.mappings.parsedButtonShortcuts
+                buttonShortcutDeliveryModes = selected.mappings.parsedButtonShortcutDeliveryModes
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts

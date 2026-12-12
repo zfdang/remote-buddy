@@ -1337,6 +1337,11 @@
 
 "shortcut.keyboard.help" = "Combine modifier and main keys, or record a shortcut directly. Left and right modifiers are distinct.";
 "shortcut.keyboard.use_shortcut" = "Use This Shortcut";
+"shortcut.keyboard.hid_mode" = "Use HID compatibility mode";
+"shortcut.keyboard.hid_mode.help" = "Posts at the HID event layer (~90ms hold) for global hotkeys that ignore standard shortcuts, such as Doubao IME text cleanup.";
+"shortcut.keyboard.hid_mode.unsupported_help" = "Available only for key combinations that include a modifier key (Ctrl, Option, Shift, or Command).";
+"shortcut.keyboard.hid_mode.faq_link" = "Learn more (FAQ) ↗";
+"shortcut.keyboard.hid_mode.badge" = "HID";
 "voice.keyboard.caps_unsupported" = "Caps Lock cannot be used as a voice shortcut. Choose another key.";
 "shortcut.standalone_modifier.left_control_short" = "Left Ctrl";
 "shortcut.standalone_modifier.right_control_short" = "Right Ctrl";

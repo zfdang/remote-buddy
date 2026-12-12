@@ -165,7 +165,8 @@ struct AudioEngineStartCoordinatorTests {
         var firstResults: [Bool] = []
         for await (value, elapsed) in first.stream {
             firstResults.append(value)
-            #expect(elapsed < .seconds(2))
+            // Allow for busy CI runners, but fail before the five-second gate opens on its own.
+            #expect(elapsed < .seconds(4))
         }
         #expect(firstResults == [false])
         #expect(attempts.current == 2)

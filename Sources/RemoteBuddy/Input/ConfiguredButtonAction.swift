@@ -32,6 +32,15 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var urlString: String?
     var phraseText: String?
 
+    private enum CodingKeys: String, CodingKey {
+        case action
+        case shortcut
+        case shortcutDeliveryMode
+        case applicationProfileID
+        case urlString
+        case phraseText
+    }
+
     var storedShortcutDeliveryMode: ShortcutDeliveryMode? {
         guard action == .customShortcut, shortcut?.supportsHIDCompatibleDelivery == true else { return nil }
         return shortcutDeliveryMode == .hidCompatible ? .hidCompatible : nil
@@ -58,16 +67,23 @@ struct ConfiguredButtonAction: Codable, Equatable {
         self.shortcutDeliveryMode = storedShortcutDeliveryMode
     }
 
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
+    private init(
+        action: ButtonAction,
+        from values: KeyedDecodingContainer<CodingKeys>
+    ) throws {
         try self.init(
-            action: values.decode(ButtonAction.self, forKey: .action),
+            action: action,
             shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
             shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
             applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
             urlString: values.decodeIfPresent(String.self, forKey: .urlString),
             phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
         )
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(action: values.decode(ButtonAction.self, forKey: .action), from: values)
     }
 
     static let disabled = ConfiguredButtonAction(action: .disabled, shortcut: nil)
@@ -100,14 +116,7 @@ extension ConfiguredButtonAction {
                 self.value = nil
                 return
             }
-            self.value = try ConfiguredButtonAction(
-                action: action,
-                shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
-                shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
-                applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
-                urlString: values.decodeIfPresent(String.self, forKey: .urlString),
-                phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
-            )
+            self.value = try ConfiguredButtonAction(action: action, from: values)
         }
     }
 

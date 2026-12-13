@@ -200,6 +200,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         onStateChange: { [weak self] state in
             self?.recordApplicationIntegrationStatus(state)
         })
+    lazy var customIntegrationCaptureCoordinator = CustomIntegrationCaptureCoordinator(settings: settings)
     lazy var preferredInputSourceMonitor = PreferredInputSourceMonitor(
         voiceTool: { [weak self] in
             self?.settings.onboardingVoiceTool ?? .unselected
@@ -410,8 +411,11 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             .sink { [weak self] _ in
                 self?.voiceToolDidChange()
             }
-        applicationIntegrationCancellable = settings.$enabledApplicationIntegrations
-            .removeDuplicates().dropFirst().receive(on: RunLoop.main)
+        applicationIntegrationCancellable = Publishers.CombineLatest(
+            settings.$enabledApplicationIntegrations,
+            settings.$customApplicationIntegrations
+        )
+            .dropFirst().receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.applicationIntegrationController.cancelPending()
                 self?.clearApplicationIntegrationStatus()
@@ -490,6 +494,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
 
     func prepareForTermination() {
         isTerminating = true
+        customIntegrationCaptureCoordinator.stop()
         commonPhrases.close(reason: "app_terminating")
         smartToggle.silenceNoticeTimer?.cancel()
         smartToggle.silenceNoticeTimer = nil
@@ -499,6 +504,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
 
     func stop() {
         HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
+        customIntegrationCaptureCoordinator.stop()
         applicationIntegrationController.stop()
         clearApplicationIntegrationStatus()
         commonPhrases.close(reason: "app_stop")

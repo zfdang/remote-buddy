@@ -36,7 +36,7 @@ extension KeyboardInjector {
     }
 
     static func accessibilityTextCandidates(
-        in window: AXUIElement, integration: ApplicationIntegration,
+        in window: AXUIElement, integration: ApplicationIntegration? = nil,
         didScan: ((Int, Bool) -> Void)? = nil
     ) -> [(element: AXUIElement, snapshot: AccessibilityTextCandidate)] {
         struct PendingElement {
@@ -44,13 +44,14 @@ extension KeyboardInjector {
             let role: String
             let frame: CGRect?
             let context: String
+            let ancestorRoles: [String]
             let selectedContext: Bool
         }
         let contextKeys = [kAXIdentifierAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                            kAXHelpAttribute, kAXPlaceholderValueAttribute]
         let windowFrame = axFrame(window)
         var stack = [PendingElement(element: window, role: axString(window, attribute: kAXRoleAttribute),
-            frame: windowFrame, context: "", selectedContext: false)]
+            frame: windowFrame, context: "", ancestorRoles: [], selectedContext: false)]
         var visitedElements: [CFHashCode: [AXUIElement]] = [CFHash(window): [window]]
         var budget = AccessibilityTraversalBudget(maximumNodes: maximumAccessibilityTraversalCount)
         var candidates: [(element: AXUIElement, snapshot: AccessibilityTextCandidate)] = []
@@ -62,8 +63,11 @@ extension KeyboardInjector {
             let current = stack.removeLast()
             scannedNodes += 1
             let isEditor = current.role == "AXTextArea" || current.role == "AXTextField"
+                || (integration == nil && current.role == "AXComboBox")
             let keys = contextKeys + [kAXSelectedAttribute] + (isEditor
-                ? [kAXSubroleAttribute, "AXProtectedContent", kAXEnabledAttribute, kAXFocusedAttribute] : []) +
+                ? [kAXSubroleAttribute, "AXProtectedContent", kAXEnabledAttribute, kAXFocusedAttribute]
+                    + (integration == nil ? [kAXRoleDescriptionAttribute] : [])
+                : []) +
                 (isEditor ? [] : accessibilityChildAttributes)
             let attributes = accessibilityScanAttributes(current.element, keys: keys)
             let ownContext = contextKeys.compactMap { attributes[$0] as? String }
@@ -73,6 +77,8 @@ extension KeyboardInjector {
             if isEditor {
                 candidates.append((current.element,
                     accessibilityTextMetadata(role: current.role, frame: current.frame, context: combinedContext,
+                        ancestorRoles: current.ancestorRoles,
+                        includeRoleDescription: integration == nil,
                         selectedContext: selectedContext,
                         hasWorkBuddyComposerControls: integration == .workBuddy && current.role == "AXTextArea" &&
                             workBuddyComposerControlsSurround(current.element),
@@ -82,6 +88,9 @@ extension KeyboardInjector {
                 continue
             }
             let childContext = String(combinedContext.suffix(512))
+            let nextAncestorRoles = current.role.isEmpty
+                ? current.ancestorRoles
+                : Array(([current.role] + current.ancestorRoles).prefix(6))
             var children: [(node: PendingElement, priority: Int)] = []
             for attribute in accessibilityChildAttributes {
                 guard budget.hasTimeRemaining else { truncated = true; break }
@@ -101,7 +110,7 @@ extension KeyboardInjector {
                     visitedElements[hash, default: []].append(child)
                     if isIntegratedScanLeaf(role) { continue }
                     children.append((PendingElement(element: child, role: role, frame: frame,
-                        context: childContext, selectedContext: selectedContext), priority))
+                        context: childContext, ancestorRoles: nextAncestorRoles, selectedContext: selectedContext), priority))
                 }
             }
             children.sort { $0.priority < $1.priority }
@@ -123,17 +132,20 @@ extension KeyboardInjector {
     /// Metadata-only reader for application integration scans. There
     /// is deliberately no text value, text selection, or write operation here.
     static func accessibilityTextMetadata(role: String, frame: CGRect?, context: String,
+                                          ancestorRoles: [String] = [],
+                                          includeRoleDescription: Bool = false,
                                           selectedContext: Bool, hasWorkBuddyComposerControls: Bool = false,
                                           read: (String) -> Any?) -> AccessibilityTextCandidate {
         AccessibilityTextCandidate(role: role,
             subrole: read(kAXSubroleAttribute) as? String ?? "",
+            roleDescription: includeRoleDescription ? (read(kAXRoleDescriptionAttribute) as? String ?? "") : "",
             protectedContent: read("AXProtectedContent") as? Bool ?? false,
             identifier: read(kAXIdentifierAttribute) as? String ?? "",
             title: read(kAXTitleAttribute) as? String ?? "",
             description: read(kAXDescriptionAttribute) as? String ?? "",
             help: read(kAXHelpAttribute) as? String ?? "",
             placeholder: read(kAXPlaceholderValueAttribute) as? String ?? "",
-            context: context, frame: frame,
+            context: context, ancestorRoles: ancestorRoles, frame: frame,
             enabled: read(kAXEnabledAttribute) as? Bool ?? true,
             focused: read(kAXFocusedAttribute) as? Bool ?? false, selectedContext: selectedContext,
             hasWorkBuddyComposerControls: hasWorkBuddyComposerControls)
@@ -393,6 +405,12 @@ extension KeyboardInjector {
               AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
         else { return nil }
         return CGRect(origin: position, size: size)
+    }
+
+    static func axValueIsSettable(_ element: AXUIElement) -> Bool {
+        var settable = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success
+            && settable.boolValue
     }
 
     static func axSemanticText(_ element: AXUIElement) -> String {

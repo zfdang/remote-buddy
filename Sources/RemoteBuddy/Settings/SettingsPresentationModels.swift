@@ -372,7 +372,10 @@ struct SettingsDiagnosticSnapshot: Equatable {
             verifiedVoiceBindingSummary: verifiedBindingSummary,
             bypassInputSourceSwitching: settings.bypassInputSourceSwitching,
             voiceAutoStopMinutes: settings.voiceAutoStopDuration.minutes,
-            enabledApplicationIntegrations: settings.enabledApplicationIntegrations.sorted(),
+            enabledApplicationIntegrations: (
+                settings.enabledApplicationIntegrations
+                    + settings.customApplicationIntegrations.filter(\.isActive).map { "custom:\($0.bundleIdentifier)" }
+            ).sorted(),
             corruptedSettingKeys: settings.corruptedSettingKeys,
             persistenceFailedSettingKeys: settings.persistenceFailedSettingKeys,
             runtimeLogEnabled: settings.diagnosticLoggingEnabled,

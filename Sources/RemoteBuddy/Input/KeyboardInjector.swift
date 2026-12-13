@@ -27,6 +27,7 @@ enum KeyboardInjector {
 
     struct AccessibilityTextCandidate: Equatable {
         let subrole: String
+        let roleDescription: String
         let protectedContent: Bool
         let role: String
         let identifier: String
@@ -35,6 +36,7 @@ enum KeyboardInjector {
         let help: String
         let placeholder: String
         let context: String
+        let ancestorRoles: [String]
         let frame: CGRect?
         let enabled: Bool
         let focused: Bool
@@ -44,6 +46,7 @@ enum KeyboardInjector {
         init(
             role: String,
             subrole: String = "",
+            roleDescription: String = "",
             protectedContent: Bool = false,
             identifier: String,
             title: String,
@@ -51,6 +54,7 @@ enum KeyboardInjector {
             help: String,
             placeholder: String,
             context: String,
+            ancestorRoles: [String] = [],
             frame: CGRect?,
             enabled: Bool,
             focused: Bool = false,
@@ -58,6 +62,7 @@ enum KeyboardInjector {
             hasWorkBuddyComposerControls: Bool = false
         ) {
             self.subrole = subrole
+            self.roleDescription = roleDescription
             self.protectedContent = protectedContent
             self.role = role
             self.identifier = identifier
@@ -66,6 +71,7 @@ enum KeyboardInjector {
             self.help = help
             self.placeholder = placeholder
             self.context = context
+            self.ancestorRoles = ancestorRoles
             self.frame = frame
             self.enabled = enabled
             self.focused = focused

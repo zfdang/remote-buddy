@@ -49,6 +49,7 @@ enum ApplicationIntegrationPreparationState: Equatable {
 final class ApplicationIntegrationController {
     typealias Focuser = (ApplicationIntegration, pid_t, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
     typealias DetailedFocuser = (ApplicationIntegration, pid_t, Bool, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
+    typealias CustomFocuser = (CustomApplicationIntegration, pid_t, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
     struct VoiceInputTarget {
         let bundleIdentifier: String?
         let pid: pid_t
@@ -57,9 +58,11 @@ final class ApplicationIntegrationController {
     private let notifications: NotificationCenter
     private let frontmost: () -> (bundleIdentifier: String?, pid: pid_t)?
     private let focus: DetailedFocuser
+    private let focusCustom: CustomFocuser
     private let onStateChange: (ApplicationIntegrationPreparationState) -> Void
     private var observers: [NSObjectProtocol] = []
     private var settingsSubscription: AnyCancellable?
+    private var customSettingsSubscription: AnyCancellable?
     private var pendingFocus: ScheduledOperation?
     private var started = false
     private let schedule: OperationScheduler
@@ -75,6 +78,7 @@ final class ApplicationIntegrationController {
          },
          focus: Focuser? = nil,
          focusWithResync: DetailedFocuser? = nil,
+         focusCustom: CustomFocuser? = nil,
          schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue,
          onStateChange: @escaping (ApplicationIntegrationPreparationState) -> Void = { _ in }) {
         self.settings = settings
@@ -94,6 +98,13 @@ final class ApplicationIntegrationController {
                 )
             }
         }
+        self.focusCustom = focusCustom ?? { integration, pid, done in
+            KeyboardInjector.focusCustomIntegratedApplication(
+                integration,
+                processIdentifier: pid,
+                completion: done
+            )
+        }
         self.schedule = schedule
         self.onStateChange = onStateChange
     }
@@ -110,6 +121,8 @@ final class ApplicationIntegrationController {
             })
         }
         settingsSubscription = settings.$enabledApplicationIntegrations.dropFirst()
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.cancelPending() }
+        customSettingsSubscription = settings.$customApplicationIntegrations.dropFirst()
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.cancelPending() }
     }
 
@@ -130,8 +143,8 @@ final class ApplicationIntegrationController {
             return .cancelled(.targetChanged)
         }
         guard let target = currentVoiceInputTarget(),
-              let integration = ApplicationIntegration.matching(target.bundleIdentifier),
-              settings.isApplicationIntegrationEnabled(integration) else { return .immediate }
+              let integrationTarget = settings.activeApplicationIntegrationTarget(for: target.bundleIdentifier)
+        else { return .immediate }
         onTarget(target)
         generation &+= 1
         let requestID = generation
@@ -150,7 +163,13 @@ final class ApplicationIntegrationController {
             }
         }
         deadline = schedule(VoiceInputPreparationSequence.maximumFocusWait) { finishFocus(.unavailable, true) }
-        let task = focus(integration, target.pid, resyncFocusedComposer) { finishFocus($0, false) }
+        let task: ScheduledOperation
+        switch integrationTarget {
+        case let .builtIn(integration):
+            task = focus(integration, target.pid, resyncFocusedComposer) { finishFocus($0, false) }
+        case let .custom(custom):
+            task = focusCustom(custom, target.pid) { finishFocus($0, false) }
+        }
         if generation == requestID, pendingCompletion != nil { pendingFocus = task }
         else { task.cancel() }
         return .waiting(.mainQueueCancellation { [weak self] in
@@ -165,8 +184,7 @@ final class ApplicationIntegrationController {
 
     func isEnabledVoiceInputTarget(_ target: VoiceInputTarget) -> Bool {
         guard started,
-              let integration = ApplicationIntegration.matching(target.bundleIdentifier),
-              settings.isApplicationIntegrationEnabled(integration)
+              settings.activeApplicationIntegrationTarget(for: target.bundleIdentifier) != nil
         else { return false }
         return true
     }
@@ -211,6 +229,7 @@ final class ApplicationIntegrationController {
         observers.forEach(notifications.removeObserver)
         observers.removeAll()
         settingsSubscription = nil
+        customSettingsSubscription = nil
     }
 
     func cancelPending(reason: VoiceInputDestinationCancellation = .superseded) {
@@ -230,6 +249,9 @@ extension AppSettings {
 
     func setAllApplicationIntegrations(enabled: Bool) {
         enabledApplicationIntegrations = enabled ? Set(ApplicationIntegration.allCases.map(\.rawValue)) : []
+        for index in customApplicationIntegrations.indices where customApplicationIntegrations[index].target != nil {
+            customApplicationIntegrations[index].isEnabled = enabled
+        }
     }
 }
 

@@ -222,7 +222,7 @@ extension BridgeAppModel {
     }
     var requiresOrderedVoiceFn: Bool {
         (settings.effectiveVoiceKeyMode == .function && !settings.effectiveVoiceTapModeEnabled &&
-            !settings.enabledApplicationIntegrations.isEmpty) || OrderedVoiceActivationPolicy.needsSoftwareFn(
+            settings.hasAnyEnabledApplicationIntegration) || OrderedVoiceActivationPolicy.needsSoftwareFn(
             mode: settings.effectiveVoiceKeyMode,
             tapModeEnabled: settings.effectiveVoiceTapModeEnabled,
             preferredInputSourceID: settings.onboardingVoiceTool.preferredInputSourceID
@@ -265,7 +265,7 @@ extension BridgeAppModel {
         let requiresAccessibility = settings.effectiveVoiceTapModeEnabled
             || requiresOrderedVoiceFn
             || settings.effectiveVoiceKeyMode.requiresAccessibility
-            || !settings.enabledApplicationIntegrations.isEmpty
+            || settings.hasAnyEnabledApplicationIntegration
         return HIDPermissionGate.nextPermissionRequest(
             requiresInputMonitoring: requiresInputMonitoring,
             requiresAccessibility: requiresAccessibility,

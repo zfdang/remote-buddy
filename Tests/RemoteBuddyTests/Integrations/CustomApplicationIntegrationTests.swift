@@ -1,0 +1,347 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import Testing
+@testable import RemoteBuddy
+
+@Suite("Custom application integrations")
+@MainActor
+struct CustomApplicationIntegrationTests {
+    private func candidate(
+        role: String = "AXTextArea",
+        subrole: String = "",
+        roleDescription: String = "",
+        identifier: String = "",
+        title: String = "",
+        description: String = "",
+        help: String = "",
+        placeholder: String = "",
+        context: String = "",
+        ancestorRoles: [String] = [],
+        frame: CGRect? = CGRect(x: 120, y: 580, width: 520, height: 80),
+        enabled: Bool = true,
+        protectedContent: Bool = false
+    ) -> KeyboardInjector.AccessibilityTextCandidate {
+        KeyboardInjector.AccessibilityTextCandidate(
+            role: role,
+            subrole: subrole,
+            roleDescription: roleDescription,
+            protectedContent: protectedContent,
+            identifier: identifier,
+            title: title,
+            description: description,
+            help: help,
+            placeholder: placeholder,
+            context: context,
+            ancestorRoles: ancestorRoles,
+            frame: frame,
+            enabled: enabled
+        )
+    }
+
+    @Test func persistenceRoundTripSanitizesBuiltInsSelfAndDuplicates() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+
+        // Built-in apps and Remote Buddy itself are rejected.
+        #expect(settings.addCustomApplicationIntegration(
+            CustomApplicationIntegration(
+                displayName: "WeChat",
+                bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier,
+                applicationPath: "/Applications/WeChat.app"
+            )
+        ) == nil)
+        if let ownBundle = Bundle.main.bundleIdentifier {
+            #expect(settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Remote Buddy",
+                    bundleIdentifier: ownBundle,
+                    applicationPath: Bundle.main.bundlePath
+                )
+            ) == nil)
+        }
+
+        let target = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "text entry area",
+            identifier: "reply-input",
+            title: "",
+            description: "Reply",
+            help: "",
+            placeholder: "Write a reply…",
+            context: "Channel thread",
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame(x: 0.2, y: 0.8, width: 0.6, height: 0.1)
+        )
+        let firstID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Slack",
+                    bundleIdentifier: "com.tinyspeck.slackmacgap",
+                    applicationPath: "/Applications/Slack.app",
+                    isEnabled: true,
+                    target: .accessibility(target)
+                )
+            )
+        )
+        // Adding duplicate bundleIdentifier returns the existing ID rather than duplicating.
+        let duplicateID = settings.addCustomApplicationIntegration(
+            CustomApplicationIntegration(
+                displayName: "Slack Copy",
+                bundleIdentifier: "com.tinyspeck.slackmacgap",
+                applicationPath: "/Applications/Slack.app"
+            )
+        )
+        #expect(duplicateID == firstID)
+        #expect(settings.customApplicationIntegrations.count == 1)
+
+        let reloaded = AppSettings(defaults: defaults)
+        let loadedItem = try #require(reloaded.customApplicationIntegration(id: firstID))
+        #expect(loadedItem.target == .accessibility(target))
+        #expect(loadedItem.isActive)
+        #expect(reloaded.activeApplicationIntegrationTarget(for: "com.tinyspeck.slackmacgap") == .custom(loadedItem))
+
+        reloaded.setCustomApplicationIntegration(id: firstID, enabled: false)
+        #expect(reloaded.activeApplicationIntegrationTarget(for: "com.tinyspeck.slackmacgap") == nil)
+
+        reloaded.setAllApplicationIntegrations(enabled: true)
+        #expect(reloaded.customApplicationIntegration(id: firstID)?.isEnabled == true)
+
+        reloaded.removeCustomApplicationIntegration(id: firstID)
+        #expect(AppSettings(defaults: defaults).customApplicationIntegrations.isEmpty)
+    }
+
+    @Test func semanticAndUnlabeledCandidateScoringEnforcePrecisionAndSafety() throws {
+        let windowFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
+
+        let semanticTarget = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "text entry area",
+            identifier: "composer-input",
+            title: "",
+            description: "Message box",
+            help: "",
+            placeholder: "Type a message",
+            context: "Main conversation",
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame.from(
+                elementFrame: CGRect(x: 220, y: 600, width: 620, height: 60),
+                windowFrame: windowFrame
+            )
+        )
+        let matchingCandidate = candidate(
+            identifier: "composer-input",
+            description: "Message box",
+            placeholder: "Type a message",
+            context: "Main conversation",
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            frame: CGRect(x: 220, y: 600, width: 620, height: 60)
+        )
+        let unrelatedCandidate = candidate(
+            identifier: "sidebar-search",
+            placeholder: "Search messages",
+            frame: CGRect(x: 110, y: 140, width: 180, height: 32)
+        )
+        let sensitiveCandidate = candidate(
+            identifier: "composer-input",
+            title: "API Key Password",
+            placeholder: "Type a message",
+            frame: CGRect(x: 220, y: 600, width: 620, height: 60)
+        )
+
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            matchingCandidate,
+            target: semanticTarget,
+            windowFrame: windowFrame
+        ) != nil)
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            unrelatedCandidate,
+            target: semanticTarget,
+            windowFrame: windowFrame
+        ) == nil)
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            sensitiveCandidate,
+            target: semanticTarget,
+            windowFrame: windowFrame
+        ) == nil)
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [unrelatedCandidate, matchingCandidate],
+            target: semanticTarget,
+            windowFrame: windowFrame
+        ) == 1)
+
+        // Unlabeled UI relies on tight geometry + ancestor roles, rejecting ties and search fields.
+        let unlabeledTarget = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "",
+            identifier: "",
+            title: "",
+            description: "",
+            help: "",
+            placeholder: "",
+            context: "",
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame.from(
+                elementFrame: CGRect(x: 220, y: 600, width: 620, height: 60),
+                windowFrame: windowFrame
+            )
+        )
+        let unlabeledMatch = candidate(
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            frame: CGRect(x: 225, y: 598, width: 615, height: 60)
+        )
+        let unlabeledSearch = candidate(
+            placeholder: "Search",
+            ancestorRoles: ["AXScrollArea", "AXGroup", "AXWindow"],
+            frame: CGRect(x: 225, y: 598, width: 615, height: 60)
+        )
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [unlabeledSearch, unlabeledMatch],
+            target: unlabeledTarget,
+            windowFrame: windowFrame
+        ) == 1)
+
+        // Exact tie returns nil instead of guessing.
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [unlabeledMatch, unlabeledMatch],
+            target: unlabeledTarget,
+            windowFrame: windowFrame
+        ) == nil)
+    }
+
+    @Test func coordinateFallbackPreservesBottomInsetAndRejectsTinyWindows() throws {
+        let recordedWindow = CGRect(x: 100, y: 100, width: 800, height: 600)
+        // Bottom-anchored click: y = 640 (bottomInset = 60, verticalRatio = 540/600 = 0.90 >= 0.65)
+        let coord = try #require(
+            CustomIntegrationCoordinateTarget.from(
+                clickPoint: CGPoint(x: 500, y: 640),
+                windowFrame: recordedWindow
+            )
+        )
+
+        let tallerWindow = CGRect(x: 50, y: 50, width: 1000, height: 1000)
+        let tallerPoint = try #require(coord.focusPoint(in: tallerWindow))
+        #expect(abs(tallerPoint.x - 550) < 0.01)
+        // Clamped by bottomInset (60), not drifted 100pt up!
+        #expect(abs((tallerWindow.maxY - tallerPoint.y) - 60) < 0.01)
+
+        let tinyWindow = CGRect(x: 0, y: 0, width: 100, height: 100)
+        #expect(coord.focusPoint(in: tinyWindow) == nil)
+    }
+
+    @Test func controllerDispatchesCustomIntegrationAndBuiltInTakesPrecedence() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let notifications = NotificationCenter()
+
+        let customTarget = CustomIntegrationInputTarget.windowCoordinate(
+            CustomIntegrationCoordinateTarget(
+                horizontalRatio: 0.5,
+                verticalRatio: 0.9,
+                bottomInset: 50,
+                minimumWindowWidth: 300,
+                minimumWindowHeight: 200
+            )
+        )
+        let customID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Custom Chat",
+                    bundleIdentifier: "com.example.customchat",
+                    applicationPath: "/Applications/CustomChat.app",
+                    isEnabled: true,
+                    target: customTarget
+                )
+            )
+        )
+        let customItem = try #require(settings.customApplicationIntegration(id: customID))
+
+        var current: (bundleIdentifier: String?, pid: pid_t)? = ("com.example.customchat", 888)
+        var builtInCalls: [ApplicationIntegration] = []
+        var customCalls: [CustomApplicationIntegration] = []
+        let controller = ApplicationIntegrationController(
+            settings: settings,
+            notifications: notifications,
+            frontmost: { current },
+            focus: { integration, _, done in
+                builtInCalls.append(integration)
+                done(.focused)
+                return ScheduledOperation {}
+            },
+            focusCustom: { integration, _, done in
+                customCalls.append(integration)
+                done(.focused)
+                return ScheduledOperation {}
+            }
+        )
+        controller.start()
+
+        var waitOutcome: VoiceInputDestinationWaitResult?
+        _ = controller.prepareForVoiceInput { waitOutcome = $0 }
+        #expect(builtInCalls.isEmpty)
+        #expect(customCalls == [customItem])
+        #expect(waitOutcome == .ready)
+
+        // Built-in apps stay handled by built-in focus path.
+        current = (ApplicationIntegration.claude.bundleIdentifier, 999)
+        _ = controller.prepareForVoiceInput { _ in }
+        #expect(builtInCalls == [.claude])
+    }
+
+    @Test func enabledCustomIntegrationRequestsAccessibilityAndOrderedVoiceFn() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.setAllApplicationIntegrations(enabled: false)
+        settings.voiceKeyMode = .function
+        settings.voiceTapModeEnabled = false
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        #expect(!model.requiresOrderedVoiceFn)
+        #expect(model.nextHIDPermissionRequest(
+            permissionSnapshot: HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
+        ) == .none)
+
+        let id = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Custom Notes",
+                    bundleIdentifier: "com.example.notes",
+                    applicationPath: "/Applications/Notes.app",
+                    isEnabled: true,
+                    target: .windowCoordinate(
+                        CustomIntegrationCoordinateTarget(
+                            horizontalRatio: 0.5,
+                            verticalRatio: 0.85,
+                            bottomInset: 40,
+                            minimumWindowWidth: 200,
+                            minimumWindowHeight: 160
+                        )
+                    )
+                )
+            )
+        )
+        #expect(settings.hasAnyEnabledApplicationIntegration)
+        #expect(model.requiresOrderedVoiceFn)
+        #expect(model.nextHIDPermissionRequest(
+            permissionSnapshot: HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
+        ) == .accessibility)
+
+        settings.setCustomApplicationIntegration(id: id, enabled: false)
+        #expect(!model.requiresOrderedVoiceFn)
+    }
+
+    @Test func customIntegrationPathNeverEnablesUndocumentedAXAttributesOrReadsTextValues() throws {
+        let root = try testRepositoryRootURL()
+        let customSource = try String(
+            contentsOf: root.appendingPathComponent("Sources/RemoteBuddy/Input/KeyboardInjector.CustomIntegration.swift")
+        )
+        for forbidden in ["announceManualAccessibility", "AXManualAccessibility", "AXEnhancedUserInterface", "kAXValueAttribute"] {
+            #expect(!customSource.contains(forbidden))
+        }
+        #expect(KeyboardInjector.quartzPoint(fromAppKitPoint: CGPoint(x: 320, y: 200), primaryScreenHeight: 1080)
+            == CGPoint(x: 320, y: 880))
+    }
+}

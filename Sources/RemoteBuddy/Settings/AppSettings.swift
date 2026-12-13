@@ -45,6 +45,7 @@ final class AppSettings: ObservableObject {
         static let gainDB = "gainDB"
         static let buttonMappings = "buttonMappings"
         static let customApplicationProfiles = "customApplicationProfiles"
+        static let customApplicationIntegrations = "customApplicationIntegrations"
         static let remoteDeviceProfiles = "remoteDeviceProfiles"
         static let selectedRemoteProfileID = "selectedRemoteProfileID"
         static let applicationLanguage = "applicationLanguage"
@@ -248,6 +249,10 @@ final class AppSettings: ObservableObject {
 
     @Published var customApplicationProfiles: [CustomApplicationProfile] {
         didSet { saveCustomApplicationProfiles() }
+    }
+
+    @Published var customApplicationIntegrations: [CustomApplicationIntegration] {
+        didSet { saveCustomApplicationIntegrations() }
     }
 
     @Published var remoteDeviceProfiles: [RemoteDeviceProfile] {
@@ -542,6 +547,7 @@ final class AppSettings: ObservableObject {
         case Keys.buttonMappings:
             "button_mapping"
         case "customApplicationProfiles": "custom_apps"
+        case Keys.customApplicationIntegrations: "custom_app_integrations"
         case "onboarding.stagedVoiceBinding": "onboarding"
         default: "other"
         }
@@ -595,6 +601,14 @@ final class AppSettings: ObservableObject {
             from: defaults,
             corrupted: &corruptedKeys
         ) ?? []
+
+        let decodedCustomIntegrations = Self.decodeSetting(
+            [CustomApplicationIntegration].self,
+            forKey: Keys.customApplicationIntegrations,
+            from: defaults,
+            corrupted: &corruptedKeys
+        ) ?? []
+        customApplicationIntegrations = Self.sanitizeCustomApplicationIntegrations(decodedCustomIntegrations)
 
         applicationLanguage = AppLanguage(
             rawValue: defaults.string(forKey: Keys.applicationLanguage) ?? ""

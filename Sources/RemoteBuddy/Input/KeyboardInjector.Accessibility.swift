@@ -185,8 +185,7 @@ extension KeyboardInjector {
             let attributes = AccessibilityMessaging.attributes(input, keys: keys)
             let destination = integratedPreservationSnapshot(bundleIdentifier: bundleIdentifier,
                 secureInputEnabled: SecureInputMonitor.isEnabled(), read: { attributes[$0] }, valueIsSettable: {
-                    var settable = DarwinBoolean(false)
-                    return AXUIElementIsAttributeSettable(input, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
+                    axValueIsSettable(input)
                 })
             guard shouldPreserveIntegratedInput(destination, integration: integration), canContinue(),
                   let current = axElement(app, attribute: kAXFocusedUIElementAttribute), CFEqual(input, current) else { return false }
@@ -216,10 +215,7 @@ extension KeyboardInjector {
                let input = preservedElement,
                let baseCandidate = preservedCandidate,
                let window = axElement(app, attribute: kAXFocusedWindowAttribute),
-               axString(window, attribute: kAXSubroleAttribute) != "AXDialog",
-               axString(window, attribute: kAXSubroleAttribute) != "AXSystemDialog",
-               axBool(window, attribute: "AXModal") != true,
-               axElements(window, attribute: "AXSheets").isEmpty {
+               isEligibleIntegrationWindow(window) {
                 let candidate = AccessibilityTextCandidate(
                     role: baseCandidate.role,
                     subrole: baseCandidate.subrole,
@@ -274,10 +270,7 @@ extension KeyboardInjector {
         guard canContinue(),
               !VoiceInputDestinationSnapshot.system().isSensitiveDestination,
               let window = axElement(app, attribute: kAXFocusedWindowAttribute),
-              axString(window, attribute: kAXSubroleAttribute) != "AXDialog",
-              axString(window, attribute: kAXSubroleAttribute) != "AXSystemDialog",
-              axBool(window, attribute: "AXModal") != true,
-              axElements(window, attribute: "AXSheets").isEmpty else { return .unavailable }
+              isEligibleIntegrationWindow(window) else { return .unavailable }
         let frame = axFrame(window)
         let scanStarted = ProcessInfo.processInfo.systemUptime
         var scannedNodes = 0
@@ -704,6 +697,13 @@ extension KeyboardInjector {
             current = parent(element)
         }
         return false
+    }
+
+    static func isEligibleIntegrationWindow(_ window: AXUIElement) -> Bool {
+        axString(window, attribute: kAXSubroleAttribute) != "AXDialog" &&
+            axString(window, attribute: kAXSubroleAttribute) != "AXSystemDialog" &&
+            axBool(window, attribute: "AXModal") != true &&
+            axElements(window, attribute: "AXSheets").isEmpty
     }
 
     static func integratedPreservationSnapshot(bundleIdentifier: String?, secureInputEnabled: Bool = false, read: (String) -> Any?,

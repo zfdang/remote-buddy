@@ -63,11 +63,14 @@ extension OnboardingView {
                 onSelect: { settings.selectOnboardingVoiceTrigger($0) }
             )
             VStack(alignment: .leading, spacing: 8) {
-                Toggle(localization.text("connection.voice_tap.enabled"), isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { settings.selectedVoiceTrigger.voiceTapModeEnabled },
                     set: { settings.selectOnboardingTapMode($0) }
-                ))
-                Text(localization.text("connection.voice_tap.hint_short"))
+                )) {
+                    Text(localization.text("connection.voice_tap.enabled"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(Self.tapModeHintText(localization: localization))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -82,6 +85,18 @@ extension OnboardingView {
             Text(localization.text("onboarding.voice_trigger.save_hint"))
                 .font(.callout).foregroundStyle(.secondary)
         }
+    }
+
+    static func tapModeHintText(localization: LocalizationStore) -> AttributedString {
+        var attributed = AttributedString(localization.text("connection.voice_tap.hint_short"))
+        let phrase = localization.text("connection.voice_tap.hint_short.highlight")
+        guard !phrase.isEmpty, let range = attributed.range(of: phrase) else { return attributed }
+
+        var highlight = AttributeContainer()
+        highlight[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = .red
+        highlight[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .system(size: 12, weight: .semibold)
+        attributed[range].mergeAttributes(highlight)
+        return attributed
     }
 
     private func prepareAutomaticDriverCheck() {

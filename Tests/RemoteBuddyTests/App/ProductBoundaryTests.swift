@@ -422,6 +422,7 @@ struct ProductBoundaryTests {
             "onboarding.summary.tap_mode",
             "connection.voice_tap.enabled",
             "connection.voice_tap.hint_short",
+            "connection.voice_tap.hint_short.highlight",
         ]
         for language in [AppLanguage.english, .simplifiedChinese] {
             localization.select(language)
@@ -429,6 +430,8 @@ struct ProductBoundaryTests {
                 let text = localization.text(key)
                 #expect(!text.isEmpty && text != key)
             }
+            #expect(localization.text("connection.voice_tap.hint_short")
+                .contains(localization.text("connection.voice_tap.hint_short.highlight")))
             #expect(!localization.text("onboarding.summary.tap_mode").contains("("))
             #expect(!localization.text("onboarding.summary.tap_mode").contains("（"))
         }
@@ -436,11 +439,13 @@ struct ProductBoundaryTests {
         #expect(localization.text("settings.integration.shortcut_title") == "集成设置")
         #expect(localization.text("settings.integration.tap_enabled") == "点按模式：已开启")
         #expect(localization.text("settings.integration.tap_disabled") == "点按模式：未开启")
-        #expect(localization.text("connection.voice_tap.enabled") == "点按热键模式（当输入工具只支持点按模式时）")
+        #expect(localization.text("connection.voice_tap.enabled") == "点按热键模式（仅当输入工具只支持点按时；与遥控器按键模式无关）")
         #expect(!localization.text("connection.voice_tap.hint_short").contains("遥控器需一直按住"))
+        #expect(!localization.text("connection.voice_tap.hint_short").contains("单按"))
         #expect(localization.text("onboarding.summary.tap_mode") == "点按热键模式")
         localization.select(.english)
         #expect(localization.text("settings.integration.shortcut_title") == "Integration Settings")
+        #expect(localization.text("connection.voice_tap.enabled").contains("unrelated to remote button mode"))
         #expect(!localization.text("connection.voice_tap.hint_short").contains("hold-to-talk remote"))
         #expect(localization.text("onboarding.summary.tap_mode") == "Tap Hotkey Mode")
     }

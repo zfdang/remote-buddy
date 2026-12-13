@@ -450,8 +450,7 @@ enum OnboardingFlowPolicy {
     static func canContinue(
         from step: OnboardingStep,
         voiceTool: OnboardingVoiceTool,
-        remoteAvailability: OnboardingRemoteAvailability = .hasRemote,
-        controlMethod: OnboardingControlMethod = .physicalRemote,
+        hasSelectedControlSource: Bool = true,
         voiceKeyMode: VoiceKeyMode = .function,
         voiceToolSetupReady: Bool = false,
         selectedDevice: RemoteSetupDevice? = nil,
@@ -459,7 +458,10 @@ enum OnboardingFlowPolicy {
         capabilities: OnboardingCapabilities
     ) -> Bool {
         if [.remote, .controls, .voiceTrigger, .voiceTest].contains(step),
-           missingRuntimePermission(controlMethod: controlMethod, capabilities: capabilities) != nil {
+           missingRuntimePermission(
+               hasSelectedControlSource: hasSelectedControlSource,
+               capabilities: capabilities
+           ) != nil {
             return false
         }
         if step == .voiceTest, !capabilities.postEventAccessGranted {
@@ -494,18 +496,20 @@ enum OnboardingFlowPolicy {
     }
 
     static func missingSetupPermission(capabilities: OnboardingCapabilities) -> FirstUseFailureReason? {
-        if let failure = missingRuntimePermission(controlMethod: .physicalRemote, capabilities: capabilities) {
+        if let failure = missingRuntimePermission(hasSelectedControlSource: true, capabilities: capabilities) {
             return failure
         }
         return capabilities.postEventAccessGranted ? nil : .postEventAccessRestricted
     }
 
-    static func missingRuntimePermission(controlMethod: OnboardingControlMethod,
-                                         capabilities: OnboardingCapabilities) -> FirstUseFailureReason? {
-        if controlMethod.requiresBluetoothPermission && !capabilities.bluetoothGranted {
+    static func missingRuntimePermission(
+        hasSelectedControlSource: Bool = true,
+        capabilities: OnboardingCapabilities
+    ) -> FirstUseFailureReason? {
+        if hasSelectedControlSource && !capabilities.bluetoothGranted {
             return .bluetoothPermissionDenied
         }
-        if controlMethod.requiresInputMonitoringPermission && !capabilities.inputMonitoringGranted {
+        if hasSelectedControlSource && !capabilities.inputMonitoringGranted {
             return .inputMonitoringPermissionDenied
         }
         if !capabilities.accessibilityGranted { return .accessibilityPermissionDenied }
@@ -515,34 +519,18 @@ enum OnboardingFlowPolicy {
     static func recoveryStep(
         from step: OnboardingStep,
         voiceTool: OnboardingVoiceTool,
-        remoteAvailability: OnboardingRemoteAvailability = .hasRemote,
-        controlMethod: OnboardingControlMethod = .physicalRemote,
+        hasSelectedControlSource: Bool = true,
         capabilities: OnboardingCapabilities,
         hasSelectedAudioUID: Bool
     ) -> OnboardingStep? {
         let context = FirstUseDiagnosticContext(
             step: step,
-            remoteAvailability: remoteAvailability,
-            controlMethod: controlMethod,
+            hasSelectedControlSource: hasSelectedControlSource,
             capabilities: capabilities,
             hasSelectedAudioUID: hasSelectedAudioUID
         )
         guard let failure = context.failureReason else { return nil }
         return failure.recoveryStep
-    }
-
-    static func isControlSelectionValid(
-        remoteAvailability: OnboardingRemoteAvailability,
-        controlMethod: OnboardingControlMethod
-    ) -> Bool {
-        switch remoteAvailability {
-        case .hasRemote:
-            return controlMethod == .physicalRemote
-        case .noRemote:
-            return false
-        case .unselected:
-            return false
-        }
     }
 }
 

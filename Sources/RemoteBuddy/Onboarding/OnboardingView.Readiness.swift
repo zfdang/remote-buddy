@@ -39,8 +39,7 @@ extension OnboardingView {
         let policyAllowsContinue = OnboardingFlowPolicy.canContinue(
             from: settings.onboardingStep,
             voiceTool: settings.onboardingVoiceTool,
-            remoteAvailability: settings.onboardingRemoteAvailability,
-            controlMethod: settings.onboardingControlMethod,
+            hasSelectedControlSource: settings.onboardingControlSource.isSelected,
             voiceKeyMode: settings.selectedVoiceTrigger.voiceKeyMode,
             voiceToolSetupReady: voiceToolBlockingHintKey == nil && proposedPairingPlan != nil,
             selectedDevice: settings.onboardingDevice,
@@ -152,8 +151,7 @@ extension OnboardingView {
     var diagnosticContext: FirstUseDiagnosticContext {
         FirstUseDiagnosticContext(
             step: settings.onboardingStep,
-            remoteAvailability: settings.onboardingRemoteAvailability,
-            controlMethod: settings.onboardingControlMethod,
+            hasSelectedControlSource: settings.onboardingControlSource.isSelected,
             capabilities: capabilities,
             hasSelectedAudioUID: !settings.selectedAudioDeviceUID.isEmpty,
             requiresMicrophoneSetup: settings.onboardingPurpose.requiresMicrophoneSetup,
@@ -220,25 +218,20 @@ extension OnboardingView {
     }
 
     var selectedControlConnected: Bool {
-        if settings.onboardingControlMethod == .physicalRemote {
-            return OnboardingFlowPolicy.isPhysicalRemoteRecognized(
-                at: settings.onboardingStep,
-                voiceConnectionReady: model.isOnboardingControlSourceConnected(
-                    settings.onboardingControlSource
-                ),
-                validatedHIDButtonObserved: !observedRemoteButtons.isEmpty
-            )
-        }
-        return model.isOnboardingControlSourceConnected(settings.onboardingControlSource)
+        guard settings.onboardingControlSource.isSelected else { return false }
+        return OnboardingFlowPolicy.isPhysicalRemoteRecognized(
+            at: settings.onboardingStep,
+            voiceConnectionReady: model.isOnboardingControlSourceConnected(
+                settings.onboardingControlSource
+            ),
+            validatedHIDButtonObserved: !observedRemoteButtons.isEmpty
+        )
     }
 
     var selectedControlConnectedKey: String {
-        switch settings.onboardingControlMethod {
-        case .physicalRemote:
-            return "onboarding.side.remote_connected"
-        case .unselected:
-            return "onboarding.side.control_selected"
-        }
+        settings.onboardingControlSource.isSelected
+            ? "onboarding.side.remote_connected"
+            : "onboarding.side.control_selected"
     }
 
     var primaryActionKey: String {

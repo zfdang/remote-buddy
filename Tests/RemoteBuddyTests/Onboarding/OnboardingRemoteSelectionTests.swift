@@ -154,7 +154,7 @@ struct OnboardingDevicePagePolicyTests {
         for device in RemoteSetupDevice.allCases {
             view.selectDevice(device)
             #expect(OnboardingFlowPolicy.canContinue(from: .remoteAvailability, voiceTool: .unselected,
-                remoteAvailability: settings.onboardingRemoteAvailability,
+                hasSelectedControlSource: settings.onboardingControlSource.isSelected,
                 selectedDevice: device, capabilities: view.capabilities) == view.canContinue)
             #expect(view.canContinue == device.canStartSetup)
             #expect(view.failureReason == nil)

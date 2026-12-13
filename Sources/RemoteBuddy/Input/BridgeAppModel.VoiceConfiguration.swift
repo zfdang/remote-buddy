@@ -260,7 +260,7 @@ extension BridgeAppModel {
     func nextHIDPermissionRequest(
         permissionSnapshot: HIDPermissionSnapshot
     ) -> HIDPermissionRequest {
-        let requiresInputMonitoring = settings.onboardingControlMethod.requiresInputMonitoringPermission
+        let requiresInputMonitoring = settings.onboardingControlSource.isSelected
             || !settings.remoteDeviceProfiles.isEmpty
         let requiresAccessibility = settings.effectiveVoiceTapModeEnabled
             || requiresOrderedVoiceFn

@@ -491,7 +491,6 @@ struct ProductBoundaryTests {
         let view = OnboardingView(model: model)
         view.selectControlSource(.t1Remote)
         #expect(settings.onboardingControlSource == .t1Remote)
-        #expect(settings.onboardingControlMethod == .physicalRemote)
         #expect(AppSettings(defaults: defaults).onboardingControlSource == .t1Remote)
         #expect(!model.isOnboardingControlSourceConnected(.t1Remote))
         #expect(OnboardingRemotePhotoKind.resolve(source: .t1Remote, selectedModel: .rc003)
@@ -505,7 +504,6 @@ struct ProductBoundaryTests {
         let view = OnboardingView(model: model)
         view.selectControlSource(.chromecastRemote)
         #expect(settings.onboardingControlSource == .chromecastRemote)
-        #expect(settings.onboardingControlMethod == .physicalRemote)
         #expect(AppSettings(defaults: defaults).onboardingControlSource == .chromecastRemote)
         #expect(!model.isOnboardingControlSourceConnected(.chromecastRemote))
         #expect(OnboardingRemotePhotoKind.resolve(source: .chromecastRemote, selectedModel: .rc003)
@@ -685,8 +683,8 @@ struct ProductBoundaryTests {
             microphoneDriverInstalled: true, audioReady: true, audioOutputSelected: true
         )
         #expect(OnboardingFlowPolicy.canContinue(
-            from: .permissions, voiceTool: .unselected, remoteAvailability: .unselected,
-            controlMethod: .unselected, capabilities: ready
+            from: .permissions, voiceTool: .unselected, hasSelectedControlSource: false,
+            capabilities: ready
         ))
         for keyPath in [
             \OnboardingCapabilities.bluetoothGranted,
@@ -757,9 +755,9 @@ struct ProductBoundaryTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         #expect(settings.onboardingStep == .permissions)
-        #expect(settings.onboardingControlMethod == .unselected)
+        #expect(!settings.onboardingControlSource.isSelected)
         settings.setOnboardingControlSource(.xiaomiRemote)
-        #expect(AppSettings(defaults: defaults).onboardingControlMethod == .physicalRemote)
+        #expect(AppSettings(defaults: defaults).onboardingControlSource == .xiaomiRemote)
         #expect(OnboardingStep.permissions.previous == nil)
         #expect(OnboardingStep.permissions.next == .remoteAvailability)
         #expect(OnboardingStep.remoteAvailability.next == .remote)
@@ -771,7 +769,7 @@ struct ProductBoundaryTests {
         settings.completeOnboarding()
         settings.restartOnboarding()
         #expect(settings.onboardingStep == .permissions)
-        #expect(settings.onboardingControlMethod == .unselected)
+        #expect(!settings.onboardingControlSource.isSelected)
     }
 
     @Test func independentMicrophoneIsAcceptedByWizard() {
@@ -789,13 +787,9 @@ struct ProductBoundaryTests {
 @Suite("Product runtime boundaries")
 struct RetiredRuntimeBoundaryTests {
     @Test func retiredTransportValuesAreNotAcceptedAsConfiguration() {
-        for value in ["iphone_app", "web_remote"] {
-            #expect(OnboardingControlMethod(rawValue: value) == nil)
-        }
-        for value in ["apple_companion", "web_remote"] {
+        for value in ["apple_companion", "web_remote", "iphone_app"] {
             #expect(OnboardingControlSource(rawValue: value) == nil)
         }
-        #expect(OnboardingControlMethod.physicalRemote.requiresBluetoothPermission)
         #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .t1Remote, .xiaomiRemote, .googleStreamerRemote])
     }
 }

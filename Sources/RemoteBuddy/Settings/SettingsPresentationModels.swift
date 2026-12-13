@@ -520,7 +520,6 @@ enum SettingsPageBehavior {
         settings.discardOnboardingVoiceTrial()
         settings.onboardingDevice = nil
         settings.onboardingControlSource = .unselected
-        settings.onboardingRemoteAvailability = .unselected
         settings.onboardingCompletedVersion = 0
         settings.setOnboardingStep(.permissions)
     }

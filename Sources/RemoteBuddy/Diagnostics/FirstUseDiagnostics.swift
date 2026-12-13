@@ -237,8 +237,7 @@ struct FirstUseRemoteInputDiagnostic: Equatable {
 
 struct FirstUseDiagnosticContext: Equatable {
     let step: OnboardingStep
-    let remoteAvailability: OnboardingRemoteAvailability
-    let controlMethod: OnboardingControlMethod
+    let hasSelectedControlSource: Bool
     let capabilities: OnboardingCapabilities
     let hasSelectedAudioUID: Bool
     let requiresMicrophoneSetup: Bool
@@ -248,8 +247,7 @@ struct FirstUseDiagnosticContext: Equatable {
 
     init(
         step: OnboardingStep,
-        remoteAvailability: OnboardingRemoteAvailability = .hasRemote,
-        controlMethod: OnboardingControlMethod = .physicalRemote,
+        hasSelectedControlSource: Bool = true,
         capabilities: OnboardingCapabilities,
         hasSelectedAudioUID: Bool,
         requiresMicrophoneSetup: Bool = true,
@@ -258,8 +256,7 @@ struct FirstUseDiagnosticContext: Equatable {
         runtimePermissionIssue: RuntimePermissionIssue? = nil
     ) {
         self.step = step
-        self.remoteAvailability = remoteAvailability
-        self.controlMethod = controlMethod
+        self.hasSelectedControlSource = hasSelectedControlSource
         self.capabilities = capabilities
         self.hasSelectedAudioUID = hasSelectedAudioUID
         self.requiresMicrophoneSetup = requiresMicrophoneSetup
@@ -275,7 +272,8 @@ struct FirstUseDiagnosticContext: Equatable {
         }
         guard [.remote, .controls, .voiceTrigger, .voiceTest].contains(step) else { return nil }
         if let failure = OnboardingFlowPolicy.missingRuntimePermission(
-            controlMethod: controlMethod, capabilities: capabilities
+            hasSelectedControlSource: hasSelectedControlSource,
+            capabilities: capabilities
         ) {
             return failure
         }
@@ -442,8 +440,6 @@ struct FirstUseDiagnosticSnapshot {
             "voice_gesture=\(voiceBinding?.gestureMode.rawValue ?? "unresolved")",
             "voice_binding_source=\(voiceBinding?.source.rawValue ?? "unresolved")",
             "voice_binding_validation=\(voiceBinding?.validationState.rawValue ?? "unresolved")",
-            "remote_availability=\(context.remoteAvailability.rawValue)",
-            "control_method=\(context.controlMethod.rawValue)",
             "failure=\(context.failureReason?.rawValue ?? "none")",
             "runtime_permission_issue=\(context.runtimePermissionIssue?.diagnosticIdentifier ?? "none")",
             "permission_bluetooth=\(capabilities.bluetoothGranted)",

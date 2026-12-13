@@ -6,10 +6,9 @@ import SwiftUI
 extension OnboardingView {
     @ViewBuilder
     var remoteContent: some View {
-        switch settings.onboardingControlMethod {
-        case .physicalRemote:
+        if settings.onboardingControlSource.isSelected {
             physicalRemoteContent
-        case .unselected:
+        } else {
             remoteAvailabilityContent
         }
     }

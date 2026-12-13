@@ -93,7 +93,7 @@ extension OnboardingView {
         case .remoteNotFound:
             restartSelectedControlConnection()
         case .remoteButtonNotReady, .controlsNotConfirmed:
-            if settings.onboardingControlMethod == .physicalRemote {
+            if settings.onboardingControlSource.isSelected {
                 model.applyHIDSettings()
             } else {
                 prepareSelectedControlConnection()

@@ -101,7 +101,6 @@ struct OnboardingPauseTests {
         #expect(settings.verifiedVoiceToolBinding == nil)
         #expect(settings.onboardingControlSource == .unselected)
         #expect(settings.onboardingDevice == nil)
-        #expect(settings.onboardingRemoteAvailability == .unselected)
 
         let restored = AppSettings(defaults: defaults)
         #expect(restored.isOnboardingComplete)

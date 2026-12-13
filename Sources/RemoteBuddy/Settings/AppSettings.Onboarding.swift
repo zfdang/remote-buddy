@@ -7,7 +7,6 @@ private struct OnboardingReturnConfiguration: Codable {
     let voiceTool: OnboardingVoiceTool
     let controlSource: OnboardingControlSource
     let device: String?
-    let remoteAvailability: OnboardingRemoteAvailability
     let preferredGesture: VoiceGestureMode?
     let verifiedBinding: VoiceToolUserBinding?
     let voiceKeyMode: VoiceKeyMode
@@ -24,7 +23,6 @@ private struct OnboardingReturnConfiguration: Codable {
         case voiceTool
         case controlSource
         case device
-        case remoteAvailability
         case preferredGesture
         case verifiedBinding
         case voiceKeyMode
@@ -47,7 +45,6 @@ private struct OnboardingReturnConfiguration: Codable {
         voiceTool: OnboardingVoiceTool,
         controlSource: OnboardingControlSource,
         device: String?,
-        remoteAvailability: OnboardingRemoteAvailability,
         preferredGesture: VoiceGestureMode?,
         verifiedBinding: VoiceToolUserBinding?,
         voiceKeyMode: VoiceKeyMode,
@@ -63,7 +60,6 @@ private struct OnboardingReturnConfiguration: Codable {
         self.voiceTool = voiceTool
         self.controlSource = controlSource
         self.device = device
-        self.remoteAvailability = remoteAvailability
         self.preferredGesture = preferredGesture
         self.verifiedBinding = verifiedBinding
         self.voiceKeyMode = voiceKeyMode
@@ -83,7 +79,6 @@ private struct OnboardingReturnConfiguration: Codable {
         self.voiceTool = try container.decode(OnboardingVoiceTool.self, forKey: .voiceTool)
         self.controlSource = try container.decode(OnboardingControlSource.self, forKey: .controlSource)
         self.device = try container.decodeIfPresent(String.self, forKey: .device)
-        self.remoteAvailability = try container.decode(OnboardingRemoteAvailability.self, forKey: .remoteAvailability)
         self.preferredGesture = try container.decodeIfPresent(VoiceGestureMode.self, forKey: .preferredGesture)
         self.verifiedBinding = try container.decodeIfPresent(VoiceToolUserBinding.self, forKey: .verifiedBinding)
         self.voiceKeyMode = try container.decode(VoiceKeyMode.self, forKey: .voiceKeyMode)
@@ -126,7 +121,6 @@ extension AppSettings {
             voiceTool: onboardingVoiceTool,
             controlSource: onboardingControlSource,
             device: onboardingDevice?.rawValue,
-            remoteAvailability: onboardingRemoteAvailability,
             preferredGesture: onboardingPreferredGesture,
             verifiedBinding: verifiedVoiceToolBinding,
             voiceKeyMode: voiceKeyMode,
@@ -191,7 +185,6 @@ extension AppSettings {
         onboardingVoiceTool = configuration.voiceTool
         onboardingControlSource = configuration.controlSource
         onboardingDevice = configuration.device.flatMap(RemoteSetupDevice.init(rawValue:))
-        onboardingRemoteAvailability = configuration.remoteAvailability
         onboardingPreferredGesture = configuration.preferredGesture
         verifiedVoiceToolBinding = configuration.verifiedBinding
         voiceKeyMode = configuration.voiceKeyMode
@@ -310,12 +303,6 @@ extension AppSettings {
         onboardingDevice = RemoteSetupDevice.device(for: source)
         guard onboardingControlSource != source else { return }
         onboardingControlSource = source
-        switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
-            onboardingRemoteAvailability = .hasRemote
-        case .unselected:
-            onboardingRemoteAvailability = .unselected
-        }
         discardOnboardingVoiceTrial()
     }
 
@@ -439,7 +426,6 @@ extension AppSettings {
         defaults.removeObject(forKey: Keys.firstUseEvents)
         onboardingVoiceTool = .unselected
         bypassInputSourceSwitching = false
-        onboardingRemoteAvailability = .unselected
         onboardingControlSource = .unselected
         onboardingDevice = nil
         onboardingPreferredGesture = nil

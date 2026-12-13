@@ -416,12 +416,6 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(onboardingStep.rawValue, forKey: Keys.onboardingStep) }
     }
 
-    @Published var onboardingRemoteAvailability: OnboardingRemoteAvailability
-
-    var onboardingControlMethod: OnboardingControlMethod {
-        onboardingControlSource.controlMethod
-    }
-
     @Published var onboardingDevice: RemoteSetupDevice? {
         didSet { defaults.set(onboardingDevice?.rawValue, forKey: Keys.onboardingDevice) }
     }
@@ -660,7 +654,6 @@ final class AppSettings: ObservableObject {
         onboardingDevice = defaults.string(forKey: Keys.onboardingDevice)
             .flatMap(RemoteSetupDevice.init(rawValue:))
             ?? RemoteSetupDevice.device(for: persistedControlSource)
-        onboardingRemoteAvailability = persistedControlSource == .unselected ? .unselected : .hasRemote
         onboardingVoiceTool = defaults.string(forKey: Keys.onboardingVoiceTool)
             .flatMap(OnboardingVoiceTool.init(rawValue:)) ?? .unselected
         bypassInputSourceSwitching = defaults.bool(forKey: Keys.bypassInputSourceSwitching)

@@ -339,7 +339,7 @@ extension OnboardingView {
             return false
         }
         if settings.onboardingStep == .remote,
-           settings.onboardingControlMethod == .physicalRemote,
+           settings.onboardingControlSource.isSelected,
            failure == .remoteNotFound {
             return false
         }

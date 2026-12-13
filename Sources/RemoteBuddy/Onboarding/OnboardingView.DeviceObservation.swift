@@ -48,7 +48,7 @@ extension OnboardingView {
     }
 
     func recoverRemoteConnectionIfNeeded() {
-        guard settings.onboardingControlMethod == .physicalRemote else { return }
+        guard settings.onboardingControlSource.isSelected else { return }
         guard OnboardingFlowPolicy.shouldRequestRemoteReconnect(
             remoteConnected: model.isConnected,
             remoteButtonObserved: !observedRemoteButtons.isEmpty,
@@ -98,7 +98,7 @@ extension OnboardingView {
 
     func handleObservedRemoteReport(_ observation: RemoteButtonObservation) {
         resetRemoteInputProofIfSelectedProfileChanged()
-        guard settings.onboardingControlMethod == .physicalRemote,
+        guard settings.onboardingControlSource.isSelected,
               observation.profileID == settings.selectedRemoteProfileID,
               selectedPhysicalRemoteProfileMatchesSource,
               !observation.buttons.isEmpty else { return }
@@ -116,7 +116,7 @@ extension OnboardingView {
 
     func handleObservedRemoteButtons(_ buttons: Set<RemoteButton>) {
         resetRemoteInputProofIfSelectedProfileChanged()
-        guard settings.onboardingControlMethod == .physicalRemote,
+        guard settings.onboardingControlSource.isSelected,
               selectedPhysicalRemoteProfileMatchesSource,
               !buttons.isEmpty else { return }
         if settings.onboardingControlSource == .chromecastRemote || settings.onboardingControlSource == .googleStreamerRemote {
@@ -132,7 +132,7 @@ extension OnboardingView {
     }
 
     func handleObservedRemoteButtonPress(_ button: RemoteButton) {
-        guard settings.onboardingControlMethod == .physicalRemote,
+        guard settings.onboardingControlSource.isSelected,
               selectedPhysicalRemoteProfileMatchesSource else { return }
         // Chromecast relies strictly on complete multi-key reports (`$lastObservedRemoteButtonReport` /
         // `$activeRemoteButtons`) so representative keys from background devices cannot mimic single presses.
@@ -213,13 +213,6 @@ extension OnboardingView {
         AppLogger.shared.write(
             "ONBOARDING CONTROL_SOURCE preselected=\(defaultDevice.rawValue) reason=default_first_remote"
         )
-    }
-
-    func selectedControlAccepts(_ source: RemoteInputSource) -> Bool {
-        switch settings.onboardingControlMethod {
-        case .physicalRemote, .unselected:
-            return false
-        }
     }
 
     func selectedControlAcceptsVoice(_ source: RemoteInputSource?) -> Bool {

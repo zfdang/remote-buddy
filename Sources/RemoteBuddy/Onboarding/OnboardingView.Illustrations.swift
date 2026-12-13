@@ -158,10 +158,7 @@ extension OnboardingView {
 
     @ViewBuilder
     private var selectedControlIllustration: some View {
-        switch settings.onboardingControlMethod {
-        case .physicalRemote, .unselected:
-            remoteIllustration
-        }
+        remoteIllustration
     }
 
     @ViewBuilder

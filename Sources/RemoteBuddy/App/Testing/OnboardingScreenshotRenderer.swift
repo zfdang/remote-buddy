@@ -110,9 +110,6 @@ enum OnboardingScreenshotRenderer {
         let requestedGuideStep = ProcessInfo.processInfo.environment[
             "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_GUIDE_STEP"
         ].flatMap(Int.init)
-        let requestedControlMethod = ProcessInfo.processInfo.environment[
-            "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_CONTROL_METHOD"
-        ].flatMap(OnboardingControlMethod.init(rawValue:))
         let requestedControlSource = ProcessInfo.processInfo.environment[
             "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_CONTROL_SOURCE"
         ].flatMap(OnboardingControlSource.init(rawValue:))
@@ -146,8 +143,7 @@ enum OnboardingScreenshotRenderer {
         default:
             FirstUseRemoteInputDiagnostic()
         }
-        let controlMethod = requestedControlMethod ?? .physicalRemote
-        let controlSource = requestedControlSource ?? .defaultSource(for: controlMethod)
+        let controlSource = requestedControlSource ?? .xiaomiRemote
         if let requestedVoiceKeyMode {
             settings.voiceKeyMode = requestedVoiceKeyMode
         }
@@ -220,9 +216,9 @@ enum OnboardingScreenshotRenderer {
             "REMOTE_BUDDY_ONBOARDING_SCREENSHOT_INTERACTIVE_STEP"
         ].flatMap(OnboardingStep.init(rawValue:)) ?? .voiceTool
         let renderedPages: [(OnboardingStep, String)] = interactive
-            ? [(interactiveStep, "interactive.png")] : pages(for: controlMethod).filter { requestedPurpose.steps.contains($0.0) }
+            ? [(interactiveStep, "interactive.png")] : pages().filter { requestedPurpose.steps.contains($0.0) }
 #else
-        let renderedPages = pages(for: controlMethod)
+        let renderedPages = pages()
 #endif
         for (step, filename) in renderedPages {
             if requestedPurpose != .addDevice,
@@ -323,9 +319,7 @@ enum OnboardingScreenshotRenderer {
         }
     }
 
-    private static func pages(
-        for controlMethod: OnboardingControlMethod
-    ) -> [(OnboardingStep, String)] {
+    private static func pages() -> [(OnboardingStep, String)] {
         return OnboardingStep.visibleCases.enumerated().map { index, step in
             let number = String(format: "%02d", index + 1)
             return (step, "\(number)-\(filenameComponent(for: step)).png")

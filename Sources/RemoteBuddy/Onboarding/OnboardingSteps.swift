@@ -79,31 +79,6 @@ enum OnboardingPurpose: String, Codable {
     }
 }
 
-enum OnboardingRemoteAvailability: String, CaseIterable, Codable, Identifiable {
-    case unselected
-    case hasRemote = "has_remote"
-    case noRemote = "no_remote"
-
-    var id: String { rawValue }
-}
-
-enum OnboardingControlMethod: String, CaseIterable, Codable, Identifiable {
-    case unselected
-    case physicalRemote = "physical_remote"
-
-    var id: String { rawValue }
-
-    var requiresBluetoothPermission: Bool {
-        self != .unselected
-    }
-
-    var requiresInputMonitoringPermission: Bool {
-        self != .unselected
-    }
-
-}
-
-
 enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
     case unselected
     case xiaomiRemote = "xiaomi_remote"
@@ -114,6 +89,7 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
 
     var id: String { rawValue }
 
+    var isSelected: Bool { self != .unselected }
     var titleKey: String { "onboarding.control_source.\(rawValue).title" }
     var detailKey: String { "onboarding.control_source.\(rawValue).detail" }
 
@@ -126,15 +102,6 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
             // voice key continuously until audio stops (even though T1's physical voice button
             // operates as press-and-release to start / second-press to stop).
             return [.hold]
-        }
-    }
-
-    var controlMethod: OnboardingControlMethod {
-        switch self {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
-            return .physicalRemote
-        case .unselected:
-            return .unselected
         }
     }
 
@@ -151,12 +118,5 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
 
     func matchesConfirmedCandidate(_ model: RemoteModel) -> Bool {
         model != .unknown && matches(model)
-    }
-
-    static func defaultSource(for method: OnboardingControlMethod) -> Self {
-        switch method {
-        case .physicalRemote: return .xiaomiRemote
-        case .unselected: return .unselected
-        }
     }
 }

@@ -8,10 +8,6 @@
 "button_mapping.status.disabled" = "Button mapping is disabled";
 "audio.compatibility.checking" = "Checking for a compatible audio device";
 "voice_button.status.preparing" = "Setting up the remote voice button";
-"app.status.stopped" = "The app has stopped";
-"audio.compatibility.device_missing" = "%1$@ was not found. Install the compatibility driver first.";
-"audio.compatibility.device_selected" = "Remote audio will be sent to %1$@";
-"audio.output.none_or_unavailable" = "No audio output device is selected, or the device is unavailable";
 "voice_button.status.fn_enabled" = "The remote voice button acts as Fn";
 "voice_button.status.left_command_enabled" = "The remote voice button will hold Left Command";
 "voice_button.status.right_command_enabled" = "The remote voice button will hold Right Command";
@@ -35,7 +31,6 @@
 "button_mapping.status.interrupted" = "Button mapping paused; return to the app to retry";
 "button_mapping.permission.input_monitoring_required" = "Allow Input Monitoring to use remote buttons.";
 "button_mapping.permission.accessibility_required" = "Allow Accessibility (new name: Device Control and Data Access) to run button actions.";
-"button_mapping.error.remote_read_failed" = "Unable to read the remote (error %1$@)";
 "button_mapping.status.waiting_for_device" = "Waiting for remote button controls";
 "button_mapping.error.device_open_failed" = "Unable to open the remote button device";
 "button_mapping.status.connected" = "Button controls connected";
@@ -47,14 +42,12 @@
 "button_mapping.status.connected_fallback" = "Button controls connected";
 "button_mapping.status.connected_system_actions_may_remain" = "Button controls connected; some original system actions may still occur";
 "button_mapping.status.disconnected" = "Remote buttons disconnected";
-"button_mapping.permission.accessibility_expired" = "Accessibility (new name: Device Control and Data Access) permission is unavailable. Button controls have stopped.";
 "button_mapping.permission.system_expired" = "Required permissions are no longer available. Button controls have stopped.";
 "common.status.stopped" = "Stopped";
 "connection.status.searching" = "Looking for a remote";
 "connection.status.connecting" = "Connecting to the remote";
 "connection.status.initializing_voice" = "Initializing the voice service";
 "connection.status.connected_to_device" = "Remote connected";
-"connection.status.apple_remote_connected" = "Apple Remote connected";
 "connection.status.chromecast_connected" = "Chromecast remote connected";
 "connection.status.google_streamer_connected" = "Google TV Streamer Remote connected";
 "connection.status.reconnecting" = "Connection lost; preparing to reconnect";
@@ -103,35 +96,6 @@
 "remote.button.short.input" = "Input";
 "remote.button.full.star" = "Star button";
 "remote.button.short.star" = "★";
-"siri_remote.mapping.voice.title" = "Siri voice button";
-"siri_remote.mapping.voice.fixed" = "Voice Input Only";
-"siri_remote.mapping.voice.detail" = "Hold the Siri button to use the remote microphone. This button cannot be assigned another action.";
-"siri_remote.mapping.photo.missing" = "Apple Remote image unavailable";
-"siri_remote.scroll_arrow.reverse.title" = "Reverse Scroll Indicator";
-"siri_remote.scroll_arrow.reverse.detail" = "Reverse the direction of the on-screen arrow. The scrolling direction stays the same.";
-"siri_remote.scroll_arrow.reverse.help" = "Off matches the page scroll indicator; on points in the opposite direction.";
-"chromecast.section_title" = "Chromecast remote";
-"chromecast.section_subtitle" = "Bluetooth voice remote";
-"chromecast.status.unavailable" = "Not included in this build";
-"chromecast.status.disabled" = "Off";
-"chromecast.status.searching" = "Searching for remote";
-"chromecast.status.connecting" = "Connecting to remote";
-"chromecast.status.unauthorized" = "Bluetooth permission required";
-"chromecast.status.unsupported" = "Remote Not Supported";
-"chromecast.status.unsupported.detail" = "This remote uses an unsupported audio format. Choose a supported remote. The diagnostic log contains the reason.";
-"chromecast.status.connected" = "Connected";
-"chromecast.status.disconnected" = "Remote disconnected";
-"chromecast.enabled.title" = "Enable Chromecast remote";
-"chromecast.enabled.detail" = "Find and connect to a Chromecast remote for voice typing. This setting does not affect your Apple Remote.";
-"chromecast.action.reconnect" = "Reconnect";
-"chromecast.help.plain" = "The remote microphone sends audio to the selected virtual microphone. It does not use the computer microphone.";
-"chromecast.mapping.voice.title" = "Voice Button";
-"chromecast.mapping.voice.fixed" = "Voice Input Only";
-"chromecast.mapping.voice.detail" = "Use the voice button to dictate through the remote microphone. This button cannot be assigned another action.";
-"chromecast.mapping.photo.missing" = "Chromecast remote image unavailable";
-"chromecast.mapping.system.left" = "Previous track";
-"chromecast.mapping.system.right" = "Next track";
-"chromecast.mapping.system.select" = "Play/Pause";
 "keyboard.key_code" = "Key %1$@";
 "keyboard.key.return" = "Return";
 "keyboard.modifier.left" = "L";
@@ -268,42 +232,15 @@
 "custom_application.target" = "Target app";
 "custom_application.not_configured" = "No app selected";
 "custom_application.add" = "Add App";
-"custom_application.focus_strategy" = "Focus method";
-"custom_application.focus.none" = "Open app only";
-"custom_application.focus.shortcut" = "Use an app shortcut";
-"custom_application.focus.recorded" = "Focus a Saved Input Field";
-"custom_application.shortcut.record" = "Record focus shortcut";
-"custom_application.shortcut.editor_title" = "Set the focus shortcut for %@";
-"custom_application.shortcut.editor_instructions" = "Click Record Shortcut first, then press the single key or key combination this app uses to focus its input field. Remote Buddy activates the app before sending it.";
-"custom_application.accessibility.record" = "Save Target Input Field";
-"custom_application.accessibility.not_recorded" = "No target input field saved";
-"custom_application.accessibility.recorded" = "Target input field saved";
-"custom_application.accessibility.learn" = "Select Input Field";
-"custom_application.accessibility.learn_help" = "Opens the target app. Click the input field within three seconds. Remote Buddy saves information needed to find the field again, without reading its text.";
-"custom_application.accessibility.learning" = "Waiting for you to click the target input field…";
-"custom_application.accessibility.learn_succeeded" = "Input field saved. You can now test opening the app and focusing the field.";
-"custom_application.accessibility.learn_failed" = "No usable input field was detected. Check the clicked control and Accessibility permission, then try again.";
 "custom_application.test" = "Test Open and Focus";
 "custom_application.picker.title" = "Choose an App to Open";
-"custom_application.accessibility.record_title" = "Save Target Input Field";
-"custom_application.accessibility.record_instructions" = "The target app will open. Click the input field within three seconds. Remote Buddy saves information needed to find the field again, without reading its text.";
-"custom_application.accessibility.record_succeeded_title" = "Input Field Saved";
-"custom_application.accessibility.record_succeeded" = "The target input field was saved. Use Test Open and Focus to confirm the result.";
-"custom_application.accessibility.record_failed_title" = "Input Field Not Saved";
-"custom_application.accessibility.record_failed" = "No usable text input field was detected in this app. Click the input field and verify Accessibility permission.";
-"custom_application.error.title" = "Unable to Configure App";
-"custom_application.error.not_installed" = "The target app was moved or uninstalled. Add it again.";
-"custom_application.error.open_failed" = "The target app could not be opened.";
 "settings.section.connection" = "Devices";
 "settings.section.buttons" = "Buttons";
 "settings.section.permissions" = "Permissions & Microphone";
 "permission.status.enabled" = "Enabled";
 "permission.status.pending" = "Needs Permission";
 "connection.page.title" = "Device Connection";
-"connection.page.subtitle" = "Connect your remote and choose its audio output";
-"connection.device.name" = "Xiaomi Bluetooth Remote 2 / 2 Pro";
 "remote.device.selector" = "Remote";
-"remote.device.model" = "Model";
 "remote.device.model.rc001" = "Xiaomi Remote 2";
 "remote.device.model.rc003" = "Xiaomi Remote 2 Pro";
 "remote.device.model.unrecognized" = "Unrecognized Remote";
@@ -313,13 +250,6 @@
 "remote.device.model.google_streamer_voice_remote" = "GY3LE";
 "remote.device.model.t1_remote" = "T1-Remote";
 "remote.device.model.unknown" = "Unrecognized Remote";
-"remote.device.custom_name" = "Custom name";
-"remote.device.bind_button" = "Set Up Button Controls";
-"remote.device.binding_waiting" = "Press any button except the voice button on this remote";
-"remote.device.bound" = "Button controls set up";
-"remote.device.bound_short" = "Set Up";
-"remote.device.unbound" = "Not Set Up";
-"remote.device.current" = "Current";
 "remote.device.disconnected" = "Disconnected";
 "remote.device.system_name_unknown" = "System name unavailable";
 "remote.device.battery_unavailable" = "Battery level is temporarily unavailable";
@@ -327,22 +257,11 @@
 "remote.device.power.charging" = "Charging";
 "remote.device.power.external" = "External power";
 "remote.device.power.unknown" = "Power Source Unknown";
-"remote.device.bind_help" = "Press a physical button once during setup. Future activity switches to this remote automatically.";
-"button_mapping.status.press_button_to_bind" = "Press a button other than the voice button to finish setup";
-"button_mapping.status.select_device_to_bind" = "A new remote was found. Select it on this page and set up its buttons.";
-"connection.device.type" = "Voice remote";
-"connection.status.bluetooth_title" = "Bluetooth";
-"connection.status.voice_title" = "Voice";
-"connection.status.voice_streaming" = "Receiving microphone audio";
-"connection.status.voice_ready" = "Voice is ready. Hold the microphone button to speak";
 "connection.voice_key_compatibility.title" = "The voice button is temporarily unavailable";
 "connection.voice_key_compatibility.karabiner_detail" = "Karabiner-Elements may be taking control of the remote. Open Devices, find the Xiaomi Bluetooth Voice Remote, turn off “Modify events” or set the device to “Ignore”, then recheck.";
 "connection.voice_key_compatibility.other_detail" = "Another keyboard, mouse, or device-remapping tool may be using the remote. Check and pause those tools, then recheck.";
 "connection.voice_key_compatibility.recheck" = "Recheck voice button";
-"connection.status.waiting_voice_button" = "Waiting for the microphone button";
-"connection.status.voice_active" = "Microphone in Use";
 "common.status.ready" = "Ready";
-"connection.status.voice_trigger" = "Voice trigger";
 "connection.voice_tap.enabled" = "Tap Hotkey Mode (when input tool only supports tap mode)";
 "connection.voice_tap.hint_short" = "• Keep unchecked by default (recommended): whenever your input tool supports Hold-to-Talk (such as Doubao, WeType, Voice Buddy, or Chatterfly), leave this unchecked and choose Hold mode inside the input tool.\n• Remote taps are handled automatically: regardless of whether your remote uses hold or tap-to-toggle, Remote Buddy can translate every remote voice session into a continuous held shortcut for your input tool.\n• When to check: enable this only when your input tool does not support Hold-to-Talk and only accepts start/stop taps (such as Typeless, NetEase Bageshuo, or macOS Dictation). Remote Buddy will tap the shortcut once at start and once at end; this does not depend on whether the remote itself supports hold or tap mode.";
 "connection.voice_key_mode.title" = "Voice Shortcut";
@@ -357,33 +276,16 @@
 "onboarding.voice_trigger.save_hint" = "New settings take effect after the voice test passes.";
 "connection.voice_key_mode.command_permission" = "Modifier-key mode requires Accessibility permission";
 "connection.action.reconnect" = "Reconnect Now";
-"audio.section.title" = "Audio Settings";
-"audio.voice_output.section_title" = "Audio Output";
-"audio.output.title" = "Audio Output Device";
-"audio.output.disabled" = "Audio Output Off";
 "audio.gain.title" = "Gain";
 "audio.gain.help" = "0 dB keeps the original volume. Higher values make the voice louder and also amplify background noise. Start with 6–12 dB.";
-"audio.status.title" = "Audio status";
 "audio.action.refresh_devices" = "Refresh Devices";
-"audio.output.privacy_help" = "Remote audio is sent only to the selected device. Disconnecting, stopping, quitting or reconfiguring Remote Buddy does not change the system default microphone or speakers. In the voice tool, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
-"audio.compatibility.title" = "Compatible Audio Device";
-"audio.compatibility.section_title" = "Voice Input & Compatibility";
-"audio.compatibility.microphone_label" = "Compatible virtual microphone";
-"audio.compatibility.select_microphone" = "Select %@";
 "audio.compatibility.open_install_guide" = "Open Driver Installation Guide";
-"audio.compatibility.help" = "Install the compatible microphone and select it here. The device is named Remote Buddy Mic.";
-"audio.compatibility.help_plain" = "If your voice typing app receives no audio, select the compatible microphone included with the installer. Existing audio devices are not replaced.";
 "button_mapping.page.title" = "Button Mapping";
 "button_mapping.faq_link" = "Button Mapping FAQ ↗";
 "button_mapping.t1.subtitle" = "Click Back, Home, Menu, Mute, Volume, or Power to customize; press and release Voice to start talking, then press again to stop (OK, arrows, air mouse, and back keyboard keep default system input)";
 "t1.remote.keyboard_airmouse_note" = "Back, Home, Menu, Mute, Volume, and Power support single, double, and long-press mapping. OK, direction keys, air mouse movement, and the back QWERTY keyboard keep default system input (typing and cursor control).";
 "common.status.enabled" = "Enabled";
 "common.status.disabled" = "Disabled";
-"button_mapping.actions.title" = "Button Actions";
-"button_mapping.actions.help" = "Click or press a physical button on the left to select it. Changes save automatically.";
-"button_mapping.all_buttons.title" = "All Buttons";
-"button_mapping.all_buttons.help" = "Each row shows the actions for a single press, double press, and long press.";
-"button_mapping.inspector.help" = "Choose an action for each type of button press.";
 "button_mapping.voice_button.title" = "Voice Button";
 "button_mapping.voice_button.fixed" = "Voice Trigger Key";
 "button_mapping.action.not_set" = "Not Set";
@@ -392,14 +294,6 @@
 "button_mapping.long_press.effect" = "Setting a long-press action disables hold-to-repeat for this button.";
 "common.suffix.not_installed" = " (Not installed)";
 "shortcut.action.record" = "Click to Record a Shortcut";
-"shortcut.action.record_again" = "Record Again";
-"shortcut.record.help" = "Record a single key or key combination to send to the current app";
-"trigger.other_actions" = "Other %1$@ Actions";
-"trigger.hold_repeat_disabled" = "Hold-to-repeat is disabled";
-"trigger.timing.help" = "A single press waits about 0.3 seconds when a double-press action is set. A long press takes about 0.55 seconds. Buttons without these actions respond immediately.";
-"permissions.page.title" = "Permissions & Privacy";
-"permissions.page.subtitle" = "Grant these permissions in order so the remote can connect and send button actions";
-"permissions.required.title" = "Required Permissions";
 "permission.bluetooth.title" = "Bluetooth";
 "permission.bluetooth.description" = "Find and connect to the Bluetooth remote and receive audio from its microphone.";
 "permission.bluetooth.open_settings" = "Open Bluetooth Settings";
@@ -421,7 +315,6 @@
 "onboarding.permissions.detail.permissions_only" = "Complete the four permission checks before continuing.";
 "onboarding.side.permissions_only" = "Permissions";
 "permissions.upgrade_identity_help" = "If access was lost after an update, keep Remote Buddy in Applications and grant the missing permission again.";
-"diagnostics.title" = "Diagnostics";
 "diagnostics.logs.title" = "App Logs";
 "diagnostics.logs.enabled.title" = "Enable Troubleshooting Logs";
 "diagnostics.logs.enabled.detail" = "Turn off during normal use to stop writing local log files; enable when troubleshooting issues.";
@@ -429,10 +322,7 @@
 "diagnostics.logs.last_entry" = "Open local logs or copy diagnostic info with up to 300 recent log lines.";
 "diagnostics.logs.show_in_finder" = "Show Logs in Finder";
 "diagnostics.logs.copy_summary" = "Copy Diagnostic Info";
-"diagnostics.logs.send" = "Send Diagnostics";
 "common.status.connected" = "Connected";
-"common.status.connecting" = "Connecting";
-"common.status.preparing" = "Preparing";
 "shortcut.editor.not_recorded" = "Not Recorded";
 "shortcut.editor.recording_prompt" = "Press a single key, key combination, or standalone modifier now. This key press will not trigger its existing action.";
 "shortcut.editor.success" = "Shortcut recorded successfully";
@@ -457,10 +347,6 @@
 "common.action.save" = "Save";
 "common.action.choose" = "Choose";
 "common.action.continue" = "Continue";
-"remote.photo.missing" = "Remote image unavailable";
-"remote.mapping.instructions" = "Click or press a physical button to locate its mapping. The microphone button is reserved for voice input; configure its trigger in Input Tool Integration.";
-"remote.voice_button.help" = "Use the microphone button for voice input. Configure its trigger in Input Tool Integration.";
-"remote.voice_button.accessibility_label" = "Voice input button with configurable trigger";
 "menu.open_settings" = "Open Settings…";
 "menu.reset_voice_state" = "Reset Voice State";
 "menu.system_microphone" = "System Default Microphone";
@@ -475,14 +361,10 @@
 "menu.check_for_updates" = "Check for Updates…";
 "menu.help_and_support" = "Help & Support";
 "common.action.quit" = "Quit";
-"menu.language" = "Language";
 "language.system" = "System Default";
 "common.value.unknown" = "Unknown";
 "common.value.none" = "None";
-"app.version_with_build" = "Version %1$@ (%2$@)";
 "app.version" = "Version %1$@";
-"status_item.voice_active_accessibility" = "Xiaomi Bluetooth Remote 2 Pro voice active";
-"status_item.accessibility_label" = "Xiaomi Bluetooth Remote 2 Pro";
 "status_item.state.disconnected" = "%@: No devices connected";
 "status_item.state.connected" = "%@: Device connected";
 "status_item.state.preparing" = "%@: Preparing voice input";
@@ -490,7 +372,6 @@
 "status_item.accessibility.show_menu" = "Show Menu";
 "about.alert.description_with_version" = "Version %1$@\nTurn your remote into a voice typing buddy. Speak instead of typing, and keep everyday actions a button away.";
 "common.action.ok" = "OK";
-"common.action.copy_link" = "Copy Link";
 "common.status.copied" = "Copied";
 "settings.section.about" = "About";
 "settings.section.general" = "General";
@@ -522,15 +403,11 @@
 "settings.overview.open_section" = "Open %@ settings";
 
 "settings.update_badge.accessibility_value" = "New version available";
-"settings.page.title" = "Settings";
 "settings.permissions.title" = "System Permissions";
 "settings.general.launch_behavior" = "Launch Behavior";
 "settings.diagnostics.title" = "Diagnostics & Logs";
-"settings.application_updates.title" = "App & Updates";
 "settings.application.tagline" = "Voice within reach";
-"about.page.subtitle" = "View version, updates, language, and app display options";
 "about.app.description" = "Turn your remote into a voice typing buddy. Speak instead of typing, and keep everyday actions a button away.";
-"about.app_support.title" = "App & Support";
 "about.preferences.appearance" = "Appearance";
 "about.preferences.appearance_help" = "Choose whether Remote Buddy follows macOS appearance or stays in Light or Dark mode.";
 "about.preferences.appearance.system" = "System";
@@ -544,10 +421,6 @@
 "about.preferences.status_bar_icon_style" = "Menu bar icon style";
 "about.preferences.language" = "App Language";
 "about.preferences.rc003_voice_extension_test" = "Test extended voice feature";
-"about.page.hero_subtitle" = "Version, preferences, and support for your wireless voice workspace";
-"about.privacy.local_only" = "Data stays on this Mac";
-"about.preferences.title" = "App Preferences";
-"about.support.title" = "Updates & Support";
 "about.version.current" = "Current Version";
 "about.info.title" = "Version information";
 "about.info.build" = "Build";
@@ -558,10 +431,7 @@
 "about.info.open_website_downloads" = "Download from website";
 "about.info.releases" = "GitHub Releases";
 "about.info.open_releases" = "View GitHub Releases";
-"about.version.latest" = "Latest Version";
-"about.version.available" = "Update Available";
 "about.version.update_to" = "Update to %1$@";
-"about.version.recheck" = "Check Again";
 "about.version.information_title" = "What's New";
 "about.version.checking" = "Checking for available updates…";
 "about.version.up_to_date" = "You're Up to Date";
@@ -572,25 +442,10 @@
 "about.version.release_notes_unavailable" = "Release notes are not available for this version.";
 "about.version.receive_update_notifications" = "Receive update notifications";
 "about.version.check_updates" = "Check for Updates";
-"about.version.history" = "Version History";
-"help.glossary.open" = "Glossary";
 "about.support.github" = "GitHub";
 "about.support.website" = "Website";
 "about.support.feedback" = "Feedback";
 "about.support.feedback_action" = "Send Feedback";
-"share.action" = "Share";
-"share.sidebar.accessibility_label" = "Share Remote Buddy";
-"share.title" = "Share Remote Buddy";
-"share.description" = "Let friends discover a simpler way to use a remote or phone for voice input on Mac.";
-"share.show_action" = "Show QR Code";
-"share.hide_action" = "Hide";
-"share.card.title" = "Scan or copy the link";
-"share.card.description" = "Scan the QR code with a phone, or copy the same official website link.";
-"share.qr.accessibility_label" = "QR code for the Remote Buddy website";
-"share.copy_action" = "Copy Link";
-"share.copy.accessibility_hint" = "Copies the same link encoded in the QR code.";
-"share.copy_succeeded" = "Link copied";
-"share.copy_failed" = "Couldn’t copy the link";
 "common.action.close" = "Close";
 "common.action.undo" = "Undo";
 "common.action.redo" = "Redo";
@@ -601,7 +456,6 @@
 "common.action.hide_others" = "Hide Others";
 "common.action.show_all" = "Show All";
 "common.action.minimize" = "Minimize";
-"about.version.history_load_failed" = "Version history could not be loaded.";
 "about.preferences.open_main_window_at_launch" = "Open main window at launch";
 "about.preferences.open_main_window_help" = "When off, Remote Buddy starts in the menu bar. The main window still opens after an update.";
 "about.preferences.launch_at_login" = "Launch at login";
@@ -612,11 +466,7 @@
 "about.preferences.language_description" = "Choose the app interface language.";
 "update.completed.title" = "Remote Buddy Updated";
 "update.completed.message" = "Successfully updated to version %1$@.";
-"onboarding.phase.prepare" = "Prepare";
-"onboarding.phase.setup" = "Set Up";
-"onboarding.phase.try_it" = "Try It";
 "onboarding.action.back" = "Back";
-"onboarding.action.start" = "Start Setup";
 "onboarding.action.continue" = "Continue";
 "onboarding.action.open_app" = "Open Remote Buddy";
 "onboarding.voice_tool.title" = "Which app do you use for voice typing?";
@@ -641,13 +491,10 @@
 "onboarding.voice_tool.runtime.reopen" = "Reopen";
 "onboarding.voice_tool.doubao.install_detail" = "Doubao is not installed. Install it, then return here and check again.";
 "onboarding.voice_tool.doubao.install" = "Install Doubao";
-"onboarding.voice_tool.typeless.fn_required" = "In Typeless, press Fn once to start voice typing, then again to stop.";
-"onboarding.voice_tool.voice_key_help" = "Voice trigger key: %1$@. The voice app must use the same key; Remote Buddy does not intercept input-source shortcuts.";
 "onboarding.voice_tool.guide.title" = "Set up your voice app";
 "onboarding.voice_tool.guide.detail" = "Review every step for the selected app. Remote Buddy never changes third-party settings.";
 "onboarding.voice_tool.guide.continue_hint" = "View each setup step on the right before continuing.";
 "onboarding.voice_tool.guide.progress" = "%1$@ of %2$@ viewed";
-"onboarding.voice_tool.guide.microphone_hint" = "Confirm the microphone choice in step 3 before continuing.";
 "onboarding.voice_tool.guide.microphone_detail" = "In %@’s voice input settings, choose automatic microphone selection if available. Otherwise, choose “%@”.";
 "onboarding.voice_tool.guide.match_shortcut" = "Shortcut: %@ · Mode: %@";
 "onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "In Doubao → Voice Input → Microphone, choose Auto Detect to switch between keyboard and remote dictation. If unavailable, choose Remote Buddy Mic.";
@@ -686,14 +533,10 @@
 "onboarding.voice_tool.bageshuo.install" = "Visit NetEase Bageshuo website";
 "onboarding.voice_tool.bageshuo.install_detail" = "NetEase Bageshuo is not detected on your Mac:";
 "onboarding.voice_tool.tap_banner" = "Tap conversion is enabled: tap “%@” when recording starts, then again after recording ends and buffered audio drains. Start and stop recording using the remote’s normal controls.";
-"onboarding.voice_tool.status.unknown" = "Open the tool to continue";
 "onboarding.control_source.title" = "Choose Your Remote Model";
 "onboarding.control_source.detail" = "Choose your remote, then click Continue.";
 "onboarding.control_source.missing_model_title" = "Don't see your remote model?";
 "onboarding.control_source.missing_model_hint" = "Open Settings → About → Detect New Remote to collect and submit a hardware report (Bluetooth and button protocol metadata only, no audio), so we can consider adding support for it in a future release.";
-"onboarding.control_source.alternatives" = "Alternatives";
-"onboarding.control_source.more" = "More control methods";
-"onboarding.control_source.recommended" = "Recommended";
 "onboarding.control_source.unselected.title" = "Not selected";
 "onboarding.control_source.unselected.detail" = "Choose a controller.";
 "onboarding.control_source.xiaomi_remote.title" = "Xiaomi Bluetooth Remote 2 / 2 Pro";
@@ -740,29 +583,17 @@
 "onboarding.remote.button_detail" = "Press any button except the voice button.";
 "onboarding.remote.voice_button_mistake.title" = "That was the voice button";
 "onboarding.remote.voice_button_mistake.detail" = "This step checks button controls. Press the center OK button or an arrow button instead.";
-"onboarding.remote.reconnect" = "Search Again";
-"onboarding.remote.retry_input" = "Retry Button Detection";
 "onboarding.remote.open_bluetooth" = "Open Bluetooth Settings";
 "onboarding.audio.title" = "Check the Virtual Microphone";
 "onboarding.audio.detail" = "Remote Buddy Mic is the app’s virtual microphone. It is checked and prepared automatically; no separate audio device selection is needed.";
-"onboarding.audio.no_devices" = "No supported virtual audio device was detected";
-"onboarding.audio.selected" = "%1$@ selected";
-"onboarding.audio.select_required" = "Remote Buddy Mic was not detected";
-"onboarding.audio.select_detail" = "Make sure the driver is installed. Restart your Mac if the device is still missing.";
-"onboarding.audio.refresh" = "Check Again";
-"onboarding.audio.on_demand_detail" = "The selected device will connect automatically when phone voice input starts. The next step verifies real audio and text.";
 "onboarding.voice_test.title" = "Test voice typing";
 "onboarding.voice_test.detail" = "Click the field below, then speak as shown.";
 "onboarding.voice_test.gain.title" = "Adjust microphone gain";
 "onboarding.voice_test.gain.detail" = "Gain boosts quiet or breathy speech. Try 6–12 dB; too much also raises background noise.";
-"onboarding.voice_test.gain.help" = "The new value applies to subsequent voice input immediately.";
-"onboarding.voice_test.other_detail" = "In the voice tool using %@, enable voice input and choose automatic microphone selection if available. Otherwise, choose “%@”.";
 "onboarding.voice_test.microphone_confirmation.title" = "Microphone settings in the voice tool";
 "onboarding.voice_tool.guide.select_microphone" = "Choose the voice app's microphone";
 "onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "In WeType → Voice Input → Microphone, choose Auto Detect. If unavailable, choose Remote Buddy Mic.";
 "onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "In NetEase Bageshuo Settings → General → Microphone, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
-"onboarding.voice_test.microphone_confirmation.detail" = "Remote Buddy sends remote audio to “%@”. In %@, choose automatic microphone selection if available. Otherwise, choose “%@”.";
-"onboarding.voice_test.microphone_confirmation.checkbox" = "I confirmed %@ uses automatic microphone selection or “%@”";
 "onboarding.voice_test.placeholder" = "Try saying: Remote Buddy is connected";
 "onboarding.voice_test.waiting_voice" = "Click the text field, then use the voice button to start recording.";
 "onboarding.voice_test.t1_tap_explanation" = "Press the T1 voice button to start and again to finish. The app taps “%@” at the start and again after buffered audio drains.";
@@ -796,13 +627,11 @@
 "common.action.delete" = "Delete";
 "onboarding.side.permissions" = "Permissions and Microphone Status";
 "onboarding.side.remote" = "Connection Check";
-"onboarding.side.audio" = "Audio Check";
 "onboarding.side.voice_test" = "Voice Typing Check";
 "onboarding.side.controls" = "Button Check";
 "onboarding.side.remote_connected" = "Remote connected";
 "onboarding.side.control_selected" = "Control method selected";
 "onboarding.side.button_received" = "Button Press Detected";
-"onboarding.side.audio_on_demand" = "Audio connects when voice starts";
 "onboarding.side.audio_delivered" = "This recording’s audio was delivered in full";
 "onboarding.side.recognition_verified" = "Voice recognition result verified";
 "onboarding.side.check.pending" = "Pending";
@@ -912,23 +741,6 @@
 "settings.persistence_failed.summary" = "Failed to save: %1$@.";
 "settings.persistence_failed.detail" = "Changes are active for this session, but could not be written to disk. Adjust the setting again or check the diagnostic log if this keeps happening.";
 
-"action.combination_action" = "Action Sequence";
-
-"button_mapping.editing_profile" = "Editing";
-
-"button_mapping.active_profile" = "Active";
-
-"button_mapping.base_profile" = "Default Mapping";
-
-"button_mapping.inherit_base" = "Use Default Mapping";
-
-"button_mapping.inherited" = "Using Default";
-
-"button_mapping.search_macros" = "Search action sequences";
-
-"button_mapping.manage_macros" = "Manage action sequences";
-
-"button_mapping.macro_step_count" = "%d-step sequence";
 
 /* Common phrases */
 "action.open_common_phrases" = "Open Common Phrases Panel";
@@ -956,7 +768,6 @@
 "common_phrases.close" = "Close Common Phrases";
 "common_phrases.settings_hint" = "Assign Open Common Phrases Panel to a remote button. Phrases stay on this Mac. Some editors use a temporary clipboard paste; the app attempts to restore previous contents and keeps any detected new copy.";
 "common_phrases.assign_hint" = "Button Assignments";
-"common_phrases.assign_selected" = "Assign the saved phrase to a button";
 "common_phrases.key.up" = "Up";
 "common_phrases.key.down" = "Down";
 "common_phrases.key.left" = "Left";
@@ -974,7 +785,6 @@
 "common_phrases.key.star" = "Star";
 "common_phrases.unassigned" = "Unassigned";
 "common_phrases.add" = "Add";
-"common_phrases.edit" = "Edit Phrase";
 "common_phrases.import" = "Import Backup";
 "common_phrases.export" = "Export Backup";
 "common_phrases.save" = "Save Changes";
@@ -984,7 +794,6 @@
 "common_phrases.short_label" = "Short Label";
 "common_phrases.full_text" = "Full Text";
 "common_phrases.saved" = "Saved";
-"common_phrases.inserting" = "Inserting…";
 "common_phrases.paste_submitted" = "Paste shortcut sent.";
 "common_phrases.error.resource_unavailable" = "Phrases could not load. Reinstall, or restore your exported phrases.";
 "common_phrases.error.edit_failed" = "Could not save. Check the content or imported format. Existing data was kept.";
@@ -997,7 +806,6 @@
 "common_phrases.error.clipboard_restore_failed" = "Could not restore the clipboard after pasting. Check your clipboard.";
 "common_phrases.error.paste_failed" = "The paste command could not be sent. Release modifier keys and retry, and confirm Accessibility permission is still enabled.";
 "common_phrases.error.cancelled" = "Insertion cancelled.";
-"custom_application.accessibility.test" = "Test input field";
 
 "onboarding.voice_tool.guide.screenshot.doubao_menu" = "In the input menu, choose Doubao (豆包输入法), then Settings (设置).";
 "onboarding.voice_tool.guide.screenshot.doubao_settings" = "In Voice Input, choose Long-Press mode (长按模式) (avoid Hands-Free mode / 免按模式—Remote Buddy handles remote tap conversion automatically), set the shortcut to “%@” and enable global voice activation.";
@@ -1008,10 +816,6 @@
 "onboarding.voice_tool.guide.screenshot.system_fn" = "In System Settings → Keyboard (键盘), set Press Globe key to (按下🌐键时) to Do Nothing (不执行任何操作).";
 "onboarding.voice_tool.guide.screenshot.example_badge" = "Example only\nUse your key";
 "onboarding.voice_tool.guide.screenshot.example_notice" = "Note: The shortcut in the screenshot above is only an example. Follow your actual selected shortcut “%@”.";
-"siri_remote.activation.enable" = "Enable";
-"siri_remote.activation.disable" = "Disable";
-"siri_remote.activation.retry" = "Retry";
-"siri_remote.activation.preparing" = "Preparing…";
 
 // Independent setup sections.
 "settings.section.integration" = "Integration";
@@ -1028,7 +832,6 @@
 "settings.integration.title" = "Input Method & Voice Tool Integration";
 "settings.integration.faq_link" = "Voice Triggers & Input Method FAQ ↗";
 "settings.integration.current" = "Current Input Tool";
-"settings.integration.other_title" = "Other Tools";
 "settings.integration.configure" = "Change Voice Key & Input Tool in Guide";
 "settings.integration.supported_tools" = "Supported Voice Tools";
 "settings.integration.active_badge" = "Current";
@@ -1283,7 +1086,6 @@
 "onboarding.voice_trigger.title" = "Choose a Voice Shortcut";
 "settings.integration.tap_enabled" = "Tap mode: On";
 "settings.integration.tap_disabled" = "Tap mode: Off";
-"onboarding.audio.not_detected" = "Remote Buddy Mic was not detected. Install or check the virtual microphone.";
 "onboarding.side.microphone" = "Remote Buddy Mic";
 "onboarding.button_help.title" = "Buttons not responding?";
 "onboarding.button_help.steps" = "1. Check the batteries and Bluetooth connection to this Mac.\n2. Click Recheck Buttons, then press an ordinary button listed above. On the button test page, try three different buttons.\n3. If nothing happens, allow Remote Buddy in System Settings → Privacy & Security → Input Monitoring.";
@@ -1370,7 +1172,6 @@
 "connection.g9n9n.voice_button_mode.smart_toggle" = "Smart Toggle";
 "connection.g9n9n.voice_button_mode.hold_help" = "Hold the Google Assistant voice button to speak and release to stop.";
 "connection.g9n9n.voice_button_mode.smart_toggle_help" = "Tap and release to keep speaking hands-free, then press again to stop (~0.2s mic reopen pause after tap); holding over 0.7s stops on release. You do not need Tap Hotkey Mode for this—pairing Smart Toggle with Hold mode in your voice tool avoids toggle desync.";
-"button_mapping.voice.settings_button" = "Open Voice Integration";
 
 // Tencent Chatterfly hold-to-talk integration
 "onboarding.voice_tool.chatterfly.title" = "Tencent Chatterfly";

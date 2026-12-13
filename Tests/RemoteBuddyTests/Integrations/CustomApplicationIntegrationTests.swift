@@ -820,6 +820,33 @@ struct CustomApplicationIntegrationTests {
         #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 36))
         #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 0))
         #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 49))
+
+        let targetBundle = "com.example.target"
+        let ownBundle = "com.example.remotebuddy"
+        #expect(CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+            keyCode: 53,
+            frontmostBundleIdentifier: targetBundle,
+            targetBundleIdentifier: targetBundle,
+            ownBundleIdentifier: ownBundle
+        ))
+        #expect(CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+            keyCode: 53,
+            frontmostBundleIdentifier: ownBundle,
+            targetBundleIdentifier: targetBundle,
+            ownBundleIdentifier: ownBundle
+        ))
+        #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+            keyCode: 53,
+            frontmostBundleIdentifier: "com.apple.Safari",
+            targetBundleIdentifier: targetBundle,
+            ownBundleIdentifier: ownBundle
+        ))
+        #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+            keyCode: 53,
+            frontmostBundleIdentifier: nil,
+            targetBundleIdentifier: targetBundle,
+            ownBundleIdentifier: ownBundle
+        ))
     }
 
     @Test func semanticCandidateScoringRequiresClearMargin() {
@@ -1029,9 +1056,14 @@ struct CustomApplicationIntegrationTests {
             frame: CGRect(x: 100, y: 100, width: 700, height: 500),
             title: "Compose"
         )
-        let windowC = CustomCaptureWindowSignature(
+        let windowBTitleUpdated = CustomCaptureWindowSignature(
             pid: 100,
             frame: CGRect(x: 100, y: 100, width: 700, height: 500),
+            title: "Compose (2)"
+        )
+        let windowC = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 140, y: 120, width: 640, height: 480),
             title: "Settings"
         )
 
@@ -1057,7 +1089,18 @@ struct CustomApplicationIntegrationTests {
         #expect(!initialBind.shouldClearClick)
         #expect(initialBind.nextRecordedClickWindowSignature == windowB)
 
-        // Later window switch invalidates the previously bound click.
+        // Title-only changes on the same window (e.g. unread badge count) must preserve the click.
+        let titleJitter = CustomIntegrationCaptureCoordinator.resolveClickWindowTracking(
+            inspectionClickGeneration: 2,
+            currentClickGeneration: 2,
+            hasRecordedClick: true,
+            recordedClickWindowSignature: windowB,
+            nextWindowSignature: windowBTitleUpdated
+        )
+        #expect(!titleJitter.shouldClearClick)
+        #expect(titleJitter.nextRecordedClickWindowSignature == windowB)
+
+        // Later window frame/PID switch invalidates the previously bound click.
         let switched = CustomIntegrationCaptureCoordinator.resolveClickWindowTracking(
             inspectionClickGeneration: 2,
             currentClickGeneration: 2,

@@ -37,6 +37,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
 
     private let onEscape: @Sendable () -> Void
     private let accessibilityTrusted: @Sendable () -> Bool
+    private let shouldHandleEscape: @Sendable () -> Bool
     private let releasePort: (CFMachPort?, CFRunLoopSource?) -> Bool
     private let lock = NSLock()
     private var tapGeneration: UInt64 = 0
@@ -47,10 +48,12 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
     init(
         onEscape: @escaping @Sendable () -> Void,
         accessibilityTrusted: @escaping @Sendable () -> Bool = { KeyboardInjector.isAccessibilityTrusted },
+        shouldHandleEscape: @escaping @Sendable () -> Bool = { true },
         releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release
     ) {
         self.onEscape = onEscape
         self.accessibilityTrusted = accessibilityTrusted
+        self.shouldHandleEscape = shouldHandleEscape
         self.releasePort = releasePort
     }
 
@@ -60,6 +63,20 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
 
     static func shouldConsumeKeyDown(keyCode: Int64) -> Bool {
         keyCode == escapeKeyCode
+    }
+
+    static func shouldConsumeKeyDown(
+        keyCode: Int64,
+        frontmostBundleIdentifier: String?,
+        targetBundleIdentifier: String?,
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> Bool {
+        guard keyCode == escapeKeyCode,
+              let frontmostBundleIdentifier,
+              !frontmostBundleIdentifier.isEmpty
+        else { return false }
+        return frontmostBundleIdentifier == targetBundleIdentifier
+            || (ownBundleIdentifier != nil && frontmostBundleIdentifier == ownBundleIdentifier)
     }
 
     func start() -> Bool {
@@ -153,7 +170,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
 
         guard type == .keyDown else { return false }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard Self.shouldConsumeKeyDown(keyCode: keyCode) else { return false }
+        guard Self.shouldConsumeKeyDown(keyCode: keyCode), shouldHandleEscape() else { return false }
 
         let onEscape = self.onEscape
         DispatchQueue.main.async {
@@ -282,6 +299,10 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         self.environment = environment ?? .live
     }
 
+    isolated deinit {
+        stopCaptureSession(restoreMainApp: false)
+    }
+
     static func resolvedEventQuartzPoint(
         eventQuartzPoint: CGPoint?,
         appKitPoint: CGPoint,
@@ -305,8 +326,9 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         if nextWindowSignature == nil {
             return previousWindowSignature != nil
         }
-        guard let previousWindowSignature else { return false }
-        return previousWindowSignature != nextWindowSignature
+        guard let previousWindowSignature, let nextWindowSignature else { return false }
+        return previousWindowSignature.pid != nextWindowSignature.pid
+            || previousWindowSignature.frame != nextWindowSignature.frame
     }
 
     static func resolveClickWindowTracking(
@@ -457,13 +479,24 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                 self?.handleGlobalMouseDown(appKitPoint: appKitPoint, quartzPoint: quartzPoint)
             }
         }
+        let targetBundleIdentifier = activeBundleIdentifier
         let escapeTap = CustomCaptureEscapeEventTap(
             onEscape: { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.cancelCapture()
                 }
             },
-            accessibilityTrusted: { KeyboardInjector.isAccessibilityTrusted }
+            accessibilityTrusted: { KeyboardInjector.isAccessibilityTrusted },
+            shouldHandleEscape: {
+                MainActor.assumeIsolated {
+                    let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                    return CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+                        keyCode: CustomCaptureEscapeEventTap.escapeKeyCode,
+                        frontmostBundleIdentifier: frontmostBundleID,
+                        targetBundleIdentifier: targetBundleIdentifier
+                    )
+                }
+            }
         )
         if escapeTap.start() {
             escapeEventTap = escapeTap
@@ -471,7 +504,14 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard event.keyCode == UInt16(CustomCaptureEscapeEventTap.escapeKeyCode) else { return }
                 Task { @MainActor [weak self] in
-                    self?.cancelCapture()
+                    guard let self, self.isCapturing else { return }
+                    let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                    guard CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
+                        keyCode: CustomCaptureEscapeEventTap.escapeKeyCode,
+                        frontmostBundleIdentifier: frontmostBundleID,
+                        targetBundleIdentifier: self.activeBundleIdentifier
+                    ) else { return }
+                    self.cancelCapture()
                 }
             }
             localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in

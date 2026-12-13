@@ -297,21 +297,10 @@ extension SettingsView {
                 .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             } else {
                 if trigger == .longPress {
-                    let isHoldRepeatSelected = configured.action == .repeatSingleClick
-                    Button {
-                        setMappingAction(.repeatSingleClick, for: button, trigger: .longPress)
-                        shortcutCaptureTarget = nil
-                    } label: {
-                        Label(localization.text("action.repeat_single_click"), systemImage:
-                            isHoldRepeatSelected ? "checkmark.circle.fill" : "circle")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("button-mapping.hold-repeat")
-                    .accessibilityAddTraits(isHoldRepeatSelected ? .isSelected : [])
-                    Text(localization.text("button_mapping.hold_repeat.help"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                    holdRepeatSection(
+                        button: button,
+                        isSelected: configured.action == .repeatSingleClick
+                    )
                 }
 
                 mappingActionFilterControl(filters: visibleFilters, activeFilter: activeFilter)
@@ -783,5 +772,49 @@ extension SettingsView {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private func holdRepeatSection(
+        button: RemoteButton,
+        isSelected: Bool
+    ) -> some View {
+        Button {
+            setMappingAction(.repeatSingleClick, for: button, trigger: .longPress)
+            shortcutCaptureTarget = nil
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    Text(localization.text("action.repeat_single_click"))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+                Text(localization.text("button_mapping.hold_repeat.help"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.035),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(
+                        isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.18),
+                        lineWidth: isSelected ? 1.5 : 1
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("button-mapping.hold-repeat")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

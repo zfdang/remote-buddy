@@ -178,10 +178,6 @@ extension OnboardingView {
         )
     }
 
-    private var selectedAudioDeviceDiagnosticKind: VirtualAudioDeviceDiagnosticKind {
-        .classify(selectedAudioDevice)
-    }
-
     var audioOutputSelected: Bool {
         OnboardingAudioSelectionPolicy.isSupportedDeviceSelected(
             selectedUID: settings.selectedAudioDeviceUID,

@@ -54,9 +54,6 @@ enum SettingsScreenshotRenderer {
         let editingTrigger = ProcessInfo.processInfo.environment[
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_EDITING_TRIGGER"
         ].flatMap(ButtonTrigger.init(rawValue:)) ?? .singleClick
-        let usesSiriRemote = ProcessInfo.processInfo.environment[
-            "REMOTE_BUDDY_SETTINGS_SCREENSHOT_SIRI_REMOTE"
-        ] == "1"
         let usesChromecast = ProcessInfo.processInfo.environment[
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_CHROMECAST"
         ] == "1"
@@ -155,7 +152,6 @@ enum SettingsScreenshotRenderer {
                 chromecastID: .onBattery,
             ]
         }
-        _ = usesSiriRemote
         if let voiceTool = ProcessInfo.processInfo.environment[
             "REMOTE_BUDDY_SETTINGS_SCREENSHOT_VOICE_TOOL"
         ].flatMap(OnboardingVoiceTool.init(rawValue:)) {

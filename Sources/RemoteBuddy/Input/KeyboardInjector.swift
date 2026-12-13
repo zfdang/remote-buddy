@@ -85,9 +85,7 @@ enum KeyboardInjector {
         marker == syntheticEventMarker || marker == orderedVoiceEventMarker
     }
     static let contextualMenuKeyCode: CGKeyCode = 110
-    static let functionKeyCode: CGKeyCode = 63
     static let leftCommandKeyCode: CGKeyCode = 55
-    static let rightCommandKeyCode: CGKeyCode = 54
     /// Undocumented framework-specific attributes retained for explicit focus
     /// actions. Automatic voice integrations never set these attributes.
     /// Web content shells only build the accessibility tree once an assistive

@@ -416,9 +416,6 @@ struct FirstUseDiagnosticSnapshot {
             "generated_at=\(Self.timestamp(generatedAt))",
             "app_version=\(appVersion)",
             "app_build=\(appBuild)",
-            "source_revision=unknown",
-            "build_channel=unknown",
-            "release_tag=unknown",
             "bundle_id=\(Bundle.main.bundleIdentifier ?? "unknown")",
             "process_id=\(ProcessInfo.processInfo.processIdentifier)",
             "process_architecture=\(Self.architecture)",
@@ -529,7 +526,7 @@ struct FirstUseDiagnosticSnapshot {
             "recent_events:"
         ]
         lines.append(contentsOf: events.suffix(20).map { event in
-            let timestamp = ISO8601DateFormatter().string(from: event.timestamp)
+            let timestamp = event.timestamp.formatted(Self.eventTimestampStyle)
             var line = "- \(timestamp) \(event.kind.rawValue) step=\(event.step.rawValue) " +
                 "elapsed_ms=\(event.elapsedMilliseconds) " +
                 "failure=\(event.failureReason?.rawValue ?? "none")"
@@ -552,11 +549,14 @@ struct FirstUseDiagnosticSnapshot {
         value.map(String.init) ?? "unknown"
     }
 
+    private static let eventTimestampStyle = Date.ISO8601FormatStyle(timeZone: TimeZone(secondsFromGMT: 0)!)
+    private static let fractionalTimestampStyle = Date.ISO8601FormatStyle(
+        includingFractionalSeconds: true,
+        timeZone: TimeZone(secondsFromGMT: 0)!
+    )
+
     private static func timestamp(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        return formatter.string(from: date)
+        date.formatted(fractionalTimestampStyle)
     }
 
     private static func stableToken(_ value: String) -> String {

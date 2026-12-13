@@ -10,7 +10,6 @@ import SwiftUI
 @MainActor
 final class OnboardingInteractionProbe {
     private(set) var actions: [String: () -> Void] = [:]
-    private(set) var toggleValues: [String: Bool] = [:]
     private(set) var openedURLs: [URL] = []
     private(set) var launchedVoiceTools: [OnboardingVoiceTool] = []
     private(set) var invokedActions: [String] = []
@@ -27,19 +26,6 @@ final class OnboardingInteractionProbe {
 
     func registerAction(_ id: String, action: @escaping () -> Void) {
         actions[id] = action
-    }
-
-    func registerToggle(
-        _ id: String,
-        value: Bool,
-        set: @escaping (Bool) -> Void
-    ) {
-        toggleValues[id] = value
-        actions[id] = { [weak self] in
-            let current = self?.toggleValues[id] ?? value
-            self?.toggleValues[id] = !current
-            set(!current)
-        }
     }
 
     func invoke(_ id: String) {

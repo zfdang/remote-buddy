@@ -431,14 +431,6 @@ enum OnboardingFlowPolicy {
         voiceConnectionReady || (step == .remote && validatedHIDButtonObserved)
     }
 
-    static func shouldAutoSelectPhysicalRemote(
-        at step: OnboardingStep,
-        remoteConnected: Bool,
-        suppressForUserBack: Bool = false
-    ) -> Bool {
-        step == .remoteAvailability && remoteConnected && !suppressForUserBack
-    }
-
     static func shouldRequestRemoteReconnect(
         remoteConnected: Bool,
         remoteButtonObserved: Bool,

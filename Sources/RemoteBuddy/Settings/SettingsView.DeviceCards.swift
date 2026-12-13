@@ -5,71 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    @ViewBuilder
-    func remoteDeviceSelector(vertical: Bool = false) -> some View {
-        let visibleProfiles = RemoteDeviceNamePolicy.sortedForCards(
-            settings.remoteDeviceProfiles.filter { profile in
-                model.isRemoteConnected(profile.id)
-            },
-            modelName: remoteBaseModelName,
-            systemName: { model.systemDeviceName(for: $0) }
-        )
-        if visibleProfiles.isEmpty {
-            remoteDeviceEmptyState(vertical: vertical)
-        } else if vertical {
-            VStack(spacing: 8) {
-                ForEach(visibleProfiles) { profile in
-                    remoteDeviceCard(profile, fillsWidth: true)
-                }
-            }
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(visibleProfiles) { profile in
-                        remoteDeviceCard(profile)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-    }
-
-    private func remoteDeviceEmptyState(vertical: Bool) -> some View {
-        VStack(alignment: vertical ? .leading : .center, spacing: 8) {
-            Image(systemName: "appletvremote.gen4.fill")
-                .font(.system(size: vertical ? 24 : 18, weight: .semibold))
-                .foregroundStyle(.secondary)
-
-            Text(model.connectionStatus.text(using: localization))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(vertical ? .leading : .center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if !vertical {
-                Button(localization.text("connection.action.reconnect")) {
-                    model.reconnect()
-                }
-                .compatibilityButtonStyle(.standard)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: vertical ? .leading : .center)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(
-            Color.primary.opacity(0.045),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.secondary.opacity(0.18))
-        }
-    }
-
-    func remoteDeviceCard(
-        _ profile: RemoteDeviceProfile,
-        fillsWidth: Bool = false
-    ) -> some View {
+    func remoteDeviceCard(_ profile: RemoteDeviceProfile) -> some View {
         let selected = settings.selectedRemoteProfileID == profile.id
         let connected = model.isRemoteConnected(profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
@@ -115,8 +51,7 @@ extension SettingsView {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .frame(width: fillsWidth ? nil : 232, alignment: .center)
-        .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .center)
+        .frame(maxWidth: .infinity, alignment: .center)
         .background {
             // The background handles padding; foreground buttons keep their own actions.
             RoundedRectangle(cornerRadius: 10, style: .continuous)

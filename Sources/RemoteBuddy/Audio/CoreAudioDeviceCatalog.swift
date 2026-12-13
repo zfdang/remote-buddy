@@ -11,11 +11,6 @@ struct AudioDeviceInfo: Identifiable, Equatable {
 enum CoreAudioDeviceCatalog {
     private static let propertyLock = NSRecursiveLock()
 
-    private static let virtualAudioScopes: [AudioObjectPropertyScope] = [
-        kAudioDevicePropertyScopeOutput,
-        kAudioDevicePropertyScopeInput,
-    ]
-
     static func outputDevices() -> [AudioDeviceInfo] {
         withPropertyLock {
             devicesLocked(scope: kAudioDevicePropertyScopeOutput)

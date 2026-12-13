@@ -28,17 +28,6 @@ extension BridgeAppModel {
         }
     }
 
-    func openProjectFolder() {
-        let executable = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
-        var candidate = executable.deletingLastPathComponent()
-        if candidate.path.contains(".app/Contents/MacOS") {
-            candidate.deleteLastPathComponent()
-            candidate.deleteLastPathComponent()
-            candidate.deleteLastPathComponent()
-        }
-        NSWorkspace.shared.open(candidate)
-    }
-
     func openPrivacyPane(_ pane: String) {
         guard let url = URL(
             string: "x-apple.systempreferences:com.apple.preference.security?\(pane)"
@@ -49,10 +38,6 @@ extension BridgeAppModel {
 
 extension BridgeAppModel {
     func optionalDiagnosticBool(_ value: Bool?) -> String {
-        value.map(String.init) ?? "unknown"
-    }
-
-    private func optionalDiagnosticInt(_ value: Int?) -> String {
         value.map(String.init) ?? "unknown"
     }
 

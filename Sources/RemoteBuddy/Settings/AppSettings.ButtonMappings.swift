@@ -723,17 +723,6 @@ extension AppSettings {
         remoteDeviceProfiles[index].hidFingerprint = fingerprint
     }
 
-    func updateRemoteProfile(
-        _ profileID: UUID,
-        model: RemoteModel,
-        customName: String
-    ) {
-        guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) else { return }
-        remoteDeviceProfiles[index].model = model
-        remoteDeviceProfiles[index].customName = customName.trimmingCharacters(in: .whitespacesAndNewlines)
-        seedDefaultApplicationProfilesIfNeeded(at: index)
-    }
-
     /// The system name is a display cache, never a device identity or a stored numbered label.
     @discardableResult
     func updateRemoteProfileSystemName(
@@ -835,23 +824,6 @@ extension AppSettings {
             return
         }
         binding.urlString = normalized
-        bindings[trigger] = binding
-        secondaryButtonBindings[button] = bindings
-    }
-
-    func setApplicationProfileID(
-        _ applicationProfileID: UUID?,
-        for button: RemoteButton,
-        trigger: ButtonTrigger
-    ) {
-        guard trigger != .singleClick else {
-            buttonApplicationProfileIDs[button] = applicationProfileID
-            return
-        }
-        guard var bindings = secondaryButtonBindings[button], var binding = bindings[trigger] else {
-            return
-        }
-        binding.applicationProfileID = applicationProfileID
         bindings[trigger] = binding
         secondaryButtonBindings[button] = bindings
     }

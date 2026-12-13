@@ -86,20 +86,6 @@ private struct CompatibilityScrollEdgeEffectModifier: ViewModifier {
     }
 }
 
-private struct CompatibilityFocusEffectDisabledModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content.focusEffectDisabled()
-    }
-}
-
-private struct CompatibilityRoundedButtonBorderShapeModifier: ViewModifier {
-    let radius: CGFloat
-
-    func body(content: Content) -> some View {
-        content.buttonBorderShape(.roundedRectangle(radius: radius))
-    }
-}
-
 private struct CompatibilityTintedGlassModifier<GlassShape: Shape>: ViewModifier {
     let tint: Color
     let shape: GlassShape
@@ -133,14 +119,6 @@ extension View {
 
     func compatibilityScrollEdgeEffect() -> some View {
         modifier(CompatibilityScrollEdgeEffectModifier())
-    }
-
-    func compatibilityFocusEffectDisabled() -> some View {
-        modifier(CompatibilityFocusEffectDisabledModifier())
-    }
-
-    func compatibilityRoundedButtonBorderShape(radius: CGFloat) -> some View {
-        modifier(CompatibilityRoundedButtonBorderShapeModifier(radius: radius))
     }
 
     func compatibilityTintedGlass<GlassShape: Shape>(

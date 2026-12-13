@@ -176,7 +176,7 @@ extension SettingsView {
         GlassPanel {
             HStack(alignment: .top, spacing: 24) {
                 VStack(spacing: 14) {
-                    remoteDeviceCard(profile, fillsWidth: true)
+                    remoteDeviceCard(profile)
                     connectionRemotePhoto(profile)
                     connectionDeviceActions(profile)
                 }.frame(width: 248)

@@ -26,7 +26,6 @@ extension KeyboardInjector {
         private let lock = NSRecursiveLock()
         private let keyStatePoster: OwnedKeyStatePoster
         private let hardwareFlags: () -> CGEventFlags
-        private var diagnosticLogger: ((String) -> Void)?
         private var active = false
         private var registeredSyntheticModifiers: CGEventFlags = []
         private var ownedCommandFlags: CGEventFlags = [] {
@@ -100,12 +99,6 @@ extension KeyboardInjector {
             }
         }
 
-        func setDiagnosticLogger(_ logger: @escaping (String) -> Void) {
-            lock.withLock {
-                diagnosticLogger = logger
-            }
-        }
-
         private func hasPhysicalCommand() -> Bool {
             KeyboardHardwareModifierPolicy.mappedActionFlags(hardwareFlags()).contains(.maskCommand)
         }
@@ -129,13 +122,7 @@ extension KeyboardInjector {
             excludingOwned: CGEventFlags = [],
             role: String
         ) -> Bool {
-            let logger = lock.withLock { diagnosticLogger }
-            let result = keyStatePoster(keyCode, isDown, flags, excludingOwned)
-            logger?(
-                "role=\(role) key_code=\(keyCode) edge=\(isDown ? "down" : "up") " +
-                    "command=\(flags.contains(.maskCommand)) success=\(result)"
-            )
-            return result
+            keyStatePoster(keyCode, isDown, flags, excludingOwned)
         }
 
         @discardableResult
@@ -263,7 +250,6 @@ extension KeyboardInjector {
         private func scheduleConfirmedCommandRetry(generation: UInt64) {
             commandReleaseAttempts += 1
             guard commandReleaseAttempts < Self.maxModifierReleaseAttempts else {
-                diagnosticLogger?("confirm_command_release_blocked attempts=\(commandReleaseAttempts)")
                 return
             }
             releaseTask = scheduleRelease(Self.releaseRetryDelay(attempt: commandReleaseAttempts)) {
@@ -288,7 +274,6 @@ extension KeyboardInjector {
         private func scheduleConfirmedOptionRetry(generation: UInt64) {
             optionReleaseAttempts += 1
             guard optionReleaseAttempts < Self.maxModifierReleaseAttempts else {
-                diagnosticLogger?("confirm_option_release_blocked attempts=\(optionReleaseAttempts)")
                 return
             }
             scheduleConfirmedOptionRelease(
@@ -426,8 +411,6 @@ extension KeyboardInjector {
                             _ = self.releaseCommandKey()
                         }
                     }
-                } else {
-                    diagnosticLogger?("command_release_blocked attempts=\(releaseAttempts)")
                 }
             }
             return released

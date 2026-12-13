@@ -44,7 +44,6 @@ enum HIDRemoteTiming {
     static let appSwitcherTimeoutMilliseconds: UInt64 = 15_000
     static let appSwitcherFrontmostPollMilliseconds: UInt64 = 500
     static let appSwitcherConfirmationProbeMilliseconds: UInt64 = 300
-    static let appSwitcherVisibilityProbeMilliseconds: [UInt64] = [0, 150, 500, 1_000]
 
     static func repeatIntervalMilliseconds(for action: ButtonAction) -> UInt64 {
         action == .deleteBackward ? 50 : 100

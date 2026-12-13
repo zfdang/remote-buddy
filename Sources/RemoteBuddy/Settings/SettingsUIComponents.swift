@@ -69,20 +69,6 @@ struct GlassPanel<Content: View>: View {
     }
 }
 
-private struct ProfilePanel<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(16)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.secondary.opacity(0.18))
-            }
-    }
-}
-
 struct StatusPill: View {
     let text: String
     let tint: Color
@@ -94,36 +80,6 @@ struct StatusPill: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .compatibilityTintedGlass(tint: tint.opacity(0.14), in: Capsule())
-    }
-}
-
-private struct DeviceStatusStep: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let badge: String
-    let tint: Color
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .compatibilityTintedGlass(tint: tint.opacity(0.14), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .font(.caption.weight(.semibold))
-                    Spacer(minLength: 4)
-                    StatusPill(text: badge, tint: tint)
-                }
-                Text(detail)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
 

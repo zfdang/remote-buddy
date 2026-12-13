@@ -71,12 +71,6 @@ struct UpdateFeedSelection {
         stableFeedURL?.absoluteString
     }
 
-    var appcastAssetName: String {
-        guard let name = stableFeedURL?.lastPathComponent
-        else { return "appcast-arm64.xml" }
-        return name
-    }
-
     var validatedStableFeedURL: URL? {
         stableFeedURL
     }

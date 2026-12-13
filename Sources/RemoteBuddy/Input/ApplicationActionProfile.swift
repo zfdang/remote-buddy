@@ -2,72 +2,23 @@ import AppKit
 import Foundation
 import IOKit.hidsystem
 
-enum CustomApplicationFocusStrategy: String, Codable, CaseIterable, Identifiable {
-    case none
-    case keyboardShortcut
-    case recordedAccessibility
-
-    var id: String { rawValue }
-
-    @MainActor
-    func displayName(using localization: LocalizationStore) -> String {
-        switch self {
-        case .none: return localization.text("custom_application.focus.none")
-        case .keyboardShortcut: return localization.text("custom_application.focus.shortcut")
-        case .recordedAccessibility: return localization.text("custom_application.focus.recorded")
-        }
-    }
-}
-
-struct NormalizedAccessibilityFrame: Codable, Equatable {
-    let x: Double
-    let y: Double
-    let width: Double
-    let height: Double
-}
-
-struct AccessibilityFocusTarget: Codable, Equatable {
-    let role: String
-    let identifier: String
-    let title: String
-    let description: String
-    let help: String
-    let placeholder: String
-    let context: String
-    let windowTitle: String
-    let normalizedFrame: NormalizedAccessibilityFrame?
-}
-
 struct CustomApplicationProfile: Codable, Equatable, Identifiable {
     let id: UUID
     var displayName: String
     var bundleIdentifier: String
     var applicationPath: String
-    var focusStrategy: CustomApplicationFocusStrategy
-    var focusShortcut: CustomKeyboardShortcut?
-    var accessibilityTarget: AccessibilityFocusTarget?
 
     init(
         id: UUID = UUID(),
         displayName: String,
         bundleIdentifier: String,
-        applicationPath: String,
-        focusStrategy: CustomApplicationFocusStrategy = .none,
-        focusShortcut: CustomKeyboardShortcut? = nil,
-        accessibilityTarget: AccessibilityFocusTarget? = nil
+        applicationPath: String
     ) {
         self.id = id
         self.displayName = displayName
         self.bundleIdentifier = bundleIdentifier
         self.applicationPath = applicationPath
-        self.focusStrategy = focusStrategy
-        self.focusShortcut = focusShortcut
-        self.accessibilityTarget = accessibilityTarget
     }
-}
-
-enum ApplicationFocusStrategy: Equatable, Sendable {
-    case accessibilityComposer
 }
 
 enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
@@ -174,14 +125,6 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
 
     func isInstalled(in installedBundleIdentifiers: Set<String>) -> Bool {
         bundleIdentifiers.contains { installedBundleIdentifiers.contains($0) }
-    }
-
-    var focusStrategy: ApplicationFocusStrategy? {
-        if let definition = AppIntegrationCatalog.definition(for: self) { return definition.focusStrategy }
-        switch self {
-        case .codex: return .accessibilityComposer
-        default: return nil
-        }
     }
 
     static var installedBundleIdentifiers: Set<String> {

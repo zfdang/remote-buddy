@@ -48,11 +48,7 @@ struct AppIntegrationCatalogTests {
             guard let preset = definition.presetApplication else { continue }
             #expect(preset.bundleIdentifier == definition.launchBundleIdentifiers[0])
             #expect(preset.bundleIdentifiers == definition.launchBundleIdentifiers)
-            #expect(preset.focusStrategy == definition.focusStrategy)
         }
-        // Codex has no foreground integration descriptor, so it keeps its own preset rule.
-        #expect(PresetApplication.codex.focusStrategy == .accessibilityComposer)
-        #expect(PresetApplication.chatGPT.focusStrategy == nil)
         #expect(PresetApplication.feishu.bundleIdentifiers == ["com.electron.lark", "com.bytedance.macos.feishu"])
     }
 
@@ -83,7 +79,6 @@ struct AppIntegrationCatalogTests {
         #expect(AppIntegrationCatalog.definition(for: .hermes).focus.verifiedTextAreaLabels ==
             ["消息", "message", "message hermes", "给 hermes 发消息", "傳訊息給 hermes"])
         #expect(AppIntegrationCatalog.definition(for: .hermes).focus.verifiedOnly)
-        #expect(AppIntegrationCatalog.definition(for: .hermes).focusStrategy == .accessibilityComposer)
         #expect(AppIntegrationCatalog.normalizedLabel("Write your draft…") == "write your draft")
         #expect(AppIntegrationCatalog.containsHint(AppIntegrationCatalog.commonComposerHints, in: "Message input"))
         #expect(AppIntegrationCatalog.isExcludedComposerText("search field"))

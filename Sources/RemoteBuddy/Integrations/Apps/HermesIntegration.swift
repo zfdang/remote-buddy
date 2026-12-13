@@ -7,7 +7,6 @@ enum HermesIntegration {
         bundleIdentifier: "com.nousresearch.hermes",
         title: "Hermes",
         detailKey: "application_integration.hermes.detail",
-        focusStrategy: .accessibilityComposer,
         focus: ComposerFocusProfile(
             // Hermes desktop (Electron) exposes its conversation input as an AXTextArea
             // whose AXDescription and AXPlaceholderValue come from the app's own

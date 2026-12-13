@@ -11,13 +11,11 @@ enum KeyboardInjector {
         PresetApplication,
         @escaping @Sendable (pid_t?, Error?) -> Void
     ) -> Void
-    typealias ApplicationFocuser = @Sendable (URL, PresetApplication, pid_t, UInt64) -> Void
     typealias CustomApplicationOpener = @Sendable (
         URL,
         CustomApplicationProfile,
         @escaping @Sendable (pid_t?, Error?) -> Void
     ) -> Void
-    typealias CustomApplicationFocuser = @Sendable (CustomApplicationProfile, pid_t, UInt64) -> Void
     typealias KeyPoster = (CGKeyCode, CGEventFlags) -> Void
     typealias KeyStatePoster = (CGKeyCode, Bool, CGEventFlags) -> Bool
     typealias PassthroughKeyStatePoster = (CGKeyCode, Bool, CGEventFlags, Bool) -> Bool
@@ -113,7 +111,6 @@ enum KeyboardInjector {
     /// One scroll action moves the conversation by this many lines; the 100ms
     /// repeat interval turns a held D-pad key into a steady scroll.
     static let scrollLineCount: Int32 = 3
-    static let focusRequests = ApplicationFocusRequestGate()
     static let frontmostFocusRequests = ApplicationFocusRequestGate()
     static let focusQueue = DispatchQueue(
         label: "RemoteBuddy.application-focus",
@@ -195,16 +192,10 @@ enum KeyboardInjector {
         applicationProfile: CustomApplicationProfile? = nil,
         applicationURL: (String) -> URL? = defaultPresetApplicationURL,
         applicationOpener: ApplicationOpener = { openApplication(at: $0, application: $1, completion: $2) },
-        applicationFocuser: @escaping ApplicationFocuser = {
-            focusApplication(at: $0, application: $1, processIdentifier: $2, requestID: $3)
-        },
         applicationOpenCompletion: @escaping @Sendable (Bool) -> Void = { _ in },
         customApplicationURL: (CustomApplicationProfile) -> URL? = resolveCustomApplicationURL,
         customApplicationOpener: CustomApplicationOpener = {
             openCustomApplication(at: $0, application: $1, completion: $2)
-        },
-        customApplicationFocuser: @escaping CustomApplicationFocuser = {
-            focusCustomApplication(application: $0, processIdentifier: $1, requestID: $2)
         },
         urlString: String? = nil,
         urlOpener: (URL) -> Bool = { NSWorkspace.shared.open($0) },
@@ -243,13 +234,10 @@ enum KeyboardInjector {
             return true
         }
         if let application = action.presetApplication {
-            let focusRequestID = focusRequests.begin()
             return open(
                 application,
-                focusRequestID: focusRequestID,
                 applicationURL: applicationURL,
                 applicationOpener: applicationOpener,
-                applicationFocuser: applicationFocuser,
                 completion: applicationOpenCompletion
             )
         }
@@ -258,13 +246,10 @@ enum KeyboardInjector {
                 AppLogger.shared.write("APP ACTION custom unavailable reason=profile_missing")
                 return false
             }
-            let focusRequestID = focusRequests.begin()
             return open(
                 applicationProfile,
-                focusRequestID: focusRequestID,
                 applicationURL: customApplicationURL,
                 applicationOpener: customApplicationOpener,
-                applicationFocuser: customApplicationFocuser,
                 completion: applicationOpenCompletion
             )
         }

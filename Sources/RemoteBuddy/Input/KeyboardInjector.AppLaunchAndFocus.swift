@@ -25,10 +25,8 @@ extension KeyboardInjector {
     @discardableResult
     static func open(
         _ application: PresetApplication,
-        focusRequestID: UInt64,
         applicationURL: (String) -> URL?,
         applicationOpener: ApplicationOpener,
-        applicationFocuser: @escaping ApplicationFocuser,
         completion: (@Sendable (Bool) -> Void)? = nil
     ) -> Bool {
         guard let resolved = resolvePresetApplicationURL(
@@ -39,7 +37,7 @@ extension KeyboardInjector {
             return false
         }
 
-        applicationOpener(resolved.url, application) { processIdentifier, error in
+        applicationOpener(resolved.url, application) { _, error in
             if let error {
                 AppLogger.shared.write(
                     "APP ACTION failed bundle=\(resolved.bundleID) " +
@@ -48,9 +46,6 @@ extension KeyboardInjector {
                 completion?(false)
             } else {
                 AppLogger.shared.write("APP ACTION opened bundle=\(resolved.bundleID)")
-                if application.focusStrategy != nil, let processIdentifier {
-                    applicationFocuser(resolved.url, application, processIdentifier, focusRequestID)
-                }
                 completion?(true)
             }
         }
@@ -73,10 +68,8 @@ extension KeyboardInjector {
     @discardableResult
     static func open(
         _ application: CustomApplicationProfile,
-        focusRequestID: UInt64,
         applicationURL: (CustomApplicationProfile) -> URL?,
         applicationOpener: CustomApplicationOpener,
-        applicationFocuser: @escaping CustomApplicationFocuser,
         completion: (@Sendable (Bool) -> Void)? = nil
     ) -> Bool {
         guard let url = applicationURL(application) else {
@@ -86,7 +79,7 @@ extension KeyboardInjector {
             return false
         }
 
-        applicationOpener(url, application) { processIdentifier, error in
+        applicationOpener(url, application) { _, error in
             if let error {
                 AppLogger.shared.write(
                     "APP ACTION failed bundle=\(application.bundleIdentifier) custom=true " +
@@ -98,9 +91,6 @@ extension KeyboardInjector {
             AppLogger.shared.write(
                 "APP ACTION opened bundle=\(application.bundleIdentifier) custom=true"
             )
-            if application.focusStrategy != .none, let processIdentifier {
-                applicationFocuser(application, processIdentifier, focusRequestID)
-            }
             completion?(true)
         }
         return true
@@ -128,124 +118,6 @@ extension KeyboardInjector {
         configuration.createsNewApplicationInstance = false
         NSWorkspace.shared.openApplication(at: url, configuration: configuration) { runningApplication, error in
             completion(runningApplication?.processIdentifier, error)
-        }
-    }
-
-    static func focusCustomApplication(
-        application: CustomApplicationProfile,
-        processIdentifier: pid_t,
-        requestID: UInt64
-    ) {
-        scheduleCustomApplicationFocus(
-            application: application,
-            processIdentifier: processIdentifier,
-            requestID: requestID,
-            attempt: 0
-        )
-    }
-
-    private static func scheduleCustomApplicationFocus(
-        application: CustomApplicationProfile,
-        processIdentifier: pid_t,
-        requestID: UInt64,
-        attempt: Int
-    ) {
-        let maximumAttempts = 8
-        let delay: DispatchTimeInterval = attempt == 0 ? .milliseconds(0) : .milliseconds(200)
-        focusQueue.asyncAfter(deadline: .now() + delay) {
-            guard focusRequests.isCurrent(requestID) else { return }
-            if isAccessibilityTrusted, application.focusStrategy == .recordedAccessibility {
-                announceManualAccessibility(
-                    processIdentifier: processIdentifier,
-                    bundleIdentifier: application.bundleIdentifier,
-                    attempt: attempt
-                )
-            }
-            if applicationIsFrontmost(processIdentifier) {
-                guard isAccessibilityTrusted else {
-                    AppLogger.shared.write(
-                        "APP FOCUS skipped bundle=\(application.bundleIdentifier) " +
-                            "method=custom reason=not_trusted"
-                    )
-                    return
-                }
-                switch application.focusStrategy {
-                case .none:
-                    return
-                case .keyboardShortcut:
-                    if let shortcut = application.focusShortcut {
-                        postKey(code: CGKeyCode(shortcut.keyCode), flags: shortcut.cgEventFlags)
-                        AppLogger.shared.write(
-                            "APP FOCUS succeeded bundle=\(application.bundleIdentifier) " +
-                                "method=custom_shortcut"
-                        )
-                        return
-                    }
-                case .recordedAccessibility:
-                    if let target = application.accessibilityTarget,
-                       focusRecordedAccessibilityTarget(
-                           target,
-                           processIdentifier: processIdentifier
-                       )
-                    {
-                        AppLogger.shared.write(
-                            "APP FOCUS succeeded bundle=\(application.bundleIdentifier) " +
-                                "method=custom_accessibility"
-                        )
-                        return
-                    }
-                }
-            }
-
-            let nextAttempt = attempt + 1
-            if nextAttempt < maximumAttempts {
-                scheduleCustomApplicationFocus(
-                    application: application,
-                    processIdentifier: processIdentifier,
-                    requestID: requestID,
-                    attempt: nextAttempt
-                )
-            } else if focusRequests.isCurrent(requestID) {
-                AppLogger.shared.write(
-                    "APP FOCUS failed bundle=\(application.bundleIdentifier) " +
-                        "method=custom reason=target_not_focused"
-                )
-            }
-        }
-    }
-
-    static func focusApplication(
-        at applicationURL: URL,
-        application: PresetApplication,
-        processIdentifier: pid_t,
-        requestID: UInt64
-    ) {
-        guard focusRequests.isCurrent(requestID), let strategy = application.focusStrategy else { return }
-
-        switch strategy {
-        case .accessibilityComposer:
-            scheduleAccessibilityComposerFocus(
-                bundleIdentifier: application.bundleIdentifier,
-                processIdentifier: processIdentifier,
-                requestID: requestID,
-                requestGate: focusRequests,
-                attempt: 0
-            )
-        }
-    }
-
-    static func testCustomApplicationInput(_ profile: CustomApplicationProfile, completion: @escaping (Bool) -> Void) {
-        guard isAccessibilityTrusted, let target = profile.accessibilityTarget,
-            let url = resolveCustomApplicationURL(profile) else { completion(false); return }
-        nonisolated(unsafe) let completion = completion
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { application, error in
-            guard error == nil, let application else { completion(false); return }
-            focusQueue.asyncAfter(deadline: .now() + .milliseconds(500)) {
-                let success = focusRecordedAccessibilityTarget(target, processIdentifier: application.processIdentifier)
-                DispatchQueue.main.async { completion(success) }
-            }
         }
     }
 

@@ -7,7 +7,6 @@ enum ClaudeIntegration {
         bundleIdentifier: "com.anthropic.claudefordesktop",
         title: "Claude",
         detailKey: "application_integration.claude.detail",
-        focusStrategy: .accessibilityComposer,
         focus: ComposerFocusProfile(
             verifiedExactIdentifiers: ["chat-input", "prompt-textarea", "prompt-editor"],
             verifiedNormalizedLabels: [

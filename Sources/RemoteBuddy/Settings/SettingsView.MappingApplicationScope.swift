@@ -104,7 +104,6 @@ extension SettingsView {
         mappingApplicationBundleID = bundleID
         mappingEditingTarget = nil
         shortcutCaptureTarget = nil
-        applicationShortcutCaptureProfileID = nil
         shortcutCaptureFeedback = nil
         mappingActionFilter = .basicKeys
     }

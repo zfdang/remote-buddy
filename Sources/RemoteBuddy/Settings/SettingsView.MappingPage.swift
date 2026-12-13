@@ -190,7 +190,6 @@ extension SettingsView {
                     mappingApplicationBundleID = nil
                     mappingEditingTarget = nil
                     shortcutCaptureTarget = nil
-                    applicationShortcutCaptureProfileID = nil
                     shortcutCaptureFeedback = nil
                     mappingActionFilter = .basicKeys
                     DispatchQueue.main.async {
@@ -296,7 +295,6 @@ extension SettingsView {
                     Button {
                         saveMappingBinding(.disabled, button: target.button, trigger: target.trigger)
                         shortcutCaptureTarget = nil
-                        applicationShortcutCaptureProfileID = nil
                     } label: {
                         Label(localization.text("button_mapping.action.clear"), systemImage:
                             mappingConfiguration(for: target.button, trigger: target.trigger).action == .disabled
@@ -307,7 +305,6 @@ extension SettingsView {
                     Button(localization.text("button_mapping.editor.confirm")) {
                         mappingEditingTarget = nil
                         shortcutCaptureTarget = nil
-                        applicationShortcutCaptureProfileID = nil
                     }
                     .compatibilityButtonStyle(.standard)
                 }
@@ -337,7 +334,6 @@ extension SettingsView {
             saveMappingBinding(defaultAction, button: button, trigger: trigger)
         }
         shortcutCaptureTarget = nil
-        applicationShortcutCaptureProfileID = nil
         mappingActionFilter = (defaultAction.action == .disabled || defaultAction.action == .repeatSingleClick)
             ? .basicKeys
             : MappingActionFilter(category: defaultAction.action.category)
@@ -398,7 +394,6 @@ extension SettingsView {
                 selectedRemoteButton = .ok
                 mappingEditingTarget = nil
                 shortcutCaptureTarget = nil
-                applicationShortcutCaptureProfileID = nil
                 shortcutCaptureFeedback = nil
                 mappingActionFilter = .basicKeys
             }

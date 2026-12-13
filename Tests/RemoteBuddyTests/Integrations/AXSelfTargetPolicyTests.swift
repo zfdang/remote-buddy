@@ -29,19 +29,5 @@ struct AXSelfTargetPolicyTests {
         ))
         #expect(!KeyboardInjector.focusComposer(processIdentifier: ownPID))
         #expect(!KeyboardInjector.focusWeChatComposer(processIdentifier: ownPID))
-        #expect(!KeyboardInjector.focusRecordedAccessibilityTarget(
-            AccessibilityFocusTarget(
-                role: "AXTextArea",
-                identifier: "composer",
-                title: "",
-                description: "",
-                help: "",
-                placeholder: "",
-                context: "",
-                windowTitle: "",
-                normalizedFrame: nil
-            ),
-            processIdentifier: ownPID
-        ))
     }
 }

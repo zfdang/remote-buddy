@@ -301,7 +301,6 @@ extension SettingsView {
                     Button {
                         setMappingAction(.repeatSingleClick, for: button, trigger: .longPress)
                         shortcutCaptureTarget = nil
-                        applicationShortcutCaptureProfileID = nil
                     } label: {
                         Label(localization.text("action.repeat_single_click"), systemImage:
                             isHoldRepeatSelected ? "checkmark.circle.fill" : "circle")
@@ -327,7 +326,6 @@ extension SettingsView {
                         selectedAction: configured.action,
                         installedBundleIdentifiers: installedBundleIdentifiers,
                         onSelect: { action in
-                            applicationShortcutCaptureProfileID = nil
                             if action.usesShortcutConfiguration {
                                 shortcutCaptureAction = action
                                 shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
@@ -561,7 +559,6 @@ extension SettingsView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(localization.text("shortcut.keyboard.choose")) {
-                applicationShortcutCaptureProfileID = nil
                 shortcutCaptureAction = configured.action
                 shortcutCaptureTarget = target
             }
@@ -735,54 +732,6 @@ extension SettingsView {
             }
 
             if let profile = settings.customApplicationProfile(id: configured.applicationProfileID) {
-                Divider()
-
-                Text(localization.text("custom_application.focus_strategy"))
-                    .font(.system(size: 14, weight: .semibold))
-
-                HStack(spacing: 8) {
-                    ForEach(CustomApplicationFocusStrategy.allCases) { strategy in
-                        Button {
-                            var updated = profile
-                            updated.focusStrategy = strategy
-                            settings.updateCustomApplicationProfile(updated)
-                            applicationShortcutCaptureProfileID = nil
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: profile.focusStrategy == strategy ? "checkmark.circle.fill" : "circle")
-                                Text(strategy.displayName(using: localization))
-                                    .lineLimit(1)
-                            }
-                            .font(.system(size: 13, weight: profile.focusStrategy == strategy ? .semibold : .regular))
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(profile.focusStrategy == strategy ? Color.accentColor : Color.primary)
-                        .background(
-                            profile.focusStrategy == strategy
-                                ? Color.accentColor.opacity(0.12)
-                                : Color.primary.opacity(0.04),
-                            in: RoundedRectangle(cornerRadius: 8)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(
-                                    profile.focusStrategy == strategy
-                                        ? Color.accentColor.opacity(0.5)
-                                        : Color.secondary.opacity(0.16)
-                                )
-                        }
-                    }
-                }
-
-                if profile.focusStrategy == .keyboardShortcut {
-                    inlineApplicationShortcutEditor(profile)
-                }
-
-                if profile.focusStrategy == .recordedAccessibility {
-                    accessibilityLearningEditor(profile)
-                }
-
                 HStack {
                     Spacer()
                     Button(localization.text("custom_application.test")) {
@@ -830,94 +779,5 @@ extension SettingsView {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private func inlineApplicationShortcutEditor(_ profile: CustomApplicationProfile) -> some View {
-        let contextID = "application-\(profile.id.uuidString)"
-        VStack(alignment: .leading, spacing: 10) {
-            Text(localization.text("custom_application.shortcut.editor_instructions"))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-
-            if applicationShortcutCaptureProfileID == profile.id {
-                HStack(spacing: 10) {
-                    Label(localization.text("shortcut.editor.recording_prompt"), systemImage: "keyboard.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Spacer(minLength: 10)
-
-                    Button(localization.text("common.action.cancel")) {
-                        applicationShortcutCaptureProfileID = nil
-                    }
-                    .compatibilityButtonStyle(.standard)
-                }
-                .padding(12)
-                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
-
-                ShortcutCaptureView(
-                    onCapture: { shortcut in
-                        guard var updated = settings.customApplicationProfile(id: profile.id) else { return }
-                        updated.focusShortcut = shortcut
-                        settings.updateCustomApplicationProfile(updated)
-                        AppLogger.shared.write("SHORTCUT CAPTURE completed target=application_focus")
-                        shortcutCaptureFeedback = ShortcutCaptureFeedback(
-                            contextID: contextID,
-                            result: .succeeded
-                        )
-                        applicationShortcutCaptureProfileID = nil
-                    },
-                    onFailure: { failure in
-                        AppLogger.shared.write("SHORTCUT CAPTURE failed reason=\(failure)")
-                        shortcutCaptureFeedback = ShortcutCaptureFeedback(
-                            contextID: contextID,
-                            result: .failed(failure)
-                        )
-                        applicationShortcutCaptureProfileID = nil
-                        if failure == .accessibilityPermissionRequired {
-                            _ = KeyboardInjector.requestAccessibilityAccess()
-                        }
-                    }
-                )
-                .frame(height: 1)
-            } else {
-                HStack(spacing: 10) {
-                    Label {
-                        Text(
-                            profile.focusShortcut?.displayName(using: localization) ??
-                                localization.text("shortcut.editor.not_recorded")
-                        )
-                    } icon: {
-                        Image(systemName: profile.focusShortcut == nil ? "keyboard" : "keyboard.badge.checkmark")
-                            .foregroundStyle(profile.focusShortcut == nil ? Color.secondary : Color.green)
-                    }
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(profile.focusShortcut == nil ? Color.secondary : Color.primary)
-                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
-
-                    Button(localization.text(profile.focusShortcut == nil ? "shortcut.action.record" : "shortcut.action.record_again")) {
-                        shortcutCaptureTarget = nil
-                        shortcutCaptureFeedback = nil
-                        applicationShortcutCaptureProfileID = profile.id
-                    }
-                    .compatibilityButtonStyle(.prominent)
-
-                    Button(localization.text("common.action.clear")) {
-                        var updated = profile
-                        updated.focusShortcut = nil
-                        settings.updateCustomApplicationProfile(updated)
-                        shortcutCaptureFeedback = nil
-                    }
-                    .compatibilityButtonStyle(.standard)
-                    .disabled(profile.focusShortcut == nil)
-                }
-
-                shortcutCaptureFeedbackView(contextID: contextID)
-            }
-        }
     }
 }

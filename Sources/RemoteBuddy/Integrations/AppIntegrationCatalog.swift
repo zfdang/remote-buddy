@@ -101,7 +101,6 @@ struct AppIntegrationDefinition: Sendable {
     let title: String
     let titleLocalizationKey: String?
     let detailKey: String
-    let focusStrategy: ApplicationFocusStrategy?
     let focus: ComposerFocusProfile
 
     init(
@@ -113,7 +112,6 @@ struct AppIntegrationDefinition: Sendable {
         title: String,
         titleLocalizationKey: String? = nil,
         detailKey: String,
-        focusStrategy: ApplicationFocusStrategy? = nil,
         focus: ComposerFocusProfile = .generic
     ) {
         self.integration = integration
@@ -127,7 +125,6 @@ struct AppIntegrationDefinition: Sendable {
         self.title = title
         self.titleLocalizationKey = titleLocalizationKey
         self.detailKey = detailKey
-        self.focusStrategy = focusStrategy
         self.focus = focus
     }
 

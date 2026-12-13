@@ -28,51 +28,6 @@ extension SettingsView {
         }
     }
 
-    @ViewBuilder
-    func accessibilityLearningEditor(_ profile: CustomApplicationProfile) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(localization.text("custom_application.accessibility.learn_help"))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 10) {
-                Button(localization.text("custom_application.accessibility.learn")) {
-                    recordCustomApplicationInput(profileID: profile.id)
-                }
-                .compatibilityButtonStyle(.prominent)
-                .disabled(customApplicationLearningStates[profile.id] == .recording)
-
-                Button(localization.text("custom_application.accessibility.test")) {
-                    KeyboardInjector.testCustomApplicationInput(profile) { success in
-                        DispatchQueue.main.async {
-                            customApplicationLearningStates[profile.id] = success ? .succeeded : .failed
-                        }
-                    }
-                }
-                .compatibilityButtonStyle(.standard)
-                .disabled(profile.accessibilityTarget == nil)
-                Text(
-                    profile.accessibilityTarget == nil
-                        ? localization.text("custom_application.accessibility.not_recorded")
-                        : localization.text("custom_application.accessibility.recorded")
-                )
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(profile.accessibilityTarget == nil ? Color.orange : Color.green)
-            }
-
-            if let learningState = customApplicationLearningStates[profile.id] {
-                Label(
-                    localization.text(learningState.messageKey),
-                    systemImage: learningState.systemImage
-                )
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(learningState.tint)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
     func chooseCustomApplication(
         for button: RemoteButton,
         trigger: ButtonTrigger
@@ -112,44 +67,6 @@ extension SettingsView {
             )
         }
         setMappingApplicationProfileID(profileID, for: button, trigger: trigger)
-    }
-
-    private func recordCustomApplicationInput(profileID: UUID) {
-        guard KeyboardInjector.isAccessibilityTrusted else {
-            model.requestAccessibilityPermission()
-            return
-        }
-        guard let profile = settings.customApplicationProfile(id: profileID) else { return }
-        customApplicationLearningStates[profileID] = .recording
-        guard let applicationURL = KeyboardInjector.resolveCustomApplicationURL(profile) else {
-            customApplicationLearningStates[profileID] = .applicationMissing
-            return
-        }
-
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        configuration.createsNewApplicationInstance = false
-        NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { _, error in
-            guard error == nil else {
-                DispatchQueue.main.async {
-                    customApplicationLearningStates[profileID] = .openFailed
-                }
-                return
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                KeyboardInjector.captureFocusedAccessibilityTargetAsync(
-                    bundleIdentifier: profile.bundleIdentifier
-                ) { target in
-                    if let target, var updated = settings.customApplicationProfile(id: profileID) {
-                        updated.accessibilityTarget = target
-                        updated.focusStrategy = .recordedAccessibility
-                        settings.updateCustomApplicationProfile(updated)
-                    }
-                    customApplicationLearningStates[profileID] = target == nil ? .failed : .succeeded
-                    NSApp.activate()
-                }
-            }
-        }
     }
 
     func mappingActionSummary(for button: RemoteButton, trigger: ButtonTrigger,

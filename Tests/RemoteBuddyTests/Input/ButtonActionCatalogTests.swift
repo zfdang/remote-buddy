@@ -180,15 +180,13 @@ struct ButtonActionCatalogTests {
         nonisolated(unsafe) var openedURL: URL?
         KeyboardInjector.open(
             .workBuddy,
-            focusRequestID: 1,
             applicationURL: { bundleID in
                 bundleID == "com.workbuddy.workbuddy-ai" ? URL(fileURLWithPath: "/Applications/WorkBuddy AI.app") : nil
             },
             applicationOpener: { url, _, completion in
                 openedURL = url
                 completion(123, nil)
-            },
-            applicationFocuser: { _, _, _, _ in }
+            }
         )
         #expect(openedURL == URL(fileURLWithPath: "/Applications/WorkBuddy AI.app"))
     }
@@ -216,9 +214,25 @@ struct ButtonActionCatalogTests {
             customApplicationOpener: { url, _, completion in
                 openedPath.withLock { $0 = url.path }
                 completion(nil, nil)
-            }
+            },
+            accessibilityTrusted: { false }
         ))
         #expect(openedPath.withLock { $0 } == app.path)
+
+        // Legacy persisted profiles containing removed focus fields still decode cleanly.
+        let legacyJSON = Data("""
+        {
+          "id": "\(profileID.uuidString)",
+          "displayName": "Custom",
+          "bundleIdentifier": "\(bundleID)",
+          "applicationPath": "\(app.path)",
+          "focusStrategy": "recordedAccessibility",
+          "focusShortcut": { "keyCode": 3, "modifiers": 1048576 }
+        }
+        """.utf8)
+        let decoded = try JSONDecoder().decode(CustomApplicationProfile.self, from: legacyJSON)
+        #expect(decoded.id == profileID)
+        #expect(decoded.bundleIdentifier == bundleID)
     }
 
     @Test @MainActor func openURLActionValidatesPersistsAndOpensWithoutAccessibility() throws {

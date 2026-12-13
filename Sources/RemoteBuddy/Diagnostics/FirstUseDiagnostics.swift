@@ -434,6 +434,7 @@ struct FirstUseDiagnosticSnapshot {
             "onboarding_voice_key_policy=\(onboardingVoiceKeyPolicy)",
             "voice_key_policy_compliant=\(voiceKeyPolicyCompliant)",
             "control_source=\(controlSource.rawValue)",
+            "has_selected_control_source=\(context.hasSelectedControlSource)",
             "voice_gesture=\(voiceBinding?.gestureMode.rawValue ?? "unresolved")",
             "voice_binding_source=\(voiceBinding?.source.rawValue ?? "unresolved")",
             "voice_binding_validation=\(voiceBinding?.validationState.rawValue ?? "unresolved")",

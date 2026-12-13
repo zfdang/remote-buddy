@@ -590,9 +590,34 @@ struct RuntimePermissionDiagnosticsTests {
             appLanguage: "zh-Hans",
             postEventAccessGranted: false
         )
+        #expect(firstUseSnapshot.redactedText.contains("has_selected_control_source=true"))
         #expect(firstUseSnapshot.redactedText.contains("permission_post_event=false"))
         #expect(firstUseSnapshot.redactedText.contains("failure=permission.post_event_restricted"))
         #expect(firstUseSnapshot.redactedText.contains("runtime_permission_issue=post_event_access_restricted"))
+
+        let unselectedContext = FirstUseDiagnosticContext(
+            step: .remote,
+            hasSelectedControlSource: false,
+            capabilities: grantedCapabilities,
+            hasSelectedAudioUID: true
+        )
+        let unselectedSnapshot = FirstUseDiagnosticSnapshot(
+            appVersion: "1.0",
+            appBuild: "968",
+            systemMajorVersion: 27,
+            architecture: "arm64",
+            voiceTool: .weixin,
+            voiceKeyMode: .rightOption,
+            voiceShortcutName: "Right Option",
+            context: unselectedContext,
+            voiceAttempt: voiceAttempt,
+            bluetoothStatus: "connection.status.connected_to_device",
+            buttonStatus: "button_mapping.status.connected",
+            audioStatus: "audio.output.current_format",
+            events: [],
+            appLanguage: "zh-Hans"
+        )
+        #expect(unselectedSnapshot.redactedText.contains("has_selected_control_source=false"))
 
         let settingsSnapshot = SettingsDiagnosticSnapshot(
             appVersion: "1.0",

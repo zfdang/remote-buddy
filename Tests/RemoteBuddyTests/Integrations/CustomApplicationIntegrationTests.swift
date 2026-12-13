@@ -405,7 +405,7 @@ struct CustomApplicationIntegrationTests {
             == CGPoint(x: 320, y: 880))
     }
 
-    @Test func unifiedListSortsBuiltInAndCustomTogetherWithCustomFirstOnDuplicates() {
+    @Test func unifiedListSortsBuiltInAndCustomTogetherWithCustomFirstOnDuplicates() throws {
         let localize: (String) -> String = { key in
             switch key {
             case "application.wechat": return "微信"
@@ -444,10 +444,19 @@ struct CustomApplicationIntegrationTests {
             case let .custom(item): return "custom:\(item.displayName)"
             }
         }
-        #expect(labels == [
-            "custom:飞书",
-            "custom:WeChat",
-            "builtin:微信",
+        let nonASCII = Array(labels.prefix(3))
+        #expect(Set(nonASCII) == ["custom:飞书", "custom:WeChat", "builtin:微信"])
+        let weChatCustomIndex = try #require(nonASCII.firstIndex(of: "custom:WeChat"))
+        let weChatBuiltInIndex = try #require(nonASCII.firstIndex(of: "builtin:微信"))
+        #expect(weChatCustomIndex + 1 == weChatBuiltInIndex)
+        let feishuIndex = try #require(nonASCII.firstIndex(of: "custom:飞书"))
+        if "微信".localizedCaseInsensitiveCompare("飞书") == .orderedAscending {
+            #expect(weChatBuiltInIndex < feishuIndex)
+        } else {
+            #expect(feishuIndex < weChatCustomIndex)
+        }
+
+        #expect(Array(labels.dropFirst(3)) == [
             "builtin:Antigravity",
             "custom:ChatGPT",
             "builtin:ChatGPT",

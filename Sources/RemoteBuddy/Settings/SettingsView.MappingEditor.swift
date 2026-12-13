@@ -702,10 +702,31 @@ extension SettingsView {
         trigger: ButtonTrigger,
         configured: ConfiguredButtonAction
     ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let selectedProfile = settings.customApplicationProfile(id: configured.applicationProfileID)
 
-            Text(localization.text("custom_application.target"))
-                .font(.system(size: 14, weight: .semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(localization.text("custom_application.target"))
+                    .font(.system(size: 14, weight: .semibold))
+
+                if selectedProfile == nil {
+                    Text(localization.text("custom_application.not_configured"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                }
+
+                Spacer(minLength: 8)
+
+                if let profile = selectedProfile {
+                    Button(localization.text("custom_application.test")) {
+                        _ = KeyboardInjector.send(
+                            .openCustomApplication,
+                            applicationProfile: profile
+                        )
+                    }
+                    .compatibilityButtonStyle(.prominent)
+                }
+            }
 
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 150), spacing: 8)],
@@ -729,23 +750,6 @@ extension SettingsView {
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .compatibilityButtonStyle(.standard)
-            }
-
-            if let profile = settings.customApplicationProfile(id: configured.applicationProfileID) {
-                HStack {
-                    Spacer()
-                    Button(localization.text("custom_application.test")) {
-                        _ = KeyboardInjector.send(
-                            .openCustomApplication,
-                            applicationProfile: profile
-                        )
-                    }
-                    .compatibilityButtonStyle(.prominent)
-                }
-            } else {
-                Text(localization.text("custom_application.not_configured"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.orange)
             }
         }
         .padding(12)

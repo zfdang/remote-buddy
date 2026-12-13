@@ -28,11 +28,20 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
     private let settings: AppSettings
     private var localization: LocalizationStore
+    private let captureQueue = DispatchQueue(
+        label: "RemoteBuddy.custom-integration-capture",
+        qos: .userInitiated
+    )
+    private var sessionGeneration: UInt64 = 0
+    private var isInspectionInFlight = false
+    private var pendingImmediateReinspect = false
     private var activeBundleIdentifier: String?
     private var lastWindowClickQuartzPoint: CGPoint?
+    private var lastObservedWindowSignature: CustomCaptureWindowSignature?
     private var pollTimer: Timer?
     private var timeoutWorkItem: DispatchWorkItem?
     private var clickInspectWorkItem: DispatchWorkItem?
+    private var workspaceActivationObserver: NSObjectProtocol?
     private var mouseMonitor: Any?
     private var globalKeyMonitor: Any?
     private var localKeyMonitor: Any?
@@ -47,6 +56,33 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         self.localization = localization ?? LocalizationStore(settings: settings)
     }
 
+    static func resolvedEventQuartzPoint(
+        eventQuartzPoint: CGPoint?,
+        appKitPoint: CGPoint,
+        primaryScreenHeight: CGFloat
+    ) -> CGPoint? {
+        if let eventQuartzPoint, eventQuartzPoint.x.isFinite, eventQuartzPoint.y.isFinite {
+            return eventQuartzPoint
+        }
+        let converted = KeyboardInjector.quartzPoint(
+            fromAppKitPoint: appKitPoint,
+            primaryScreenHeight: primaryScreenHeight
+        )
+        guard converted.x.isFinite, converted.y.isFinite else { return nil }
+        return converted
+    }
+
+    static func shouldResetRecordedClick(
+        previousWindowSignature: CustomCaptureWindowSignature?,
+        nextWindowSignature: CustomCaptureWindowSignature?
+    ) -> Bool {
+        if nextWindowSignature == nil {
+            return previousWindowSignature != nil
+        }
+        guard let previousWindowSignature else { return false }
+        return previousWindowSignature != nextWindowSignature
+    }
+
     func startCapture(for integrationID: UUID, localization: LocalizationStore? = nil) {
         if let localization {
             self.localization = localization
@@ -58,10 +94,12 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
         stopCaptureSession(restoreMainApp: false)
 
+        sessionGeneration &+= 1
         activeIntegrationID = integration.id
         activeBundleIdentifier = integration.bundleIdentifier
         targetAppName = integration.displayName
         lastWindowClickQuartzPoint = nil
+        lastObservedWindowSignature = nil
         inspection = .waitingForTargetApp
         lastOutcome = nil
 
@@ -79,16 +117,20 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         configuration.activates = true
         configuration.createsNewApplicationInstance = false
         let integrationID = integration.id
+        let generation = sessionGeneration
         NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { _, error in
             let openFailed = (error != nil)
             Task { @MainActor [weak self] in
-                guard let self, self.activeIntegrationID == integrationID else { return }
+                guard let self,
+                      self.sessionGeneration == generation,
+                      self.activeIntegrationID == integrationID
+                else { return }
                 if openFailed {
                     self.stopCaptureSession(restoreMainApp: true)
                     self.lastOutcome = .openFailed(integrationID: integrationID)
                     return
                 }
-                self.refreshInspection()
+                self.refreshInspection(prioritizeImmediate: true)
             }
         }
     }
@@ -155,8 +197,12 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         pollTimer = timer
 
         timeoutWorkItem?.cancel()
+        let generation = sessionGeneration
         let item = DispatchWorkItem { [weak self] in
-            guard let self, let integrationID = self.activeIntegrationID else { return }
+            guard let self,
+                  self.sessionGeneration == generation,
+                  let integrationID = self.activeIntegrationID
+            else { return }
             self.stopCaptureSession(restoreMainApp: true)
             self.lastOutcome = .timedOut(integrationID: integrationID)
         }
@@ -166,9 +212,11 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
     private func installMonitors() {
         removeMonitors()
-        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
+        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            let appKitPoint = event.locationInWindow
+            let quartzPoint = event.cgEvent?.location
             Task { @MainActor [weak self] in
-                self?.handleGlobalMouseDown()
+                self?.handleGlobalMouseDown(appKitPoint: appKitPoint, quartzPoint: quartzPoint)
             }
         }
         globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -181,6 +229,20 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             guard event.keyCode == 53, let self, self.isCapturing else { return event }
             self.cancelCapture()
             return nil
+        }
+        workspaceActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.isCapturing else { return }
+                self.lastWindowClickQuartzPoint = nil
+                self.lastObservedWindowSignature = nil
+                self.clickInspectWorkItem?.cancel()
+                self.clickInspectWorkItem = nil
+                self.refreshInspection(prioritizeImmediate: true)
+            }
         }
     }
 
@@ -197,11 +259,15 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
         }
+        if let workspaceActivationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivationObserver)
+            self.workspaceActivationObserver = nil
+        }
     }
 
-    private func handleGlobalMouseDown() {
+    private func handleGlobalMouseDown(appKitPoint: CGPoint, quartzPoint: CGPoint?) {
         guard isCapturing, let bundleID = activeBundleIdentifier else { return }
-        if let panel, panel.frame.contains(NSEvent.mouseLocation) {
+        if let panel, panel.frame.contains(appKitPoint) {
             return
         }
         guard let frontmost = NSWorkspace.shared.frontmostApplication,
@@ -209,30 +275,81 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
               frontmost.bundleIdentifier == bundleID
         else { return }
 
-        if let quartzLocation = CGEvent(source: nil)?.location {
-            lastWindowClickQuartzPoint = quartzLocation
+        let primaryScreenHeight = NSScreen.screens.first?.frame.height ?? 0
+        if let resolved = Self.resolvedEventQuartzPoint(
+            eventQuartzPoint: quartzPoint,
+            appKitPoint: appKitPoint,
+            primaryScreenHeight: primaryScreenHeight
+        ) {
+            lastWindowClickQuartzPoint = resolved
         }
+
         clickInspectWorkItem?.cancel()
+        let generation = sessionGeneration
         let item = DispatchWorkItem { [weak self] in
-            self?.refreshInspection()
+            guard let self, self.sessionGeneration == generation else { return }
+            self.refreshInspection(prioritizeImmediate: true)
         }
         clickInspectWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: item)
     }
 
-    private func refreshInspection() {
-        guard let bundleID = activeBundleIdentifier else { return }
-        let next = KeyboardInjector.inspectFrontmostCustomCapture(
-            bundleIdentifier: bundleID,
-            lastWindowClickQuartzPoint: lastWindowClickQuartzPoint
-        )
-        if next != inspection {
-            inspection = next
-            showOrUpdatePanel()
+    private func refreshInspection(prioritizeImmediate: Bool = false) {
+        guard isCapturing, let bundleID = activeBundleIdentifier else { return }
+        if isInspectionInFlight {
+            if prioritizeImmediate {
+                pendingImmediateReinspect = true
+            }
+            return
+        }
+
+        let generation = sessionGeneration
+        let clickPoint = lastWindowClickQuartzPoint
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        let frontmostBundleID = frontmost?.bundleIdentifier
+        let frontmostPID = frontmost?.processIdentifier
+
+        isInspectionInFlight = true
+        captureQueue.async { [weak self] in
+            let snapshot = KeyboardInjector.inspectCustomCapture(
+                targetBundleIdentifier: bundleID,
+                frontmostBundleIdentifier: frontmostBundleID,
+                frontmostPID: frontmostPID,
+                lastWindowClickQuartzPoint: clickPoint
+            )
+            Task { @MainActor [weak self] in
+                guard let self, self.sessionGeneration == generation, self.isCapturing else { return }
+                self.isInspectionInFlight = false
+
+                var nextInspection = snapshot.inspection
+                if Self.shouldResetRecordedClick(
+                    previousWindowSignature: self.lastObservedWindowSignature,
+                    nextWindowSignature: snapshot.windowSignature
+                ), self.lastWindowClickQuartzPoint != nil {
+                    self.lastWindowClickQuartzPoint = nil
+                    if case .nonAccessibleClickReady = nextInspection {
+                        nextInspection = snapshot.windowSignature == nil ? .waitingForTargetApp : .waitingForInput
+                    }
+                }
+                self.lastObservedWindowSignature = snapshot.windowSignature
+
+                if nextInspection != self.inspection {
+                    self.inspection = nextInspection
+                    self.showOrUpdatePanel()
+                }
+                if self.pendingImmediateReinspect {
+                    self.pendingImmediateReinspect = false
+                    self.refreshInspection()
+                }
+            }
         }
     }
 
     private func stopCaptureSession(restoreMainApp: Bool) {
+        sessionGeneration &+= 1
+        isInspectionInFlight = false
+        pendingImmediateReinspect = false
+
         pollTimer?.invalidate()
         pollTimer = nil
         timeoutWorkItem?.cancel()
@@ -249,6 +366,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         activeIntegrationID = nil
         activeBundleIdentifier = nil
         lastWindowClickQuartzPoint = nil
+        lastObservedWindowSignature = nil
         inspection = .waitingForTargetApp
 
         if restoreMainApp {

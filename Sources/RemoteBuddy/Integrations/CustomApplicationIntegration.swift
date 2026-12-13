@@ -46,10 +46,14 @@ struct CustomIntegrationAccessibilityTarget: Codable, Equatable, Sendable {
     let ancestorRoles: [String]
     let normalizedFrame: NormalizedAccessibilityFrame?
 
-    var hasSemanticFingerprint: Bool {
-        [identifier, title, description, help, placeholder, context].contains {
+    var hasOwnSemanticFingerprint: Bool {
+        [identifier, title, description, help, placeholder].contains {
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
+    }
+
+    var hasSemanticFingerprint: Bool {
+        hasOwnSemanticFingerprint
     }
 
     var summaryLabel: String? {

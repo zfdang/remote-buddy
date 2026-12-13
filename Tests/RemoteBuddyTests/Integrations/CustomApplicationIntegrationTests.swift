@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import Testing
@@ -466,5 +467,248 @@ struct CustomApplicationIntegrationTests {
             "custom:Slack",
             "builtin:WorkBuddy",
         ])
+    }
+
+    @Test func recordedComposerRejectsSearchBoxSharingWindowContext() {
+        let windowFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
+        let recordedComposer = CustomIntegrationAccessibilityTarget(
+            role: "AXTextField",
+            subrole: "",
+            roleDescription: "text field",
+            identifier: "composer",
+            title: "",
+            description: "",
+            help: "",
+            placeholder: "Message",
+            context: "Acme Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame.from(
+                elementFrame: CGRect(x: 200, y: 620, width: 620, height: 48),
+                windowFrame: windowFrame
+            )
+        )
+        let searchBox = candidate(
+            role: "AXTextField",
+            subrole: "",
+            roleDescription: "text field",
+            identifier: "search",
+            placeholder: "Search",
+            context: "Acme Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 120, y: 130, width: 220, height: 28)
+        )
+        let searchBoxWithSubrole = candidate(
+            role: "AXTextField",
+            subrole: "AXSearchField",
+            roleDescription: "search text field",
+            identifier: "",
+            placeholder: "Message",
+            context: "Acme Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 120, y: 130, width: 220, height: 28)
+        )
+
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            searchBox,
+            target: recordedComposer,
+            windowFrame: windowFrame
+        ) == nil)
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            searchBoxWithSubrole,
+            target: recordedComposer,
+            windowFrame: windowFrame
+        ) == nil)
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [searchBox, searchBoxWithSubrole],
+            target: recordedComposer,
+            windowFrame: windowFrame
+        ) == nil)
+
+        // Even an unlabeled recorded composer sharing window context must not match a distant search box.
+        let unlabeledComposerWithWindowContext = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "",
+            identifier: "",
+            title: "",
+            description: "",
+            help: "",
+            placeholder: "",
+            context: "Acme Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame.from(
+                elementFrame: CGRect(x: 200, y: 620, width: 620, height: 48),
+                windowFrame: windowFrame
+            )
+        )
+        #expect(!unlabeledComposerWithWindowContext.hasOwnSemanticFingerprint)
+        let distantBox = candidate(
+            role: "AXTextArea",
+            context: "Acme Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 120, y: 130, width: 220, height: 28)
+        )
+        #expect(KeyboardInjector.customRecordedCandidateScore(
+            distantBox,
+            target: unlabeledComposerWithWindowContext,
+            windowFrame: windowFrame
+        ) == nil)
+    }
+
+    @Test func preRollBufferUsesFiveSecondCapacityWhenOnlyCustomIntegrationIsEnabled() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.setAllApplicationIntegrations(enabled: false)
+        settings.voiceKeyMode = .function
+        settings.voiceTapModeEnabled = false
+
+        let customTarget = CustomIntegrationInputTarget.windowCoordinate(
+            CustomIntegrationCoordinateTarget(
+                horizontalRatio: 0.5,
+                verticalRatio: 0.9,
+                bottomInset: 48,
+                minimumWindowWidth: 200,
+                minimumWindowHeight: 160
+            )
+        )
+        _ = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Custom Chat",
+                    bundleIdentifier: "com.example.customchat",
+                    applicationPath: "/Applications/CustomChat.app",
+                    isEnabled: true,
+                    target: customTarget
+                )
+            )
+        )
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        var focusDone: ((ApplicationFocusResult) -> Void)?
+        let controller = ApplicationIntegrationController(
+            settings: settings,
+            notifications: NotificationCenter(),
+            frontmost: { ("com.example.customchat", 777) },
+            focusCustom: { _, _, done in
+                focusDone = done
+                return ScheduledOperation {}
+            },
+            onStateChange: { model.recordApplicationIntegrationStatus($0) }
+        )
+        model.applicationIntegrationController = controller
+        controller.start()
+        defer { controller.stop() }
+
+        #expect(model.updateVoiceKeyState(
+            streaming: true,
+            forceSoftware: false,
+            keySetter: { _, _ in true }
+        ))
+        // Simulate 1 full second (16,000 samples at 16 kHz); must retain all samples instead of 0.5s (8,000).
+        let oneSecondAudio = [Int16](repeating: 1, count: 16_000)
+        let buffered = model.voiceSession.commandAudio.appendIfWaiting(oneSecondAudio)
+        #expect(buffered)
+        let finishFocus = try #require(focusDone)
+        finishFocus(.focused)
+        let drained = model.voiceSession.commandAudio.drain()
+        #expect(drained.count == 16_000)
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true, keySetter: { _, _ in true }))
+    }
+
+    @Test func coordinateFallbackRejectsNonInputControlsAndStopsRetryingAfterSingleClick() {
+        for blockedRole in ["AXButton", "AXMenuItem", "AXLink", "AXCheckBox", "AXPopUpButton", "AXToolbar", "AXTab"] {
+            #expect(!KeyboardInjector.permitsCoordinateFallbackClick(
+                hitRole: blockedRole,
+                hitSubrole: "",
+                hitSemanticText: "Send"
+            ))
+        }
+        #expect(!KeyboardInjector.permitsCoordinateFallbackClick(
+            hitRole: "AXTextField",
+            hitSubrole: "AXSearchField",
+            hitSemanticText: "Search"
+        ))
+        #expect(!KeyboardInjector.permitsCoordinateFallbackClick(
+            hitRole: "AXTextField",
+            hitSubrole: kAXSecureTextFieldSubrole,
+            hitSemanticText: ""
+        ))
+        #expect(!KeyboardInjector.permitsCoordinateFallbackClick(
+            hitRole: "AXGroup",
+            hitSubrole: "",
+            hitSemanticText: "API Key"
+        ))
+        for permittedRole in [nil, "", "AXGroup", "AXWindow", "AXWebArea", "AXUnknown", "AXTextArea"] {
+            #expect(KeyboardInjector.permitsCoordinateFallbackClick(
+                hitRole: permittedRole,
+                hitSubrole: "",
+                hitSemanticText: "Chat canvas"
+            ))
+        }
+
+        let coordTarget = CustomIntegrationInputTarget.windowCoordinate(
+            CustomIntegrationCoordinateTarget(
+                horizontalRatio: 0.5,
+                verticalRatio: 0.9,
+                bottomInset: 48,
+                minimumWindowWidth: 200,
+                minimumWindowHeight: 160
+            )
+        )
+        // Before any click has been posted, retry is allowed; once a coordinate click ran, never retry clicking.
+        #expect(KeyboardInjector.customFocusShouldRetry(
+            result: .unavailable,
+            attemptNumber: 0,
+            clickAttempted: false,
+            target: coordTarget
+        ))
+        #expect(!KeyboardInjector.customFocusShouldRetry(
+            result: .unavailable,
+            attemptNumber: 0,
+            clickAttempted: true,
+            target: coordTarget
+        ))
+    }
+
+    @Test func captureEventCoordinatesPreferEventLocationAndResetOnWindowSwitch() {
+        let exactEventPoint = CGPoint(x: 412, y: 730)
+        let fallbackAppKitPoint = CGPoint(x: 900, y: 100)
+        #expect(CustomIntegrationCaptureCoordinator.resolvedEventQuartzPoint(
+            eventQuartzPoint: exactEventPoint,
+            appKitPoint: fallbackAppKitPoint,
+            primaryScreenHeight: 1080
+        ) == exactEventPoint)
+        #expect(CustomIntegrationCaptureCoordinator.resolvedEventQuartzPoint(
+            eventQuartzPoint: nil,
+            appKitPoint: CGPoint(x: 300, y: 200),
+            primaryScreenHeight: 1080
+        ) == CGPoint(x: 300, y: 880))
+
+        let windowA = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 0, y: 0, width: 800, height: 600),
+            title: "Main"
+        )
+        let windowB = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 100, y: 100, width: 640, height: 480),
+            title: "Settings"
+        )
+        #expect(!CustomIntegrationCaptureCoordinator.shouldResetRecordedClick(
+            previousWindowSignature: nil,
+            nextWindowSignature: windowA
+        ))
+        #expect(!CustomIntegrationCaptureCoordinator.shouldResetRecordedClick(
+            previousWindowSignature: windowA,
+            nextWindowSignature: windowA
+        ))
+        #expect(CustomIntegrationCaptureCoordinator.shouldResetRecordedClick(
+            previousWindowSignature: windowA,
+            nextWindowSignature: windowB
+        ))
+        #expect(CustomIntegrationCaptureCoordinator.shouldResetRecordedClick(
+            previousWindowSignature: windowA,
+            nextWindowSignature: nil
+        ))
     }
 }

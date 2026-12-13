@@ -301,7 +301,6 @@ private struct ApplicationIntegrationsContentView: View {
         }
     }
 
-    @ViewBuilder
     private func targetKindBadge(_ target: CustomIntegrationInputTarget?) -> some View {
         let title: String
         let foreground: Color

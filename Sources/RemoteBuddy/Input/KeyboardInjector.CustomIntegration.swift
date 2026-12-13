@@ -12,10 +12,27 @@ enum CustomIntegrationCaptureInspection: Equatable, Sendable {
     case nonAccessibleClickReady(CustomIntegrationCoordinateTarget)
 }
 
+struct CustomCaptureWindowSignature: Equatable, Sendable {
+    let pid: pid_t
+    let frame: CGRect?
+    let title: String
+}
+
+struct CustomIntegrationCaptureSnapshot: Equatable, Sendable {
+    let inspection: CustomIntegrationCaptureInspection
+    let windowSignature: CustomCaptureWindowSignature?
+}
+
 extension KeyboardInjector {
     private static let customInputRoles: Set<String> = ["AXTextArea", "AXTextField", "AXComboBox"]
     private static let coordinateUnreadableFocusedRoles: Set<String> = [
         "", "AXWindow", "AXApplication", "AXGroup", "AXUnknown", "AXWebArea",
+    ]
+    private static let coordinateBlockedControlRoles: Set<String> = [
+        "AXButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXMenuBarItem", "AXMenu",
+        "AXCheckBox", "AXRadioButton", "AXSlider", "AXDisclosureTriangle", "AXLink", "AXTab",
+        "AXToolbar", "AXSegmentedControl", "AXIncrementor", "AXColorWell",
+        "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton",
     ]
 
     static func quartzPoint(fromAppKitPoint point: CGPoint, primaryScreenHeight: CGFloat) -> CGPoint {
@@ -51,6 +68,58 @@ extension KeyboardInjector {
         return Int((Double(exactMatches) / Double(max(candidate.count, target.count))) * 80)
     }
 
+    static func permitsCoordinateFallbackClick(
+        hitRole: String?,
+        hitSubrole: String?,
+        hitSemanticText: String
+    ) -> Bool {
+        if hitSubrole == kAXSecureTextFieldSubrole || hitSubrole == "AXSearchField" {
+            return false
+        }
+        if containsSensitiveAccessibilityTerms(hitSemanticText) {
+            return false
+        }
+        if let role = hitRole?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !role.isEmpty,
+           coordinateBlockedControlRoles.contains(role) {
+            return false
+        }
+        return true
+    }
+
+    static func coordinateFallbackHitTestPermitsClick(
+        processIdentifier: pid_t,
+        point: CGPoint
+    ) -> Bool {
+        guard !AXSelfTargetPolicy.isOwnProcess(processIdentifier) else { return false }
+        var hit: AXUIElement?
+        let error = AXUIElementCopyElementAtPosition(
+            AXUIElementCreateSystemWide(),
+            Float(point.x),
+            Float(point.y),
+            &hit
+        )
+        if error == .success, let hit {
+            var hitPID: pid_t = 0
+            guard AXUIElementGetPid(hit, &hitPID) == .success, hitPID == processIdentifier else {
+                return false
+            }
+            let role = axString(hit, attribute: kAXRoleAttribute)
+            let subrole = axString(hit, attribute: kAXSubroleAttribute)
+            let semantic = axSemanticText(hit)
+            return permitsCoordinateFallbackClick(
+                hitRole: role,
+                hitSubrole: subrole,
+                hitSemanticText: semantic
+            )
+        }
+        return topmostWindowMatchesProcess(
+            onScreenWindowSummaries(),
+            processIdentifier: processIdentifier,
+            point: point
+        )
+    }
+
     static func customRecordedCandidateScore(
         _ candidate: AccessibilityTextCandidate,
         target: CustomIntegrationAccessibilityTarget,
@@ -62,6 +131,10 @@ extension KeyboardInjector {
               candidate.role == target.role
         else { return nil }
 
+        if candidate.subrole == "AXSearchField" && target.subrole != "AXSearchField" {
+            return nil
+        }
+
         let ownText = [
             candidate.identifier,
             candidate.title,
@@ -72,29 +145,39 @@ extension KeyboardInjector {
         let semanticText = [ownText, candidate.context].filter { !$0.isEmpty }.joined(separator: " ")
         guard !containsSensitiveAccessibilityTerms(semanticText) else { return nil }
 
-        if target.hasSemanticFingerprint {
+        let targetIdentifier = target.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidateIdentifier = candidate.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !targetIdentifier.isEmpty, !candidateIdentifier.isEmpty,
+           !customSemanticValuesMatch(candidateIdentifier, targetIdentifier) {
+            return nil
+        }
+
+        if target.hasOwnSemanticFingerprint {
             var score = 0
-            var strongMatches = 0
+            var ownStrongMatches = 0
             if customSemanticValuesMatch(candidate.identifier, target.identifier) {
                 score += 500
-                strongMatches += 1
+                ownStrongMatches += 1
             }
             if customSemanticValuesMatch(candidate.placeholder, target.placeholder) {
                 score += 220
-                strongMatches += 1
+                ownStrongMatches += 1
             }
             if customSemanticValuesMatch(candidate.title, target.title) {
                 score += 140
-                strongMatches += 1
+                ownStrongMatches += 1
             }
             if customSemanticValuesMatch(candidate.description, target.description) {
                 score += 140
-                strongMatches += 1
+                ownStrongMatches += 1
             }
             if customSemanticValuesMatch(candidate.help, target.help) {
                 score += 100
-                strongMatches += 1
+                ownStrongMatches += 1
             }
+            // Control own semantics are required; window context and hierarchy are strictly auxiliary.
+            guard ownStrongMatches > 0 else { return nil }
+
             if !candidate.subrole.isEmpty, candidate.subrole == target.subrole {
                 score += 40
             }
@@ -104,9 +187,6 @@ extension KeyboardInjector {
 
             let contextSimilarity = customAccessibilityContextSimilarity(candidate.context, target.context)
             score += Int(contextSimilarity * 180)
-            if contextSimilarity >= 0.5 {
-                strongMatches += 1
-            }
             score += customAncestorRoleScore(candidate: candidate.ancestorRoles, target: target.ancestorRoles)
 
             if let targetFrame = target.normalizedFrame,
@@ -119,8 +199,7 @@ extension KeyboardInjector {
                 score += 120 - Int(distance * 120)
             }
 
-            guard strongMatches > 0, score >= 180 else { return nil }
-            return score
+            return score >= 180 ? score : nil
         }
 
         guard !AppIntegrationCatalog.isExcludedComposerText(ownText),
@@ -137,7 +216,11 @@ extension KeyboardInjector {
         if !candidate.subrole.isEmpty, candidate.subrole == target.subrole {
             score += 40
         }
+        if customSemanticValuesMatch(candidate.roleDescription, target.roleDescription) {
+            score += 40
+        }
         score += customAncestorRoleScore(candidate: candidate.ancestorRoles, target: target.ancestorRoles)
+        score += Int(customAccessibilityContextSimilarity(candidate.context, target.context) * 60)
         return score >= 160 ? score : nil
     }
 
@@ -152,7 +235,7 @@ extension KeyboardInjector {
         }.sorted { $0.score > $1.score }
         guard let best = ranked.first else { return nil }
         if ranked.count > 1 {
-            let minimumMargin = target.hasSemanticFingerprint ? 1 : 15
+            let minimumMargin = target.hasOwnSemanticFingerprint ? 1 : 15
             guard best.score >= ranked[1].score + minimumMargin else { return nil }
         }
         return best.index
@@ -213,23 +296,39 @@ extension KeyboardInjector {
         return true
     }
 
-    static func inspectFrontmostCustomCapture(
-        bundleIdentifier: String,
+    static func inspectCustomCapture(
+        targetBundleIdentifier: String,
+        frontmostBundleIdentifier: String?,
+        frontmostPID: pid_t?,
         lastWindowClickQuartzPoint: CGPoint?
-    ) -> CustomIntegrationCaptureInspection {
+    ) -> CustomIntegrationCaptureSnapshot {
         guard isAccessibilityTrusted,
-              let frontmost = NSWorkspace.shared.frontmostApplication,
-              !AXSelfTargetPolicy.isOwnProcess(frontmost.processIdentifier),
-              frontmost.bundleIdentifier == bundleIdentifier
-        else { return .waitingForTargetApp }
+              let pid = frontmostPID,
+              !AXSelfTargetPolicy.isOwnProcess(pid),
+              frontmostBundleIdentifier == targetBundleIdentifier
+        else {
+            return CustomIntegrationCaptureSnapshot(inspection: .waitingForTargetApp, windowSignature: nil)
+        }
 
-        let pid = frontmost.processIdentifier
         let app = AXUIElementCreateApplication(pid)
         guard axString(app, attribute: kAXRoleAttribute) == "AXApplication" else {
-            return .waitingForTargetApp
+            return CustomIntegrationCaptureSnapshot(inspection: .waitingForTargetApp, windowSignature: nil)
         }
+
+        let focusedWindow = axElement(app, attribute: kAXFocusedWindowAttribute)
+        let windowSignature = focusedWindow.map {
+            CustomCaptureWindowSignature(
+                pid: pid,
+                frame: axFrame($0),
+                title: axString($0, attribute: kAXTitleAttribute)
+            )
+        }
+
         if SecureInputMonitor.isEnabled() {
-            return .sensitiveFieldBlocked
+            return CustomIntegrationCaptureSnapshot(
+                inspection: .sensitiveFieldBlocked,
+                windowSignature: windowSignature
+            )
         }
 
         if let focusedElement = axElement(app, attribute: kAXFocusedUIElementAttribute) {
@@ -241,7 +340,10 @@ extension KeyboardInjector {
                     .filter { !$0.isEmpty }
                     .joined(separator: " ")
                 if isCustomElementSensitive(focusedElement, semanticText: combinedSemantic) {
-                    return .sensitiveFieldBlocked
+                    return CustomIntegrationCaptureSnapshot(
+                        inspection: .sensitiveFieldBlocked,
+                        windowSignature: windowSignature
+                    )
                 }
 
                 let role = axString(focusedElement, attribute: kAXRoleAttribute)
@@ -249,7 +351,7 @@ extension KeyboardInjector {
                 let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
                     || axValueIsSettable(focusedElement)
                 if customInputRoles.contains(role), enabled, editable {
-                    let window = ancestorInfo.window ?? axElement(app, attribute: kAXFocusedWindowAttribute)
+                    let window = ancestorInfo.window ?? focusedWindow
                     let target = CustomIntegrationAccessibilityTarget(
                         role: role,
                         subrole: axString(focusedElement, attribute: kAXSubroleAttribute),
@@ -266,25 +368,34 @@ extension KeyboardInjector {
                             windowFrame: window.flatMap(axFrame)
                         )
                     )
-                    return .accessibilityTarget(target)
+                    return CustomIntegrationCaptureSnapshot(
+                        inspection: .accessibilityTarget(target),
+                        windowSignature: windowSignature
+                    )
                 }
             }
         }
 
         if let clickPoint = lastWindowClickQuartzPoint,
-           let window = axElement(app, attribute: kAXFocusedWindowAttribute),
+           let window = focusedWindow,
            isEligibleIntegrationWindow(window),
            let windowFrame = axFrame(window),
            windowFrame.contains(clickPoint),
-           accessibilityHitTestMatchesProcess(pid, point: clickPoint),
+           coordinateFallbackHitTestPermitsClick(processIdentifier: pid, point: clickPoint),
            let coordinateTarget = CustomIntegrationCoordinateTarget.from(
                clickPoint: clickPoint,
                windowFrame: windowFrame
            ) {
-            return .nonAccessibleClickReady(coordinateTarget)
+            return CustomIntegrationCaptureSnapshot(
+                inspection: .nonAccessibleClickReady(coordinateTarget),
+                windowSignature: windowSignature
+            )
         }
 
-        return .waitingForInput
+        return CustomIntegrationCaptureSnapshot(
+            inspection: .waitingForInput,
+            windowSignature: windowSignature
+        )
     }
 
     private static func collectAncestorMetadata(
@@ -315,6 +426,19 @@ extension KeyboardInjector {
         return (context, ancestorRoles, window)
     }
 
+    static func customFocusShouldRetry(
+        result: ApplicationFocusResult,
+        attemptNumber: Int,
+        clickAttempted: Bool,
+        target: CustomIntegrationInputTarget?
+    ) -> Bool {
+        guard result == .unavailable, attemptNumber < 2 else { return false }
+        if case .windowCoordinate = target, clickAttempted {
+            return false
+        }
+        return true
+    }
+
     static func focusCustomIntegratedApplication(
         _ integration: CustomApplicationIntegration,
         processIdentifier: pid_t,
@@ -335,7 +459,7 @@ extension KeyboardInjector {
             }
         }
 
-        @Sendable func attempt(_ number: Int) {
+        @Sendable func attempt(_ number: Int, clickAttempted: Bool) {
             focusQueue.asyncAfter(deadline: .now() + (number == 0 ? 0 : 0.15)) {
                 let canContinue = {
                     gate.isCurrent(requestID)
@@ -350,30 +474,38 @@ extension KeyboardInjector {
                     return
                 }
 
+                var nextClickAttempted = clickAttempted
                 let result = focusRecordedCustomIntegration(
                     integration,
                     processIdentifier: processIdentifier,
+                    clickAttempted: &nextClickAttempted,
                     canContinue: canContinue
                 )
                 if result != .unavailable {
                     let outcome = result == .preserved ? "preserved" : "focused"
                     AppLogger.shared.write("CUSTOM INTEGRATION \(outcome) bundle=\(bundleIdentifier)")
                     finish(result)
-                } else if number < 2, canContinue() {
-                    attempt(number + 1)
+                } else if customFocusShouldRetry(
+                    result: result,
+                    attemptNumber: number,
+                    clickAttempted: nextClickAttempted,
+                    target: integration.target
+                ), canContinue() {
+                    attempt(number + 1, clickAttempted: nextClickAttempted)
                 } else {
                     finish(.unavailable)
                 }
             }
         }
 
-        attempt(0)
+        attempt(0, clickAttempted: false)
         return ScheduledOperation { _ = gate.begin() }
     }
 
     private static func focusRecordedCustomIntegration(
         _ integration: CustomApplicationIntegration,
         processIdentifier: pid_t,
+        clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
         guard let target = integration.target,
@@ -420,6 +552,7 @@ extension KeyboardInjector {
                 windowFrame: windowFrame,
                 processIdentifier: processIdentifier,
                 bundleIdentifier: integration.bundleIdentifier,
+                clickAttempted: &clickAttempted,
                 canContinue: targetIsCurrent
             )
         case let .windowCoordinate(coordTarget):
@@ -429,6 +562,7 @@ extension KeyboardInjector {
                 windowFrame: windowFrame,
                 processIdentifier: processIdentifier,
                 bundleIdentifier: integration.bundleIdentifier,
+                clickAttempted: &clickAttempted,
                 canContinue: targetIsCurrent
             )
         }
@@ -441,6 +575,7 @@ extension KeyboardInjector {
         windowFrame: CGRect,
         processIdentifier: pid_t,
         bundleIdentifier: String,
+        clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
         let candidates = accessibilityTextCandidates(in: window, integration: nil)
@@ -492,22 +627,25 @@ extension KeyboardInjector {
             }
         }
         if !focused,
+           !clickAttempted,
            let point = customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
            accessibilityHitTestMatchesTarget(match.element, processIdentifier: processIdentifier, point: point),
            canContinue(),
-           !preserveOther(),
-           postAccessibilityFocusClick(point) {
-            for _ in 0..<5 {
-                guard canContinue() else { return .unavailable }
-                if accessibilityElementIsFocused(
-                    match.element,
-                    applicationElement: app,
-                    requiresApplicationFocusedElement: true
-                ) {
-                    focused = true
-                    break
+           !preserveOther() {
+            clickAttempted = true
+            if postAccessibilityFocusClick(point) {
+                for _ in 0..<5 {
+                    guard canContinue() else { return .unavailable }
+                    if accessibilityElementIsFocused(
+                        match.element,
+                        applicationElement: app,
+                        requiresApplicationFocusedElement: true
+                    ) {
+                        focused = true
+                        break
+                    }
+                    usleep(50_000)
                 }
-                usleep(50_000)
             }
         }
         guard focused, canContinue() else { return .unavailable }
@@ -533,9 +671,11 @@ extension KeyboardInjector {
         windowFrame: CGRect,
         processIdentifier: pid_t,
         bundleIdentifier: String,
+        clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
-        guard canContinue(),
+        guard !clickAttempted,
+              canContinue(),
               !preserveEditableFocusInCustomApp(
                   app: app,
                   processIdentifier: processIdentifier,
@@ -543,10 +683,12 @@ extension KeyboardInjector {
                   canContinue: canContinue
               ),
               let point = target.focusPoint(in: windowFrame),
-              accessibilityHitTestMatchesProcess(processIdentifier, point: point),
-              canContinue(),
-              postAccessibilityFocusClick(point)
+              coordinateFallbackHitTestPermitsClick(processIdentifier: processIdentifier, point: point),
+              canContinue()
         else { return .unavailable }
+
+        clickAttempted = true
+        guard postAccessibilityFocusClick(point) else { return .unavailable }
 
         usleep(30_000)
         guard canContinue() else { return .unavailable }

@@ -205,7 +205,7 @@ extension BridgeAppModel {
             let generation = voiceKeyActivationGeneration
             pendingVoiceKeyActivationCompletion = completion
             voiceSession.commandAudio.begin(maximumSampleCount:
-                settings.enabledApplicationIntegrations.isEmpty ? nil : VoicePlaybackQueueCapacity.maximumPreRollSamples)
+                settings.hasAnyEnabledApplicationIntegration ? VoicePlaybackQueueCapacity.maximumPreRollSamples : nil)
             var immediateResult: Bool?
             let initialIntegrationTarget = applicationIntegrationController.currentVoiceInputTarget()
             if let initialIntegrationTarget,

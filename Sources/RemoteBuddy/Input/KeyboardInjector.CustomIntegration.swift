@@ -106,7 +106,7 @@ extension KeyboardInjector {
             }
             let role = axString(hit, attribute: kAXRoleAttribute)
             let subrole = axString(hit, attribute: kAXSubroleAttribute)
-            let semantic = axSemanticText(hit)
+            let semantic = combinedCustomSemanticText(for: hit)
             return permitsCoordinateFallbackClick(
                 hitRole: role,
                 hitSubrole: subrole,
@@ -235,7 +235,7 @@ extension KeyboardInjector {
         }.sorted { $0.score > $1.score }
         guard let best = ranked.first else { return nil }
         if ranked.count > 1 {
-            let minimumMargin = target.hasOwnSemanticFingerprint ? 1 : 15
+            let minimumMargin = 15
             guard best.score >= ranked[1].score + minimumMargin else { return nil }
         }
         return best.index
@@ -252,6 +252,15 @@ extension KeyboardInjector {
         let point = CGPoint(x: frame.minX + min(24, frame.width / 2), y: frame.minY + min(16, frame.height / 2))
         guard point.x.isFinite, point.y.isFinite, windowFrame.contains(point) else { return nil }
         return point
+    }
+
+    private static func combinedCustomSemanticText(
+        for element: AXUIElement,
+        ancestorContext: String? = nil
+    ) -> String {
+        let ownSemantic = axSemanticText(element)
+        let context = ancestorContext ?? collectAncestorMetadata(for: element).context
+        return [ownSemantic, context].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     private static func isCustomElementSensitive(_ element: AXUIElement, semanticText: String) -> Bool {
@@ -335,10 +344,10 @@ extension KeyboardInjector {
             var owner: pid_t = 0
             if AXUIElementGetPid(focusedElement, &owner) == .success, owner == pid {
                 let ancestorInfo = collectAncestorMetadata(for: focusedElement)
-                let ownSemantic = axSemanticText(focusedElement)
-                let combinedSemantic = [ownSemantic, ancestorInfo.context]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: " ")
+                let combinedSemantic = combinedCustomSemanticText(
+                    for: focusedElement,
+                    ancestorContext: ancestorInfo.context
+                )
                 if isCustomElementSensitive(focusedElement, semanticText: combinedSemantic) {
                     return CustomIntegrationCaptureSnapshot(
                         inspection: .sensitiveFieldBlocked,
@@ -614,7 +623,8 @@ extension KeyboardInjector {
         )
         if !focused {
             for _ in 0..<4 {
-                guard canContinue(), !preserveOther() else { return .unavailable }
+                guard canContinue() else { return .unavailable }
+                if preserveOther() { return .preserved }
                 usleep(5_000)
                 if accessibilityElementIsFocused(
                     match.element,
@@ -630,12 +640,13 @@ extension KeyboardInjector {
            !clickAttempted,
            let point = customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
            accessibilityHitTestMatchesTarget(match.element, processIdentifier: processIdentifier, point: point),
-           canContinue(),
-           !preserveOther() {
-            clickAttempted = true
+           canContinue() {
+            if preserveOther() { return .preserved }
             if postAccessibilityFocusClick(point) {
+                clickAttempted = true
                 for _ in 0..<5 {
                     guard canContinue() else { return .unavailable }
+                    if preserveOther() { return .preserved }
                     if accessibilityElementIsFocused(
                         match.element,
                         applicationElement: app,
@@ -647,6 +658,9 @@ extension KeyboardInjector {
                     usleep(50_000)
                 }
             }
+        }
+        if !focused, canContinue(), preserveOther() {
+            return .preserved
         }
         guard focused, canContinue() else { return .unavailable }
 
@@ -665,6 +679,56 @@ extension KeyboardInjector {
         return .focused
     }
 
+    struct CoordinatePostClickFocusedSnapshot: Equatable, Sendable {
+        let role: String
+        let subrole: String
+        let enabled: Bool
+        let editable: Bool
+        let isSensitive: Bool
+    }
+
+    static func verifyCoordinatePostClickFocus(
+        maxPolls: Int = 5,
+        canContinue: () -> Bool,
+        sampleFocusedElement: () -> CoordinatePostClickFocusedSnapshot?,
+        hitTestStillPermitsClick: () -> Bool,
+        moveCaretToEnd: () -> Void,
+        pause: () -> Void = { usleep(50_000) }
+    ) -> ApplicationFocusResult {
+        let pollCount = max(1, maxPolls)
+        var lastSnapshot: CoordinatePostClickFocusedSnapshot?
+        for attempt in 0..<pollCount {
+            pause()
+            guard canContinue() else { return .unavailable }
+            let snapshot = sampleFocusedElement()
+            lastSnapshot = snapshot
+            if let snapshot,
+               !snapshot.isSensitive,
+               snapshot.subrole != "AXSearchField",
+               snapshot.subrole != kAXSecureTextFieldSubrole,
+               customInputRoles.contains(snapshot.role),
+               snapshot.enabled,
+               snapshot.editable {
+                moveCaretToEnd()
+                return .focused
+            }
+            if attempt == pollCount - 1 {
+                break
+            }
+        }
+        guard canContinue(), hitTestStillPermitsClick() else { return .unavailable }
+        guard let lastSnapshot else {
+            return .focused
+        }
+        if lastSnapshot.isSensitive
+            || lastSnapshot.subrole == "AXSearchField"
+            || lastSnapshot.subrole == kAXSecureTextFieldSubrole {
+            return .unavailable
+        }
+        let normalizedRole = lastSnapshot.role.trimmingCharacters(in: .whitespacesAndNewlines)
+        return coordinateUnreadableFocusedRoles.contains(normalizedRole) ? .focused : .unavailable
+    }
+
     private static func focusCoordinateCustomTarget(
         _ target: CustomIntegrationCoordinateTarget,
         app: AXUIElement,
@@ -674,31 +738,68 @@ extension KeyboardInjector {
         clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
-        guard !clickAttempted,
-              canContinue(),
-              !preserveEditableFocusInCustomApp(
-                  app: app,
-                  processIdentifier: processIdentifier,
-                  bundleIdentifier: bundleIdentifier,
-                  canContinue: canContinue
-              ),
-              let point = target.focusPoint(in: windowFrame),
+        guard !clickAttempted, canContinue() else { return .unavailable }
+        if preserveEditableFocusInCustomApp(
+            app: app,
+            processIdentifier: processIdentifier,
+            bundleIdentifier: bundleIdentifier,
+            canContinue: canContinue
+        ) {
+            return .preserved
+        }
+        guard let point = target.focusPoint(in: windowFrame),
               coordinateFallbackHitTestPermitsClick(processIdentifier: processIdentifier, point: point),
               canContinue()
         else { return .unavailable }
 
-        clickAttempted = true
         guard postAccessibilityFocusClick(point) else { return .unavailable }
+        clickAttempted = true
 
-        usleep(30_000)
-        guard canContinue() else { return .unavailable }
-        if let focusedElement = axElement(app, attribute: kAXFocusedUIElementAttribute) {
-            let role = axString(focusedElement, attribute: kAXRoleAttribute)
-            let semantic = axSemanticText(focusedElement)
-            if isCustomElementSensitive(focusedElement, semanticText: semantic) {
-                return .unavailable
-            }
-            if customInputRoles.contains(role) {
+        var sampledElement: AXUIElement?
+        var foreignOwnerDetected = false
+        return verifyCoordinatePostClickFocus(
+            canContinue: canContinue,
+            sampleFocusedElement: {
+                guard let focusedElement = axElement(app, attribute: kAXFocusedUIElementAttribute) else {
+                    sampledElement = nil
+                    return nil
+                }
+                var owner: pid_t = 0
+                guard AXUIElementGetPid(focusedElement, &owner) == .success, owner == processIdentifier else {
+                    sampledElement = nil
+                    foreignOwnerDetected = true
+                    return CoordinatePostClickFocusedSnapshot(
+                        role: "AXForeignProcess",
+                        subrole: "",
+                        enabled: false,
+                        editable: false,
+                        isSensitive: true
+                    )
+                }
+                sampledElement = focusedElement
+                let role = axString(focusedElement, attribute: kAXRoleAttribute)
+                let subrole = axString(focusedElement, attribute: kAXSubroleAttribute)
+                let enabled = axBool(focusedElement, attribute: kAXEnabledAttribute) ?? true
+                let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
+                    || axValueIsSettable(focusedElement)
+                let semantic = combinedCustomSemanticText(for: focusedElement)
+                let isSensitive = isCustomElementSensitive(focusedElement, semanticText: semantic)
+                return CoordinatePostClickFocusedSnapshot(
+                    role: role,
+                    subrole: subrole,
+                    enabled: enabled,
+                    editable: editable,
+                    isSensitive: isSensitive
+                )
+            },
+            hitTestStillPermitsClick: {
+                !foreignOwnerDetected && coordinateFallbackHitTestPermitsClick(
+                    processIdentifier: processIdentifier,
+                    point: point
+                )
+            },
+            moveCaretToEnd: {
+                guard let focusedElement = sampledElement else { return }
                 _ = moveAccessibilityCaretToEnd(
                     of: focusedElement,
                     canContinue: {
@@ -709,11 +810,7 @@ extension KeyboardInjector {
                         )
                     }
                 )
-                return .focused
             }
-            let normalizedRole = role.trimmingCharacters(in: .whitespacesAndNewlines)
-            return coordinateUnreadableFocusedRoles.contains(normalizedRole) ? .focused : .unavailable
-        }
-        return .focused
+        )
     }
 }

@@ -63,6 +63,9 @@ private struct ApplicationIntegrationsContentView: View {
 
     @State private var notice: CustomIntegrationNotice?
     @State private var testResults: [UUID: CustomIntegrationTestResult] = [:]
+    @State private var activeTestGenerations: [UUID: UInt64] = [:]
+    @State private var activeTestTasks: [UUID: Task<Void, Never>] = [:]
+    @State private var activeTestOperations: [UUID: ScheduledOperation] = [:]
 
     private var mutedSuccessAccent: Color {
         colorScheme == .dark
@@ -196,6 +199,9 @@ private struct ApplicationIntegrationsContentView: View {
                 break
             }
         }
+        .onDisappear {
+            cancelAllCustomIntegrationTests()
+        }
     }
 
     private func builtInIntegrationCard(_ definition: AppIntegrationDefinition) -> some View {
@@ -286,6 +292,7 @@ private struct ApplicationIntegrationsContentView: View {
                     .disabled(integration.target == nil || testResult == .testing || isRecordingThis)
 
                     Button(role: .destructive) {
+                        cancelCustomIntegrationTest(id: integration.id)
                         if captureCoordinator.activeIntegrationID == integration.id {
                             captureCoordinator.cancelCapture()
                         }
@@ -494,11 +501,32 @@ private struct ApplicationIntegrationsContentView: View {
         captureCoordinator.startCapture(for: integrationID, localization: localization)
     }
 
+    private func cancelCustomIntegrationTest(id: UUID) {
+        activeTestGenerations[id, default: 0] &+= 1
+        activeTestTasks.removeValue(forKey: id)?.cancel()
+        activeTestOperations.removeValue(forKey: id)?.cancel()
+    }
+
+    private func cancelAllCustomIntegrationTests() {
+        for id in Set(activeTestGenerations.keys)
+            .union(activeTestTasks.keys)
+            .union(activeTestOperations.keys) {
+            activeTestGenerations[id, default: 0] &+= 1
+        }
+        for task in activeTestTasks.values { task.cancel() }
+        activeTestTasks.removeAll()
+        for operation in activeTestOperations.values { operation.cancel() }
+        activeTestOperations.removeAll()
+    }
+
     private func testCustomIntegrationFocus(_ integration: CustomApplicationIntegration) {
         guard accessibilityGranted && KeyboardInjector.isAccessibilityTrusted else {
             openAccessibilityPermission()
             return
         }
+        let integrationID = integration.id
+        cancelCustomIntegrationTest(id: integrationID)
+
         let savedURL = URL(fileURLWithPath: integration.applicationPath)
         let appURL: URL?
         if Bundle(url: savedURL)?.bundleIdentifier == integration.bundleIdentifier {
@@ -507,11 +535,12 @@ private struct ApplicationIntegrationsContentView: View {
             appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: integration.bundleIdentifier)
         }
         guard let appURL else {
-            testResults[integration.id] = .openFailed
+            testResults[integrationID] = .openFailed
             return
         }
 
-        testResults[integration.id] = .testing
+        let generation = activeTestGenerations[integrationID, default: 0]
+        testResults[integrationID] = .testing
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         configuration.createsNewApplicationInstance = false
@@ -519,21 +548,40 @@ private struct ApplicationIntegrationsContentView: View {
             let pid = runningApp?.processIdentifier
             let openFailed = (error != nil || pid == nil)
             Task { @MainActor in
+                guard activeTestGenerations[integrationID] == generation,
+                      settings.customApplicationIntegration(id: integrationID) != nil
+                else { return }
                 guard !openFailed, let pid else {
-                    testResults[integration.id] = .openFailed
+                    testResults[integrationID] = .openFailed
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(400))
-                _ = KeyboardInjector.focusCustomIntegratedApplication(integration, processIdentifier: pid) { result in
-                    switch result {
-                    case .focused:
-                        testResults[integration.id] = .focused
-                    case .preserved:
-                        testResults[integration.id] = .preserved
-                    case .unavailable, .aborted:
-                        testResults[integration.id] = .unavailable
+                let task = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled,
+                          activeTestGenerations[integrationID] == generation,
+                          settings.customApplicationIntegration(id: integrationID) != nil
+                    else { return }
+                    let operation = KeyboardInjector.focusCustomIntegratedApplication(
+                        integration,
+                        processIdentifier: pid
+                    ) { result in
+                        guard activeTestGenerations[integrationID] == generation,
+                              settings.customApplicationIntegration(id: integrationID) != nil
+                        else { return }
+                        activeTestTasks.removeValue(forKey: integrationID)
+                        activeTestOperations.removeValue(forKey: integrationID)
+                        switch result {
+                        case .focused:
+                            testResults[integrationID] = .focused
+                        case .preserved:
+                            testResults[integrationID] = .preserved
+                        case .unavailable, .aborted:
+                            testResults[integrationID] = .unavailable
+                        }
                     }
+                    activeTestOperations[integrationID] = operation
                 }
+                activeTestTasks[integrationID] = task
             }
         }
     }

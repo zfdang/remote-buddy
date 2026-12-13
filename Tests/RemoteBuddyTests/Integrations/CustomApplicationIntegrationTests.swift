@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Combine
 import CoreGraphics
 import Foundation
 import Testing
@@ -710,5 +711,473 @@ struct CustomApplicationIntegrationTests {
             previousWindowSignature: windowA,
             nextWindowSignature: nil
         ))
+    }
+
+    @Test func coordinatePostClickVerificationPollsAndEnforcesInputSafety() {
+        // 1. Async focus settles on the third poll to an editable composer input.
+        var asyncPolls = 0
+        var caretMoved = 0
+        var hitTests = 0
+        let settledSnapshots: [KeyboardInjector.CoordinatePostClickFocusedSnapshot?] = [
+            nil,
+            KeyboardInjector.CoordinatePostClickFocusedSnapshot(
+                role: "AXGroup", subrole: "", enabled: true, editable: false, isSensitive: false
+            ),
+            KeyboardInjector.CoordinatePostClickFocusedSnapshot(
+                role: "AXTextArea", subrole: "", enabled: true, editable: true, isSensitive: false
+            ),
+        ]
+        let asyncResult = KeyboardInjector.verifyCoordinatePostClickFocus(
+            canContinue: { true },
+            sampleFocusedElement: {
+                let idx = min(asyncPolls, settledSnapshots.count - 1)
+                asyncPolls += 1
+                return settledSnapshots[idx]
+            },
+            hitTestStillPermitsClick: {
+                hitTests += 1
+                return true
+            },
+            moveCaretToEnd: { caretMoved += 1 },
+            pause: {}
+        )
+        #expect(asyncResult == .focused)
+        #expect(asyncPolls == 3)
+        #expect(caretMoved == 1)
+        #expect(hitTests == 0)
+
+        // 2. Search fields, sensitive elements, non-input controls, and read-only fields must fail.
+        let blockedSnapshots: [KeyboardInjector.CoordinatePostClickFocusedSnapshot] = [
+            .init(role: "AXTextField", subrole: "AXSearchField", enabled: true, editable: true, isSensitive: false),
+            .init(role: "AXTextField", subrole: kAXSecureTextFieldSubrole, enabled: true, editable: true, isSensitive: false),
+            .init(role: "AXTextArea", subrole: "", enabled: true, editable: true, isSensitive: true),
+            .init(role: "AXButton", subrole: "", enabled: true, editable: false, isSensitive: false),
+            .init(role: "AXTextField", subrole: "", enabled: true, editable: false, isSensitive: false),
+            .init(role: "AXTextField", subrole: "", enabled: false, editable: true, isSensitive: false),
+        ]
+        for snapshot in blockedSnapshots {
+            var blockedCaretMoves = 0
+            let result = KeyboardInjector.verifyCoordinatePostClickFocus(
+                canContinue: { true },
+                sampleFocusedElement: { snapshot },
+                hitTestStillPermitsClick: { true },
+                moveCaretToEnd: { blockedCaretMoves += 1 },
+                pause: {}
+            )
+            #expect(result == .unavailable)
+            #expect(blockedCaretMoves == 0)
+        }
+
+        // 3. Unreadable container or nil focus requires hit-test re-verification after polling.
+        for nonAccessibleSnapshot in [
+            nil,
+            KeyboardInjector.CoordinatePostClickFocusedSnapshot(
+                role: "AXWebArea", subrole: "", enabled: true, editable: false, isSensitive: false
+            ),
+        ] {
+            var pollsWhenPermitted = 0
+            let permitted = KeyboardInjector.verifyCoordinatePostClickFocus(
+                canContinue: { true },
+                sampleFocusedElement: {
+                    pollsWhenPermitted += 1
+                    return nonAccessibleSnapshot
+                },
+                hitTestStillPermitsClick: { true },
+                moveCaretToEnd: {},
+                pause: {}
+            )
+            #expect(permitted == .focused)
+            #expect(pollsWhenPermitted == 5)
+
+            let denied = KeyboardInjector.verifyCoordinatePostClickFocus(
+                canContinue: { true },
+                sampleFocusedElement: { nonAccessibleSnapshot },
+                hitTestStillPermitsClick: { false },
+                moveCaretToEnd: {},
+                pause: {}
+            )
+            #expect(denied == .unavailable)
+        }
+
+        // 4. Mid-poll cancellation aborts immediately.
+        var abortPolls = 0
+        let aborted = KeyboardInjector.verifyCoordinatePostClickFocus(
+            canContinue: { abortPolls < 1 },
+            sampleFocusedElement: {
+                abortPolls += 1
+                return nil
+            },
+            hitTestStillPermitsClick: { true },
+            moveCaretToEnd: {},
+            pause: {}
+        )
+        #expect(aborted == .unavailable)
+        #expect(abortPolls == 1)
+    }
+
+    @Test func escapeEventTapConsumesOnlyEscapeKey() {
+        #expect(CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 53))
+        #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 36))
+        #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 0))
+        #expect(!CustomCaptureEscapeEventTap.shouldConsumeKeyDown(keyCode: 49))
+    }
+
+    @Test func semanticCandidateScoringRequiresClearMargin() {
+        let windowFrame = CGRect(x: 0, y: 0, width: 1000, height: 1000)
+        let target = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "text entry area",
+            identifier: "",
+            title: "",
+            description: "",
+            help: "",
+            placeholder: "Message",
+            context: "Workspace Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            normalizedFrame: NormalizedAccessibilityFrame(x: 0.2, y: 0.8, width: 0.6, height: 0.1)
+        )
+        let exact = candidate(
+            placeholder: "Message",
+            context: "Workspace Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 200, y: 800, width: 600, height: 100)
+        )
+        // Only 7 points lower due to slight geometry offset (< 15 minimum margin): rejected as ambiguous.
+        let nearTie = candidate(
+            placeholder: "Message",
+            context: "Workspace Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 220, y: 780, width: 580, height: 100)
+        )
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [exact, nearTie],
+            target: target,
+            windowFrame: windowFrame
+        ) == nil)
+
+        // With >= 15 points lead, the better match wins deterministically.
+        let weaker = candidate(
+            placeholder: "Message",
+            context: "Workspace Chat",
+            ancestorRoles: ["AXGroup", "AXWindow"],
+            frame: CGRect(x: 250, y: 700, width: 500, height: 100)
+        )
+        #expect(KeyboardInjector.bestCustomRecordedCandidateIndex(
+            [weaker, exact],
+            target: target,
+            windowFrame: windowFrame
+        ) == 1)
+    }
+
+    @Test func captureCoordinatorStateMachineHandlesConfirmCancelOpenFailureAndTimeoutGenerationGuard() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let appID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Demo App",
+                    bundleIdentifier: "com.example.demo",
+                    applicationPath: "/Applications/Demo.app",
+                    isEnabled: false
+                )
+            )
+        )
+        let secondAppID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Second App",
+                    bundleIdentifier: "com.example.second",
+                    applicationPath: "/Applications/Second.app",
+                    isEnabled: false
+                )
+            )
+        )
+
+        final class FakeCaptureBox: @unchecked Sendable {
+            var snapshot = CustomIntegrationCaptureSnapshot(
+                inspection: .waitingForTargetApp,
+                windowSignature: nil
+            )
+        }
+        var openSucceeded = true
+        let captureBox = FakeCaptureBox()
+        var afterTimers: [(delay: TimeInterval, work: @MainActor () -> Void)] = []
+        let env = CustomIntegrationCaptureCoordinator.Environment(
+            isAccessibilityTrusted: { true },
+            resolveApplicationURL: { URL(fileURLWithPath: $0.applicationPath) },
+            openApplication: { _, done in done(openSucceeded) },
+            frontmostApplication: { ("com.example.demo", 321) },
+            inspectCapture: { _, _, _, _ in captureBox.snapshot },
+            dispatchInspection: { $0() },
+            deliverMain: { work in MainActor.assumeIsolated { work() } },
+            schedulePoll: { _, _ in ScheduledOperation {} },
+            scheduleAfter: { delay, work in
+                afterTimers.append((delay, work))
+                return ScheduledOperation {}
+            },
+            enablesUIAndSystemMonitors: false
+        )
+        let coordinator = CustomIntegrationCaptureCoordinator(
+            settings: settings,
+            environment: env
+        )
+
+        // Confirm on waiting/sensitive states must remain a no-op.
+        coordinator.startCapture(for: appID)
+        #expect(coordinator.isCapturing)
+        #expect(coordinator.inspection == .waitingForTargetApp)
+        coordinator.confirmCapture()
+        #expect(coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == nil)
+
+        captureBox.snapshot = CustomIntegrationCaptureSnapshot(
+            inspection: .sensitiveFieldBlocked,
+            windowSignature: nil
+        )
+        coordinator.refreshInspection()
+        #expect(coordinator.inspection == .sensitiveFieldBlocked)
+        coordinator.confirmCapture()
+        #expect(coordinator.isCapturing)
+
+        // Confirm accessibility target saves, enables integration, and clears active capture.
+        let axTarget = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "text entry area",
+            identifier: "composer",
+            title: "",
+            description: "Message",
+            help: "",
+            placeholder: "Message",
+            context: "",
+            ancestorRoles: ["AXWindow"],
+            normalizedFrame: nil
+        )
+        captureBox.snapshot = CustomIntegrationCaptureSnapshot(
+            inspection: .accessibilityTarget(axTarget),
+            windowSignature: nil
+        )
+        coordinator.refreshInspection()
+        coordinator.confirmCapture()
+        #expect(!coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .saved(
+            integrationID: appID,
+            bundleIdentifier: "com.example.demo",
+            kind: .accessibility
+        ))
+        #expect(settings.customApplicationIntegration(id: appID)?.target == .accessibility(axTarget))
+        #expect(settings.customApplicationIntegration(id: appID)?.isEnabled == true)
+
+        // Confirm window coordinate target saves coordinate kind.
+        let coordTarget = CustomIntegrationCoordinateTarget(
+            horizontalRatio: 0.5,
+            verticalRatio: 0.9,
+            bottomInset: 48,
+            minimumWindowWidth: 200,
+            minimumWindowHeight: 160
+        )
+        captureBox.snapshot = CustomIntegrationCaptureSnapshot(
+            inspection: .nonAccessibleClickReady(coordTarget),
+            windowSignature: nil
+        )
+        coordinator.startCapture(for: appID)
+        coordinator.confirmCapture()
+        #expect(coordinator.lastOutcome == .saved(
+            integrationID: appID,
+            bundleIdentifier: "com.example.demo",
+            kind: .windowCoordinate
+        ))
+
+        // Cancel clears capture and records cancelled outcome.
+        coordinator.startCapture(for: appID)
+        coordinator.cancelCapture()
+        #expect(!coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .cancelled(integrationID: appID))
+
+        // Open failure sets openFailed and stops capture.
+        openSucceeded = false
+        coordinator.startCapture(for: appID)
+        #expect(!coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .openFailed(integrationID: appID))
+
+        // Stale timeout from an older session generation must not stop a newer session.
+        openSucceeded = true
+        afterTimers.removeAll()
+        coordinator.startCapture(for: appID)
+        let firstSessionTimeout = try #require(afterTimers.last(where: { $0.delay == 60 })?.work)
+        coordinator.startCapture(for: secondAppID)
+        let secondSessionTimeout = try #require(afterTimers.last(where: { $0.delay == 60 })?.work)
+
+        firstSessionTimeout()
+        #expect(coordinator.activeIntegrationID == secondAppID)
+        #expect(coordinator.lastOutcome == nil)
+
+        secondSessionTimeout()
+        #expect(!coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .timedOut(integrationID: secondAppID))
+    }
+
+    @Test func captureClickWindowTrackingPreservesNewClickAcrossStalePollAndWindowSwitch() {
+        let windowA = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 0, y: 0, width: 800, height: 600),
+            title: "Main"
+        )
+        let windowB = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 100, y: 100, width: 700, height: 500),
+            title: "Compose"
+        )
+        let windowC = CustomCaptureWindowSignature(
+            pid: 100,
+            frame: CGRect(x: 100, y: 100, width: 700, height: 500),
+            title: "Settings"
+        )
+
+        // Stale background poll from an earlier click generation must not clear a newly recorded click.
+        let stalePoll = CustomIntegrationCaptureCoordinator.resolveClickWindowTracking(
+            inspectionClickGeneration: 1,
+            currentClickGeneration: 2,
+            hasRecordedClick: true,
+            recordedClickWindowSignature: windowA,
+            nextWindowSignature: windowB
+        )
+        #expect(!stalePoll.shouldClearClick)
+        #expect(stalePoll.nextRecordedClickWindowSignature == windowA)
+
+        // First inspection for a new click binds it to the window it actually landed in without clearing.
+        let initialBind = CustomIntegrationCaptureCoordinator.resolveClickWindowTracking(
+            inspectionClickGeneration: 2,
+            currentClickGeneration: 2,
+            hasRecordedClick: true,
+            recordedClickWindowSignature: nil,
+            nextWindowSignature: windowB
+        )
+        #expect(!initialBind.shouldClearClick)
+        #expect(initialBind.nextRecordedClickWindowSignature == windowB)
+
+        // Later window switch invalidates the previously bound click.
+        let switched = CustomIntegrationCaptureCoordinator.resolveClickWindowTracking(
+            inspectionClickGeneration: 2,
+            currentClickGeneration: 2,
+            hasRecordedClick: true,
+            recordedClickWindowSignature: windowB,
+            nextWindowSignature: windowC
+        )
+        #expect(switched.shouldClearClick)
+        #expect(switched.nextRecordedClickWindowSignature == nil)
+    }
+
+    @Test func corruptedJSONRecoveryAndSanitizeEdgeCases() {
+        let defaults = EphemeralUserDefaults()
+        defaults.set(
+            Data("corrupted-json".utf8),
+            forKey: AppSettings.Keys.customApplicationIntegrations
+        )
+        let recovered = AppSettings(defaults: defaults)
+        #expect(recovered.customApplicationIntegrations.isEmpty)
+        #expect(recovered.corruptedSettingKeys.contains(AppSettings.Keys.customApplicationIntegrations))
+
+        let ownBundle = "com.example.remotebuddy"
+        let sanitized = AppSettings.sanitizeCustomApplicationIntegrations(
+            [
+                CustomApplicationIntegration(
+                    displayName: "Empty",
+                    bundleIdentifier: "   \n  ",
+                    applicationPath: "/Applications/Empty.app"
+                ),
+                CustomApplicationIntegration(
+                    displayName: "Self",
+                    bundleIdentifier: ownBundle,
+                    applicationPath: "/Applications/Self.app"
+                ),
+                CustomApplicationIntegration(
+                    displayName: "Trimmed First",
+                    bundleIdentifier: "  com.example.alpha \n",
+                    applicationPath: "/Applications/Alpha.app"
+                ),
+                CustomApplicationIntegration(
+                    displayName: "Duplicate Alpha",
+                    bundleIdentifier: "com.example.alpha",
+                    applicationPath: "/Applications/Alpha2.app"
+                ),
+                CustomApplicationIntegration(
+                    displayName: "BuiltIn Override",
+                    bundleIdentifier: ApplicationIntegration.chatGPT.bundleIdentifier,
+                    applicationPath: "/Applications/ChatGPT.app"
+                ),
+            ],
+            ownBundleIdentifier: ownBundle
+        )
+        #expect(sanitized.map(\.bundleIdentifier) == [
+            "com.example.alpha",
+            ApplicationIntegration.chatGPT.bundleIdentifier,
+        ])
+        #expect(sanitized.first?.displayName == "Trimmed First")
+    }
+
+    @Test func applicationIntegrationSettingsSubscriptionsDeduplicateAndBatchEnableAll() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let target = CustomIntegrationInputTarget.windowCoordinate(
+            CustomIntegrationCoordinateTarget(
+                horizontalRatio: 0.5,
+                verticalRatio: 0.9,
+                bottomInset: 48,
+                minimumWindowWidth: 200,
+                minimumWindowHeight: 160
+            )
+        )
+        for index in 1...3 {
+            _ = try #require(
+                settings.addCustomApplicationIntegration(
+                    CustomApplicationIntegration(
+                        displayName: "Custom \(index)",
+                        bundleIdentifier: "com.example.app\(index)",
+                        applicationPath: "/Applications/App\(index).app",
+                        isEnabled: true,
+                        target: target
+                    )
+                )
+            )
+        }
+
+        var combinedEmissions = 0
+        let combinedSub = Publishers.CombineLatest(
+            settings.$enabledApplicationIntegrations.removeDuplicates(),
+            settings.$customApplicationIntegrations.removeDuplicates()
+        )
+        .dropFirst()
+        .sink { _ in
+            combinedEmissions += 1
+        }
+        defer { combinedSub.cancel() }
+
+        // Identical re-assignments must not trigger Combined emissions.
+        settings.enabledApplicationIntegrations = settings.enabledApplicationIntegrations
+        settings.customApplicationIntegrations = settings.customApplicationIntegrations
+        #expect(combinedEmissions == 0)
+
+        var customBatchEmissions = 0
+        let customSub = settings.$customApplicationIntegrations
+            .dropFirst()
+            .sink { _ in
+                customBatchEmissions += 1
+            }
+        defer { customSub.cancel() }
+
+        settings.setAllApplicationIntegrations(enabled: false)
+        #expect(customBatchEmissions == 1)
+        #expect(settings.customApplicationIntegrations.allSatisfy { !$0.isEnabled })
+
+        // Repeated call with no change must not emit again.
+        settings.setAllApplicationIntegrations(enabled: false)
+        #expect(customBatchEmissions == 1)
+
+        settings.setAllApplicationIntegrations(enabled: true)
+        #expect(customBatchEmissions == 2)
+        let allEnabled = settings.customApplicationIntegrations.allSatisfy { $0.isEnabled }
+        #expect(allEnabled)
     }
 }

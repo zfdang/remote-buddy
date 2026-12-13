@@ -412,8 +412,8 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
                 self?.voiceToolDidChange()
             }
         applicationIntegrationCancellable = Publishers.CombineLatest(
-            settings.$enabledApplicationIntegrations,
-            settings.$customApplicationIntegrations
+            settings.$enabledApplicationIntegrations.removeDuplicates(),
+            settings.$customApplicationIntegrations.removeDuplicates()
         )
             .dropFirst().receive(on: RunLoop.main)
             .sink { [weak self] _ in

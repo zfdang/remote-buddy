@@ -120,9 +120,9 @@ final class ApplicationIntegrationController {
                 MainActor.assumeIsolated { self?.cancelPending(reason: .targetChanged) }
             })
         }
-        settingsSubscription = settings.$enabledApplicationIntegrations.dropFirst()
+        settingsSubscription = settings.$enabledApplicationIntegrations.removeDuplicates().dropFirst()
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.cancelPending() }
-        customSettingsSubscription = settings.$customApplicationIntegrations.dropFirst()
+        customSettingsSubscription = settings.$customApplicationIntegrations.removeDuplicates().dropFirst()
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.cancelPending() }
     }
 
@@ -248,9 +248,16 @@ extension AppSettings {
     }
 
     func setAllApplicationIntegrations(enabled: Bool) {
-        enabledApplicationIntegrations = enabled ? Set(ApplicationIntegration.allCases.map(\.rawValue)) : []
-        for index in customApplicationIntegrations.indices where customApplicationIntegrations[index].target != nil {
-            customApplicationIntegrations[index].isEnabled = enabled
+        let nextBuiltIn = enabled ? Set(ApplicationIntegration.allCases.map(\.rawValue)) : []
+        if enabledApplicationIntegrations != nextBuiltIn {
+            enabledApplicationIntegrations = nextBuiltIn
+        }
+        var updatedCustom = customApplicationIntegrations
+        for index in updatedCustom.indices where updatedCustom[index].target != nil {
+            updatedCustom[index].isEnabled = enabled
+        }
+        if updatedCustom != customApplicationIntegrations {
+            customApplicationIntegrations = updatedCustom
         }
     }
 }

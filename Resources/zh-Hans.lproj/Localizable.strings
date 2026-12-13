@@ -186,7 +186,6 @@
 "action.previous_command_left" = "上一曲";
 "action.next_command_right" = "下一曲";
 "action.custom_shortcut" = "自定义快捷键";
-"action.focus_input" = "聚焦输入框";
 "action.open_custom_application" = "打开自定义 APP";
 "action.open_url" = "打开网址 / URL Scheme";
 "action.toggle_temporary_voice_shortcut" = "临时切换语音键快捷键";
@@ -232,7 +231,7 @@
 "custom_application.target" = "目标 APP";
 "custom_application.not_configured" = "尚未选择 APP";
 "custom_application.add" = "添加 APP";
-"custom_application.test" = "测试打开与聚焦";
+"custom_application.test" = "测试打开 APP";
 "custom_application.picker.title" = "选择要打开的 APP";
 "settings.section.connection" = "遥控器连接";
 "settings.section.buttons" = "按键映射";
@@ -325,7 +324,6 @@
 "common.status.connected" = "已连接";
 "shortcut.editor.not_recorded" = "尚未录入";
 "shortcut.editor.recording_prompt" = "现在请按下单个按键、组合键或单独修饰键；本次按键不会触发原本绑定的动作。";
-"shortcut.editor.success" = "快捷键录入成功";
 "shortcut.editor.permission_required" = "录入系统快捷键需要辅助功能（新名称：设备控制和数据访问）权限。请完成系统授权后再次点击录入。";
 "shortcut.editor.capture_unavailable" = "无法启动快捷键录入，请检查辅助功能和输入监控权限，或重新打开遥控搭子后再试。";
 "shortcut.modifier.control" = "Control";

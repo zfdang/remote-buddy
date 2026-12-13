@@ -45,7 +45,6 @@ struct SettingsView: View {
     @State var mappingApplicationBundleID: String?
     @State var shortcutCaptureTarget: ShortcutEditingTarget?
     @State var shortcutCaptureAction: ButtonAction = .customShortcut
-    @State var shortcutCaptureFeedback: ShortcutCaptureFeedback?
     @State var openURLTestFeedback: OpenURLTestFeedback?
     @State var bluetoothAuthorization: CBManagerAuthorization
     @State var inputMonitoringGranted: Bool

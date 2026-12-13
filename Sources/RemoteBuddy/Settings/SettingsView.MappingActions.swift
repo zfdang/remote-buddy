@@ -5,29 +5,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    @ViewBuilder
-    func shortcutCaptureFeedbackView(contextID: String) -> some View {
-        if shortcutCaptureFeedback?.contextID == contextID,
-           let result = shortcutCaptureFeedback?.result {
-            switch result {
-            case .succeeded:
-                Label(localization.text("shortcut.editor.success"), systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.green)
-            case .failed(.accessibilityPermissionRequired):
-                Label(localization.text("shortcut.editor.permission_required"), systemImage: "lock.trianglebadge.exclamationmark")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            case .failed(.eventTapUnavailable):
-                Label(localization.text("shortcut.editor.capture_unavailable"), systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
     func chooseCustomApplication(
         for button: RemoteButton,
         trigger: ButtonTrigger

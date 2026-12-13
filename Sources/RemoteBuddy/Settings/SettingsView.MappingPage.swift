@@ -190,7 +190,6 @@ extension SettingsView {
                     mappingApplicationBundleID = nil
                     mappingEditingTarget = nil
                     shortcutCaptureTarget = nil
-                    shortcutCaptureFeedback = nil
                     mappingActionFilter = .basicKeys
                     DispatchQueue.main.async {
                         proxy.scrollTo("mapping-page-top", anchor: .top)
@@ -394,7 +393,6 @@ extension SettingsView {
                 selectedRemoteButton = .ok
                 mappingEditingTarget = nil
                 shortcutCaptureTarget = nil
-                shortcutCaptureFeedback = nil
                 mappingActionFilter = .basicKeys
             }
             Button(localization.text("common.action.cancel"), role: .cancel) {}

@@ -186,7 +186,6 @@
 "action.previous_command_left" = "Previous Track";
 "action.next_command_right" = "Next Track";
 "action.custom_shortcut" = "Custom Shortcut";
-"action.focus_input" = "Focus Input Field";
 "action.open_custom_application" = "Open Custom App";
 "action.open_url" = "Open URL / URL Scheme";
 "action.toggle_temporary_voice_shortcut" = "Temporarily Switch Voice Shortcut";
@@ -232,7 +231,7 @@
 "custom_application.target" = "Target app";
 "custom_application.not_configured" = "No app selected";
 "custom_application.add" = "Add App";
-"custom_application.test" = "Test Open and Focus";
+"custom_application.test" = "Test Open App";
 "custom_application.picker.title" = "Choose an App to Open";
 "settings.section.connection" = "Devices";
 "settings.section.buttons" = "Buttons";
@@ -325,7 +324,6 @@
 "common.status.connected" = "Connected";
 "shortcut.editor.not_recorded" = "Not Recorded";
 "shortcut.editor.recording_prompt" = "Press a single key, key combination, or standalone modifier now. This key press will not trigger its existing action.";
-"shortcut.editor.success" = "Shortcut recorded successfully";
 "shortcut.editor.permission_required" = "Recording system shortcuts requires Accessibility (new name: Device Control and Data Access) permission. Grant access, then click Record Shortcut again.";
 "shortcut.editor.capture_unavailable" = "Shortcut recording could not start. Check Accessibility and Input Monitoring permissions, or reopen Remote Buddy and try again.";
 "shortcut.modifier.control" = "Control";

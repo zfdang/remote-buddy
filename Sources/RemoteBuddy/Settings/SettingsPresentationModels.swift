@@ -628,16 +628,6 @@ struct ShortcutEditingTarget: Identifiable, Equatable {
     var id: String { "\(button.rawValue)-\(trigger.rawValue)" }
 }
 
-struct ShortcutCaptureFeedback: Equatable {
-    enum Result: Equatable {
-        case succeeded
-        case failed(ShortcutCaptureStartFailure)
-    }
-
-    let contextID: String
-    let result: Result
-}
-
 enum MappingActionFilter: String, CaseIterable, Identifiable {
     case directPassthrough
     case basicKeys

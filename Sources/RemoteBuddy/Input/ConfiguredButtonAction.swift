@@ -87,6 +87,44 @@ struct ConfiguredButtonAction: Codable, Equatable {
     }
 }
 
+extension ConfiguredButtonAction {
+    /// Decodes a persisted button binding while dropping entries whose `action` raw
+    /// value is unrecognized (e.g. removed actions), without failing the enclosing map.
+    struct LossyDecodedEntry: Decodable {
+        let value: ConfiguredButtonAction?
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            let rawAction = try values.decode(String.self, forKey: .action)
+            guard let action = ButtonAction(rawValue: rawAction) else {
+                self.value = nil
+                return
+            }
+            self.value = try ConfiguredButtonAction(
+                action: action,
+                shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
+                shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
+                applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
+                urlString: values.decodeIfPresent(String.self, forKey: .urlString),
+                phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
+            )
+        }
+    }
+
+    static func compactLossyTriggerMap(
+        _ raw: [String: [String: LossyDecodedEntry]]
+    ) -> [String: [String: ConfiguredButtonAction]] {
+        var result: [String: [String: ConfiguredButtonAction]] = [:]
+        for (buttonKey, triggers) in raw {
+            let validTriggers = triggers.compactMapValues(\.value)
+            if !validTriggers.isEmpty {
+                result[buttonKey] = validTriggers
+            }
+        }
+        return result
+    }
+}
+
 enum DirectPhrasePolicy {
     static let maximumLength = CommonPhrase.maximumTextLength
 

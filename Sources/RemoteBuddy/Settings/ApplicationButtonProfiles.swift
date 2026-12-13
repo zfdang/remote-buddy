@@ -30,7 +30,11 @@ struct ApplicationButtonProfile: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decodeIfPresent(String.self, forKey: .name)
-        buttons = try container.decodeIfPresent([String: [String: ConfiguredButtonAction]].self, forKey: .buttons) ?? [:]
+        let rawButtons = try container.decodeIfPresent(
+            [String: [String: ConfiguredButtonAction.LossyDecodedEntry]].self,
+            forKey: .buttons
+        ) ?? [:]
+        buttons = ConfiguredButtonAction.compactLossyTriggerMap(rawButtons)
     }
 
     var buttonOverrideCount: Int {

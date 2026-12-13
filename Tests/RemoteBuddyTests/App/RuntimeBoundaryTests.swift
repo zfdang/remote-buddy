@@ -336,4 +336,104 @@ struct RuntimeBoundaryTests {
         #expect(t1Monitor.onButtonPressed?(t1Profile.id, "t1-fp", .back)?.shouldPerformAction == false)
     }
 
+    @Test func unknownButtonActionDropsOnlyAffectedBindingAndPreservesRemotes() throws {
+        let defaults = values()
+        let firstRemoteID = UUID()
+        let secondRemoteID = UUID()
+
+        let remoteProfilesJSON = """
+        [
+          {
+            "id": "\(firstRemoteID.uuidString)",
+            "model": "rc003",
+            "customName": "Remote One",
+            "mappings": {
+              "buttonBindings": {
+                "home": "focusInput",
+                "right": "commandCopy"
+              },
+              "buttonShortcuts": {},
+              "secondaryButtonBindings": {
+                "home": {
+                  "doubleClick": { "action": "focusInput" },
+                  "longPress": { "action": "commandPaste" }
+                }
+              },
+              "applicationButtonProfiles": {
+                "com.example.chat": {
+                  "name": "Chat",
+                  "buttons": {
+                    "ok": {
+                      "singleClick": { "action": "focusInput" },
+                      "doubleClick": { "action": "escape" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "\(secondRemoteID.uuidString)",
+            "model": "chromecast_voice_remote",
+            "customName": "Remote Two",
+            "mappings": {
+              "buttonBindings": {
+                "right": "commandSave"
+              },
+              "buttonShortcuts": {},
+              "secondaryButtonBindings": {}
+            }
+          }
+        ]
+        """
+        let standaloneMappingsJSON = """
+        {
+          "buttonBindings": {
+            "home": "focusInput",
+            "right": "commandCopy"
+          },
+          "buttonShortcuts": {},
+          "secondaryButtonBindings": {
+            "home": {
+              "doubleClick": { "action": "focusInput" },
+              "longPress": { "action": "commandPaste" }
+            }
+          }
+        }
+        """
+
+        let rawDecodedProfiles = try JSONDecoder().decode(
+            [RemoteDeviceProfile].self,
+            from: Data(remoteProfilesJSON.utf8)
+        )
+        #expect(rawDecodedProfiles.count == 2)
+        #expect(rawDecodedProfiles[0].mappings.parsedButtonBindings[.home] == nil)
+        #expect(rawDecodedProfiles[0].mappings.parsedButtonBindings[.right] == .commandCopy)
+
+        defaults.set(Data(remoteProfilesJSON.utf8), forKey: AppSettings.Keys.remoteDeviceProfiles)
+        defaults.set(firstRemoteID.uuidString, forKey: AppSettings.Keys.selectedRemoteProfileID)
+        defaults.set(Data(standaloneMappingsJSON.utf8), forKey: AppSettings.Keys.buttonMappings)
+
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.corruptedSettingKeys.isEmpty)
+        #expect(settings.remoteDeviceProfiles.count == 2)
+
+        let reloadedFirst = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == firstRemoteID }))
+        #expect(reloadedFirst.mappings.parsedButtonBindings[.home] == AppSettings.defaultMappings(for: .rc003).parsedButtonBindings[.home])
+        #expect(reloadedFirst.mappings.parsedButtonBindings[.right] == .commandCopy)
+        #expect(reloadedFirst.mappings.parsedSecondaryButtonBindings[.home]?[.doubleClick] == nil)
+        #expect(reloadedFirst.mappings.parsedSecondaryButtonBindings[.home]?[.longPress]?.action == .commandPaste)
+
+        let appOverride = reloadedFirst.mappings.parsedApplicationButtonProfiles["com.example.chat"]
+        #expect(appOverride?.action(for: .ok, trigger: .singleClick) == nil)
+        #expect(appOverride?.action(for: .ok, trigger: .doubleClick)?.action == .escape)
+
+        let reloadedSecond = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == secondRemoteID }))
+        #expect(reloadedSecond.mappings.parsedButtonBindings[.right] == .commandSave)
+
+        #expect(settings.configuredBaseAction(for: .right, trigger: .singleClick, profileID: firstRemoteID).action == .commandCopy)
+        #expect(settings.configuredBaseAction(for: .home, trigger: .doubleClick, profileID: firstRemoteID).action == .disabled)
+        #expect(settings.configuredBaseAction(for: .home, trigger: .longPress, profileID: firstRemoteID).action == .commandPaste)
+    }
+
 }

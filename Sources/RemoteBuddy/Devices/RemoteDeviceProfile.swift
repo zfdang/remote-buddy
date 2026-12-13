@@ -49,6 +49,43 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var secondaryButtonBindings: [String: [String: ConfiguredButtonAction]]
     var applicationButtonProfiles: [String: ApplicationButtonProfile]?
 
+    private enum CodingKeys: String, CodingKey {
+        case buttonBindings
+        case buttonShortcuts
+        case buttonShortcutDeliveryModes
+        case buttonApplicationProfileIDs
+        case buttonURLs
+        case buttonPhraseTexts
+        case secondaryButtonBindings
+        case applicationButtonProfiles
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawButtonBindings = try container.decode([String: String].self, forKey: .buttonBindings)
+        buttonBindings = rawButtonBindings.compactMapValues(ButtonAction.init(rawValue:))
+        buttonShortcuts = try container.decode([String: CustomKeyboardShortcut].self, forKey: .buttonShortcuts)
+        buttonShortcutDeliveryModes = try container.decodeIfPresent(
+            [String: ShortcutDeliveryMode].self,
+            forKey: .buttonShortcutDeliveryModes
+        )
+        buttonApplicationProfileIDs = try container.decodeIfPresent(
+            [String: UUID].self,
+            forKey: .buttonApplicationProfileIDs
+        )
+        buttonURLs = try container.decodeIfPresent([String: String].self, forKey: .buttonURLs)
+        buttonPhraseTexts = try container.decodeIfPresent([String: String].self, forKey: .buttonPhraseTexts)
+        let rawSecondary = try container.decode(
+            [String: [String: ConfiguredButtonAction.LossyDecodedEntry]].self,
+            forKey: .secondaryButtonBindings
+        )
+        secondaryButtonBindings = ConfiguredButtonAction.compactLossyTriggerMap(rawSecondary)
+        applicationButtonProfiles = try container.decodeIfPresent(
+            [String: ApplicationButtonProfile].self,
+            forKey: .applicationButtonProfiles
+        )
+    }
+
     init(
         buttonBindings: [RemoteButton: ButtonAction],
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],

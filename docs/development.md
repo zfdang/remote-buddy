@@ -349,7 +349,8 @@ are tested separately; a metadata-only test is not evidence about attribute writ
 No message values, selected text, transcripts, text insertion, or message submission
 are part of this focus operation.
 
-Existing explicit application launch/focus button actions and common-phrase insertion still use the
+Application buttons only launch or activate the target app. Composer focus runs during
+voice preparation for enabled integrations. Common-phrase insertion still uses the
 framework-specific `AXManualAccessibility` / `AXEnhancedUserInterface` requests.
 These are undocumented attributes, not standard Apple AX attributes; they are not
 used by automatic voice integration.

@@ -22,8 +22,7 @@ extension BridgeAppModel {
         secureInputEnabled: @escaping () -> Bool = SecureInputMonitor.isEnabled,
         sender: ((
             ConfiguredButtonAction,
-            CustomApplicationProfile?,
-            @escaping @Sendable (Bool) -> Void
+            CustomApplicationProfile?
         ) -> Bool)? = nil,
         directPhraseInserter: ((
             String,
@@ -63,10 +62,9 @@ extension BridgeAppModel {
             }
             return handlers
         }
-        let isAsyncFocusInput = (configured.action == .focusInput)
         let isAsyncAppLaunch = sender == nil && canOpenApp
         let isAsyncTextSnippet = sender == nil && configured.action == .textSnippet
-        let isAsyncFeedback = isAsyncFocusInput || isAsyncAppLaunch || isAsyncTextSnippet
+        let isAsyncFeedback = isAsyncAppLaunch || isAsyncTextSnippet
         let feedbackGate = ActionFeedbackCompletionGate()
         let presentsSuccess = !settings.hideAllActionFeedback
             && !settings.hideSuccessActionFeedback
@@ -173,11 +171,6 @@ extension BridgeAppModel {
                 }
             }
         }
-        let focusCompletion = dispatchCompletion { succeeded in
-            if isAsyncFocusInput {
-                record(succeeded ? .success : .failure(.executionFailed), nil, nil)
-            }
-        }
         let launchCompletion = dispatchCompletion { succeeded in
             if isAsyncAppLaunch {
                 record(
@@ -189,7 +182,7 @@ extension BridgeAppModel {
         }
         let handled: Bool
         if let sender {
-            handled = sender(configured, applicationProfile, focusCompletion)
+            handled = sender(configured, applicationProfile)
         } else if configured.action == .textSnippet,
                   let phraseText = DirectPhrasePolicy.validatedText(from: configured.phraseText) {
             let phraseCompletion: @MainActor @Sendable (String) -> Void = { key in
@@ -228,7 +221,6 @@ extension BridgeAppModel {
                 customApplicationURL: customApplicationURL,
                 customApplicationOpener: customApplicationOpener,
                 urlString: configured.urlString,
-                focusInputCompletion: focusCompletion,
                 accessibilityTrusted: accessibilityTrusted,
                 secureInputEnabled: secureInputEnabled
             )

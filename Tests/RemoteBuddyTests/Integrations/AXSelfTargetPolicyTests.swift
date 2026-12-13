@@ -27,7 +27,6 @@ struct AXSelfTargetPolicyTests {
             bundleIdentifier: "com.remote-buddy.test",
             attempt: 0
         ))
-        #expect(!KeyboardInjector.focusComposer(processIdentifier: ownPID))
         #expect(!KeyboardInjector.focusWeChatComposer(processIdentifier: ownPID))
     }
 }

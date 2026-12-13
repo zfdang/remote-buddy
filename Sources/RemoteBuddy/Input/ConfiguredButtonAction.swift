@@ -275,7 +275,6 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case lockScreen
     case screenshot
     // System & Media: assistive & voice
-    case focusInput
     case contextMenu
     case toggleLongRecording
     // System & Media: media, audio & display
@@ -369,7 +368,6 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .lockScreen: return localization.text("action.lock_screen")
         case .screenshot: return localization.text("action.screenshot")
         case .contextMenu: return localization.text("action.context_menu")
-        case .focusInput: return localization.text("action.focus_input")
         case .toggleLongRecording: return localization.text("action.toggle_long_recording")
         case .playPause: return localization.text("action.play_pause")
         case .previousCommandLeft: return localization.text("action.previous_command_left")
@@ -503,7 +501,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
              .scrollUp, .scrollDown:
             return .basicKeys
         case .appSwitcher, .missionControl, .showDesktop, .notificationCenter, .spotlight,
-             .spaceLeft, .spaceRight, .lockScreen, .screenshot, .contextMenu, .focusInput,
+             .spaceLeft, .spaceRight, .lockScreen, .screenshot, .contextMenu,
              .toggleLongRecording, .playPause, .previousCommandLeft, .nextCommandRight,
              .volumeUp, .volumeDown, .volumeMute, .brightnessUp, .brightnessDown:
             return .systemAndMedia

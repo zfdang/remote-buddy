@@ -176,22 +176,7 @@ extension ApplicationIntegrationTests {
     }
 
     @Test func allComposerFocusPathsPreserveAlreadyFocusedCaretAndMoveOnlyNewlyFocused() {
-        // Call site 1: focusElementPreservingExistingCaret (generic accessibility composer path).
-        var genericCaretMoves = 0
-        #expect(KeyboardInjector.focusElementPreservingExistingCaret(
-            isAlreadyFocused: { true },
-            focusElement: { true },
-            moveCaretToEnd: { genericCaretMoves += 1 }
-        ))
-        #expect(genericCaretMoves == 0)
-        #expect(KeyboardInjector.focusElementPreservingExistingCaret(
-            isAlreadyFocused: { false },
-            focusElement: { true },
-            moveCaretToEnd: { genericCaretMoves += 1 }
-        ))
-        #expect(genericCaretMoves == 1)
-
-        // Call site 2: integrated composer candidate pipeline when preserveFocus returns false
+        // integrated composer candidate pipeline when preserveFocus returns false
         // (e.g. host omits AXEditable / settable AXValue) yet the candidate is already focused.
         let nodes = [(element: "composer", snapshot: candidate("Message input"))]
         let alreadyFocusedOutcome = KeyboardInjector.focusIntegratedComposerCandidates(
@@ -280,7 +265,7 @@ extension ApplicationIntegrationTests {
         #expect(switchedInputOutcome.resolved)
         #expect(switchedInputOutcome.newlyFocusedElement == nil)
 
-        // Call site 3: WeChat fallback skips click and caret movement when already focused,
+        // WeChat fallback skips click and caret movement when already focused,
         // rejects wrong controls such as search fields, and moves caret when newly focused.
         var weChatClicks = 0
         var weChatCaretMoves = 0

@@ -102,85 +102,7 @@ extension KeyboardInjector {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == processIdentifier
     }
 
-    static func focusComposer(
-        processIdentifier: pid_t,
-        emitDiagnostics: Bool = false
-    ) -> Bool {
-        guard !AXSelfTargetPolicy.isOwnProcess(processIdentifier) else { return false }
-        let applicationElement = AXUIElementCreateApplication(processIdentifier)
-        var windowCount = 0
-        var candidateCount = 0
-        var eligibleCount = 0
-        var excludedSensitiveCount = 0
-        for window in applicationWindows(applicationElement) {
-            windowCount += 1
-            let candidates = accessibilityTextCandidates(in: window)
-            candidateCount += candidates.count
-            for candidate in candidates.map(\.snapshot) {
-                let semanticText = [
-                    candidate.identifier,
-                    candidate.title,
-                    candidate.description,
-                    candidate.help,
-                    candidate.placeholder,
-                    candidate.context,
-                ].joined(separator: " ").lowercased()
-                if composerCandidateScore(candidate, windowFrame: axFrame(window)) != nil {
-                    eligibleCount += 1
-                } else if containsSensitiveAccessibilityTerms(semanticText) {
-                    excludedSensitiveCount += 1
-                }
-            }
-            guard let candidateIndex = bestComposerCandidateIndex(
-                candidates.map(\.snapshot),
-                windowFrame: axFrame(window)
-            ) else { continue }
-            let targetElement = candidates[candidateIndex].element
-            if focusElementPreservingExistingCaret(
-                isAlreadyFocused: {
-                    accessibilityElementIsFocused(
-                        targetElement,
-                        applicationElement: applicationElement,
-                        requiresApplicationFocusedElement: false
-                    )
-                },
-                focusElement: {
-                    focusAccessibilityElement(
-                        targetElement,
-                        applicationElement: applicationElement
-                    )
-                },
-                moveCaretToEnd: {
-                    _ = moveAccessibilityCaretToEnd(
-                        of: targetElement,
-                        canContinue: {
-                            applicationIsFrontmost(processIdentifier) &&
-                                isAccessibilityTrusted &&
-                                !SecureInputMonitor.isEnabled() &&
-                                accessibilityElementIsFocused(
-                                    targetElement,
-                                    applicationElement: applicationElement,
-                                    requiresApplicationFocusedElement: false
-                                )
-                        }
-                    )
-                }
-            ) {
-                return true
-            }
-        }
-        if emitDiagnostics {
-            AppLogger.shared.write(
-                "APP FOCUS scan bundle=\(NSRunningApplication(processIdentifier: processIdentifier)?.bundleIdentifier ?? "unknown") " +
-                    "windows=\(windowCount) candidates=\(candidateCount) eligible=\(eligibleCount) " +
-                    "excluded_sensitive=\(excludedSensitiveCount)"
-            )
-        }
-        return false
-    }
-
-    /// Only invoked by an accepted voice start. A separate gate keeps this from
-    /// cancelling explicit application-launch/focus button actions.
+    /// Only invoked by an accepted voice start.
     static func focusIntegratedApplication(_ integration: ApplicationIntegration,
                                            processIdentifier: pid_t,
                                            resyncFocusedComposer: Bool = false,
@@ -461,19 +383,6 @@ extension KeyboardInjector {
             )
         }
         return .focused
-    }
-
-    static func focusElementPreservingExistingCaret(
-        isAlreadyFocused: () -> Bool,
-        focusElement: () -> Bool,
-        moveCaretToEnd: () -> Void
-    ) -> Bool {
-        let wasAlreadyFocused = isAlreadyFocused()
-        guard focusElement() else { return false }
-        if !wasAlreadyFocused {
-            moveCaretToEnd()
-        }
-        return true
     }
 
     static func focusIntegratedComposerCandidates<Element>(

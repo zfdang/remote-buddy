@@ -36,7 +36,7 @@ extension KeyboardInjector {
     }
 
     static func accessibilityTextCandidates(
-        in window: AXUIElement, integration: ApplicationIntegration? = nil,
+        in window: AXUIElement, integration: ApplicationIntegration,
         didScan: ((Int, Bool) -> Void)? = nil
     ) -> [(element: AXUIElement, snapshot: AccessibilityTextCandidate)] {
         struct PendingElement {
@@ -64,7 +64,7 @@ extension KeyboardInjector {
             let isEditor = current.role == "AXTextArea" || current.role == "AXTextField"
             let keys = contextKeys + [kAXSelectedAttribute] + (isEditor
                 ? [kAXSubroleAttribute, "AXProtectedContent", kAXEnabledAttribute, kAXFocusedAttribute] : []) +
-                (isEditor && integration != nil ? [] : accessibilityChildAttributes)
+                (isEditor ? [] : accessibilityChildAttributes)
             let attributes = accessibilityScanAttributes(current.element, keys: keys)
             let ownContext = contextKeys.compactMap { attributes[$0] as? String }
                 .filter { !$0.isEmpty }.joined(separator: " ")
@@ -79,7 +79,7 @@ extension KeyboardInjector {
                         read: { attributes[$0] })))
                 // Rich editors expose their document contents as children. Other
                 // candidate editors remain reachable through their layout parents.
-                if integration != nil { continue }
+                continue
             }
             let childContext = String(combinedContext.suffix(512))
             var children: [(node: PendingElement, priority: Int)] = []
@@ -99,7 +99,7 @@ extension KeyboardInjector {
                     }, frame: { frame }, windowFrame: windowFrame, budget: &budget)
                     else { truncated = true; break }
                     visitedElements[hash, default: []].append(child)
-                    if integration != nil, isIntegratedScanLeaf(role) { continue }
+                    if isIntegratedScanLeaf(role) { continue }
                     children.append((PendingElement(element: child, role: role, frame: frame,
                         context: childContext, selectedContext: selectedContext), priority))
                 }
@@ -120,7 +120,7 @@ extension KeyboardInjector {
         })
     }
 
-    /// Metadata-only reader shared by automatic and explicit focus scans. There
+    /// Metadata-only reader for application integration scans. There
     /// is deliberately no text value, text selection, or write operation here.
     static func accessibilityTextMetadata(role: String, frame: CGRect?, context: String,
                                           selectedContext: Bool, hasWorkBuddyComposerControls: Bool = false,
@@ -219,96 +219,6 @@ extension KeyboardInjector {
             return applicationFocusedElementMatches == true
         }
         return elementFocused || applicationFocusedElementMatches == true
-    }
-
-    static func bestComposerCandidateIndex(
-        _ candidates: [AccessibilityTextCandidate],
-        windowFrame: CGRect?
-    ) -> Int? {
-        var best: (index: Int, score: Int)?
-        for index in candidates.indices {
-            guard let score = composerCandidateScore(candidates[index], windowFrame: windowFrame) else {
-                continue
-            }
-            if best.map({ score > $0.score }) ?? true {
-                best = (index, score)
-            }
-        }
-        return best?.index
-    }
-
-    static func composerCandidateScore(
-        _ candidate: AccessibilityTextCandidate,
-        windowFrame: CGRect?
-    ) -> Int? {
-        guard candidate.enabled, !candidate.protectedContent,
-              candidate.subrole != kAXSecureTextFieldSubrole,
-              candidate.role == "AXTextArea" || candidate.role == "AXTextField" else {
-            return nil
-        }
-
-        let semanticText = [
-            candidate.identifier,
-            candidate.title,
-            candidate.description,
-            candidate.help,
-            candidate.placeholder,
-            candidate.context,
-        ]
-        .joined(separator: " ")
-        .lowercased()
-
-        let excludedTerms = [
-            "title", "rename", "api key", "apikey", "token", "password", "secret",
-            "command palette", "address bar", "approval", "permission", "code editor", "monaco",
-            "标题", "重命名", "密钥", "令牌", "密码", "审批", "权限", "代码编辑器",
-        ]
-        guard !excludedTerms.contains(where: semanticText.contains) else { return nil }
-
-        let strongTerms = [
-            "composer", "prompt-editor", "prompt_editor", "chat-input", "chat_input",
-            "message-input", "message_input", "prompt input", "message input",
-            "消息输入", "输入消息", "发送消息",
-        ]
-        let supportingTerms = [
-            "message", "prompt", "reply", "ask claude", "ask anything", "chat", "提问", "回复",
-        ]
-        let explicitlyAllowedTerms = [
-            "search", "find", "filter", "settings", "preferences", "terminal", "console", "shell", "xterm",
-            "搜索", "查找", "筛选", "设置", "偏好", "终端", "控制台",
-        ]
-        let hasStrongSemanticMatch = strongTerms.contains(where: semanticText.contains)
-        let hasSupportingSemanticMatch = supportingTerms.contains(where: semanticText.contains)
-        let hasExplicitlyAllowedMatch = explicitlyAllowedTerms.contains(where: semanticText.contains)
-        guard candidate.role == "AXTextArea" || hasStrongSemanticMatch || hasSupportingSemanticMatch ||
-                hasExplicitlyAllowedMatch else {
-            return nil
-        }
-
-        var score = candidate.role == "AXTextArea" ? 50 : 0
-        if hasStrongSemanticMatch {
-            score += 120
-        } else if hasSupportingSemanticMatch {
-            score += 70
-        } else if hasExplicitlyAllowedMatch {
-            score += 80
-        }
-
-        if let frame = candidate.frame {
-            if frame.width >= 280 { score += 25 }
-            if (24...500).contains(frame.height) { score += 10 }
-            if let windowFrame, windowFrame.width > 0, windowFrame.height > 0 {
-                if frame.width / windowFrame.width >= 0.45 { score += 30 }
-                let verticalPosition = (frame.midY - windowFrame.minY) / windowFrame.height
-                if verticalPosition >= 0.55 {
-                    score += 20
-                } else if verticalPosition <= 0.25 {
-                    score -= 15
-                }
-            }
-        }
-
-        return score >= 80 ? score : nil
     }
 
     static func axAttribute(_ element: AXUIElement, attribute: String) -> CFTypeRef? {

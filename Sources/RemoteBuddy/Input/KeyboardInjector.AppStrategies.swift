@@ -18,10 +18,6 @@ extension KeyboardInjector {
         )
     }
 
-    static func usesWeChatComposerFallback(bundleIdentifier: String?) -> Bool {
-        bundleIdentifier == weChatBundleIdentifier
-    }
-
     static func weChatComposerWindowFrame(
         _ windows: [(title: String, frame: CGRect)]
     ) -> CGRect? {

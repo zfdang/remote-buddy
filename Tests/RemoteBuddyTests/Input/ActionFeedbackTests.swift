@@ -234,7 +234,7 @@ struct ActionFeedbackTests {
             ConfiguredButtonAction(action: .screenshot, shortcut: nil),
             accessibilityTrusted: { true },
             secureInputEnabled: { false },
-            sender: { _, _, _ in
+            sender: { _, _ in
                 executedCount += 1
                 return true
             }
@@ -247,7 +247,7 @@ struct ActionFeedbackTests {
             ConfiguredButtonAction(action: .commandPaste, shortcut: nil),
             accessibilityTrusted: { false },
             secureInputEnabled: { false },
-            sender: { _, _, _ in true }
+            sender: { _, _ in true }
         )
         #expect(!defaultFailure)
         #expect(center.presentation?.kind == .failure)
@@ -265,7 +265,7 @@ struct ActionFeedbackTests {
             ConfiguredButtonAction(action: .commandPaste, shortcut: nil),
             accessibilityTrusted: { false },
             secureInputEnabled: { false },
-            sender: { _, _, _ in true }
+            sender: { _, _ in true }
         )
         #expect(!suppressedAll)
         #expect(center.presentation == nil)
@@ -277,108 +277,10 @@ struct ActionFeedbackTests {
             ConfiguredButtonAction(action: .screenshot, shortcut: nil),
             accessibilityTrusted: { true },
             secureInputEnabled: { false },
-            sender: { _, _, _ in true }
+            sender: { _, _ in true }
         )
         #expect(shownSuccess)
         #expect(center.presentation?.kind == .success)
-    }
-
-    @Test(arguments: [false, true])
-    @MainActor func focusInputDefersFeedbackUntilAsyncCompletion(tapModeEnabled: Bool) throws {
-        let defaults = EphemeralUserDefaults()
-
-        let settings = AppSettings(defaults: defaults)
-        settings.hideAllActionFeedback = false
-        settings.hideSuccessActionFeedback = false
-        settings.voiceTapModeEnabled = tapModeEnabled
-
-        var recordedLogs: [String] = []
-        let center = ActionFeedbackCenter(
-            now: Date.init,
-            log: { recordedLogs.append($0) },
-            pasteboardWriter: { _ in true }
-        )
-        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
-        model.actionFeedbackCenter = center
-        let clock = ControlledTestScheduler()
-        model.voiceInputDestinationCoordinator = VoiceInputDestinationCoordinator(
-            schedule: clock.voiceSchedule,
-            snapshot: {
-                VoiceInputDestinationSnapshot(
-                    bundleIdentifier: "com.example.editor",
-                    role: "AXTextArea",
-                    subrole: "",
-                    enabled: true,
-                    editable: true,
-                    protectedContent: false,
-                    semanticText: "Editor"
-                )
-            }
-        )
-
-        var capturedCompletion: (@Sendable (Bool) -> Void)?
-        let submitted = model.performExternalConfiguredAction(
-            ConfiguredButtonAction(action: .focusInput, shortcut: nil),
-            accessibilityTrusted: { true },
-            secureInputEnabled: { false },
-            sender: { _, _, completion in
-                capturedCompletion = completion
-                return true
-            }
-        )
-        #expect(submitted)
-        #expect(capturedCompletion != nil)
-        // Must NOT show success prematurely before async focus completion runs.
-        #expect(center.presentation == nil)
-        #expect(recordedLogs.isEmpty)
-
-        // When async focus completion fails, exactly one failure presentation is recorded.
-        capturedCompletion?(false)
-        #expect(center.presentation?.kind == .failure)
-        #expect(center.presentation?.count == 1)
-        #expect(recordedLogs.count == 1)
-
-        // Late second completion does not emit another feedback event.
-        capturedCompletion?(true)
-        #expect(recordedLogs.count == 1)
-
-        // Async focus completion succeeding records a single success presentation.
-        center.dismiss()
-        recordedLogs.removeAll()
-        var succeededCompletion: (@Sendable (Bool) -> Void)?
-        let okSubmitted = model.performExternalConfiguredAction(
-            ConfiguredButtonAction(action: .focusInput, shortcut: nil),
-            accessibilityTrusted: { true },
-            secureInputEnabled: { false },
-            sender: { _, _, completion in
-                succeededCompletion = completion
-                return true
-            }
-        )
-        #expect(okSubmitted)
-        #expect(center.presentation == nil)
-        succeededCompletion?(true)
-        #expect(center.presentation?.kind == .success)
-        #expect(recordedLogs.count == 1)
-
-        // Immediate synchronous dispatch failure fails at once without waiting for completion.
-        center.dismiss()
-        recordedLogs.removeAll()
-        var unusedCompletion: (@Sendable (Bool) -> Void)?
-        let syncFail = model.performExternalConfiguredAction(
-            ConfiguredButtonAction(action: .focusInput, shortcut: nil),
-            accessibilityTrusted: { true },
-            secureInputEnabled: { false },
-            sender: { _, _, completion in
-                unusedCompletion = completion
-                return false
-            }
-        )
-        #expect(!syncFail)
-        #expect(center.presentation?.kind == .failure)
-        #expect(recordedLogs.count == 1)
-        unusedCompletion?(true)
-        #expect(recordedLogs.count == 1)
     }
 
     @Test(arguments: [false, true])

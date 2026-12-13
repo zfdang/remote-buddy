@@ -240,24 +240,11 @@ struct RuntimeAuditRegressionTests {
             .returnKey, .commandReturn, .shiftReturn, .space, .tab,
             .commandCopy, .commandPaste, .commandCut, .commandSelectAll,
             .commandUndo, .commandRedo, .commandFind, .commandSave,
-            .commandDelete, .deleteBackward, .customShortcut, .textSnippet, .focusInput,
+            .commandDelete, .deleteBackward, .customShortcut, .textSnippet,
         ]
         for action in ButtonAction.allCases {
             #expect(action.requiresNonSecureInput == blocked.contains(action))
         }
-        var focuserInvoked = false
-        let sent = KeyboardInjector.send(
-            .focusInput,
-            frontmostComposerFocuser: { completion in
-                focuserInvoked = true
-                completion(true)
-                return true
-            },
-            accessibilityTrusted: { true },
-            secureInputEnabled: { true }
-        )
-        #expect(!sent)
-        #expect(!focuserInvoked)
     }
 
     @Test func eventTapRecoveryHandlesConcurrentRecoverCallsSafely() async {

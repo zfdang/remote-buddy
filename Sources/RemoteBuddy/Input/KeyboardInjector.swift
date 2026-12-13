@@ -86,8 +86,8 @@ enum KeyboardInjector {
     }
     static let contextualMenuKeyCode: CGKeyCode = 110
     static let leftCommandKeyCode: CGKeyCode = 55
-    /// Undocumented framework-specific attributes retained for explicit focus
-    /// actions. Automatic voice integrations never set these attributes.
+    /// Undocumented framework-specific attributes used for common phrase
+    /// insertion. Automatic voice integrations never set these attributes.
     /// Web content shells only build the accessibility tree once an assistive
     /// client announces itself, so the composer scan finds an empty shell until
     /// one of these attributes is set. `AXManualAccessibility` is the Chromium
@@ -99,17 +99,9 @@ enum KeyboardInjector {
     /// those apps.
     static let manualAccessibilityAttribute = "AXManualAccessibility"
     static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
-    /// The web content tree needs about one to two seconds after the attribute
-    /// is set, so the composer scan keeps retrying for longer than that.
-    static let composerFocusMaximumAttempts = 12
-    static let composerFocusRetryMilliseconds = 250
-    static var weChatBundleIdentifier: String {
-        AppIntegrationCatalog.definition(for: .weChat).bundleIdentifier
-    }
     /// One scroll action moves the conversation by this many lines; the 100ms
     /// repeat interval turns a held D-pad key into a steady scroll.
     static let scrollLineCount: Int32 = 3
-    static let frontmostFocusRequests = ApplicationFocusRequestGate()
     static let focusQueue = DispatchQueue(
         label: "RemoteBuddy.application-focus",
         qos: .userInitiated
@@ -197,8 +189,6 @@ enum KeyboardInjector {
         },
         urlString: String? = nil,
         urlOpener: (URL) -> Bool = { NSWorkspace.shared.open($0) },
-        frontmostComposerFocuser: (@escaping @Sendable (Bool) -> Void) -> Bool = focusFrontmostComposer,
-        focusInputCompletion: @escaping @Sendable (Bool) -> Void = { _ in },
         accessibilityTrusted: () -> Bool = { isAccessibilityTrusted },
         secureInputEnabled: () -> Bool = SecureInputMonitor.isEnabled,
         keyPoster: KeyPoster = { postKey(code: $0, flags: $1) },
@@ -259,10 +249,6 @@ enum KeyboardInjector {
             let opened = urlOpener(url)
             AppLogger.shared.write("URL ACTION open scheme=\(url.scheme ?? "unknown") success=\(opened)")
             return opened
-        }
-        if action == .focusInput {
-            guard accessibilityTrusted() else { return false }
-            return frontmostComposerFocuser(focusInputCompletion)
         }
         if action == .customShortcut, shortcut == nil {
             AppLogger.shared.write("SHORTCUT ACTION ignored reason=not_configured")
@@ -440,7 +426,7 @@ enum KeyboardInjector {
             }
         case .toggleTemporaryVoiceShortcut:
             return false
-        case .focusInput, .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .textSnippet, .directPassthrough:
+        case .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .textSnippet, .directPassthrough:
             break
         default:
             // Preset applications are handled before this switch via action.presetApplication.

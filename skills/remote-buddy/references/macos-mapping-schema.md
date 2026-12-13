@@ -101,7 +101,7 @@ buttonPhraseTexts:           { 按钮: 短语文本 }          // 可选，配�
 
 - **基础与编辑**：`disabled` `returnKey` `shiftReturn` `commandReturn` `escape` `space` `tab` `deleteBackward` `commandDelete` `commandCopy` `commandPaste` `commandCut` `commandSelectAll` `commandUndo` `commandRedo` `commandFind` `commandSave` `commandRefresh` `nextTab` `commandMinimize` `commandClose` `commandQuit`
 - **方向与滚动**：`arrowUp` `arrowDown` `arrowLeft` `arrowRight` `scrollUp` `scrollDown` `direct_passthrough`（仅支持 `up/down/left/right/ok` 单击）
-- **系统与媒体**：`appSwitcher` `missionControl` `showDesktop` `notificationCenter` `spotlight` `spaceLeft` `spaceRight` `lockScreen` `screenshot` `focusInput` `contextMenu` `toggleLongRecording` `playPause` `previousCommandLeft` `nextCommandRight` `volumeUp` `volumeDown` `volumeMute` `brightnessUp` `brightnessDown`
+- **系统与媒体**：`appSwitcher` `missionControl` `showDesktop` `notificationCenter` `spotlight` `spaceLeft` `spaceRight` `lockScreen` `screenshot` `contextMenu` `toggleLongRecording` `playPause` `previousCommandLeft` `nextCommandRight` `volumeUp` `volumeDown` `volumeMute` `brightnessUp` `brightnessDown`
 - **常用语与自定义**：`openCommonPhrases` `textSnippet`（需 `phraseText`）`customShortcut`（需 `shortcut`）`openURL`（需 `urlString`）`toggleTemporaryVoiceShortcut` `repeatSingleClick`（仅 `longPress`）
 - **应用启动**：`openCustomApplication`（需 `applicationProfileID`），以及内置预设如 `openRemoteBuddy` `openClaude` `openChatGPT` `openCodex` `openCursor` `openVSCode` `openXcode` `openZed` `openGhostty` `openITerm2` `openTerminal` `openChrome` `openSafari` `openWeChat` `openWeCom` `openFeishu` `openDingTalk` `openSlack` `openFinder` 等。
 

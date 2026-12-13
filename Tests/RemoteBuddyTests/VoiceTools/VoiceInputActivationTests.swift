@@ -712,7 +712,7 @@ struct VoiceInputActivationTests {
 
         model.isStreaming = true
         _ = model.voiceKeyLatch.transition(streaming: true)
-        #expect(model.performExternalConfiguredAction(action, sender: { _, _, _ in
+        #expect(model.performExternalConfiguredAction(action, sender: { _, _ in
             Issue.record("Selecting a voice shortcut must not dispatch a keyboard action")
             return false
         }))

@@ -7,6 +7,16 @@ import os
 
 @Suite("Button action catalog, labels and preset applications")
 struct ButtonActionCatalogTests {
+    @Test func applicationActionsExcludeStandaloneComposerFocus() {
+        let actions = ButtonAction.pickerActions(
+            installedBundleIdentifiers: [PresetApplication.codex.bundleIdentifier],
+            current: .openCustomApplication
+        )
+        #expect(actions.contains(.openCodex))
+        #expect(actions.contains(.openCustomApplication))
+        #expect(!actions.contains { $0.rawValue == "focusInput" })
+    }
+
     @MainActor
     @Test func allActionsAndPresetApplicationsResolveLocalizedNamesInBothLanguages() throws {
         let defaults = EphemeralUserDefaults()

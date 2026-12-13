@@ -444,12 +444,31 @@
     <details class="troubleshooting-card">
       <summary><span class="troubleshooting-question">“应用集成”是干什么用的？它有什么作用？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>核心作用：</strong>「应用集成」的作用是<strong>在支持的应用程序处于当前前台窗口时，按下语音键自动将光标定位到对话输入框中</strong>，避免因当前焦点不在输入框上而导致无法输入文字。</p>
+        <p><strong>核心作用：</strong>「应用集成」的作用是<strong>在支持的应用程序处于当前前台窗口时，按下语音键自动将光标定位到对话输入框中</strong>，避免因当前焦点不在输入框上而导致无法输入文字。除内置支持的常见应用外，也可以添加任意 Mac 自定义应用并录制目标输入框。</p>
         <p><strong>具体工作场景与原理：</strong></p>
         <ul>
-          <li><strong>解决丢焦痛点，免除手动拿鼠标点击：</strong>在日常使用中，当你打开微信聊天窗口、ChatGPT、Antigravity、Claude、DeepSeek 或 WorkBuddy 时，经常会先用鼠标滚轮翻看历史消息或点击其他区域，此时<strong>光标焦点并不在输入框中</strong>。如果没有应用集成，直接按遥控器说话，识别出的文字会因为没有受焦的输入框而打在空气中。</li>
+          <li><strong>解决丢焦痛点，免除手动拿鼠标点击：</strong>在日常使用中，当你打开微信聊天窗口、ChatGPT、Antigravity、Claude、DeepSeek、Hermes 或 WorkBuddy（以及自己添加的自定义应用）时，经常会先用鼠标滚轮翻看历史消息或点击其他区域，此时<strong>光标焦点并不在输入框中</strong>。如果没有应用集成，直接按遥控器说话，识别出的文字会因为没有受焦的输入框而打在空气中。</li>
           <li><strong>按下语音键自动智能对焦：</strong>开启对应应用集成后，按下遥控器语音键的瞬间，Remote Buddy 会通过 macOS Accessibility 辅助功能树，自动寻找并聚焦到该窗口的主消息输入框；如果你的光标本来就已经在某个输入框内，则会优先沿用当前选中的输入框。</li>
         </ul>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="custom-integrations">
+      <summary><span class="troubleshooting-question">如何添加自定义应用并录制输入框？如果内置集成不适用怎么办？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>添加与录制步骤：</strong></p>
+        <ol>
+          <li>打开<strong>「应用集成」</strong>页面，点击右上角的<strong>「+ 添加应用」</strong>，选择任意需要支持的 Mac 应用（如飞书、Slack、备忘录等）。</li>
+          <li>应用启动或切到最前时，屏幕顶部会出现非抢焦点的悬浮提示浮窗；请在目标应用中<strong>点击要用于语音输入的输入框</strong>，浮窗实时识别到标准 Accessibility 输入框后点击<strong>「确认保存」</strong>即可（按 <code>Esc</code> 或点取消可随时退出）。</li>
+          <li>保存后可回到卡片点击<strong>「测试聚焦」</strong>验证效果；若目标页面改版或位置变化，随时可点击<strong>「重新录制」</strong>。</li>
+        </ol>
+        <p><strong>遇到自绘界面（读不到标准 AX 输入框）怎么办：</strong>在录制期间点击目标输入区域后，若应用未暴露标准文本控件，悬浮浮窗会提示切换为<strong>「位置回退」</strong>（记录窗口相对位置并在点击前校验当前最前窗口归属）。如果窗口布局有较大变化，重新录制一次即可。</p>
+        <p><strong>内置集成不合适或需要自定义聚焦区域时：</strong></p>
+        <ul>
+          <li>先在列表中<strong>关闭该应用的内置集成开关</strong>，然后即可通过右上角<strong>「+ 添加应用」</strong>为同一个应用添加自定义配置并录制你想要的输入框或位置区域。</li>
+          <li>所有集成应用会在同一列表中统一排序，自定义项带有<strong>「自定义」</strong>标记；当存在同应用的自定义项和内置项时，自定义项会<strong>排在前面</strong>，并在语音输入时<strong>优先于内置集成生效</strong>。</li>
+        </ul>
+        <p><strong>安全与隐私边界：</strong>录制与自动聚焦仅读取控件的角色、标签和窗口相对位置等公开元数据，不读取聊天或输入框正文；遇到密码框或系统安全输入状态时会自动拦截，不允许录制或聚焦。</p>
       </div>
     </details>
   </section>

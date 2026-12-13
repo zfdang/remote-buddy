@@ -1069,13 +1069,12 @@
 "application_integration.status.triggered_preserved" = "Kept your selected text box and sent the voice input request.";
 
 "application_integration.voice_key_note" = "When any app is enabled, Remote Buddy handles the remote voice button using the shortcut and tap mode configured in Input Tool Integration.";
-"application_integration.custom.title" = "Custom Apps";
 "application_integration.custom.add" = "Add App";
-"application_integration.custom.empty" = "Add any Mac app not listed above and record its target text box so Remote Buddy can focus it before voice input.";
 "application_integration.custom.picker.title" = "Choose an App to Add";
 "application_integration.custom.record" = "Record Input";
 "application_integration.custom.rerecord" = "Re-record";
 "application_integration.custom.test" = "Test Focus";
+"application_integration.custom.badge.custom" = "Custom";
 "application_integration.custom.badge.ax" = "AX Input";
 "application_integration.custom.badge.coordinate" = "Position Fallback";
 "application_integration.custom.badge.unrecorded" = "Not Recorded";
@@ -1088,7 +1087,7 @@
 "application_integration.custom.test_preserved" = "Current input preserved";
 "application_integration.custom.test_unavailable" = "Could not locate input";
 "application_integration.custom.test_open_failed" = "Could not open app";
-"application_integration.custom.notice.built_in" = "%@ is already in the built-in supported apps list above.";
+"application_integration.custom.notice.built_in" = "%@'s built-in integration is enabled. Turn off its built-in switch first to customize its focus target.";
 "application_integration.custom.notice.own_app" = "Remote Buddy cannot add itself as an integration target.";
 "application_integration.custom.notice.duplicate" = "%@ is already in the custom apps list.";
 "application_integration.custom.notice.invalid_bundle" = "The selected app does not have a valid bundle identifier.";

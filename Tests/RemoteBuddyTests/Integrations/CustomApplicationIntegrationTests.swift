@@ -43,7 +43,7 @@ struct CustomApplicationIntegrationTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
 
-        // Built-in apps and Remote Buddy itself are rejected.
+        // Built-in apps are rejected while their built-in toggle is enabled, and Remote Buddy itself is rejected.
         #expect(settings.addCustomApplicationIntegration(
             CustomApplicationIntegration(
                 displayName: "WeChat",
@@ -60,6 +60,44 @@ struct CustomApplicationIntegrationTests {
                 )
             ) == nil)
         }
+
+        // Turning off a built-in toggle allows adding that app as a custom override.
+        let weChatTarget = CustomIntegrationInputTarget.windowCoordinate(
+            CustomIntegrationCoordinateTarget(
+                horizontalRatio: 0.5,
+                verticalRatio: 0.9,
+                bottomInset: 48,
+                minimumWindowWidth: 300,
+                minimumWindowHeight: 200
+            )
+        )
+        settings.setApplicationIntegration(.weChat, enabled: false)
+        let weChatCustomID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "WeChat",
+                    bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier,
+                    applicationPath: "/Applications/WeChat.app",
+                    isEnabled: true,
+                    target: weChatTarget
+                )
+            )
+        )
+        let reloadedWithOverride = AppSettings(defaults: defaults)
+        let loadedWeChatOverride = try #require(reloadedWithOverride.customApplicationIntegration(id: weChatCustomID))
+        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
+            == .custom(loadedWeChatOverride))
+
+        // Even if the built-in toggle is turned back on later, active custom integration takes precedence.
+        reloadedWithOverride.setApplicationIntegration(.weChat, enabled: true)
+        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
+            == .custom(loadedWeChatOverride))
+        reloadedWithOverride.setCustomApplicationIntegration(id: weChatCustomID, enabled: false)
+        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
+            == .builtIn(.weChat))
+        reloadedWithOverride.removeCustomApplicationIntegration(id: weChatCustomID)
+        settings.removeCustomApplicationIntegration(id: weChatCustomID)
+        settings.setApplicationIntegration(.weChat, enabled: true)
 
         let target = CustomIntegrationAccessibilityTarget(
             role: "AXTextArea",
@@ -232,7 +270,7 @@ struct CustomApplicationIntegrationTests {
         #expect(coord.focusPoint(in: tinyWindow) == nil)
     }
 
-    @Test func controllerDispatchesCustomIntegrationAndBuiltInTakesPrecedence() throws {
+    @Test func controllerDispatchesCustomIntegrationWithHigherPrecedenceThanBuiltIn() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let notifications = NotificationCenter()
@@ -258,6 +296,22 @@ struct CustomApplicationIntegrationTests {
             )
         )
         let customItem = try #require(settings.customApplicationIntegration(id: customID))
+
+        settings.setApplicationIntegration(.claude, enabled: false)
+        let claudeCustomID = try #require(
+            settings.addCustomApplicationIntegration(
+                CustomApplicationIntegration(
+                    displayName: "Claude Custom",
+                    bundleIdentifier: ApplicationIntegration.claude.bundleIdentifier,
+                    applicationPath: "/Applications/Claude.app",
+                    isEnabled: true,
+                    target: customTarget
+                )
+            )
+        )
+        let claudeCustom = try #require(settings.customApplicationIntegration(id: claudeCustomID))
+        // Re-enable built-in Claude too; custom override must win whenever active.
+        settings.setApplicationIntegration(.claude, enabled: true)
 
         var current: (bundleIdentifier: String?, pid: pid_t)? = ("com.example.customchat", 888)
         var builtInCalls: [ApplicationIntegration] = []
@@ -285,8 +339,14 @@ struct CustomApplicationIntegrationTests {
         #expect(customCalls == [customItem])
         #expect(waitOutcome == .ready)
 
-        // Built-in apps stay handled by built-in focus path.
+        // Active custom integration overrides enabled built-in integration for the same bundle ID.
         current = (ApplicationIntegration.claude.bundleIdentifier, 999)
+        _ = controller.prepareForVoiceInput { _ in }
+        #expect(builtInCalls.isEmpty)
+        #expect(customCalls == [customItem, claudeCustom])
+
+        // Disabling the custom integration falls back cleanly to the built-in integration.
+        settings.setCustomApplicationIntegration(id: claudeCustomID, enabled: false)
         _ = controller.prepareForVoiceInput { _ in }
         #expect(builtInCalls == [.claude])
     }
@@ -343,5 +403,59 @@ struct CustomApplicationIntegrationTests {
         }
         #expect(KeyboardInjector.quartzPoint(fromAppKitPoint: CGPoint(x: 320, y: 200), primaryScreenHeight: 1080)
             == CGPoint(x: 320, y: 880))
+    }
+
+    @Test func unifiedListSortsBuiltInAndCustomTogetherWithCustomFirstOnDuplicates() {
+        let localize: (String) -> String = { key in
+            switch key {
+            case "application.wechat": return "微信"
+            default: return key
+            }
+        }
+        let customFeishu = CustomApplicationIntegration(
+            displayName: "飞书",
+            bundleIdentifier: "com.electron.lark",
+            applicationPath: "/Applications/Feishu.app"
+        )
+        let customSlack = CustomApplicationIntegration(
+            displayName: "Slack",
+            bundleIdentifier: "com.tinyspeck.slackmacgap",
+            applicationPath: "/Applications/Slack.app"
+        )
+        let customChatGPT = CustomApplicationIntegration(
+            displayName: "ChatGPT",
+            bundleIdentifier: ApplicationIntegration.chatGPT.bundleIdentifier,
+            applicationPath: "/Applications/ChatGPT.app"
+        )
+        let customWeChat = CustomApplicationIntegration(
+            displayName: "WeChat",
+            bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier,
+            applicationPath: "/Applications/WeChat.app"
+        )
+
+        let entries = ApplicationIntegrationListEntry.sorted(
+            builtIn: AppIntegrationCatalog.all,
+            custom: [customSlack, customChatGPT, customFeishu, customWeChat],
+            using: localize
+        )
+        let labels = entries.map { entry -> String in
+            switch entry {
+            case let .builtIn(def): return "builtin:\(def.displayName(using: localize))"
+            case let .custom(item): return "custom:\(item.displayName)"
+            }
+        }
+        #expect(labels == [
+            "custom:飞书",
+            "custom:WeChat",
+            "builtin:微信",
+            "builtin:Antigravity",
+            "custom:ChatGPT",
+            "builtin:ChatGPT",
+            "builtin:Claude",
+            "builtin:DeepSeek Harness",
+            "builtin:Hermes",
+            "custom:Slack",
+            "builtin:WorkBuddy",
+        ])
     }
 }

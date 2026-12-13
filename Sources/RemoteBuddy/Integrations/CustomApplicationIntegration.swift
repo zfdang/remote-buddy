@@ -151,6 +151,63 @@ struct CustomApplicationIntegration: Codable, Equatable, Identifiable, Sendable 
     }
 }
 
+enum ApplicationIntegrationListEntry: Identifiable, Sendable {
+    case builtIn(AppIntegrationDefinition)
+    case custom(CustomApplicationIntegration)
+
+    var id: String {
+        switch self {
+        case let .builtIn(definition): return "builtin:\(definition.id)"
+        case let .custom(integration): return "custom:\(integration.id.uuidString)"
+        }
+    }
+
+    var isCustom: Bool {
+        if case .custom = self { return true }
+        return false
+    }
+
+    func sortDisplayName(using localize: (String) -> String) -> String {
+        switch self {
+        case let .builtIn(definition):
+            return definition.displayName(using: localize)
+        case let .custom(integration):
+            if let matchedBuiltIn = AppIntegrationCatalog.definition(matching: integration.bundleIdentifier) {
+                return matchedBuiltIn.displayName(using: localize)
+            }
+            return integration.displayName
+        }
+    }
+
+    static func sorted(
+        builtIn: [AppIntegrationDefinition],
+        custom: [CustomApplicationIntegration],
+        using localize: (String) -> String
+    ) -> [ApplicationIntegrationListEntry] {
+        let entries = builtIn.map(Self.builtIn) + custom.map(Self.custom)
+        return entries.sorted { lhs, rhs in
+            let lhsName = lhs.sortDisplayName(using: localize)
+            let rhsName = rhs.sortDisplayName(using: localize)
+            let lhsEnglish = lhsName.allSatisfy(\.isASCII)
+            let rhsEnglish = rhsName.allSatisfy(\.isASCII)
+            if lhsEnglish != rhsEnglish { return !lhsEnglish }
+            let comparison = lhsName.localizedCaseInsensitiveCompare(rhsName)
+            if comparison != .orderedSame { return comparison == .orderedAscending }
+            if lhs.isCustom != rhs.isCustom { return lhs.isCustom }
+            return lhs.id < rhs.id
+        }
+    }
+
+    @MainActor
+    static func sorted(
+        builtIn: [AppIntegrationDefinition],
+        custom: [CustomApplicationIntegration],
+        using localization: LocalizationStore
+    ) -> [ApplicationIntegrationListEntry] {
+        sorted(builtIn: builtIn, custom: custom, using: { localization.text($0) })
+    }
+}
+
 enum ApplicationIntegrationTarget: Equatable, Sendable {
     case builtIn(ApplicationIntegration)
     case custom(CustomApplicationIntegration)
@@ -174,7 +231,6 @@ extension AppSettings {
             let bundleID = entry.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !bundleID.isEmpty,
                   bundleID != ownBundleIdentifier,
-                  AppIntegrationCatalog.matching(bundleID) == nil,
                   seenBundleIDs.insert(bundleID).inserted
             else { continue }
             var normalized = entry
@@ -199,11 +255,12 @@ extension AppSettings {
     }
 
     func activeApplicationIntegrationTarget(for bundleIdentifier: String?) -> ApplicationIntegrationTarget? {
-        if let builtIn = ApplicationIntegration.matching(bundleIdentifier) {
-            return isApplicationIntegrationEnabled(builtIn) ? .builtIn(builtIn) : nil
-        }
         if let custom = customApplicationIntegration(matching: bundleIdentifier), custom.isActive {
             return .custom(custom)
+        }
+        if let builtIn = ApplicationIntegration.matching(bundleIdentifier),
+           isApplicationIntegrationEnabled(builtIn) {
+            return .builtIn(builtIn)
         }
         return nil
     }
@@ -212,9 +269,12 @@ extension AppSettings {
     func addCustomApplicationIntegration(_ integration: CustomApplicationIntegration) -> UUID? {
         let bundleID = integration.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bundleID.isEmpty,
-              bundleID != Bundle.main.bundleIdentifier,
-              AppIntegrationCatalog.matching(bundleID) == nil
+              bundleID != Bundle.main.bundleIdentifier
         else { return nil }
+        if let builtIn = AppIntegrationCatalog.matching(bundleID),
+           isApplicationIntegrationEnabled(builtIn) {
+            return nil
+        }
         if let existing = customApplicationIntegrations.first(where: { $0.bundleIdentifier == bundleID }) {
             return existing.id
         }

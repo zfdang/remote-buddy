@@ -1071,13 +1071,12 @@
 "application_integration.status.triggered_preserved" = "已沿用当前输入框，并请求开始语音输入。";
 
 "application_integration.voice_key_note" = "开启任一应用后，遥控搭子会统一处理遥控器语音键；热键和点按模式沿用输入法集成设置。";
-"application_integration.custom.title" = "自定义应用";
 "application_integration.custom.add" = "添加应用";
-"application_integration.custom.empty" = "可添加任意未内置的 Mac 应用，并录制该应用中的目标输入框；语音输入前会自动尝试聚焦。";
 "application_integration.custom.picker.title" = "选择要添加的应用";
 "application_integration.custom.record" = "录制输入框";
 "application_integration.custom.rerecord" = "重新录制";
 "application_integration.custom.test" = "测试聚焦";
+"application_integration.custom.badge.custom" = "自定义";
 "application_integration.custom.badge.ax" = "AX 输入框";
 "application_integration.custom.badge.coordinate" = "位置回退";
 "application_integration.custom.badge.unrecorded" = "未录制";
@@ -1090,7 +1089,7 @@
 "application_integration.custom.test_preserved" = "已保留当前输入焦点";
 "application_integration.custom.test_unavailable" = "未能定位输入框";
 "application_integration.custom.test_open_failed" = "无法打开目标应用";
-"application_integration.custom.notice.built_in" = "“%@”已在上方内置支持列表中，无需重复添加。";
+"application_integration.custom.notice.built_in" = "“%@”的内置集成已开启；如需自定义聚焦区域，请先关闭其内置开关。";
 "application_integration.custom.notice.own_app" = "不能将遥控搭子自身添加为应用集成目标。";
 "application_integration.custom.notice.duplicate" = "“%@”已在自定义应用列表中。";
 "application_integration.custom.notice.invalid_bundle" = "所选应用缺少有效的 Bundle Identifier，无法添加。";

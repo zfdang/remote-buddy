@@ -8,6 +8,13 @@ final class CustomIntegrationCapturePanel: NSPanel {
 
 struct CustomIntegrationCaptureHUDView: View {
     @EnvironmentObject private var localization: LocalizationStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var mutedSuccessAccent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.36, green: 0.76, blue: 0.50)
+            : Color(red: 0.14, green: 0.50, blue: 0.28)
+    }
 
     let targetAppName: String
     let inspection: CustomIntegrationCaptureInspection
@@ -66,7 +73,7 @@ struct CustomIntegrationCaptureHUDView: View {
     private var borderColor: Color {
         switch inspection {
         case .accessibilityTarget:
-            return Color.green.opacity(0.45)
+            return mutedSuccessAccent.opacity(0.45)
         case .nonAccessibleClickReady:
             return Color.orange.opacity(0.45)
         case .sensitiveFieldBlocked:
@@ -90,7 +97,7 @@ struct CustomIntegrationCaptureHUDView: View {
         case .accessibilityTarget:
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(.green)
+                .foregroundStyle(mutedSuccessAccent)
         case .nonAccessibleClickReady:
             Image(systemName: "cursorarrow.click.2")
                 .font(.system(size: 18, weight: .semibold))

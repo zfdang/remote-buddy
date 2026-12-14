@@ -16,6 +16,17 @@ extension View {
     }
 }
 
+private struct DismissUpdateCompletionToastKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var dismissUpdateCompletionToast: @MainActor @Sendable () -> Void {
+        get { self[DismissUpdateCompletionToastKey.self] }
+        set { self[DismissUpdateCompletionToastKey.self] = newValue }
+    }
+}
+
 /// A passive completion notice shared by the main window and isolated previews.
 struct UpdateCompletionToast: ViewModifier {
     @EnvironmentObject private var localization: LocalizationStore
@@ -26,6 +37,12 @@ struct UpdateCompletionToast: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.dismissUpdateCompletionToast) {
+                guard showsUpdateCompletion else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    showsUpdateCompletion = false
+                }
+            }
             .overlayPreferenceValue(UpdateCompletionHeaderDividerAnchorKey.self) { anchor in
                 if showsUpdateCompletion, let version {
                     GeometryReader { proxy in

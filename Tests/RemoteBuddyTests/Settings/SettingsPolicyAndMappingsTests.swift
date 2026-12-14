@@ -244,4 +244,11 @@ struct SettingsPolicyAndMappingsTests {
         state.receiveRuntimeStatus(.unavailable)
         #expect(state.visibleBanner(runtimeStatus: .unavailable) == .runtimeStatus(.unavailable))
     }
+
+    @Test func switchingSettingsSectionDismissesUpdateCompletionToast() {
+        #expect(!SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .general, to: .general))
+        #expect(SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .general, to: .mapping))
+        #expect(SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .mapping, to: .commonPhrases))
+        #expect(SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .general, to: .about))
+    }
 }

@@ -26,6 +26,7 @@ struct SettingsView: View {
     @ObservedObject var updateInformation: UpdateInformationStore
     @EnvironmentObject var localization: LocalizationStore
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dismissUpdateCompletionToast) var dismissUpdateCompletionToast
 
     let installAvailableUpdate: (AvailableUpdateInformation) -> Void
     let refreshUpdateInformation: () -> Void
@@ -151,6 +152,12 @@ struct SettingsView: View {
 
         }
         .onChange(of: selectedSection) { previousSection, section in
+            if SettingsPageBehavior.shouldDismissUpdateCompletionToast(
+                transitioningFrom: previousSection,
+                to: section
+            ) {
+                dismissUpdateCompletionToast()
+            }
             if SettingsPageBehavior.shouldSelectDefaultMappingRemote(
                 transitioningFrom: previousSection,
                 to: section

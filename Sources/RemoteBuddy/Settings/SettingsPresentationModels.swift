@@ -561,6 +561,13 @@ enum SettingsPageBehavior {
         next == .mapping && previous != .commonPhrases
     }
 
+    static func shouldDismissUpdateCompletionToast(
+        transitioningFrom previous: SettingsSection,
+        to next: SettingsSection
+    ) -> Bool {
+        previous != next
+    }
+
     static func permissionAction(
         for permission: SettingsPermissionKind,
         isGranted: Bool

@@ -540,5 +540,59 @@ struct PermissionDragHelperTests {
             hasVisibleAuthAgentWindow: false
         )
         #expect(!withSeparate.hasModalWindow)
+
+        // Vertically compacted System Settings window (height between 450 and 599pt) is still recognized
+        let compactFrame = CGRect(x: 300, y: 120, width: 715, height: 500)
+        let compact = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [
+                PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+                    frame: compactFrame,
+                    layer: 0
+                )
+            ],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(compact.mainWindowFrame == compactFrame)
+        #expect(!compact.hasModalWindow)
+    }
+
+    @Test @MainActor func cancelledDragInFallbackModeRestoresFallbackReopenButton() async throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
+        let env = PermissionDragHelperEnvironment(
+            now: { currentTime },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: nil,
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: false,
+                    isSystemSettingsFrontmost: false,
+                    isOwnAppFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackDelay + 0.1)
+        controller.pollWindow()
+        #expect(controller.cardPhase == .fallback)
+
+        controller.handleDragStarted()
+        controller.handleDragEnded(accepted: false)
+        #expect(controller.cardPhase == .dragFailed)
+
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(controller.cardPhase == .fallback)
     }
 }

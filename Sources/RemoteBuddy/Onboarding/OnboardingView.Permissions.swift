@@ -249,22 +249,14 @@ extension OnboardingView {
             interactionProbe.recordOpenedURL(url)
             return
         }
-        guard NSWorkspace.shared.open(url) else {
-            PermissionDragHelperController.shared.close(reason: "open_settings_failed")
-            return
-        }
-        if let helperPane = PermissionDragHelperPane(settingsURLString: url.absoluteString) {
-            PermissionDragHelperController.shared.present(
-                pane: helperPane,
-                source: .onboarding,
-                settings: settings,
-                onPermissionGranted: { [weak model] in
-                    model?.refreshHIDAfterPermissionChange()
-                }
-            )
-        } else {
-            PermissionDragHelperController.shared.close(reason: "switched_to_other_pane")
-        }
+        PermissionDragHelperController.openSystemSettings(
+            url: url,
+            source: .onboarding,
+            settings: settings,
+            onPermissionGranted: { [weak model] in
+                model?.refreshHIDAfterPermissionChange()
+            }
+        )
     }
 }
 

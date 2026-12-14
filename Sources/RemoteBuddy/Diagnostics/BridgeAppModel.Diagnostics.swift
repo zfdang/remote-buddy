@@ -32,25 +32,17 @@ extension BridgeAppModel {
         guard let url = URL(
             string: "x-apple.systempreferences:com.apple.preference.security?\(pane)"
         ) else { return }
-        guard NSWorkspace.shared.open(url) else {
-            PermissionDragHelperController.shared.close(reason: "open_settings_failed")
-            return
-        }
-        if let helperPane = PermissionDragHelperPane(privacyPane: pane) {
-            let source: PermissionDragHelperSource = settings.isOnboardingComplete
-                ? .settings
-                : .onboarding
-            PermissionDragHelperController.shared.present(
-                pane: helperPane,
-                source: source,
-                settings: settings,
-                onPermissionGranted: { [weak self] in
-                    self?.refreshHIDAfterPermissionChange()
-                }
-            )
-        } else {
-            PermissionDragHelperController.shared.close(reason: "switched_to_other_pane")
-        }
+        let source: PermissionDragHelperSource = settings.isOnboardingComplete
+            ? .settings
+            : .onboarding
+        PermissionDragHelperController.openSystemSettings(
+            url: url,
+            source: source,
+            settings: settings,
+            onPermissionGranted: { [weak self] in
+                self?.refreshHIDAfterPermissionChange()
+            }
+        )
     }
 }
 

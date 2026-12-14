@@ -201,6 +201,70 @@ enum PermissionDragHelperWindowLocator {
         "LocalAuthenticationRemoteUIHost",
     ]
 
+    struct SettingsWindowCandidate: Equatable, Sendable {
+        let frame: CGRect
+        let layer: Int
+    }
+
+    static let minimumMainWindowDimension: CGFloat = 600
+    static let minimumModalSheetWidth: CGFloat = 260
+    static let minimumModalSheetHeight: CGFloat = 120
+    static let minimumModalOverlapRatio: CGFloat = 0.5
+
+    /// Evaluates System Settings windows in CG coordinates (top-left origin) to pick the
+    /// primary window and detect attached modal sheets without false positives from small
+    /// tooltips/popovers, high-layer menus, or non-overlapping auxiliary windows.
+    static func analyzeWindows(
+        settingsWindows: [SettingsWindowCandidate],
+        hasVisibleAuthAgentWindow: Bool
+    ) -> (mainWindowFrame: CGRect?, hasModalWindow: Bool) {
+        let mainWindow = settingsWindows
+            .filter {
+                $0.layer == 0
+                    && $0.frame.width >= minimumMainWindowDimension
+                    && $0.frame.height >= minimumMainWindowDimension
+            }
+            .max(by: { $0.frame.area < $1.frame.area })
+
+        guard let mainWindow else {
+            return (nil, hasVisibleAuthAgentWindow)
+        }
+
+        if hasVisibleAuthAgentWindow {
+            return (mainWindow.frame, true)
+        }
+
+        let mainFrame = mainWindow.frame
+        let modalLayerMax = Int(CGWindowLevelForKey(.modalPanelWindow))
+        var skippedMain = false
+
+        for candidate in settingsWindows {
+            if !skippedMain, candidate == mainWindow {
+                skippedMain = true
+                continue
+            }
+            guard candidate.layer >= 0, candidate.layer <= modalLayerMax else {
+                continue
+            }
+            let frame = candidate.frame
+            guard frame.width >= minimumModalSheetWidth,
+                  frame.height >= minimumModalSheetHeight,
+                  frame.area > 0
+            else {
+                continue
+            }
+            let intersection = mainFrame.intersection(frame)
+            guard !intersection.isNull, !intersection.isEmpty else {
+                continue
+            }
+            if intersection.area / frame.area >= minimumModalOverlapRatio {
+                return (mainFrame, true)
+            }
+        }
+
+        return (mainFrame, false)
+    }
+
     /// Locates the System Settings window by bundle identifier PID (locale-independent)
     /// and detects active system authentication dialogs / modal sheets so the floating card
     /// hides whenever System Settings is covered by an auth prompt or loses foreground focus.
@@ -243,8 +307,7 @@ enum PermissionDragHelperWindowLocator {
             )
         }
 
-        var settingsCandidates: [CGRect] = []
-        var hasHigherLayerSettingsWindow = false
+        var settingsWindows: [SettingsWindowCandidate] = []
         var hasVisibleAuthAgentWindow = isAuthAgentFrontmost
 
         for window in windows {
@@ -269,21 +332,22 @@ enum PermissionDragHelperWindowLocator {
                 continue
             }
 
-            guard let ownerPID, settingsPIDs.contains(ownerPID) else { continue }
-            if layer == 0 {
-                settingsCandidates.append(CGRect(x: x, y: y, width: width, height: height))
-            } else if layer > 0 {
-                hasHigherLayerSettingsWindow = true
-            }
+            guard let ownerPID, settingsPIDs.contains(ownerPID), layer >= 0 else { continue }
+            settingsWindows.append(
+                SettingsWindowCandidate(
+                    frame: CGRect(x: x, y: y, width: width, height: height),
+                    layer: layer
+                )
+            )
         }
 
-        let hasModalWindow = hasVisibleAuthAgentWindow
-            || hasHigherLayerSettingsWindow
-            || settingsCandidates.count > 1
+        let analysis = analyzeWindows(
+            settingsWindows: settingsWindows,
+            hasVisibleAuthAgentWindow: hasVisibleAuthAgentWindow
+        )
+        let hasModalWindow = analysis.hasModalWindow
 
-        guard let cgFrame = settingsCandidates.max(by: {
-            $0.width * $0.height < $1.width * $1.height
-        }), cgFrame.width >= 600, cgFrame.height >= 600 else {
+        guard let cgFrame = analysis.mainWindowFrame else {
             return PermissionDragHelperWindowSnapshot(
                 target: nil,
                 hasModalWindow: hasModalWindow,
@@ -926,7 +990,7 @@ final class PermissionDragHelperController {
         if environment.openSettingsURL(url) {
             let now = environment.now()
             requestedAt = now
-            fallbackEnteredAt = nil
+            fallbackEnteredAt = fallback ? now : nil
             missingWindowPolls = 0
         }
     }

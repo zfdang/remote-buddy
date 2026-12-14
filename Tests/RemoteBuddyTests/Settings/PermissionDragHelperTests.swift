@@ -407,4 +407,138 @@ struct PermissionDragHelperTests {
         try await Task.sleep(for: .milliseconds(120))
         #expect(controller.cardPhase == .dragFailed)
     }
+
+    @Test @MainActor func reopenInFallbackModeRestartsFallbackLifetimeInsteadOfDisablingTimeout() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
+        var reopenCount = 0
+        let env = PermissionDragHelperEnvironment(
+            now: { currentTime },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: nil,
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: false,
+                    isSystemSettingsFrontmost: false,
+                    isOwnAppFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in
+                reopenCount += 1
+                return true
+            },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: true,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackDelay + 0.1)
+        controller.pollWindow()
+        #expect(controller.cardPhase == .fallback)
+        #expect(controller.hasActiveTimers)
+
+        // User clicks "Open System Settings" 20s into fallback; lifetime should restart from now
+        currentTime = currentTime.addingTimeInterval(20)
+        controller.reopenSettings()
+        #expect(reopenCount == 1)
+
+        // 15s after reopen (35s after initial fallback) should still be alive
+        currentTime = currentTime.addingTimeInterval(15)
+        controller.pollWindow()
+        #expect(controller.hasActiveSession)
+        #expect(controller.hasActiveTimers)
+
+        // 30.1s after reopen (well before the 300s session timeout) must auto-close
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackLifetime - 15 + 0.1)
+        controller.pollWindow()
+        #expect(!controller.hasActiveSession)
+        #expect(!controller.hasActiveTimers)
+    }
+
+    @Test func windowLocatorDistinguishesModalSheetsFromPopoversAndNonOverlappingWindows() {
+        let mainFrame = CGRect(x: 300, y: 120, width: 715, height: 700)
+        let mainWindow = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: mainFrame,
+            layer: 0
+        )
+
+        // Single main window: no modal
+        let single = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(single.mainWindowFrame == mainFrame)
+        #expect(!single.hasModalWindow)
+
+        // Auth agent visible: always modal
+        let authAgent = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow],
+            hasVisibleAuthAgentWindow: true
+        )
+        #expect(authAgent.mainWindowFrame == mainFrame)
+        #expect(authAgent.hasModalWindow)
+
+        // Overlapping sheet on layer 0: modal
+        let sheet = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: CGRect(x: 420, y: 260, width: 420, height: 220),
+            layer: 0
+        )
+        let withSheet = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow, sheet],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(withSheet.hasModalWindow)
+
+        // Overlapping modal panel on modal layer: modal
+        let modalPanel = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: CGRect(x: 450, y: 280, width: 380, height: 200),
+            layer: Int(CGWindowLevelForKey(.modalPanelWindow))
+        )
+        let withModalPanel = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow, modalPanel],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(withModalPanel.hasModalWindow)
+
+        // Small tooltip/popover overlapping main window: not modal
+        let smallPopover = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: CGRect(x: 500, y: 300, width: 180, height: 110),
+            layer: 3
+        )
+        let withPopover = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow, smallPopover],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(!withPopover.hasModalWindow)
+
+        // High-layer context menu (above modal panel layer): not modal
+        let popupMenu = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: CGRect(x: 480, y: 260, width: 300, height: 240),
+            layer: Int(CGWindowLevelForKey(.popUpMenuWindow))
+        )
+        let withPopupMenu = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow, popupMenu],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(!withPopupMenu.hasModalWindow)
+
+        // Non-overlapping secondary window: not modal
+        let separateWindow = PermissionDragHelperWindowLocator.SettingsWindowCandidate(
+            frame: CGRect(x: 1100, y: 120, width: 400, height: 300),
+            layer: 0
+        )
+        let withSeparate = PermissionDragHelperWindowLocator.analyzeWindows(
+            settingsWindows: [mainWindow, separateWindow],
+            hasVisibleAuthAgentWindow: false
+        )
+        #expect(!withSeparate.hasModalWindow)
+    }
 }

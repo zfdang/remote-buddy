@@ -36,7 +36,7 @@
 "button_mapping.status.connected" = "按键功能已连接";
 "button_mapping.error.device_read_failed" = "无法读取遥控器按键（错误 %1$@）";
 "button_mapping.error.exclusive_access" = "遥控器被其他输入工具占用。请退出或暂停键盘、鼠标或设备映射工具后重新检测。常见软件包括 Karabiner-Elements、BetterTouchTool、USB Overdrive 和 SteerMouse。";
-"button_mapping.error.exclusive_access.karabiner" = "遥控器被其他输入工具占用。若使用 Karabiner-Elements，请打开“设备”，找到“小米蓝牙语音遥控器”，关闭“Modify events”或将设备设为“Ignore”，然后重新检测。";
+"button_mapping.error.exclusive_access.karabiner" = "遥控器被其他输入工具占用。若使用 Karabiner-Elements，请打开「Devices（设备）」页面，找到你的蓝牙遥控器，关闭「Modify events」或设为「Ignore」，然后重新检测。";
 "button_mapping.error.not_permitted" = "系统拒绝读取遥控器按键。请检查输入监控权限或重启遥控搭子。";
 "button_mapping.error.power_suppression_failed" = "无法安全接管遥控器开关机键";
 "button_mapping.status.connected_fallback" = "按键功能已连接";
@@ -186,18 +186,18 @@
 "action.previous_command_left" = "上一曲";
 "action.next_command_right" = "下一曲";
 "action.custom_shortcut" = "自定义快捷键";
-"action.open_custom_application" = "打开自定义 APP";
+"action.open_custom_application" = "打开自定义应用";
 "action.open_url" = "打开网址 / URL Scheme";
 "action.toggle_temporary_voice_shortcut" = "临时切换语音键快捷键";
 "open_url.input_title" = "目标网址或 URL Scheme";
 "open_url.placeholder" = "https://example.com 或 shortcuts://run-shortcut?name=快捷指令名称";
 "open_url.help" = "支持网页链接（https://）或应用协议（如 shortcuts://run-shortcut?name=...）。可借由系统「快捷指令」实现安全的多步组合动作。";
-"open_url.invalid_hint" = "请输入有效的网址或协议链接（例如 https://... 或 shortcuts://...），暂不支持本地 file:// 等危险协议。";
+"open_url.invalid_hint" = "请输入有效的网址或 URL Scheme（例如 https://... 或 shortcuts://...），暂不支持本地 file:// 等受限协议。";
 "open_url.shortcuts_name_placeholder" = "快捷指令名称（例如：早安工作流）";
-"open_url.shortcuts_generate" = "根据快捷指令名字生成";
+"open_url.shortcuts_generate" = "根据快捷指令名称生成";
 "open_url.not_configured" = "未设置网址";
 "open_url.test" = "测试打开";
-"open_url.test_failed" = "系统未能打开该链接，请检查网址或协议拼写，以及对应的 App 是否已安装。";
+"open_url.test_failed" = "系统未能打开该链接，请检查网址或协议拼写，以及对应的应用是否已安装。";
 "action.toggle_long_recording" = "切换持续录音";
 "action.open_remote_buddy" = "打开遥控搭子";
 "action.open_codex" = "打开 Codex";
@@ -227,12 +227,12 @@
 "button_mapping.action_group.basic_keys" = "基础按键";
 "button_mapping.action_group.system_and_media" = "系统与媒体";
 "button_mapping.action_group.custom" = "自定义动作";
-"button_mapping.action_group.applications" = "打开具体 APP";
-"custom_application.target" = "目标 APP";
-"custom_application.not_configured" = "尚未选择 APP";
-"custom_application.add" = "添加 APP";
-"custom_application.test" = "测试打开 APP";
-"custom_application.picker.title" = "选择要打开的 APP";
+"button_mapping.action_group.applications" = "打开应用";
+"custom_application.target" = "目标应用";
+"custom_application.not_configured" = "尚未选择应用";
+"custom_application.add" = "选择应用";
+"custom_application.test" = "测试打开应用";
+"custom_application.picker.title" = "选择要打开的应用";
 "settings.section.connection" = "遥控器连接";
 "settings.section.buttons" = "按键映射";
 "settings.section.permissions" = "权限与麦克风";
@@ -257,21 +257,21 @@
 "remote.device.power.external" = "已接电源";
 "remote.device.power.unknown" = "电源状态未知";
 "connection.voice_key_compatibility.title" = "语音键暂时无法使用";
-"connection.voice_key_compatibility.karabiner_detail" = "Karabiner-Elements 可能正在接管遥控器。请打开“设备”，找到“小米蓝牙语音遥控器”，关闭“Modify events”或将设备设为“Ignore”，然后重新检测。";
+"connection.voice_key_compatibility.karabiner_detail" = "Karabiner-Elements 可能正在接管遥控器。请打开其「Devices（设备）」页面，找到你的蓝牙遥控器，关闭「Modify events」或设为「Ignore」，然后重新检测。";
 "connection.voice_key_compatibility.other_detail" = "遥控器可能被其他键盘、鼠标或设备映射工具占用。请检查并暂停相关工具，然后重新检测。";
 "connection.voice_key_compatibility.recheck" = "重新检测语音键";
 "common.status.ready" = "已就绪";
-"connection.voice_tap.enabled" = "点按热键模式（仅当输入工具只支持点按时；与遥控器按键模式无关）";
-"connection.voice_tap.hint_short" = "• 默认保持关闭（推荐）：只要输入工具支持「按住说话」（如豆包输入法、微信输入法、Voice Buddy、Chatterfly），请不要勾选此项，并在输入工具中选长按模式。\n• 无需因遥控器支持点按而开启：无论遥控器是长按还是点按免提，遥控搭子都可以转换成「按住热键」发给输入工具，不要因为想用遥控器的点按模式而勾选此项。\n• 仅以下情况需要勾选：您使用的输入工具不支持长按、只支持「点按一次开始、再按一次结束」（如 Typeless、网易叭哥说、macOS 听写），开启后会在语音开始与结束时各自动点按一次热键。这与遥控器本身支持长按还是点按模式没有关系。";
+"connection.voice_tap.enabled" = "点按模式（仅当输入工具只支持点按时；与遥控器按键模式无关）";
+"connection.voice_tap.hint_short" = "• 默认保持关闭（推荐）：只要输入工具支持「按住说话」（如豆包输入法、微信输入法、Voice Buddy、Chatterfly），请不要勾选此项，并在输入工具中选长按模式。\n• 无需因遥控器支持点按而开启：无论遥控器是长按还是点按免提，遥控搭子都可以转换成「按住热键」发给输入工具，不要因为想用遥控器的点按模式而勾选此项。\n• 仅以下情况需要勾选：你使用的输入工具不支持长按、只支持「点按一次开始、再按一次结束」（如 Typeless、网易叭哥说、macOS 听写），开启后会在语音开始与结束时各自动点按一次热键。这与遥控器本身支持长按还是点按模式没有关系。";
 "connection.voice_tap.hint_short.highlight" = "无需因遥控器支持点按而开启";
-"connection.voice_key_mode.title" = "语音热键";
+"connection.voice_key_mode.title" = "语音快捷键";
 "connection.voice_key.mode.fn" = "Fn/地球键";
 "connection.voice_key.mode.left_command" = "左 Command (⌘)";
 "connection.voice_key.mode.right_command" = "右 Command (⌘)";
 "connection.voice_key.mode.left_option" = "左 Option (⌥)";
 "connection.voice_key.mode.right_option" = "右 Option (⌥)";
-"connection.voice_key_mode.help" = "下一步请在输入工具中设置相同语音热键和录音方式（建议尽量不要选用 Fn 键，容易被 macOS 系统地球键、微信等应用占用冲突）。";
-"connection.voice_key_mode.help.highlight" = "设置相同语音热键和录音方式";
+"connection.voice_key_mode.help" = "下一步请在输入工具中设置相同语音快捷键和录音方式（建议尽量不要选用 Fn 键，容易被 macOS 系统地球键、微信等应用占用冲突）。";
+"connection.voice_key_mode.help.highlight" = "设置相同语音快捷键和录音方式";
 "connection.voice_key_mode.fn_caution_help" = "建议尽量不要选用 Fn 键（除 macOS 系统听写外）：Fn 键极易被 macOS 系统、微信等各类应用占用冲突，推荐改用 Ctrl (⌃) + Shift (⇧) + R。";
 "onboarding.voice_trigger.save_hint" = "通过后续语音测试后，新设置才会生效。";
 "connection.voice_key_mode.command_permission" = "修饰键模式需要辅助功能权限";
@@ -302,7 +302,7 @@
 "permission.action.request" = "请求权限";
 "permission.action.open_settings" = "打开系统设置";
 "permission.accessibility.title" = "辅助功能";
-"permission.accessibility.description" = "定位并聚焦当前 App 的输入框，以及操作界面控件。";
+"permission.accessibility.description" = "定位并聚焦当前应用的输入框，以及操作界面控件。";
 "permission.accessibility.device_control.title" = "设备控制和数据访问";
 "permission.accessibility.split.title" = "无障碍";
 "permission.post_event.title" = "发送全局快捷键";
@@ -314,13 +314,13 @@
 "permission.post_event.setup.split" = "用于唤起语音输入和执行遥控器映射的快捷键。macOS 27.3 没有单独的轻量开关，须前往「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」，如未列出遥控搭子点「＋」添加，选择「Override System Protections」（也称「Bypass System Protections／绕过系统保护」），必要时重启遥控搭子。该项权限覆盖整台 Mac，遥控搭子仅用于模拟按键，不做其他操作。";
 "onboarding.permissions.detail.permissions_only" = "先完成四项权限检查，再继续。";
 "onboarding.side.permissions_only" = "权限检查";
-"permissions.upgrade_identity_help" = "如果升级后权限失效，请将遥控搭子保留在“应用程序”中，并重新授予缺失的权限。";
+"permissions.upgrade_identity_help" = "如果升级后权限失效，请将遥控搭子保留在「应用程序」中，并重新授予缺失的权限。";
 "diagnostics.logs.title" = "应用日志";
 "diagnostics.logs.enabled.title" = "启用排错日志";
 "diagnostics.logs.enabled.detail" = "仅在需要排查问题时开启；平时可关闭以停止写入本地日志文件。";
 "diagnostics.logs.privacy" = "诊断日志仅保存在本机，永不上传。";
 "diagnostics.logs.last_entry" = "打开本地日志，或复制诊断信息（最多附带最近 300 行日志）。";
-"diagnostics.logs.show_in_finder" = "在 Finder 中显示日志";
+"diagnostics.logs.show_in_finder" = "在访达中显示日志";
 "diagnostics.logs.copy_summary" = "复制诊断信息";
 "common.status.connected" = "已连接";
 "shortcut.editor.not_recorded" = "尚未录入";
@@ -347,7 +347,7 @@
 "common.action.choose" = "选择";
 "common.action.continue" = "继续";
 "menu.open_settings" = "打开设置…";
-"menu.reset_voice_state" = "复位语音状态";
+"menu.reset_voice_state" = "重置语音收音状态";
 "menu.system_microphone" = "系统默认麦克风";
 "menu.system_microphone.note" = "一般无需修改，在语音输入工具内选麦即可\n此处的改动会影响所有应用";
 "menu.system_microphone.none" = "未检测到可用麦克风";
@@ -381,17 +381,17 @@
 "settings.overview.disconnected" = "未连接";
 "settings.overview.not_configured" = "未设置";
 "settings.overview.integration_unavailable" = "%@ 不可用";
-"voice_tool.unavailable.alert.title" = "无法使用“%@”进行语音输入";
-"voice_tool.unavailable.alert.message" = "当前选择的“%@”未安装或未在系统输入法中启用，按下语音键无法启动输入。请前往“输入法集成”重新选择或配置其他语音工具。";
-"voice_tool.application_unavailable.alert.message" = "当前选择的“%@”未安装，按下语音键无法启动输入。请前往“输入法集成”重新选择或配置其他语音工具。";
-"voice_tool.switch_failed.alert.title" = "无法切换到“%@”";
-"voice_tool.switch_failed.alert.message" = "未能完成向“%@”的输入法切换，按下语音键无法启动输入。请稍后重试，或前往“输入法集成”检查或重新选择其他语音工具。";
+"voice_tool.unavailable.alert.title" = "无法使用「%@」进行语音输入";
+"voice_tool.unavailable.alert.message" = "当前选择的「%@」未安装或未在系统输入法中启用，按下语音键无法启动输入。请前往「输入法集成」重新选择或配置其他语音工具。";
+"voice_tool.application_unavailable.alert.message" = "当前选择的「%@」未安装，按下语音键无法启动输入。请前往「输入法集成」重新选择或配置其他语音工具。";
+"voice_tool.switch_failed.alert.title" = "无法切换到「%@」";
+"voice_tool.switch_failed.alert.message" = "未能完成向「%@」的输入法切换，按下语音键无法启动输入。请稍后重试，或前往「输入法集成」检查或重新选择其他语音工具。";
 "voice_tool.unavailable.alert.open_settings" = "前往输入法集成";
 "settings.general.display_group" = "应用显示";
 "settings.general.language_group" = "语言";
 "settings.general.voice_behavior" = "语音收音";
 "about.preferences.voice_auto_stop_duration" = "单次自动停麦时间";
-"about.preferences.voice_auto_stop_duration_help" = "为防止忘记结束收音而持续耗电，G9N9N、T1 等支持免提或保活的遥控器到达该时长后会自动停麦（默认 5 分钟）。";
+"about.preferences.voice_auto_stop_duration_help" = "为防止忘记结束收音而持续耗电，G9N9N、GY3LE、T1 等支持免提或保活的遥控器到达该时长后会自动停麦（默认 5 分钟）。";
 "about.preferences.voice_auto_stop_duration.3m" = "3 分钟";
 "about.preferences.voice_auto_stop_duration.5m" = "5 分钟";
 "about.preferences.voice_auto_stop_duration.10m" = "10 分钟";
@@ -416,7 +416,7 @@
 "about.preferences.show_dock_icon_help" = "关闭后仍可通过菜单栏图标打开遥控搭子。";
 "about.preferences.show_status_bar_icon" = "在菜单栏中显示应用图标";
 "about.preferences.show_status_bar_icon_help" = "如果 Dock 和菜单栏图标都已关闭，可再次启动遥控搭子来打开设置。";
-"about.preferences.both_icons_hidden_warning" = "当前 Dock 和菜单栏图标均已关闭：关闭设置窗口后，可从“应用程序”或聚焦搜索再次启动遥控搭子以重新打开设置。";
+"about.preferences.both_icons_hidden_warning" = "当前 Dock 和菜单栏图标均已关闭：关闭设置窗口后，可从「应用程序」或聚焦搜索再次启动遥控搭子以重新打开设置。";
 "about.preferences.status_bar_icon_style" = "菜单栏图标样式";
 "about.preferences.language" = "应用语言";
 "about.preferences.rc003_voice_extension_test" = "测试长时间语音功能";
@@ -425,7 +425,7 @@
 "about.info.build" = "构建号";
 "about.info.architecture" = "芯片架构";
 "about.info.updates" = "软件更新";
-"about.info.project" = "项目介绍与链接";
+"about.info.project" = "相关链接";
 "about.info.website_downloads" = "官网直接下载";
 "about.info.open_website_downloads" = "前往官网下载";
 "about.info.releases" = "GitHub 发布下载";
@@ -455,10 +455,10 @@
 "common.action.hide_others" = "隐藏其他";
 "common.action.show_all" = "全部显示";
 "common.action.minimize" = "最小化";
-"about.preferences.open_main_window_at_launch" = "启动时自动打开主面板";
-"about.preferences.open_main_window_help" = "关闭后普通启动仅保留菜单栏入口；更新完成后仍会显示主面板。";
+"about.preferences.open_main_window_at_launch" = "启动时自动打开设置窗口";
+"about.preferences.open_main_window_help" = "关闭后普通启动不自动弹出窗口；更新完成后仍会打开设置窗口。";
 "about.preferences.launch_at_login" = "登录时自动启动";
-"about.preferences.launch_at_login_help" = "登录此 Mac 后自动启动遥控搭子。默认关闭。";
+"about.preferences.launch_at_login_help" = "登录此 Mac 后自动启动遥控搭子。";
 "about.preferences.launch_at_login_requires_approval" = "macOS 需要你的允许，才能在登录时自动启动遥控搭子。";
 "about.preferences.launch_at_login_update_failed" = "无法更新登录项，请重试。";
 "about.preferences.launch_at_login_open_system_settings" = "打开登录项设置";
@@ -470,7 +470,7 @@
 "onboarding.action.open_app" = "打开遥控搭子";
 "onboarding.voice_tool.title" = "你准备在哪个工具里说话？";
 "onboarding.voice_tool.detail" = "选择输入工具，并按右侧说明完成设置。";
-"onboarding.voice_tool.none_detected" = "未检测到已安装的微信输入法、豆包输入法、腾讯Chatterfly、Voice Buddy、网易叭哥说、Typeless 或 Wispr Flow。你仍可选择“其他语音工具”，但请先安装并打开一个支持语音输入的工具。";
+"onboarding.voice_tool.none_detected" = "未检测到已安装的微信输入法、豆包输入法、腾讯 Chatterfly、Voice Buddy、网易叭哥说、Typeless 或 Wispr Flow。你仍可选择「其他语音工具」，但请先安装并打开一个支持语音输入的工具。";
 "onboarding.voice_tool.unselected.title" = "尚未选择";
 "onboarding.voice_tool.unselected.detail" = "尚未选择常用语音工具。";
 "onboarding.voice_tool.doubao.title" = "豆包输入法";
@@ -485,8 +485,8 @@
 "onboarding.voice_tool.other.detail" = "用于其他语音输入工具、语音助手或独立录音软件。";
 "onboarding.voice_tool.other.setup_detail" = "兼容语音输入工具，以及系统 Siri、微信 AI 录音笔等不向输入框写入文字的工具；如果该工具支持「按住说话」，建议优先使用长按模式，避免点按模式出现开关不同步。若工具本身没有选麦设置，可在「系统设置 → 声音 → 输入」中选择 Remote Buddy Mic。";
 "onboarding.voice_tool.status.not_installed" = "尚未安装";
-"onboarding.voice_tool.runtime.not_running" = "%@ 尚未运行。遥控搭子已尝试在后台打开；请点击“重新打开”后再测试。";
-"onboarding.voice_tool.runtime.unknown" = "请点击“重新打开”，启动 %@ 后再测试。";
+"onboarding.voice_tool.runtime.not_running" = "%@ 尚未运行。遥控搭子已尝试在后台打开；请点击「重新打开」后再测试。";
+"onboarding.voice_tool.runtime.unknown" = "请点击「重新打开」，启动 %@ 后再测试。";
 "onboarding.voice_tool.runtime.reopen" = "重新打开";
 "onboarding.voice_tool.doubao.install_detail" = "豆包输入法未安装，安装后回到此页重新检测。";
 "onboarding.voice_tool.doubao.install" = "安装豆包输入法";
@@ -494,45 +494,45 @@
 "onboarding.voice_tool.guide.detail" = "只显示当前工具需要的设置；遥控搭子不会自动修改第三方工具。";
 "onboarding.voice_tool.guide.continue_hint" = "请先查看右侧的每一个设置步骤，再继续。";
 "onboarding.voice_tool.guide.progress" = "已查看 %1$@ / 共 %2$@ 项";
-"onboarding.voice_tool.guide.microphone_detail" = "在%@的语音输入设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 “%@”。";
+"onboarding.voice_tool.guide.microphone_detail" = "在%@的语音输入设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 「%@」。";
 "onboarding.voice_tool.guide.match_shortcut" = "热键：%@ · 模式：%@";
 "onboarding.voice_tool.guide.select_step" = "请点击右侧步骤，查看对应设置说明。";
 "onboarding.voice_tool.guide.select_doubao" = "选择豆包输入法";
-"onboarding.voice_tool.guide.configure_doubao" = "设置豆包语音热键";
+"onboarding.voice_tool.guide.configure_doubao" = "设置豆包语音快捷键";
 "onboarding.voice_tool.guide.select_weixin" = "选择微信输入法";
-"onboarding.voice_tool.guide.configure_weixin" = "设置微信输入法语音热键";
+"onboarding.voice_tool.guide.configure_weixin" = "设置微信输入法语音快捷键";
 "onboarding.voice_tool.guide.open_bageshuo" = "打开网易叭哥说设置";
-"onboarding.voice_tool.guide.open_bageshuo.detail" = "在菜单栏点击网易叭哥说图标，选择“设置”。";
-"onboarding.voice_tool.guide.configure_bageshuo" = "设置语音热键";
-"onboarding.voice_tool.guide.configure_bageshuo.detail" = "在设置 → 快捷键中，将“语音润色快捷键”设为“%@”，使用按一下开始、再按一下结束模式。遥控器的点按转换状态以当前方案为准。";
+"onboarding.voice_tool.guide.open_bageshuo.detail" = "在菜单栏点击网易叭哥说图标，选择「设置」。";
+"onboarding.voice_tool.guide.configure_bageshuo" = "设置语音快捷键";
+"onboarding.voice_tool.guide.configure_bageshuo.detail" = "在设置 → 快捷键中，将「语音润色快捷键」设为「%@」，使用按一下开始、再按一下结束模式。遥控器的点按转换状态以当前方案为准。";
 "onboarding.voice_tool.guide.open_typeless" = "打开 Typeless";
 "onboarding.voice_tool.guide.open_typeless.detail" = "启动 Typeless，并保持它在后台运行。";
 "onboarding.voice_tool.guide.configure_typeless" = "设置 Typeless 语音快捷键";
-"onboarding.voice_tool.guide.screenshot.typeless_settings" = "在 Typeless → 设置 → 快捷键 → 语音输入中，将快捷键设为“%@”（按一下开始、再按一下结束模式；遥控器点按转换以当前方案为准）。";
+"onboarding.voice_tool.guide.screenshot.typeless_settings" = "在 Typeless → 设置 → 快捷键 → 语音输入中，将快捷键设为「%@」（按一下开始、再按一下结束模式；遥控器点按转换以当前方案为准）。";
 "onboarding.voice_tool.guide.screenshot.typeless_input_microphone" = "在 Typeless → 设置 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.open_wispr_flow" = "打开 Wispr Flow";
 "onboarding.voice_tool.guide.open_wispr_flow.detail" = "启动 Wispr Flow 并保持它在后台运行。";
 "onboarding.voice_tool.guide.configure_wispr_flow" = "设置 Wispr Flow 语音快捷键";
-"onboarding.voice_tool.guide.screenshot.wispr_flow_settings" = "在 Wispr Flow → Settings → General 中，点击 Shortcuts 旁的 Change，将 Push to talk 设为“%@”。按住快捷键说话，松开结束。";
+"onboarding.voice_tool.guide.screenshot.wispr_flow_settings" = "在 Wispr Flow → Settings → General 中，点击 Shortcuts 旁的 Change，将 Push to talk 设为「%@」。按住快捷键说话，松开结束。";
 "onboarding.voice_tool.guide.screenshot.wispr_flow_input_microphone" = "在 Wispr Flow → Settings → General 中，点击 Microphone 旁的 Change。先试用 Auto-detect。如果 Wispr Flow 选错麦克风，或语音测试收不到遥控器声音，请直接选择 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.open_other" = "打开语音工具";
 "onboarding.voice_tool.guide.open_other.detail" = "启动你准备使用的语音工具，并确认它支持语音输入。";
-"onboarding.voice_tool.guide.configure_other" = "设置匹配的语音热键";
-"onboarding.voice_tool.guide.configure_other.detail" = "在工具自己的设置中，将语音输入快捷键设为“%@”，并使录音触发模式与本页选择一致（若工具支持按住说话，推荐双方均用长按模式，避免点按开关不同步）。";
+"onboarding.voice_tool.guide.configure_other" = "设置匹配的语音快捷键";
+"onboarding.voice_tool.guide.configure_other.detail" = "在工具自己的设置中，将语音输入快捷键设为「%@」，并使录音触发模式与本页选择一致（若工具支持按住说话，推荐双方均用长按模式，避免点按开关不同步）。";
 "onboarding.voice_tool.guide.select_microphone.detail" = "在输入工具的麦克风设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.release_system_fn" = "检查系统 Fn 设置";
 "onboarding.voice_tool.guide.image_missing" = "当前安装包缺少设置图片，请安装最新的完整安装包。";
 "onboarding.voice_tool.system_fn.ready" = "系统已释放 Fn";
 "onboarding.voice_tool.system_fn.conflict" = "系统仍在使用 Fn";
-"onboarding.voice_tool.system_fn.detail" = "打开系统设置 → 键盘，把“按下 Fn/地球键时”改为“不执行任何操作”。";
+"onboarding.voice_tool.system_fn.detail" = "打开系统设置 → 键盘，把「按下 Fn/地球键时」改为「不执行任何操作」。";
 "onboarding.voice_tool.system_fn.open_settings" = "打开键盘设置";
 "onboarding.voice_tool.bageshuo.title" = "网易叭哥说";
-"onboarding.voice_tool.bageshuo.detail" = "网易AI语音输入，端到端极速上屏与智能润色。";
+"onboarding.voice_tool.bageshuo.detail" = "网易 AI 语音输入工具，支持实时语音转写与文本润色。";
 "onboarding.voice_tool.bageshuo.install" = "前往网易叭哥说官网";
 "onboarding.voice_tool.bageshuo.install_detail" = "未检测到已安装的网易叭哥说：";
-"onboarding.voice_tool.tap_banner" = "已启用点按转换：收音开始时点按一次“%@”，收音结束且尾部音频送完后再点按一次。请按遥控器的正常方式开始和结束收音。";
+"onboarding.voice_tool.tap_banner" = "已启用点按转换：收音开始时点按一次「%@」，收音结束且尾部音频送完后再点按一次。请按遥控器的正常方式开始和结束收音。";
 "onboarding.control_source.title" = "选择遥控器型号";
-"onboarding.control_source.detail" = "请选择要使用的遥控器，然后点击“继续”。";
+"onboarding.control_source.detail" = "请选择要使用的遥控器，然后点击「继续」。";
 "onboarding.control_source.missing_model_title" = "没有看到你的遥控器型号？";
 "onboarding.control_source.missing_model_hint" = "可前往「设置 → 关于 → 检测新遥控器」采集并提交硬件信息报告（仅含蓝牙与按键协议元数据，不含音频内容），我们将据此评估并在未来版本中增加支持。";
 "onboarding.control_source.unselected.title" = "尚未选择";
@@ -558,17 +558,17 @@
 "onboarding.remote.first_pairing.wake" = "长按 TV 键约 2 秒，直到遥控器底部白灯开始闪烁。";
 "onboarding.remote.first_pairing.pair" = "同时长按 Home（主页）+ Menu（菜单）键，进入蓝牙配对模式。";
 "onboarding.remote.siri_pairing.title" = "首次连接苹果遥控器";
-"onboarding.remote.siri_pairing.first" = "打开“系统设置 → 蓝牙”，让苹果遥控器靠近 Mac。";
+"onboarding.remote.siri_pairing.first" = "打开「系统设置 → 蓝牙」，让苹果遥控器靠近 Mac。";
 "onboarding.remote.siri_pairing.second" = "同时按住返回键和音量加键约 5 秒，看到遥控器后完成连接。";
-"onboarding.remote.siri_pairing.third" = "蓝牙名称可能不会显示为“苹果遥控器”。重置后请关注蓝牙列表中新出现的设备，不要只按名称判断。";
+"onboarding.remote.siri_pairing.third" = "蓝牙名称可能不会显示为「苹果遥控器」。重置后请关注蓝牙列表中新出现的设备，不要只按名称判断。";
 "onboarding.remote.chromecast_pairing.title" = "Google 遥控器配对（G9N9N）";
 "onboarding.remote.google_streamer_pairing.title" = "Google 遥控器配对（GY3LE）";
-"onboarding.remote.chromecast_pairing.first" = "打开“系统设置 → 蓝牙”，将遥控器靠近 Mac。";
+"onboarding.remote.chromecast_pairing.first" = "打开「系统设置 → 蓝牙」，将遥控器靠近 Mac。";
 "onboarding.remote.chromecast_pairing.second" = "同时按住返回（Back）和主页（Home）约 3 秒，直到指示灯开始闪烁。";
 "onboarding.remote.t1_pairing.title" = "配对 T1 飞鼠键盘遥控器（及同款兼容版）";
-"onboarding.remote.t1_pairing.first" = "打开“系统设置 → 蓝牙”，将遥控器靠近 Mac。";
+"onboarding.remote.t1_pairing.first" = "打开「系统设置 → 蓝牙」，将遥控器靠近 Mac。";
 "onboarding.remote.t1_pairing.second" = "同时长按主页（Home）+ 返回（Back）键，直到指示灯进入慢闪蓝牙配对状态。";
-"onboarding.remote.t1_pairing.third" = "在蓝牙列表中连接“T1-Remote”（或对应兼容名称），连接后短按确认键或方向键测试。";
+"onboarding.remote.t1_pairing.third" = "在蓝牙列表中连接「T1-Remote」（或对应兼容名称），连接后短按确认键或方向键测试。";
 "onboarding.remote.connected" = "所选遥控器已连接";
 "onboarding.remote.connected_detail" = "遥控搭子已与遥控器建立可用连接。";
 "onboarding.remote.hid_connected" = "已识别实体遥控器";
@@ -592,7 +592,7 @@
 "onboarding.voice_tool.guide.select_microphone" = "选择输入工具的麦克风";
 "onboarding.voice_test.placeholder" = "试着说：遥控搭子已经连接成功";
 "onboarding.voice_test.waiting_voice" = "先点一下输入框，再用语音键开始收音。";
-"onboarding.voice_test.t1_tap_explanation" = "按一下 T1 语音键开始说话，再按一下结束。应用会在开始和送完尾部音频后，分别点按一次“%@”。";
+"onboarding.voice_test.t1_tap_explanation" = "按一下 T1 语音键开始说话，再按一下结束。应用会在开始和送完尾部音频后，分别点按一次「%@」。";
 "onboarding.voice_test.receiving" = "已收到语音音频。说完后，%@结束收音。";
 "onboarding.voice_test.waiting_samples" = "收音已开始，请对着遥控器说一句话。";
 "onboarding.voice_test.waiting_audio_delivery" = "收音已结束，正在验证音频传输…";
@@ -610,7 +610,7 @@
 "onboarding.controls.chromecast.detail" = "在 Chromecast 遥控器上连续按下三个不同的普通按键，例如方向、确定、返回、主页、静音或音量。";
 "onboarding.controls.google_streamer.detail" = "在 Google TV Streamer 遥控器上连续按下三个不同的普通按键，例如方向、确定、返回、主页、静音、音量或星号键。";
 "onboarding.controls.t1.detail" = "在 T1 遥控器正面连续按下三个不同的可映射按键，例如返回、主页、菜单、静音、音量或电源键。";
-"onboarding.controls.mobile_slot" = "第 %@ 个不同控制";
+"onboarding.controls.mobile_slot" = "第 %@ 个普通按键";
 "onboarding.controls.ready" = "按键检测通过";
 "onboarding.secure_input.title" = "系统安全输入可能影响遥控器按键";
 "onboarding.secure_input.detail" = "请退出正在输入密码或使用安全键盘输入的应用，然后重新检测。";
@@ -650,25 +650,26 @@
 "onboarding.recovery.action.back_to_permissions" = "返回权限检查";
 "permission.post_event_restricted.banner.title" = "系统限制了全局模拟按键权限";
 "onboarding.recovery.permission.desynced.title" = "系统权限状态可能需要刷新";
-"onboarding.recovery.permission.desynced.detail" = "系统显示权限已授予，但蓝牙或遥控器按键读取仍被 macOS 拒绝。请打开“隐私与安全性”，将蓝牙、输入监控和辅助功能关闭后重新开启，然后重试。";
-"onboarding.recovery.permission.desynced.detail.with_restart" = "系统显示权限已授予，但蓝牙或遥控器按键读取仍被 macOS 拒绝。请先打开“隐私与安全性”，将蓝牙、输入监控和辅助功能关闭后重新开启；若仍无效，可尝试重启遥控搭子。";
+"onboarding.recovery.permission.desynced.detail" = "系统显示权限已授予，但蓝牙或遥控器按键读取仍被 macOS 拒绝。请打开「隐私与安全性」，将蓝牙、输入监控和辅助功能关闭后重新开启，然后重试。";
+"onboarding.recovery.permission.desynced.detail.with_restart" = "系统显示权限已授予，但蓝牙或遥控器按键读取仍被 macOS 拒绝。请先打开「隐私与安全性」，将蓝牙、输入监控和辅助功能关闭后重新开启；若仍无效，可尝试重启遥控搭子。";
 "permission.desync.banner.title" = "系统权限状态可能需要刷新";
-"permission.desync.banner.detail" = "系统显示权限已授予，但实际访问蓝牙或读取遥控器按键仍被 macOS 拒绝（常见于应用覆盖更新、电脑睡眠唤醒或应用签名信任状态刷新后）。请先打开“隐私与安全性”重新开关对应权限，然后点击“重新检测”。";
-"permission.desync.banner.detail.with_restart" = "系统显示权限已授予，但实际访问蓝牙或读取遥控器按键仍被 macOS 拒绝（常见于应用覆盖更新、电脑睡眠唤醒或应用签名信任状态刷新后）。请先打开“隐私与安全性”重新开关对应权限；若仍未生效，可尝试重启遥控搭子。";
+"permission.desync.banner.detail" = "系统显示权限已授予，但实际访问蓝牙或读取遥控器按键仍被 macOS 拒绝（常见于应用覆盖更新、电脑睡眠唤醒或应用签名信任状态刷新后）。请先打开「隐私与安全性」重新开关对应权限，然后点击「重新检测」。";
+"permission.desync.banner.detail.with_restart" = "系统显示权限已授予，但实际访问蓝牙或读取遥控器按键仍被 macOS 拒绝（常见于应用覆盖更新、电脑睡眠唤醒或应用签名信任状态刷新后）。请先打开「隐私与安全性」重新开关对应权限；若仍未生效，可尝试重启遥控搭子。";
 "permission.desync.action.restart" = "重启遥控搭子";
 "permission.desync.action.open_settings" = "打开隐私与安全性设置";
+"permission.desync.action.recheck" = "重新检测";
 "permission.desync.restart_confirm.title" = "确认重启遥控搭子？";
 "permission.desync.restart_confirm.message" = "重启会中断当前正在进行的语音输入，并重新打开遥控搭子。";
 "onboarding.remote.permission_desync.title" = "系统权限状态可能需要刷新";
-"onboarding.remote.permission_desync.detail" = "权限显示已开启，但 macOS 仍在拦截蓝牙或按键读取。请使用下方入口打开“隐私与安全性”，关闭并重新开启对应权限。";
-"onboarding.remote.permission_desync.detail.with_restart" = "权限显示已开启，但 macOS 仍在拦截蓝牙或按键读取。请先在下方打开“隐私与安全性”重新开关对应权限，必要时再重启遥控搭子。";
+"onboarding.remote.permission_desync.detail" = "权限显示已开启，但 macOS 仍在拦截蓝牙或按键读取。请使用下方入口打开「隐私与安全性」，关闭并重新开启对应权限。";
+"onboarding.remote.permission_desync.detail.with_restart" = "权限显示已开启，但 macOS 仍在拦截蓝牙或按键读取。请先在下方打开「隐私与安全性」重新开关对应权限，必要时再重启遥控搭子。";
 "onboarding.remote.bluetooth_denied.title" = "遥控搭子的蓝牙权限未开启";
-"onboarding.remote.bluetooth_denied.detail" = "请在“系统设置 -> 隐私与安全性 -> 蓝牙”中允许遥控搭子使用蓝牙，才能搜索并连接遥控器。";
+"onboarding.remote.bluetooth_denied.detail" = "请在「系统设置 → 隐私与安全性 → 蓝牙」中允许遥控搭子使用蓝牙，才能搜索并连接遥控器。";
 "onboarding.remote.input_not_permitted.title" = "系统拒绝读取遥控器按键";
-"onboarding.remote.input_not_permitted.detail" = "请在系统设置中检查“输入监控”权限；若刚刚更新过权限或应用，请重启遥控搭子。";
+"onboarding.remote.input_not_permitted.detail" = "请在系统设置中检查「输入监控」权限；若刚刚更新过权限或应用，请重启遥控搭子。";
 "onboarding.remote.bluetooth_unavailable.detail" = "请确认系统蓝牙已开启，遥控搭子才能发现并连接已配对的遥控器。";
-"onboarding.recovery.remote.not_found.title" = "所选控制方式还没有连接";
-"onboarding.recovery.remote.not_found.detail" = "按照当前页面重新连接实体遥控器、iPhone 或小程序。";
+"onboarding.recovery.remote.not_found.title" = "所选遥控器还没有连接";
+"onboarding.recovery.remote.not_found.detail" = "请先选择遥控器型号，并按当前页面步骤重新连接。";
 "onboarding.recovery.remote.not_found.physical_detail" = "按照当前页面重新连接所选遥控器，然后按一个普通按键。";
 "onboarding.recovery.remote.not_found.action" = "重新连接";
 "onboarding.recovery.remote.button_not_ready.title" = "还没有收到控制按键";
@@ -723,7 +724,7 @@
 "onboarding.recovery.controls.not_confirmed.detail" = "如有需要先重新连接，然后按三个不同的普通按键。";
 "onboarding.recovery.controls.not_confirmed.action" = "重新检测按键";
 "about.preferences.restart_onboarding" = "重新运行设置向导";
-"about.preferences.restart_onboarding_help" = "重新检查权限、遥控器、语音输出设备和语音输入；不会清除现有连接、按键映射或其他设置。";
+"about.preferences.restart_onboarding_help" = "重新检查权限、遥控器、虚拟麦克风和语音工具设置；不会清除现有连接、按键映射或其他配置。";
 "about.preferences.restart_onboarding_action" = "重新运行";
 "common.action.copy" = "复制";
 
@@ -762,7 +763,9 @@
 "common_phrases.panel_hint" = "按键插入对应常用语\n按返回、语音或电源键关闭";
 "common_phrases.panel_hint_back_voice" = "按键插入对应常用语\n按返回或语音键关闭";
 "common_phrases.close" = "关闭常用语";
-"common_phrases.settings_hint" = "在按键映射中绑定“打开常用语快捷面板”。内容只保存在本机；部分编辑器会临时使用剪贴板粘贴，随后尝试恢复原内容。检测到期间复制的新内容时会保留。";
+"common_phrases.more_actions" = "备份与剪贴板";
+"common_phrases.delete_confirm.title" = "确认删除这条常用语？";
+"common_phrases.delete_confirm.message" = "删除后无法恢复，对应按键的绑定也会一并清除。";
 "common_phrases.assign_hint" = "按键分配";
 "common_phrases.key.up" = "上";
 "common_phrases.key.down" = "下";
@@ -794,24 +797,24 @@
 "common_phrases.error.resource_unavailable" = "常用语无法加载。请重新安装；已有内容可从导出的文件恢复。";
 "common_phrases.error.edit_failed" = "无法保存。请检查内容或导入文件格式；原有数据未被修改。";
 "common_phrases.error.no_phrase" = "这个按键尚未分配常用语，请在常用语页面设置。";
-"common_phrases.error.accessibility_required" = "请在系统设置中允许遥控搭子使用“辅助功能（新名称：设备控制和数据访问）”。";
+"common_phrases.error.accessibility_required" = "请在系统设置中允许遥控搭子使用「辅助功能（新名称：设备控制和数据访问）」。";
 "common_phrases.error.input_unavailable" = "无法确认当前输入位置。请先点击目标输入框再试；部分非标准界面应用可能不支持 macOS 辅助功能定位。";
 "common_phrases.error.target_changed" = "输入目标已改变，请重新打开常用语快捷面板。";
 "common_phrases.error.clipboard_write_failed" = "无法安全暂存或写入剪贴板。如系统询问，请允许剪贴板访问后重试。";
-"common_phrases.error.clipboard_permission_required" = "系统当前限制或每次询问剪贴板访问。请在「系统设置 → 隐私与安全性 → 从其他 App 粘贴」中将遥控搭子设为“允许”后重试。";
+"common_phrases.error.clipboard_permission_required" = "系统当前限制或每次询问剪贴板访问。请在「系统设置 → 隐私与安全性 → 从其他 App 粘贴」中将遥控搭子设为「允许」后重试。";
 "common_phrases.error.clipboard_restore_failed" = "粘贴后未能恢复剪贴板，请检查剪贴板内容。";
 "common_phrases.error.paste_failed" = "粘贴指令未能发送。请松开修饰键后重试，并确认辅助功能权限仍已开启。";
 "common_phrases.error.cancelled" = "插入已取消。";
 
 "onboarding.voice_tool.guide.screenshot.doubao_menu" = "在输入法菜单中选择豆包输入法，再打开设置。";
-"onboarding.voice_tool.guide.screenshot.doubao_settings" = "在语音输入中选择「长按模式」（不要选免按模式；点按免提转换由遥控搭子自动完成），将快捷键设为“%@”，开启全局唤起语音。";
+"onboarding.voice_tool.guide.screenshot.doubao_settings" = "在语音输入中选择「长按模式」（不要选免按模式；点按免提转换由遥控搭子自动完成），将快捷键设为「%@」，开启全局唤起语音。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_menu" = "在输入法菜单中选择微信输入法，再打开设置。";
-"onboarding.voice_tool.guide.screenshot.weixin_input_settings" = "在语音输入中将快捷键设为“%@”，录音触发方式优先选择「按住说话」（遥控器点按转换由遥控搭子自动处理），并开启“快捷键全局生效”。";
+"onboarding.voice_tool.guide.screenshot.weixin_input_settings" = "在语音输入中将快捷键设为「%@」，录音触发方式优先选择「按住说话」（遥控器点按转换由遥控搭子自动处理），并开启「快捷键全局生效」。";
 "onboarding.voice_tool.guide.screenshot.bageshuo_menu" = "在菜单栏点击网易叭哥说图标，选择设置。";
-"onboarding.voice_tool.guide.screenshot.bageshuo_settings" = "在设置 → 快捷键中，将“语音润色快捷键”设为“%@”，使用按一下开始、再按一下结束模式。";
+"onboarding.voice_tool.guide.screenshot.bageshuo_settings" = "在设置 → 快捷键中，将「语音润色快捷键」设为「%@」，使用按一下开始、再按一下结束模式。";
 "onboarding.voice_tool.guide.screenshot.system_fn" = "在系统设置的键盘中，将按下🌐键时设为不执行任何操作。";
 "onboarding.voice_tool.guide.screenshot.example_badge" = "仅为示例\n以实际为准";
-"onboarding.voice_tool.guide.screenshot.example_notice" = "注意：上方截图中的快捷键仅为示例，请以你实际设置的快捷键“%@”为准进行设置。";
+"onboarding.voice_tool.guide.screenshot.example_notice" = "注意：上方截图中的快捷键仅为示例，请以你实际设置的快捷键「%@」为准进行设置。";
 
 // Independent setup sections.
 "settings.section.integration" = "输入法集成";
@@ -821,7 +824,7 @@
 "settings.permissions.privacy_title" = "隐私与数据处理";
 "settings.permissions.privacy_detail" = "遥控搭子不采集使用统计，不保存语音识别文本和录音，不上传日志。虚拟麦克风将遥控器音频传给你选择的输入工具。语音识别由该工具提供，遵循它自己的隐私设置。";
 "settings.driver.title" = "虚拟麦克风驱动";
-"settings.driver.detail" = "通过虚拟麦克风（音频回环驱动）将遥控器的声音传递给语音输入工具。";
+"settings.driver.detail" = "通过虚拟麦克风（音频回环驱动）将遥控器采集的语音传入语音工具。";
 "settings.driver.installed" = "已检测到兼容麦克风";
 "settings.driver.missing" = "未检测到兼容麦克风";
 "settings.driver.reload_help" = "如果安装驱动后仍未检测到 Remote Buddy Mic，请重启 Mac，或查看安装说明。";
@@ -834,12 +837,12 @@
 "settings.integration.shortcut_title" = "集成设置";
 "settings.integration.temporary_voice_shortcut" = "临时快捷键：%@";
 "voice_shortcut.switched" = "当前语音键快捷键：%@";
-"settings.integration.bypass_switch_title" = "已开启“快捷键全局生效”";
+"settings.integration.bypass_switch_title" = "已开启「快捷键全局生效」";
 "settings.integration.bypass_switch_detail" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在输入法设置中开启全局语音快捷键。";
-"settings.integration.bypass_switch_title.weixin" = "已开启“快捷键全局生效”";
-"settings.integration.bypass_switch_detail.weixin" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在微信输入法设置中开启“快捷键全局生效”。";
-"settings.integration.bypass_switch_title.doubao" = "已开启“全局唤起语音”";
-"settings.integration.bypass_switch_detail.doubao" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在豆包输入法设置中开启“全局唤起语音”。";
+"settings.integration.bypass_switch_title.weixin" = "已开启「快捷键全局生效」";
+"settings.integration.bypass_switch_detail.weixin" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在微信输入法设置中开启「快捷键全局生效」。";
+"settings.integration.bypass_switch_title.doubao" = "已开启「全局唤起语音」";
+"settings.integration.bypass_switch_detail.doubao" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在豆包输入法设置中开启「全局唤起语音」。";
 
 "remote.device.illustration" = "遥控器示意图";
 
@@ -852,12 +855,12 @@
 "onboarding.voice_tool.voice_buddy.website" = "访问官网 myvoicebuddy.com ↗";
 "onboarding.voice_tool.macos_dictation.title" = "macOS 听写";
 "onboarding.voice_tool.macos_dictation.detail" = "使用系统自带的听写，无需安装第三方工具。";
-"onboarding.voice_tool.dictation_tap_explanation" = "按住遥控器语音键说话，说完松开。遥控搭子会自动连按两次 Fn 启动 macOS 听写，松开后待尾部音频传输完毕，再自动按一次 Fn 结束。软件已自动开启点按转换。";
-"onboarding.voice_tool.t1_dictation_tap_explanation" = "按一下 T1 语音键并松开开始说话，说完后再按一下结束。遥控搭子会自动连按两次 Fn 启动 macOS 听写，第二次按下停止并待尾部音频传输完毕后，再自动按一次 Fn 结束。软件已自动开启点按转换。";
+"onboarding.voice_tool.dictation_tap_explanation" = "按住遥控器语音键说话，说完松开。遥控搭子会自动连按两次 Fn 启动 macOS 听写，松开后待尾部音频传输完毕，再自动按一次 Fn 结束，并已自动开启点按转换。";
+"onboarding.voice_tool.t1_dictation_tap_explanation" = "按一下 T1 语音键并松开开始说话，说完后再按一下结束。遥控搭子会自动连按两次 Fn 启动 macOS 听写，第二次按下停止并待尾部音频传输完毕后，再自动按一次 Fn 结束，并已自动开启点按转换。";
 "onboarding.voice_tool.guide.enable_dictation" = "打开 macOS 听写";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "打开“系统设置 → 键盘 → 听写”，打开听写，并确认系统隐私提示。在“语言”中加入你要说的语言；如果系统需要下载语言支持，请等待下载完成。";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_enable" = "打开「系统设置 → 键盘 → 听写」，打开听写，并确认系统隐私提示。在「语言」中加入你要说的语言；如果系统需要下载语言支持，请等待下载完成。";
 "onboarding.voice_tool.guide.configure_dictation" = "把听写快捷键设为按两下 🌐 键";
-"onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "在“听写 → 快捷键”中选择“按两下 🌐 键”。按住遥控器时连按两次 Fn 开始听写，松开并送完音频后按一次 Fn 结束。请保留系统 🌐 键的听写功能。";
+"onboarding.voice_tool.guide.screenshot.macos_dictation_shortcut" = "在「听写 → 快捷键」中选择「按两下 🌐 键」。按住遥控器时连按两次 Fn 开始听写，松开并送完音频后按一次 Fn 结束。请保留系统 🌐 键的听写功能。";
 "onboarding.voice_tool.guide.screenshot.macos_dictation_microphone" = "在「系统设置 → 键盘 → 听写 → 麦克风来源」中先选「自动」，用遥控器试说一句。如果没有自动选项或听写收不到遥控器声音，请手动选择 Remote Buddy Mic。截图展示的是手动选择。";
 
 "onboarding.step.welcome" = "欢迎";
@@ -870,15 +873,15 @@
 "onboarding.step.complete" = "完成";
 
 "onboarding.voice_tool.guide.open_voice_buddy" = "打开 Voice Buddy";
-"onboarding.voice_tool.guide.open_voice_buddy.detail" = "打开 Voice Buddy（语音搭子）主窗口并切换到“通用”，配置触发按键、与当前遥控器一致的录音触发模式及麦克风输入源。";
-"onboarding.voice_tool.guide.configure_voice_buddy" = "设置触发热键和录音模式";
-"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_fn" = "在 Voice Buddy → 通用 → 快捷键与录音方式中，将触发按键设为“%@”，并让录音触发模式与本页方案一致。";
+"onboarding.voice_tool.guide.open_voice_buddy.detail" = "打开 Voice Buddy（语音搭子）主窗口并切换到「通用」，配置触发按键、与当前遥控器一致的录音触发模式及麦克风输入源。";
+"onboarding.voice_tool.guide.configure_voice_buddy" = "设置语音快捷键和录音模式";
+"onboarding.voice_tool.guide.screenshot.voicebuddy_setting_fn" = "在 Voice Buddy → 通用 → 快捷键与录音方式中，将触发按键设为「%@」，并让录音触发模式与本页方案一致。";
 "onboarding.voice_tool.guide.screenshot.voicebuddy_setting_mic" = "在 Voice Buddy → 通用 → 音频输入与提示中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
 "diagnostics.logs.open_failed" = "无法打开日志文件";
 "diagnostics.logs.open_failed.detail" = "请检查 Library/Logs/RemoteBuddy 目录是否可写，然后重试。";
 "diagnostics.logs.disabled_empty" = "暂无日志文件";
-"diagnostics.logs.disabled_empty.detail" = "当前已关闭排错日志，因此尚未生成日志文件。如需记录，请先开启“启用排错日志”。";
+"diagnostics.logs.disabled_empty.detail" = "当前已关闭排错日志，因此尚未生成日志文件。如需记录，请先开启「启用排错日志」。";
 
 "update.dialog.window" = "软件更新";
 "update.dialog.permission" = "自动检查更新";
@@ -890,9 +893,9 @@
 "update.dialog.found.detail" = "将下载更新，并在完成所需的管理员授权后自动安装并重启。";
 "update.dialog.later" = "稍后提醒";
 "update.dialog.skip" = "跳过此版本";
-"update.dialog.install" = "升级并重启";
+"update.dialog.install" = "安装并重启";
 "update.dialog.not_found" = "暂无可安装的更新";
-"update.dialog.not_found.detail" = "目前暂无适用于此设备的新版本更新。你可以继续使用应用。";
+"update.dialog.not_found.detail" = "目前暂无适用于此 Mac 的新版本更新。你可以继续使用遥控搭子。";
 "update.dialog.error" = "更新未能完成";
 "update.dialog.error.detail" = "请稍后重试。如果问题持续，请检查网络连接或查看更新说明。";
 "update.dialog.downloading" = "正在下载更新…";
@@ -906,15 +909,15 @@
 
 "update.dialog.install_later" = "稍后安装";
 
-"common_phrases.key.ok" = "确认键";
+"common_phrases.key.ok" = "确定";
 
-"button_mapping.unsupported_device" = "此遥控器目前尚未支持。请选择小米、T1-Remote 或 G9N9N 遥控器进行按键设置。";
+"button_mapping.unsupported_device" = "此遥控器暂不支持自定义按键。请选择小米、T1、G9N9N 或 GY3LE 遥控器进行设置。";
 
 "onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "在豆包输入法 → 语音输入 → 麦克风中，选「自动检测」，即可交替使用键盘和遥控器输入。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "在微信输入法 → 语音输入 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "网易叭哥说：在设置 → 常规 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
-"voice_button.status.cleanup_failed" = "语音热键释放失败，请恢复辅助功能权限后重试。";
+"voice_button.status.cleanup_failed" = "语音快捷键释放失败，请恢复辅助功能权限后重试。";
 
 "button_mapping.error.filter_unavailable" = "按键映射已暂停，暂时无法接管遥控器原始按键。请重新检查遥控器输入权限或重连后再试。";
 
@@ -961,7 +964,7 @@
 "google.remote.microphone_refused" = "遥控器拒绝开启麦克风。请重新配对后重试。";
 "google.remote.pairing_required" = "蓝牙配对认证尚未完成。请在 macOS 蓝牙设置中移除并重新配对遥控器，再重新连接。";
 
-"connection.action.add_device" = "添加新设备";
+"connection.action.add_device" = "添加设备";
 "remote.hid_binding.title" = "关联遥控器按键设备";
 "remote.hid_binding.help" = "选择已在系统蓝牙中配对的实际遥控器。保存后会记住它的设备标识，再继续向导测试按键和语音。";
 "remote.hid_binding.empty" = "暂未找到蓝牙按键设备。请先在系统蓝牙设置中配对遥控器，再刷新。";
@@ -971,7 +974,7 @@
 "remote.hid_binding.open" = "按键未识别？关联兼容遥控器";
 "onboarding.remote.choose_device" = "选择本次添加的遥控器";
 
-"settings.driver.fixed_output_help" = "所有设备共用此虚拟麦克风，程序会自动配置语音输出。";
+"settings.driver.fixed_output_help" = "所有遥控器共用此虚拟麦克风，遥控搭子会自动完成音频路由配置。";
 
 "onboarding.voice_prompt.t1.tap" = "按一下 T1 语音键并松开开始说话，说完后再按一下结束（已自动开启点按转换）。";
 "onboarding.voice_prompt.t1.hold" = "按一下 T1 语音键并松开开始说话，说完后再按一下结束（期间遥控搭子会全程替你按住语音键）。";
@@ -991,7 +994,7 @@
 "button_mapping.action.restore_default" = "恢复此项默认";
 "button_mapping.action.restore_default_help" = "将当前触发条件的动作恢复为出厂默认设置。";
 "button_mapping.action.restore_all_defaults" = "恢复所有按键的默认设置";
-"button_mapping.restore_all.title" = "恢复所有按键默认设置";
+"button_mapping.restore_all.title" = "恢复默认设置";
 "button_mapping.restore_all.hint" = "将当前遥控器的所有按键单击、双击、长按及自定义快捷键全部恢复为出厂默认设置。";
 "button_mapping.restore_all.confirm_title" = "确认恢复所有默认设置？";
 "button_mapping.restore_all.confirm_message" = "此操作将把当前遥控器的所有按键动作恢复为出厂默认设置，已录入的自定义快捷键将被清空。此操作无法撤销。";
@@ -1009,8 +1012,8 @@
 
 "connection.device.firmware" = "固件";
 "connection.device.manufacturer" = "制造商";
-"connection.device.manufacturer.unread" = "未读取";
-"connection.device.manufacturer.not_found" = "未读到";
+"connection.device.manufacturer.unread" = "待读取";
+"connection.device.manufacturer.not_found" = "未提供";
 "connection.device.hardware" = "硬件版本";
 "connection.device.software" = "软件版本";
 "connection.device.frame_size" = "音频帧大小";
@@ -1027,7 +1030,7 @@
 
 "remote.remove.action" = "删除设备";
 "remote.remove.confirm_title" = "删除此设备？";
-"remote.remove.confirm_detail" = "将删除“%@”及其在遥控搭子中的按键设置和增益，并停止自动连接。不会删除 macOS 蓝牙配对；使用“添加设备”时，之前删除的设备可能再次被发现。";
+"remote.remove.confirm_detail" = "将删除「%@」及其在遥控搭子中的按键设置和增益，并停止自动连接。不会删除 macOS 蓝牙配对；使用「添加设备」时，之前删除的设备可能再次被发现。";
 
 "onboarding.action.skip" = "跳过设置";
 
@@ -1036,7 +1039,7 @@
 "common_phrases.restore_clipboard_hint" = "粘贴提交后短语保留在剪贴板中。可在此恢复原剪贴板；不会覆盖后来复制的内容。";
 
 "action.repeat_single_click" = "持续连发";
-"button_mapping.hold_repeat.help" = "长按选择“持续连发”时，按住约 0.35 秒后重复执行单击动作，松开即停止。也可以选择下方其他动作，长按时只执行一次；双击设置不受影响。";
+"button_mapping.hold_repeat.help" = "长按选择「持续连发」时，按住约 0.35 秒后重复执行单击动作，松开即停止。也可以选择下方其他动作，长按时只执行一次；双击设置不受影响。";
 
 // Foreground application integration at voice start
 "application_integration.title" = "应用集成";
@@ -1059,7 +1062,7 @@
 "application_integration.status.failed" = "未能定位输入框，正在准备语音输入…";
 "application_integration.status.timed_out" = "输入准备超时，已取消语音输入，请重试。";
 "application_integration.status.cancelled" = "已取消本次语音输入。";
-"application_integration.permission.missing" = "允许“辅助功能”权限后，即可自动定位输入框。";
+"application_integration.permission.missing" = "允许「辅助功能」权限后，即可自动定位输入框。";
 "application_integration.permission.open" = "打开辅助功能设置";
 
 
@@ -1083,20 +1086,22 @@
 "application_integration.custom.detail.ax_named" = "已记录输入框（%@：%@）";
 "application_integration.custom.detail.ax_geometry" = "已记录输入框（%@，按窗口位置匹配）";
 "application_integration.custom.detail.coordinate" = "已记录窗口相对位置回退（横向 %d%%，纵向 %d%%），若窗口布局大改可重新录制。";
-"application_integration.custom.detail.unrecorded" = "尚未录制输入框。点击“录制输入框”后在目标应用中点选目标输入区域即可。";
+"application_integration.custom.detail.unrecorded" = "尚未录制输入框。点击「录制输入框」后在目标应用中点选目标输入区域即可。";
 "application_integration.custom.test_running" = "正在测试…";
 "application_integration.custom.test_focused" = "已成功聚焦";
 "application_integration.custom.test_preserved" = "已保留当前输入焦点";
 "application_integration.custom.test_unavailable" = "未能定位输入框";
 "application_integration.custom.test_open_failed" = "无法打开目标应用";
-"application_integration.custom.notice.built_in" = "“%@”的内置集成已开启；如需自定义聚焦区域，请先关闭其内置开关。";
+"application_integration.custom.notice.built_in" = "「%@」的内置集成已开启；如需自定义聚焦区域，请先关闭其内置开关。";
 "application_integration.custom.notice.own_app" = "不能将遥控搭子自身添加为应用集成目标。";
-"application_integration.custom.notice.duplicate" = "“%@”已在自定义应用列表中。";
+"application_integration.custom.notice.duplicate" = "「%@」已在自定义应用列表中。";
 "application_integration.custom.notice.invalid_bundle" = "所选应用缺少有效的 Bundle Identifier，无法添加。";
-"application_integration.custom.notice.saved_ax" = "已保存“%@”的 Accessibility 输入框配置。";
-"application_integration.custom.notice.saved_coordinate" = "已保存“%@”的窗口位置点击回退配置。";
-"application_integration.custom.notice.open_failed" = "无法打开“%@”，请检查应用是否已安装。";
-"application_integration.custom.notice.timed_out" = "“%@”的输入框录制已超时取消，可随时重试。";
+"application_integration.custom.notice.saved_ax" = "已保存「%@」的辅助功能（AX）输入框配置。";
+"application_integration.custom.notice.saved_coordinate" = "已保存「%@」的窗口位置回退配置。";
+"application_integration.custom.notice.open_failed" = "无法打开「%@」，请检查应用是否已安装。";
+"application_integration.custom.notice.timed_out" = "「%@」的输入框录制已超时取消，可随时重试。";
+"application_integration.custom.delete_confirm.title" = "确认删除此自定义应用？";
+"application_integration.custom.delete_confirm.message" = "将移除「%@」及其已录制的输入框聚焦配置。";
 "application_integration.capture.waiting_app" = "正在等待切换到 %@…";
 "application_integration.capture.waiting_app_detail" = "请确保目标应用位于最前并打开包含输入框的窗口，按 Esc 可取消。";
 "application_integration.capture.waiting_input" = "请在 %@ 中点击目标输入框";
@@ -1104,8 +1109,8 @@
 "application_integration.capture.sensitive_blocked" = "检测到密码或敏感输入框";
 "application_integration.capture.sensitive_blocked_detail" = "出于安全考虑不能录制密码框或敏感输入区域，请改选常规输入框。";
 "application_integration.capture.ax_ready" = "已识别标准输入框";
-"application_integration.capture.ax_detail_named" = "控件：%@ · 标签“%@”。确认无误后点击右侧保存。";
-"application_integration.capture.ax_detail_geometry" = "控件：%@（无文本标签，将结合层级与窗口相对位置匹配）。点击右侧保存。";
+"application_integration.capture.ax_detail_named" = "控件：%@ · 标签「%@」。确认无误后点击「确认保存」。";
+"application_integration.capture.ax_detail_geometry" = "控件：%@（无文本标签，将结合层级与窗口相对位置匹配）。确认无误后点击「确认保存」。";
 "application_integration.capture.coordinate_ready" = "未检测到标准 AX 输入框，可使用位置回退";
 "application_integration.capture.coordinate_detail" = "已记录窗口内点击位置（横向 %d%%，纵向 %d%%）。如果实际上有可用输入框但未聚焦，请先在该输入框内点一下再试。";
 "application_integration.capture.confirm" = "确认保存";
@@ -1117,17 +1122,17 @@
 "onboarding.voice_tool.trigger_incompatible" = "macOS 听写需要 Fn/地球键，请改用 Fn 或选择其他工具。";
 "onboarding.permissions.faq_link" = "权限与麦克风 FAQ ↗";
 "onboarding.control_source.faq_link" = "硬件支持 FAQ ↗";
-"onboarding.voice_trigger.faq_link" = "语音热键 FAQ ↗";
+"onboarding.voice_trigger.faq_link" = "语音快捷键 FAQ ↗";
 "voice_button.status.custom_enabled" = "已启用自定义语音组合键";
 "voice_button.status.custom_pressed" = "语音组合键已按下；收音结束后释放";
 "voice_button.status.custom_released" = "语音组合键已释放";
-"onboarding.step.voiceTrigger" = "语音热键";
-"onboarding.voice_trigger.title" = "选择语音热键";
+"onboarding.step.voiceTrigger" = "语音快捷键";
+"onboarding.voice_trigger.title" = "选择语音快捷键";
 "settings.integration.tap_enabled" = "点按模式：已开启";
 "settings.integration.tap_disabled" = "点按模式：未开启";
 "onboarding.side.microphone" = "Remote Buddy Mic";
 "onboarding.button_help.title" = "按键没反应？";
-"onboarding.button_help.steps" = "1. 确认遥控器有电，并已通过蓝牙连接到这台 Mac。\n2. 点击“重新检测按键”，再按上方提示的普通按键；按键测试页请尝试三个不同按键。\n3. 仍无反应时，检查“系统设置 → 隐私与安全性 → 输入监控”中是否允许遥控搭子。";
+"onboarding.button_help.steps" = "1. 确认遥控器有电，并已通过蓝牙连接到这台 Mac。\n2. 点击「重新检测按键」，再按上方提示的普通按键；按键测试页请尝试三个不同按键。\n3. 仍无反应时，检查「系统设置 → 隐私与安全性 → 输入监控」中是否允许遥控搭子。";
 "onboarding.button_help.copy" = "复制诊断信息以反馈问题";
 "onboarding.audio.state.missing" = "未检测到 Remote Buddy Mic";
 "onboarding.audio.state.preparing" = "正在准备 Remote Buddy Mic…";
@@ -1141,27 +1146,27 @@
 "onboarding.controls.progress" = "已检测到 %@/3 个不同按键";
 "onboarding.voice_tool.choose_required" = "请选择输入工具。";
 "onboarding.voice_tool.install_required" = "请先安装并在系统中启用所选输入工具，再回到此页。";
-"onboarding.voice_tool.tap_required" = "此工具需要点按模式：将当前按住模式改为自动点按语音热键开始和结束，通过语音测试后才生效。";
+"onboarding.voice_tool.tap_required" = "此工具需要点按模式：将当前按住模式改为自动点按语音快捷键开始和结束，通过语音测试后才生效。";
 "onboarding.voice_tool.enable_tap" = "开启点按模式";
 "onboarding.voice_tool.choose_another" = "改选其他工具";
 "onboarding.guide.viewed" = "已查看";
-"onboarding.summary.detail" = "请核对本次配置，点击“打开遥控搭子”完成设置。";
+"onboarding.summary.detail" = "请核对本次配置，点击「打开遥控搭子」完成设置。";
 "onboarding.summary.remote" = "遥控器";
 "onboarding.summary.remote_missing" = "未选择遥控器";
 "onboarding.summary.buttons" = "按键检测";
 "onboarding.summary.passed" = "已通过";
 "onboarding.summary.not_tested" = "尚未验证";
 "onboarding.summary.not_ready" = "未就绪";
-"onboarding.summary.tap_mode" = "点按热键模式";
+"onboarding.summary.tap_mode" = "点按模式";
 "onboarding.diagnostics.copied" = "诊断信息已复制，可粘贴到问题反馈中。";
 "onboarding.diagnostics.copy_failed" = "未能复制诊断信息，请重试。";
-"button_mapping.voice_button.configure" = "请在输入法集成向导中设置语音热键和点按模式。";
+"button_mapping.voice_button.configure" = "请在输入法集成向导中设置语音快捷键和点按模式。";
 "voice.keyboard.help" = "点击修饰键和主键来组合热键，也可以直接录入。左右按键分别设置。";
 "voice.keyboard.choose_keys" = "请选择热键";
 "voice.keyboard.stop_recording" = "停止录入";
 "voice.keyboard.use_shortcut" = "使用此热键";
 "voice.keyboard.space" = "空格";
-"voice.keyboard.title" = "自定义语音热键";
+"voice.keyboard.title" = "自定义语音快捷键";
 
 "shortcut.keyboard.title" = "自定义快捷键";
 "shortcut.keyboard.choose" = "选择快捷键…";
@@ -1183,7 +1188,7 @@
 "shortcut.keyboard.hid_mode.unsupported_help" = "仅带修饰键的组合快捷键（如 Ctrl/Option/Shift/Command + 字母）支持 HID 兼容模式。";
 "shortcut.keyboard.hid_mode.faq_link" = "说明 (FAQ) ↗";
 "shortcut.keyboard.hid_mode.badge" = "HID 兼容";
-"voice.keyboard.caps_unsupported" = "语音热键不支持 Caps Lock，请选择其他按键。";
+"voice.keyboard.caps_unsupported" = "语音快捷键不支持 Caps Lock，请选择其他按键。";
 "shortcut.standalone_modifier.left_control_short" = "左 Ctrl";
 "shortcut.standalone_modifier.right_control_short" = "右 Ctrl";
 
@@ -1191,7 +1196,7 @@
 "onboarding.voice_test.reconfigure" = "返回配置输入工具";
 
 "connection.empty.title" = "尚未添加遥控器";
-"connection.empty.detail" = "点击右上角“添加新设备”，连接你的遥控器。";
+"connection.empty.detail" = "点击右上角「添加设备」，连接你的遥控器。";
 "connection.action.device_comparison" = "硬件支持与选购推荐 (FAQ) ↗";
 
 "onboarding.remote.chromecast.single_waiting_detail" = "先单独按一次确定（OK）键即可完成原生完全支持检测；如果单按无反应，请开启下方蓝牙日志全键兼容并安装描述文件。";
@@ -1210,19 +1215,19 @@
 "connection.g9n9n.voice_button_mode.hold" = "按住说话";
 "connection.g9n9n.voice_button_mode.smart_toggle" = "智能切换";
 "connection.g9n9n.voice_button_mode.hold_help" = "按住 Google Assistant 语音键说话，松开后立即停止收音。";
-"connection.g9n9n.voice_button_mode.smart_toggle_help" = "短按并松开后保持免提收音，再按一次停止（松手瞬间约有 0.2 秒硬件重连间隔）；若按住超过 0.7 秒则松手即停。无需为此开启「点按热键模式」，配合输入工具的长按模式最稳定。";
+"connection.g9n9n.voice_button_mode.smart_toggle_help" = "短按并松开后保持免提收音，再按一次停止（松手瞬间约有 0.2 秒硬件重连间隔）；若按住超过 0.7 秒则松手即停。无需为此开启「点按模式」，配合输入工具的长按模式最稳定。";
 
 // Tencent Chatterfly hold-to-talk integration
-"onboarding.voice_tool.chatterfly.title" = "腾讯Chatterfly";
-"onboarding.voice_tool.chatterfly.detail" = "通过全局语音快捷键，在腾讯Chatterfly 中按住说话、松开结束。";
-"onboarding.voice_tool.chatterfly.website" = "了解并申请体验腾讯Chatterfly ↗";
+"onboarding.voice_tool.chatterfly.title" = "腾讯 Chatterfly";
+"onboarding.voice_tool.chatterfly.detail" = "通过全局语音快捷键，在腾讯 Chatterfly 中按住说话、松开结束。";
+"onboarding.voice_tool.chatterfly.website" = "了解并申请体验腾讯 Chatterfly ↗";
 "onboarding.voice_tool.hold_required" = "此集成使用按住说话，请先关闭点按模式。";
 "onboarding.voice_tool.enable_hold" = "使用按住说话";
-"onboarding.voice_tool.guide.open_chatterfly" = "打开腾讯Chatterfly";
-"onboarding.voice_tool.guide.open_chatterfly.detail" = "安装并启动腾讯Chatterfly，保持它在后台运行，然后打开设置。";
+"onboarding.voice_tool.guide.open_chatterfly" = "打开腾讯 Chatterfly";
+"onboarding.voice_tool.guide.open_chatterfly.detail" = "安装并启动腾讯 Chatterfly，保持它在后台运行，然后打开设置。";
 "onboarding.voice_tool.guide.configure_chatterfly" = "设置语音快捷键与全局可用";
-"onboarding.voice_tool.guide.screenshot.chatterfly_settings" = "在腾讯Chatterfly → 设置 → 语音设置中，将“语音输入”快捷键设为“%@”，并开启“快捷键全局可用”。使用按住说话、松开结束。";
-"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "在腾讯Chatterfly → 设置 → 音频设置 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
+"onboarding.voice_tool.guide.screenshot.chatterfly_settings" = "在腾讯 Chatterfly → 设置 → 语音设置中，将「语音输入」快捷键设为「%@」，并开启「快捷键全局可用」。使用按住说话、松开结束。";
+"onboarding.voice_tool.guide.screenshot.chatterfly_input_microphone" = "在腾讯 Chatterfly → 设置 → 音频设置 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";
 
 // Per-device Connection usage tips
 "connection.device_guide.title" = "使用指南";
@@ -1233,28 +1238,28 @@
 "connection.device_guide.xiaomi.limit.title" = "单次按住上限约 60 秒";
 "connection.device_guide.xiaomi.limit.detail" = "遥控器硬件会在连续按住约 60 秒时自动断流；如需连续口述更久，松手后重新按住即可继续。";
 "connection.device_guide.t1.voice.title" = "按一下开始、再按一次停止（约 %1$@ 分钟安全上限）";
-"connection.device_guide.t1.voice.detail" = "轻按语音键并松手即可免提说话，再按一次语音键停止；系统会在后台自动保活收音，最长约 %1$@ 分钟自动停麦以防忘记关麦耗电（可在“通用”中设置）。";
-"connection.device_guide.t1.hold_compat.title" = "自动兼容按住说话类语音输入法";
-"connection.device_guide.t1.hold_compat.detail" = "收音期间遥控搭子会全程替您按住语音工具快捷键并在停麦时松开，无需持续按住遥控器。";
+"connection.device_guide.t1.voice.detail" = "轻按语音键并松手即可免提说话，再按一次语音键停止；系统会在后台自动保活收音，最长约 %1$@ 分钟自动停麦以防忘记关麦耗电（可在「通用」中设置）。";
+"connection.device_guide.t1.hold_compat.title" = "自动兼容按住说话类语音工具";
+"connection.device_guide.t1.hold_compat.detail" = "收音期间遥控搭子会全程替你按住语音工具快捷键并在停麦时松开，无需持续按住遥控器。";
 "connection.device_guide.g9n9n.led.title" = "底部白灯常亮表示正在传输语音";
 "connection.device_guide.g9n9n.led.detail" = "无论智能切换还是长按说话，只要遥控器麦克风正在开启传输语音，底部白色指示灯就会亮起，停止后熄灭。";
 "connection.device_guide.g9n9n.limit.title" = "两种模式均突破 60 秒（单次上限约 %1$@ 分钟）";
-"connection.device_guide.g9n9n.limit.detail" = "已自动启用硬件保活，智能切换与按住说话均可连续说超 60 秒，并在约 %1$@ 分钟时自动停麦以防忘记关麦耗尽电量（可在“通用”中设置）。";
+"connection.device_guide.g9n9n.limit.detail" = "已自动启用硬件保活，智能切换与按住说话均可连续说超 60 秒，并在约 %1$@ 分钟时自动停麦以防忘记关麦耗尽电量（可在「通用」中设置）。";
 "connection.device_guide.g9n9n.other_key_stops.title" = "免提期间按其他键会结束收音";
 "connection.device_guide.g9n9n.other_key_stops.detail" = "智能切换免提收音时，若按下任意其他实体按键，硬件会直接停止音频流；请等说完再按其他按键。";
 
 // Opt-in G9N9N Bluetooth logging profile compatibility
 "g9n9n.btle_log.toggle" = "启用蓝牙日志全键兼容（需安装 .mobileconfig 描述文件）";
-"g9n9n.btle_log.subtitle" = "默认关闭。专为 0x011B、26.7 或 26.0 等被 macOS BTLEServer 丢弃短报文的 G9N9N 批次准备，开启并安装描述文件后可解锁全部 14 颗普通按键。";
+"g9n9n.btle_log.subtitle" = "默认关闭。适用于被 macOS BTLEServer 丢弃短报文的 Google 遥控器（如 G9N9N 0x011B / FW 26.7 / 26.0 批次或部分 GY3LE），开启并安装描述文件后可解锁全部 14 颗普通按键。";
 "g9n9n.btle_log.status.installed" = "蓝牙日志描述文件已安装";
 "g9n9n.btle_log.status.not_installed" = "未检测到蓝牙日志描述文件";
-"g9n9n.btle_log.status.unknown" = "当前无法确认系统级描述文件状态（可能受查询权限或系统响应限制），日志读取保持未启用；请确认已安装后点击“重新检测”。";
-"g9n9n.btle_log.redacted_warning" = "已检测到被系统拦截的遥控器报文，但内容仍被遮蔽为 <private>，已自动暂停日志读取。请打开内置描述文件并在「系统设置 → 通用 → 设备管理」中安装确认后点击“重新检测”。";
+"g9n9n.btle_log.status.unknown" = "当前无法确认系统级描述文件状态（可能受查询权限或系统响应限制），日志读取保持未启用；请确认已安装后点击「重新检测」。";
+"g9n9n.btle_log.redacted_warning" = "已检测到被系统拦截的遥控器报文，但内容仍被遮蔽为 <private>，已自动暂停日志读取。请打开内置描述文件并在「系统设置 → 通用 → 设备管理」中安装确认后点击「重新检测」。";
 "g9n9n.btle_log.action.install_profile" = "安装描述文件";
 "g9n9n.btle_log.action.open_device_management" = "打开设备管理";
 "g9n9n.btle_log.action.recheck" = "重新检测";
 "g9n9n.btle_log.hid_binding_missing" = "当前尚未关联到该遥控器的 HID 设备，请先点击下方按钮选择对应的遥控器 HID 设备后，再按 OK 测试。";
-"g9n9n.btle_log.privacy_note" = "隐私与范围：描述文件未签名，仅对 com.apple.bluetooth 子系统开启私有日志以便恢复您已绑定 G9N9N 遥控器的丢弃按键；不会读取其他设备、不落盘、不上传，随时可在“设备管理”中移除或关闭上方开关。";
+"g9n9n.btle_log.privacy_note" = "隐私与范围：描述文件未签名，仅对 com.apple.bluetooth 子系统开启私有日志，以便恢复你已绑定 Google 遥控器（如 G9N9N / GY3LE）的丢弃按键；不会读取其他设备、不落盘、不上传，随时可在「设备管理」中移除或关闭上方开关。";
 "connection.device.button_integration" = "按键接入方式";
 "connection.g9n9n.integration.native_hid" = "标准系统 HID（原生）";
 "connection.g9n9n.integration.native_hid_with_gatt" = "标准系统 HID（原生）+ TV 键 GATT";
@@ -1270,7 +1275,7 @@
 "voice.silence_notice.title" = "遥控器仍在免提收音";
 "voice.silence_notice.body" = "已持续 60 秒未收到语音，说完后请再按一次语音键或其他按键结束收音。";
 "voice.audio_stall_stop_notice.title" = "语音输入已自动停止";
-"voice.audio_stall_stop_notice.body" = "持续 %d 秒没有收到语音，系统已主动停止麦克风。请重新按下语音键继续说话。";
+"voice.audio_stall_stop_notice.body" = "持续 %d 秒未收到遥控器发来的语音音频，遥控搭子已自动停止收音。请重新按下语音键继续说话。";
 
 // 动作执行反馈 HUD 与显示设置
 "notice.action.open_system_settings" = "打开系统设置";
@@ -1281,35 +1286,39 @@
 "action_feedback.failure.title" = "「%@」未执行";
 "action_feedback.timeout.title" = "「%@」超时";
 "action_feedback.timeout.context" = "超过 10 秒";
-"action_feedback.timeout.detail" = "目标 App 没有在限定时间内响应。可以重试，或检查 App 是否卡住。";
+"action_feedback.timeout.detail" = "目标应用没有在限定时间内响应。可以重试，或检查应用是否卡住。";
 "action_feedback.failure.permission_denied.context" = "缺少辅助功能权限";
-"action_feedback.failure.permission_denied.detail" = "遥控搭子不能把按键发送到其他 App。允许后再按一次这个键。";
-"action_feedback.failure.target_missing.context" = "找不到目标 App";
-"action_feedback.failure.target_missing.detail" = "App 可能已移动或卸载。重新选择后再试。";
-"action_feedback.failure.target_unavailable.context" = "目标 App 未运行";
-"action_feedback.failure.target_unavailable.detail" = "App 没有运行或已经退出。打开后再按一次这个键。";
+"action_feedback.failure.permission_denied.detail" = "遥控搭子不能把按键发送到其他应用。允许后再按一次这个键。";
+"action_feedback.failure.target_missing.context" = "找不到目标应用";
+"action_feedback.failure.target_missing.detail" = "应用可能已移动或卸载。重新选择后再试。";
+"action_feedback.failure.target_unavailable.context" = "目标应用未运行";
+"action_feedback.failure.target_unavailable.detail" = "应用没有运行或已经退出。打开后再按一次这个键。";
 "action_feedback.failure.shortcut_not_delivered.context" = "快捷键未送达";
-"action_feedback.failure.shortcut_not_delivered.detail" = "系统没有接受这组快捷键。检查是否被其他 App 占用，然后重试。";
+"action_feedback.failure.shortcut_not_delivered.detail" = "系统没有接受这组快捷键。检查是否被其他应用占用，然后重试。";
 "action_feedback.failure.configuration_unavailable.context" = "动作配置不可用";
 "action_feedback.failure.configuration_unavailable.detail" = "动作或依赖缺失。重新选择后再试。";
 "action_feedback.failure.execution_failed.context" = "执行失败";
-"action_feedback.failure.execution_failed.detail" = "动作没有完成。可以重试，或检查目标 App 是否响应。";
+"action_feedback.failure.execution_failed.detail" = "动作没有完成。可以重试，或检查目标应用是否响应。";
 "action_feedback.failure.unknown_result.context" = "结果未知";
 "action_feedback.failure.unknown_result.detail" = "动作已执行，但目标没有返回明确结果。可以重试。";
 "action_feedback.failure.not_started.context" = "动作未启动";
 "action_feedback.failure.not_started.detail" = "动作可能正在执行，或当前不可用。稍后再试。";
-"action_feedback.action.open_application" = "打开 App";
+"action_feedback.action.open_application" = "打开应用";
 "action_feedback.action.reselect" = "重新选择";
 "action_feedback.action.copy_diagnostics" = "复制诊断";
 "action_feedback.action.copied" = "已复制";
-"action_feedback.diagnostics.note" = "不含动作名称、快捷键内容、URL、输入内容或第三方 App 内容。";
+"action_feedback.diagnostics.note" = "不含动作名称、快捷键内容、URL、输入内容或第三方应用内容。";
 "action_feedback.step" = "第 %@ 步";
 "action_feedback.step_of" = "第 %@ 步 / 共 %@ 步";
 "action_feedback.steps" = "共 %@ 步";
 "settings.general.action_feedback.title" = "动作执行结果提示";
-"settings.general.action_feedback.help" = "“关闭所有提示”隐藏成功和失败；“关闭成功提示”只隐藏成功。动作仍会执行，诊断仍会记录。";
+"settings.general.action_feedback.help" = "选择「仅显示失败」时只隐藏成功提示，动作执行与排错日志不受影响。";
 "settings.general.hide_all_action_feedback" = "关闭所有提示";
 "settings.general.hide_success_action_feedback" = "关闭成功提示";
+"settings.general.action_feedback.row_title" = "提示范围";
+"settings.general.action_feedback.mode.all" = "全部显示";
+"settings.general.action_feedback.mode.failures_only" = "仅显示失败";
+"settings.general.action_feedback.mode.off" = "全部关闭";
 
 // 按应用独立按键配置作用域
 "button_mapping.app_scope.title" = "适用应用";
@@ -1319,7 +1328,9 @@
 "button_mapping.app_scope.choose_other" = "选择其他应用…";
 "button_mapping.app_scope.running_apps" = "当前正在运行的应用";
 "button_mapping.app_scope.remove" = "移除此应用";
-"button_mapping.app_scope.editing_hint" = "正在配置当前遥控器在「%@」中的按键：仅该应用在前台时生效；未覆盖的触发方式继续沿用默认，点“恢复默认”可取消覆盖。";
+"button_mapping.app_scope.remove_confirm.title" = "确认移除此应用的专属按键？";
+"button_mapping.app_scope.remove_confirm.message" = "将移除「%@」的专属按键配置，该应用会恢复沿用此遥控器的默认按键映射。";
+"button_mapping.app_scope.editing_hint" = "正在配置此遥控器在「%@」中的专属按键（仅该应用在前台时生效）。未修改的手势仍沿用默认设置；点击「恢复此项默认」可恢复默认。";
 
 // 检测新遥控器向导
 "settings.new_remote_probe.title" = "检测新遥控器";
@@ -1338,20 +1349,20 @@
 "new_remote_probe.select.instructions" = "请先在「系统设置 → 蓝牙」中将新遥控器配对并连接到这台 Mac，然后点击刷新并在下方选中对应的蓝牙与 HID 设备。";
 "new_remote_probe.action.refresh_devices" = "刷新设备";
 "new_remote_probe.select.brand_label" = "遥控器品牌与名称（选填）";
-"new_remote_probe.select.brand_placeholder" = "例如：Google Chromecast 4K Remote / Google TV Streamer Remote";
+"new_remote_probe.select.brand_placeholder" = "例如：Google Chromecast / Streamer";
 "new_remote_probe.select.model_label" = "遥控器型号（选填，建议看电池仓铭牌）";
 "new_remote_probe.select.model_placeholder" = "例如：GY3LE / G9N9N";
 "new_remote_probe.select.notes_label" = "补充文字描述（选填）";
 "new_remote_probe.select.notes_placeholder" = "可描述遥控器外观、特殊按键位置、原配电视上语音键操作方式等";
 "new_remote_probe.select.ble_devices" = "已连接的蓝牙 BLE 设备";
-"new_remote_probe.select.ble_empty" = "未发现已连接的 BLE 遥控器设备。请先在系统蓝牙中连接遥控器，按一下任意键唤醒后再点击“刷新设备”。";
+"new_remote_probe.select.ble_empty" = "未发现已连接的 BLE 遥控器设备。请先在系统蓝牙中连接遥控器，按一下任意键唤醒后再点击「刷新设备」。";
 "new_remote_probe.select.hid_devices" = "已连接的蓝牙 HID 按键设备";
 "new_remote_probe.select.hid_empty" = "未发现已连接的蓝牙 HID 设备。请确认遥控器已连接且已授予输入监控权限。";
 "new_remote_probe.ble.probing" = "正在连接并读取 GATT 服务、设备信息（DIS）与 ATVV 语音能力…";
 "new_remote_probe.ble.completed" = "蓝牙与语音协议基础信息探测完成";
 "new_remote_probe.ble.failed" = "蓝牙探测遇到错误，仍可继续采集 HID 按键或重试";
 "new_remote_probe.ble.retry" = "重新探测";
-"new_remote_probe.buttons.instructions" = "请对下方 12 颗普通标配按键逐一检测（按下实体键、标记“按了无反应”或“无此按钮”），全部有明确结果后才可继续。语音键将在后面的“语音协议”步骤中单独检测。";
+"new_remote_probe.buttons.instructions" = "请对下方 12 颗普通标配按键逐一检测（按下实体键、标记「按了无反应」或「无此按钮」），全部有明确结果后才可继续。语音键将在后面的「语音协议」步骤中单独检测。";
 "new_remote_probe.buttons.standard_section" = "标配按键（必检或标记无此按钮）";
 "new_remote_probe.buttons.progress" = "已完成 %d / %d";
 "new_remote_probe.buttons.remaining_hint" = "还有 %d 个标配按键未测试或标记无此按钮";
@@ -1361,7 +1372,7 @@
 "new_remote_probe.buttons.not_present" = "无此按钮";
 "new_remote_probe.buttons.recent_events" = "最近捕获的键码与 HID 报文";
 "new_remote_probe.buttons.freeform.title" = "自由录入其他按键";
-"new_remote_probe.buttons.freeform.detail" = "点击“录入按钮”，按下实体遥控器上的任意额外按键并输入文字描述（如“静音”、“星号键”、“YouTube”），点“保存”即可记录；如需添加更多键可再次点击“录入按钮”。";
+"new_remote_probe.buttons.freeform.detail" = "点击「录入按钮」，按下实体遥控器上的任意额外按键并输入文字描述（如「静音」、「星号键」、「YouTube」），点「保存」即可记录；如需添加更多键可再次点击「录入按钮」。";
 "new_remote_probe.buttons.freeform.start" = "录入按钮";
 "new_remote_probe.buttons.freeform.waiting" = "请直接按下遥控器上的该按键，再在下方输入文字描述：";
 "new_remote_probe.buttons.freeform.placeholder" = "输入此按键的文字描述，例如：星号自定义键 / YouTube / 信源键";
@@ -1373,11 +1384,11 @@
 "new_remote_probe.voice.listening" = "正在监听遥控器语音键与蓝牙通知…";
 "new_remote_probe.voice.stats_summary" = "音频: %d 包 (%d ms) · 控制帧: %d";
 "new_remote_probe.voice.tap.title" = "测试 1：点按模式（短按松开）";
-"new_remote_probe.voice.tap.detail" = "点击“开始测试”，短按一下语音键并立刻松开，等待 2–3 秒观察音频是否持续传输；如果仍在传输，请再短按一下语音键停止，最后点击“停止测试”。";
+"new_remote_probe.voice.tap.detail" = "点击「开始测试」，短按一下语音键并立刻松开，等待 2–3 秒观察音频是否持续传输；如果仍在传输，请再短按一下语音键停止，最后点击「停止测试」。";
 "new_remote_probe.voice.hold.title" = "测试 2：长按模式（按住说话）";
-"new_remote_probe.voice.hold.detail" = "点击“开始测试”，按住语音键保持 2–3 秒再松开，然后点击“停止测试”。";
+"new_remote_probe.voice.hold.detail" = "点击「开始测试」，按住语音键保持 2–3 秒再松开，然后点击「停止测试」。";
 "new_remote_probe.voice.host_open.title" = "测试 3：软件端主动开麦（Host MIC_OPEN）";
-"new_remote_probe.voice.host_open.detail" = "不要按遥控器任何键，直接点击“开始测试”由电脑发送开麦指令，等待 2 秒观察是否收到音频流或错误码，再点击“停止测试”。";
+"new_remote_probe.voice.host_open.detail" = "不要按遥控器任何键，直接点击「开始测试」由电脑发送开麦指令，等待 2 秒观察是否收到音频流或错误码，再点击「停止测试」。";
 "new_remote_probe.voice.result.not_tested" = "尚未测试";
 "new_remote_probe.voice.result.supported" = "已检测到音频流（支持）";
 "new_remote_probe.voice.result.stops_immediately" = "松手后立即断流（疑似仅支持长按）";
@@ -1395,9 +1406,9 @@
 "new_remote_probe.btle_log.toggle" = "启用 BTLEServer 蓝牙日志辅助捕获";
 "remote.alias.field.title" = "遥控器名称";
 "remote.alias.edit" = "编辑别名";
-"remote.alias.edit_for_device" = "编辑“%1$@”的别名";
+"remote.alias.edit_for_device" = "编辑「%1$@」的别名";
 "remote.alias.sheet.title" = "编辑遥控器别名";
 "remote.alias.sheet.detail" = "为遥控器设置自定义名称，便于区分多个设备。留空将恢复为默认名称（%1$@）。";
-"remote.alias.sheet.placeholder" = "输入别名，例如“家里”或“公司”";
+"remote.alias.sheet.placeholder" = "输入别名，例如「家里」或「公司」";
 "remote.alias.sheet.restore_default" = "恢复默认";
 "remote.alias.sheet.too_long" = "别名最多支持 %1$@ 个字符。";

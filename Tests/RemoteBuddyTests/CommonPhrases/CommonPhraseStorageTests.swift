@@ -639,13 +639,11 @@ struct CommonPhraseOwnershipTests {
         localization.select(.english)
         #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Open Common Phrases Panel")
         #expect(localization.text("common_phrases.adjust") == "Edit Common Phrases")
-        #expect(localization.text("common_phrases.settings_hint").contains("Open Common Phrases Panel"))
         #expect(localization.text("common_phrases.error.target_changed").contains("Open Common Phrases Panel"))
 
         localization.select(.simplifiedChinese)
         #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "打开常用语快捷面板")
         #expect(localization.text("common_phrases.adjust") == "编辑常用语")
-        #expect(localization.text("common_phrases.settings_hint").contains("打开常用语快捷面板"))
         #expect(localization.text("common_phrases.error.target_changed").contains("打开常用语快捷面板"))
 
         #expect(

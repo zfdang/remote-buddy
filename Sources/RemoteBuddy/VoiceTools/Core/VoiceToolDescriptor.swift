@@ -167,7 +167,6 @@ struct VoiceToolDescriptor: Sendable {
     let recommendedMode: VoiceGestureMode?
     let requiredShortcut: VoiceKeyMode?
     let installationProbe: VoiceToolInstallationProbe
-    let evidenceState: VoiceToolEvidenceState
     let supportsNonTextConfirmation: Bool
     let requiresGlobalVoiceConfirmation: Bool
     let functionKeyStartTapCount: Int
@@ -191,7 +190,6 @@ struct VoiceToolDescriptor: Sendable {
         recommendedMode: VoiceGestureMode?,
         requiredShortcut: VoiceKeyMode? = nil,
         installationProbe: VoiceToolInstallationProbe,
-        evidenceState: VoiceToolEvidenceState,
         supportsNonTextConfirmation: Bool = false,
         requiresGlobalVoiceConfirmation: Bool = false,
         functionKeyStartTapCount: Int = 1,
@@ -214,7 +212,6 @@ struct VoiceToolDescriptor: Sendable {
         self.recommendedMode = recommendedMode
         self.requiredShortcut = requiredShortcut
         self.installationProbe = installationProbe
-        self.evidenceState = evidenceState
         self.supportsNonTextConfirmation = supportsNonTextConfirmation
         self.requiresGlobalVoiceConfirmation = requiresGlobalVoiceConfirmation
         self.functionKeyStartTapCount = functionKeyStartTapCount
@@ -236,7 +233,6 @@ struct VoiceToolDescriptor: Sendable {
         defaultShortcutByMode: [:],
         recommendedMode: nil,
         installationProbe: .none,
-        evidenceState: .unknown,
         appendsSystemFunctionKeyStepWhenUsingFn: false,
         guideSteps: []
     )

@@ -18,13 +18,6 @@ enum VoiceToolBindingValidationState: String, Codable, Sendable {
     case failed
 }
 
-enum VoiceToolEvidenceState: String, Codable, Sendable {
-    case verified
-    case pending
-    case stale
-    case unknown
-}
-
 enum VoiceToolInstallationProbe: String, Codable, Sendable {
     case inputSource
     case applicationBundle

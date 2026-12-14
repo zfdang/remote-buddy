@@ -9,7 +9,6 @@ enum VoiceBuddyVoiceTool {
         defaultShortcutByMode: [.hold: .function, .toggle: .function],
         recommendedMode: .hold,
         installationProbe: .applicationBundle,
-        evidenceState: .verified,
         guideSteps: [
             VoiceToolGuideStepSpec(
                 id: 1,

@@ -11,7 +11,6 @@ enum ChatterflyVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut],
         recommendedMode: .hold,
         installationProbe: .applicationBundle,
-        evidenceState: .pending,
         requiresGlobalVoiceConfirmation: true,
         guideSteps: [
             VoiceToolGuideStepSpec(

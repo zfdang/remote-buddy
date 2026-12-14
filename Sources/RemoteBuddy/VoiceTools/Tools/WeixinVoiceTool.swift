@@ -9,7 +9,6 @@ enum WeixinVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut, .toggle: .rightCommand],
         recommendedMode: .hold,
         installationProbe: .inputSource,
-        evidenceState: .pending,
         bypassInputSourceSwitchTitleKey: "settings.integration.bypass_switch_title.weixin",
         bypassInputSourceSwitchDetailKey: "settings.integration.bypass_switch_detail.weixin",
         guideSteps: [

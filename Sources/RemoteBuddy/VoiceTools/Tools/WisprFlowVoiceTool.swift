@@ -9,7 +9,6 @@ enum WisprFlowVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut],
         recommendedMode: .hold,
         installationProbe: .applicationBundle,
-        evidenceState: .pending,
         guideSteps: [
             VoiceToolGuideStepSpec(
                 id: 1,

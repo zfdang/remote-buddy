@@ -10,7 +10,6 @@ enum MacOSDictationVoiceTool {
         // The Dictation adapter implements the system's double-Fn start sequence.
         requiredShortcut: .function,
         installationProbe: .none,
-        evidenceState: .pending,
         functionKeyStartTapCount: 2,
         // Dictation needs 🌐 assigned to it, so the generic "release system Fn" step does not apply.
         appendsSystemFunctionKeyStepWhenUsingFn: false,

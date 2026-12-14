@@ -9,7 +9,6 @@ enum TypelessVoiceTool {
         defaultShortcutByMode: [.toggle: .suggestedShortcut],
         recommendedMode: .toggle,
         installationProbe: .applicationBundle,
-        evidenceState: .verified,
         guideSteps: [
             VoiceToolGuideStepSpec(
                 id: 1,

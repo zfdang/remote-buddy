@@ -323,7 +323,6 @@ struct ProductBoundaryTests {
         let profile = VoiceToolRegistry.descriptor(for: tool)
         #expect(profile.supportedModes == [.hold])
         #expect(profile.installationProbe == .applicationBundle)
-        #expect(profile.evidenceState == .pending)
         #expect(AppLinks.chatterflyWebsite.absoluteString == "https://chatterfly.tencent.com/")
         for source in [OnboardingControlSource.xiaomiRemote, .t1Remote, .chromecastRemote] {
             let plan = try #require(OnboardingVoicePairingPlan.resolve(tool: tool, controlSource: source))

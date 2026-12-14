@@ -11,7 +11,6 @@ enum OtherVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut, .toggle: .suggestedShortcut],
         recommendedMode: .hold,
         installationProbe: .none,
-        evidenceState: .unknown,
         supportsNonTextConfirmation: true,
         guideBannerDetailKey: "onboarding.voice_tool.other.setup_detail",
         guideSteps: [

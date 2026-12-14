@@ -89,7 +89,6 @@ struct OnboardingVoicePairingPlan: Equatable {
     let binding: VoiceToolUserBinding
     let controlSource: OnboardingControlSource
     let tapModeEnabled: Bool
-    let evidenceState: VoiceToolEvidenceState
 
     static func resolve(
         tool: OnboardingVoiceTool,
@@ -128,8 +127,7 @@ struct OnboardingVoicePairingPlan: Equatable {
                   ) else { return nil }
             return makePlan(
                 binding: effectiveBinding,
-                controlSource: controlSource,
-                evidenceState: descriptor.evidenceState
+                controlSource: controlSource
             )
         }
 
@@ -153,8 +151,7 @@ struct OnboardingVoicePairingPlan: Equatable {
                     verifiedToolVersion: nil,
                     verifiedAt: nil
                 ),
-                controlSource: controlSource,
-                evidenceState: descriptor.evidenceState
+                controlSource: controlSource
             )
         }
         return nil
@@ -192,16 +189,14 @@ struct OnboardingVoicePairingPlan: Equatable {
 
     private static func makePlan(
         binding: VoiceToolUserBinding,
-        controlSource: OnboardingControlSource,
-        evidenceState: VoiceToolEvidenceState
+        controlSource: OnboardingControlSource
     ) -> Self {
         let tapMode = binding.gestureMode == .toggle &&
             !controlSource.supportedGestureModes.contains(.toggle)
         return Self(
             binding: binding,
             controlSource: controlSource,
-            tapModeEnabled: tapMode,
-            evidenceState: evidenceState
+            tapModeEnabled: tapMode
         )
     }
 }

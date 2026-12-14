@@ -9,7 +9,6 @@ enum DoubaoVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut, .toggle: .rightCommand],
         recommendedMode: .hold,
         installationProbe: .inputSource,
-        evidenceState: .verified,
         requiresGlobalVoiceConfirmation: true,
         bypassInputSourceSwitchTitleKey: "settings.integration.bypass_switch_title.doubao",
         bypassInputSourceSwitchDetailKey: "settings.integration.bypass_switch_detail.doubao",

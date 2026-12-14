@@ -20,19 +20,6 @@ enum RemoteMappingLayout {
         )
     }
 
-    static func cardEdgePoint(
-        side: RemoteMappingSide,
-        targetY: CGFloat,
-        canvasWidth: CGFloat,
-        cardWidth: CGFloat,
-        canvasHeight: CGFloat = XiaomiRemoteDescriptor.mappingLayout.canvasHeight
-    ) -> CGPoint {
-        CGPoint(
-            x: side == .left ? cardWidth : canvasWidth - cardWidth,
-            y: canvasHeight * targetY
-        )
-    }
-
     static func cardWidth(for canvasWidth: CGFloat) -> CGFloat {
         min(300, max(270, (canvasWidth - 260) / 2))
     }

@@ -697,14 +697,15 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         let host = NSHostingView(rootView: AnyView(hudView))
         host.sizingOptions = [.intrinsicContentSize]
         host.layoutSubtreeIfNeeded()
+        let contentPadding = ActionFeedbackLayout.contentPadding
         var size = host.fittingSize
-        size.width = max(size.width, 480)
-        size.height = max(size.height, 84)
+        size.width = max(size.width, 540 + contentPadding * 2)
+        size.height = max(size.height, 84 + contentPadding * 2)
 
         guard let visibleFrame = ActionFeedbackScreenResolver.preferredScreen()?.visibleFrame else { return }
         let origin = CGPoint(
             x: visibleFrame.midX - size.width / 2,
-            y: visibleFrame.maxY - size.height - 16
+            y: visibleFrame.maxY - size.height - max(0, 16 - contentPadding)
         )
 
         let panel = ensurePanel()

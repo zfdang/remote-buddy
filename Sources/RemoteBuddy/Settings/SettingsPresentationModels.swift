@@ -495,7 +495,7 @@ enum RemoteBatteryPresentationPolicy {
 }
 
 enum SettingsPageBehavior {
-    static let sidebarWidth: CGFloat = 108
+    static let sidebarWidth: CGFloat = 124
     static let sidebarDividerWidth: CGFloat = 1
     static var contentLeadingInset: CGFloat { sidebarWidth + sidebarDividerWidth }
 

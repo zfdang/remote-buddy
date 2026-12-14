@@ -66,9 +66,9 @@ extension SettingsView {
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 30)
                     .padding(.horizontal, 8)
-                    .frame(height: 30)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)

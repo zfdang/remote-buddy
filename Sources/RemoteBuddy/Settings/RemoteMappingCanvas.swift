@@ -49,6 +49,7 @@ enum RemoteMappingLayout {
 
 struct RemoteMappingCanvas: View {
     @EnvironmentObject private var localization: LocalizationStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @Binding var selectedButton: RemoteButton
     let remoteInput: RemoteInputPresentation
@@ -181,6 +182,12 @@ struct RemoteMappingCanvas: View {
         context.fill(arrow, with: .color(color))
     }
 
+    private var overrideBadgeFill: Color {
+        colorScheme == .dark
+            ? Color(red: 0.80, green: 0.36, blue: 0.04)
+            : Color(red: 0.72, green: 0.31, blue: 0.0)
+    }
+
     private func mappingCard(_ button: RemoteButton) -> some View {
         let selected = selectedButton == button
         let active = activeButtons.contains(button)
@@ -232,7 +239,7 @@ struct RemoteMappingCanvas: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .background(
-                            overridden ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.quaternary),
+                            overridden ? AnyShapeStyle(overrideBadgeFill) : AnyShapeStyle(.quaternary),
                             in: RoundedRectangle(cornerRadius: 5, style: .continuous)
                         )
                     }

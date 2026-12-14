@@ -117,6 +117,10 @@ extension SettingsView {
                             }
                             .compatibilityButtonStyle(.standard)
                         }
+                        Button(localization.text("permission.desync.action.recheck")) {
+                            model.recheckRemoteInput()
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
                 }
                 .padding(.vertical, 9)

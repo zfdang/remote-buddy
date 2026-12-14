@@ -114,11 +114,12 @@ extension SettingsView {
                 }
             }
             .frame(width: 20)
+            .accessibilityHidden(true)
 
             Text(level.map { "\($0)%" } ?? "—")
+                .help(remoteBatteryHelp(level: level, powerState: powerState))
         }
         .foregroundStyle(batteryColor(for: level))
-        .help(remoteBatteryHelp(level: level, powerState: powerState))
     }
 
     private func batterySymbol(for level: Int?) -> String {

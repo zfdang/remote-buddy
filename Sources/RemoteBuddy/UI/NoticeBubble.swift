@@ -160,23 +160,33 @@ struct NoticeBubble: View {
         accentColor.opacity(isDark ? 0.16 : 0.13)
     }
 
+    private var hasInteractiveControls: Bool {
+        action != nil || secondaryAction != nil || onClose != nil
+    }
+
     var body: some View {
         NoticeBubbleWidthLayout(maxWidth: 400) {
             VStack(alignment: .leading, spacing: 5) {
-                titleRow
-                if let context, !context.isEmpty {
-                    Text(context)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(bodyColor)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 5) {
+                    titleRow
+                    if let context, !context.isEmpty {
+                        Text(context)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(bodyColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let text, !text.isEmpty {
+                        Text(text)
+                            .font(.system(size: 13.5))
+                            .lineSpacing(3)
+                            .foregroundStyle(bodyColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if let text, !text.isEmpty {
-                    Text(text)
-                        .font(.system(size: 13.5))
-                        .lineSpacing(3)
-                        .foregroundStyle(bodyColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(accessibilityText))
+                .accessibilityAddTraits(.isStaticText)
+
                 if action != nil || secondaryAction != nil {
                     HStack(spacing: 14) {
                         if let action {
@@ -206,9 +216,7 @@ struct NoticeBubble: View {
         .overlay(alignment: .topTrailing) { closeButton }
         .overlay { shape.strokeBorder(border, lineWidth: 1) }
         .overlay(alignment: tailAlignment) { tailShape }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(accessibilityText))
-        .accessibilityAddTraits(.isStaticText)
+        .accessibilityElement(children: hasInteractiveControls ? .contain : .combine)
     }
 
     private var titleRow: some View {

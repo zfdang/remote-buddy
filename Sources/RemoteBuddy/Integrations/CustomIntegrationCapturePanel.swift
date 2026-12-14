@@ -30,13 +30,13 @@ struct CustomIntegrationCaptureHUDView: View {
                 Text(headlineText)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
 
                 Text(detailText)
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -52,13 +52,14 @@ struct CustomIntegrationCaptureHUDView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .frame(width: 480)
+        .frame(width: 540)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(borderColor, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+        .padding(ActionFeedbackLayout.contentPadding)
     }
 
     private var canConfirm: Bool {

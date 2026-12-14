@@ -21,17 +21,23 @@ struct NewRemoteProbeWizardView: View {
             Divider()
             stepIndicatorBar
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    stepBody
+            if controller.step == .reviewAndExport {
+                stepBody
+                    .padding(20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        stepBody
+                    }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
             footerBar
         }
-        .frame(width: 760, height: 640)
+        .frame(minWidth: 660, idealWidth: 760, maxWidth: 820, minHeight: 460, idealHeight: 620, maxHeight: 720)
         .onAppear {
             if model.started {
                 shouldResumeModelOnDismiss = true
@@ -88,7 +94,8 @@ struct NewRemoteProbeWizardView: View {
                     Text(localization.text(item.titleKey))
                         .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
                         .foregroundStyle(isCurrent ? .primary : .secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if item != NewRemoteProbeStep.allCases.last {
                     Spacer(minLength: 4)
@@ -941,7 +948,7 @@ struct NewRemoteProbeWizardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
             }
-            .frame(height: 310)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)

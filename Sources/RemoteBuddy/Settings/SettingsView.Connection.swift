@@ -171,7 +171,7 @@ extension SettingsView {
                         .compatibilityButtonStyle(.standard)
                     }
 
-                    Button(localization.text("connection.voice_key_compatibility.recheck")) {
+                    Button(localization.text("permission.desync.action.recheck")) {
                         model.recheckRemoteInput()
                     }
                     .compatibilityButtonStyle(.standard)

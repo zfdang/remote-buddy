@@ -84,7 +84,10 @@ final class CommonPhraseController: ObservableObject {
             ? "common_phrases.panel_hint_back_voice"
             : "common_phrases.panel_hint"
         isVisible = true
-        let size = CommonPhrasePanelView.size(forRows: rows)
+        let baseSize = CommonPhrasePanelView.size(forRows: rows)
+        let hosting = NSHostingView(rootView: CommonPhrasePanelView(controller: self).environmentObject(localization))
+        hosting.layoutSubtreeIfNeeded()
+        let size = CGSize(width: baseSize.width, height: max(baseSize.height, hosting.fittingSize.height))
         let window = CommonPhrasePanel(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = .floating
@@ -94,7 +97,7 @@ final class CommonPhraseController: ObservableObject {
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.contentView = NSHostingView(rootView: CommonPhrasePanelView(controller: self).environmentObject(localization))
+        window.contentView = hosting
         if let frame = NSScreen.main?.frame {
             window.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
         }
@@ -203,7 +206,7 @@ final class CommonPhraseController: ObservableObject {
             Text(localization.text(key)).font(.system(size: 16, weight: .medium))
                 .multilineTextAlignment(.center).foregroundStyle(.white).padding(16)
                 .frame(width: size.width, height: size.height)
-                .background(Color(white: 0.075), in: RoundedRectangle(cornerRadius: 16)).opacity(0.8))
+                .background(Color(white: 0.075).opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         if let screen = ActionFeedbackScreenResolver.preferredScreen() {
             let origin = ActionFeedbackLayout.origin(
                 visibleFrame: screen.visibleFrame,
@@ -245,6 +248,7 @@ struct CommonPhrasePanelView: View {
                 .lineSpacing(6)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 34)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .top)
             CommonPhrasePad(store: controller.store, diameter: 272, onSelect: controller.insert)
             if !controller.extraRows.isEmpty {
@@ -255,7 +259,7 @@ struct CommonPhrasePanelView: View {
         }
         .padding(14)
         .frame(width: Self.size(forRows: controller.extraRows).width,
-               height: Self.size(forRows: controller.extraRows).height)
+               minHeight: Self.size(forRows: controller.extraRows).height)
         .overlay(alignment: .topTrailing) {
             Button { controller.close(reason: "close_button") } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
@@ -309,7 +313,7 @@ struct CommonPhrasePad: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: Circle()
                 )
-                .overlay(Circle().stroke(selectedButton == .ok ? Color.accentColor : Color.black,
+                .overlay(Circle().stroke(selectedButton == .ok ? Color.accentColor : Color.white.opacity(0.22),
                                          lineWidth: selectedButton == .ok ? 2 : 1))
                 .contentShape(Circle())
             }

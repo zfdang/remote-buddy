@@ -120,7 +120,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        AdaptiveSettingsViewport(minimumSize: minimumContentSize) {
+        AdaptiveSettingsViewport(minimumSize: minimumContentSize, axes: .horizontal) {
             settingsContent
         }
     }
@@ -150,8 +150,11 @@ struct SettingsView: View {
             }
 
         }
-        .onChange(of: selectedSection) { _, section in
-            if section == .mapping {
+        .onChange(of: selectedSection) { previousSection, section in
+            if SettingsPageBehavior.shouldSelectDefaultMappingRemote(
+                transitioningFrom: previousSection,
+                to: section
+            ) {
                 model.selectDefaultMappingRemoteIfAvailable()
             }
             if section == .connection || section == .mapping {

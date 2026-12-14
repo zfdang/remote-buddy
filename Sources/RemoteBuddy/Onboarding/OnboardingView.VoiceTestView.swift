@@ -57,16 +57,18 @@ extension OnboardingView {
                 ) { snapshot in
                     updateTranscriptFocus(snapshot)
                 }
+                .padding(1.5)
                 .onAppear {
                     requestTranscriptFocus()
                 }
                 .background(
                     Color(nsColor: .textBackgroundColor),
-                    in: RoundedRectangle(cornerRadius: 12)
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
                             transcriptFirstResponder
                                 ? Color.accentColor
                                 : Color.primary.opacity(0.12),

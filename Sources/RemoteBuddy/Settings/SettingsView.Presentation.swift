@@ -35,18 +35,21 @@ extension SettingsView {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case let .available(update):
-            Text(String(
-                format: localization.text("about.version.release_notes_title"),
-                locale: localization.locale,
-                arguments: [update.displayVersion]
-            ))
-            .font(.headline)
-
             if update.releaseNotes.isEmpty {
+                Label(update.displayVersion, systemImage: "arrow.down.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
                 Text(localization.text("about.version.release_notes_unavailable"))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             } else {
+                Text(String(
+                    format: localization.text("about.version.release_notes_title"),
+                    locale: localization.locale,
+                    arguments: [update.displayVersion]
+                ))
+                .font(.headline)
+
                 ForEach(Array(update.releaseNotes.enumerated()), id: \.offset) { index, note in
                     HStack(alignment: .top, spacing: 6) {
                         Text("\(index + 1)")

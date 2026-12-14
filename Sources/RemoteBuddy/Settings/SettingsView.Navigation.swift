@@ -27,7 +27,7 @@ extension SettingsView {
             Divider()
                 .padding(.horizontal, 10)
 
-            ScrollView(.vertical, showsIndicators: false) {
+            ScrollView(.vertical) {
                 VStack(spacing: 0) {
                     ForEach(Array(SettingsPageBehavior.sidebarSectionGroups.enumerated()), id: \.offset) { index, sections in
                         if index > 0 {
@@ -38,6 +38,7 @@ extension SettingsView {
                 }
                 .padding(.top, 6)
             }
+            .scrollIndicators(.automatic)
         }
         .background(Color(nsColor: .controlBackgroundColor))
     }

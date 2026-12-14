@@ -22,59 +22,64 @@ extension SettingsView {
 
         return VStack(alignment: .leading, spacing: 0) {
             Text(localization.text("settings.permissions.title"))
-                .font(.title3.weight(.semibold))
+                .font(AppTheme.sectionTitleFont)
+                .padding(.bottom, 4)
 
-            ForEach(Array(SetupPermissionKind.displayOrder.enumerated()), id: \.element.id) { index, kind in
-                if index > 0 {
-                    Divider().padding(.leading, 48)
-                }
-                switch kind {
-                case .bluetooth:
-                    permissionRow(
-                        symbol: "antenna.radiowaves.left.and.right",
-                        title: localization.text("permission.bluetooth.title"),
-                        detail: localization.text("permission.bluetooth.description"),
-                        state: bluetoothPermissionState,
-                        actionTitle: localization.text("permission.bluetooth.open_settings")
-                    ) {
-                        performPermissionAction(bluetoothAction) {}
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 0) {
+                ForEach(Array(SetupPermissionKind.displayOrder.enumerated()), id: \.element.id) { index, kind in
+                    if index > 0 {
+                        Divider()
+                            .padding(.leading, AppTheme.leadingIconWidth + 14)
+                            .gridCellUnsizedAxes(.horizontal)
                     }
-                case .accessibility:
-                    permissionRow(
-                        symbol: "accessibility",
-                        title: localization.text(keyboardPermissions.accessibilityTitleKey),
-                        detail: localization.text("permission.accessibility.description"),
-                        state: accessibilityGranted ? .granted : .pending,
-                        actionTitle: localization.text(accessibilityAction.titleKey)
-                    ) {
-                        performPermissionAction(accessibilityAction) {
-                            model.requestAccessibilityPermission()
+                    switch kind {
+                    case .bluetooth:
+                        permissionRow(
+                            symbol: "antenna.radiowaves.left.and.right",
+                            title: localization.text("permission.bluetooth.title"),
+                            detail: localization.text("permission.bluetooth.description"),
+                            state: bluetoothPermissionState,
+                            actionTitle: localization.text("permission.bluetooth.open_settings")
+                        ) {
+                            performPermissionAction(bluetoothAction) {}
                         }
-                    }
-                case .inputMonitoring:
-                    permissionRow(
-                        symbol: "keyboard",
-                        title: localization.text("permission.input_monitoring.title"),
-                        detail: localization.text("permission.input_monitoring.description"),
-                        state: inputMonitoringGranted ? .granted : .pending,
-                        actionTitle: localization.text(inputMonitoringAction.titleKey)
-                    ) {
-                        performPermissionAction(inputMonitoringAction) {
-                            model.requestInputMonitoringPermission()
+                    case .accessibility:
+                        permissionRow(
+                            symbol: "accessibility",
+                            title: localization.text(keyboardPermissions.accessibilityTitleKey),
+                            detail: localization.text("permission.accessibility.description"),
+                            state: accessibilityGranted ? .granted : .pending,
+                            actionTitle: localization.text(accessibilityAction.titleKey)
+                        ) {
+                            performPermissionAction(accessibilityAction) {
+                                model.requestAccessibilityPermission()
+                            }
                         }
-                    }
-                case .postEvent:
-                    permissionRow(
-                        symbol: "command",
-                        title: localization.text("permission.post_event.title"),
-                        detail: localization.text(keyboardPermissions.postEventDetailKey(granted: postEventAccessGranted)),
-                        state: postEventAccessGranted ? .granted : .pending,
-                        actionTitle: localization.text("permission.action.open_settings")
-                    ) {
-                        if postEventAccessGranted {
-                            openSettingsURL(keyboardPermissions.postEventSettingsURL)
-                        } else {
-                            model.requestPostEventPermission()
+                    case .inputMonitoring:
+                        permissionRow(
+                            symbol: "keyboard",
+                            title: localization.text("permission.input_monitoring.title"),
+                            detail: localization.text("permission.input_monitoring.description"),
+                            state: inputMonitoringGranted ? .granted : .pending,
+                            actionTitle: localization.text(inputMonitoringAction.titleKey)
+                        ) {
+                            performPermissionAction(inputMonitoringAction) {
+                                model.requestInputMonitoringPermission()
+                            }
+                        }
+                    case .postEvent:
+                        permissionRow(
+                            symbol: "command",
+                            title: localization.text("permission.post_event.title"),
+                            detail: localization.text(keyboardPermissions.postEventDetailKey(granted: postEventAccessGranted)),
+                            state: postEventAccessGranted ? .granted : .pending,
+                            actionTitle: localization.text("permission.action.open_settings")
+                        ) {
+                            if postEventAccessGranted {
+                                openSettingsURL(keyboardPermissions.postEventSettingsURL)
+                            } else {
+                                model.requestPostEventPermission()
+                            }
                         }
                     }
                 }
@@ -93,7 +98,7 @@ extension SettingsView {
             }
 
             if let runtimeIssue = model.runtimePermissionIssue, runtimeIssue.isPermissionDesynced {
-                Divider().padding(.leading, 48)
+                Divider().padding(.leading, AppTheme.leadingIconWidth + 14)
                 VStack(alignment: .leading, spacing: 8) {
                     Label {
                         let detailKey = model.canRelaunchApplication
@@ -128,7 +133,7 @@ extension SettingsView {
 
             if settings.isOnboardingComplete,
                !inputMonitoringGranted || !accessibilityGranted || !postEventAccessGranted {
-                Divider().padding(.leading, 48)
+                Divider().padding(.leading, AppTheme.leadingIconWidth + 14)
                 Label(localization.text("permissions.upgrade_identity_help"), systemImage: "arrow.triangle.2.circlepath")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -140,14 +145,14 @@ extension SettingsView {
 
     var inlineDiagnosticsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Image(systemName: "doc.text.magnifyingglass")
                     .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 34)
+                    .frame(width: AppTheme.leadingIconWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.text("diagnostics.logs.enabled.title"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(AppTheme.cardTitleFont)
                     Text(localization.text("diagnostics.logs.enabled.detail"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
@@ -162,14 +167,14 @@ extension SettingsView {
 
             Divider()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Image(systemName: "doc.text")
                     .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 34)
+                    .frame(width: AppTheme.leadingIconWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.text("diagnostics.logs.title"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(AppTheme.cardTitleFont)
                     Text(localization.text("diagnostics.logs.last_entry"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
@@ -194,14 +199,14 @@ extension SettingsView {
 
     var inlineNewRemoteProbeSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Image(systemName: "antenna.radiowaves.left.and.right")
                     .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 34)
+                    .frame(width: AppTheme.leadingIconWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.text("new_remote_probe.section.heading"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(AppTheme.cardTitleFont)
                     Text(localization.text("new_remote_probe.section.detail"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)

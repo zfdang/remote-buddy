@@ -100,9 +100,9 @@ extension OnboardingView {
 
     private var voiceToolGridSection: some View {
         let tools = visibleVoiceTools
-        return VStack(spacing: 8) {
+        return VStack(spacing: 6) {
             ForEach(Array(stride(from: 0, to: tools.count, by: 2)), id: \.self) { rowStart in
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: 6) {
                     voiceToolCard(for: tools[rowStart])
                     if rowStart + 1 < tools.count {
                         voiceToolCard(for: tools[rowStart + 1])

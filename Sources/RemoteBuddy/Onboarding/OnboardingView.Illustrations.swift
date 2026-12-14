@@ -20,7 +20,7 @@ extension OnboardingView {
                 .offset(x: 110, y: -110)
 
             GeometryReader { geometry in
-                ScrollView(.vertical, showsIndicators: false) {
+                ScrollView(.vertical) {
                     rightPaneBody
                         .frame(maxWidth: .infinity, alignment: .top)
                         .padding(.top, 12)
@@ -30,6 +30,7 @@ extension OnboardingView {
                             alignment: centerRightPaneContent ? .center : .top
                         )
                 }
+                .scrollIndicators(.automatic)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

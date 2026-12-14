@@ -9,6 +9,12 @@ enum AppTheme {
     static let outerCornerRadius: CGFloat = 20
     static let nestedCornerRadius: CGFloat = 12
     static let controlCornerRadius: CGFloat = 8
+    static let leadingIconWidth: CGFloat = 28
+
+    static let pageTitleFont: Font = .system(size: 22, weight: .semibold)
+    static let sectionTitleFont: Font = .title3.weight(.semibold)
+    static let cardTitleFont: Font = .subheadline.weight(.semibold)
+    static let bodyFont: Font = .callout
 
     static func successAccent(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark
@@ -28,10 +34,15 @@ enum AppTheme {
             : Color(red: 0.72, green: 0.18, blue: 0.18)
     }
 
-    static func overrideFill(for colorScheme: ColorScheme) -> Color {
+    static func overrideFillRGB(for colorScheme: ColorScheme) -> (red: Double, green: Double, blue: Double) {
         colorScheme == .dark
-            ? Color(red: 0.80, green: 0.36, blue: 0.04)
-            : Color(red: 0.72, green: 0.31, blue: 0.0)
+            ? (0.70, 0.30, 0.02)
+            : (0.72, 0.31, 0.00)
+    }
+
+    static func overrideFill(for colorScheme: ColorScheme) -> Color {
+        let rgb = overrideFillRGB(for: colorScheme)
+        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 }
 
@@ -46,7 +57,7 @@ struct SettingsTitledSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.title3.weight(.semibold))
+            Text(title).font(AppTheme.sectionTitleFont)
             GlassPanel { content.frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
@@ -61,7 +72,7 @@ struct PageHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .font(.system(size: 22, weight: .semibold))
+                .font(AppTheme.pageTitleFont)
             if let linkTitle, let linkDestination {
                 if let linkAccessibilityIdentifier {
                     Link(destination: linkDestination) {
@@ -88,7 +99,7 @@ struct GlassPanel<Content: View>: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: AppTheme.outerCornerRadius, style: .continuous)
         if #available(macOS 26.0, *), SettingsVisualRenderingPolicy.usesNativeGlass {
             content
                 .padding(16)

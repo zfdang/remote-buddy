@@ -62,6 +62,7 @@ private struct ApplicationIntegrationsContentView: View {
     let openAccessibilityPermission: () -> Void
 
     @State private var notice: CustomIntegrationNotice?
+    @State private var dismissedRuntimeStatus: ApplicationIntegrationPreparationState?
     @State private var pendingDeleteIntegration: CustomApplicationIntegration?
     @State private var testResults: [UUID: CustomIntegrationTestResult] = [:]
     @State private var activeTestGenerations: [UUID: UInt64] = [:]
@@ -117,20 +118,6 @@ private struct ApplicationIntegrationsContentView: View {
                     }
                 }
             }
-            if let status = model.applicationIntegrationStatus {
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.accentColor)
-                    Text(localization.text(ApplicationIntegrationStatus.messageKey(status)))
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous))
-            }
             HStack(spacing: 8) {
                 Text(localization.text("application_integration.supported")).font(.title3.weight(.semibold))
                 Spacer()
@@ -152,31 +139,7 @@ private struct ApplicationIntegrationsContentView: View {
                 .disabled(!settings.hasAnyEnabledApplicationIntegration)
             }
 
-            if let notice {
-                HStack(spacing: 6) {
-                    Image(systemName: notice.isWarning ? "info.circle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(notice.isWarning ? mutedWarningAccent : mutedSuccessAccent)
-                    Text(noticeMessage(for: notice))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    Button {
-                        self.notice = nil
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(localization.text("notice.accessibility.dismiss"))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous))
-            }
+            unifiedNotificationBanner
 
             let customEntries = ApplicationIntegrationListEntry.sorted(
                 builtIn: [],
@@ -207,6 +170,9 @@ private struct ApplicationIntegrationsContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .onChange(of: model.applicationIntegrationStatus) { _, _ in
+            dismissedRuntimeStatus = nil
         }
         .onChange(of: captureCoordinator.lastOutcome) { _, outcome in
             guard let outcome else { return }
@@ -257,6 +223,78 @@ private struct ApplicationIntegrationsContentView: View {
                     arguments: [integration.displayName]
                 ))
             }
+        }
+    }
+
+    @ViewBuilder
+    private var unifiedNotificationBanner: some View {
+        if let notice {
+            notificationBannerView(
+                symbol: notice.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                tint: notice.isWarning ? mutedWarningAccent : mutedSuccessAccent,
+                text: noticeMessage(for: notice),
+                tintOpacity: 0.08
+            ) {
+                self.notice = nil
+            }
+        } else if let status = model.applicationIntegrationStatus,
+                  status != dismissedRuntimeStatus {
+            let presentation = runtimeStatusPresentation(for: status)
+            notificationBannerView(
+                symbol: presentation.symbol,
+                tint: presentation.tint,
+                text: localization.text(ApplicationIntegrationStatus.messageKey(status)),
+                tintOpacity: 0.08
+            ) {
+                dismissedRuntimeStatus = status
+            }
+        }
+    }
+
+    private func notificationBannerView(
+        symbol: String,
+        tint: Color,
+        text: String,
+        tintOpacity: Double,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(localization.text("notice.accessibility.dismiss"))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            tint.opacity(tintOpacity),
+            in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous)
+        )
+    }
+
+    private func runtimeStatusPresentation(
+        for status: ApplicationIntegrationPreparationState
+    ) -> (symbol: String, tint: Color) {
+        switch status {
+        case .ready, .preserved, .voiceTriggered, .voiceTriggeredPreserved:
+            return ("checkmark.circle.fill", mutedSuccessAccent)
+        case .unavailable, .focusTimedOut, .cancelled:
+            return ("exclamationmark.triangle.fill", mutedWarningAccent)
+        case .waiting, .voiceTriggeredWithoutFocus:
+            return ("info.circle.fill", Color.accentColor)
         }
     }
 

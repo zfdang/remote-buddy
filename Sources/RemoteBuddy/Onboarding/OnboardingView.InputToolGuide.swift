@@ -373,16 +373,16 @@ private struct OnboardingVoiceToolCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onSelect) {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: 10) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Color.accentColor)
-                        .frame(width: 32, height: 32)
-                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                        .frame(width: 28, height: 28)
+                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: title)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(verbatim: detail)
@@ -392,22 +392,22 @@ private struct OnboardingVoiceToolCardView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         if let notInstalledLabel {
                             Text(verbatim: notInstalledLabel)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.orange)
                                 .lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 17))
+                        .font(.system(size: 16))
                         .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                 }
             }
             .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 80, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 62, alignment: .top)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 100, alignment: .top)
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .top)
         .background(
             isSelected
                 ? Color.accentColor.opacity(0.09)

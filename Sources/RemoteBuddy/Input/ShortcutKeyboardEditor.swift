@@ -177,7 +177,7 @@ struct KeyboardShortcutEditor: View {
                 Button(localization.text(recording ? "voice.keyboard.stop_recording" : "shortcut.action.record")) {
                     errorKey = nil
                     recording.toggle()
-                }.buttonStyle(.bordered)
+                }.compatibilityButtonStyle(.standard)
             }
             .frame(minHeight: 36)
             if recording {

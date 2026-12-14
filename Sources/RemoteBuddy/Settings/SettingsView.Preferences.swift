@@ -162,12 +162,12 @@ extension SettingsView {
                 .frame(width: 80, height: 80)
                 .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
 
-            VStack(spacing: 6) {
+            VStack(spacing: 12) {
                 Text(localization.text("app.name"))
                     .font(.system(size: 22, weight: .bold))
 
                 Text(localization.text("about.app.description"))
-                    .font(.callout)
+                    .font(AppTheme.bodyFont)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +176,7 @@ extension SettingsView {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 16)
-        .padding(.bottom, 4)
+        .padding(.bottom, 8)
     }
 
     private func aboutSection<Content: View>(titleKey: String, @ViewBuilder content: () -> Content) -> some View {
@@ -292,24 +292,36 @@ private struct GeneralPreferencesSectionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             SettingsTitledSection(title: localization.text("settings.general.voice_behavior")) {
-                preferenceRow(
-                    symbol: "timer",
-                    titleKey: "about.preferences.voice_auto_stop_duration",
-                    detailKey: "about.preferences.voice_auto_stop_duration_help"
-                ) {
-                    Picker(
-                        localization.text("about.preferences.voice_auto_stop_duration"),
-                        selection: $settings.voiceAutoStopDuration
-                    ) {
-                        ForEach(VoiceAutoStopDuration.allCases) { duration in
-                            Text(localization.text(duration.titleKey)).tag(duration)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "timer")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: AppTheme.leadingIconWidth)
+                        Text(localization.text("about.preferences.voice_auto_stop_duration"))
+                            .font(AppTheme.cardTitleFont)
+                        Spacer(minLength: 16)
+                        Picker(
+                            localization.text("about.preferences.voice_auto_stop_duration"),
+                            selection: $settings.voiceAutoStopDuration
+                        ) {
+                            ForEach(VoiceAutoStopDuration.allCases) { duration in
+                                Text(localization.text(duration.titleKey)).tag(duration)
+                            }
                         }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 345)
+                        .accessibilityIdentifier("general-voice-auto-stop-picker")
                     }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(width: 345)
-                    .accessibilityIdentifier("general-voice-auto-stop-picker")
+                    Text(localization.text("about.preferences.voice_auto_stop_duration_help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, AppTheme.leadingIconWidth + 14)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
             }
 
             SettingsTitledSection(title: localization.text("settings.general.display_group")) {
@@ -483,9 +495,9 @@ private struct GeneralPreferencesSectionsView: View {
             Image(systemName: symbol)
                 .font(.title3)
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 34)
+                .frame(width: AppTheme.leadingIconWidth)
             VStack(alignment: .leading, spacing: 3) {
-                Text(localization.text(titleKey)).font(.subheadline.weight(.semibold))
+                Text(localization.text(titleKey)).font(AppTheme.cardTitleFont)
                 if let detailKey {
                     Text(localization.text(detailKey))
                         .font(.caption)

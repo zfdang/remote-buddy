@@ -13,22 +13,25 @@ extension SettingsView {
         actionTitle: String,
         action: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 34)
+        GridRow {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: AppTheme.leadingIconWidth)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(detail)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(AppTheme.cardTitleFont)
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
 
-            Spacer(minLength: 16)
             HStack(spacing: 7) {
                 Circle()
                     .fill(state.tint)
@@ -39,13 +42,13 @@ extension SettingsView {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .frame(minWidth: 108, alignment: .leading)
+            .gridColumnAlignment(.leading)
+
             Button(actionTitle, action: action)
                 .compatibilityButtonStyle(.standard)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 160, alignment: .trailing)
+                .gridColumnAlignment(.trailing)
         }
-        .padding(.vertical, 8)
     }
 
     func openSettingsURL(_ string: String) {

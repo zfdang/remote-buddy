@@ -554,6 +554,13 @@ enum SettingsPageBehavior {
         section == .about
     }
 
+    static func shouldSelectDefaultMappingRemote(
+        transitioningFrom previous: SettingsSection,
+        to next: SettingsSection
+    ) -> Bool {
+        next == .mapping && previous != .commonPhrases
+    }
+
     static func permissionAction(
         for permission: SettingsPermissionKind,
         isGranted: Bool

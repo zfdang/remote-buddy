@@ -230,13 +230,13 @@ final class CommonPhraseController: ObservableObject {
 
 struct CommonPhrasePanelView: View {
     static func size(forRows rows: [[RemoteButton?]]) -> CGSize {
-        guard !rows.isEmpty else { return CGSize(width: 300, height: 360) }
+        guard !rows.isEmpty else { return CGSize(width: 348, height: 376) }
         let height: CGFloat = switch rows.count {
-        case 1: 460
-        case 2: 550
-        default: 640
+        case 1: 476
+        case 2: 566
+        default: 656
         }
-        return CGSize(width: 300, height: height)
+        return CGSize(width: 348, height: height)
     }
     @ObservedObject var controller: CommonPhraseController
     @EnvironmentObject private var localization: LocalizationStore
@@ -245,11 +245,11 @@ struct CommonPhrasePanelView: View {
         VStack(spacing: 12) {
             Text(localization.text(controller.messageKey))
                 .font(.system(size: 14, weight: .medium))
-                .lineSpacing(6)
+                .lineSpacing(4)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 34)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .top)
+                .padding(.horizontal, 32)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .top)
             CommonPhrasePad(store: controller.store, diameter: 272, onSelect: controller.insert)
             if !controller.extraRows.isEmpty {
                 CommonPhraseKeyGrid(store: controller.store, rows: controller.extraRows, keyDiameter: 44,

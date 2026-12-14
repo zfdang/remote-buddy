@@ -326,11 +326,17 @@ enum SettingsScreenshotRenderer {
 
         // Capture the same nonactivating panel view used for real input. This
         // hidden renderer neither opens a remote session nor posts text.
-        let panelSize = CommonPhrasePanelView.size(forRows: model.commonPhrases.extraRows)
+        let basePanelSize = CommonPhrasePanelView.size(forRows: model.commonPhrases.extraRows)
+        let panelHosting = NSHostingView(rootView:
+            CommonPhrasePanelView(controller: model.commonPhrases).environmentObject(localization))
+        panelHosting.layoutSubtreeIfNeeded()
+        let panelSize = CGSize(
+            width: basePanelSize.width,
+            height: max(basePanelSize.height, panelHosting.fittingSize.height)
+        )
         let phrasePanel = NSPanel(contentRect: NSRect(origin: .zero, size: panelSize),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        phrasePanel.contentView = NSHostingView(rootView:
-            CommonPhrasePanelView(controller: model.commonPhrases).environmentObject(localization))
+        phrasePanel.contentView = panelHosting
         phrasePanel.orderFront(nil)
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         guard let view = phrasePanel.contentView,

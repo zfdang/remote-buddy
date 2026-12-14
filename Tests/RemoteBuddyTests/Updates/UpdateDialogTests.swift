@@ -53,7 +53,7 @@ struct UpdateDialogTests {
         #expect(choices.isEmpty)
         language.select(.simplifiedChinese)
         #expect(driver.versionRows.map(\.label) == ["当前版本", "更新版本"])
-        #expect(driver.actionTitles == ["稍后提醒", "跳过此版本", "升级并重启"])
+        #expect(driver.actionTitles == ["稍后提醒", "跳过此版本", "安装并重启"])
         driver.performAction(at: 2)
         driver.performAction(at: 2)
         #expect(choices == [.install])
@@ -145,7 +145,7 @@ struct UpdateDialogTests {
         let driver = LocalizedUpdateUserDriver(localization: language, presentsWindows: false)
         var choices: [SPUUserUpdateChoice] = []
         driver.showAvailableUpdate(.init(version: "v26-10-15.215", commitCount: "215")) { choices.append($0) }
-        #expect(driver.actionTitles.last == "Update and Restart")
+        #expect(driver.actionTitles.last == "Install and Restart")
         #expect(driver.detail.contains("administrator authorization"))
         driver.performAction(at: 2)
         driver.performAction(at: 2)

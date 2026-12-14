@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -116,24 +117,294 @@ struct PermissionDragHelperTests {
         #expect(panelOrigin.y == cardOrigin.y - PermissionDragHelperGeometry.panelInset)
     }
 
-    @Test @MainActor func localizedCopyIsPopulatedForEnglishAndSimplifiedChinese() {
+    @Test @MainActor func localizedCopyIsPopulatedAndFitsHintLabelWidthInBothLanguages() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
 
         for language in [AppLanguage.english, .simplifiedChinese] {
             localization.select(language)
-            let copy = PermissionDragHelperCopy(localization: localization)
-            #expect(!copy.product.isEmpty)
-            #expect(copy.drag != "permission.drag_helper.drag")
-            #expect(copy.hint != "permission.drag_helper.hint")
-            #expect(copy.idle != "permission.drag_helper.idle")
-            #expect(copy.checking != "permission.drag_helper.checking")
-            #expect(copy.waiting != "permission.drag_helper.waiting")
-            #expect(copy.added != "permission.drag_helper.added")
-            #expect(copy.dragFailed != "permission.drag_helper.drag_failed")
-            #expect(copy.reopen != "permission.drag_helper.reopen")
-            #expect(copy.close != "common.action.close")
-            #expect(copy.accessibilityLabel != "permission.drag_helper.accessibility_label")
+            for pane in PermissionDragHelperPane.allCases {
+                let copy = PermissionDragHelperCopy(localization: localization, pane: pane)
+                #expect(!copy.product.isEmpty)
+                #expect(copy.drag != "permission.drag_helper.drag")
+                #expect(copy.hint != pane.hintLocalizationKey)
+                #expect(copy.idle != "permission.drag_helper.idle")
+                #expect(copy.checking != "permission.drag_helper.checking")
+                #expect(copy.waiting != "permission.drag_helper.waiting")
+                #expect(copy.added != "permission.drag_helper.added")
+                #expect(copy.dragFailed != "permission.drag_helper.drag_failed")
+                #expect(copy.reopen != "permission.drag_helper.reopen")
+                #expect(copy.close != "common.action.close")
+                #expect(copy.accessibilityLabel != "permission.drag_helper.accessibility_label")
+
+                let card = PermissionDragCardView(
+                    bundleURL: URL(fileURLWithPath: "/Applications/Remote Buddy.app"),
+                    copy: copy,
+                    onClose: {},
+                    onDragStarted: {},
+                    onDragEnded: { _ in },
+                    onReopen: {}
+                )
+                card.layoutSubtreeIfNeeded()
+                let availableWidth = card.hintLabel.frame.width
+                let intrinsicWidth = card.hintLabel.intrinsicContentSize.width
+                #expect(availableWidth > 0)
+                #expect(
+                    intrinsicWidth <= availableWidth + 0.5,
+                    "Hint '\(copy.hint)' (\(intrinsicWidth)pt) overflows available width (\(availableWidth)pt)"
+                )
+            }
         }
+    }
+
+    @Test @MainActor func cardHitTestConvertsFromSuperviewCoordinatesAndRejectsOutsideCard() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let localization = LocalizationStore(settings: settings)
+        let copy = PermissionDragHelperCopy(localization: localization, pane: .inputMonitoring)
+
+        let container = NSView(frame: NSRect(origin: .zero, size: PermissionDragHelperGeometry.panelSize))
+        let card = PermissionDragCardView(
+            bundleURL: URL(fileURLWithPath: "/Applications/Remote Buddy.app"),
+            copy: copy,
+            onClose: {},
+            onDragStarted: {},
+            onDragEnded: { _ in },
+            onReopen: {}
+        )
+        card.frame = NSRect(
+            x: PermissionDragHelperGeometry.panelInset,
+            y: PermissionDragHelperGeometry.panelInset,
+            width: PermissionDragHelperGeometry.cardSize.width,
+            height: PermissionDragHelperGeometry.cardSize.height
+        )
+        container.addSubview(card)
+        card.setState(.fallback)
+        container.layoutSubtreeIfNeeded()
+
+        func toSuperview(_ localPoint: NSPoint) -> NSPoint {
+            card.convert(localPoint, to: container)
+        }
+
+        // Close button center & top-right corner
+        let closeRect = card.closeButton.frame
+        let closeCenter = NSPoint(x: closeRect.midX, y: closeRect.midY)
+        let closeTopRight = NSPoint(x: closeRect.maxX - 1, y: closeRect.maxY - 1)
+        let outsideCloseLeft = NSPoint(x: closeRect.minX - 2, y: closeRect.midY)
+        #expect(card.hitTest(toSuperview(closeCenter)) === card.closeButton)
+        #expect(card.hitTest(toSuperview(closeTopRight)) === card.closeButton)
+        #expect(card.hitTest(toSuperview(outsideCloseLeft)) === card)
+
+        // Reopen button center & top-right corner
+        let reopenRect = card.reopenButton.frame
+        let reopenCenter = NSPoint(x: reopenRect.midX, y: reopenRect.midY)
+        let reopenTopRight = NSPoint(x: reopenRect.maxX - 1, y: reopenRect.maxY - 1)
+        let outsideReopenLeft = NSPoint(x: reopenRect.minX - 2, y: reopenRect.midY)
+        #expect(card.hitTest(toSuperview(reopenCenter)) === card.reopenButton)
+        #expect(card.hitTest(toSuperview(reopenTopRight)) === card.reopenButton)
+        #expect(card.hitTest(toSuperview(outsideReopenLeft)) === card)
+
+        // Transparent inset outside the card frame returns nil
+        #expect(card.hitTest(NSPoint(x: 2, y: 2)) == nil)
+        #expect(card.hitTest(NSPoint(x: PermissionDragHelperGeometry.panelSize.width - 2, y: 2)) == nil)
+    }
+
+    @Test @MainActor func helperHidesWhenSystemSettingsLosesFocusAndRestoresOnReactivation() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
+        var snapshot = PermissionDragHelperWindowSnapshot(
+            target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+            hasModalWindow: false,
+            isSystemSettingsRunning: true,
+            isSystemSettingsFrontmost: true
+        )
+
+        let env = PermissionDragHelperEnvironment(
+            now: { Date(timeIntervalSinceReferenceDate: 1_000) },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: { snapshot },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        #expect(controller.hasActiveSession)
+        #expect(controller.isPanelVisible)
+
+        // Switching to Safari hides the panel without closing the session
+        snapshot = PermissionDragHelperWindowSnapshot(
+            target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+            hasModalWindow: false,
+            isSystemSettingsRunning: true,
+            isSystemSettingsFrontmost: false
+        )
+        controller.pollWindow()
+        #expect(controller.hasActiveSession)
+        #expect(!controller.isPanelVisible)
+
+        // Returning to System Settings restores the panel
+        snapshot = PermissionDragHelperWindowSnapshot(
+            target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+            hasModalWindow: false,
+            isSystemSettingsRunning: true,
+            isSystemSettingsFrontmost: true
+        )
+        controller.pollWindow()
+        #expect(controller.hasActiveSession)
+        #expect(controller.isPanelVisible)
+
+        // Active drag keeps the panel visible even if focus flickers
+        controller.handleDragStarted()
+        snapshot = PermissionDragHelperWindowSnapshot(
+            target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+            hasModalWindow: false,
+            isSystemSettingsRunning: true,
+            isSystemSettingsFrontmost: false
+        )
+        controller.pollWindow()
+        #expect(controller.isPanelVisible)
+
+        // Quitting System Settings closes the session
+        controller.handleDragEnded(accepted: false)
+        snapshot = PermissionDragHelperWindowSnapshot(
+            target: nil,
+            hasModalWindow: false,
+            isSystemSettingsRunning: false,
+            isSystemSettingsFrontmost: false
+        )
+        controller.pollWindow()
+        #expect(!controller.hasActiveSession)
+    }
+
+    @Test @MainActor func presentingAlreadyGrantedPaneClosesPreviousHelperSession() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
+        let env = PermissionDragHelperEnvironment(
+            now: { Date(timeIntervalSinceReferenceDate: 1_000) },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { pane in pane == .accessibility },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: true,
+                    isSystemSettingsFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        #expect(controller.hasActiveSession)
+        #expect(controller.activePane == .inputMonitoring)
+
+        // Switching to an already-granted pane must dismiss the stale inputMonitoring card
+        controller.present(pane: .accessibility, source: .settings, settings: settings)
+        #expect(!controller.hasActiveSession)
+        #expect(controller.activePane == nil)
+        #expect(!controller.isShown)
+    }
+
+    @Test @MainActor func fallbackModeTimesOutAndCleansUpTimers() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
+        let env = PermissionDragHelperEnvironment(
+            now: { currentTime },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: nil,
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: false,
+                    isSystemSettingsFrontmost: false,
+                    isOwnAppFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: true,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        #expect(controller.hasActiveSession)
+        #expect(controller.hasActiveTimers)
+        #expect(!controller.isShown)
+
+        // After fallbackDelay (2.5s), card enters fallback state
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackDelay + 0.1)
+        controller.pollWindow()
+        #expect(controller.isShown)
+        #expect(controller.cardPhase == .fallback)
+
+        // After fallbackLifetime (30s), session auto-closes and invalidates timers
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackLifetime + 0.1)
+        controller.pollWindow()
+        #expect(!controller.hasActiveSession)
+        #expect(!controller.hasActiveTimers)
+    }
+
+    @Test @MainActor func consecutiveDragFailureIsNotOverwrittenByPreviousWaitingCallback() async throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
+        let env = PermissionDragHelperEnvironment(
+            now: { Date(timeIntervalSinceReferenceDate: 1_000) },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: true,
+                    isSystemSettingsFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 0.06,
+            closeDelayAfterGrant: 0.05
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+
+        // First drag accepted schedules .waiting after 60ms
+        controller.handleDragStarted()
+        controller.handleDragEnded(accepted: true)
+        #expect(controller.cardPhase == .checking)
+
+        // Second drag fails before the 60ms timer fires
+        controller.handleDragStarted()
+        controller.handleDragEnded(accepted: false)
+        #expect(controller.cardPhase == .dragFailed)
+
+        // Wait past the original waitingDelayAfterDrag and confirm .dragFailed is preserved
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(controller.cardPhase == .dragFailed)
     }
 }

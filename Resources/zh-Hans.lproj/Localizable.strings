@@ -1453,11 +1453,12 @@
 
 // 权限拖拽授权浮窗
 "permission.drag_helper.drag" = "拖拽";
-"permission.drag_helper.hint" = "将此卡片拖入「系统设置」列表中";
+"permission.drag_helper.hint.input_monitoring" = "将此卡片拖入「输入监控」列表";
+"permission.drag_helper.hint.accessibility" = "将此卡片拖入「辅助功能」列表";
 "permission.drag_helper.idle" = "可拖动添加";
 "permission.drag_helper.checking" = "正在检测权限…";
 "permission.drag_helper.waiting" = "请在列表中打开开关";
 "permission.drag_helper.added" = "已获得权限";
-"permission.drag_helper.drag_failed" = "未松手到列表，请重试";
+"permission.drag_helper.drag_failed" = "请重新拖入权限列表";
 "permission.drag_helper.reopen" = "打开系统设置";
 "permission.drag_helper.accessibility_label" = "将遥控搭子拖入系统设置";

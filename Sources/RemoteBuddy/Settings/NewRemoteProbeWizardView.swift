@@ -138,12 +138,12 @@ struct NewRemoteProbeWizardView: View {
                 permissionBadge(
                     title: localization.text("permission.bluetooth.title"),
                     granted: controller.bluetoothAuthorization == .allowedAlways,
-                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
+                    privacyPane: "Privacy_Bluetooth"
                 )
                 permissionBadge(
                     title: localization.text("permission.input_monitoring.title"),
                     granted: controller.inputMonitoringGranted,
-                    settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+                    privacyPane: "Privacy_ListenEvent"
                 )
                 Spacer()
                 Button(localization.text("new_remote_probe.action.refresh_devices")) {
@@ -233,10 +233,10 @@ struct NewRemoteProbeWizardView: View {
         }
     }
 
-    private func permissionBadge(title: String, granted: Bool, settingsURLString: String) -> some View {
+    private func permissionBadge(title: String, granted: Bool, privacyPane: String) -> some View {
         Button {
-            if !granted, let url = URL(string: settingsURLString) {
-                NSWorkspace.shared.open(url)
+            if !granted {
+                model.openPrivacyPane(privacyPane)
             }
         } label: {
             HStack(spacing: 6) {

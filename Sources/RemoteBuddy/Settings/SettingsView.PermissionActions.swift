@@ -53,7 +53,10 @@ extension SettingsView {
 
     func openSettingsURL(_ string: String) {
         guard let url = URL(string: string) else { return }
-        NSWorkspace.shared.open(url)
+        guard NSWorkspace.shared.open(url) else {
+            PermissionDragHelperController.shared.close(reason: "open_settings_failed")
+            return
+        }
         if let helperPane = PermissionDragHelperPane(settingsURLString: string) {
             let source: PermissionDragHelperSource = settings.isOnboardingComplete
                 ? .settings
@@ -66,6 +69,8 @@ extension SettingsView {
                     model?.refreshHIDAfterPermissionChange()
                 }
             )
+        } else {
+            PermissionDragHelperController.shared.close(reason: "switched_to_other_pane")
         }
     }
 

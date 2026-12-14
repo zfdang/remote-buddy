@@ -22,11 +22,11 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     private let iconView = NSImageView()
     private let filenameLabel = NSTextField(labelWithString: "")
     private let productLabel = NSTextField(labelWithString: "")
-    private let hintLabel = NSTextField(labelWithString: "")
-    private let closeButton = PermissionDragFirstMouseButton()
+    let hintLabel = NSTextField(labelWithString: "")
+    let closeButton = PermissionDragFirstMouseButton()
     private let dragBadge: PermissionDragBadgeView
     private let statusLabel = NSTextField(labelWithString: "")
-    private let reopenButton = PermissionDragFirstMouseButton()
+    let reopenButton = PermissionDragFirstMouseButton()
 
     private var dragStartPoint: NSPoint?
     private var dragStarted = false
@@ -82,10 +82,12 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        if !closeButton.isHidden, closeButton.frame.contains(point) {
+        let localPoint = convert(point, from: superview)
+        guard bounds.contains(localPoint) else { return nil }
+        if !closeButton.isHidden, closeButton.frame.contains(localPoint) {
             return closeButton
         }
-        if !reopenButton.isHidden, reopenButton.frame.contains(point) {
+        if !reopenButton.isHidden, reopenButton.frame.contains(localPoint) {
             return reopenButton
         }
         return self

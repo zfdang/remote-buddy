@@ -15,6 +15,15 @@ enum PermissionDragHelperPane: String, Equatable, CaseIterable, Sendable {
         }
     }
 
+    var hintLocalizationKey: String {
+        switch self {
+        case .inputMonitoring:
+            return "permission.drag_helper.hint.input_monitoring"
+        case .accessibility:
+            return "permission.drag_helper.hint.accessibility"
+        }
+    }
+
     init?(privacyPane: String) {
         switch privacyPane {
         case "Privacy_ListenEvent":
@@ -61,6 +70,17 @@ enum PermissionDragHelperGeometry {
     static let sidecarGap: CGFloat = 16
     static let safeAreaMargin: CGFloat = 16
     static let visibleMargin: CGFloat = 8
+}
+
+enum PermissionDragHelperTiming {
+    static let windowPollInterval: TimeInterval = 0.35
+    static let permissionPollInterval: TimeInterval = 0.5
+    static let fallbackDelay: TimeInterval = 2.5
+    static let fallbackLifetime: TimeInterval = 30.0
+    static let sessionTimeout: TimeInterval = 300.0
+    static let waitingDelayAfterDrag: TimeInterval = 1.5
+    static let closeDelayAfterGrant: TimeInterval = 0.8
+    static let missingWindowCloseThreshold = 3
 }
 
 struct PermissionDragHelperPlacementResult: Equatable, Sendable {
@@ -146,30 +166,94 @@ struct PermissionDragHelperTarget: Equatable {
 struct PermissionDragHelperWindowSnapshot: Equatable {
     let target: PermissionDragHelperTarget?
     let hasModalWindow: Bool
+    let isSystemSettingsRunning: Bool
+    let isSystemSettingsFrontmost: Bool
+    let isOwnAppFrontmost: Bool
+
+    init(
+        target: PermissionDragHelperTarget?,
+        hasModalWindow: Bool,
+        isSystemSettingsRunning: Bool = true,
+        isSystemSettingsFrontmost: Bool = true,
+        isOwnAppFrontmost: Bool = false
+    ) {
+        self.target = target
+        self.hasModalWindow = hasModalWindow
+        self.isSystemSettingsRunning = isSystemSettingsRunning
+        self.isSystemSettingsFrontmost = isSystemSettingsFrontmost
+        self.isOwnAppFrontmost = isOwnAppFrontmost
+    }
 }
 
 enum PermissionDragHelperWindowLocator {
-    private static let ownerNames: Set<String> = ["System Settings", "系统设置"]
+    static let systemSettingsBundleIdentifier = "com.apple.systempreferences"
 
-    /// A system sheet such as the authentication prompt appears as a second System Settings
-    /// window on the same layer. Hide the floating card while it is visible so it never covers
-    /// the password/Touch ID dialog.
+    private static let authAgentBundleIdentifiers: Set<String> = [
+        "com.apple.SecurityAgent",
+        "com.apple.LocalAuthentication.UIAgent",
+        "com.apple.LocalAuthenticationRemoteUIHost",
+        "com.apple.coreservices.uiagent",
+    ]
+
+    private static let authAgentOwnerNames: Set<String> = [
+        "SecurityAgent",
+        "CoreServicesUIAgent",
+        "LocalAuthenticationRemoteUIHost",
+    ]
+
+    /// Locates the System Settings window by bundle identifier PID (locale-independent)
+    /// and detects active system authentication dialogs / modal sheets so the floating card
+    /// hides whenever System Settings is covered by an auth prompt or loses foreground focus.
     @MainActor
     static func snapshot() -> PermissionDragHelperWindowSnapshot {
+        let runningSettingsApps = NSRunningApplication.runningApplications(
+            withBundleIdentifier: systemSettingsBundleIdentifier
+        )
+        let settingsPIDs = Set(runningSettingsApps.map(\.processIdentifier))
+        let isSettingsRunning = !settingsPIDs.isEmpty
+
+        let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let isSettingsFrontmost = frontmostBundleID == systemSettingsBundleIdentifier
+        let isOwnAppFrontmost = frontmostBundleID != nil
+            && frontmostBundleID == Bundle.main.bundleIdentifier
+        let isAuthAgentFrontmost = frontmostBundleID.map {
+            authAgentBundleIdentifiers.contains($0)
+        } ?? false
+
+        guard isSettingsRunning else {
+            return PermissionDragHelperWindowSnapshot(
+                target: nil,
+                hasModalWindow: isAuthAgentFrontmost,
+                isSystemSettingsRunning: false,
+                isSystemSettingsFrontmost: false,
+                isOwnAppFrontmost: isOwnAppFrontmost
+            )
+        }
+
         guard let windows = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
             kCGNullWindowID
         ) as? [[String: Any]] else {
-            return PermissionDragHelperWindowSnapshot(target: nil, hasModalWindow: false)
+            return PermissionDragHelperWindowSnapshot(
+                target: nil,
+                hasModalWindow: isAuthAgentFrontmost,
+                isSystemSettingsRunning: true,
+                isSystemSettingsFrontmost: isSettingsFrontmost,
+                isOwnAppFrontmost: isOwnAppFrontmost
+            )
         }
 
-        let candidates: [CGRect] = windows.compactMap { window in
-            let owner = window[kCGWindowOwnerName as String] as? String ?? ""
-            guard ownerNames.contains(owner) else { return nil }
-            guard (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0 else {
-                return nil
-            }
-            guard let bounds = window[kCGWindowBounds as String] as? [String: Any],
+        var settingsCandidates: [CGRect] = []
+        var hasHigherLayerSettingsWindow = false
+        var hasVisibleAuthAgentWindow = isAuthAgentFrontmost
+
+        for window in windows {
+            let ownerPID = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+            let ownerName = window[kCGWindowOwnerName as String] as? String ?? ""
+            let layer = (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
+            let alpha = (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1.0
+            guard alpha > 0,
+                  let bounds = window[kCGWindowBounds as String] as? [String: Any],
                   let x = (bounds["X"] as? NSNumber)?.doubleValue,
                   let y = (bounds["Y"] as? NSNumber)?.doubleValue,
                   let width = (bounds["Width"] as? NSNumber)?.doubleValue,
@@ -177,17 +261,35 @@ enum PermissionDragHelperWindowLocator {
                   width >= 100,
                   height >= 100
             else {
-                return nil
+                continue
             }
-            return CGRect(x: x, y: y, width: width, height: height)
+
+            if authAgentOwnerNames.contains(ownerName), layer >= 0 {
+                hasVisibleAuthAgentWindow = true
+                continue
+            }
+
+            guard let ownerPID, settingsPIDs.contains(ownerPID) else { continue }
+            if layer == 0 {
+                settingsCandidates.append(CGRect(x: x, y: y, width: width, height: height))
+            } else if layer > 0 {
+                hasHigherLayerSettingsWindow = true
+            }
         }
 
-        guard let cgFrame = candidates.max(by: {
+        let hasModalWindow = hasVisibleAuthAgentWindow
+            || hasHigherLayerSettingsWindow
+            || settingsCandidates.count > 1
+
+        guard let cgFrame = settingsCandidates.max(by: {
             $0.width * $0.height < $1.width * $1.height
         }), cgFrame.width >= 600, cgFrame.height >= 600 else {
             return PermissionDragHelperWindowSnapshot(
                 target: nil,
-                hasModalWindow: candidates.count > 1
+                hasModalWindow: hasModalWindow,
+                isSystemSettingsRunning: true,
+                isSystemSettingsFrontmost: isSettingsFrontmost,
+                isOwnAppFrontmost: isOwnAppFrontmost
             )
         }
 
@@ -206,7 +308,10 @@ enum PermissionDragHelperWindowLocator {
         guard let screen else {
             return PermissionDragHelperWindowSnapshot(
                 target: nil,
-                hasModalWindow: candidates.count > 1
+                hasModalWindow: hasModalWindow,
+                isSystemSettingsRunning: true,
+                isSystemSettingsFrontmost: isSettingsFrontmost,
+                isOwnAppFrontmost: isOwnAppFrontmost
             )
         }
         return PermissionDragHelperWindowSnapshot(
@@ -214,7 +319,10 @@ enum PermissionDragHelperWindowLocator {
                 windowFrame: windowFrame,
                 visibleFrame: screen.visibleFrame
             ),
-            hasModalWindow: candidates.count > 1
+            hasModalWindow: hasModalWindow,
+            isSystemSettingsRunning: true,
+            isSystemSettingsFrontmost: isSettingsFrontmost,
+            isOwnAppFrontmost: isOwnAppFrontmost
         )
     }
 }
@@ -240,10 +348,10 @@ struct PermissionDragHelperCopy: Equatable {
     let accessibilityLabel: String
 
     @MainActor
-    init(localization: LocalizationStore) {
+    init(localization: LocalizationStore, pane: PermissionDragHelperPane) {
         product = localization.text("app.name")
         drag = localization.text("permission.drag_helper.drag")
-        hint = localization.text("permission.drag_helper.hint")
+        hint = localization.text(pane.hintLocalizationKey)
         idle = localization.text("permission.drag_helper.idle")
         checking = localization.text("permission.drag_helper.checking")
         waiting = localization.text("permission.drag_helper.waiting")
@@ -255,6 +363,47 @@ struct PermissionDragHelperCopy: Equatable {
     }
 }
 
+struct PermissionDragHelperEnvironment {
+    var now: @MainActor () -> Date
+    var isSuppressedEnvironment: @MainActor () -> Bool
+    var isPermissionGranted: @Sendable (PermissionDragHelperPane) -> Bool
+    var windowSnapshot: @MainActor () -> PermissionDragHelperWindowSnapshot
+    var fallbackVisibleFrame: @MainActor () -> CGRect?
+    var openSettingsURL: @MainActor (URL) -> Bool
+    var observeWorkspaceNotifications: Bool
+    var scheduleTimers: Bool
+    var waitingDelayAfterDrag: TimeInterval
+    var closeDelayAfterGrant: TimeInterval
+
+    @MainActor
+    static let live = PermissionDragHelperEnvironment(
+        now: { Date() },
+        isSuppressedEnvironment: {
+            SettingsVisualRenderingPolicy.isScreenshotHarness || AppLogger.isTestProcess()
+        },
+        isPermissionGranted: { pane in
+            switch pane {
+            case .inputMonitoring:
+                return HIDRemoteMonitor.isInputMonitoringGranted
+            case .accessibility:
+                return KeyboardInjector.isAccessibilityTrusted
+            }
+        },
+        windowSnapshot: { PermissionDragHelperWindowLocator.snapshot() },
+        fallbackVisibleFrame: {
+            let screen = NSScreen.screens.first(where: {
+                $0.frame.contains(NSEvent.mouseLocation)
+            }) ?? NSScreen.main
+            return screen?.visibleFrame
+        },
+        openSettingsURL: { NSWorkspace.shared.open($0) },
+        observeWorkspaceNotifications: true,
+        scheduleTimers: true,
+        waitingDelayAfterDrag: PermissionDragHelperTiming.waitingDelayAfterDrag,
+        closeDelayAfterGrant: PermissionDragHelperTiming.closeDelayAfterGrant
+    )
+}
+
 /// Owns a non-activating utility panel that surfaces the running `.app` bundle as a draggable
 /// card beside the System Settings permission list so users can drag Remote Buddy directly
 /// into Input Monitoring or Accessibility without browsing `/Applications`.
@@ -262,27 +411,49 @@ struct PermissionDragHelperCopy: Equatable {
 final class PermissionDragHelperController {
     static let shared = PermissionDragHelperController()
 
+    private let environment: PermissionDragHelperEnvironment
+
     private var panel: NSPanel?
     private var cardView: PermissionDragCardView?
-    private var pane: PermissionDragHelperPane?
+    private(set) var activePane: PermissionDragHelperPane?
     private var source: PermissionDragHelperSource = .settings
     private var onPermissionGranted: (() -> Void)?
     private var generation = UUID()
+    private var dragGeneration = UUID()
+    private var sessionStartedAt: Date?
     private var requestedAt: Date?
+    private var fallbackEnteredAt: Date?
     private var windowFound = false
-    private var shown = false
+    private(set) var isShown = false
+    private(set) var isPanelVisible = false
     private var fallback = false
+    private var isDragging = false
     private var missingWindowPolls = 0
     private var hiddenForSystemModal = false
+    private var hiddenForInactiveApp = false
     private var permissionGrantedHandled = false
     private var permissionQueryInFlight = false
     private var windowPollTimer: Timer?
     private var permissionPollTimer: Timer?
-    private var localKeyMonitor: Any?
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var closeWorkItem: DispatchWorkItem?
     private var waitingWorkItem: DispatchWorkItem?
 
-    private init() {}
+    var cardPhase: PermissionDragCardView.CardPhase? {
+        cardView?.phase
+    }
+
+    var hasActiveSession: Bool {
+        panel != nil
+    }
+
+    var hasActiveTimers: Bool {
+        (windowPollTimer?.isValid ?? false) || (permissionPollTimer?.isValid ?? false)
+    }
+
+    init(environment: PermissionDragHelperEnvironment = .live) {
+        self.environment = environment
+    }
 
     func present(
         pane: PermissionDragHelperPane,
@@ -290,34 +461,43 @@ final class PermissionDragHelperController {
         settings: AppSettings,
         onPermissionGranted: (() -> Void)? = nil
     ) {
-        guard !SettingsVisualRenderingPolicy.isScreenshotHarness, !AppLogger.isTestProcess() else {
+        guard !environment.isSuppressedEnvironment() else {
             return
         }
 
-        // Keep System Settings links clickable after authorization, but omit the drag card
-        // once permission is already granted so the UI is not misleading.
-        if Self.isPermissionGranted(for: pane) {
-            log("action=skipped result=already_granted pane=\(pane.rawValue) source=\(source.rawValue)")
-            return
-        }
-
+        // Always close any previous session first so switching to an already-granted
+        // pane never leaves a stale helper for a different permission on screen.
         if panel != nil {
             close(reason: "replaced")
         }
 
+        // Keep System Settings links clickable after authorization, but omit the drag card
+        // once permission is already granted so the UI is not misleading.
+        if environment.isPermissionGranted(pane) {
+            log("action=skipped result=already_granted pane=\(pane.rawValue) source=\(source.rawValue)")
+            return
+        }
+
         let localization = LocalizationStore(settings: settings)
-        let copy = PermissionDragHelperCopy(localization: localization)
+        let copy = PermissionDragHelperCopy(localization: localization, pane: pane)
         let bundleURL = Bundle.main.bundleURL
         let newGeneration = UUID()
+        let now = environment.now()
         generation = newGeneration
-        self.pane = pane
+        dragGeneration = UUID()
+        activePane = pane
         self.source = source
         self.onPermissionGranted = onPermissionGranted
-        requestedAt = Date()
+        sessionStartedAt = now
+        requestedAt = now
+        fallbackEnteredAt = nil
         windowFound = false
-        shown = false
+        isShown = false
+        isPanelVisible = false
         fallback = false
+        isDragging = false
         hiddenForSystemModal = false
+        hiddenForInactiveApp = false
         missingWindowPolls = 0
         permissionGrantedHandled = false
         permissionQueryInFlight = false
@@ -331,8 +511,7 @@ final class PermissionDragHelperController {
             },
             onDragStarted: { [weak self] in
                 guard let self, self.generation == newGeneration else { return }
-                self.cardView?.setState(.idle)
-                self.log("action=drag_started pane=\(pane.rawValue) source=\(source.rawValue)")
+                self.handleDragStarted()
             },
             onDragEnded: { [weak self] accepted in
                 guard let self, self.generation == newGeneration else { return }
@@ -348,17 +527,24 @@ final class PermissionDragHelperController {
         cardView = card
 
         log("action=requested pane=\(pane.rawValue) source=\(source.rawValue)")
-        addKeyMonitor()
-        startTimers()
+        if environment.observeWorkspaceNotifications {
+            installWorkspaceObservers()
+        }
+        if environment.scheduleTimers {
+            startTimers()
+        }
         pollWindow()
     }
 
     func close(reason: String) {
         guard panel != nil else { return }
-        let paneToken = pane?.rawValue ?? "unknown"
+        let paneToken = activePane?.rawValue ?? "unknown"
         let sourceToken = source.rawValue
         generation = UUID()
+        dragGeneration = UUID()
+        sessionStartedAt = nil
         requestedAt = nil
+        fallbackEnteredAt = nil
         windowPollTimer?.invalidate()
         permissionPollTimer?.invalidate()
         windowPollTimer = nil
@@ -367,30 +553,24 @@ final class PermissionDragHelperController {
         waitingWorkItem?.cancel()
         closeWorkItem = nil
         waitingWorkItem = nil
-        removeKeyMonitor()
+        removeWorkspaceObservers()
         panel?.orderOut(nil)
         panel?.close()
         panel = nil
         cardView = nil
-        pane = nil
+        activePane = nil
         onPermissionGranted = nil
         windowFound = false
-        shown = false
+        isShown = false
+        isPanelVisible = false
         fallback = false
+        isDragging = false
         hiddenForSystemModal = false
+        hiddenForInactiveApp = false
         missingWindowPolls = 0
         permissionGrantedHandled = false
         permissionQueryInFlight = false
         log("action=closed reason=\(reason) pane=\(paneToken) source=\(sourceToken)")
-    }
-
-    private nonisolated static func isPermissionGranted(for pane: PermissionDragHelperPane) -> Bool {
-        switch pane {
-        case .inputMonitoring:
-            return HIDRemoteMonitor.isInputMonitoringGranted
-        case .accessibility:
-            return KeyboardInjector.isAccessibilityTrusted
-        }
     }
 
     private func makePanel(cardView: PermissionDragCardView) -> NSPanel {
@@ -406,7 +586,7 @@ final class PermissionDragHelperController {
         panel.hasShadow = true
         panel.isFloatingPanel = true
         panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.collectionBehavior = []
         panel.hidesOnDeactivate = false
         panel.isMovable = false
         panel.isMovableByWindowBackground = false
@@ -431,7 +611,10 @@ final class PermissionDragHelperController {
     }
 
     private func startTimers() {
-        let windowTimer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
+        let windowTimer = Timer(
+            timeInterval: PermissionDragHelperTiming.windowPollInterval,
+            repeats: true
+        ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.pollWindow()
             }
@@ -439,7 +622,10 @@ final class PermissionDragHelperController {
         RunLoop.main.add(windowTimer, forMode: .common)
         windowPollTimer = windowTimer
 
-        let permissionTimer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+        let permissionTimer = Timer(
+            timeInterval: PermissionDragHelperTiming.permissionPollInterval,
+            repeats: true
+        ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.pollPermission()
             }
@@ -449,16 +635,78 @@ final class PermissionDragHelperController {
         pollPermission()
     }
 
-    private func pollWindow() {
-        guard panel != nil, let pane else { return }
-        let snapshot = PermissionDragHelperWindowLocator.snapshot()
+    private func installWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        let activateObserver = center.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.pollWindow()
+            }
+        }
+        let terminateObserver = center.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let bundleID = (notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+                as? NSRunningApplication)?.bundleIdentifier
+            guard bundleID == PermissionDragHelperWindowLocator.systemSettingsBundleIdentifier else {
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.close(reason: "settings_app_terminated")
+            }
+        }
+        workspaceObservers = [activateObserver, terminateObserver]
+    }
+
+    private func removeWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        workspaceObservers.forEach(center.removeObserver)
+        workspaceObservers.removeAll()
+    }
+
+    func pollWindow() {
+        guard panel != nil, let pane = activePane else { return }
+        let now = environment.now()
+
+        if let sessionStartedAt,
+           now.timeIntervalSince(sessionStartedAt) >= PermissionDragHelperTiming.sessionTimeout {
+            close(reason: "session_timeout")
+            return
+        }
+
+        if let fallbackEnteredAt,
+           now.timeIntervalSince(fallbackEnteredAt) >= PermissionDragHelperTiming.fallbackLifetime {
+            close(reason: "fallback_timeout")
+            return
+        }
+
+        let snapshot = environment.windowSnapshot()
+
+        if windowFound, !snapshot.isSystemSettingsRunning {
+            close(reason: "settings_app_terminated")
+            return
+        }
+
         if snapshot.hasModalWindow {
             hideForSystemModal()
             return
         }
+
         if let target = snapshot.target {
             missingWindowPolls = 0
             windowFound = true
+            fallbackEnteredAt = nil
+
+            if !snapshot.isSystemSettingsFrontmost, !isDragging {
+                hideForInactiveApp()
+                return
+            }
+
             let placement = PermissionDragHelperPlacementCalculator.place(
                 windowFrame: target.windowFrame,
                 visibleFrame: target.visibleFrame,
@@ -471,34 +719,49 @@ final class PermissionDragHelperController {
             return
         }
 
-        if windowFound, shown {
+        if windowFound, isShown {
             missingWindowPolls += 1
-            if missingWindowPolls >= 3 {
+            if missingWindowPolls >= PermissionDragHelperTiming.missingWindowCloseThreshold {
                 close(reason: "settings_window_closed")
             }
             return
         }
 
-        guard !shown, let requestedAt,
-              Date().timeIntervalSince(requestedAt) >= 2.5,
-              let screen = NSScreen.screens.first(where: {
-                  $0.frame.contains(NSEvent.mouseLocation)
-              }) ?? NSScreen.main
+        if fallback {
+            if !snapshot.isSystemSettingsFrontmost && !snapshot.isOwnAppFrontmost && !isDragging {
+                hideForInactiveApp()
+            } else if hiddenForInactiveApp || hiddenForSystemModal {
+                restorePanelVisibility(reason: hiddenForSystemModal ? "system_modal_cleared" : "app_reactivated")
+            }
+            return
+        }
+
+        guard !isShown, let requestedAt,
+              now.timeIntervalSince(requestedAt) >= PermissionDragHelperTiming.fallbackDelay
         else {
             return
         }
-        let visibleFrame = screen.visibleFrame
+
+        guard let visibleFrame = environment.fallbackVisibleFrame() else {
+            return
+        }
+
+        fallbackEnteredAt = now
         let safeOrigin = CGPoint(
             x: visibleFrame.maxX - PermissionDragHelperGeometry.safeAreaMargin
                 - PermissionDragHelperGeometry.cardSize.width,
             y: visibleFrame.minY + PermissionDragHelperGeometry.safeAreaMargin
         )
         show(cardOrigin: safeOrigin, placement: .safeArea)
+        if !snapshot.isSystemSettingsFrontmost && !snapshot.isOwnAppFrontmost && !isDragging {
+            hideForInactiveApp()
+        }
     }
 
     private func hideForSystemModal() {
-        guard shown, !hiddenForSystemModal, let pane else { return }
+        guard isShown, !hiddenForSystemModal, let pane = activePane else { return }
         hiddenForSystemModal = true
+        isPanelVisible = false
         panel?.orderOut(nil)
         log(
             "action=hidden reason=system_modal pane=\(pane.rawValue) "
@@ -506,15 +769,39 @@ final class PermissionDragHelperController {
         )
     }
 
+    private func hideForInactiveApp() {
+        guard isShown, !hiddenForInactiveApp, let pane = activePane else { return }
+        hiddenForInactiveApp = true
+        isPanelVisible = false
+        panel?.orderOut(nil)
+        log(
+            "action=hidden reason=settings_inactive pane=\(pane.rawValue) "
+                + "source=\(source.rawValue)"
+        )
+    }
+
+    private func restorePanelVisibility(reason: String) {
+        guard let panel, let pane = activePane else { return }
+        hiddenForSystemModal = false
+        hiddenForInactiveApp = false
+        isPanelVisible = true
+        panel.orderFrontRegardless()
+        log(
+            "action=shown reason=\(reason) pane=\(pane.rawValue) "
+                + "source=\(source.rawValue)"
+        )
+    }
+
     private func show(cardOrigin: CGPoint, placement: PermissionDragHelperPlacement) {
-        guard let panel, let pane else { return }
+        guard let panel, let pane = activePane else { return }
         let panelOrigin = PermissionDragHelperPlacementCalculator.panelOrigin(for: cardOrigin)
         let wasFallback = fallback
         fallback = placement == .safeArea
         panel.setFrameOrigin(panelOrigin)
 
-        if !shown {
-            shown = true
+        if !isShown {
+            isShown = true
+            isPanelVisible = true
             if fallback {
                 cardView?.setState(.fallback)
             }
@@ -523,16 +810,12 @@ final class PermissionDragHelperController {
                 "action=shown pane=\(pane.rawValue) source=\(source.rawValue) "
                     + "placement=\(placement.rawValue)"
             )
-        } else if hiddenForSystemModal {
-            hiddenForSystemModal = false
-            panel.orderFrontRegardless()
+        } else if hiddenForSystemModal || hiddenForInactiveApp {
+            let reason = hiddenForSystemModal ? "system_modal_cleared" : "settings_reactivated"
             if wasFallback, !fallback, cardView?.phase == .fallback {
                 cardView?.setState(.idle)
             }
-            log(
-                "action=shown reason=system_modal_cleared pane=\(pane.rawValue) "
-                    + "source=\(source.rawValue)"
-            )
+            restorePanelVisibility(reason: reason)
         } else if wasFallback, !fallback {
             if cardView?.phase == .fallback {
                 cardView?.setState(.idle)
@@ -544,14 +827,15 @@ final class PermissionDragHelperController {
         }
     }
 
-    private func pollPermission() {
-        guard panel != nil, let pane, !permissionQueryInFlight, !permissionGrantedHandled else {
+    func pollPermission() {
+        guard panel != nil, let pane = activePane, !permissionQueryInFlight, !permissionGrantedHandled else {
             return
         }
         permissionQueryInFlight = true
         let queryGeneration = generation
+        let checkPermission = environment.isPermissionGranted
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let granted = Self.isPermissionGranted(for: pane)
+            let granted = checkPermission(pane)
             Task { @MainActor [weak self] in
                 guard let self, self.generation == queryGeneration else { return }
                 self.permissionQueryInFlight = false
@@ -563,8 +847,10 @@ final class PermissionDragHelperController {
     }
 
     private func handleGranted() {
-        guard !permissionGrantedHandled, let pane else { return }
+        guard !permissionGrantedHandled, let pane = activePane else { return }
         permissionGrantedHandled = true
+        waitingWorkItem?.cancel()
+        waitingWorkItem = nil
         let grantGeneration = generation
         let paneToken = pane.rawValue
         log("action=permission_granted pane=\(paneToken) source=\(source.rawValue)")
@@ -575,24 +861,50 @@ final class PermissionDragHelperController {
             self.close(reason: "granted")
         }
         closeWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + environment.closeDelayAfterGrant,
+            execute: work
+        )
     }
 
-    private func handleDragEnded(accepted: Bool) {
-        guard let pane else { return }
+    func handleDragStarted() {
+        guard let pane = activePane else { return }
+        isDragging = true
+        dragGeneration = UUID()
+        waitingWorkItem?.cancel()
+        waitingWorkItem = nil
+        cardView?.setState(.idle)
+        log("action=drag_started pane=\(pane.rawValue) source=\(source.rawValue)")
+    }
+
+    func handleDragEnded(accepted: Bool) {
+        guard let pane = activePane else { return }
+        isDragging = false
+        waitingWorkItem?.cancel()
+        waitingWorkItem = nil
+
         if accepted {
             log("action=drag_ended result=accepted pane=\(pane.rawValue) source=\(source.rawValue)")
             cardView?.setState(.checking)
-            waitingWorkItem?.cancel()
             let waitGeneration = generation
+            let currentDragGeneration = dragGeneration
             let work = DispatchWorkItem { [weak self] in
-                guard let self, self.generation == waitGeneration else { return }
-                guard !self.permissionGrantedHandled else { return }
+                guard let self,
+                      self.generation == waitGeneration,
+                      self.dragGeneration == currentDragGeneration,
+                      !self.permissionGrantedHandled
+                else {
+                    return
+                }
                 self.cardView?.setState(.waiting)
             }
             waitingWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+            DispatchQueue.main.asyncAfter(
+                deadline: .now() + environment.waitingDelayAfterDrag,
+                execute: work
+            )
         } else {
+            dragGeneration = UUID()
             log(
                 "action=drag_failed reason=drop_cancelled pane=\(pane.rawValue) "
                     + "source=\(source.rawValue)"
@@ -601,8 +913,8 @@ final class PermissionDragHelperController {
         }
     }
 
-    private func reopenSettings() {
-        guard let pane,
+    func reopenSettings() {
+        guard let pane = activePane,
               let url = URL(
                   string: "x-apple.systempreferences:com.apple.preference.security?"
                       + pane.systemSettingsPane
@@ -611,25 +923,12 @@ final class PermissionDragHelperController {
             return
         }
         log("action=reopen_requested pane=\(pane.rawValue) source=\(source.rawValue)")
-        NSWorkspace.shared.open(url)
-        missingWindowPolls = 0
-    }
-
-    private func addKeyMonitor() {
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return event }
-            Task { @MainActor [weak self] in
-                self?.close(reason: "escape")
-            }
-            return nil
+        if environment.openSettingsURL(url) {
+            let now = environment.now()
+            requestedAt = now
+            fallbackEnteredAt = nil
+            missingWindowPolls = 0
         }
-    }
-
-    private func removeKeyMonitor() {
-        if let localKeyMonitor {
-            NSEvent.removeMonitor(localKeyMonitor)
-        }
-        localKeyMonitor = nil
     }
 
     private func log(_ message: String) {

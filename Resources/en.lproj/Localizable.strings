@@ -1451,11 +1451,12 @@
 
 // Permission drag helper floating card
 "permission.drag_helper.drag" = "Drag";
-"permission.drag_helper.hint" = "Drag this card into the System Settings list";
+"permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";
+"permission.drag_helper.hint.accessibility" = "Drag into Accessibility";
 "permission.drag_helper.idle" = "Ready to drag";
 "permission.drag_helper.checking" = "Checking permission…";
 "permission.drag_helper.waiting" = "Turn on the switch in the list";
 "permission.drag_helper.added" = "Permission granted";
-"permission.drag_helper.drag_failed" = "Drag again into the list";
+"permission.drag_helper.drag_failed" = "Drop into the permission list";
 "permission.drag_helper.reopen" = "Open System Settings";
 "permission.drag_helper.accessibility_label" = "Drag Remote Buddy to System Settings";

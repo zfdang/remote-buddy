@@ -405,7 +405,6 @@
 "settings.permissions.title" = "系统权限";
 "settings.general.launch_behavior" = "启动行为";
 "settings.diagnostics.title" = "诊断与日志";
-"settings.application.tagline" = "让语音触手可及";
 "about.app.description" = "让遥控器成为你的语音输入助手，轻松说话打字，一键操作常用功能。";
 "about.preferences.appearance" = "外观模式";
 "about.preferences.appearance_help" = "选择遥控搭子跟随系统外观，或始终使用浅色 / 深色模式。";

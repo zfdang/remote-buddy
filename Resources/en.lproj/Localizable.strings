@@ -405,7 +405,6 @@
 "settings.permissions.title" = "System Permissions";
 "settings.general.launch_behavior" = "Launch Behavior";
 "settings.diagnostics.title" = "Diagnostics & Logs";
-"settings.application.tagline" = "Voice within reach";
 "about.app.description" = "Turn your remote into a voice typing buddy. Speak instead of typing, and keep everyday actions a button away.";
 "about.preferences.appearance" = "Appearance";
 "about.preferences.appearance_help" = "Choose whether Remote Buddy follows macOS appearance or stays in Light or Dark mode.";

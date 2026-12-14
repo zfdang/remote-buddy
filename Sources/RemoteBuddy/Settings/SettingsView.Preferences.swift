@@ -166,12 +166,6 @@ extension SettingsView {
                 Text(localization.text("app.name"))
                     .font(.system(size: 22, weight: .bold))
 
-                Text(localization.text("settings.application.tagline"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 Text(localization.text("about.app.description"))
                     .font(.callout)
                     .foregroundStyle(.secondary)

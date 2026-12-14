@@ -137,20 +137,6 @@ enum KeyboardInjector {
     }
 
     @discardableResult
-    static func setFunctionKeyPressed(
-        _ isPressed: Bool,
-        accessibilityTrusted: () -> Bool = { isAccessibilityTrusted },
-        keyStatePoster: @escaping KeyStatePoster = postVoiceKeyState
-    ) -> Bool {
-        setVoiceKeyPressed(
-            .function,
-            isPressed: isPressed,
-            accessibilityTrusted: accessibilityTrusted,
-            keyStatePoster: keyStatePoster
-        )
-    }
-
-    @discardableResult
     static func setVoiceKeyPressed(
         _ mode: VoiceKeyMode,
         isPressed: Bool,

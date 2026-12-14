@@ -296,7 +296,6 @@ struct ProductBoundaryTests {
         #expect(tools.contains(.voiceBuddy))
         #expect(tools.contains(.other))
         #expect(OnboardingVoiceTool.voiceBuddy.applicationBundleIdentifier == "com.voicebuddy.app")
-        #expect(OnboardingVoiceTool.voiceBuddy.descriptor.supportedModes.contains(.hold))
         let profile = VoiceToolRegistry.descriptor(for: .voiceBuddy)
         #expect(profile.supportedModes == [.hold, .toggle])
         #expect(profile.installationProbe == .applicationBundle)

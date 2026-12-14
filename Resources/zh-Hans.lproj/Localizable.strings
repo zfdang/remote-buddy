@@ -262,7 +262,7 @@
 "connection.voice_key_compatibility.recheck" = "重新检测语音键";
 "common.status.ready" = "已就绪";
 "connection.voice_tap.enabled" = "点按模式（仅当输入工具只支持点按时；与遥控器按键模式无关）";
-"connection.voice_tap.hint_short" = "• 默认保持关闭（推荐）：只要输入工具支持「按住说话」（如豆包输入法、微信输入法、Voice Buddy、Chatterfly），请不要勾选此项，并在输入工具中选长按模式。\n• 无需因遥控器支持点按而开启：无论遥控器是长按还是点按免提，遥控搭子都可以转换成「按住热键」发给输入工具，不要因为想用遥控器的点按模式而勾选此项。\n• 仅以下情况需要勾选：你使用的输入工具不支持长按、只支持「点按一次开始、再按一次结束」（如 Typeless、网易叭哥说、macOS 听写），开启后会在语音开始与结束时各自动点按一次热键。这与遥控器本身支持长按还是点按模式没有关系。";
+"connection.voice_tap.hint_short" = "• 默认保持关闭（推荐）：只要输入工具支持「按住说话」（如豆包输入法、微信输入法、Voice Buddy、Chatterfly），请不要勾选此项，并在输入工具中选长按模式。\n• 无需因遥控器支持点按而开启：无论遥控器是长按还是点按免提，遥控搭子都可以转换成「按住快捷键」发给输入工具，不要因为想用遥控器的点按模式而勾选此项。\n• 仅以下情况需要勾选：你使用的输入工具不支持长按、只支持「点按一次开始、再按一次结束」（如 Typeless、网易叭哥说、macOS 听写），开启后会在语音开始与结束时各自动点按一次快捷键。这与遥控器本身支持长按还是点按模式没有关系。";
 "connection.voice_tap.hint_short.highlight" = "无需因遥控器支持点按而开启";
 "connection.voice_key_mode.title" = "语音快捷键";
 "connection.voice_key.mode.fn" = "Fn/地球键";
@@ -430,10 +430,8 @@
 "about.info.releases" = "GitHub 发布下载";
 "about.info.open_releases" = "查看 GitHub Releases";
 "about.version.update_to" = "更新到 %1$@";
-"about.version.information_title" = "新版本内容";
 "about.version.checking" = "正在检查可用更新…";
 "about.version.up_to_date" = "已是最新版本";
-"about.version.up_to_date_description" = "当前安装的已是最新版本。";
 "about.version.information_unavailable" = "暂时无法获取更新信息";
 "about.version.information_unavailable_description" = "可以稍后重新检查；已安装版本不受影响。";
 "about.version.release_notes_title" = "%1$@ 更新内容";
@@ -756,7 +754,6 @@
 "common_phrases.position_first" = "先点击按键位置，再选择常用语。";
 "common_phrases.choose_position" = "请先选择一个键位。";
 "common_phrases.choose_phrase" = "从常用语库选择内容，立即保存分配。";
-"common_phrases.assign_only" = "这里只调整分配，不插入文字。";
 "common_phrases.import_hint" = "导入备份会替换当前常用语和按键分配。";
 "common_phrases.local_storage" = "保存在这台 Mac，重启后仍保留。切换界面语言不会改变常用语内容。";
 "common_phrases.panel_hint" = "按键插入对应常用语\n按返回、语音或电源键关闭";
@@ -1312,8 +1309,6 @@
 "action_feedback.steps" = "共 %@ 步";
 "settings.general.action_feedback.title" = "动作执行结果提示";
 "settings.general.action_feedback.help" = "选择「仅显示失败」时只隐藏成功提示，动作执行与排错日志不受影响。";
-"settings.general.hide_all_action_feedback" = "关闭所有提示";
-"settings.general.hide_success_action_feedback" = "关闭成功提示";
 "settings.general.action_feedback.row_title" = "提示范围";
 "settings.general.action_feedback.mode.all" = "全部显示";
 "settings.general.action_feedback.mode.failures_only" = "仅显示失败";

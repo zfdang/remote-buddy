@@ -19,6 +19,7 @@ extension View {
 /// A passive completion notice shared by the main window and isolated previews.
 struct UpdateCompletionToast: ViewModifier {
     @EnvironmentObject private var localization: LocalizationStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showsUpdateCompletion = true
     let version: String?
     var contentLeadingInset: CGFloat = 0
@@ -61,7 +62,7 @@ struct UpdateCompletionToast: ViewModifier {
     private func toastCard(version: String) -> some View {
         HStack(spacing: 9) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(AppTheme.successAccent(for: colorScheme))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(localization.text("update.completed.title"))

@@ -57,6 +57,7 @@ struct CommonPhraseSettingsView: View {
                             ? "common_phrases.clipboard_restored" : "common_phrases.error.clipboard_restore_failed"
                     }
                     .disabled(!clipboardPaste.canRestoreClipboard)
+                    .help(localization.text("common_phrases.restore_clipboard_hint"))
                     Divider()
                     Section(localization.text("common_phrases.import_hint")) {
                         Button(localization.text("common_phrases.import")) { importPhrases() }
@@ -68,7 +69,6 @@ struct CommonPhraseSettingsView: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help(localization.text("common_phrases.restore_clipboard_hint"))
             }
             .padding(.horizontal, AppTheme.contentPadding)
             .padding(.top, 12)

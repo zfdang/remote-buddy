@@ -430,10 +430,8 @@
 "about.info.releases" = "GitHub Releases";
 "about.info.open_releases" = "View GitHub Releases";
 "about.version.update_to" = "Update to %1$@";
-"about.version.information_title" = "What’s New";
 "about.version.checking" = "Checking for available updates…";
 "about.version.up_to_date" = "You’re Up to Date";
-"about.version.up_to_date_description" = "You already have the latest version installed.";
 "about.version.information_unavailable" = "Update Information Unavailable";
 "about.version.information_unavailable_description" = "Check again later. Your installed version is unaffected.";
 "about.version.release_notes_title" = "What’s New in %1$@";
@@ -759,7 +757,6 @@
 "common_phrases.position_first" = "Choose a button, then choose a phrase.";
 "common_phrases.choose_position" = "Choose a button first.";
 "common_phrases.choose_phrase" = "Choose a phrase to save this assignment.";
-"common_phrases.assign_only" = "Assignments only. No text is inserted.";
 "common_phrases.import_hint" = "Import replaces your current phrases and button assignments.";
 "common_phrases.local_storage" = "Saved on this Mac and retained after restarting. Phrase content stays the same when you change the interface language.";
 "common_phrases.panel_hint" = "Press a button to insert its phrase\nPress Back, Voice, or Power to close";
@@ -1310,8 +1307,6 @@
 "action_feedback.steps" = "%@ steps";
 "settings.general.action_feedback.title" = "Action Result Feedback";
 "settings.general.action_feedback.help" = "“Failures Only” hides success notifications while keeping errors visible. Actions still run and diagnostics are still recorded.";
-"settings.general.hide_all_action_feedback" = "Turn off all feedback";
-"settings.general.hide_success_action_feedback" = "Turn off success feedback";
 "settings.general.action_feedback.row_title" = "Notifications";
 "settings.general.action_feedback.mode.all" = "Show All";
 "settings.general.action_feedback.mode.failures_only" = "Failures Only";

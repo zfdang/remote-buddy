@@ -260,7 +260,7 @@ extension SettingsView {
             Image(systemName: symbol)
                 .font(.title3)
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 28, alignment: .center)
+                .frame(width: AppTheme.leadingIconWidth, alignment: .center)
             Text(localization.text(titleKey))
             Spacer(minLength: 12)
             Link(label, destination: destination)
@@ -528,6 +528,7 @@ private struct GeneralPreferencesSectionsView: View {
                     settings.hideSuccessActionFeedback = true
                 case .off:
                     settings.hideAllActionFeedback = true
+                    settings.hideSuccessActionFeedback = true
                 }
             }
         )

@@ -160,10 +160,6 @@ extension OnboardingView {
         tool.descriptor.iconSystemName
     }
 
-    func controlSourceIcon(_ source: OnboardingControlSource) -> String {
-        RemoteCatalog.descriptor(for: source)?.controlSourceIconSystemName ?? "circle"
-    }
-
     var systemFunctionKeyAvailable: Bool {
         systemFunctionKeyAvailableOverride ?? (systemFunctionKeyUsage == .available)
     }

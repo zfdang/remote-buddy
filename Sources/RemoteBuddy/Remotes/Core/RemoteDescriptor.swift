@@ -68,7 +68,6 @@ struct RemoteDescriptor: Sendable {
     let photoResource: String?
     let setupIllustrationResource: String?
     let setupIconSystemName: String
-    let controlSourceIconSystemName: String
     let batteryVisibility: RemoteBatteryVisibility
     let mappingLayout: RemoteMappingLayoutSpec?
     let mappingPageSubtitleKey: String?
@@ -108,7 +107,6 @@ struct RemoteDescriptor: Sendable {
         photoResource: String? = nil,
         setupIllustrationResource: String? = nil,
         setupIconSystemName: String = "antenna.radiowaves.left.and.right",
-        controlSourceIconSystemName: String = "appletvremote.gen4.fill",
         batteryVisibility: RemoteBatteryVisibility = .always,
         mappingLayout: RemoteMappingLayoutSpec? = nil,
         mappingPageSubtitleKey: String? = nil,
@@ -147,7 +145,6 @@ struct RemoteDescriptor: Sendable {
         self.photoResource = photoResource
         self.setupIllustrationResource = setupIllustrationResource
         self.setupIconSystemName = setupIconSystemName
-        self.controlSourceIconSystemName = controlSourceIconSystemName
         self.batteryVisibility = batteryVisibility
         self.mappingLayout = mappingLayout
         self.mappingPageSubtitleKey = mappingPageSubtitleKey

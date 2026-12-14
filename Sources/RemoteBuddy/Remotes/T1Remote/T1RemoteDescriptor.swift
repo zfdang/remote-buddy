@@ -63,7 +63,6 @@ enum T1RemoteDescriptor {
         photoResource: "T1RemoteIllustration",
         setupIllustrationResource: "T1RemoteSetupIllustration",
         setupIconSystemName: "antenna.radiowaves.left.and.right",
-        controlSourceIconSystemName: "keyboard",
         batteryVisibility: .always,
         mappingLayout: mappingLayout,
         mappingPageSubtitleKey: "button_mapping.t1.subtitle",

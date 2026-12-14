@@ -52,7 +52,6 @@ enum GoogleStreamerGY3LEDescriptor {
         photoResource: "GoogleStreamerGY3LEIllustration",
         setupIllustrationResource: "GoogleStreamerGY3LEIllustration",
         setupIconSystemName: "antenna.radiowaves.left.and.right",
-        controlSourceIconSystemName: "tv.and.hifispeaker.fill",
         batteryVisibility: .whenLevelKnown,
         mappingLayout: mappingLayout,
         customizableButtons: buttons,

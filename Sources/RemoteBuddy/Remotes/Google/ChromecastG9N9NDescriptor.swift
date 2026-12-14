@@ -51,7 +51,6 @@ enum ChromecastG9N9NDescriptor {
         photoResource: "ChromecastG9N9NPhoto",
         setupIllustrationResource: "ChromecastG9N9NPhoto",
         setupIconSystemName: "antenna.radiowaves.left.and.right",
-        controlSourceIconSystemName: "tv.and.hifispeaker.fill",
         batteryVisibility: .whenLevelKnown,
         mappingLayout: mappingLayout,
         customizableButtons: buttons,

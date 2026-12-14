@@ -51,7 +51,7 @@ struct RuntimeBoundaryTests {
         monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(usage & 255), UInt8(usage >> 8)]))
         let down = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 124, keyDown: true))
         #expect(!filter.handle(type: .keyDown, event: down))
-        monitor.cancelMappingInteractions()
+        monitor.resetInputState()
         let up = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 124, keyDown: false))
         #expect(!filter.handle(type: .keyUp, event: up))
         monitor.disconnectSimulatedDevice()

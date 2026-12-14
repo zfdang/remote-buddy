@@ -572,8 +572,6 @@ extension HIDRemoteMonitor {
         gestureRecognizer.reset()
     }
 
-    func cancelMappingInteractions() { resetInputState() }
-
     func cancelBTLEServerLogInteractions() {
         lastGoogleReportByOrigin.removeValue(forKey: .btleServerLog)
         let ownsActiveBTLESwitcher = btleLogOwnsAppSwitcher &&

@@ -491,7 +491,7 @@ struct T1RemoteProtocolTests {
             actionPerformer: { _, _, _ in true },
             diagnosticLogger: { _ in }
         )
-        defer { monitor.cancelMappingInteractions() }
+        defer { monitor.resetInputState() }
 
         var activeHistory: [Set<RemoteButton>] = []
         monitor.onActiveButtons = { _, buttons in
@@ -619,7 +619,7 @@ struct T1RemoteProtocolTests {
             actionPerformer: { _, _, _ in true },
             diagnosticLogger: { _ in }
         )
-        defer { monitor.cancelMappingInteractions() }
+        defer { monitor.resetInputState() }
 
         var activeHistory: [Set<RemoteButton>] = []
         monitor.onActiveButtons = { _, buttons in
@@ -637,7 +637,7 @@ struct T1RemoteProtocolTests {
         ])
     }
 
-    @Test @MainActor func t1IgnoredReportsRefreshHeldExpiryAndCancelEmitsVoiceHoldRelease() throws {
+    @Test @MainActor func t1IgnoredReportsRefreshHeldExpiryAndResetEmitsVoiceHoldRelease() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
 
@@ -654,7 +654,7 @@ struct T1RemoteProtocolTests {
             actionPerformer: { _, _, configured in performedActions.append(configured.action); return true },
             diagnosticLogger: { _ in }
         )
-        defer { monitor.cancelMappingInteractions() }
+        defer { monitor.resetInputState() }
 
         var activeHistory: [Set<RemoteButton>] = []
         var voiceHoldEvents: [(UUID?, Bool)] = []
@@ -681,13 +681,13 @@ struct T1RemoteProtocolTests {
         clock.advance(to: 13_100)
         #expect(activeHistory.last == [])
 
-        // Holding 0xAA Voice followed by cancelMappingInteractions() must emit voiceHold(false).
+        // Resetting input while 0xAA Voice is held must emit voiceHold(false).
         monitor.handleSimulatedT1Report(
             reportID: T1RemoteProtocol.keyboardReportID,
             data: Data([0x01, 0x00, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00])
         )
         #expect(voiceHoldEvents.last?.1 == true)
-        monitor.cancelMappingInteractions()
+        monitor.resetInputState()
         #expect(voiceHoldEvents.count == 2)
         #expect(voiceHoldEvents.last?.0 == profileID)
         #expect(voiceHoldEvents.last?.1 == false)
@@ -917,7 +917,7 @@ struct T1RemoteProtocolTests {
             },
             diagnosticLogger: { _ in }
         )
-        defer { monitor.cancelMappingInteractions() }
+        defer { monitor.resetInputState() }
 
         var activeHistory: [Set<RemoteButton>] = []
         var observedPassthroughButtons: [RemoteButton] = []

@@ -56,7 +56,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-version">
       <summary><span class="troubleshooting-question">Is there a Windows version of Remote Buddy? How does it differ from the macOS version?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Yes. Remote Buddy has an independent open-source Windows version, hosted in its own repository: <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows</a>.</strong></p>
@@ -76,7 +76,7 @@
     <h2 class="section-title" id="cat-hardware-title">2. Supported Remotes &amp; Buying Guide</h2>
     <p>See the <a class="text-link" href="device_en.html">device comparison and buying guide</a> for model specifications and size comparisons.</p>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="supported-remotes">
       <summary><span class="troubleshooting-question">Which remotes are currently supported by Remote Buddy?</span></summary>
       <div class="troubleshooting-body">
         <p>Remote Buddy is not a generic Bluetooth accessory wrapper; it implements specialized driver stacks for vendor-specific audio transfer protocols and HID input reports. Currently verified and supported models include:</p>
@@ -89,7 +89,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="buying-guide">
       <summary><span class="troubleshooting-question">Which remote should I buy?</span></summary>
       <div class="troubleshooting-body">
         <p>Depending on your budget and usage style, we recommend the following options:</p>
@@ -136,7 +136,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="voice-60s-limit">
       <summary><span class="troubleshooting-question">Why do some remotes (like Xiaomi) have a 60-second hardware voice limit?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Firmware Mechanism:</strong> TV remotes manufactured for consumer set-top boxes are designed strictly for searching movies or issuing brief commands. To prevent battery drain when a button is accidentally compressed in couch cushions, the internal microcontroller firmware includes a hard-coded watchdog timer: <strong>audio streaming is forcibly terminated after approximately 60 seconds</strong>. Once this timeout triggers, the hardware stops transmitting packets regardless of host requests until the button is released and pressed again.</p>
@@ -206,7 +206,7 @@
     <div id="voice-buttons" aria-hidden="true"></div>
     <h2 class="section-title" id="cat-input-title"><span id="cat-voice-title">4. Voice Triggers &amp; Input Method Integration</span></h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="supported-input-methods">
       <summary><span class="troubleshooting-question">Which input methods and voice tools are currently supported?</span></summary>
       <div class="troubleshooting-body">
         <p>Remote Buddy is compatible with any macOS voice software that supports <strong>global shortcut triggering</strong> and allows selecting a microphone (or follows the system sound input): not only voice typing apps, but also voice assistants and standalone recorders. Officially integrated tools (ordered as supported in the app) include:</p>
@@ -297,7 +297,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="global-voice-shortcut">
       <summary><span class="troubleshooting-question">What do the global voice shortcut options for WeType and Doubao do?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Background &amp; Default Behavior:</strong> Both WeChat Input Method and Doubao Input Method register as macOS Input Sources. By default, if you are currently using the default ABC (English) layout or another input method, Remote Buddy proactively calls the macOS Text Input Services (TIS) API to switch the active input source to WeChat/Doubao upon pressing the voice button to ensure dictation can be triggered.</p>
@@ -328,7 +328,7 @@
     <h2 class="section-title" id="cat-mapping-title">5. Button Mapping</h2>
     <p>To set up the remote’s voice button, see <a class="text-link" href="#voice-buttons">Voice Triggers &amp; Input Method Integration</a>. To enter saved text with a button, see <a class="text-link" href="#common-phrases">Common Phrases</a>. If shortcuts work in regular text fields but stop working in a password field, see <a class="text-link" href="#secure-input">Secure Input limitations</a>.</p>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="button-mapping-actions">
       <summary><span class="troubleshooting-question">What actions can I assign in Button Mapping, and what are some practical examples?</span></summary>
       <div class="troubleshooting-body">
         <p>On the <strong>Button Mapping</strong> tab, you can independently customize <strong>Single Press</strong>, <strong>Double Press</strong>, and <strong>Long Press</strong> gestures for every physical key supported by your remote model (for example, the T1 Remote's directional pad and OK button stay native system inputs and do not appear in the mapping list). Each remote saves its own configuration independently.</p>
@@ -378,7 +378,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="direct-passthrough">
       <summary><span class="troubleshooting-question">What is "Direct Passthrough" and which buttons support it?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Background:</strong> Regular buttons in Remote Buddy support Single Tap, Double Tap, and Long Press gestures. To differentiate a single tap from a double tap, the software must wait a brief arbitration window before emitting keystrokes; furthermore, default long-press behaviors enter rapid-fire repeating single clicks every 100ms after a 350ms hold delay (software rapid-fire).</p>
@@ -441,7 +441,7 @@
   <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">
     <h2 class="section-title" id="cat-integrations-title">6. App Integrations</h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="app-integrations-overview">
       <summary><span class="troubleshooting-question">What is "App Integrations" and what does it do?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Core Purpose:</strong> "App Integrations" automatically <strong>focuses the conversation input text box when a supported application is already your active frontmost window</strong>, preventing dropped text when cursor focus is absent. Alongside the built-in apps, you can also add any Mac app as a custom integration and record its target input box.</p>
@@ -476,7 +476,7 @@
   <section class="troubleshooting" id="windows-guide" aria-labelledby="cat-windows-title">
     <h2 class="section-title" id="cat-windows-title">7. Windows Edition</h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-setup">
       <summary><span class="troubleshooting-question">How do I install and get started on Windows after downloading?</span></summary>
       <div class="troubleshooting-body">
         <p>The Windows edition is published as a self-contained .NET 10 LTS portable archive: no separate .NET runtime installation is required. Follow these steps to set everything up:</p>
@@ -490,7 +490,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-vb-cable">
       <summary><span class="troubleshooting-question">Why is VB-CABLE required on Windows, and what if my speakers go silent after installing it?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Why is a third-party driver needed?</strong><br>On 64-bit Windows 10/11, Driver Signature Enforcement (DSE) requires every kernel audio driver (<code>.sys</code>) to carry Microsoft <strong>WHQL</strong> certification: self-signed drivers are rejected by the OS. Rather than forcing users into Windows Test Mode, the Windows edition uses the WHQL-certified <strong>VB-CABLE</strong> virtual audio cable by VB-Audio Software (Donationware): Remote Buddy writes decoded 16 kHz PCM speech into <code>CABLE Input</code>, and your dictation tool listens on <code>CABLE Output</code>.</p>
@@ -508,7 +508,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-admin">
       <summary><span class="troubleshooting-question">Why is running Remote Buddy as Administrator strongly recommended on Windows?</span></summary>
       <div class="troubleshooting-body">
         <p>While the app can launch under a standard user account, running Remote Buddy <strong>as Administrator</strong> enables full functionality and avoids UAC friction for four specific technical reasons:</p>
@@ -523,7 +523,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-input-methods">
       <summary><span class="troubleshooting-question">How should I configure WeChat Input, Doubao, Windows Dictation, and Typeless on Windows?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Microphone selection.</strong> If your voice tool offers automatic selection, try it first. If it misses the remote audio, choose <code>CABLE Output (VB-Audio Virtual Cable)</code> manually. If the tool follows the Windows default input, select that recording device while using the remote. Match the voice shortcut in Remote Buddy.</p>
@@ -536,7 +536,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-troubleshooting">
       <summary><span class="troubleshooting-question">Windows Troubleshooting &amp; Key Differences (Additive Mapping, Paired but No Response, SmartScreen)</span></summary>
       <div class="troubleshooting-body">
         <ul>
@@ -576,7 +576,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="karabiner-conflict">
       <summary><span class="troubleshooting-question">Voice works, but buttons do not? Check device access in Karabiner-Elements and other key remappers.</span></summary>
       <div class="troubleshooting-body">
         <p>A remapper can take exclusive access to the remote, preventing Buddy from receiving its buttons. Ordinary buttons may stop performing their assigned actions while Bluetooth or voice input still works. For Xiaomi remotes, the defaults are: Home switches apps, TV plays or pauses media, Power sends Backspace, and Back sends Escape.</p>
@@ -629,17 +629,95 @@
 </footer>
 <script>
 (function () {
-  function openTargetDetails() {
-    if (!location.hash) return;
-    var target = document.getElementById(location.hash.slice(1));
+  var copyLabel = "Copy link to this answer";
+  var copiedLabel = "Copied";
+
+  function syncLanguageSwitchHash() {
+    var links = document.querySelectorAll(".language-switch a[href]");
+    for (var i = 0; i < links.length; i += 1) {
+      var baseHref = links[i].getAttribute("href").split("#")[0];
+      links[i].setAttribute("href", location.hash ? baseHref + location.hash : baseHref);
+    }
+  }
+
+  function decodeHashId() {
+    if (!location.hash) return "";
+    var raw = location.hash.slice(1);
+    try {
+      return decodeURIComponent(raw);
+    } catch (e) {
+      return raw;
+    }
+  }
+
+  function clearTargetedHighlight() {
+    var highlighted = document.querySelectorAll(".troubleshooting-card.is-targeted");
+    for (var i = 0; i < highlighted.length; i += 1) {
+      highlighted[i].classList.remove("is-targeted");
+    }
+  }
+
+  function openTargetDetails(smooth) {
+    syncLanguageSwitchHash();
+    clearTargetedHighlight();
+    var id = decodeHashId();
+    if (!id) return;
+    var target = document.getElementById(id);
     var details = target && (target.tagName === "DETAILS" ? target : target.closest("details"));
     if (details) {
       details.open = true;
-      target.scrollIntoView();
+      details.classList.add("is-targeted");
+    }
+    if (target) {
+      requestAnimationFrame(function () {
+        target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      });
     }
   }
-  window.addEventListener("hashchange", openTargetDetails);
-  openTargetDetails();
+
+  function attachItemPermalinks() {
+    var cards = document.querySelectorAll("details.troubleshooting-card[id]");
+    for (var i = 0; i < cards.length; i += 1) {
+      var card = cards[i];
+      var summary = card.querySelector("summary");
+      if (!summary || summary.querySelector(".faq-item-link")) continue;
+      var anchor = document.createElement("a");
+      anchor.className = "faq-item-link";
+      anchor.href = "#" + card.id;
+      anchor.textContent = "#";
+      anchor.setAttribute("aria-label", copyLabel);
+      anchor.setAttribute("title", copyLabel);
+      anchor.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var link = event.currentTarget;
+        var hash = link.getAttribute("href");
+        if (history.replaceState) {
+          history.replaceState(null, "", hash);
+        } else {
+          location.hash = hash;
+        }
+        openTargetDetails(false);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(location.href).then(function () {
+            link.classList.add("is-copied");
+            link.textContent = copiedLabel;
+            setTimeout(function () {
+              link.classList.remove("is-copied");
+              link.textContent = "#";
+            }, 1600);
+          }).catch(function () {});
+        }
+      });
+      summary.appendChild(anchor);
+    }
+  }
+
+  attachItemPermalinks();
+  window.addEventListener("hashchange", function () {
+    openTargetDetails(true);
+  });
+  openTargetDetails(false);
 })();
 </script>
 </body>

@@ -56,7 +56,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-version">
       <summary><span class="troubleshooting-question">Remote Buddy 有 Windows 版本吗？与 macOS 版有什么区别？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>有。Remote Buddy 拥有独立的 Windows 开源版本，代码托管于独立的开源仓库：<a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">zfdang/remote-buddy-windows</a>。</strong></p>
@@ -76,7 +76,7 @@
     <h2 class="section-title" id="cat-hardware-title">2. 硬件支持与选购推荐</h2>
     <p>想比较型号、规格和实物尺寸？查看<a class="text-link" href="device.html">设备对比与选购指南</a>。</p>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="supported-remotes">
       <summary><span class="troubleshooting-question">Remote Buddy 支持哪些遥控器？</span></summary>
       <div class="troubleshooting-body">
         <p>Remote Buddy 并非所有蓝牙遥控器都能通用，而是针对各厂商专有的蓝牙语音传输协议与 HID 报告格式做了深度驱动适配。目前支持情况如下：</p>
@@ -89,7 +89,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="buying-guide">
       <summary><span class="troubleshooting-question">推荐购买哪款遥控器？</span></summary>
       <div class="troubleshooting-body">
         <p>根据日常使用偏好与预算，我们推荐以下选购策略：</p>
@@ -136,7 +136,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="voice-60s-limit">
       <summary><span class="troubleshooting-question">为什么某些遥控器（如小米）具有 60 秒的物理上限？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>底层原因分析：</strong>小米等电视盒子遥控器的硬件出厂固件原本是为家庭电视设计的。为了极致省电以及防止遥控器掉进沙发缝误压语音键导致电量耗尽，遥控器主控芯片内部硬编码了硬件看门狗定时器：一旦开启录音，<strong>单次音频传输达到约 60 秒时，硬件会自动强行切断蓝牙音频流</strong>。无论电脑端软件如何请求，硬件均不会再吐出音频数据，必须松开按键后重新按下才能开启下一段录音。</p>
@@ -206,7 +206,7 @@
     <div id="voice-buttons" aria-hidden="true"></div>
     <h2 class="section-title" id="cat-input-title"><span id="cat-voice-title">4. 语音键触发与输入法集成</span></h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="supported-input-methods">
       <summary><span class="troubleshooting-question">目前为止支持哪些输入法和语音工具？</span></summary>
       <div class="troubleshooting-body">
         <p>Remote Buddy 原生兼容所有支持<strong>全局快捷键触发</strong>且支持<strong>选择麦克风（或跟随系统声音输入）</strong>的 macOS 语音软件：不仅限于语音输入法，也包括语音助手和独立录音工具。内置官方适配的工具列表（按软件中的适配顺序排列）如下：</p>
@@ -297,7 +297,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="global-voice-shortcut">
       <summary><span class="troubleshooting-question">微信和豆包输入法里的全局语音快捷键选项有什么用？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>背景与默认行为：</strong>微信输入法和豆包输入法在 macOS 上属于系统输入源（Input Source）。在默认情况下，如果你当前处于系统自带英文（ABC）或其它输入法，按下遥控器语音键时，Remote Buddy 会主动调用系统接口将输入法切换为微信输入法或豆包，以确保能够唤起语音输入。</p>
@@ -328,7 +328,7 @@
     <h2 class="section-title" id="cat-mapping-title">5. 按键映射</h2>
     <p>想设置遥控器的语音键？查看<a class="text-link" href="#voice-buttons">语音键触发与输入法集成</a>。想用按键快速输入固定文字？查看<a class="text-link" href="#common-phrases">常用语设置</a>。普通输入框能用、密码框没反应时，查看<a class="text-link" href="#secure-input">安全输入的限制</a>。</p>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="button-mapping-actions">
       <summary><span class="troubleshooting-question">“按键映射”里每个按键都可以设置哪些动作？有什么常见的设置例子？</span></summary>
       <div class="troubleshooting-body">
         <p>在「按键映射」页面中，除语音键外，该型号支持映射的实体按键均可分别设置<strong>单击、双击、长按</strong>动作（例如 T1 遥控器的方向键与 OK 键保留系统原生输入，不在映射列表中），并且每台遥控器的配置互不干扰、独立保存。</p>
@@ -378,7 +378,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="direct-passthrough">
       <summary><span class="troubleshooting-question">按键的“直通模式（Direct Passthrough）”是什么意思？支持哪些按键？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>诞生背景：</strong>Remote Buddy 默认的普通按键支持“单击、双击、长按”三种手势。为了区分单击和双击，系统在用户按下按键后必须等待数十毫秒的手势判定窗口；且默认的长按手势是在持续按住 350ms 启动延迟后，以 100ms 为周期自动连发单击（软件连发）。</p>
@@ -441,7 +441,7 @@
   <section class="troubleshooting" id="integrations" aria-labelledby="cat-integrations-title">
     <h2 class="section-title" id="cat-integrations-title">6. 应用集成</h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="app-integrations-overview">
       <summary><span class="troubleshooting-question">“应用集成”是干什么用的？它有什么作用？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>核心作用：</strong>「应用集成」的作用是<strong>在支持的应用程序处于当前前台窗口时，按下语音键自动将光标定位到对话输入框中</strong>，避免因当前焦点不在输入框上而导致无法输入文字。除内置支持的常见应用外，也可以添加任意 Mac 自定义应用并录制目标输入框。</p>
@@ -476,7 +476,7 @@
   <section class="troubleshooting" id="windows-guide" aria-labelledby="cat-windows-title">
     <h2 class="section-title" id="cat-windows-title">7. Windows 版</h2>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-setup">
       <summary><span class="troubleshooting-question">Windows 版下载完成后如何安装与开始使用？</span></summary>
       <div class="troubleshooting-body">
         <p>Windows 版采用自包含（Self-Contained）.NET 10 LTS 绿色包发布，无需单独安装 .NET 运行库。按以下步骤即可快速完成初次配置：</p>
@@ -490,7 +490,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-vb-cable">
       <summary><span class="troubleshooting-question">为什么 Windows 版必须安装 VB-CABLE 虚拟麦克风？安装后电脑没声音怎么办？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>为什么需要单独安装 VB-CABLE？</strong><br>在 64 位 Windows 10/11 上，内核强制驱动签名机制（DSE）要求虚拟声卡驱动必须具有微软官方 <strong>WHQL 认证签名</strong>，自签名驱动无法加载。因此 Windows 版不像 macOS 版那样内嵌自研驱动，而是采用由 VB-Audio Software 提供的微软 WHQL 认证虚拟声卡 <strong>VB-CABLE</strong>（Donationware 免费可用）：Remote Buddy 将解码后的 16kHz 音频写入 <code>CABLE Input</code>，输入法则从配对的虚拟麦克风 <code>CABLE Output</code> 读取语音。</p>
@@ -508,7 +508,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-admin">
       <summary><span class="troubleshooting-question">为什么强烈建议在 Windows 上“以管理员身份运行” Remote Buddy？</span></summary>
       <div class="troubleshooting-body">
         <p>虽然不提权也能启动应用主界面，但在 Windows 下强烈建议始终以<strong>管理员身份（Administrator）</strong>运行 Remote Buddy，核心原因有四点：</p>
@@ -523,7 +523,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-input-methods">
       <summary><span class="troubleshooting-question">Windows 上如何配置微信输入法、豆包输入法、Windows 语音听写和 Typeless？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>麦克风选择</strong>。如果输入工具支持自动检测或自动选择，可以先试用。自动模式收不到遥控器语音时，可手动选择 <code>CABLE Output (VB-Audio Virtual Cable)</code>。如果工具跟随 Windows 默认输入设备，请在使用遥控器时选用该录音端。语音快捷键需与 Remote Buddy 一致。</p>
@@ -536,7 +536,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="windows-troubleshooting">
       <summary><span class="troubleshooting-question">Windows 版常见注意事项与排障（按键附加映射、已配对却无反应、SmartScreen 提示）</span></summary>
       <div class="troubleshooting-body">
         <ul>
@@ -576,7 +576,7 @@
       </div>
     </details>
 
-    <details class="troubleshooting-card">
+    <details class="troubleshooting-card" id="karabiner-conflict">
       <summary><span class="troubleshooting-question">语音正常，按键却没反应？先检查 Karabiner-Elements 等按键工具的设备占用。</span></summary>
       <div class="troubleshooting-body">
         <p>这类工具可能独占遥控器，导致遥控搭子收不到按键。典型表现是普通按键无法执行已配置的动作，而蓝牙连接或语音仍然正常。小米遥控器的默认映射中，主页键切换应用、TV 键播放/暂停、电源键退格、返回键发送 Escape。</p>
@@ -629,17 +629,95 @@
 </footer>
 <script>
 (function () {
-  function openTargetDetails() {
-    if (!location.hash) return;
-    var target = document.getElementById(location.hash.slice(1));
+  var copyLabel = "\u590d\u5236\u6b64\u95ee\u7b54\u94fe\u63a5";
+  var copiedLabel = "\u5df2\u590d\u5236";
+
+  function syncLanguageSwitchHash() {
+    var links = document.querySelectorAll(".language-switch a[href]");
+    for (var i = 0; i < links.length; i += 1) {
+      var baseHref = links[i].getAttribute("href").split("#")[0];
+      links[i].setAttribute("href", location.hash ? baseHref + location.hash : baseHref);
+    }
+  }
+
+  function decodeHashId() {
+    if (!location.hash) return "";
+    var raw = location.hash.slice(1);
+    try {
+      return decodeURIComponent(raw);
+    } catch (e) {
+      return raw;
+    }
+  }
+
+  function clearTargetedHighlight() {
+    var highlighted = document.querySelectorAll(".troubleshooting-card.is-targeted");
+    for (var i = 0; i < highlighted.length; i += 1) {
+      highlighted[i].classList.remove("is-targeted");
+    }
+  }
+
+  function openTargetDetails(smooth) {
+    syncLanguageSwitchHash();
+    clearTargetedHighlight();
+    var id = decodeHashId();
+    if (!id) return;
+    var target = document.getElementById(id);
     var details = target && (target.tagName === "DETAILS" ? target : target.closest("details"));
     if (details) {
       details.open = true;
-      target.scrollIntoView();
+      details.classList.add("is-targeted");
+    }
+    if (target) {
+      requestAnimationFrame(function () {
+        target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      });
     }
   }
-  window.addEventListener("hashchange", openTargetDetails);
-  openTargetDetails();
+
+  function attachItemPermalinks() {
+    var cards = document.querySelectorAll("details.troubleshooting-card[id]");
+    for (var i = 0; i < cards.length; i += 1) {
+      var card = cards[i];
+      var summary = card.querySelector("summary");
+      if (!summary || summary.querySelector(".faq-item-link")) continue;
+      var anchor = document.createElement("a");
+      anchor.className = "faq-item-link";
+      anchor.href = "#" + card.id;
+      anchor.textContent = "#";
+      anchor.setAttribute("aria-label", copyLabel);
+      anchor.setAttribute("title", copyLabel);
+      anchor.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var link = event.currentTarget;
+        var hash = link.getAttribute("href");
+        if (history.replaceState) {
+          history.replaceState(null, "", hash);
+        } else {
+          location.hash = hash;
+        }
+        openTargetDetails(false);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(location.href).then(function () {
+            link.classList.add("is-copied");
+            link.textContent = copiedLabel;
+            setTimeout(function () {
+              link.classList.remove("is-copied");
+              link.textContent = "#";
+            }, 1600);
+          }).catch(function () {});
+        }
+      });
+      summary.appendChild(anchor);
+    }
+  }
+
+  attachItemPermalinks();
+  window.addEventListener("hashchange", function () {
+    openTargetDetails(true);
+  });
+  openTargetDetails(false);
 })();
 </script>
 </body>

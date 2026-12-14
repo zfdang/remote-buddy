@@ -460,14 +460,6 @@ extension BridgeAppModel {
         return monitors.allSatisfy { $0.isMonitoring } && suppressorHealthy
     }
 
-    func cancelButtonMappingInteractions(device: UUID?) {
-        hidMonitors.values.filter { $0.profileID == device }.forEach { $0.cancelMappingInteractions() }
-        btleLogMonitors.values.filter { $0.profileID == device }.forEach { $0.cancelMappingInteractions() }
-        vendorGATTMonitors.values.filter { $0.profileID == device }.forEach { $0.cancelMappingInteractions() }
-        if discoveryHIDMonitor?.profileID == device { discoveryHIDMonitor?.cancelMappingInteractions() }
-        AppLogger.shared.write("BUTTON CONFIGURATION phase=completed result=interactions_cancelled")
-    }
-
     func scheduleHIDFilterRetry(
         after delay: TimeInterval = 30,
         schedule: (TimeInterval, DispatchWorkItem) -> Void = { delay, work in

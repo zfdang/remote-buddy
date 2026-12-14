@@ -2,7 +2,6 @@ import SwiftUI
 
 struct GeneralAppTip: Identifiable, Equatable {
     let id: String
-    let systemImage: String
     let titleKey: String
     let summaryKey: String
     let faqItem: AppLinks.FAQItem
@@ -14,133 +13,114 @@ struct GeneralAppTip: Identifiable, Equatable {
     static let all: [GeneralAppTip] = [
         GeneralAppTip(
             id: "app_integrations",
-            systemImage: "scope",
             titleKey: "settings.general.tips.app_integrations.title",
             summaryKey: "settings.general.tips.app_integrations.summary",
             faqItem: .appIntegrationsOverview
         ),
         GeneralAppTip(
             id: "per_app_mapping",
-            systemImage: "square.grid.2x2",
             titleKey: "settings.general.tips.per_app_mapping.title",
             summaryKey: "settings.general.tips.per_app_mapping.summary",
             faqItem: .perAppMapping
         ),
         GeneralAppTip(
             id: "common_phrases",
-            systemImage: "text.quote",
             titleKey: "settings.general.tips.common_phrases.title",
             summaryKey: "settings.general.tips.common_phrases.summary",
             faqItem: .commonPhrases
         ),
         GeneralAppTip(
             id: "multi_gesture",
-            systemImage: "hand.tap",
             titleKey: "settings.general.tips.multi_gesture.title",
             summaryKey: "settings.general.tips.multi_gesture.summary",
             faqItem: .buttonMappingActions
         ),
         GeneralAppTip(
             id: "hold_tap_translation",
-            systemImage: "waveform",
             titleKey: "settings.general.tips.hold_tap_translation.title",
             summaryKey: "settings.general.tips.hold_tap_translation.summary",
             faqItem: .inputToolHoldVsTap
         ),
         GeneralAppTip(
             id: "auto_mic_switching",
-            systemImage: "mic.circle",
             titleKey: "settings.general.tips.auto_mic_switching.title",
             summaryKey: "settings.general.tips.auto_mic_switching.summary",
             faqItem: .microphoneSelectionComparison
         ),
         GeneralAppTip(
             id: "bluetooth_headphones_with_remote",
-            systemImage: "headphones",
             titleKey: "settings.general.tips.bluetooth_headphones_with_remote.title",
             summaryKey: "settings.general.tips.bluetooth_headphones_with_remote.summary",
             faqItem: .microphoneSelectionComparison
         ),
         GeneralAppTip(
             id: "global_voice_shortcut",
-            systemImage: "globe",
             titleKey: "settings.general.tips.global_voice_shortcut.title",
             summaryKey: "settings.general.tips.global_voice_shortcut.summary",
             faqItem: .globalVoiceShortcut
         ),
         GeneralAppTip(
             id: "avoid_fn_shortcut",
-            systemImage: "command",
             titleKey: "settings.general.tips.avoid_fn_shortcut.title",
             summaryKey: "settings.general.tips.avoid_fn_shortcut.summary",
             faqItem: .chooseVoiceShortcut
         ),
         GeneralAppTip(
             id: "switch_wetype_doubao",
-            systemImage: "arrow.left.arrow.right",
             titleKey: "settings.general.tips.switch_wetype_doubao.title",
             summaryKey: "settings.general.tips.switch_wetype_doubao.summary",
             faqItem: .temporaryVoiceShortcut
         ),
         GeneralAppTip(
             id: "chatterfly_multi_mode",
-            systemImage: "arrow.triangle.2.circlepath",
             titleKey: "settings.general.tips.chatterfly_multi_mode.title",
             summaryKey: "settings.general.tips.chatterfly_multi_mode.summary",
             faqItem: .chatterflyMultiMode
         ),
         GeneralAppTip(
             id: "other_voice_apps",
-            systemImage: "waveform.circle",
             titleKey: "settings.general.tips.other_voice_apps.title",
             summaryKey: "settings.general.tips.other_voice_apps.summary",
             faqItem: .supportedInputMethods
         ),
         GeneralAppTip(
             id: "custom_override_builtin_integration",
-            systemImage: "slider.horizontal.3",
             titleKey: "settings.general.tips.custom_override_builtin_integration.title",
             summaryKey: "settings.general.tips.custom_override_builtin_integration.summary",
             faqItem: .customIntegrations
         ),
         GeneralAppTip(
             id: "position_fallback_focus",
-            systemImage: "viewfinder",
             titleKey: "settings.general.tips.position_fallback_focus.title",
             summaryKey: "settings.general.tips.position_fallback_focus.summary",
             faqItem: .customIntegrations
         ),
         GeneralAppTip(
             id: "hid_compatibility_mode",
-            systemImage: "keyboard",
             titleKey: "settings.general.tips.hid_compatibility_mode.title",
             summaryKey: "settings.general.tips.hid_compatibility_mode.summary",
             faqItem: .shortcutHIDMode
         ),
         GeneralAppTip(
             id: "g9n9n_browser_presets",
-            systemImage: "safari",
             titleKey: "settings.general.tips.g9n9n_browser_presets.title",
             summaryKey: "settings.general.tips.g9n9n_browser_presets.summary",
             faqItem: .perAppMapping
         ),
         GeneralAppTip(
             id: "direct_passthrough",
-            systemImage: "forward.fill",
             titleKey: "settings.general.tips.direct_passthrough.title",
             summaryKey: "settings.general.tips.direct_passthrough.summary",
             faqItem: .directPassthrough
         ),
         GeneralAppTip(
             id: "url_scheme_shortcuts",
-            systemImage: "link",
             titleKey: "settings.general.tips.url_scheme_shortcuts.title",
             summaryKey: "settings.general.tips.url_scheme_shortcuts.summary",
             faqItem: .buttonMappingActions
         ),
         GeneralAppTip(
             id: "detect_new_remote",
-            systemImage: "antenna.radiowaves.left.and.right",
             titleKey: "settings.general.tips.detect_new_remote.title",
             summaryKey: "settings.general.tips.detect_new_remote.summary",
             faqItem: .supportedRemotes

@@ -60,12 +60,8 @@ enum AppLinks {
         return URL(string: "\(base)#\(anchor)")!
     }
 
-    static func faqItem(_ anchor: String, for locale: Locale) -> URL {
-        faqSection(anchor, for: locale)
-    }
-
     static func faq(_ item: FAQItem, for locale: Locale) -> URL {
-        faqItem(item.rawValue, for: locale)
+        faqSection(item.rawValue, for: locale)
     }
 
     static func inputMethodsFAQ(for locale: Locale) -> URL {

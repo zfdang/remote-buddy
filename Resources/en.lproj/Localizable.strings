@@ -1411,7 +1411,7 @@
 "settings.general.tips.next" = "Next Tip";
 "settings.general.tips.learn_more" = "Learn More";
 "settings.general.tips.app_integrations.title" = "Auto-Focus Input Boxes & Custom App Integrations";
-"settings.general.tips.app_integrations.summary" = "With App Integrations enabled, pressing the voice key refocuses the chat box even after scrolling away—and you can add any Mac app and record its input box.";
+"settings.general.tips.app_integrations.summary" = "With App Integrations enabled, pressing the voice button refocuses the chat box even after scrolling away—and you can add any Mac app and record its input box.";
 "settings.general.tips.per_app_mapping.title" = "Automatic Per-App Button Mappings";
 "settings.general.tips.per_app_mapping.summary" = "Customize buttons for browsers, video players, or editors in Button Mapping; overrides activate automatically when that app is frontmost and revert when you switch away.";
 "settings.general.tips.common_phrases.title" = "Insert Frequent Prompts & Common Phrases";

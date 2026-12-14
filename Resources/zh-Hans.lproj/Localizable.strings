@@ -1433,7 +1433,7 @@
 "settings.general.tips.switch_wetype_doubao.title" = "一键切换微信和豆包语音输入";
 "settings.general.tips.switch_wetype_doubao.summary" = "把任意普通键设为「临时切换语音键快捷键」，按一下即可在微信输入法与豆包输入法等不同语音工具间快速切换。";
 "settings.general.tips.chatterfly_multi_mode.title" = "用两颗按键控制 Chatterfly 的三种模式";
-"settings.general.tips.chatterfly_multi_mode.summary" = "搭配主备语音热键切换，用两颗闲置按键即可在 Chatterfly 的语音输入、指令模式和翻译模式之间自由切换。";
+"settings.general.tips.chatterfly_multi_mode.summary" = "搭配主备语音快捷键切换，用两颗闲置按键即可在 Chatterfly 的语音输入、指令模式和翻译模式之间自由切换。";
 "settings.general.tips.other_voice_apps.title" = "遥控器也能控制 Siri 与独立录音工具";
 "settings.general.tips.other_voice_apps.summary" = "在「输入法集成」中选择「其他语音工具」，即可接入 Siri、微信 AI 录音笔或独立录音软件等不向输入框回填文字的应用。";
 "settings.general.tips.custom_override_builtin_integration.title" = "内置应用集成也可以按需自定义";

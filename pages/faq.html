@@ -657,7 +657,7 @@
     }
   }
 
-  function openTargetDetails(smooth) {
+  function openTargetDetails(smooth, shouldScroll) {
     syncLanguageSwitchHash();
     clearTargetedHighlight();
     var id = decodeHashId();
@@ -668,7 +668,7 @@
       details.open = true;
       details.classList.add("is-targeted");
     }
-    if (target) {
+    if (target && shouldScroll) {
       requestAnimationFrame(function () {
         target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
       });
@@ -697,14 +697,18 @@
         } else {
           location.hash = hash;
         }
-        openTargetDetails(false);
+        openTargetDetails(false, false);
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(location.href).then(function () {
+            if (link._copyTimer) {
+              clearTimeout(link._copyTimer);
+            }
             link.classList.add("is-copied");
             link.textContent = copiedLabel;
-            setTimeout(function () {
+            link._copyTimer = setTimeout(function () {
               link.classList.remove("is-copied");
               link.textContent = "#";
+              link._copyTimer = null;
             }, 1600);
           }).catch(function () {});
         }
@@ -715,9 +719,9 @@
 
   attachItemPermalinks();
   window.addEventListener("hashchange", function () {
-    openTargetDetails(true);
+    openTargetDetails(true, true);
   });
-  openTargetDetails(false);
+  openTargetDetails(false, true);
 })();
 </script>
 </body>

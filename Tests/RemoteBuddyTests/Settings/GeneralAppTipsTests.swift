@@ -8,7 +8,6 @@ struct GeneralAppTipsTests {
         let tips = GeneralAppTip.all
         #expect(tips.count == 19)
         #expect(Set(tips.map(\.id)).count == tips.count)
-        #expect(tips.allSatisfy { !$0.systemImage.isEmpty })
 
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
@@ -104,11 +103,7 @@ struct GeneralAppTipsTests {
     }
 
     @Test func faqLinksPointToExistingAnchorsInBothFAQPages() throws {
-        let repoRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let repoRoot = try testRepositoryRootURL()
         let zhFAQURL = repoRoot.appendingPathComponent("pages/faq.html")
         let enFAQURL = repoRoot.appendingPathComponent("pages/faq_en.html")
 

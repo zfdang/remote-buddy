@@ -69,20 +69,6 @@ struct GlassPanel<Content: View>: View {
     }
 }
 
-struct StatusPill: View {
-    let text: String
-    let tint: Color
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .compatibilityTintedGlass(tint: tint.opacity(0.14), in: Capsule())
-    }
-}
-
 /// 按型号目录给出的资源名加载真机图。资源名来自 `RemoteCatalog`，不在这里硬编码。
 struct RemoteCatalogPhoto: View {
     @EnvironmentObject var localization: LocalizationStore

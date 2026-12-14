@@ -1448,3 +1448,14 @@
 "settings.general.tips.url_scheme_shortcuts.summary" = "Enter a Shortcut name in Open URL / URL Scheme and Remote Buddy builds the encoded shortcuts:// link automatically so one press runs multi-step workflows.";
 "settings.general.tips.detect_new_remote.title" = "Help Add Support for a New Remote";
 "settings.general.tips.detect_new_remote.summary" = "Use About → Detect New Remote to export a plain-text Bluetooth & HID protocol report (no audio or transcripts) and submit it on GitHub to help add your device.";
+
+// Permission drag helper floating card
+"permission.drag_helper.drag" = "Drag";
+"permission.drag_helper.hint" = "Drag this card into the System Settings list";
+"permission.drag_helper.idle" = "Ready to drag";
+"permission.drag_helper.checking" = "Checking permission…";
+"permission.drag_helper.waiting" = "Turn on the switch in the list";
+"permission.drag_helper.added" = "Permission granted";
+"permission.drag_helper.drag_failed" = "Drag again into the list";
+"permission.drag_helper.reopen" = "Open System Settings";
+"permission.drag_helper.accessibility_label" = "Drag Remote Buddy to System Settings";

@@ -253,6 +253,7 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        PermissionDragHelperController.shared.close(reason: "app_terminating")
         actionFeedbackWindowCoordinator.stop()
         model.stop()
         model.settings.discardOnboardingVoiceTrial()

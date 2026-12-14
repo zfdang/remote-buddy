@@ -1450,3 +1450,14 @@
 "settings.general.tips.url_scheme_shortcuts.summary" = "在「打开网址 / URL Scheme」中直接填写快捷指令名称，遥控搭子会自动生成并编码 shortcuts:// 链接，无需手写编码即可一键触发多步流程。";
 "settings.general.tips.detect_new_remote.title" = "为暂未支持的遥控器采集硬件信息";
 "settings.general.tips.detect_new_remote.summary" = "在「关于 → 检测新遥控器」中按向导导出纯文本蓝牙与 HID 协议报告（不含音频与转写），提交至 GitHub Issue 即可帮助适配新设备。";
+
+// 权限拖拽授权浮窗
+"permission.drag_helper.drag" = "拖拽";
+"permission.drag_helper.hint" = "将此卡片拖入「系统设置」列表中";
+"permission.drag_helper.idle" = "可拖动添加";
+"permission.drag_helper.checking" = "正在检测权限…";
+"permission.drag_helper.waiting" = "请在列表中打开开关";
+"permission.drag_helper.added" = "已获得权限";
+"permission.drag_helper.drag_failed" = "未松手到列表，请重试";
+"permission.drag_helper.reopen" = "打开系统设置";
+"permission.drag_helper.accessibility_label" = "将遥控搭子拖入系统设置";

@@ -493,8 +493,8 @@
 "onboarding.voice_tool.guide.detail" = "只显示当前工具需要的设置；遥控搭子不会自动修改第三方工具。";
 "onboarding.voice_tool.guide.continue_hint" = "请先查看右侧的每一个设置步骤，再继续。";
 "onboarding.voice_tool.guide.progress" = "已查看 %1$@ / 共 %2$@ 项";
-"onboarding.voice_tool.guide.microphone_detail" = "在%@的语音输入设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选 「%@」。";
-"onboarding.voice_tool.guide.match_shortcut" = "热键：%@ · 模式：%@";
+"onboarding.voice_tool.guide.microphone_detail" = "在 %@ 的语音输入设置中，优先选「自动检测」或「自动选择」；没有自动选项时，选「%@」。";
+"onboarding.voice_tool.guide.match_shortcut" = "快捷键：%@ · 模式：%@";
 "onboarding.voice_tool.guide.select_step" = "请点击右侧步骤，查看对应设置说明。";
 "onboarding.voice_tool.guide.select_doubao" = "选择豆包输入法";
 "onboarding.voice_tool.guide.configure_doubao" = "设置豆包语音快捷键";
@@ -716,7 +716,7 @@
 "onboarding.recovery.voice.audio_delivery_failed.retry_hint" = "点击「重试音频输出」后再说一句。如果正在用蓝牙耳机，且重试后仍失败，请先断开耳机，再测一次。";
 "onboarding.recovery.voice.audio_delivery_failed.action" = "重试音频输出";
 "onboarding.recovery.voice.external_tool_no_commit.title" = "音频已送达，请检查语音工具";
-"onboarding.recovery.voice.external_tool_no_commit.detail" = "音频已送达，但%1$@没有写入文字。请在%1$@里核对语音快捷键「%3$@」。麦克风优先选自动检测，如果自动选择无法接收遥控器的声音，就手动选「%2$@」。";
+"onboarding.recovery.voice.external_tool_no_commit.detail" = "音频已送达，但 %1$@ 没有写入文字。请在 %1$@ 里核对语音快捷键「%3$@」。麦克风优先选自动检测，如果自动选择无法接收遥控器的声音，就手动选「%2$@」。";
 "onboarding.recovery.voice.external_tool_no_commit.global_hint" = "同时确认已开启全局语音快捷键。";
 "onboarding.recovery.voice.external_tool_no_commit.action" = "检查后重新测试";
 "onboarding.recovery.controls.not_confirmed.title" = "请试三个不同的普通按键";
@@ -764,7 +764,7 @@
 "common_phrases.close" = "关闭常用语";
 "common_phrases.more_actions" = "备份与剪贴板";
 "common_phrases.delete_confirm.title" = "确认删除这条常用语？";
-"common_phrases.delete_confirm.message" = "删除后无法恢复，对应按键的绑定也会一并清除。";
+"common_phrases.delete_confirm.message" = "删除后无法恢复，所有绑定此常用语的按键也将解除绑定。";
 "common_phrases.assign_hint" = "按键分配";
 "common_phrases.key.up" = "上";
 "common_phrases.key.down" = "下";
@@ -992,7 +992,7 @@
 
 "button_mapping.action.restore_default" = "恢复此项默认";
 "button_mapping.action.restore_default_help" = "将当前触发条件的动作恢复为出厂默认设置。";
-"button_mapping.action.restore_all_defaults" = "恢复所有按键的默认设置";
+"button_mapping.action.restore_all_defaults" = "恢复全部默认";
 "button_mapping.restore_all.title" = "恢复默认设置";
 "button_mapping.restore_all.hint" = "将当前遥控器的所有按键单击、双击、长按及自定义快捷键全部恢复为出厂默认设置。";
 "button_mapping.restore_all.confirm_title" = "确认恢复所有默认设置？";
@@ -1115,9 +1115,9 @@
 "application_integration.capture.confirm" = "确认保存";
 "application_integration.capture.confirm_coordinate" = "保存位置回退";
 "connection.voice_key.mode.custom" = "自定义组合键";
-"connection.voice_key.customize" = "自定义热键…";
+"connection.voice_key.customize" = "自定义快捷键…";
 "connection.voice_key.custom_unsupported" = "请选择带 Control、Shift、Option 或 Command 的普通按键组合；单独修饰键请使用 Fn、左右 Command 或左右 Option。组合键暂不支持 Fn。";
-"onboarding.voice_tool.selected_trigger_help" = "选择要发送给输入工具的热键。";
+"onboarding.voice_tool.selected_trigger_help" = "选择要发送给输入工具的语音快捷键。";
 "onboarding.voice_tool.trigger_incompatible" = "macOS 听写需要 Fn/地球键，请改用 Fn 或选择其他工具。";
 "onboarding.permissions.faq_link" = "权限与麦克风 FAQ ↗";
 "onboarding.control_source.faq_link" = "硬件支持 FAQ ↗";
@@ -1160,10 +1160,10 @@
 "onboarding.diagnostics.copied" = "诊断信息已复制，可粘贴到问题反馈中。";
 "onboarding.diagnostics.copy_failed" = "未能复制诊断信息，请重试。";
 "button_mapping.voice_button.configure" = "请在输入法集成向导中设置语音快捷键和点按模式。";
-"voice.keyboard.help" = "点击修饰键和主键来组合热键，也可以直接录入。左右按键分别设置。";
-"voice.keyboard.choose_keys" = "请选择热键";
+"voice.keyboard.help" = "点击修饰键和主键来组合快捷键，也可以直接录入。左右按键分别设置。";
+"voice.keyboard.choose_keys" = "请选择快捷键";
 "voice.keyboard.stop_recording" = "停止录入";
-"voice.keyboard.use_shortcut" = "使用此热键";
+"voice.keyboard.use_shortcut" = "使用此快捷键";
 "voice.keyboard.space" = "空格";
 "voice.keyboard.title" = "自定义语音快捷键";
 

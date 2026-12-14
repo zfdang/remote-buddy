@@ -111,7 +111,7 @@ def main():
                 ("mapping", "mapping", 1050, "0", "1", ""),
                 ("connection", "connection", 960, "1", "1", ""),
                 ("commonPhrases", "phrases", 772, "1", "0", ""),
-                ("integration", "integration", 772, "1", "1", "wispr_flow"),
+                ("integration", "integration", 772, "1", "1", "voice_buddy"),
             ]
             for section, target_id, height, cards, chromecast, voice_tool in section_overrides:
                 if lang_suffix == "zh" and section in {"connection", "mapping"}:

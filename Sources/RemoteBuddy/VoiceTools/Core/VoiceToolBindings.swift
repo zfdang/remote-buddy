@@ -9,7 +9,6 @@ enum VoiceGestureMode: String, CaseIterable, Codable, Identifiable, Sendable {
 
 enum VoiceToolBindingSource: String, Codable, Sendable {
     case documentedDefault = "documented_default"
-    case userLearned = "user_learned"
     case manuallyConfirmed = "manually_confirmed"
 }
 

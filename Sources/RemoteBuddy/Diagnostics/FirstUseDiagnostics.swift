@@ -32,33 +32,6 @@ enum FirstUseFailureReason: String, Codable, Equatable {
             return false
         }
     }
-
-    var recoveryStep: OnboardingStep {
-        switch self {
-        case .bluetoothPermissionDenied,
-             .inputMonitoringPermissionDenied,
-             .accessibilityPermissionDenied,
-             .postEventAccessRestricted,
-             .permissionDesynced:
-            return .permissions
-        case .remoteNotFound, .remoteButtonNotReady:
-            return .remote
-        case .audioNoOutputDevice, .audioSelectedDeviceMissing, .audioOutputNotReady:
-            return .permissions
-        case .voiceSessionNotStarted,
-             .voiceNoSamples,
-             .voiceSessionNotEnded,
-             .voiceManualInput,
-             .voiceNoTranscript,
-             .voiceInputTargetNotReady,
-             .voiceInputTargetFocusLost,
-             .voiceAudioDeliveryFailed,
-             .voiceExternalToolNoCommit:
-            return .voiceTest
-        case .controlsNotConfirmed:
-            return .controls
-        }
-    }
 }
 
 enum FirstUseVoiceAttemptPhase: String, Equatable {

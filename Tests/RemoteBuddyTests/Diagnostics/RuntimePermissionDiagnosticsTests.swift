@@ -229,7 +229,6 @@ struct RuntimePermissionDiagnosticsTests {
         )
 
         #expect(remoteContext.failureReason == .permissionDesynced)
-        #expect(remoteContext.failureReason?.recoveryStep == .permissions)
 
         let snapshot = FirstUseDiagnosticSnapshot(
             appVersion: "1.0",
@@ -571,7 +570,6 @@ struct RuntimePermissionDiagnosticsTests {
             runtimePermissionIssue: restrictedIssue
         )
         #expect(voiceTestContext.failureReason == .postEventAccessRestricted)
-        #expect(voiceTestContext.failureReason?.recoveryStep == .permissions)
 
         let firstUseSnapshot = FirstUseDiagnosticSnapshot(
             appVersion: "1.0",

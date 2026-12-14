@@ -78,8 +78,6 @@ struct OnboardingPermissionRegressionTests {
             let context = FirstUseDiagnosticContext(step: step, capabilities: capabilities, hasSelectedAudioUID: true)
             #expect(context.failureReason == .remoteNotFound)
             #expect(!OnboardingFlowPolicy.canContinue(from: step, voiceTool: .weixin, capabilities: capabilities))
-            #expect(OnboardingFlowPolicy.recoveryStep(from: step, voiceTool: .weixin,
-                capabilities: capabilities, hasSelectedAudioUID: true) == .remote)
         }
         capabilities.remoteConnected = true
         #expect(OnboardingFlowPolicy.canContinue(from: .controls, voiceTool: .weixin, capabilities: capabilities))
@@ -91,8 +89,6 @@ struct OnboardingPermissionRegressionTests {
         let context = FirstUseDiagnosticContext(step: .complete, capabilities: capabilities, hasSelectedAudioUID: false)
         #expect(context.failureReason == nil)
         #expect(OnboardingFlowPolicy.canContinue(from: .complete, voiceTool: .other, capabilities: capabilities))
-        #expect(OnboardingFlowPolicy.recoveryStep(from: .complete, voiceTool: .other,
-            capabilities: capabilities, hasSelectedAudioUID: false) == nil)
     }
 
     @Test(arguments: [OnboardingStep.remote, .controls, .voiceTrigger, .voiceTest])
@@ -104,8 +100,6 @@ struct OnboardingPermissionRegressionTests {
         let context = FirstUseDiagnosticContext(step: step, capabilities: capabilities, hasSelectedAudioUID: true)
         #expect(context.failureReason == .accessibilityPermissionDenied)
         #expect(!OnboardingFlowPolicy.canContinue(from: step, voiceTool: .other, capabilities: capabilities))
-        #expect(OnboardingFlowPolicy.recoveryStep(from: step, voiceTool: .other,
-            capabilities: capabilities, hasSelectedAudioUID: true) == .permissions)
     }
 
     @Test func voiceTestReportsMissingPostEventPermissionEvenWithoutRuntimeIssue() {

@@ -507,23 +507,6 @@ enum OnboardingFlowPolicy {
         if !capabilities.accessibilityGranted { return .accessibilityPermissionDenied }
         return nil
     }
-
-    static func recoveryStep(
-        from step: OnboardingStep,
-        voiceTool: OnboardingVoiceTool,
-        hasSelectedControlSource: Bool = true,
-        capabilities: OnboardingCapabilities,
-        hasSelectedAudioUID: Bool
-    ) -> OnboardingStep? {
-        let context = FirstUseDiagnosticContext(
-            step: step,
-            hasSelectedControlSource: hasSelectedControlSource,
-            capabilities: capabilities,
-            hasSelectedAudioUID: hasSelectedAudioUID
-        )
-        guard let failure = context.failureReason else { return nil }
-        return failure.recoveryStep
-    }
 }
 
 enum OnboardingLaunchPolicy {

@@ -246,7 +246,7 @@ struct ProductBoundaryTests {
     }
 
     @Test func unavailableFeaturesStayOutOfNavigation() {
-        let sections = SettingsPageBehavior.sidebarSections()
+        let sections = SettingsPageBehavior.sidebarSectionOrder
         #expect(sections.contains(.mapping))
         #expect(sections.contains(.connection))
         #expect(!SettingsSection.allCases.map(\.rawValue).contains("transcripts"))
@@ -254,7 +254,7 @@ struct ProductBoundaryTests {
     }
 
     @Test func generalOverviewIsFirstInNavigation() {
-        let sections = SettingsPageBehavior.sidebarSections()
+        let sections = SettingsPageBehavior.sidebarSectionOrder
         #expect(sections == [.general, .permissions, .connection, .integration, .mapping, .applicationIntegration, .about])
         #expect(SettingsPageBehavior.visibleSection(for: .permissions) == .permissions)
         #expect(SettingsPageBehavior.visibleSection(for: .general) == .general)

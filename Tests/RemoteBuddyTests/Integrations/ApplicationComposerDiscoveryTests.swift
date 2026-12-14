@@ -704,7 +704,7 @@ extension ApplicationIntegrationTests {
     }
 
     @Test func appIntegrationIsImmediatelyBeforeAboutAndHasLocalizedDescriptions() throws {
-        let sections = SettingsPageBehavior.sidebarSections()
+        let sections = SettingsPageBehavior.sidebarSectionOrder
         #expect(sections.suffix(2) == [.applicationIntegration, .about])
         try withSettings { settings, _ in
             let localization = LocalizationStore(settings: settings)

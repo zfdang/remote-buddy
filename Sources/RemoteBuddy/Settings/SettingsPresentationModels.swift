@@ -508,10 +508,6 @@ enum SettingsPageBehavior {
     ]
     static let sidebarSectionOrder = sidebarSectionGroups.flatMap { $0 }
 
-    static func sidebarSections() -> [SettingsSection] {
-        sidebarSectionOrder
-    }
-
     static func initialSection(requestedSection: SettingsSection?) -> SettingsSection {
         requestedSection ?? sidebarSectionOrder.first ?? .about
     }

@@ -5,7 +5,6 @@ enum UnknownRemoteDescriptor {
         model: .unknown,
         canStartSetup: false,
         localizationKey: "remote.device.model.unknown",
-        stableHardwareModelID: nil,
         cardFamilyOrder: 4,
         customizableButtons: RemoteButton.xiaomiCases,
         commonPhraseExtraRows: XiaomiRemoteDescriptor.commonPhraseExtraRows,

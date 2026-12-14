@@ -58,7 +58,6 @@ enum T1RemoteDescriptor {
         setupDevice: .t1Remote,
         controlSource: .t1Remote,
         localizationKey: "remote.device.model.t1_remote",
-        stableHardwareModelID: "t1-remote",
         cardFamilyOrder: 1,
         photoResource: "T1RemoteIllustration",
         setupIllustrationResource: "T1RemoteSetupIllustration",

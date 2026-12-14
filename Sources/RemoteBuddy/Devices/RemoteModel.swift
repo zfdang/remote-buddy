@@ -31,10 +31,6 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         RemoteCatalog.descriptor(for: self).localizationKey
     }
 
-    var stableHardwareModelID: String? {
-        RemoteCatalog.descriptor(for: self).stableHardwareModelID
-    }
-
     var isAppleSiriRemote: Bool {
         RemoteCatalog.descriptor(for: self).controlSource == .siriRemote
     }

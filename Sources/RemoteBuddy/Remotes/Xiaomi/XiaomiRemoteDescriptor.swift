@@ -87,7 +87,6 @@ enum XiaomiRemoteDescriptor {
         setupDevice: .xiaomi,
         controlSource: .xiaomiRemote,
         localizationKey: "remote.device.model.rc001",
-        stableHardwareModelID: "xiaomi-remote-rc001",
         cardFamilyOrder: 0,
         // 真机证实（2026-09-19）：小米蓝牙遥控器 2 的 DIS 报 RC001。
         disModelNumbers: ["RC001"],
@@ -116,7 +115,6 @@ enum XiaomiRemoteDescriptor {
         setupDevice: .xiaomi,
         controlSource: .xiaomiRemote,
         localizationKey: "remote.device.model.rc003",
-        stableHardwareModelID: "xiaomi-remote-2-pro",
         cardFamilyOrder: 0,
         // 真机证实（2026-09-19）：小米蓝牙遥控器 2 Pro 的 DIS 报 RC003。
         disModelNumbers: ["RC003"],

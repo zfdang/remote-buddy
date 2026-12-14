@@ -46,7 +46,6 @@ enum GoogleStreamerGY3LEDescriptor {
         setupDevice: .googleStreamerGY3LE,
         controlSource: .googleStreamerRemote,
         localizationKey: "remote.device.model.google_streamer_voice_remote",
-        stableHardwareModelID: "google-streamer-gy3le",
         cardFamilyOrder: 2,
         googleHardwareModelNumber: "GY3LE",
         photoResource: "GoogleStreamerGY3LEIllustration",

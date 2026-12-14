@@ -61,7 +61,6 @@ struct RemoteDescriptor: Sendable {
     let controlSource: OnboardingControlSource?
     let canStartSetup: Bool
     let localizationKey: String
-    let stableHardwareModelID: String?
     let cardFamilyOrder: Int
     let disModelNumbers: [String]
     let googleHardwareModelNumber: String?
@@ -100,7 +99,6 @@ struct RemoteDescriptor: Sendable {
         controlSource: OnboardingControlSource? = nil,
         canStartSetup: Bool = true,
         localizationKey: String,
-        stableHardwareModelID: String? = nil,
         cardFamilyOrder: Int,
         disModelNumbers: [String] = [],
         googleHardwareModelNumber: String? = nil,
@@ -138,7 +136,6 @@ struct RemoteDescriptor: Sendable {
         self.controlSource = controlSource
         self.canStartSetup = canStartSetup
         self.localizationKey = localizationKey
-        self.stableHardwareModelID = stableHardwareModelID
         self.cardFamilyOrder = cardFamilyOrder
         self.disModelNumbers = disModelNumbers
         self.googleHardwareModelNumber = googleHardwareModelNumber

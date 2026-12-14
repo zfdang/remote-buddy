@@ -45,7 +45,6 @@ enum ChromecastG9N9NDescriptor {
         setupDevice: .chromecastG9N9N,
         controlSource: .chromecastRemote,
         localizationKey: "remote.device.model.chromecast_voice_remote",
-        stableHardwareModelID: "chromecast-voice-remote",
         cardFamilyOrder: 2,
         googleHardwareModelNumber: "G9N9N",
         photoResource: "ChromecastG9N9NPhoto",

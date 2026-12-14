@@ -438,7 +438,7 @@ struct ProductBoundaryTests {
         #expect(localization.text("settings.integration.shortcut_title") == "Integration Settings")
         #expect(localization.text("connection.voice_tap.enabled").contains("unrelated to remote button mode"))
         #expect(!localization.text("connection.voice_tap.hint_short").contains("hold-to-talk remote"))
-        #expect(localization.text("onboarding.summary.tap_mode") == "Tap Hotkey Mode")
+        #expect(localization.text("onboarding.summary.tap_mode") == "Tap Mode")
     }
 
     @Test @MainActor func firstRunLanguageFollowsSystemAndExplicitChoicePersists() throws {

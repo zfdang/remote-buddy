@@ -83,14 +83,16 @@ struct VoiceSilenceNoticeTests {
         #expect(presented.count == 1)
         #expect(presented[0].tier == .error)
         #expect(!presented[0].title.isEmpty)
-        #expect(presented[0].text.contains("持续 4 秒没有收到语音"))
+        #expect(presented[0].text.contains("持续 4 秒未收到遥控器发来的语音音频"))
+        #expect(presented[0].text.contains("遥控搭子已自动停止收音"))
 
         settings.applicationLanguage = .english
         model.presentVoiceAudioStallStopNotice(timeoutSeconds: 4)
         #expect(presented.count == 2)
         #expect(presented[1].tier == .error)
         #expect(!presented[1].title.isEmpty)
-        #expect(presented[1].text.contains("4 seconds"))
+        #expect(presented[1].text.contains("from the remote for 4 seconds"))
+        #expect(presented[1].text.contains("Remote Buddy stopped recording"))
     }
 
     @Test func noticePaletteContrastMeetsAccessibilityThresholds() {

@@ -445,7 +445,7 @@ struct T1RemoteProtocolTests {
             locale: en
         )
         #expect(t1TapEn.contains("Press and release") && t1TapEn.contains("once more"))
-        #expect(t1HoldEn.contains("Press and release") && t1HoldEn.contains("holds the voice key"))
+        #expect(t1HoldEn.contains("Press and release") && t1HoldEn.contains("holds the voice shortcut"))
     }
 
     @Test func t1DevicesOpenMonitoredWithoutSeizureAttemptWhileOthersTrySeizeFirst() {

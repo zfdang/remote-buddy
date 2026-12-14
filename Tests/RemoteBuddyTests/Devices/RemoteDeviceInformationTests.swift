@@ -10,13 +10,13 @@ struct RemoteDeviceInformationTests {
         let empty = SettingsView.connectionDeviceReadings(nil, localization: localization)
         #expect(empty.first?.0 == "connection.device.group.identity")
         #expect(empty.first?.1.first?.0 == "connection.device.manufacturer")
-        #expect(empty.first?.1.first?.1 == "未读取")
+        #expect(empty.first?.1.first?.1 == "待读取")
 
         var info = RemoteDeviceInformation(modelNumber: "A0")
         #expect(info.manufacturerReading == .notRead)
         info.updateOptionalIdentityField(uuid: "2A29", data: nil)
         let missing = SettingsView.connectionDeviceReadings(info, localization: localization).first?.1 ?? []
-        #expect(missing.map(\.1) == ["A0", "未读到"])
+        #expect(missing.map(\.1) == ["A0", "未提供"])
         info.updateOptionalIdentityField(uuid: "2A29", data: Data("Example Manufacturer".utf8))
         let rows = SettingsView.connectionDeviceReadings(info, localization: localization).first?.1 ?? []
         #expect(rows.map(\.0) == ["connection.device.model", "connection.device.manufacturer"])

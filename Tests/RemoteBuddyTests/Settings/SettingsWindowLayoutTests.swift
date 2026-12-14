@@ -16,6 +16,9 @@ struct SettingsWindowLayoutTests {
         let minimum = SettingsWindowLayout.minimumWindowSize(in: screen)
         #expect(minimum.width <= fitted.width)
         #expect(minimum.height <= fitted.height)
+
+        let desktopScreen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        #expect(SettingsWindowLayout.minimumWindowSize(in: desktopScreen) == CGSize(width: 980, height: 732))
     }
 
     @Test(arguments: [CGFloat(500), 680, 732])
@@ -35,7 +38,7 @@ struct SettingsWindowLayoutTests {
 
     @Test func compactViewportKeepsFullCanvasAndDesktopHasNoOverflow() {
         let compact = SettingsWindowLayout.canvasSize(viewport: CGSize(width: 720, height: 500))
-        #expect(compact == CGSize(width: 980, height: 732))
+        #expect(compact == CGSize(width: 980, height: 500))
         let desktop = CGSize(width: 1200, height: 900)
         #expect(SettingsWindowLayout.canvasSize(viewport: desktop) == desktop)
     }

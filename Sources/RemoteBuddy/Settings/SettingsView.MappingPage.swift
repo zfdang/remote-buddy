@@ -109,6 +109,7 @@ extension SettingsView {
                 Text(localization.text(headerNoteKey))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             RemoteMappingCanvas(
                 selectedButton: $selectedRemoteButton,
@@ -146,10 +147,18 @@ extension SettingsView {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 mappingPageHeader
+                Button {
+                    selectSection(.commonPhrases)
+                } label: {
+                    Label(localization.text("common_phrases.adjust"), systemImage: "text.quote")
+                }
+                .compatibilityButtonStyle(.standard)
+                .fixedSize()
+                .accessibilityIdentifier("mapping.open-common-phrases")
                 mappingDevicePicker
                     .layoutPriority(1)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, AppTheme.contentPadding)
             .padding(.top, 12)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,7 +167,7 @@ extension SettingsView {
 
             ScrollViewReader { proxy in
                 Group {
-                    ScrollView(.vertical, showsIndicators: false) {
+                    ScrollView(.vertical) {
                         VStack(spacing: 16) {
                             Color.clear
                                 .frame(height: 0)
@@ -179,9 +188,10 @@ extension SettingsView {
                             }
                             Color.clear.frame(height: 1).id("mapping-page-bottom")
                         }
-                        .padding(22)
+                        .padding(AppTheme.contentPadding)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
+                    .scrollIndicators(.automatic)
                     .id(settings.selectedRemoteProfileID)
                     .compatibilityScrollEdgeEffect()
                 }

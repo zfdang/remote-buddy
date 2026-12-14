@@ -158,7 +158,7 @@ extension OnboardingView {
             HStack(spacing: 12) {
                 Text(verbatim: localization.text("audio.gain.title"))
                     .font(.system(size: 12, weight: .medium))
-                    .frame(width: 44, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
                 Slider(
                     value: Binding(
                         get: { settings.gainDB },

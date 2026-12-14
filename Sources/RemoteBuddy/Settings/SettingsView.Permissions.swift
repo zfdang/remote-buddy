@@ -48,7 +48,10 @@ extension SettingsView {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 5) {
                         Label(localization.text("settings.driver.title"), systemImage: "mic.fill").font(.headline)
-                        Text(localization.text("settings.driver.detail")).font(.subheadline).foregroundStyle(.secondary)
+                        Text(localization.text("settings.driver.detail"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Button(localization.text("audio.action.refresh_devices")) { model.refreshAudioDevices() }
@@ -57,23 +60,31 @@ extension SettingsView {
                 HStack {
                     HStack(spacing: 6) {
                         Image(systemName: installed ? "checkmark.circle.fill" : "exclamationmark.triangle")
-                            .foregroundStyle(installed ? Color.green : Color.orange)
+                            .foregroundStyle(installed ? AppTheme.successAccent(for: colorScheme) : AppTheme.warningAccent(for: colorScheme))
                         Text(installed ? localization.text("settings.driver.installed") : localization.text("settings.driver.missing"))
                             .foregroundStyle(.primary)
                     }
                     Spacer()
-                    Button(localization.text("audio.compatibility.open_install_guide")) {
-                        model.openVirtualMicrophoneSetupInstructions(using: localization)
+                    if !installed {
+                        Button(localization.text("audio.compatibility.open_install_guide")) {
+                            model.openVirtualMicrophoneSetupInstructions(using: localization)
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
-                    .compatibilityButtonStyle(.standard)
                 }
+                Divider()
                 Label(BuddyMicrophoneDevicePolicy.deviceName, systemImage: "waveform")
                     .font(.subheadline)
                 Text(localization.text("settings.driver.fixed_output_help"))
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(localization.text("settings.driver.reload_help"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !installed {
+                    Text(localization.text("settings.driver.reload_help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

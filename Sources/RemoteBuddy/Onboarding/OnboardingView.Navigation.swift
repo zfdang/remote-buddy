@@ -34,7 +34,7 @@ extension OnboardingView {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.09))
                     Capsule()
-                        .fill(Color.primary)
+                        .fill(Color.accentColor)
                         .frame(width: proxy.size.width * settings.onboardingPurpose.progress(at: settings.onboardingStep))
                 }
             }
@@ -42,7 +42,7 @@ extension OnboardingView {
             .padding(.horizontal, 28)
         }
         .padding(.top, 12)
-        .frame(height: 105)
+        .frame(minHeight: 96)
     }
 
     var leftPane: some View {

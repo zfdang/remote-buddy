@@ -44,6 +44,7 @@ struct SettingsView: View {
     @State var mappingActionFilter: MappingActionFilter = .basicKeys
     /// nil edits the selected remote's default mapping; a bundle ID edits that app's overrides.
     @State var mappingApplicationBundleID: String?
+    @State var pendingRemoveApplicationBundleID: String?
     @State var shortcutCaptureTarget: ShortcutEditingTarget?
     @State var shortcutCaptureAction: ButtonAction = .customShortcut
     @State var openURLTestFeedback: OpenURLTestFeedback?

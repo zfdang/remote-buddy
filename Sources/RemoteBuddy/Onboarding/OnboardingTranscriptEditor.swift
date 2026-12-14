@@ -27,6 +27,7 @@ struct OnboardingTranscriptEditor: NSViewRepresentable {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
         scrollView.hasHorizontalScroller = false
 
         let textView = OnboardingTranscriptTextView(frame: .zero)

@@ -20,6 +20,7 @@ struct CommonPhraseSettingsView: View {
     @State private var importing = false
     @State private var fileOperation: UInt64 = 0
     @State private var selectionOperation: UInt64 = 0
+    @State private var pendingDeletePhraseID: String?
     private var canSave: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !shortLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -36,38 +37,47 @@ struct CommonPhraseSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 14) {
-                Button(action: onReturn) {
-                    Text(localization.text("common_phrases.return_to_buttons"))
-                        .font(.system(size: 16, weight: .medium))
-                        .frame(minWidth: 72, minHeight: 44)
-                        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(RoundedRectangle(cornerRadius: 8))
+            HStack(alignment: .center, spacing: 12) {
+                Button {
+                    onReturn()
+                } label: {
+                    Label(localization.text("common_phrases.return_to_buttons"), systemImage: "chevron.left")
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .compatibilityButtonStyle(.standard)
                 .accessibilityIdentifier("common-phrases-return")
-                Text(localization.text("common_phrases.adjust"))
-                    .font(.system(size: 25, weight: .semibold))
+
+                PageHeader(title: localization.text("common_phrases.adjust"))
+
                 Spacer(minLength: 0)
-                // Stacked at the trailing edge: the header stays one row and the columns keep their height.
-                VStack(alignment: .trailing, spacing: 8) {
+
+                if importing { ProgressView().controlSize(.small) }
+                Menu {
                     Button(localization.text("common_phrases.restore_clipboard")) {
                         messageKey = clipboardPaste.restorePreviousClipboard()
                             ? "common_phrases.clipboard_restored" : "common_phrases.error.clipboard_restore_failed"
                     }
                     .disabled(!clipboardPaste.canRestoreClipboard)
-                    .help(localization.text("common_phrases.restore_clipboard_hint"))
-                    HStack(spacing: 8) {
-                        Text(localization.text("common_phrases.import_hint"))
-                            .foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        backupButtons
+                    Divider()
+                    Section(localization.text("common_phrases.import_hint")) {
+                        Button(localization.text("common_phrases.import")) { importPhrases() }
+                        Button(localization.text("common_phrases.export")) { exportPhrases() }
+                            .disabled(!store.isAvailable)
                     }
-                    .font(.system(size: 12))
+                } label: {
+                    Label(localization.text("common_phrases.more_actions"), systemImage: "ellipsis.circle")
                 }
-            }.padding(.horizontal, 22).padding(.vertical, 14)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help(localization.text("common_phrases.restore_clipboard_hint"))
+            }
+            .padding(.horizontal, AppTheme.contentPadding)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+
+            Divider()
+
             GeometryReader { geometry in
-                let available = geometry.size.width - 44 - 28
+                let available = geometry.size.width - AppTheme.contentPadding * 2 - 28
                 let padWidth = min(300, max(230, available * 0.34))
                 let libraryWidth = min(255, max(180, available * 0.29))
                 HStack(alignment: .top, spacing: 14) {
@@ -76,8 +86,29 @@ struct CommonPhraseSettingsView: View {
                     libraryColumn.frame(width: libraryWidth)
                     editorColumn.frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 22).padding(.bottom, 22)
+                .padding(.horizontal, AppTheme.contentPadding)
+                .padding(.top, 16)
+                .padding(.bottom, AppTheme.contentPadding)
             }
+        }
+        .confirmationDialog(
+            localization.text("common_phrases.delete_confirm.title"),
+            isPresented: Binding(
+                get: { pendingDeletePhraseID != nil },
+                set: { if !$0 { pendingDeletePhraseID = nil } }
+            )
+        ) {
+            Button(localization.text("common_phrases.delete"), role: .destructive) {
+                if let phraseID = pendingDeletePhraseID {
+                    perform { try store.delete(phraseID); select(nil) }
+                }
+                pendingDeletePhraseID = nil
+            }
+            Button(localization.text("common.action.cancel"), role: .cancel) {
+                pendingDeletePhraseID = nil
+            }
+        } message: {
+            Text(localization.text("common_phrases.delete_confirm.message"))
         }
         .disabled(importing)
         .font(.system(size: 13)).textFieldStyle(.roundedBorder)
@@ -101,21 +132,22 @@ struct CommonPhraseSettingsView: View {
                 Text(localization.text("common_phrases.assign_hint")).font(.system(size: 16, weight: .semibold))
                 Text(localization.text("common_phrases.position_first"))
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                CommonPhrasePad(store: store, diameter: diameter, selectedButton: selectedButton, onSelect: selectPosition)
+                CommonPhrasePad(store: store, diameter: diameter, selectedButton: selectedButton,
+                                surfaceStyle: .adaptive, onSelect: selectPosition)
                     .padding(.vertical, 10)
                 if !extraRows.isEmpty {
                     CommonPhraseKeyGrid(store: store, rows: extraRows, keyDiameter: 44,
-                                        selectedButton: selectedButton, onSelect: selectPosition)
+                                        selectedButton: selectedButton, surfaceStyle: .adaptive,
+                                        onSelect: selectPosition)
                         .frame(width: diameter)
                 }
                 Text(localization.text(selectedButton == nil ? "common_phrases.choose_position" : "common_phrases.choose_phrase"))
                     .foregroundStyle(selectedButton == nil ? Color.secondary : Color.accentColor)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(localization.text("common_phrases.assign_only"))
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        }.scrollIndicators(.hidden).frame(maxHeight: .infinity)
-            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12))
+        }.scrollIndicators(.automatic).frame(maxHeight: .infinity)
+            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous).stroke(Color.primary.opacity(0.09)))
     }
 
     private var libraryColumn: some View {
@@ -127,7 +159,7 @@ struct CommonPhraseSettingsView: View {
                     selectedButton = nil
                     select(nil)
                 } label: { Label(localization.text("common_phrases.add"), systemImage: "plus") }
-                .controlSize(.large)
+                .compatibilityButtonStyle(.standard)
                 .help(localization.text("common_phrases.add"))
                 .accessibilityLabel(localization.text("common_phrases.add"))
                 .accessibilityIdentifier("common-phrases-add")
@@ -139,26 +171,28 @@ struct CommonPhraseSettingsView: View {
                     .accessibilityIdentifier("common-phrases-search")
             }
             .padding(10)
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.10)))
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous).stroke(Color.primary.opacity(0.10)))
             ScrollView {
                 LazyVStack(spacing: 1) {
                     ForEach(filteredPhrases) { phrase in
                         libraryRow(phrase)
                     }
                 }
-            }.scrollIndicators(.hidden)
+            }.scrollIndicators(.automatic)
             if let selectedID {
                 HStack {
                     Button { perform { try store.move(selectedID, by: -1) } } label: { Image(systemName: "arrow.up") }
+                        .compatibilityButtonStyle(.standard)
                         .help(localization.text("common_phrases.move_up")).accessibilityLabel(localization.text("common_phrases.move_up"))
                     Button { perform { try store.move(selectedID, by: 1) } } label: { Image(systemName: "arrow.down") }
+                        .compatibilityButtonStyle(.standard)
                         .help(localization.text("common_phrases.move_down")).accessibilityLabel(localization.text("common_phrases.move_down"))
                 }
             }
         }.padding(14).frame(maxHeight: .infinity)
-            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.09)))
+            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous).stroke(Color.primary.opacity(0.09)))
     }
 
     private func libraryRow(_ phrase: CommonPhrase) -> some View {
@@ -175,7 +209,7 @@ struct CommonPhraseSettingsView: View {
                     .frame(width: 10).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text(phrase.label)
-                    .foregroundStyle(selectedID == phrase.id ? Color.blue : Color.primary)
+                    .foregroundStyle(selectedID == phrase.id ? Color.accentColor : Color.primary)
                     .fontWeight(selectedID == phrase.id ? .semibold : .regular)
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 4) {
@@ -185,16 +219,16 @@ struct CommonPhraseSettingsView: View {
                 }
                 .padding(.horizontal, 7)
                 .frame(minHeight: 24)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.10)))
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.primary.opacity(0.10)))
                 .foregroundStyle(.primary)
                 .opacity(phraseButtons.contains { store.phrase(for: $0)?.id == phrase.id } ? 1 : 0)
             }
             .padding(.horizontal, 9).padding(.vertical, 7)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-            .background(selectedID == phrase.id ? Color.blue.opacity(0.18) : Color(nsColor: .textBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.primary.opacity(0.08)))
+            .background(selectedID == phrase.id ? Color.accentColor.opacity(0.14) : Color(nsColor: .textBackgroundColor),
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.08)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -256,9 +290,9 @@ struct CommonPhraseSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        }.scrollIndicators(.hidden).frame(maxHeight: .infinity)
-            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.09)))
+        }.scrollIndicators(.automatic).frame(maxHeight: .infinity)
+            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous).stroke(Color.primary.opacity(0.09)))
     }
 
     private func characterCountText(for text: String) -> String {
@@ -313,32 +347,18 @@ struct CommonPhraseSettingsView: View {
             }
         } label: {
             Text(localization.text("common_phrases.save"))
-                .padding(.horizontal, 18).padding(.vertical, 10)
-                .foregroundStyle(.white)
-                .background(Color.blue, in: RoundedRectangle(cornerRadius: 8))
         }
-        .buttonStyle(.plain)
-        .opacity(canSave ? 1 : 0.45)
+        .compatibilityButtonStyle(.prominent)
         .disabled(!canSave)
         .accessibilityIdentifier("common-phrases-save")
         if let selectedID {
-            Button {
-                perform { try store.delete(selectedID); select(nil) }
+            Button(role: .destructive) {
+                pendingDeletePhraseID = selectedID
             } label: {
                 Label(localization.text("common_phrases.delete"), systemImage: "trash")
-                    .padding(.horizontal, 10).padding(.vertical, 9)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.12)))
-            }.buttonStyle(.plain)
+            }
+            .compatibilityButtonStyle(.standard)
         }
-    }
-
-    @ViewBuilder private var backupButtons: some View {
-        if importing { ProgressView().controlSize(.small) }
-        Button(localization.text("common_phrases.import")) { importPhrases() }
-            .controlSize(.large).fixedSize()
-        Button(localization.text("common_phrases.export")) { exportPhrases() }
-            .controlSize(.large).fixedSize().disabled(!store.isAvailable)
     }
 
     static func reconciledSelection(_ selectedButton: RemoteButton?, for model: RemoteModel?) -> RemoteButton? {

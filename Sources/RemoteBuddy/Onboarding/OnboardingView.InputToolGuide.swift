@@ -489,17 +489,8 @@ private struct OnboardingInputMethodGuideView<StepContent: View>: View {
 
     private var stepsGridSection: some View {
         VStack(spacing: 8) {
-            ForEach(Array(stride(from: 0, to: steps.count, by: 2)), id: \.self) { rowStart in
-                HStack(alignment: .top, spacing: 8) {
-                    stepButton(index: rowStart, step: steps[rowStart])
-                    if rowStart + 1 < steps.count {
-                        stepButton(index: rowStart + 1, step: steps[rowStart + 1])
-                    } else {
-                        Color.clear
-                            .frame(height: 1)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                stepButton(index: index, step: step)
             }
         }
     }

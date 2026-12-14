@@ -241,7 +241,7 @@ struct KeyboardShortcutEditor: View {
                 }
                 Spacer(minLength: 12)
                 Button(localization.text("common.action.cancel")) { recording = false; onCancel() }
-                    .buttonStyle(.bordered)
+                    .compatibilityButtonStyle(.standard)
                 Button(localization.text(purpose == .voice ? "voice.keyboard.use_shortcut" : "shortcut.keyboard.use_shortcut")) {
                     guard selection.canUse(for: purpose), let shortcut = selection.shortcut else { return }
                     recording = false
@@ -250,11 +250,11 @@ struct KeyboardShortcutEditor: View {
                         ? .hidCompatible
                         : .standard
                     onSelect(shortcut, resolvedDeliveryMode)
-                }.buttonStyle(.borderedProminent).disabled(!selection.canUse(for: purpose))
+                }.compatibilityButtonStyle(.prominent).disabled(!selection.canUse(for: purpose))
             }
         }
         .padding(20)
-        .frame(width: 920, height: 540)
+        .frame(minWidth: 680, idealWidth: 880, maxWidth: 940, minHeight: 460, idealHeight: 540)
         .onDisappear { recording = false }
     }
 

@@ -68,8 +68,7 @@ extension SettingsView {
 
                     if let bundleID {
                         Button(role: .destructive) {
-                            settings.removeApplicationButtonProfile(bundleID: bundleID)
-                            selectMappingApplication(nil)
+                            pendingRemoveApplicationBundleID = bundleID
                         } label: {
                             Label(localization.text("button_mapping.app_scope.remove"), systemImage: "trash")
                                 .foregroundStyle(.red)
@@ -96,6 +95,34 @@ extension SettingsView {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+        }
+        .confirmationDialog(
+            localization.text("button_mapping.app_scope.remove_confirm.title"),
+            isPresented: Binding(
+                get: { pendingRemoveApplicationBundleID != nil },
+                set: { if !$0 { pendingRemoveApplicationBundleID = nil } }
+            )
+        ) {
+            Button(localization.text("button_mapping.app_scope.remove"), role: .destructive) {
+                if let targetBundleID = pendingRemoveApplicationBundleID {
+                    settings.removeApplicationButtonProfile(bundleID: targetBundleID)
+                    selectMappingApplication(nil)
+                }
+                pendingRemoveApplicationBundleID = nil
+            }
+            Button(localization.text("common.action.cancel"), role: .cancel) {
+                pendingRemoveApplicationBundleID = nil
+            }
+        } message: {
+            if let targetBundleID = pendingRemoveApplicationBundleID {
+                Text(LocalizedMessage(
+                    "button_mapping.app_scope.remove_confirm.message",
+                    arguments: [ApplicationButtonProfiles.displayName(
+                        bundleID: targetBundleID,
+                        profile: settings.applicationButtonProfiles[targetBundleID]
+                    )]
+                ).text(using: localization))
             }
         }
     }

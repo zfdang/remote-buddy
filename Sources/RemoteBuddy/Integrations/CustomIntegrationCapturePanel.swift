@@ -11,9 +11,7 @@ struct CustomIntegrationCaptureHUDView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var mutedSuccessAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 0.36, green: 0.76, blue: 0.50)
-            : Color(red: 0.14, green: 0.50, blue: 0.28)
+        AppTheme.successAccent(for: colorScheme)
     }
 
     let targetAppName: String

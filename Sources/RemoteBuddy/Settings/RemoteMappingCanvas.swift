@@ -183,9 +183,7 @@ struct RemoteMappingCanvas: View {
     }
 
     private var overrideBadgeFill: Color {
-        colorScheme == .dark
-            ? Color(red: 0.80, green: 0.36, blue: 0.04)
-            : Color(red: 0.72, green: 0.31, blue: 0.0)
+        AppTheme.overrideFill(for: colorScheme)
     }
 
     private func mappingCard(_ button: RemoteButton) -> some View {
@@ -358,7 +356,7 @@ struct RemoteMappingCanvas: View {
         let remoteSize: CGSize
         let height: CGFloat
         let cardWidth: CGFloat
-        let cardHeight: CGFloat = 72
+        let cardHeight: CGFloat = 78
 
         init(width: CGFloat, remoteSize: CGSize, height: CGFloat) {
             self.width = width

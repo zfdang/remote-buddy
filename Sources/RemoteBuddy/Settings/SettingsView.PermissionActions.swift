@@ -39,11 +39,11 @@ extension SettingsView {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .frame(width: 132, alignment: .leading)
+            .frame(minWidth: 108, alignment: .leading)
             Button(actionTitle, action: action)
                 .compatibilityButtonStyle(.standard)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(width: 180)
+                .frame(minWidth: 160, alignment: .trailing)
         }
         .padding(.vertical, 8)
     }

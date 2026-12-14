@@ -136,8 +136,6 @@ extension SettingsView {
                     .padding(.vertical, 9)
             }
         }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     var inlineDiagnosticsSection: some View {
@@ -178,7 +176,7 @@ extension SettingsView {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 8) {
                     Button(localization.text("diagnostics.logs.show_in_finder")) { model.openLogFolder() }
                         .compatibilityButtonStyle(.standard)
                     Button(localization.text("diagnostics.logs.copy_summary")) { copySettingsDiagnosticSummary() }
@@ -189,6 +187,7 @@ extension SettingsView {
             Text(localization.text("diagnostics.logs.privacy"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 2)
     }
@@ -218,6 +217,7 @@ extension SettingsView {
             Text(localization.text("new_remote_probe.section.privacy"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 2)
         .sheet(isPresented: $isNewRemoteProbePresented) {

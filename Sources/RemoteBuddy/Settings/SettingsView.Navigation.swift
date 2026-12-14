@@ -144,24 +144,25 @@ extension SettingsView {
     }
 
     func settingsPage<Header: View, Content: View>(
-        contentPadding: CGFloat = 22,
+        contentPadding: CGFloat = AppTheme.contentPadding,
         @ViewBuilder header: () -> Header,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         VStack(spacing: 0) {
             header()
-                .padding(.horizontal, 22)
+                .padding(.horizontal, AppTheme.contentPadding)
                 .padding(.top, 12)
                 .padding(.bottom, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Divider()
 
-            ScrollView(.vertical, showsIndicators: false) {
+            ScrollView(.vertical) {
                 content()
                     .padding(contentPadding)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .scrollIndicators(.automatic)
             .compatibilityScrollEdgeEffect()
         }
     }

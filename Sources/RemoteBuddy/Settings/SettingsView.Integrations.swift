@@ -53,7 +53,7 @@ extension SettingsView {
                 .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 20) {
                     Rectangle()
-                        .fill(Color.primary.opacity(0.18))
+                        .fill(Color(nsColor: .separatorColor))
                         .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
                     Button(localization.text("settings.integration.configure")) {
                         SettingsPageBehavior.beginIntegrationSetup(
@@ -65,7 +65,7 @@ extension SettingsView {
                     .controlSize(.large)
                     .fixedSize()
                     Rectangle()
-                        .fill(Color.primary.opacity(0.18))
+                        .fill(Color(nsColor: .separatorColor))
                         .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
                 }
                 .padding(.vertical, 4)
@@ -91,9 +91,7 @@ extension SettingsView {
     private func integrationToolCard(_ tool: OnboardingVoiceTool) -> some View {
         let isSelected = settings.onboardingVoiceTool == tool
         let settingsLink = tool.descriptor.supplementalLink.flatMap { $0.showsInSettingsCard ? $0 : nil }
-        let activeSuccessAccent = colorScheme == .dark
-            ? Color(red: 0.36, green: 0.76, blue: 0.50)
-            : Color(red: 0.14, green: 0.50, blue: 0.28)
+        let activeSuccessAccent = AppTheme.successAccent(for: colorScheme)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(localization.text(tool.titleKey))

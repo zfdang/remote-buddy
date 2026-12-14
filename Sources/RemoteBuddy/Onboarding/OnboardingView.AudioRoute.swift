@@ -6,6 +6,7 @@ extension OnboardingView {
             Text(localization.text("onboarding.audio.title")).font(.headline)
             Text(verbatim: localization.text("onboarding.audio.detail"))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             statusCard(icon: "mic.fill", title: BuddyMicrophoneDevicePolicy.deviceName,
                 detail: localization.text(microphoneSetupStatusKey),
                 isComplete: onboardingAudioReady)
@@ -17,8 +18,10 @@ extension OnboardingView {
             if microphoneSetupState == .missing || microphoneSetupState == .failed {
                 HStack {
                     Button(localization.text("onboarding.audio.retry")) { prepareAutomaticDriverCheck() }
+                        .compatibilityButtonStyle(.standard)
                     Button(localization.text("audio.compatibility.open_install_guide")) { model.openVirtualMicrophoneSetupInstructions(using: localization) }
-                }.buttonStyle(.bordered)
+                        .compatibilityButtonStyle(.standard)
+                }
             }
         }
         .onAppear { prepareAutomaticDriverCheck() }

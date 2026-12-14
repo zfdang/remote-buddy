@@ -32,6 +32,7 @@ extension OnboardingView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(localization.text("onboarding.voice_tool.hold_required"))
                     .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
                 onboardingActionButton(id: "voice-tool.enable-hold") {
                     settings.selectOnboardingTapMode(false)
                     stageCurrentDocumentedPairingPlanIfPossible()
@@ -44,6 +45,7 @@ extension OnboardingView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(localization.text("onboarding.voice_tool.tap_required"))
                     .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     onboardingActionButton(id: "voice-tool.enable-tap") {
                         settings.selectOnboardingTapMode(true)
@@ -62,6 +64,7 @@ extension OnboardingView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(localization.text("onboarding.voice_tool.trigger_incompatible"))
                     .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     onboardingActionButton(id: "voice-tool.use-fn") {
                         selectFunctionTriggerForVoiceTool()

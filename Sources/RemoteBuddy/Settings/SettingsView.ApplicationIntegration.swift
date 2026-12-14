@@ -62,27 +62,22 @@ private struct ApplicationIntegrationsContentView: View {
     let openAccessibilityPermission: () -> Void
 
     @State private var notice: CustomIntegrationNotice?
+    @State private var pendingDeleteIntegration: CustomApplicationIntegration?
     @State private var testResults: [UUID: CustomIntegrationTestResult] = [:]
     @State private var activeTestGenerations: [UUID: UInt64] = [:]
     @State private var activeTestTasks: [UUID: Task<Void, Never>] = [:]
     @State private var activeTestOperations: [UUID: ScheduledOperation] = [:]
 
     private var mutedSuccessAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 0.36, green: 0.76, blue: 0.50)
-            : Color(red: 0.14, green: 0.50, blue: 0.28)
+        AppTheme.successAccent(for: colorScheme)
     }
 
     private var mutedWarningAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 0.92, green: 0.68, blue: 0.32)
-            : Color(red: 0.68, green: 0.43, blue: 0.08)
+        AppTheme.warningAccent(for: colorScheme)
     }
 
     private var mutedErrorAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 0.94, green: 0.44, blue: 0.44)
-            : Color(red: 0.72, green: 0.18, blue: 0.18)
+        AppTheme.errorAccent(for: colorScheme)
     }
 
     init(
@@ -118,28 +113,42 @@ private struct ApplicationIntegrationsContentView: View {
                         Button(localization.text("application_integration.permission.open")) {
                             openAccessibilityPermission()
                         }
+                        .compatibilityButtonStyle(.standard)
                     }
                 }
             }
             if let status = model.applicationIntegrationStatus {
-                Text(localization.text(ApplicationIntegrationStatus.messageKey(status)))
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.accentColor)
+                    Text(localization.text(ApplicationIntegrationStatus.messageKey(status)))
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous))
             }
             HStack(spacing: 8) {
-                Text(localization.text("application_integration.supported")).font(.headline)
+                Text(localization.text("application_integration.supported")).font(.title3.weight(.semibold))
                 Spacer()
                 Button {
                     addCustomIntegrationApp()
                 } label: {
                     Label(localization.text("application_integration.custom.add"), systemImage: "plus")
                 }
+                .compatibilityButtonStyle(.standard)
                 Button(localization.text("application_integration.enable_all")) {
                     settings.setAllApplicationIntegrations(enabled: true)
                 }
+                .compatibilityButtonStyle(.standard)
                 .disabled(allIntegrationsEnabled)
                 Button(localization.text("application_integration.disable_all")) {
                     settings.setAllApplicationIntegrations(enabled: false)
                 }
+                .compatibilityButtonStyle(.standard)
                 .disabled(!settings.hasAnyEnabledApplicationIntegration)
             }
 
@@ -152,25 +161,45 @@ private struct ApplicationIntegrationsContentView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button {
+                        self.notice = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(localization.text("notice.accessibility.dismiss"))
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: AppTheme.controlCornerRadius, style: .continuous))
             }
 
-            ForEach(
-                ApplicationIntegrationListEntry.sorted(
-                    builtIn: AppIntegrationCatalog.all,
-                    custom: settings.customApplicationIntegrations,
-                    using: localization
-                )
-            ) { entry in
-                switch entry {
-                case let .custom(integration):
+            let customEntries = ApplicationIntegrationListEntry.sorted(
+                builtIn: [],
+                custom: settings.customApplicationIntegrations,
+                using: localization
+            )
+            let builtInEntries = ApplicationIntegrationListEntry.sorted(
+                builtIn: AppIntegrationCatalog.all,
+                custom: [],
+                using: localization
+            )
+
+            ForEach(customEntries) { entry in
+                if case let .custom(integration) = entry {
                     customIntegrationCard(integration)
-                case let .builtIn(definition):
-                    builtInIntegrationCard(definition)
+                }
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(builtInEntries) { entry in
+                    if case let .builtIn(definition) = entry {
+                        builtInIntegrationCard(definition)
+                    }
                 }
             }
 
@@ -199,12 +228,42 @@ private struct ApplicationIntegrationsContentView: View {
         .onDisappear {
             cancelAllCustomIntegrationTests()
         }
+        .confirmationDialog(
+            localization.text("application_integration.custom.delete_confirm.title"),
+            isPresented: Binding(
+                get: { pendingDeleteIntegration != nil },
+                set: { if !$0 { pendingDeleteIntegration = nil } }
+            )
+        ) {
+            Button(localization.text("common.action.delete"), role: .destructive) {
+                if let integration = pendingDeleteIntegration {
+                    cancelCustomIntegrationTest(id: integration.id)
+                    if captureCoordinator.activeIntegrationID == integration.id {
+                        captureCoordinator.cancelCapture()
+                    }
+                    testResults.removeValue(forKey: integration.id)
+                    settings.removeCustomApplicationIntegration(id: integration.id)
+                }
+                pendingDeleteIntegration = nil
+            }
+            Button(localization.text("common.action.cancel"), role: .cancel) {
+                pendingDeleteIntegration = nil
+            }
+        } message: {
+            if let integration = pendingDeleteIntegration {
+                Text(String(
+                    format: localization.text("application_integration.custom.delete_confirm.message"),
+                    locale: localization.locale,
+                    arguments: [integration.displayName]
+                ))
+            }
+        }
     }
 
     private func builtInIntegrationCard(_ definition: AppIntegrationDefinition) -> some View {
         let application = definition.integration
         return GlassPanel {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     let name = definition.displayName(using: localization)
                     Text(name).font(.headline)
@@ -218,11 +277,11 @@ private struct ApplicationIntegrationsContentView: View {
                     .accessibilityLabel(name)
                 }
                 Text(localization.text(definition.detailKey))
-                    .font(.callout)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
@@ -289,12 +348,7 @@ private struct ApplicationIntegrationsContentView: View {
                     .disabled(integration.target == nil || testResult == .testing || isRecordingThis)
 
                     Button(role: .destructive) {
-                        cancelCustomIntegrationTest(id: integration.id)
-                        if captureCoordinator.activeIntegrationID == integration.id {
-                            captureCoordinator.cancelCapture()
-                        }
-                        testResults.removeValue(forKey: integration.id)
-                        settings.removeCustomApplicationIntegration(id: integration.id)
+                        pendingDeleteIntegration = integration
                     } label: {
                         Text(localization.text("common.action.delete"))
                     }

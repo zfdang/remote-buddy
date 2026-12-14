@@ -115,19 +115,21 @@ struct RemoteAliasEditorSheet: View {
                         onSave(nil)
                         dismiss()
                     }
+                    .compatibilityButtonStyle(.standard)
                     .accessibilityIdentifier("remote-alias.restore-default")
                 }
                 Spacer()
                 Button(localization.text("common.action.cancel")) {
                     dismiss()
                 }
+                .compatibilityButtonStyle(.standard)
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("remote-alias.cancel")
 
                 Button(localization.text("common.action.save")) {
                     submit()
                 }
-                .buttonStyle(.borderedProminent)
+                .compatibilityButtonStyle(.prominent)
                 .disabled(isOverLimit)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("remote-alias.save")

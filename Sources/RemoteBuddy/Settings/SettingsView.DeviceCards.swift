@@ -107,9 +107,9 @@ extension SettingsView {
                 if powerState == .charging || powerState == .externalPower {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 7, weight: .bold))
-                        .foregroundStyle(Color.green)
-                        .padding(2)
-                        .background(Color(nsColor: .windowBackgroundColor), in: Circle())
+                        .foregroundStyle(Color.white)
+                        .padding(2.5)
+                        .background(AppTheme.successAccent(for: colorScheme), in: Circle())
                         .offset(x: 3, y: 3)
                 }
             }

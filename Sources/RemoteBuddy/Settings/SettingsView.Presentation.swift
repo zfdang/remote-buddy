@@ -11,28 +11,29 @@ extension SettingsView {
         case .idle:
             EmptyView()
         case .checking:
-            Text(localization.text("about.version.information_title"))
-                .font(.headline)
             HStack(spacing: 10) {
                 ProgressView()
                     .controlSize(.small)
                 Text(localization.text("about.version.checking"))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         case .upToDate:
             Label(localization.text("about.version.up_to_date"), systemImage: "checkmark.circle.fill")
                 .font(.headline)
-            Text(localization.text("about.version.up_to_date_description"))
+                .foregroundStyle(AppTheme.successAccent(for: colorScheme))
+            Text(currentVersion)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         case .unavailable:
             Label(localization.text("about.version.information_unavailable"), systemImage: "wifi.exclamationmark")
                 .font(.headline)
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppTheme.warningAccent(for: colorScheme))
             Text(localization.text("about.version.information_unavailable_description"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         case let .available(update):
             Text(String(
                 format: localization.text("about.version.release_notes_title"),

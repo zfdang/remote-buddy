@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 extension SettingsView {
     var generalPage: some View {
-        settingsPage(contentPadding: 28) {
+        settingsPage {
             PageHeader(title: localization.text("settings.section.general"))
         } content: {
             VStack(alignment: .leading, spacing: 12) {
@@ -30,6 +30,7 @@ extension SettingsView {
                         Text(localization.text("about.preferences.restart_onboarding")).font(.headline)
                         Text(localization.text("about.preferences.restart_onboarding_help"))
                             .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Button(localization.text("about.preferences.restart_onboarding_action")) {
@@ -111,7 +112,7 @@ extension SettingsView {
     }
 
     var aboutPage: some View {
-        settingsPage(contentPadding: 28) {
+        settingsPage {
             PageHeader(title: localization.text("settings.section.about"))
         } content: {
             VStack(alignment: .leading, spacing: 20) {
@@ -166,16 +167,17 @@ extension SettingsView {
                     .font(.system(size: 22, weight: .bold))
 
                 Text(localization.text("settings.application.tagline"))
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary.opacity(0.8))
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(localization.text("about.app.description"))
-                    .font(.system(size: 13))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-
-
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 520)
             }
         }
         .frame(maxWidth: .infinity)
@@ -260,8 +262,12 @@ extension SettingsView {
     }
 
     private func aboutLinkRow(titleKey: String, symbol: String, label: String, destination: URL) -> some View {
-        HStack(spacing: 10) {
-            Label(localization.text(titleKey), systemImage: symbol)
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 28, alignment: .center)
+            Text(localization.text(titleKey))
             Spacer(minLength: 12)
             Link(label, destination: destination)
         }
@@ -269,19 +275,16 @@ extension SettingsView {
     }
 }
 
-private struct SettingsTitledSection<Content: View>: View {
-    let title: String
-    let content: Content
+private enum ActionFeedbackDisplayMode: Hashable, CaseIterable {
+    case all
+    case failuresOnly
+    case off
 
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.title3.weight(.semibold))
-            GlassPanel { content.frame(maxWidth: .infinity, alignment: .leading) }
+    var titleKey: String {
+        switch self {
+        case .all: return "settings.general.action_feedback.mode.all"
+        case .failuresOnly: return "settings.general.action_feedback.mode.failures_only"
+        case .off: return "settings.general.action_feedback.mode.off"
         }
     }
 }
@@ -376,43 +379,23 @@ private struct GeneralPreferencesSectionsView: View {
             }
 
             SettingsTitledSection(title: localization.text("settings.general.action_feedback.title")) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 14) {
-                        Image(systemName: "bell.badge")
-                            .font(.title3)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 34)
-                        Text(localization.text("settings.general.hide_all_action_feedback"))
-                            .font(.subheadline.weight(.semibold))
-                        Spacer(minLength: 20)
-                        Toggle("", isOn: $settings.hideAllActionFeedback)
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("settings.general.hide_all_action_feedback"))
-                            .toggleStyle(.switch)
+                preferenceRow(
+                    symbol: "bell.badge",
+                    titleKey: "settings.general.action_feedback.row_title",
+                    detailKey: "settings.general.action_feedback.help"
+                ) {
+                    Picker(
+                        localization.text("settings.general.action_feedback.title"),
+                        selection: actionFeedbackModeBinding
+                    ) {
+                        ForEach(ActionFeedbackDisplayMode.allCases, id: \.self) { mode in
+                            Text(localization.text(mode.titleKey)).tag(mode)
+                        }
                     }
-                    .padding(.vertical, 8)
-                    Divider()
-                    HStack(spacing: 14) {
-                        Image(systemName: "checkmark.circle")
-                            .font(.title3)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 34)
-                        Text(localization.text("settings.general.hide_success_action_feedback"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(settings.hideAllActionFeedback ? .secondary : .primary)
-                        Spacer(minLength: 20)
-                        Toggle("", isOn: $settings.hideSuccessActionFeedback)
-                            .labelsHidden()
-                            .accessibilityLabel(localization.text("settings.general.hide_success_action_feedback"))
-                            .toggleStyle(.switch)
-                            .disabled(settings.hideAllActionFeedback)
-                    }
-                    .padding(.vertical, 8)
-                    Text(localization.text("settings.general.action_feedback.help"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 4)
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(minWidth: 260)
+                    .accessibilityIdentifier("general-action-feedback-picker")
                 }
             }
 
@@ -431,6 +414,7 @@ private struct GeneralPreferencesSectionsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(localization.text("about.preferences.launch_at_login_requires_approval"))
                                 .font(.caption).foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
                             Button(localization.text("about.preferences.launch_at_login_open_system_settings"), action: loginItemService.openLoginItemsSettings)
                                 .compatibilityButtonStyle(.standard)
                         }
@@ -440,6 +424,7 @@ private struct GeneralPreferencesSectionsView: View {
                     } else if loginItemService.didFailToUpdate {
                         Text(localization.text("about.preferences.launch_at_login_update_failed"))
                             .font(.caption).foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.leading, 48)
                             .padding(.bottom, 10)
@@ -519,6 +504,27 @@ private struct GeneralPreferencesSectionsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
+    }
+
+    private var actionFeedbackModeBinding: Binding<ActionFeedbackDisplayMode> {
+        Binding(
+            get: {
+                if settings.hideAllActionFeedback { return .off }
+                return settings.hideSuccessActionFeedback ? .failuresOnly : .all
+            },
+            set: { mode in
+                switch mode {
+                case .all:
+                    settings.hideAllActionFeedback = false
+                    settings.hideSuccessActionFeedback = false
+                case .failuresOnly:
+                    settings.hideAllActionFeedback = false
+                    settings.hideSuccessActionFeedback = true
+                case .off:
+                    settings.hideAllActionFeedback = true
+                }
+            }
+        )
     }
 
     private func languageTitle(_ language: AppLanguage) -> String {

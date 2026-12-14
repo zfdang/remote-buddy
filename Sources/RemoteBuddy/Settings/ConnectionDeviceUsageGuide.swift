@@ -55,21 +55,18 @@ struct RemoteVoiceButtonModeSelector: View {
         let mode: RemoteVoiceButtonMode
         let titleKey: String
         let symbol: String
-        let tint: Color
     }
 
     private let options: [Option] = [
         Option(
             mode: .smartToggle,
             titleKey: "connection.g9n9n.voice_button_mode.smart_toggle",
-            symbol: "hand.tap.fill",
-            tint: .blue
+            symbol: "hand.tap.fill"
         ),
         Option(
             mode: .holdToTalk,
             titleKey: "connection.g9n9n.voice_button_mode.hold",
-            symbol: "hand.point.up.left.fill",
-            tint: .indigo
+            symbol: "hand.point.up.left.fill"
         ),
     ]
 
@@ -78,6 +75,7 @@ struct RemoteVoiceButtonModeSelector: View {
             ForEach(options, id: \.mode) { option in
                 let isSelected = selection == option.mode
                 let isHovered = hoveredMode == option.mode
+                let tint = Color.accentColor
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) {
                         onSelect(option.mode)
@@ -90,7 +88,7 @@ struct RemoteVoiceButtonModeSelector: View {
                             .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                             .lineLimit(1)
                     }
-                    .foregroundStyle(isSelected ? Color.white : (isHovered ? option.tint : Color.primary.opacity(0.84)))
+                    .foregroundStyle(isSelected ? Color.white : (isHovered ? tint : Color.primary.opacity(0.84)))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .frame(minWidth: 108)
@@ -98,17 +96,17 @@ struct RemoteVoiceButtonModeSelector: View {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(
                                 isSelected
-                                    ? option.tint
-                                    : (isHovered ? option.tint.opacity(0.14) : option.tint.opacity(0.06))
+                                    ? tint
+                                    : (isHovered ? tint.opacity(0.14) : Color.primary.opacity(0.05))
                             )
                     }
                     .overlay {
                         if !isSelected {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(option.tint.opacity(isHovered ? 0.45 : 0.22), lineWidth: 1)
+                                .stroke(isHovered ? tint.opacity(0.45) : Color.primary.opacity(0.14), lineWidth: 1)
                         }
                     }
-                    .shadow(color: isSelected ? option.tint.opacity(0.32) : .clear, radius: 4, y: 1)
+                    .shadow(color: isSelected ? tint.opacity(0.28) : .clear, radius: 4, y: 1)
                     .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)

@@ -22,12 +22,16 @@ struct UpdateCompletionToast: ViewModifier {
                                         locale: localization.locale, arguments: [version]))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(.horizontal, 18)
-                    .padding(.vertical, 6)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)))
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
+                            .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5))
+                    )
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
                     .padding(.top, 4)
                     .padding(.horizontal, 24)

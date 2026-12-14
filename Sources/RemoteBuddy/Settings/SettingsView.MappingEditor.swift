@@ -400,8 +400,10 @@ extension SettingsView {
                     mappingActionFilter = filter
                 } label: {
                     Text(localization.text(filter.localizationKey))
-                        .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .padding(.horizontal, 6)
                         .foregroundStyle(
                             isSelected
                                 ? Color(nsColor: .alternateSelectedControlTextColor)
@@ -426,7 +428,7 @@ extension SettingsView {
             }
         }
         .padding(8)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
     }
 
     @ViewBuilder

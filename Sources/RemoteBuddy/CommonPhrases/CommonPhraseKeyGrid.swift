@@ -55,8 +55,14 @@ struct CommonPhraseKeyGrid: View {
     var rows: [[RemoteButton?]]
     var keyDiameter: CGFloat
     var selectedButton: RemoteButton? = nil
+    var surfaceStyle: CommonPhrasePadSurface = .overlayDark
     var onSelect: (RemoteButton) -> Void
     @EnvironmentObject private var localization: LocalizationStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var usesDarkSurface: Bool {
+        surfaceStyle == .overlayDark || colorScheme == .dark
+    }
 
     var body: some View {
         Grid(alignment: .top, horizontalSpacing: 12, verticalSpacing: 12) {
@@ -79,19 +85,20 @@ struct CommonPhraseKeyGrid: View {
 
     private func key(_ button: RemoteButton) -> some View {
         let selected = selectedButton == button
+        let keyBackground = usesDarkSurface
+            ? LinearGradient(colors: [Color(white: 0.19), Color(white: 0.085)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            : LinearGradient(colors: [Color(white: 0.99), Color(white: 0.92)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        let keyForeground: Color = usesDarkSurface ? .white : .primary
+        let idleBorder: Color = usesDarkSurface ? Color.white.opacity(0.22) : Color.primary.opacity(0.16)
         return Button { onSelect(button) } label: {
             VStack(spacing: 5) {
                 CommonPhraseKeyGlyphView(button: button, symbolSize: keyDiameter * 0.38,
                                          textSize: keyDiameter * 0.27)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(keyForeground)
                     .padding(.horizontal, 5)
                     .frame(width: keyDiameter, height: keyDiameter)
-                    .background(
-                        LinearGradient(colors: [Color(white: 0.19), Color(white: 0.085)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: Circle()
-                    )
-                    .overlay(Circle().stroke(selected ? Color.accentColor : Color.white.opacity(0.22),
+                    .background(keyBackground, in: Circle())
+                    .overlay(Circle().stroke(selected ? Color.accentColor : idleBorder,
                                              lineWidth: selected ? 2 : 1))
                 Text(store.phrase(for: button)?.label ?? localization.text("common_phrases.unassigned"))
                     .font(.system(size: 12))

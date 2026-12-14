@@ -48,10 +48,6 @@ enum OnboardingVoiceTool: String, CaseIterable, Codable, Identifiable, Sendable 
     var functionKeyStartTapCount: Int {
         descriptor.functionKeyStartTapCount
     }
-
-    var supportsHoldVoiceRecording: Bool {
-        descriptor.supportsHoldVoiceRecording
-    }
 }
 
 struct OnboardingInputMethodGuideStep: Identifiable, Sendable {
@@ -184,10 +180,6 @@ struct VoiceToolDescriptor: Sendable {
     let guideSteps: [VoiceToolGuideStepSpec]
     let microphoneGuideScreenshotResourceName: String?
     let supplementalLink: VoiceToolSupplementalLink?
-
-    var supportsHoldVoiceRecording: Bool {
-        supportedModes.contains(.hold)
-    }
 
     init(
         tool: OnboardingVoiceTool,

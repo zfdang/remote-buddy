@@ -13,7 +13,6 @@ struct CatalogExtensibilityTests {
         for tool in VoiceToolRegistry.visibleTools {
             let descriptor = VoiceToolRegistry.descriptor(for: tool)
             #expect(descriptor.tool == tool)
-            #expect(descriptor.supportsHoldVoiceRecording == descriptor.supportedModes.contains(.hold))
             #expect(!descriptor.iconSystemName.isEmpty)
             #expect(!descriptor.guideSteps.isEmpty)
             for step in descriptor.guideSteps {

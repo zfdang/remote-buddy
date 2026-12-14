@@ -296,7 +296,7 @@ struct ProductBoundaryTests {
         #expect(tools.contains(.voiceBuddy))
         #expect(tools.contains(.other))
         #expect(OnboardingVoiceTool.voiceBuddy.applicationBundleIdentifier == "com.voicebuddy.app")
-        #expect(OnboardingVoiceTool.voiceBuddy.supportsHoldVoiceRecording)
+        #expect(OnboardingVoiceTool.voiceBuddy.descriptor.supportedModes.contains(.hold))
         let profile = VoiceToolRegistry.descriptor(for: .voiceBuddy)
         #expect(profile.supportedModes == [.hold, .toggle])
         #expect(profile.installationProbe == .applicationBundle)
@@ -320,7 +320,6 @@ struct ProductBoundaryTests {
         let tool = OnboardingVoiceTool.chatterfly
         #expect(tool.applicationBundleIdentifier == "com.tencent.inputmethod.chatterfly")
         #expect(tool.preferredInputSourceID == nil)
-        #expect(tool.supportsHoldVoiceRecording)
         let profile = VoiceToolRegistry.descriptor(for: tool)
         #expect(profile.supportedModes == [.hold])
         #expect(profile.installationProbe == .applicationBundle)

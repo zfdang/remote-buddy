@@ -74,7 +74,7 @@ struct MacOSDictationToolTests {
     @Test func dictationUsesTapConversionWithAToggleBinding() throws {
         #expect(OnboardingVoiceTool.macosDictation.functionKeyStartTapCount == 2)
         #expect(OnboardingVoiceTool.other.functionKeyStartTapCount == 1)
-        #expect(!OnboardingVoiceTool.macosDictation.supportsHoldVoiceRecording)
+        #expect(!OnboardingVoiceTool.macosDictation.descriptor.supportedModes.contains(.hold))
         #expect(!OnboardingVoiceTool.macosDictation.requiresInputSourceSelection)
         let plan = try #require(OnboardingVoicePairingPlan.resolve(
             tool: .macosDictation, controlSource: .chromecastRemote

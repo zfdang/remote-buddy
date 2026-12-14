@@ -10,7 +10,7 @@ extension OnboardingView {
                 "onboarding.control_source.title",
                 faqID: "remote-availability.faq",
                 faqTitleKey: "onboarding.control_source.faq_link",
-                faqDestination: AppLinks.hardwareFAQ(for: localization.locale)
+                faqDestination: AppLinks.faq(.supportedRemotes, for: localization.locale)
             )
             Text(localization.text("onboarding.control_source.detail"))
                 .font(.system(size: 14))

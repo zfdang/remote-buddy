@@ -258,12 +258,12 @@ struct VoiceTriggerConfigurationTests {
 
     @Test(arguments: [
         (OnboardingPurpose.initialSetup, OnboardingStep.permissions, "permissions.faq", "permissions-microphone"),
-        (OnboardingPurpose.initialSetup, .remoteAvailability, "remote-availability.faq", "hardware"),
-        (OnboardingPurpose.initialSetup, .voiceTrigger, "voice-trigger.faq", "input-methods"),
+        (OnboardingPurpose.initialSetup, .remoteAvailability, "remote-availability.faq", "supported-remotes"),
+        (OnboardingPurpose.initialSetup, .voiceTrigger, "voice-trigger.faq", "choose-voice-shortcut"),
         (OnboardingPurpose.addDevice, .permissions, "permissions.faq", "permissions-microphone"),
-        (OnboardingPurpose.addDevice, .remoteAvailability, "remote-availability.faq", "hardware"),
+        (OnboardingPurpose.addDevice, .remoteAvailability, "remote-availability.faq", "supported-remotes"),
         (OnboardingPurpose.integration, .permissions, "permissions.faq", "permissions-microphone"),
-        (OnboardingPurpose.integration, .voiceTrigger, "voice-trigger.faq", "input-methods"),
+        (OnboardingPurpose.integration, .voiceTrigger, "voice-trigger.faq", "choose-voice-shortcut"),
     ])
     @MainActor func setupStepsLinkToTheMatchingFAQChapter(
         purpose: OnboardingPurpose, step: OnboardingStep, actionID: String, chapter: String

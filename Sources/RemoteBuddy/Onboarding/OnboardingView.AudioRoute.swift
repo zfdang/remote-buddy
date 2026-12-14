@@ -57,7 +57,7 @@ extension OnboardingView {
                 "onboarding.voice_trigger.title",
                 faqID: "voice-trigger.faq",
                 faqTitleKey: "onboarding.voice_trigger.faq_link",
-                faqDestination: AppLinks.inputMethodsFAQ(for: localization.locale)
+                faqDestination: AppLinks.faq(.chooseVoiceShortcut, for: localization.locale)
             )
             Text(localization.text("onboarding.voice_tool.selected_trigger_help"))
                 .foregroundStyle(.secondary)

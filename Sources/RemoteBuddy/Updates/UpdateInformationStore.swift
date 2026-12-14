@@ -25,23 +25,6 @@ enum UpdateVersion {
         }
         return value
     }
-
-    static func isNewer(_ candidate: String, than current: String) -> Bool {
-        guard let candidate = normalized(candidate),
-              let current = normalized(current)
-        else { return false }
-        let candidateParts = candidate.split(separator: ".").compactMap { Int($0) }
-        let currentParts = current.split(separator: ".").compactMap { Int($0) }
-        let count = max(candidateParts.count, currentParts.count)
-        for index in 0..<count {
-            let candidatePart = index < candidateParts.count ? candidateParts[index] : 0
-            let currentPart = index < currentParts.count ? currentParts[index] : 0
-            if candidatePart != currentPart {
-                return candidatePart > currentPart
-            }
-        }
-        return false
-    }
 }
 
 enum UpdateReleaseNotes {

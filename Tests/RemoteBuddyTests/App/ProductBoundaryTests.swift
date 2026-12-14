@@ -145,12 +145,6 @@ struct ProductBoundaryTests {
         }
     }
 
-    @Test func releaseTagsCanBeCompared() {
-        #expect(UpdateVersion.normalized("v26-10-11.021") == "26.10.11.021")
-        #expect(UpdateVersion.isNewer("v26-10-11.022", than: "v26-10-11.021"))
-        #expect(!UpdateVersion.isNewer("v26-10-11.021", than: "v26-10-11.022"))
-    }
-
     @Test func updateFeedOnlyUsesProductHTTPSOrigin() {
         let selection = UpdateFeedSelection(stableFeedURLString: "https://remote.zfdang.com/appcast-arm64.xml")
         #expect(selection.feedURLString == "https://remote.zfdang.com/appcast-arm64.xml")

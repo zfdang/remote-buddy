@@ -480,28 +480,6 @@ extension HIDRemoteMonitor {
         )
     }
 
-    nonisolated static func acceptsReport(reportingFingerprint: String?, activeFingerprint: String?) -> Bool {
-        guard let reportingFingerprint, let activeFingerprint else { return false }
-        return reportingFingerprint == activeFingerprint
-    }
-
-    nonisolated static func resolvedFingerprintForReport(
-        reportingFingerprint: String?,
-        activeFingerprint: String?,
-        targetFingerprint: String?,
-        excludedFingerprints: Set<String>
-    ) -> String? {
-        switch reportRoutingDecision(
-            reportingFingerprint: reportingFingerprint,
-            activeFingerprint: activeFingerprint,
-            targetFingerprint: targetFingerprint,
-            excludedFingerprints: excludedFingerprints
-        ) {
-        case let .accepted(fingerprint): fingerprint
-        case .rejected: nil
-        }
-    }
-
     nonisolated static func reportRoutingDecision(
         reportingFingerprint: String?,
         activeFingerprint: String?,

@@ -79,6 +79,7 @@ final class AppSettings: ObservableObject {
         static let firstUseStepStartedAt = "onboarding.diagnostics.stepStartedAt"
         static let firstUseLastSignature = "onboarding.diagnostics.lastSignature"
         static let persistenceFailureNoticeDismissed = "persistenceFailureNoticeDismissed"
+        static let nextGeneralTipIndex = "generalTips.nextIndex"
     }
 
     private static var allApplicationIntegrationIdentifiers: Set<String> {

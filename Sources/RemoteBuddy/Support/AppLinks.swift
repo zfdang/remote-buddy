@@ -35,11 +35,37 @@ enum AppLinks {
             : "https://remote.zfdang.com/g9n9n-compatibility_en.html")!
     }
 
+    enum FAQItem: String, CaseIterable {
+        case supportedRemotes = "supported-remotes"
+        case microphoneSelectionComparison = "microphone-selection-comparison"
+        case supportedInputMethods = "supported-input-methods"
+        case inputToolHoldVsTap = "input-tool-hold-vs-tap"
+        case temporaryVoiceShortcut = "temporary-voice-shortcut"
+        case chatterflyMultiMode = "chatterfly-multi-mode"
+        case chooseVoiceShortcut = "choose-voice-shortcut"
+        case globalVoiceShortcut = "global-voice-shortcut"
+        case buttonMappingActions = "button-mapping-actions"
+        case perAppMapping = "per-app-mapping"
+        case directPassthrough = "direct-passthrough"
+        case commonPhrases = "common-phrases"
+        case shortcutHIDMode = "shortcut-hid-mode"
+        case appIntegrationsOverview = "app-integrations-overview"
+        case customIntegrations = "custom-integrations"
+    }
+
     private static func faqSection(_ anchor: String, for locale: Locale) -> URL {
         let base = locale.identifier.lowercased().hasPrefix("zh")
             ? "https://remote.zfdang.com/faq.html"
             : "https://remote.zfdang.com/faq_en.html"
         return URL(string: "\(base)#\(anchor)")!
+    }
+
+    static func faqItem(_ anchor: String, for locale: Locale) -> URL {
+        faqSection(anchor, for: locale)
+    }
+
+    static func faq(_ item: FAQItem, for locale: Locale) -> URL {
+        faqItem(item.rawValue, for: locale)
     }
 
     static func inputMethodsFAQ(for locale: Locale) -> URL {

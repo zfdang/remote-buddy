@@ -42,6 +42,9 @@ extension SettingsView {
             }
             .padding(.bottom, 16)
 
+            GeneralAppTipsSection(defaults: settings.defaults)
+                .padding(.bottom, 16)
+
             GeneralPreferencesSectionsView(
                 settings: settings,
                 loginItemService: loginItemService,

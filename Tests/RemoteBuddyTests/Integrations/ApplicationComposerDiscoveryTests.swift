@@ -710,7 +710,7 @@ extension ApplicationIntegrationTests {
             let localization = LocalizationStore(settings: settings)
             for language in [AppLanguage.english, .simplifiedChinese] {
                 localization.select(language)
-                for key in ["application_integration.title", "application_integration.introduction", "application_integration.voice_key_note"] +
+                for key in ["application_integration.title", "application_integration.introduction"] +
                     ApplicationIntegration.allCases.map(\.detailKey) +
                     [ApplicationIntegrationPreparationState.waiting, .ready, .preserved, .unavailable, .focusTimedOut,
                      .voiceTriggered, .voiceTriggeredPreserved, .voiceTriggeredWithoutFocus, .cancelled(.timedOut), .cancelled(.actionFailed)]

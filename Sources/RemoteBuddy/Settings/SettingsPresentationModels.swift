@@ -648,10 +648,6 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         return [.basicKeys, .systemAndMedia, .applications, .commonPhrases, .custom]
     }
 
-    static var visibleCases: [Self] {
-        [.basicKeys, .systemAndMedia, .applications, .commonPhrases, .custom]
-    }
-
     var localizationKey: String {
         switch self {
         case .directPassthrough: return ButtonActionCategory.directPassthrough.localizationKey

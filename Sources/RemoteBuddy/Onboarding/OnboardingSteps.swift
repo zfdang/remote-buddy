@@ -24,20 +24,6 @@ enum OnboardingStep: String, CaseIterable, Codable {
             return true
         }
     }
-
-    var previous: OnboardingStep? {
-        let step = self
-        guard let index = Self.visibleCases.firstIndex(of: step), index > 0 else { return nil }
-        return Self.visibleCases[index - 1]
-    }
-
-    var next: OnboardingStep? {
-        let step = self
-        guard let index = Self.visibleCases.firstIndex(of: step), index + 1 < Self.visibleCases.count else {
-            return nil
-        }
-        return Self.visibleCases[index + 1]
-    }
 }
 
 enum OnboardingPurpose: String, Codable {

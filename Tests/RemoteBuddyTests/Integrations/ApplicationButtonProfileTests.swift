@@ -859,6 +859,7 @@ struct ApplicationButtonProfileTests {
                 performed.append(configured)
                 return true
             },
+            frontmostBundleIdentifier: { front },
             diagnosticLogger: { _ in },
             appSwitcherKeyStatePoster: { code, down, _ in
                 directKeyEvents.append((code, down))
@@ -904,7 +905,7 @@ struct ApplicationButtonProfileTests {
         tap(3) // up in Notes
         tap(14) // youtube in Notes
 
-        #expect(performed.count == 10)
+        try #require(performed.count == 10)
         #expect(performed[0].action == .scrollUp)
         #expect(performed[1].action == .scrollDown)
         #expect(performed[2].action == .commandRefresh)
@@ -916,7 +917,7 @@ struct ApplicationButtonProfileTests {
         #expect(performed[8].action == .arrowUp)
         #expect(performed[9].action == .previousCommandLeft)
 
-        #expect(directKeyEvents.count == 8)
+        try #require(directKeyEvents.count == 8)
         #expect(directKeyEvents[0].code == 123 && directKeyEvents[0].down)
         #expect(directKeyEvents[1].code == 123 && !directKeyEvents[1].down)
         #expect(directKeyEvents[2].code == 124 && directKeyEvents[2].down)
@@ -961,7 +962,7 @@ struct ApplicationButtonProfileTests {
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         #expect(performed.isEmpty)
-        #expect(directKeyEvents.count == 4)
+        try #require(directKeyEvents.count == 4)
         #expect(directKeyEvents[3].code == 123 && !directKeyEvents[3].down)
 
         // Holding Power in Safari disables hold-repeat and performs close only once without repeating.

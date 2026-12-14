@@ -157,6 +157,7 @@ extension SettingsView {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Divider()
+                .reportUpdateCompletionHeaderDivider()
 
             ScrollView(.vertical) {
                 content()

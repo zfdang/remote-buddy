@@ -22,7 +22,7 @@ extension SettingsView {
     }
 }
 
-private enum CustomIntegrationNotice: Equatable {
+enum CustomIntegrationNotice: Equatable {
     case builtInAlreadySupported(String)
     case ownAppNotAllowed
     case alreadyAdded(String)
@@ -39,6 +39,89 @@ private enum CustomIntegrationNotice: Equatable {
         case .builtInAlreadySupported, .ownAppNotAllowed, .alreadyAdded,
              .bundleIdentifierMissing, .openFailed, .timedOut:
             return true
+        }
+    }
+}
+
+struct ApplicationIntegrationBannerState: Equatable {
+    enum Source: Equatable {
+        case notice
+        case runtimeStatus
+    }
+
+    enum VisibleBanner: Equatable {
+        case notice(CustomIntegrationNotice)
+        case runtimeStatus(ApplicationIntegrationPreparationState)
+    }
+
+    var notice: CustomIntegrationNotice?
+    var dismissedRuntimeStatus: ApplicationIntegrationPreparationState?
+    var preferredSource: Source = .runtimeStatus
+
+    static func isWarningRuntimeStatus(_ status: ApplicationIntegrationPreparationState) -> Bool {
+        switch status {
+        case .unavailable, .focusTimedOut, .cancelled:
+            return true
+        case .waiting, .ready, .preserved, .voiceTriggered, .voiceTriggeredPreserved, .voiceTriggeredWithoutFocus:
+            return false
+        }
+    }
+
+    mutating func showNotice(_ newNotice: CustomIntegrationNotice) {
+        notice = newNotice
+        preferredSource = .notice
+    }
+
+    mutating func clearNotice() {
+        notice = nil
+        preferredSource = .runtimeStatus
+    }
+
+    mutating func receiveRuntimeStatus(_ status: ApplicationIntegrationPreparationState?) {
+        dismissedRuntimeStatus = nil
+        guard status != nil else { return }
+        preferredSource = .runtimeStatus
+        if notice?.isWarning == false {
+            notice = nil
+        }
+    }
+
+    func visibleBanner(runtimeStatus: ApplicationIntegrationPreparationState?) -> VisibleBanner? {
+        let visibleRuntime = runtimeStatus.flatMap { $0 == dismissedRuntimeStatus ? nil : $0 }
+
+        if let runtime = visibleRuntime, Self.isWarningRuntimeStatus(runtime), notice?.isWarning != true {
+            return .runtimeStatus(runtime)
+        }
+
+        switch preferredSource {
+        case .notice:
+            if let notice {
+                return .notice(notice)
+            }
+            if let visibleRuntime {
+                return .runtimeStatus(visibleRuntime)
+            }
+            return nil
+        case .runtimeStatus:
+            if let visibleRuntime {
+                return .runtimeStatus(visibleRuntime)
+            }
+            if let notice {
+                return .notice(notice)
+            }
+            return nil
+        }
+    }
+
+    mutating func dismissVisible(runtimeStatus: ApplicationIntegrationPreparationState?) {
+        switch visibleBanner(runtimeStatus: runtimeStatus) {
+        case .notice:
+            clearNotice()
+        case let .runtimeStatus(status):
+            dismissedRuntimeStatus = status
+            preferredSource = .notice
+        case nil:
+            break
         }
     }
 }
@@ -61,8 +144,7 @@ private struct ApplicationIntegrationsContentView: View {
     let accessibilityGranted: Bool
     let openAccessibilityPermission: () -> Void
 
-    @State private var notice: CustomIntegrationNotice?
-    @State private var dismissedRuntimeStatus: ApplicationIntegrationPreparationState?
+    @State private var bannerState = ApplicationIntegrationBannerState()
     @State private var pendingDeleteIntegration: CustomApplicationIntegration?
     @State private var testResults: [UUID: CustomIntegrationTestResult] = [:]
     @State private var activeTestGenerations: [UUID: UInt64] = [:]
@@ -171,22 +253,22 @@ private struct ApplicationIntegrationsContentView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .onChange(of: model.applicationIntegrationStatus) { _, _ in
-            dismissedRuntimeStatus = nil
+        .onChange(of: model.applicationIntegrationStatus) { _, status in
+            bannerState.receiveRuntimeStatus(status)
         }
         .onChange(of: captureCoordinator.lastOutcome) { _, outcome in
             guard let outcome else { return }
             switch outcome {
             case let .saved(id, _, kind):
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
-                notice = kind == .accessibility ? .savedAccessibility(name) : .savedCoordinate(name)
+                bannerState.showNotice(kind == .accessibility ? .savedAccessibility(name) : .savedCoordinate(name))
                 testResults.removeValue(forKey: id)
             case let .openFailed(id):
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
-                notice = .openFailed(name)
+                bannerState.showNotice(.openFailed(name))
             case let .timedOut(id):
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
-                notice = .timedOut(name)
+                bannerState.showNotice(.timedOut(name))
             case .cancelled:
                 break
             }
@@ -228,17 +310,17 @@ private struct ApplicationIntegrationsContentView: View {
 
     @ViewBuilder
     private var unifiedNotificationBanner: some View {
-        if let notice {
+        switch bannerState.visibleBanner(runtimeStatus: model.applicationIntegrationStatus) {
+        case let .notice(notice):
             notificationBannerView(
                 symbol: notice.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
                 tint: notice.isWarning ? mutedWarningAccent : mutedSuccessAccent,
                 text: noticeMessage(for: notice),
                 tintOpacity: 0.08
             ) {
-                self.notice = nil
+                bannerState.dismissVisible(runtimeStatus: model.applicationIntegrationStatus)
             }
-        } else if let status = model.applicationIntegrationStatus,
-                  status != dismissedRuntimeStatus {
+        case let .runtimeStatus(status):
             let presentation = runtimeStatusPresentation(for: status)
             notificationBannerView(
                 symbol: presentation.symbol,
@@ -246,8 +328,10 @@ private struct ApplicationIntegrationsContentView: View {
                 text: localization.text(ApplicationIntegrationStatus.messageKey(status)),
                 tintOpacity: 0.08
             ) {
-                dismissedRuntimeStatus = status
+                bannerState.dismissVisible(runtimeStatus: model.applicationIntegrationStatus)
             }
+        case nil:
+            EmptyView()
         }
     }
 
@@ -544,7 +628,7 @@ private struct ApplicationIntegrationsContentView: View {
               !bundleID.isEmpty
         else {
             if panel.url != nil {
-                notice = .bundleIdentifierMissing
+                bannerState.showNotice(.bundleIdentifierMissing)
             }
             return
         }
@@ -554,16 +638,16 @@ private struct ApplicationIntegrationsContentView: View {
             ?? url.deletingPathExtension().lastPathComponent
 
         if bundleID == Bundle.main.bundleIdentifier {
-            notice = .ownAppNotAllowed
+            bannerState.showNotice(.ownAppNotAllowed)
             return
         }
         if let builtIn = AppIntegrationCatalog.definition(matching: bundleID),
            settings.isApplicationIntegrationEnabled(builtIn.integration) {
-            notice = .builtInAlreadySupported(builtIn.displayName(using: localization))
+            bannerState.showNotice(.builtInAlreadySupported(builtIn.displayName(using: localization)))
             return
         }
         if let existing = settings.customApplicationIntegration(matching: bundleID) {
-            notice = .alreadyAdded(existing.displayName)
+            bannerState.showNotice(.alreadyAdded(existing.displayName))
             return
         }
 
@@ -575,7 +659,7 @@ private struct ApplicationIntegrationsContentView: View {
             target: nil
         )
         guard let createdID = settings.addCustomApplicationIntegration(created) else { return }
-        notice = nil
+        bannerState.clearNotice()
         if accessibilityGranted && KeyboardInjector.isAccessibilityTrusted {
             beginRecording(for: createdID)
         }
@@ -586,7 +670,7 @@ private struct ApplicationIntegrationsContentView: View {
             openAccessibilityPermission()
             return
         }
-        notice = nil
+        bannerState.clearNotice()
         captureCoordinator.startCapture(for: integrationID, localization: localization)
     }
 

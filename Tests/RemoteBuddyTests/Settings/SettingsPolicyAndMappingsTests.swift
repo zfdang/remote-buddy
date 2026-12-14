@@ -202,4 +202,46 @@ struct SettingsPolicyAndMappingsTests {
             #expect(triggerContrast >= 4.5, "Override trigger text contrast too low for \(scheme): \(triggerContrast)")
         }
     }
+
+    @Test func applicationIntegrationBannerPrioritizesNewRuntimeEventsOverOldSuccessNotice() {
+        var state = ApplicationIntegrationBannerState()
+        state.showNotice(.savedAccessibility("WeChat"))
+        #expect(state.visibleBanner(runtimeStatus: nil) == .notice(.savedAccessibility("WeChat")))
+
+        // A subsequent runtime timeout/error supersedes the older save-success notice and clears it.
+        state.receiveRuntimeStatus(.focusTimedOut)
+        #expect(state.visibleBanner(runtimeStatus: .focusTimedOut) == .runtimeStatus(.focusTimedOut))
+        state.dismissVisible(runtimeStatus: .focusTimedOut)
+        #expect(state.visibleBanner(runtimeStatus: .focusTimedOut) == nil)
+
+        // Same when a non-error runtime update supersedes a save-success notice.
+        state.showNotice(.savedCoordinate("CustomApp"))
+        state.receiveRuntimeStatus(.ready)
+        #expect(state.visibleBanner(runtimeStatus: .ready) == .runtimeStatus(.ready))
+        state.dismissVisible(runtimeStatus: .ready)
+        #expect(state.visibleBanner(runtimeStatus: .ready) == nil)
+
+        // Warnings like unavailable/cancelled also override un-dismissed save-success notices.
+        state.showNotice(.savedAccessibility("ChatGPT"))
+        state.receiveRuntimeStatus(.unavailable)
+        #expect(state.visibleBanner(runtimeStatus: .unavailable) == .runtimeStatus(.unavailable))
+        state.receiveRuntimeStatus(.cancelled(.actionFailed))
+        #expect(state.visibleBanner(runtimeStatus: .cancelled(.actionFailed)) == .runtimeStatus(.cancelled(.actionFailed)))
+
+        // A new user action notice (warning or success) displays over an existing older runtime status,
+        // and dismissing a warning notice falls back to a still-active un-dismissed runtime status.
+        state = ApplicationIntegrationBannerState()
+        state.receiveRuntimeStatus(.ready)
+        #expect(state.visibleBanner(runtimeStatus: .ready) == .runtimeStatus(.ready))
+        state.showNotice(.timedOut("Antigravity"))
+        #expect(state.visibleBanner(runtimeStatus: .ready) == .notice(.timedOut("Antigravity")))
+        state.dismissVisible(runtimeStatus: .ready)
+        #expect(state.visibleBanner(runtimeStatus: .ready) == .runtimeStatus(.ready))
+
+        // Dismissing a runtime status hides it until a new status change arrives.
+        state.dismissVisible(runtimeStatus: .ready)
+        #expect(state.visibleBanner(runtimeStatus: .ready) == nil)
+        state.receiveRuntimeStatus(.unavailable)
+        #expect(state.visibleBanner(runtimeStatus: .unavailable) == .runtimeStatus(.unavailable))
+    }
 }

@@ -447,7 +447,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "#### 配置与集成 / Configuration",
             "- 语音工具 / Voice Tool: \(voiceTool)",
             "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled), status=\(voiceShortcutStatusKey))",
-            "- 点按热键模式 / Tap Hotkey Mode: \(voiceTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceTapModeEnabled), session_enabled=\(voiceTapSessionEnabled), cleanup_blocked=\(voiceTapSessionCleanupBlocked), cleanup_pending=\(voiceTapSessionRequiresCleanup))",
+            "- 点按模式 / Tap Mode: \(voiceTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceTapModeEnabled), session_enabled=\(voiceTapSessionEnabled), cleanup_blocked=\(voiceTapSessionCleanupBlocked), cleanup_pending=\(voiceTapSessionRequiresCleanup))",
             "- 已验证工具绑定 / Verified Voice Binding: \(verifiedVoiceBindingSummary)",
             "- 全局快捷键直通 / Bypass Input Source Switch: \(bypassInputSourceSwitching ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
             "- 自动停麦上限 / Voice Auto-Stop: \(voiceAutoStopMinutes) min",

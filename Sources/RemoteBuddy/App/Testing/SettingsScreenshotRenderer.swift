@@ -222,7 +222,11 @@ enum SettingsScreenshotRenderer {
                 initialMappingEditingButton: section == .mapping && opensMappingEditor ? editingButton : nil,
                 initialMappingEditingTrigger: editingTrigger,
                 permissionOverrides: permissionsOverride
-            ).environmentObject(localization))
+            )
+            .modifier(UpdateCompletionToast(version: ProcessInfo.processInfo.environment[
+                "REMOTE_BUDDY_SETTINGS_SCREENSHOT_COMPLETED_UPDATE_VERSION"
+            ], contentLeadingInset: SettingsPageBehavior.contentLeadingInset))
+            .environmentObject(localization))
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false)

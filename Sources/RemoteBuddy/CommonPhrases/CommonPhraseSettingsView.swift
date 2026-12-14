@@ -75,6 +75,7 @@ struct CommonPhraseSettingsView: View {
             .padding(.bottom, 14)
 
             Divider()
+                .reportUpdateCompletionHeaderDivider()
 
             GeometryReader { geometry in
                 let available = geometry.size.width - AppTheme.contentPadding * 2 - 28

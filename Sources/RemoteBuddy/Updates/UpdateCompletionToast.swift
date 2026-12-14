@@ -1,5 +1,21 @@
 import SwiftUI
 
+private struct UpdateCompletionHeaderDividerAnchorKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        if let next = nextValue() {
+            value = next
+        }
+    }
+}
+
+extension View {
+    func reportUpdateCompletionHeaderDivider() -> some View {
+        anchorPreference(key: UpdateCompletionHeaderDividerAnchorKey.self, value: .bounds) { $0 }
+    }
+}
+
 /// A passive completion notice shared by the main window and isolated previews.
 struct UpdateCompletionToast: ViewModifier {
     @EnvironmentObject private var localization: LocalizationStore
@@ -9,33 +25,24 @@ struct UpdateCompletionToast: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) {
+            .overlayPreferenceValue(UpdateCompletionHeaderDividerAnchorKey.self) { anchor in
                 if showsUpdateCompletion, let version {
-                    HStack(spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(localization.text("update.completed.title"))
-                                .font(.headline)
-                            Text(String(format: localization.text("update.completed.message"),
-                                        locale: localization.locale, arguments: [version]))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                    GeometryReader { proxy in
+                        let topSafeArea = proxy.safeAreaInsets.top
+                        let dividerY = anchor.map { proxy[$0].minY } ?? 0
+                        if dividerY > 0 {
+                            let bandHeight = topSafeArea + dividerY
+                            toastCard(version: version)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: bandHeight, alignment: .center)
+                                .offset(y: -topSafeArea)
+                        } else {
+                            toastCard(version: version)
+                                .padding(.top, 8)
+                                .frame(maxWidth: .infinity, alignment: .top)
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
-                            .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5))
-                    )
-                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                    .padding(.top, 4)
                     .padding(.horizontal, 24)
-                    .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.leading, contentLeadingInset)
                     .allowsHitTesting(false)
                     .accessibilityElement(children: .combine)
@@ -49,5 +56,30 @@ struct UpdateCompletionToast: ViewModifier {
                     showsUpdateCompletion = false
                 }
             }
+    }
+
+    private func toastCard(version: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(localization.text("update.completed.title"))
+                    .font(.subheadline.weight(.semibold))
+                Text(String(format: localization.text("update.completed.message"),
+                            locale: localization.locale, arguments: [version]))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5))
+        )
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
 }

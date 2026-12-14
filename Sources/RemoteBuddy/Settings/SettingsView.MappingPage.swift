@@ -164,6 +164,7 @@ extension SettingsView {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Divider()
+                .reportUpdateCompletionHeaderDivider()
 
             ScrollViewReader { proxy in
                 Group {

@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: macos-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changelog:
@@ -184,12 +184,13 @@ jobs:
       - name: Test Swift package
         run: |
           if [[ "$BUILD_ARCH" == "x86_64" ]]; then
-            # The runner is arm64; --arch alone only cross-compiles the test
-            # bundle. Run the whole toolchain (including the Swift Testing
-            # helper) under Rosetta so it can dlopen the x86_64 bundle.
-            arch -x86_64 swift test --arch x86_64 --disable-keychain
+            # The runner is arm64; cross-compile tests natively on arm64 instead of
+            # translating swiftc under Rosetta, then run only the x86_64 test runner
+            # under Rosetta so it can dlopen the x86_64 bundle.
+            swift build --build-tests --arch x86_64 --disable-keychain --disable-index-store
+            arch -x86_64 swift test --skip-build --arch x86_64 --disable-keychain
           else
-            swift test --disable-keychain
+            swift test --disable-keychain --disable-index-store
           fi
       - name: Import fixed release signing identity
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -199,15 +200,18 @@ jobs:
         run: python3 scripts/release-signing-keychain.py setup
       - name: Build app, driver, and standalone uninstaller
         env:
-          CONFIGURATION: release
+          CONFIGURATION: ${{ github.event_name == 'pull_request' && 'debug' || 'release' }}
+          SWIFT_BUILD_DISABLE_INDEX_STORE: '1'
         run: |
           uninstaller_pid=""
           if [[ "$BUILD_ARCH" == arm64 ]]; then
             scripts/build-uninstaller.sh &
             uninstaller_pid=$!
           fi
+          scripts/build-driver.sh &
+          driver_pid=$!
           scripts/build-app.sh
-          scripts/build-driver.sh
+          wait "$driver_pid"
           python3 scripts/verify-driver-identity.py
           if [[ -n "$uninstaller_pid" ]]; then
             wait "$uninstaller_pid"
@@ -253,7 +257,9 @@ jobs:
         run: python3 scripts/release-signing-keychain.py cleanup
       - name: Record SwiftPM cache marker
         if: success() && steps.build-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || steps.build-cache.outputs.cache-matched-key == '')
-        run: python3 scripts/restore-git-mtimes.py --write-marker --marker-file .build/.cached-git-sha
+        run: |
+          rm -rf ".build/${BUILD_ARCH}-apple-macosx"/*/index
+          python3 scripts/restore-git-mtimes.py --write-marker --marker-file .build/.cached-git-sha
       - name: Save incremental SwiftPM build cache
         if: success() && steps.build-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || steps.build-cache.outputs.cache-matched-key == '')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

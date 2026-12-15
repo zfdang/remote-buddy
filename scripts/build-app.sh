@@ -28,10 +28,14 @@ print(next(p["state"]["revision"] for p in pins if p["identity"].lower() == "spa
     python3 scripts/verify-dependency-checkout.py "$scratch/checkouts/Sparkle" --expected-revision "$sparkle_revision"
 }
 verify_sparkle_checkout
-swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --product RemoteBuddy
-swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --product ClipboardSnapshotService
+swift_build_flags=(--disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH")
+if [[ "${SWIFT_BUILD_DISABLE_INDEX_STORE:-0}" == "1" ]]; then
+    swift_build_flags+=(--disable-index-store)
+fi
+swift build "${swift_build_flags[@]}" --product RemoteBuddy
+swift build "${swift_build_flags[@]}" --product ClipboardSnapshotService
 verify_sparkle_checkout
-bin="$(swift build --disable-keychain --scratch-path "$scratch" -c "$configuration" --arch "$BUILD_ARCH" --show-bin-path)"
+bin="$(swift build "${swift_build_flags[@]}" --show-bin-path)"
 destination="${APP_BUNDLE_DESTINATION:-$root/dist/Remote Buddy.app}"
 mkdir -p "$root/dist" "$(dirname "$destination")"
 staging="$(mktemp -d "$root/dist/.app-build.XXXXXX")"

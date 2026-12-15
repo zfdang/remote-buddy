@@ -27,7 +27,9 @@ enum SettingsWindowLayout {
     }
 
     static func canvasSize(viewport: CGSize, minimum: CGSize = minimumCanvasSize) -> CGSize {
-        CGSize(width: max(viewport.width, minimum.width), height: max(viewport.height, minimum.height))
+        let resolvedWidth = viewport.width > 0 ? viewport.width : preferredContentSize.width
+        let resolvedHeight = viewport.height > 0 ? viewport.height : preferredContentSize.height
+        return CGSize(width: max(resolvedWidth, minimum.width), height: max(resolvedHeight, minimum.height))
     }
 }
 

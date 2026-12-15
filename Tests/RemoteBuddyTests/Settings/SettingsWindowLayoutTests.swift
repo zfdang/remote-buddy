@@ -43,6 +43,16 @@ struct SettingsWindowLayoutTests {
         #expect(SettingsWindowLayout.canvasSize(viewport: desktop) == desktop)
     }
 
+    @Test func unmeasuredZeroViewportFallsBackToPreferredContentSize() {
+        #expect(
+            SettingsWindowLayout.canvasSize(viewport: .zero) == SettingsWindowLayout.preferredContentSize
+        )
+        #expect(
+            SettingsWindowLayout.canvasSize(viewport: CGSize(width: 1100, height: 0)) ==
+                CGSize(width: 1100, height: SettingsWindowLayout.preferredContentSize.height)
+        )
+    }
+
     @Test func activationPolicyBecomesRegularWhileWindowIsOpen() {
         #expect(SettingsWindowActivationPolicy.value(showDockIcon: false, isSettingsWindowOpen: false) == .accessory)
         #expect(SettingsWindowActivationPolicy.value(showDockIcon: true, isSettingsWindowOpen: false) == .regular)

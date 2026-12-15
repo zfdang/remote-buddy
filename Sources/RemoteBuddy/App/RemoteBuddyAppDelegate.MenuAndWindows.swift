@@ -468,6 +468,7 @@ extension RemoteBuddyAppDelegate {
         isSettingsWindowOpen = true
         updateDockActivationPolicy()
         fitSettingsWindowToScreen(window)
+        window.layoutIfNeeded()
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -494,6 +495,10 @@ extension RemoteBuddyAppDelegate {
             )
             .environmentObject(localization)
         )
+        // The window explicitly owns its frame via preferredContentSize, autosave restoration,
+        // and screen fitting; disable SwiftUI-to-window size negotiation to prevent an initial
+        // two-pass layout jump when reopening the settings window.
+        hostingController.sizingOptions = []
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1020, height: 772),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -516,6 +521,7 @@ extension RemoteBuddyAppDelegate {
         window.setFrameAutosaveName("RemoteBuddySettings")
         if !restored { window.center() }
         fitSettingsWindowToScreen(window)
+        window.layoutIfNeeded()
         return NSWindowController(window: window)
     }
 

@@ -551,6 +551,67 @@ struct ActionFeedbackTests {
         #expect(center.presentation?.kind == .failure)
         #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
     }
+
+    @Test @MainActor func missingHIDPermissionHUDUsesMatchingCopyDeduplicatesAndRoutesToPermissionsSection() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.applicationLanguage = .simplifiedChinese
+        settings.onboardingControlSource = .xiaomiRemote
+        settings.voiceTapModeEnabled = true
+        let localization = LocalizationStore(settings: settings)
+
+        var snapshot = HIDPermissionSnapshot(inputMonitoringGranted: false, accessibilityGranted: false)
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            permissionSnapshotProvider: { snapshot }
+        )
+        model.actionFeedbackCenter = center
+        center.configureStandardActions(
+            openSystemSettings: { [weak model] in
+                model?.requestedSettingsSection = .permissions
+            },
+            reselectAction: {}
+        )
+
+        // Incomplete onboarding suppresses the floating HUD.
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(center.presentation == nil)
+
+        // Complete onboarding: missing Input Monitoring shows matching context & detail (not Accessibility).
+        settings.completeOnboarding()
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.input_monitoring_denied.context"))
+        #expect(center.presentation?.detail == localization.text("button_mapping.permission.input_monitoring_required"))
+        #expect(center.presentation?.action == .openSystemSettings)
+        #expect(center.presentation?.actionTitle == localization.text("notice.action.open_system_settings"))
+
+        // Repeated calls for the same missing permission are deduplicated.
+        center.dismiss()
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(center.presentation == nil)
+
+        // Once Input Monitoring is granted, missing Accessibility notifies with Accessibility copy and routes to .permissions.
+        snapshot = HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
+        #expect(center.presentation?.detail == localization.text("button_mapping.permission.accessibility_required"))
+        center.perform(.openSystemSettings)
+        #expect(model.requestedSettingsSection == .permissions)
+        #expect(center.presentation == nil)
+
+        // Granting all permissions resets dedupe so a subsequent revocation notifies again.
+        snapshot = HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(model.lastNotifiedMissingHIDPermission == nil)
+
+        snapshot = HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
+        model.requestNextHIDPermissionIfNeeded()
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
+    }
 }
 
 @Suite("Remote input presentation")

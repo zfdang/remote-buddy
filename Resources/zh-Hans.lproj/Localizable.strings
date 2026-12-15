@@ -1285,6 +1285,7 @@
 "action_feedback.timeout.detail" = "目标应用没有在限定时间内响应。可以重试，或检查应用是否卡住。";
 "action_feedback.failure.permission_denied.context" = "缺少辅助功能权限";
 "action_feedback.failure.permission_denied.detail" = "遥控搭子不能把按键发送到其他应用。允许后再按一次这个键。";
+"action_feedback.failure.input_monitoring_denied.context" = "缺少输入监控权限";
 "action_feedback.failure.target_missing.context" = "找不到目标应用";
 "action_feedback.failure.target_missing.detail" = "应用可能已移动或卸载。重新选择后再试。";
 "action_feedback.failure.target_unavailable.context" = "目标应用未运行";

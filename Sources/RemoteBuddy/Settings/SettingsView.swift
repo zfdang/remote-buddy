@@ -93,11 +93,12 @@ struct SettingsView: View {
                 ShortcutEditingTarget(button: $0, trigger: initialMappingEditingTrigger)
             }
         )
+        let permissionSnapshot = model.currentPermissionSnapshot()
         _bluetoothAuthorization = State(initialValue: permissionOverrides?.bluetooth ?? CBManager.authorization)
-        _inputMonitoringGranted = State(initialValue: permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted)
-        _accessibilityGranted = State(initialValue: permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted)
+        _inputMonitoringGranted = State(initialValue: permissionOverrides?.inputMonitoring ?? permissionSnapshot.inputMonitoringGranted)
+        _accessibilityGranted = State(initialValue: permissionOverrides?.accessibility ?? permissionSnapshot.accessibilityGranted)
         _postEventAccessGranted = State(
-            initialValue: permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+            initialValue: permissionOverrides?.postEventAccess ?? permissionSnapshot.postEventAccessGranted
         )
         _integrationToolAvailability = State(initialValue: permissionOverrides == nil
             ? model.voiceToolAvailabilityChecker(model.settings.onboardingVoiceTool)

@@ -14,15 +14,16 @@ extension SettingsView {
         if bluetoothAuthorization != nextBluetoothAuthorization {
             bluetoothAuthorization = nextBluetoothAuthorization
         }
-        let nextInputMonitoringGranted = permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted
+        let permissionSnapshot = model.currentPermissionSnapshot()
+        let nextInputMonitoringGranted = permissionOverrides?.inputMonitoring ?? permissionSnapshot.inputMonitoringGranted
         if inputMonitoringGranted != nextInputMonitoringGranted {
             inputMonitoringGranted = nextInputMonitoringGranted
         }
-        let nextAccessibilityGranted = permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted
+        let nextAccessibilityGranted = permissionOverrides?.accessibility ?? permissionSnapshot.accessibilityGranted
         if accessibilityGranted != nextAccessibilityGranted {
             accessibilityGranted = nextAccessibilityGranted
         }
-        let nextPostEventAccessGranted = permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+        let nextPostEventAccessGranted = permissionOverrides?.postEventAccess ?? permissionSnapshot.postEventAccessGranted
         if postEventAccessGranted != nextPostEventAccessGranted {
             postEventAccessGranted = nextPostEventAccessGranted
         }

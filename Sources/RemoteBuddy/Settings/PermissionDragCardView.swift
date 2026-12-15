@@ -218,7 +218,6 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         statusDot.layer?.cornerRadius = 3
         statusDot.isHidden = true
 
-        statusLabel.stringValue = copy.idle
         statusLabel.font = .systemFont(ofSize: 12, weight: .medium)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
@@ -344,7 +343,9 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             color = .secondaryLabelColor
         }
         statusLabel.textColor = color
-        statusDot.layer?.backgroundColor = color.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            statusDot.layer?.backgroundColor = color.cgColor
+        }
     }
 
     private func startDrag(with event: NSEvent) {

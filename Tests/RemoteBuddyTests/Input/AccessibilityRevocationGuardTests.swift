@@ -4,20 +4,6 @@ import Testing
 
 @Suite("Accessibility revocation guard")
 struct AccessibilityRevocationGuardTests {
-    @MainActor
-    private func waitUntil(
-        timeout: TimeInterval = 1.0,
-        pollIntervalNanoseconds: UInt64 = 10_000_000,
-        condition: @MainActor () -> Bool
-    ) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
-        }
-        return condition()
-    }
-
     @Test func suppressorStopsImmediatelyOnAccessibilityNotificationAndUnregistersOnStop() {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         var stopCount = 0
@@ -158,7 +144,7 @@ struct AccessibilityRevocationGuardTests {
         #expect(model.hidMonitoringInterrupted)
     }
 
-    @Test @MainActor func bridgeModelTearsDownAndBlocksRestartWhileCachedPermissionIsStale() async {
+    @Test @MainActor func bridgeModelTearsDownAndBlocksRestartWhileCachedPermissionIsStale() {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         var uncachedTrusted = true
         let suppressor = KeyboardEventSuppressor(
@@ -181,9 +167,13 @@ struct AccessibilityRevocationGuardTests {
                 staleGrantedSnapshot
             }
         )
+        var pendingRecheck: (() -> Void)?
+        model.scheduleAccessibilityRecheck = { _, action in
+            pendingRecheck = action
+            return ScheduledOperation { pendingRecheck = nil }
+        }
         model.started = true
         model.appliedHIDPermissionSnapshot = staleGrantedSnapshot
-        model.accessibilityRecheckDelay = 0.01
 
         #expect(suppressor.start())
         #expect(suppressor.isRunning)
@@ -191,17 +181,17 @@ struct AccessibilityRevocationGuardTests {
         uncachedTrusted = false
         guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
 
-        // Tap is released synchronously before the async recheck runs.
+        // Tap is released synchronously before the scheduled recheck runs.
         #expect(!suppressor.isRunning)
+        #expect(pendingRecheck != nil)
 
-        let revokedApplied = await waitUntil {
-            model.accessibilityRevokedByLiveProbe &&
-                model.hidStatus.key == "button_mapping.permission.accessibility_required"
-        }
-        #expect(revokedApplied)
+        pendingRecheck?()
+        #expect(model.accessibilityRevokedByLiveProbe)
+        #expect(model.hidStatus.key == "button_mapping.permission.accessibility_required")
         #expect(!suppressor.isRunning)
         #expect(model.hidMonitoringInterrupted)
         #expect(!model.currentPermissionSnapshot().accessibilityGranted)
+        #expect(model.appliedHIDPermissionSnapshot?.accessibilityGranted == false)
 
         // Subsequent permission refresh with stale cached true values must not restart monitoring.
         model.refreshHIDAfterPermissionChange()
@@ -217,7 +207,7 @@ struct AccessibilityRevocationGuardTests {
         #expect(suppressor.isRunning)
     }
 
-    @Test @MainActor func bridgeModelRecoversWhenUncachedAccessibilityRemainsGranted() async {
+    @Test @MainActor func bridgeModelRecoversWhenUncachedAccessibilityRemainsGranted() {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         let suppressor = KeyboardEventSuppressor(
             uptime: { 0 },
@@ -236,9 +226,13 @@ struct AccessibilityRevocationGuardTests {
             accessibilityTrustedUncachedProvider: { true },
             permissionSnapshotProvider: { grantedSnapshot }
         )
+        var pendingRecheck: (() -> Void)?
+        model.scheduleAccessibilityRecheck = { _, action in
+            pendingRecheck = action
+            return ScheduledOperation { pendingRecheck = nil }
+        }
         model.started = true
         model.appliedHIDPermissionSnapshot = grantedSnapshot
-        model.accessibilityRecheckDelay = 0.01
 
         #expect(suppressor.start())
         #expect(suppressor.isRunning)
@@ -247,10 +241,11 @@ struct AccessibilityRevocationGuardTests {
 
         // Tap is released immediately upon notification.
         #expect(!suppressor.isRunning)
+        #expect(pendingRecheck != nil)
 
         // Because Accessibility is still genuinely granted (e.g. another app was toggled),
-        // the delayed recheck restores the suppressor.
-        let recovered = await waitUntil { suppressor.isRunning }
-        #expect(recovered)
+        // the scheduled recheck restores the suppressor.
+        pendingRecheck?()
+        #expect(suppressor.isRunning)
     }
 }

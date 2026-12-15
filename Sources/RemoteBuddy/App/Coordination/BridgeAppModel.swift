@@ -306,9 +306,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     let accessibilityRevocationGuard: AccessibilityRevocationGuard
     let accessibilityTrustedUncachedProvider: () -> Bool
     var accessibilityChangeObserverToken: UUID?
-    var accessibilityRecheckWorkItem: DispatchWorkItem?
+    var accessibilityRecheckOperation: ScheduledOperation?
     var accessibilityRecheckGeneration: UInt64 = 0
     var accessibilityRecheckDelay: TimeInterval = 0.4
+    var scheduleAccessibilityRecheck: OperationScheduler = ScheduledOperation.mainQueue
     var accessibilityRevokedByLiveProbe = false
     let hidEventSuppressor: KeyboardEventSuppressor
     var appSwitcherCoordinator = HIDAppSwitcherCoordinator()
@@ -464,8 +465,14 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             DispatchQueue.main.async { [weak self] in self?.scheduleAudioRecovery(reason: "engine_configuration_change") }
         }
         accessibilityChangeObserverToken = accessibilityRevocationGuard.registerAccessibilityChangeHandler { [weak self] reason in
-            DispatchQueue.main.async { [weak self] in
-                self?.handleAccessibilityChangeNotification(reason: reason)
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.handleAccessibilityChangeNotification(reason: reason)
+                }
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.handleAccessibilityChangeNotification(reason: reason)
+                }
             }
         }
     }
@@ -497,8 +504,8 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     func cancelAllScheduledWork(reason: String = "cancelled") {
         cancelHIDMappingRecovery(reason: reason)
         accessibilityRecheckGeneration &+= 1
-        accessibilityRecheckWorkItem?.cancel()
-        accessibilityRecheckWorkItem = nil
+        accessibilityRecheckOperation?.cancel()
+        accessibilityRecheckOperation = nil
         completedUpdateHIDRecoveryWorkItem?.cancel()
         completedUpdateHIDRecoveryWorkItem = nil
         cancelHIDFilterRetry()

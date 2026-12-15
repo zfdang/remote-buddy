@@ -63,11 +63,11 @@ extension BridgeAppModel {
         // unrelated Accessibility changes for other apps avoid unnecessary disruption.
         hidMonitoringInterrupted = true
         accessibilityRecheckGeneration &+= 1
-        accessibilityRecheckWorkItem?.cancel()
+        accessibilityRecheckOperation?.cancel()
         let generation = accessibilityRecheckGeneration
-        let workItem = DispatchWorkItem { [weak self] in
+        accessibilityRecheckOperation = scheduleAccessibilityRecheck(accessibilityRecheckDelay) { [weak self] in
             guard let self, self.accessibilityRecheckGeneration == generation else { return }
-            self.accessibilityRecheckWorkItem = nil
+            self.accessibilityRecheckOperation = nil
             guard self.started, !self.audio.suspensionState.suspendsHIDMonitoring else { return }
             if self.accessibilityTrustedUncachedProvider() {
                 self.accessibilityRevokedByLiveProbe = false
@@ -84,15 +84,12 @@ extension BridgeAppModel {
                 if self.customIntegrationCaptureCoordinator.isCapturing {
                     self.customIntegrationCaptureCoordinator.cancelCapture()
                 }
-                self.stopHIDMonitors()
-                self.appliedHIDPermissionSnapshot = self.currentPermissionSnapshot()
+                self.applyHIDSettings()
                 self.hidStatus = LocalizedMessage("button_mapping.permission.accessibility_required")
                 self.refreshRuntimePermissionDiagnosis(trigger: "accessibility_revoked")
                 AppLogger.shared.write("HID TEARDOWN reason=\(reason)_revoked")
             }
         }
-        accessibilityRecheckWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + accessibilityRecheckDelay, execute: workItem)
     }
 }
 

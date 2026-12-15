@@ -79,7 +79,7 @@ extension BridgeAppModel {
             return
         }
         let profileID = activateRemoteProfile(for: bridge)
-        let currentPermissionSnapshot = permissionSnapshotProvider()
+        let currentPermissionSnapshot = self.currentPermissionSnapshot()
         let expectedPowerKeySuppression = currentPermissionSnapshot.canMonitor
         let neutralizeVoiceKey = shouldNeutralizeNativeVoiceKey
         let requiresT1VoiceKeySuppression = bridge.identifiedModel?.isT1Remote == true

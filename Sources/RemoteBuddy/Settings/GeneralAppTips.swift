@@ -179,21 +179,15 @@ struct GeneralAppTipsSection: View {
     }
 
     private var tipTint: Color {
-        colorScheme == .dark
-            ? Color.yellow.opacity(0.82)
-            : Color(red: 0.64, green: 0.42, blue: 0.08)
+        Color.accentColor
     }
 
     private var stripBackground: Color {
-        colorScheme == .dark
-            ? Color.yellow.opacity(0.055)
-            : Color(red: 0.99, green: 0.978, blue: 0.94)
+        Color.accentColor.opacity(colorScheme == .dark ? 0.08 : 0.06)
     }
 
     private var stripBorder: Color {
-        colorScheme == .dark
-            ? Color.yellow.opacity(0.16)
-            : Color.orange.opacity(0.16)
+        Color.accentColor.opacity(colorScheme == .dark ? 0.24 : 0.20)
     }
 
     var body: some View {

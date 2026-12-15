@@ -314,7 +314,6 @@ extension BridgeAppModel {
     }
 
     func requestInputMonitoringPermission() {
-        _ = HIDRemoteMonitor.requestInputMonitoringAccess()
         openPrivacyPane("Privacy_ListenEvent")
     }
 
@@ -328,7 +327,6 @@ extension BridgeAppModel {
     }
 
     func requestAccessibilityPermission() {
-        _ = KeyboardInjector.requestAccessibilityAccess()
         openPrivacyPane("Privacy_Accessibility")
     }
 }

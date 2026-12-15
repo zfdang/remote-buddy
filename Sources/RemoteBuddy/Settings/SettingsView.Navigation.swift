@@ -27,21 +27,28 @@ extension SettingsView {
             Divider()
                 .padding(.horizontal, 10)
 
-            ScrollView(.vertical) {
-                VStack(spacing: 0) {
-                    ForEach(Array(SettingsPageBehavior.sidebarSectionGroups.enumerated()), id: \.offset) { index, sections in
-                        if index > 0 {
-                            Divider().padding(.horizontal, 10).padding(.vertical, 6)
-                        }
-                        ForEach(sections) { section in sidebarButton(section) }
-                    }
+            ViewThatFits(in: .vertical) {
+                sidebarSectionList
+                ScrollView(.vertical) {
+                    sidebarSectionList
                 }
-                .padding(.top, 6)
-                .frame(width: SettingsPageBehavior.sidebarWidth)
+                .scrollIndicators(.automatic)
             }
-            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var sidebarSectionList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(SettingsPageBehavior.sidebarSectionGroups.enumerated()), id: \.offset) { index, sections in
+                if index > 0 {
+                    Divider().padding(.horizontal, 10).padding(.vertical, 6)
+                }
+                ForEach(sections) { section in sidebarButton(section) }
+            }
+        }
+        .padding(.top, 6)
     }
 
     private func sidebarButton(_ section: SettingsSection) -> some View {

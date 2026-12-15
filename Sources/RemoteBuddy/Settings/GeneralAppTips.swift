@@ -220,21 +220,6 @@ struct GeneralAppTipsSection: View {
 
                 Spacer(minLength: 8)
 
-                Link(destination: currentTip.faqURL(for: localization.locale)) {
-                    HStack(spacing: 2) {
-                        Text(localization.text("settings.general.tips.learn_more"))
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 9, weight: .semibold))
-                    }
-                    .font(.caption)
-                    .foregroundStyle(Color.accentColor.opacity(0.85))
-                }
-                .accessibilityIdentifier("general-tips-learn-more-link")
-
-                Color(nsColor: .separatorColor)
-                    .opacity(0.5)
-                    .frame(width: 1, height: 11)
-
                 HStack(spacing: 2) {
                     Text("\(normalizedIndex + 1)/\(tips.count)")
                         .font(.caption2.monospacedDigit())
@@ -281,10 +266,25 @@ struct GeneralAppTipsSection: View {
                 }
             }
 
-            Text(localization.text(currentTip.summaryKey))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .bottom, spacing: 12) {
+                Text(localization.text(currentTip.summaryKey))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Link(destination: currentTip.faqURL(for: localization.locale)) {
+                    HStack(spacing: 2) {
+                        Text(localization.text("settings.general.tips.learn_more"))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor.opacity(0.85))
+                }
+                .fixedSize()
+                .accessibilityIdentifier("general-tips-learn-more-link")
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

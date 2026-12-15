@@ -37,6 +37,7 @@ extension SettingsView {
                     }
                 }
                 .padding(.top, 6)
+                .frame(width: SettingsPageBehavior.sidebarWidth)
             }
             .scrollIndicators(.automatic)
         }

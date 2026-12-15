@@ -193,7 +193,9 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         observeLocalization()
         ActionFeedbackCenter.shared.configureStandardActions(
             openSystemSettings: { [weak self] in
-                self?.model.openPrivacyPane("Privacy_Accessibility")
+                guard let self else { return }
+                self.model.requestedSettingsSection = .permissions
+                self.showSettings()
             },
             reselectAction: { [weak self] in
                 guard let self else { return }

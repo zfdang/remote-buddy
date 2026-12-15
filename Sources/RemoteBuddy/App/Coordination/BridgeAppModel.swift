@@ -303,6 +303,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var onVoiceSilenceNoticePresented: ((_ title: String, _ text: String) -> Void)?
     var onVoiceAudioStallStopNoticePresented: ((_ title: String, _ text: String, _ tier: NoticeTier) -> Void)?
     var actionFeedbackCenter: ActionFeedbackCenter = .shared
+    var lastNotifiedMissingHIDPermission: HIDPermissionRequest?
     let accessibilityRevocationGuard: AccessibilityRevocationGuard
     let accessibilityTrustedUncachedProvider: () -> Bool
     var accessibilityChangeObserverToken: UUID?

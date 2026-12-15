@@ -275,21 +275,42 @@ extension BridgeAppModel {
     }
 
     func requestNextHIDPermissionIfNeeded() {
-        guard settings.isOnboardingComplete || settings.onboardingStep == .permissions else { return }
-        let request = nextHIDPermissionRequest(
-            permissionSnapshot: HIDPermissionSnapshot(
-                inputMonitoringGranted: HIDRemoteMonitor.isInputMonitoringGranted,
-                accessibilityGranted: KeyboardInjector.isAccessibilityTrusted
-            )
-        )
+        let request = nextHIDPermissionRequest(permissionSnapshot: currentPermissionSnapshot())
+        guard request != .none else {
+            lastNotifiedMissingHIDPermission = nil
+            return
+        }
+        guard settings.isOnboardingComplete else { return }
+        guard lastNotifiedMissingHIDPermission != request else { return }
+        lastNotifiedMissingHIDPermission = request
+
+        let localization = LocalizationStore(settings: settings)
+        let detailKey: String
+        let actionID: String
         switch request {
         case .none:
-            break
+            return
         case .inputMonitoring:
-            _ = HIDRemoteMonitor.requestInputMonitoringAccess()
+            actionID = "hid_permission_input_monitoring"
+            detailKey = "button_mapping.permission.input_monitoring_required"
         case .accessibility:
-            _ = KeyboardInjector.requestAccessibilityAccess()
+            actionID = "hid_permission_accessibility"
+            detailKey = "button_mapping.permission.accessibility_required"
         }
+        let event = ActionFeedbackEvent(
+            operationID: UUID().uuidString,
+            actionID: actionID,
+            actionName: localization.text("button_mapping.page.title"),
+            result: .failure(.permissionDenied),
+            elapsedMilliseconds: 0,
+            presentsSuccess: false,
+            presentsFailure: !settings.hideAllActionFeedback,
+            detailOverride: localization.text(detailKey)
+        )
+        actionFeedbackCenter.record(
+            event,
+            strings: ActionFeedbackStrings(localization: localization)
+        )
     }
 
     func requestInputMonitoringPermission() {

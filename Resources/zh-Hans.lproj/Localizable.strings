@@ -1274,7 +1274,7 @@
 "voice.audio_stall_stop_notice.body" = "持续 %d 秒未收到遥控器发来的语音音频，遥控搭子已自动停止收音。请重新按下语音键继续说话。";
 
 // 动作执行反馈 HUD 与显示设置
-"notice.action.open_system_settings" = "打开系统设置";
+"notice.action.open_system_settings" = "打开权限设置";
 "notice.action.retry" = "重试";
 "action_feedback.success.title" = "已执行「%@」";
 "action_feedback.success.repeat" = "已执行「%@」×%@";

@@ -1272,7 +1272,7 @@
 "voice.audio_stall_stop_notice.body" = "No voice audio was received from the remote for %d seconds, so Remote Buddy stopped recording automatically. Press the voice button again to continue.";
 
 // Action feedback HUD and visibility settings
-"notice.action.open_system_settings" = "Open System Settings";
+"notice.action.open_system_settings" = "Open Permissions";
 "notice.action.retry" = "Retry";
 "action_feedback.success.title" = "Ran “%@”";
 "action_feedback.success.repeat" = "Ran “%@” ×%@";

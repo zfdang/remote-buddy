@@ -121,7 +121,7 @@ struct AccessibilityRevocationGuardTests {
             revocationGuard: guardCenter
         )
         let model = BridgeAppModel(
-            settings: AppSettings(defaults: UserDefaults(suiteName: "AccessibilityRevocationGuardTests.openSettings.\(UUID().uuidString)")!),
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
             hidEventSuppressor: suppressor,
             accessibilityRevocationGuard: guardCenter,
             accessibilityTrustedUncachedProvider: { true },
@@ -158,7 +158,7 @@ struct AccessibilityRevocationGuardTests {
             postEventAccessGranted: true
         )
         let model = BridgeAppModel(
-            settings: AppSettings(defaults: UserDefaults(suiteName: "AccessibilityRevocationGuardTests.revoked.\(UUID().uuidString)")!),
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
             hidEventSuppressor: suppressor,
             accessibilityRevocationGuard: guardCenter,
             accessibilityTrustedUncachedProvider: { uncachedTrusted },
@@ -220,7 +220,7 @@ struct AccessibilityRevocationGuardTests {
             postEventAccessGranted: true
         )
         let model = BridgeAppModel(
-            settings: AppSettings(defaults: UserDefaults(suiteName: "AccessibilityRevocationGuardTests.stillGranted.\(UUID().uuidString)")!),
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
             hidEventSuppressor: suppressor,
             accessibilityRevocationGuard: guardCenter,
             accessibilityTrustedUncachedProvider: { true },

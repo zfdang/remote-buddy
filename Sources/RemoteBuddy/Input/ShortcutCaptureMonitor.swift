@@ -162,7 +162,10 @@ final class ShortcutCaptureMonitor: @unchecked Sendable {
                 let isCurrent = self.captureGeneration == generation
                 self.lock.unlock()
                 guard isCurrent else { return }
-                self.onUnavailable(.accessibilityPermissionRequired)
+                let failure: ShortcutCaptureStartFailure = self.accessibilityTrusted()
+                    ? .eventTapUnavailable
+                    : .accessibilityPermissionRequired
+                self.onUnavailable(failure)
             }
         }
         lock.lock()

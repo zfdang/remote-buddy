@@ -14,7 +14,7 @@ extension BridgeAppModel {
             suspendHIDMonitoring(reason: "system_suspended")
             return
         }
-        let permissionSnapshot = permissionSnapshotProvider()
+        let permissionSnapshot = currentPermissionSnapshot()
         let shouldSuppressPowerKey = permissionSnapshot.canMonitor
         appliedHIDPermissionSnapshot = permissionSnapshot
         if !permissionSnapshot.inputMonitoringGranted || !permissionSnapshot.accessibilityGranted {
@@ -226,7 +226,7 @@ extension BridgeAppModel {
             return
         }
         if verificationFailed {
-            let permissions = permissionSnapshotProvider().monitoringPermissions
+            let permissions = currentPermissionSnapshot().monitoringPermissions
             guard permissions.inputMonitoringGranted, permissions.accessibilityGranted else { return }
         }
         guard hidMappingRecoveryWorkItem == nil else { return }
@@ -284,7 +284,7 @@ extension BridgeAppModel {
                 return
             }
             if verificationFailed {
-                let permissions = self.permissionSnapshotProvider().monitoringPermissions
+                let permissions = self.currentPermissionSnapshot().monitoringPermissions
                 guard permissions.inputMonitoringGranted,
                       permissions.accessibilityGranted else {
                     self.cancelHIDMappingRecovery(reason: "conditions_changed")
@@ -375,7 +375,7 @@ extension BridgeAppModel {
             hidMonitoringInterrupted = true
             return
         }
-        let permissions = permissionSnapshot ?? permissionSnapshotProvider()
+        let permissions = permissionSnapshot ?? currentPermissionSnapshot()
         let allowedLocationIDs: Set<UInt32>? = voiceFunctionMapper.powerSuppressedLocationIDs
         let targets = settings.remoteDeviceProfiles.compactMap { profile -> HIDMonitorTargetConfiguration? in
             // Siri keeps a separate adapter. Xiaomi and G9N9N share the public HID engine.
@@ -726,7 +726,7 @@ extension BridgeAppModel {
     }
 
     func synchronizeBTLEServerLogSource() {
-        let permissions = permissionSnapshotProvider()
+        let permissions = currentPermissionSnapshot()
         let chromecastPeripherals = Self.btleLogRecoveryTargetPeripherals(
             profiles: settings.remoteDeviceProfiles,
             isOnboardingComplete: settings.isOnboardingComplete,
@@ -923,7 +923,7 @@ extension BridgeAppModel {
         guard pendingHIDServiceMappingRefresh, canRefreshHIDMappingsNow else { return }
         pendingHIDServiceMappingRefresh = false
         let requiresReapply = voiceFunctionMapper.needsReapply(
-            suppressPowerKey: permissionSnapshotProvider().canMonitor,
+            suppressPowerKey: currentPermissionSnapshot().canMonitor,
             neutralizeVoiceKey: shouldNeutralizeNativeVoiceKey
         )
         if requiresReapply {
@@ -980,7 +980,7 @@ extension BridgeAppModel {
             excludedFingerprints: excludedFingerprints,
             eventSuppressor: hidEventSuppressor,
             ownsEventSuppressor: false,
-            permissionSnapshot: permissionSnapshotProvider,
+            permissionSnapshot: { [weak self] in self?.currentPermissionSnapshot() ?? .current },
             runtimePermissions: runtimePermissions ?? {
                 HIDPermissionPoll.permissionsGranted(
                     inputMonitoring: HIDRemoteMonitor.isInputMonitoringGranted,

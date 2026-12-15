@@ -57,10 +57,11 @@ extension BridgeAppModel {
     }
 
     func handleAccessibilityChangeNotification(reason: String) {
+        // Active CGEventTaps have already been invalidated synchronously by
+        // AccessibilityRevocationGuard. Defer full teardown (and capture cancellation)
+        // until the uncached probe confirms Remote Buddy itself lost permission so
+        // unrelated Accessibility changes for other apps avoid unnecessary disruption.
         hidMonitoringInterrupted = true
-        if customIntegrationCaptureCoordinator.isCapturing {
-            customIntegrationCaptureCoordinator.cancelCapture()
-        }
         accessibilityRecheckGeneration &+= 1
         accessibilityRecheckWorkItem?.cancel()
         let generation = accessibilityRecheckGeneration
@@ -69,10 +70,24 @@ extension BridgeAppModel {
             self.accessibilityRecheckWorkItem = nil
             guard self.started, !self.audio.suspensionState.suspendsHIDMonitoring else { return }
             if self.accessibilityTrustedUncachedProvider() {
+                self.accessibilityRevokedByLiveProbe = false
+                let monitors = Array(self.hidMonitors.values) + (self.discoveryHIDMonitor.map { [$0] } ?? [])
+                if !monitors.isEmpty, monitors.allSatisfy({ $0.isMonitoring }) {
+                    if self.hidEventSuppressor.start() {
+                        self.hidMonitoringInterrupted = false
+                        return
+                    }
+                }
                 self.refreshHIDAfterPermissionChange()
             } else {
+                self.accessibilityRevokedByLiveProbe = true
+                if self.customIntegrationCaptureCoordinator.isCapturing {
+                    self.customIntegrationCaptureCoordinator.cancelCapture()
+                }
                 self.stopHIDMonitors()
+                self.appliedHIDPermissionSnapshot = self.currentPermissionSnapshot()
                 self.hidStatus = LocalizedMessage("button_mapping.permission.accessibility_required")
+                self.refreshRuntimePermissionDiagnosis(trigger: "accessibility_revoked")
                 AppLogger.shared.write("HID TEARDOWN reason=\(reason)_revoked")
             }
         }

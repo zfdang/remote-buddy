@@ -117,7 +117,7 @@ extension BridgeAppModel {
     }
 
     func refreshHIDAfterPermissionChange() {
-        let current = permissionSnapshotProvider()
+        let current = currentPermissionSnapshot()
         // Permission polling can stop before the saved snapshot changes. Recover a deferred
         // key-up whenever permission is available and the voice session has already ended.
         if current.accessibilityGranted, !isStreaming, voiceKeyLatch.isHeld {
@@ -260,7 +260,7 @@ extension BridgeAppModel {
         trigger: String = "state_change",
         bluetoothGranted: Bool = CBManager.authorization == .allowedAlways
     ) {
-        let permissions = permissionSnapshotProvider()
+        let permissions = currentPermissionSnapshot()
         let nextIssue = RuntimePermissionDiagnosisPolicy.diagnose(
             bluetoothGranted: bluetoothGranted,
             inputMonitoringGranted: permissions.inputMonitoringGranted,

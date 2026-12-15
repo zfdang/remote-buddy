@@ -103,6 +103,11 @@ final class PermissionDragHelperController {
         settings: AppSettings,
         onPermissionGranted: (() -> Void)? = nil
     ) -> Bool {
+        if PermissionDragHelperPane(settingsURLString: url.absoluteString) == .accessibility {
+            AccessibilityRevocationGuard.shared.releaseAllActiveTaps(
+                reason: "opening_accessibility_settings"
+            )
+        }
         guard NSWorkspace.shared.open(url) else {
             shared.close(reason: "open_settings_failed")
             return false

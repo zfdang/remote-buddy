@@ -4,6 +4,20 @@ import Testing
 
 @Suite("Accessibility revocation guard")
 struct AccessibilityRevocationGuardTests {
+    @MainActor
+    private func waitUntil(
+        timeout: TimeInterval = 1.0,
+        pollIntervalNanoseconds: UInt64 = 10_000_000,
+        condition: @MainActor () -> Bool
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
+        }
+        return condition()
+    }
+
     @Test func suppressorStopsImmediatelyOnAccessibilityNotificationAndUnregistersOnStop() {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         var stopCount = 0
@@ -37,7 +51,34 @@ struct AccessibilityRevocationGuardTests {
         #expect(stopCount == 1)
     }
 
-    @Test func shortcutCaptureMonitorStopsAndReportsUnavailableOnAccessibilityNotification() {
+    @Test func shortcutCaptureMonitorReportsAccessibilityRequiredWhenRevoked() {
+        let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
+        var trusted = true
+        var failures: [ShortcutCaptureStartFailure] = []
+        let monitor = ShortcutCaptureMonitor(
+            onCapture: { _ in },
+            onUnavailable: { failures.append($0) },
+            accessibilityTrusted: { trusted },
+            modifierIsPressed: { _ in false },
+            dispatchCallback: { $0() },
+            revocationGuard: guardCenter
+        )
+
+        if case .success = monitor.start() {
+        } else {
+            Issue.record("Expected ShortcutCaptureMonitor.start() to succeed")
+        }
+
+        trusted = false
+        guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
+        #expect(failures == [.accessibilityPermissionRequired])
+
+        // Once stopped, subsequent notifications must not report again.
+        guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
+        #expect(failures == [.accessibilityPermissionRequired])
+    }
+
+    @Test func shortcutCaptureMonitorReportsTapUnavailableWhenPermissionRemainsGranted() {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         var failures: [ShortcutCaptureStartFailure] = []
         let monitor = ShortcutCaptureMonitor(
@@ -54,12 +95,36 @@ struct AccessibilityRevocationGuardTests {
             Issue.record("Expected ShortcutCaptureMonitor.start() to succeed")
         }
 
+        // Another app's Accessibility entry changed; tap is released immediately
+        // without falsely telling the user Accessibility permission is missing.
         guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
-        #expect(failures == [.accessibilityPermissionRequired])
+        #expect(failures == [.eventTapUnavailable])
+    }
 
-        // Once stopped, subsequent notifications must not report again.
+    @Test func customCaptureEscapeEventTapStopsImmediatelyOnAccessibilityNotification() {
+        let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
+        var releaseCount = 0
+        let escapeTap = CustomCaptureEscapeEventTap(
+            onEscape: {},
+            accessibilityTrusted: { true },
+            releasePort: { _, _ in
+                releaseCount += 1
+                return true
+            },
+            revocationGuard: guardCenter
+        )
+
+        #expect(escapeTap.start())
+        #expect(escapeTap.isRunning)
+        let releaseCountAfterStart = releaseCount
+
         guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
-        #expect(failures == [.accessibilityPermissionRequired])
+        #expect(!escapeTap.isRunning)
+        #expect(releaseCount == releaseCountAfterStart + 1)
+
+        // Subsequent notifications after stop must not invoke release again.
+        guardCenter.handleAccessibilityChange(reason: "accessibility_api_notification")
+        #expect(releaseCount == releaseCountAfterStart + 1)
     }
 
     @Test @MainActor func bridgeModelReleasesTapsBeforeOpeningAccessibilitySettings() {
@@ -93,13 +158,18 @@ struct AccessibilityRevocationGuardTests {
         #expect(model.hidMonitoringInterrupted)
     }
 
-    @Test @MainActor func bridgeModelTearsDownWhenUncachedAccessibilityProbeIsRevoked() async {
+    @Test @MainActor func bridgeModelTearsDownAndBlocksRestartWhileCachedPermissionIsStale() async {
         let guardCenter = AccessibilityRevocationGuard(observeSystemNotifications: false)
         var uncachedTrusted = true
         let suppressor = KeyboardEventSuppressor(
             uptime: { 0 },
             permissionsGranted: { uncachedTrusted },
             revocationGuard: guardCenter
+        )
+        let staleGrantedSnapshot = HIDPermissionSnapshot(
+            inputMonitoringGranted: true,
+            accessibilityGranted: true,
+            postEventAccessGranted: true
         )
         let model = BridgeAppModel(
             settings: AppSettings(defaults: UserDefaults(suiteName: "AccessibilityRevocationGuardTests.revoked.\(UUID().uuidString)")!),
@@ -108,15 +178,12 @@ struct AccessibilityRevocationGuardTests {
             accessibilityTrustedUncachedProvider: { uncachedTrusted },
             permissionSnapshotProvider: {
                 // Simulate stale macOS 15 cached true values for AXIsProcessTrusted / CGPreflightPostEventAccess.
-                HIDPermissionSnapshot(
-                    inputMonitoringGranted: true,
-                    accessibilityGranted: true,
-                    postEventAccessGranted: true
-                )
+                staleGrantedSnapshot
             }
         )
         model.started = true
-        model.accessibilityRecheckDelay = 0.02
+        model.appliedHIDPermissionSnapshot = staleGrantedSnapshot
+        model.accessibilityRecheckDelay = 0.01
 
         #expect(suppressor.start())
         #expect(suppressor.isRunning)
@@ -127,11 +194,27 @@ struct AccessibilityRevocationGuardTests {
         // Tap is released synchronously before the async recheck runs.
         #expect(!suppressor.isRunning)
 
-        try? await Task.sleep(nanoseconds: 80_000_000)
-
+        let revokedApplied = await waitUntil {
+            model.accessibilityRevokedByLiveProbe &&
+                model.hidStatus.key == "button_mapping.permission.accessibility_required"
+        }
+        #expect(revokedApplied)
         #expect(!suppressor.isRunning)
         #expect(model.hidMonitoringInterrupted)
-        #expect(model.hidStatus.key == "button_mapping.permission.accessibility_required")
+        #expect(!model.currentPermissionSnapshot().accessibilityGranted)
+
+        // Subsequent permission refresh with stale cached true values must not restart monitoring.
+        model.refreshHIDAfterPermissionChange()
+        #expect(!suppressor.isRunning)
+        #expect(model.hidMonitors.isEmpty)
+        #expect(model.discoveryHIDMonitor == nil)
+
+        // Once Accessibility is genuinely restored, refreshHIDAfterPermissionChange recovers cleanly.
+        uncachedTrusted = true
+        model.refreshHIDAfterPermissionChange()
+        #expect(!model.accessibilityRevokedByLiveProbe)
+        #expect(model.currentPermissionSnapshot().accessibilityGranted)
+        #expect(suppressor.isRunning)
     }
 
     @Test @MainActor func bridgeModelRecoversWhenUncachedAccessibilityRemainsGranted() async {
@@ -141,21 +224,21 @@ struct AccessibilityRevocationGuardTests {
             permissionsGranted: { true },
             revocationGuard: guardCenter
         )
+        let grantedSnapshot = HIDPermissionSnapshot(
+            inputMonitoringGranted: true,
+            accessibilityGranted: true,
+            postEventAccessGranted: true
+        )
         let model = BridgeAppModel(
             settings: AppSettings(defaults: UserDefaults(suiteName: "AccessibilityRevocationGuardTests.stillGranted.\(UUID().uuidString)")!),
             hidEventSuppressor: suppressor,
             accessibilityRevocationGuard: guardCenter,
             accessibilityTrustedUncachedProvider: { true },
-            permissionSnapshotProvider: {
-                HIDPermissionSnapshot(
-                    inputMonitoringGranted: true,
-                    accessibilityGranted: true,
-                    postEventAccessGranted: true
-                )
-            }
+            permissionSnapshotProvider: { grantedSnapshot }
         )
         model.started = true
-        model.accessibilityRecheckDelay = 0.02
+        model.appliedHIDPermissionSnapshot = grantedSnapshot
+        model.accessibilityRecheckDelay = 0.01
 
         #expect(suppressor.start())
         #expect(suppressor.isRunning)
@@ -167,8 +250,7 @@ struct AccessibilityRevocationGuardTests {
 
         // Because Accessibility is still genuinely granted (e.g. another app was toggled),
         // the delayed recheck restores the suppressor.
-        try? await Task.sleep(nanoseconds: 80_000_000)
-
-        #expect(suppressor.isRunning)
+        let recovered = await waitUntil { suppressor.isRunning }
+        #expect(recovered)
     }
 }

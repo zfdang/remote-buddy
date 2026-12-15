@@ -50,6 +50,11 @@ final class AccessibilityRevocationGuard: NSObject, @unchecked Sendable {
 
     /// Live AX probe that bypasses `AXIsProcessTrusted()` / `CGPreflightPostEventAccess()`
     /// process-lifetime caching after macOS 15 Accessibility revocation.
+    ///
+    /// Checks `!= .apiDisabled` rather than `== .success` because macOS can legitimately
+    /// return `.noValue` / `.cannotComplete` (e.g., on the desktop or during Mission Control)
+    /// while Accessibility is still granted, whereas `.apiDisabled` specifically indicates
+    /// the calling process lacks Accessibility authorization.
     static func isAccessibilityAPIEnabled() -> Bool {
         if AppLogger.isTestProcess() {
             return true
@@ -63,6 +68,9 @@ final class AccessibilityRevocationGuard: NSObject, @unchecked Sendable {
         return status != .apiDisabled
     }
 
+    /// Combines the fast `AXIsProcessTrusted()` pre-check (short-circuiting when never granted)
+    /// with the live `isAccessibilityAPIEnabled()` probe (catching macOS 15 stale cached `true`
+    /// after runtime revocation).
     static func isAccessibilityTrustedUncached() -> Bool {
         KeyboardInjector.isAccessibilityTrusted && isAccessibilityAPIEnabled()
     }

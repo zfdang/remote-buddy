@@ -53,6 +53,9 @@ extension SettingsView {
 
     func openSettingsURL(_ string: String) {
         guard let url = URL(string: string) else { return }
+        if PermissionDragHelperPane(settingsURLString: url.absoluteString) == .accessibility {
+            model.releaseEventTapsBeforeOpeningAccessibilitySettings()
+        }
         let source: PermissionDragHelperSource = settings.isOnboardingComplete
             ? .settings
             : .onboarding

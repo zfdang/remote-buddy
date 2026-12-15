@@ -309,9 +309,24 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var accessibilityRecheckWorkItem: DispatchWorkItem?
     var accessibilityRecheckGeneration: UInt64 = 0
     var accessibilityRecheckDelay: TimeInterval = 0.4
+    var accessibilityRevokedByLiveProbe = false
     let hidEventSuppressor: KeyboardEventSuppressor
     var appSwitcherCoordinator = HIDAppSwitcherCoordinator()
     let permissionSnapshotProvider: () -> HIDPermissionSnapshot
+
+    func currentPermissionSnapshot() -> HIDPermissionSnapshot {
+        let base = permissionSnapshotProvider()
+        guard accessibilityRevokedByLiveProbe else { return base }
+        if accessibilityTrustedUncachedProvider() {
+            accessibilityRevokedByLiveProbe = false
+            return base
+        }
+        return HIDPermissionSnapshot(
+            inputMonitoringGranted: base.inputMonitoringGranted,
+            accessibilityGranted: false,
+            postEventAccessGranted: false
+        )
+    }
     var onboardingWindowIsActive: () -> Bool
     var hidMonitoringInterrupted = false
     var hidMonitors: [String: HIDRemoteMonitor] = [:]
@@ -408,7 +423,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             self.hidMonitoringInterrupted = true
             self.hidFilterFailureState = .systemDisabled
             self.stopHIDMonitors()
-            let permissions = self.permissionSnapshotProvider()
+            let permissions = self.currentPermissionSnapshot()
             self.appliedHIDPermissionSnapshot = permissions
             self.hidStatus = LocalizedMessage(
                 !permissions.inputMonitoringGranted ? HIDStatusKeys.inputMonitoringRequired :

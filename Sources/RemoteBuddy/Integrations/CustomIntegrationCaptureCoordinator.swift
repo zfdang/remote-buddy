@@ -46,6 +46,16 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var tapOwner: Unmanaged<CustomCaptureEscapeEventTap>?
+    private var isRunningInTestProcess = false
+
+    var isRunning: Bool {
+        lock.lock()
+        let tap = eventTap
+        let testRunning = isRunningInTestProcess
+        lock.unlock()
+        if AppLogger.isTestProcess(), tap == nil { return testRunning }
+        return tap.map { CGEvent.tapIsEnabled(tap: $0) } == true
+    }
 
     init(
         onEscape: @escaping @Sendable () -> Void,
@@ -86,9 +96,17 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
     }
 
     func start() -> Bool {
-        guard accessibilityTrusted(), !AppLogger.isTestProcess() else { return false }
+        guard accessibilityTrusted() else { return false }
 
         stop()
+
+        if AppLogger.isTestProcess() {
+            lock.lock()
+            isRunningInTestProcess = true
+            lock.unlock()
+            registerRevocationGuardIfNeeded()
+            return true
+        }
 
         let owner = Unmanaged.passRetained(self)
         let context = owner.toOpaque()
@@ -147,6 +165,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
         lock.lock()
         let guardToken = revocationGuardToken
         revocationGuardToken = nil
+        isRunningInTestProcess = false
         tapGeneration &+= 1
         let tap = eventTap
         let source = runLoopSource

@@ -249,6 +249,9 @@ extension OnboardingView {
             interactionProbe.recordOpenedURL(url)
             return
         }
+        if PermissionDragHelperPane(settingsURLString: url.absoluteString) == .accessibility {
+            model.releaseEventTapsBeforeOpeningAccessibilitySettings()
+        }
         PermissionDragHelperController.openSystemSettings(
             url: url,
             source: .onboarding,

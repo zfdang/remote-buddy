@@ -42,6 +42,12 @@ if [[ "${3:-/}" == / ]]; then
             # Never assign Sparkle's privileged helper to the desktop user, and never follow symlinks.
             /usr/bin/find -P "$app_directory" ! -path "$helper" -exec /usr/sbin/chown -h "$owner_uid:$owner_gid" {} +
             echo 'App ownership assigned to the logged-in desktop user.'
+
+            if /bin/launchctl asuser "$owner_uid" /usr/bin/open "$app"; then
+                echo 'App launched for the logged-in desktop user.'
+            else
+                echo 'Unable to launch App automatically; open Remote Buddy manually.' >&2
+            fi
         else
             echo 'No desktop user; leaving system App ownership unchanged.'
         fi

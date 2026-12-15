@@ -36,11 +36,15 @@ class AppOwnershipTests(unittest.TestCase):
         self.source = (SCRIPTS / 'app-package/postinstall').read_text().replace(
             "app='/Applications/Remote Buddy.app'", f"app='{self.app}'")
         self.calls = self.root / 'calls'
+        self.launch_calls = self.root / 'launch-calls'
         self.stub('/usr/bin/stat', 'echo 501')
         self.stub('/usr/bin/id', 'echo 20')
         self.stub('/usr/sbin/chown', 'exec /usr/bin/python3 -c '
             + "'import json,sys; open(sys.argv[1],\"a\").write(json.dumps(sys.argv[2:])+\"\\n\")' "
             + f'"{self.calls}" "$@"')
+        self.stub('/bin/launchctl', 'exec /usr/bin/python3 -c '
+            + "'import json,sys; open(sys.argv[1],\"a\").write(json.dumps(sys.argv[2:])+\"\\n\")' "
+            + f'"{self.launch_calls}" "$@"')
         self.driver_calls = self.root / 'driver-calls'
         self.driver_script = self.staging / 'driver-postinstall'
         self.driver_script.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{self.driver_calls}"\n')
@@ -68,6 +72,8 @@ class AppOwnershipTests(unittest.TestCase):
         self.assertIn(str(self.app), user_chowned)
         self.assertNotIn(str(self.helper), user_chowned)
         self.assertEqual(self.driver_calls.read_text().splitlines(), ['package.pkg', '/', '/'])
+        launch_calls = [json.loads(line) for line in self.launch_calls.read_text().splitlines()]
+        self.assertEqual(launch_calls, [['asuser', '501', '/usr/bin/open', str(self.app)]])
 
     def test_no_desktop_user_or_offline_volume_keeps_system_ownership(self):
         for uid, volume in [('0', '/'), ('248', '/'), ('501', '/Volumes/Other')]:
@@ -77,8 +83,15 @@ class AppOwnershipTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []
                 self.assertEqual(calls, [['-h', '0:0', str(self.helper)]] if volume == '/' else [])
+                self.assertFalse(self.launch_calls.exists())
                 self.calls.unlink(missing_ok=True)
                 self.assertTrue(self.driver_calls.exists())
+
+    def test_app_launch_failure_warns_without_failing_installation(self):
+        (self.staging / 'launchctl').write_text('#!/bin/bash\nexit 1\n')
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Unable to launch App automatically', result.stderr)
 
     def test_foreign_app_and_top_level_symlink_are_refused(self):
         info = self.app / 'Contents/Info.plist'

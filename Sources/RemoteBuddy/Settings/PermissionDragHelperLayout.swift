@@ -60,8 +60,8 @@ enum PermissionDragHelperPlacement: String, Equatable, Sendable {
 }
 
 enum PermissionDragHelperGeometry {
-    static let cardSize = CGSize(width: 318, height: 108)
-    static let panelSize = CGSize(width: 330, height: 120)
+    static let cardSize = CGSize(width: 318, height: 98)
+    static let panelSize = CGSize(width: 330, height: 110)
     static let panelInset: CGFloat = 6
     static let listLeftOffset: CGFloat = 263
     static let listTopOffset: CGFloat = 105

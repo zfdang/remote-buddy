@@ -19,14 +19,19 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     private let onDragEnded: (Bool) -> Void
     private let onReopen: () -> Void
 
+    private let fileSlotView = PermissionDragFileSlotView()
     private let iconView = NSImageView()
     private let filenameLabel = NSTextField(labelWithString: "")
     private let productLabel = NSTextField(labelWithString: "")
+    private let gripLabel = NSTextField(labelWithString: "⠿")
     let hintLabel = NSTextField(labelWithString: "")
     let closeButton = PermissionDragFirstMouseButton()
-    private let dragBadge: PermissionDragBadgeView
+    private let statusDot = NSView()
     private let statusLabel = NSTextField(labelWithString: "")
     let reopenButton = PermissionDragFirstMouseButton()
+
+    private var statusLabelLeadingWithDot: NSLayoutConstraint?
+    private var statusLabelLeadingWithoutDot: NSLayoutConstraint?
 
     private var dragStartPoint: NSPoint?
     private var dragStarted = false
@@ -46,7 +51,6 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         self.onDragStarted = onDragStarted
         self.onDragEnded = onDragEnded
         self.onReopen = onReopen
-        dragBadge = PermissionDragBadgeView(title: copy.drag)
         super.init(frame: NSRect(origin: .zero, size: PermissionDragHelperGeometry.cardSize))
         setup()
     }
@@ -67,8 +71,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             yRadius: 14
         )
         border.lineWidth = 1
-        border.setLineDash([3, 2], count: 2, phase: 0)
-        NSColor.separatorColor.withAlphaComponent(0.9).setStroke()
+        NSColor.separatorColor.withAlphaComponent(0.45).setStroke()
         border.stroke()
     }
 
@@ -76,8 +79,9 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         super.viewDidChangeEffectiveAppearance()
         closeButton.contentTintColor = .secondaryLabelColor
         reopenButton.contentTintColor = .controlAccentColor
-        dragBadge.needsDisplay = true
-        updateStatusColor()
+        gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
+        fileSlotView.needsDisplay = true
+        updateStatusAppearance()
         needsDisplay = true
     }
 
@@ -117,23 +121,45 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     func setState(_ newState: CardPhase) {
         guard phase != newState else { return }
         phase = newState
-        reopenButton.isHidden = newState != .fallback
-        statusLabel.isHidden = newState == .fallback
         switch newState {
         case .idle:
-            statusLabel.stringValue = copy.idle
+            hintLabel.isHidden = false
+            statusLabel.isHidden = true
+            statusDot.isHidden = true
+            reopenButton.isHidden = true
         case .checking:
+            hintLabel.isHidden = true
             statusLabel.stringValue = copy.checking
+            statusLabel.isHidden = false
+            statusDot.isHidden = false
+            reopenButton.isHidden = true
         case .waiting:
+            hintLabel.isHidden = true
             statusLabel.stringValue = copy.waiting
+            statusLabel.isHidden = false
+            statusDot.isHidden = true
+            reopenButton.isHidden = true
         case .added:
+            hintLabel.isHidden = true
             statusLabel.stringValue = copy.added
+            statusLabel.isHidden = false
+            statusDot.isHidden = false
+            reopenButton.isHidden = true
         case .dragFailed:
+            hintLabel.isHidden = true
             statusLabel.stringValue = copy.dragFailed
+            statusLabel.isHidden = false
+            statusDot.isHidden = false
+            reopenButton.isHidden = true
         case .fallback:
-            break
+            hintLabel.isHidden = true
+            statusLabel.isHidden = true
+            statusDot.isHidden = true
+            reopenButton.isHidden = false
         }
-        updateStatusColor()
+        statusLabelLeadingWithDot?.isActive = !statusDot.isHidden
+        statusLabelLeadingWithoutDot?.isActive = statusDot.isHidden
+        updateStatusAppearance()
         needsLayout = true
     }
 
@@ -154,12 +180,12 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         iconView.image = NSWorkspace.shared.icon(forFile: bundleURL.path)
         iconView.imageScaling = .scaleProportionallyUpOrDown
         iconView.wantsLayer = true
-        iconView.layer?.cornerRadius = 12
+        iconView.layer?.cornerRadius = 9
         iconView.layer?.masksToBounds = true
         iconView.setAccessibilityElement(false)
 
         filenameLabel.stringValue = bundleURL.lastPathComponent
-        filenameLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        filenameLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
         filenameLabel.textColor = .labelColor
         filenameLabel.lineBreakMode = .byTruncatingMiddle
         filenameLabel.maximumNumberOfLines = 1
@@ -167,12 +193,18 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         filenameLabel.setAccessibilityElement(false)
 
         productLabel.stringValue = copy.product
-        productLabel.font = .systemFont(ofSize: 12)
+        productLabel.font = .systemFont(ofSize: 11)
         productLabel.textColor = .secondaryLabelColor
         productLabel.lineBreakMode = .byTruncatingTail
         productLabel.maximumNumberOfLines = 1
         productLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         productLabel.setAccessibilityElement(false)
+
+        gripLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
+        gripLabel.setContentHuggingPriority(.required, for: .horizontal)
+        gripLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        gripLabel.setAccessibilityElement(false)
 
         hintLabel.stringValue = copy.hint
         hintLabel.font = .systemFont(ofSize: 12)
@@ -182,64 +214,89 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         hintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         hintLabel.setAccessibilityElement(false)
 
-        configureCloseButton()
-        configureReopenButton()
+        statusDot.wantsLayer = true
+        statusDot.layer?.cornerRadius = 3
+        statusDot.isHidden = true
 
         statusLabel.stringValue = copy.idle
-        statusLabel.font = .systemFont(ofSize: 12)
+        statusLabel.font = .systemFont(ofSize: 12, weight: .medium)
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.alignment = .right
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.maximumNumberOfLines = 1
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         statusLabel.setAccessibilityElement(false)
+        statusLabel.isHidden = true
 
-        for view in [iconView, filenameLabel, productLabel, hintLabel, closeButton, dragBadge, statusLabel, reopenButton] {
+        configureCloseButton()
+        configureReopenButton()
+
+        let textStack = NSStackView(views: [filenameLabel, productLabel])
+        textStack.orientation = .vertical
+        textStack.alignment = .leading
+        textStack.spacing = 1
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+
+        for view in [iconView, textStack, gripLabel] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            fileSlotView.addSubview(view)
+        }
+
+        for view in [fileSlotView, closeButton, hintLabel, statusDot, statusLabel, reopenButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         reopenButton.isHidden = true
 
-        NSLayoutConstraint.activate([
-            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            iconView.topAnchor.constraint(equalTo: topAnchor, constant: 12),
-            iconView.widthAnchor.constraint(equalToConstant: 56),
-            iconView.heightAnchor.constraint(equalToConstant: 56),
+        let leadingWithDot = statusLabel.leadingAnchor.constraint(
+            equalTo: statusDot.trailingAnchor,
+            constant: 6
+        )
+        let leadingWithoutDot = statusLabel.leadingAnchor.constraint(
+            equalTo: leadingAnchor,
+            constant: 12
+        )
+        statusLabelLeadingWithDot = leadingWithDot
+        statusLabelLeadingWithoutDot = leadingWithoutDot
 
+        NSLayoutConstraint.activate([
             closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             closeButton.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             closeButton.widthAnchor.constraint(equalToConstant: 22),
             closeButton.heightAnchor.constraint(equalToConstant: 22),
 
-            filenameLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
-            filenameLabel.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
-            filenameLabel.topAnchor.constraint(equalTo: topAnchor, constant: 9),
+            fileSlotView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            fileSlotView.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
+            fileSlotView.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            fileSlotView.heightAnchor.constraint(equalToConstant: 54),
 
-            productLabel.leadingAnchor.constraint(equalTo: filenameLabel.leadingAnchor),
-            productLabel.trailingAnchor.constraint(equalTo: filenameLabel.trailingAnchor),
-            productLabel.topAnchor.constraint(equalTo: filenameLabel.bottomAnchor, constant: 1),
+            iconView.leadingAnchor.constraint(equalTo: fileSlotView.leadingAnchor, constant: 8),
+            iconView.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 38),
+            iconView.heightAnchor.constraint(equalToConstant: 38),
 
-            hintLabel.leadingAnchor.constraint(equalTo: filenameLabel.leadingAnchor),
-            hintLabel.trailingAnchor.constraint(equalTo: filenameLabel.trailingAnchor),
-            hintLabel.topAnchor.constraint(equalTo: productLabel.bottomAnchor, constant: 1),
+            gripLabel.trailingAnchor.constraint(equalTo: fileSlotView.trailingAnchor, constant: -10),
+            gripLabel.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
 
-            dragBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            dragBadge.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
-            dragBadge.heightAnchor.constraint(equalToConstant: 22),
+            textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
+            textStack.trailingAnchor.constraint(lessThanOrEqualTo: gripLabel.leadingAnchor, constant: -8),
+            textStack.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
 
+            hintLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            hintLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            hintLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+
+            statusDot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            statusDot.centerYAnchor.constraint(equalTo: hintLabel.centerYAnchor),
+            statusDot.widthAnchor.constraint(equalToConstant: 6),
+            statusDot.heightAnchor.constraint(equalToConstant: 6),
+
+            leadingWithoutDot,
             statusLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            statusLabel.centerYAnchor.constraint(equalTo: dragBadge.centerYAnchor),
-            statusLabel.leadingAnchor.constraint(
-                greaterThanOrEqualTo: dragBadge.trailingAnchor,
-                constant: 8
-            ),
+            statusLabel.centerYAnchor.constraint(equalTo: hintLabel.centerYAnchor),
 
             reopenButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            reopenButton.centerYAnchor.constraint(equalTo: dragBadge.centerYAnchor),
-            reopenButton.leadingAnchor.constraint(
-                greaterThanOrEqualTo: dragBadge.trailingAnchor,
-                constant: 8
-            ),
+            reopenButton.centerYAnchor.constraint(equalTo: hintLabel.centerYAnchor),
+            reopenButton.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
         ])
     }
 
@@ -274,17 +331,20 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         reopenButton.setAccessibilityLabel(copy.reopen)
     }
 
-    private func updateStatusColor() {
+    private func updateStatusAppearance() {
+        let color: NSColor
         switch phase {
         case .checking:
-            statusLabel.textColor = .controlAccentColor
+            color = .controlAccentColor
         case .added:
-            statusLabel.textColor = .systemGreen
+            color = .systemGreen
         case .dragFailed:
-            statusLabel.textColor = .systemRed
+            color = .systemRed
         case .idle, .waiting, .fallback:
-            statusLabel.textColor = .secondaryLabelColor
+            color = .secondaryLabelColor
         }
+        statusLabel.textColor = color
+        statusDot.layer?.backgroundColor = color.cgColor
     }
 
     private func startDrag(with event: NSEvent) {
@@ -368,43 +428,24 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
 }
 
 @MainActor
-final class PermissionDragBadgeView: NSView {
-    private let label: NSTextField
-
-    init(title: String) {
-        label = NSTextField(labelWithString: "⠿ \(title)")
-        super.init(frame: .zero)
+final class PermissionDragFileSlotView: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
         wantsLayer = true
-        label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.textColor = .controlAccentColor
-        label.lineBreakMode = .byTruncatingTail
-        label.maximumNumberOfLines = 1
-        label.setAccessibilityElement(false)
-        addSubview(label)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: label.intrinsicContentSize.width + 18, height: 22)
-    }
-
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         let path = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-            xRadius: 11,
-            yRadius: 11
+            xRadius: 10,
+            yRadius: 10
         )
-        NSColor.controlAccentColor.withAlphaComponent(0.10).setFill()
+        NSColor.controlBackgroundColor.withAlphaComponent(0.75).setFill()
         path.fill()
         NSColor.controlAccentColor.withAlphaComponent(0.35).setStroke()
         path.lineWidth = 1
@@ -414,7 +455,6 @@ final class PermissionDragBadgeView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        label.textColor = .controlAccentColor
         needsDisplay = true
     }
 }

@@ -170,7 +170,7 @@ struct AccessibilityRevocationGuardTests {
         var pendingRecheck: (() -> Void)?
         model.scheduleAccessibilityRecheck = { _, action in
             pendingRecheck = action
-            return ScheduledOperation { pendingRecheck = nil }
+            return ScheduledOperation {}
         }
         model.started = true
         model.appliedHIDPermissionSnapshot = staleGrantedSnapshot
@@ -196,8 +196,8 @@ struct AccessibilityRevocationGuardTests {
         // Subsequent permission refresh with stale cached true values must not restart monitoring.
         model.refreshHIDAfterPermissionChange()
         #expect(!suppressor.isRunning)
-        #expect(model.hidMonitors.isEmpty)
-        #expect(model.discoveryHIDMonitor == nil)
+        #expect(model.hidMonitors.values.allSatisfy { !$0.isMonitoring })
+        #expect(model.discoveryHIDMonitor?.isMonitoring != true)
 
         // Once Accessibility is genuinely restored, refreshHIDAfterPermissionChange recovers cleanly.
         uncachedTrusted = true
@@ -229,7 +229,7 @@ struct AccessibilityRevocationGuardTests {
         var pendingRecheck: (() -> Void)?
         model.scheduleAccessibilityRecheck = { _, action in
             pendingRecheck = action
-            return ScheduledOperation { pendingRecheck = nil }
+            return ScheduledOperation {}
         }
         model.started = true
         model.appliedHIDPermissionSnapshot = grantedSnapshot

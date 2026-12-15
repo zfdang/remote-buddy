@@ -39,7 +39,9 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
     private let accessibilityTrusted: @Sendable () -> Bool
     private let shouldHandleEscape: @Sendable () -> Bool
     private let releasePort: (CFMachPort?, CFRunLoopSource?) -> Bool
+    private let revocationGuard: AccessibilityRevocationGuard
     private let lock = NSLock()
+    private var revocationGuardToken: UUID?
     private var tapGeneration: UInt64 = 0
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -47,14 +49,18 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
 
     init(
         onEscape: @escaping @Sendable () -> Void,
-        accessibilityTrusted: @escaping @Sendable () -> Bool = { KeyboardInjector.isAccessibilityTrusted },
+        accessibilityTrusted: @escaping @Sendable () -> Bool = {
+            AccessibilityRevocationGuard.isAccessibilityTrustedUncached()
+        },
         shouldHandleEscape: @escaping @Sendable () -> Bool = { true },
-        releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release
+        releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release,
+        revocationGuard: AccessibilityRevocationGuard = .shared
     ) {
         self.onEscape = onEscape
         self.accessibilityTrusted = accessibilityTrusted
         self.shouldHandleEscape = shouldHandleEscape
         self.releasePort = releasePort
+        self.revocationGuard = revocationGuard
     }
 
     deinit {
@@ -115,11 +121,32 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
         lock.unlock()
 
         EventTapPort.activate(port: eventTap, source: runLoopSource)
+        registerRevocationGuardIfNeeded()
         return true
+    }
+
+    private func registerRevocationGuardIfNeeded() {
+        lock.lock()
+        let alreadyRegistered = revocationGuardToken != nil
+        lock.unlock()
+        guard !alreadyRegistered else { return }
+        let token = revocationGuard.registerTapReleaseHandler { [weak self] _ in
+            self?.stop()
+        }
+        lock.lock()
+        if revocationGuardToken == nil {
+            revocationGuardToken = token
+            lock.unlock()
+        } else {
+            lock.unlock()
+            revocationGuard.unregisterTapReleaseHandler(token)
+        }
     }
 
     func stop() {
         lock.lock()
+        let guardToken = revocationGuardToken
+        revocationGuardToken = nil
         tapGeneration &+= 1
         let tap = eventTap
         let source = runLoopSource
@@ -128,6 +155,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
         runLoopSource = nil
         tapOwner = nil
         lock.unlock()
+        revocationGuard.unregisterTapReleaseHandler(guardToken)
 
         let drained = releasePort(tap, source)
         EventTapPort.finalizeOwnerRelease(owner, drained: drained) {
@@ -486,7 +514,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                     self?.cancelCapture()
                 }
             },
-            accessibilityTrusted: { KeyboardInjector.isAccessibilityTrusted },
+            accessibilityTrusted: { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
             shouldHandleEscape: {
                 MainActor.assumeIsolated {
                     let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier

@@ -29,6 +29,9 @@ extension BridgeAppModel {
     }
 
     func openPrivacyPane(_ pane: String) {
+        if pane == "Privacy_Accessibility" {
+            releaseEventTapsBeforeOpeningAccessibilitySettings()
+        }
         guard let url = URL(
             string: "x-apple.systempreferences:com.apple.preference.security?\(pane)"
         ) else { return }
@@ -43,6 +46,38 @@ extension BridgeAppModel {
                 self?.refreshHIDAfterPermissionChange()
             }
         )
+    }
+
+    func releaseEventTapsBeforeOpeningAccessibilitySettings() {
+        hidMonitoringInterrupted = true
+        if customIntegrationCaptureCoordinator.isCapturing {
+            customIntegrationCaptureCoordinator.cancelCapture()
+        }
+        accessibilityRevocationGuard.releaseAllActiveTaps(reason: "opening_accessibility_settings")
+    }
+
+    func handleAccessibilityChangeNotification(reason: String) {
+        hidMonitoringInterrupted = true
+        if customIntegrationCaptureCoordinator.isCapturing {
+            customIntegrationCaptureCoordinator.cancelCapture()
+        }
+        accessibilityRecheckGeneration &+= 1
+        accessibilityRecheckWorkItem?.cancel()
+        let generation = accessibilityRecheckGeneration
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, self.accessibilityRecheckGeneration == generation else { return }
+            self.accessibilityRecheckWorkItem = nil
+            guard self.started, !self.audio.suspensionState.suspendsHIDMonitoring else { return }
+            if self.accessibilityTrustedUncachedProvider() {
+                self.refreshHIDAfterPermissionChange()
+            } else {
+                self.stopHIDMonitors()
+                self.hidStatus = LocalizedMessage("button_mapping.permission.accessibility_required")
+                AppLogger.shared.write("HID TEARDOWN reason=\(reason)_revoked")
+            }
+        }
+        accessibilityRecheckWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + accessibilityRecheckDelay, execute: workItem)
     }
 }
 

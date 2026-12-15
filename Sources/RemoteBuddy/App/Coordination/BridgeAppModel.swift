@@ -303,6 +303,12 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var onVoiceSilenceNoticePresented: ((_ title: String, _ text: String) -> Void)?
     var onVoiceAudioStallStopNoticePresented: ((_ title: String, _ text: String, _ tier: NoticeTier) -> Void)?
     var actionFeedbackCenter: ActionFeedbackCenter = .shared
+    let accessibilityRevocationGuard: AccessibilityRevocationGuard
+    let accessibilityTrustedUncachedProvider: () -> Bool
+    var accessibilityChangeObserverToken: UUID?
+    var accessibilityRecheckWorkItem: DispatchWorkItem?
+    var accessibilityRecheckGeneration: UInt64 = 0
+    var accessibilityRecheckDelay: TimeInterval = 0.4
     let hidEventSuppressor: KeyboardEventSuppressor
     var appSwitcherCoordinator = HIDAppSwitcherCoordinator()
     let permissionSnapshotProvider: () -> HIDPermissionSnapshot
@@ -369,6 +375,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         loginItemService: LoginItemService = LoginItemService(),
         voiceFunctionMapper: RemoteHIDKeyMapper? = nil,
         hidEventSuppressor: KeyboardEventSuppressor? = nil,
+        accessibilityRevocationGuard: AccessibilityRevocationGuard = .shared,
+        accessibilityTrustedUncachedProvider: @escaping () -> Bool = {
+            AccessibilityRevocationGuard.isAccessibilityTrustedUncached()
+        },
         permissionSnapshotProvider: @escaping () -> HIDPermissionSnapshot = { .current },
         onboardingWindowIsActive: @escaping () -> Bool = { true },
         rc003VoiceExtensionTestEnabled: Bool =
@@ -380,7 +390,11 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         self.commonPhraseStore = commonPhraseStore ?? CommonPhraseStore()
         self.audio = audioRuntime ?? AudioRuntime()
         self.voiceFunctionMapper = voiceFunctionMapper ?? RemoteHIDKeyMapper()
-        self.hidEventSuppressor = hidEventSuppressor ?? KeyboardEventSuppressor()
+        self.accessibilityRevocationGuard = accessibilityRevocationGuard
+        self.accessibilityTrustedUncachedProvider = accessibilityTrustedUncachedProvider
+        self.hidEventSuppressor = hidEventSuppressor ?? KeyboardEventSuppressor(
+            revocationGuard: accessibilityRevocationGuard
+        )
         self.permissionSnapshotProvider = permissionSnapshotProvider
         self.onboardingWindowIsActive = onboardingWindowIsActive
 
@@ -434,7 +448,11 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         audio.output.onConfigurationChange = { @Sendable [weak self] in
             DispatchQueue.main.async { [weak self] in self?.scheduleAudioRecovery(reason: "engine_configuration_change") }
         }
-
+        accessibilityChangeObserverToken = accessibilityRevocationGuard.registerAccessibilityChangeHandler { [weak self] reason in
+            DispatchQueue.main.async { [weak self] in
+                self?.handleAccessibilityChangeNotification(reason: reason)
+            }
+        }
     }
 
     func startIfNeeded() {
@@ -456,11 +474,16 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     isolated deinit {
+        accessibilityRevocationGuard.unregisterAccessibilityChangeHandler(accessibilityChangeObserverToken)
+        accessibilityChangeObserverToken = nil
         cancelAllScheduledWork(reason: "deinit")
     }
 
     func cancelAllScheduledWork(reason: String = "cancelled") {
         cancelHIDMappingRecovery(reason: reason)
+        accessibilityRecheckGeneration &+= 1
+        accessibilityRecheckWorkItem?.cancel()
+        accessibilityRecheckWorkItem = nil
         completedUpdateHIDRecoveryWorkItem?.cancel()
         completedUpdateHIDRecoveryWorkItem = nil
         cancelHIDFilterRetry()

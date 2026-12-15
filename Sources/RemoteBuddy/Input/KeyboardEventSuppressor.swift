@@ -44,16 +44,20 @@ final class KeyboardEventSuppressor {
     private let logger: (String) -> Void
     private let tapOperations: TapOperations?
     private let releasePort: (CFMachPort?, CFRunLoopSource?) -> Bool
+    private let revocationGuard: AccessibilityRevocationGuard
+    private var revocationGuardToken: UUID?
 
     init(
         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         permissionsGranted: @escaping () -> Bool = {
-            HIDRemoteMonitor.isInputMonitoringGranted && KeyboardInjector.isAccessibilityTrusted
+            HIDRemoteMonitor.isInputMonitoringGranted &&
+                AccessibilityRevocationGuard.isAccessibilityTrustedUncached()
         },
         tapOperations: TapOperations? = nil,
         releasePort: @escaping (CFMachPort?, CFRunLoopSource?) -> Bool = EventTapPort.release,
         secureInputEnabled: @escaping () -> Bool = SecureInputMonitor.isEnabled,
-        logger: @escaping (String) -> Void = AppLogger.shared.write
+        logger: @escaping (String) -> Void = AppLogger.shared.write,
+        revocationGuard: AccessibilityRevocationGuard = .shared
     ) {
         self.permissionsGranted = permissionsGranted
         self.uptime = uptime
@@ -61,6 +65,7 @@ final class KeyboardEventSuppressor {
         self.releasePort = releasePort
         self.secureInputEnabled = secureInputEnabled
         self.logger = logger
+        self.revocationGuard = revocationGuard
     }
 
     private func expireHeldEvents(at now: TimeInterval) {
@@ -97,10 +102,12 @@ final class KeyboardEventSuppressor {
         if let tapOperations {
             if tapReady, tapOperations.isEnabled() {
                 didTapCreationFailDespitePermissions = false
+                registerRevocationGuardIfNeeded()
                 return true
             }
             tapReady = tapOperations.start()
             didTapCreationFailDespitePermissions = !tapReady
+            if tapReady { registerRevocationGuardIfNeeded() }
             return tapReady
         }
         // An installed tap may be temporarily disabled while recovery is queued.
@@ -118,6 +125,7 @@ final class KeyboardEventSuppressor {
         if AppLogger.isTestProcess() {
             tapReady = true
             didTapCreationFailDespitePermissions = false
+            registerRevocationGuardIfNeeded()
             return true
         }
 
@@ -161,12 +169,38 @@ final class KeyboardEventSuppressor {
         EventTapPort.activate(port: eventTap, source: runLoopSource)
         tapReady = true
         didTapCreationFailDespitePermissions = false
+        registerRevocationGuardIfNeeded()
         return true
+    }
+
+    private func registerRevocationGuardIfNeeded() {
+        lock.lock()
+        let alreadyRegistered = revocationGuardToken != nil
+        lock.unlock()
+        guard !alreadyRegistered else { return }
+        let token = revocationGuard.registerTapReleaseHandler { [weak self] reason in
+            guard let self else { return }
+            self.stop()
+            self.logger("HID FILTER stopped reason=\(reason)")
+        }
+        lock.lock()
+        if revocationGuardToken == nil {
+            revocationGuardToken = token
+            lock.unlock()
+        } else {
+            lock.unlock()
+            revocationGuard.unregisterTapReleaseHandler(token)
+        }
     }
 
     deinit { stop() }
 
     func stop() {
+        lock.lock()
+        let guardToken = revocationGuardToken
+        revocationGuardToken = nil
+        lock.unlock()
+        revocationGuard.unregisterTapReleaseHandler(guardToken)
         tapRecoveryGeneration += 1
         didTapCreationFailDespitePermissions = false
         lock.lock()

@@ -435,11 +435,6 @@ final class HIDRemoteMonitor {
         inputMonitoringAccess == kIOHIDAccessTypeGranted
     }
 
-    @discardableResult
-    nonisolated static func requestInputMonitoringAccess() -> Bool {
-        IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
-    }
-
     func start(
         powerKeySuppressed: Bool,
         allowedLocationIDs: Set<UInt32>? = nil,

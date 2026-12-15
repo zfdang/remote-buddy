@@ -129,14 +129,6 @@ enum KeyboardInjector {
     }
 
     @discardableResult
-    static func requestAccessibilityAccess() -> Bool {
-        let options = [
-            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
-        ] as CFDictionary
-        return AXIsProcessTrustedWithOptions(options)
-    }
-
-    @discardableResult
     static func setVoiceKeyPressed(
         _ mode: VoiceKeyMode,
         isPressed: Bool,

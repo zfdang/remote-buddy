@@ -25,7 +25,7 @@ struct PermissionDragHelperEnvironment {
             case .inputMonitoring:
                 return HIDRemoteMonitor.isInputMonitoringGranted
             case .accessibility:
-                return KeyboardInjector.isAccessibilityTrusted
+                return AccessibilityRevocationGuard.isAccessibilityTrustedUncached()
             }
         },
         windowSnapshot: { PermissionDragHelperWindowLocator.snapshot() },

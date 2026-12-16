@@ -1081,7 +1081,7 @@ struct BTLEServerReportLogTests {
         #expect(drops.last?.isRelease == true)
     }
 
-    @Test func bluetoothLogKeyRecoveryPolicyIsRestrictedStrictlyToChromecastG9N9N() {
+    @Test @MainActor func bluetoothLogKeyRecoveryPolicyIsRestrictedStrictlyToChromecastG9N9N() {
         #expect(ChromecastG9N9NDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
         #expect(!GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
 

@@ -8,7 +8,7 @@ struct OnboardingAndUIAuditRemediationTests {
     @Test @MainActor func skipOnboardingAtomicallyRestoresPreviouslyVerifiedVoiceToolBinding() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let verified = VoiceToolUserBinding(
-            tool: .systemDictation,
+            tool: .macosDictation,
             shortcut: .function,
             gestureMode: .toggle,
             source: .documentedDefault,
@@ -17,7 +17,7 @@ struct OnboardingAndUIAuditRemediationTests {
             verifiedAt: Date()
         )
         settings.verifiedVoiceToolBinding = verified
-        settings.onboardingVoiceTool = .systemDictation
+        settings.onboardingVoiceTool = .macosDictation
         settings.voiceKeyMode = .function
         settings.voiceTapModeEnabled = true
 
@@ -25,7 +25,7 @@ struct OnboardingAndUIAuditRemediationTests {
         settings.setOnboardingVoiceTool(.doubao)
         settings.skipOnboarding()
 
-        #expect(settings.onboardingVoiceTool == .systemDictation)
+        #expect(settings.onboardingVoiceTool == .macosDictation)
         #expect(settings.onboardingPreferredGesture == .toggle)
         #expect(settings.voiceKeyMode == .function)
         #expect(settings.voiceTapModeEnabled == true)

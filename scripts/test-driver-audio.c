@@ -1,4 +1,6 @@
 // Offline HAL regression tests. Include the patched source, never the installed plug-in.
+// Assertions execute HAL and pthread calls, including in release builds.
+#undef NDEBUG
 #include <assert.h>
 #include "BlackHole.c"
 
@@ -30,7 +32,7 @@ static void sendFrames(UInt64 time, UInt64 first, UInt32 count) {
         kAudioServerPlugInIOOperationWriteMix, count, &cycle, samples, NULL) == noErr);
 }
 
-static void expectFrames(UInt64 time, UInt64 first, UInt32 valid, UInt32 count) {
+static void expectScaledFrames(UInt64 time, UInt64 first, UInt32 valid, UInt32 count, Float32 gain) {
     AudioServerPlugInIOCycleInfo cycle = {0};
     cycle.mInputTime.mSampleTime = time;
     assert(valid <= count && count <= 512);
@@ -39,10 +41,14 @@ static void expectFrames(UInt64 time, UInt64 first, UInt32 valid, UInt32 count) 
         kAudioServerPlugInIOOperationReadInput, count, &cycle, samples, NULL) == noErr);
     for (UInt32 i = 0; i < count; ++i) {
         for (UInt32 ch = 0; ch < kNumber_Of_Channels; ++ch) {
-            Float32 expected = i < valid ? sample(first + i, ch) : 0;
+            Float32 expected = i < valid ? gain * sample(first + i, ch) : 0;
             assert(samples[i * kNumber_Of_Channels + ch] == expected);
         }
     }
+}
+
+static void expectFrames(UInt64 time, UInt64 first, UInt32 valid, UInt32 count) {
+    expectScaledFrames(time, first, valid, count, 1.0f);
 }
 
 static void testClockOffset(UInt64 offset) {
@@ -144,6 +150,12 @@ int main(void) {
     expectFrames(320, 0, 0, 320);
     gMute_Master_Value = false;
     expectFrames(640, 0, 0, 320);
+    gVolume_Master_Value = 0.5f;
+    sendFrames(960, 1960, 192);
+    expectScaledFrames(960, 1960, 192, 256, 0.5f);
+    gVolume_Master_Value = 1.0f;
+    sendFrames(1152, 2152, 64);
+    expectFrames(1216, 2152, 64, 64);
     stop(kObjectID_Device);
     stop(kObjectID_Device2);
     return 0;

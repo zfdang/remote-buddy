@@ -399,40 +399,6 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         )
     }
 
-    static func consumeAttribution(
-        at timestamp: TimeInterval,
-        targetPeripheral: UUID?,
-        pendingIndications: inout [(peripheral: UUID, timestamp: TimeInterval)],
-        allowUnattributedWhenRedacted: Bool
-    ) -> Bool {
-        switch consumeAttributionResult(
-            at: timestamp,
-            targetPeripheral: targetPeripheral,
-            pendingIndications: &pendingIndications,
-            allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
-        ) {
-        case .attributed:
-            return true
-        case let .unattributed(reason, _, _):
-            return allowUnattributedWhenRedacted && reason == "redacted_without_indication"
-        }
-    }
-
-    static func isAttributedToTarget(
-        at timestamp: TimeInterval,
-        targetPeripheral: UUID?,
-        pendingIndications: [(peripheral: UUID, timestamp: TimeInterval)],
-        allowUnattributedWhenRedacted: Bool
-    ) -> Bool {
-        var copy = pendingIndications
-        return consumeAttribution(
-            at: timestamp,
-            targetPeripheral: targetPeripheral,
-            pendingIndications: &copy,
-            allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
-        )
-    }
-
     private func releaseResources() {
         let (readSource, process) = resourceLock.withLock { state -> (DispatchSourceRead?, Process?) in
             let readSource = state.readSource

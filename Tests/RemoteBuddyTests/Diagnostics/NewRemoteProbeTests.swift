@@ -332,40 +332,49 @@ struct NewRemoteProbeTests {
         let target = UUID()
         let other = UUID()
 
-        #expect(NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+        var matchedPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(target, 10.020)]
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.050,
             targetPeripheral: target,
-            pendingIndications: [(target, 10.020)],
+            pendingIndications: &matchedPending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .attributed(peripheral: target, dispatchDeltaMilliseconds: 30))
 
-        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+        var foreignPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(other, 10.020)]
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.050,
             targetPeripheral: target,
-            pendingIndications: [(other, 10.020)],
+            pendingIndications: &foreignPending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .unattributed(reason: "different_peripheral", candidatePeripherals: [other], dispatchDeltaMilliseconds: 30))
 
-        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+        var ambiguousPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(target, 10.020), (other, 10.030)]
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.050,
             targetPeripheral: target,
-            pendingIndications: [(target, 10.020), (other, 10.030)],
+            pendingIndications: &ambiguousPending,
             allowUnattributedWhenRedacted: false
+        ) == .unattributed(
+            reason: "ambiguous_multiple_peripherals",
+            candidatePeripherals: [target, other].sorted { $0.uuidString < $1.uuidString },
+            dispatchDeltaMilliseconds: nil
         ))
 
-        #expect(NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+        var redactedPending: [(peripheral: UUID, timestamp: TimeInterval)] = []
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.500,
             targetPeripheral: target,
-            pendingIndications: [],
+            pendingIndications: &redactedPending,
             allowUnattributedWhenRedacted: true
-        ))
+        ) == .unattributed(reason: "redacted_without_indication", candidatePeripherals: [], dispatchDeltaMilliseconds: nil))
 
-        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+        var expiredPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(target, 10.000)]
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.500,
             targetPeripheral: target,
-            pendingIndications: [(target, 10.000)],
+            pendingIndications: &expiredPending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .unattributed(reason: "missing_dispatch_indication", candidatePeripherals: [], dispatchDeltaMilliseconds: nil))
     }
 
     @MainActor
@@ -386,19 +395,13 @@ struct NewRemoteProbeTests {
         ))
         #expect(pending.isEmpty)
 
-        var checkPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(observed, 10.000)]
-        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
-            at: 10.015,
+        var redactedWithoutTarget: [(peripheral: UUID, timestamp: TimeInterval)] = []
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
+            at: 10.500,
             targetPeripheral: nil,
-            pendingIndications: &checkPending,
-            allowUnattributedWhenRedacted: false
-        ))
-        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
-            at: 10.015,
-            targetPeripheral: nil,
-            pendingIndications: [(observed, 10.000)],
-            allowUnattributedWhenRedacted: false
-        ))
+            pendingIndications: &redactedWithoutTarget,
+            allowUnattributedWhenRedacted: true
+        ) == .unattributed(reason: "redacted_without_indication", candidatePeripherals: [], dispatchDeltaMilliseconds: nil))
 
         let controller = NewRemoteProbeController()
         controller.step = .captureStandardButtons
@@ -563,30 +566,30 @@ struct NewRemoteProbeTests {
             (target, 10.000),
         ]
 
-        #expect(NewRemoteProbeBTLEServerReader.consumeAttribution(
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.016,
             targetPeripheral: target,
             pendingIndications: &pending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .attributed(peripheral: target, dispatchDeltaMilliseconds: 16))
         #expect(pending.isEmpty)
 
         // A second report 24ms later (e.g. mouse packet without its own dispatch) must not match target.
-        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 10.040,
             targetPeripheral: target,
             pendingIndications: &pending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .unattributed(reason: "missing_dispatch_indication", candidatePeripherals: [], dispatchDeltaMilliseconds: nil))
 
         // Foreign indication is consumed when a foreign report arrives so later target dispatch isn't tainted.
         pending = [(other, 20.000)]
-        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+        #expect(NewRemoteProbeBTLEServerReader.consumeAttributionResult(
             at: 20.010,
             targetPeripheral: target,
             pendingIndications: &pending,
             allowUnattributedWhenRedacted: false
-        ))
+        ) == .unattributed(reason: "different_peripheral", candidatePeripherals: [other], dispatchDeltaMilliseconds: 10))
         #expect(pending.isEmpty)
     }
 

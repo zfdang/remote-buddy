@@ -764,7 +764,11 @@ struct NewRemoteProbeReport: Equatable {
                         lines.append("  HID +\(event.elapsedMilliseconds)ms VALUE id=\(event.reportID) page=\(page) usage=\(usage) val=\(event.integerValue ?? 0)")
                     }
                 }
-                for btleEvent in record.btleServerEvents.prefix(12) {
+                let prioritizedBTLEEvents =
+                    record.btleServerEvents.filter(\.shouldMarkButtonCaptured) +
+                    record.btleServerEvents.filter { $0.attributedToTarget && !$0.shouldMarkButtonCaptured } +
+                    record.btleServerEvents.filter { !$0.attributedToTarget }
+                for btleEvent in prioritizedBTLEEvents.prefix(12) {
                     var line: String
                     if btleEvent.isRedacted {
                         line = "  BTLE_LOG +\(btleEvent.elapsedMilliseconds)ms REDACTED id=\(btleEvent.reportID) attributed=\(btleEvent.attributedToTarget)"

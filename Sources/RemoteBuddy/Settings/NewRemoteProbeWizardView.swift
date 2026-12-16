@@ -489,7 +489,8 @@ struct NewRemoteProbeWizardView: View {
         if let firstReport = record.events.first(where: { $0.kind == "report" }), let hex = firstReport.rawHex {
             return "HID \(hex)"
         }
-        if let firstBTLE = record.btleServerEvents.first(where: { !$0.isRedacted }) {
+        if let firstBTLE = record.btleServerEvents.first(where: \.shouldMarkButtonCaptured)
+            ?? record.btleServerEvents.first(where: { !$0.isRedacted }) {
             return firstBTLE.compactSummary
         }
         if let firstKey = record.macOSKeyEvents.first {

@@ -91,11 +91,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     @Published private(set) var buttonRecords: [NewRemoteProbeButtonRecord] = NewRemoteProbeButtonSlot.allCases.map {
         NewRemoteProbeButtonRecord(slot: $0)
     }
+    static let maxBTLEServerEventsPerButton = 20
+
     @Published var isCapturingFreeformButton = false
     @Published var freeformButtonLabel: String = ""
     @Published private(set) var freeformButtonEvents: [NewRemoteProbeHIDEventSample] = []
     @Published private(set) var freeformButtonMacOSKeyEvents: [NewRemoteProbeMacOSKeyEvent] = []
     @Published private(set) var freeformButtonBTLEEvents: [NewRemoteProbeBTLEServerEvent] = []
+    private var freeformButtonHasCapturedBTLEEvent = false
 
     @Published var btleLogCaptureEnabled = false
     @Published private(set) var btleLogProfileStatus: BluetoothLoggingProfileStatus = .unknown
@@ -566,19 +569,50 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         }
 
         if step == .captureCustomButtons {
-            if isCapturingFreeformButton, freeformButtonBTLEEvents.count < 20 {
-                freeformButtonBTLEEvents.append(sample)
+            guard isCapturingFreeformButton else { return }
+            if sample.shouldMarkButtonCaptured {
+                freeformButtonHasCapturedBTLEEvent = true
             }
+            Self.recordBTLEEvent(sample, into: &freeformButtonBTLEEvents)
             return
         }
 
         guard let index = buttonRecords.firstIndex(where: { $0.id == activeButtonID && $0.slot != nil }) else { return }
-        if buttonRecords[index].btleServerEvents.count < 20 {
-            buttonRecords[index].btleServerEvents.append(sample)
-            if sample.shouldMarkButtonCaptured {
-                buttonRecords[index].status = .captured
-            }
+        if sample.shouldMarkButtonCaptured {
+            buttonRecords[index].status = .captured
         }
+        Self.recordBTLEEvent(sample, into: &buttonRecords[index].btleServerEvents)
+    }
+
+    static func recordBTLEEvent(
+        _ sample: NewRemoteProbeBTLEServerEvent,
+        into events: inout [NewRemoteProbeBTLEServerEvent],
+        limit: Int = maxBTLEServerEventsPerButton
+    ) {
+        if events.count < limit {
+            events.append(sample)
+            return
+        }
+        let incomingPriority = btleEventPriority(sample)
+        guard incomingPriority > 0 else { return }
+        let evictIndex: Int?
+        if let unattributedIndex = events.firstIndex(where: { !$0.attributedToTarget }) {
+            evictIndex = unattributedIndex
+        } else if incomingPriority == 2,
+                  let nonCapturingIndex = events.firstIndex(where: { !$0.shouldMarkButtonCaptured }) {
+            evictIndex = nonCapturingIndex
+        } else {
+            evictIndex = nil
+        }
+        guard let evictIndex else { return }
+        events.remove(at: evictIndex)
+        events.append(sample)
+    }
+
+    private static func btleEventPriority(_ event: NewRemoteProbeBTLEServerEvent) -> Int {
+        if event.shouldMarkButtonCaptured { return 2 }
+        if event.attributedToTarget { return 1 }
+        return 0
     }
 
     // MARK: - Step 2: BLE / GATT / ATVV Probe
@@ -815,6 +849,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
         freeformButtonBTLEEvents.removeAll()
+        freeformButtonHasCapturedBTLEEvent = false
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -822,6 +857,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
         freeformButtonBTLEEvents.removeAll()
+        freeformButtonHasCapturedBTLEEvent = false
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -831,6 +867,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         let customID = "custom-\(UUID().uuidString.prefix(8))"
         let hasEvents = freeformButtonEvents.contains(where: \.shouldMarkButtonCaptured) ||
             !freeformButtonMacOSKeyEvents.isEmpty ||
+            freeformButtonHasCapturedBTLEEvent ||
             freeformButtonBTLEEvents.contains(where: \.shouldMarkButtonCaptured)
         let record = NewRemoteProbeButtonRecord(
             customID: customID,
@@ -847,6 +884,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
         freeformButtonBTLEEvents.removeAll()
+        freeformButtonHasCapturedBTLEEvent = false
         buttonCaptureStartUptime = ProcessInfo.processInfo.systemUptime
     }
 
@@ -856,6 +894,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         freeformButtonEvents.removeAll()
         freeformButtonMacOSKeyEvents.removeAll()
         freeformButtonBTLEEvents.removeAll()
+        freeformButtonHasCapturedBTLEEvent = false
     }
 
     func removeCustomButton(id: String) {

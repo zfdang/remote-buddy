@@ -1021,7 +1021,7 @@ struct BTLEServerReportLogTests {
         _ = attributor.accept(indication(remote, at: 10.120), peripherals: [remote], onDrop: recordDrop)
         #expect(
             attributor.accept(report("1: {length = 1, bytes = 0x00}", at: 10.130), peripherals: [remote], onDrop: recordDrop)
-                == .report(.init(peripheral: remote, reportID: 1, data: Data([0x00])))
+                == .report(.init(peripheral: remote, reportID: 1, data: Data([0x00]), isAmbiguousReleaseCancellation: true))
         )
         #expect(drops.isEmpty)
 
@@ -1040,7 +1040,7 @@ struct BTLEServerReportLogTests {
         _ = attributor.accept(indication(remote, at: 20.150), peripherals: [remote], onDrop: recordDrop)
         #expect(
             attributor.accept(report("1: {length = 1, bytes = 0x00}", at: 20.160), peripherals: [remote], onDrop: recordDrop)
-                == .report(.init(peripheral: remote, reportID: 1, data: Data([0x00])))
+                == .report(.init(peripheral: remote, reportID: 1, data: Data([0x00]), isAmbiguousReleaseCancellation: true))
         )
         #expect(drops.isEmpty)
 

@@ -9,12 +9,12 @@ struct OnboardingAndUIAuditRemediationTests {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let verified = VoiceToolUserBinding(
             tool: .systemDictation,
-            gestureMode: .toggle,
             shortcut: .function,
+            gestureMode: .toggle,
             source: .documentedDefault,
             validationState: .verified,
-            verifiedAt: Date(),
-            verifiedToolVersion: nil
+            verifiedToolVersion: nil,
+            verifiedAt: Date()
         )
         settings.verifiedVoiceToolBinding = verified
         settings.onboardingVoiceTool = .systemDictation

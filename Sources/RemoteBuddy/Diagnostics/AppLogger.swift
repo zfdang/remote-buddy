@@ -499,19 +499,41 @@ final class AppLogger: @unchecked Sendable {
     private func attemptReopenAfterRotationFailure(at date: Date) -> Bool {
         do {
             try withExclusiveLogLock {
-                let descriptor = Darwin.open(
+                let openMode = mode_t(S_IRUSR | S_IWUSR)
+                var descriptor = Darwin.open(
                     logURL.path,
                     O_CREAT | O_EXCL | O_RDWR | O_APPEND | O_CLOEXEC | O_NOFOLLOW,
-                    mode_t(S_IRUSR | S_IWUSR)
+                    openMode
                 )
+                var openedExistingFile = false
+                if descriptor < 0, errno == EEXIST {
+                    descriptor = Darwin.open(
+                        logURL.path,
+                        O_RDWR | O_APPEND | O_CLOEXEC | O_NOFOLLOW,
+                        openMode
+                    )
+                    openedExistingFile = descriptor >= 0
+                }
                 guard descriptor >= 0 else { throw POSIXError(.EIO) }
-                guard flock(descriptor, LOCK_SH | LOCK_NB) == 0 else {
+                var status = stat()
+                guard fstat(descriptor, &status) == 0,
+                      (status.st_mode & S_IFMT) == S_IFREG,
+                      status.st_uid == getuid(),
+                      flock(descriptor, LOCK_SH | LOCK_NB) == 0
+                else {
                     _ = Darwin.close(descriptor)
                     throw POSIXError(.EIO)
                 }
                 sessionDescriptor = descriptor
-                sessionSize = 0
-                try appendAtomically(Self.fileHeader)
+                if openedExistingFile {
+                    sessionSize = UInt64(max(0, status.st_size))
+                    if sessionSize == 0 {
+                        try appendAtomically(Self.fileHeader)
+                    }
+                } else {
+                    sessionSize = 0
+                    try appendAtomically(Self.fileHeader)
+                }
             }
             resetReopenBackoff()
             return true
@@ -549,6 +571,7 @@ final class AppLogger: @unchecked Sendable {
         }
         guard flock(descriptor, LOCK_SH | LOCK_NB) == 0 else {
             _ = Darwin.close(descriptor)
+            _ = Darwin.unlink(logURL.path)
             scheduleReopenBackoff(from: date)
             throw POSIXError(.EIO)
         }
@@ -560,6 +583,7 @@ final class AppLogger: @unchecked Sendable {
         } catch {
             _ = Darwin.close(sessionDescriptor)
             sessionDescriptor = -1
+            _ = Darwin.unlink(logURL.path)
             scheduleReopenBackoff(from: date)
             throw error
         }

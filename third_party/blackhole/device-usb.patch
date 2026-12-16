@@ -1,5 +1,5 @@
 diff --git a/BlackHole/BlackHole.c b/BlackHole/BlackHole.c
-index 143af9d..491893d 100644
+index 143af9d..d855a7f 100644
 --- a/BlackHole/BlackHole.c
 +++ b/BlackHole/BlackHole.c
 @@ -17,6 +17,8 @@
@@ -42,7 +42,7 @@ index 143af9d..491893d 100644
 +// Neither side may overwrite storage still owned by the other.
 +_Static_assert(ATOMIC_LLONG_LOCK_FREE == 2, "Audio cursors must be lock-free");
 +static _Atomic UInt64 gWritten, gConsumed, gWriterStart;
-+static _Atomic bool gReading, gWriting;
++static _Atomic bool gReading, gWriting, gReadInProgress;
 +static _Atomic UInt32 gWriteQuantum;
 +static _Atomic UInt64 gShortReads, gDroppedFrames;
 +static _Atomic Float64 gLastInputTime, gLastOutputTime;
@@ -146,7 +146,7 @@ index 143af9d..491893d 100644
  					*outDataSize = sizeof(AudioObjectID);
  					break;
  					
-@@ -4341,7 +4341,28 @@ static OSStatus	BlackHole_StartIO(AudioServerPlugInDriverRef inDriver, AudioObje
+@@ -4341,7 +4341,32 @@ static OSStatus	BlackHole_StartIO(AudioServerPlugInDriverRef inDriver, AudioObje
          gDevice_AnchorSampleTime = 0;
          gDevice_AnchorHostTime = mach_absolute_time();
          gDevice_PreviousTicks = 0;
@@ -169,14 +169,18 @@ index 143af9d..491893d 100644
 +    }
 +    if (inDeviceObjectID == kObjectID_Device2 && gDevice2_IOIsRunning == 1)
 +    {
++        // Publish the boundary before testing for an in-flight copy. With
++        // sequential consistency, a reader we miss must see the new boundary.
++        // Reclaim stale slots before the first WriteMix, even on a full ring.
 +        gWriterStart = gWritten;
++        if (!gReadInProgress) gConsumed = gWriterStart;
 +        gShortReads = gDroppedFrames = 0;
 +        gLastInputTime = gLastOutputTime = 0;
 +        gWriting = true;
      }
      
      
-@@ -4375,6 +4396,20 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
+@@ -4375,6 +4400,20 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
      if (inDeviceObjectID == kObjectID_Device) { gDevice_IOIsRunning -= 1; }
      if (inDeviceObjectID == kObjectID_Device2) { gDevice2_IOIsRunning -= 1; }
      
@@ -197,7 +201,7 @@ index 143af9d..491893d 100644
      // free the ring buffer
      if (!gDevice_IOIsRunning && !gDevice2_IOIsRunning && gRingBuffer != NULL)
      {
-@@ -4474,12 +4509,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
+@@ -4474,12 +4513,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
  	switch(inOperationID)
  	{
  		case kAudioServerPlugInIOOperationReadInput:
@@ -212,7 +216,7 @@ index 143af9d..491893d 100644
  			willDoInPlace = true;
  			break;
  			
-@@ -4531,76 +4566,64 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
+@@ -4531,76 +4570,68 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
  	FailWithAction(inDeviceObjectID != kObjectID_Device && inDeviceObjectID != kObjectID_Device2, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad device ID");
  	FailWithAction((inStreamObjectID != kObjectID_Stream_Input) && (inStreamObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad stream ID");
  
@@ -242,6 +246,9 @@ index 143af9d..491893d 100644
 -    {
 -        // If mute is one let's just fill the buffer with zeros or if there's no apps outputting audio
 -        if (gMute_Master_Value || lastOutputSampleTime - inIOBufferFrameSize < inIOCycleInfo->mInputTime.mSampleTime)
++        // Pair with the writer restart check. Protect the old slots until the
++        // read cursor is published, without blocking either HAL callback.
++        gReadInProgress = true;
 +        const UInt64 end = atomic_load_explicit(&gWritten, memory_order_acquire);
 +        UInt64 cursor = gConsumed;
 +        const UInt64 start = gWriterStart;
@@ -284,6 +291,7 @@ index 143af9d..491893d 100644
          }
 -        else
 +        atomic_store_explicit(&gConsumed, cursor + count, memory_order_release);
++        gReadInProgress = false;
 +        if (gWriting)
          {
 -            // Copy the buffers.

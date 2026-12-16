@@ -81,6 +81,24 @@ static void testSlowReader(void) {
     stop(kObjectID_Device);
 }
 
+static void testRestartWithFullRing(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    for (UInt64 t = 0; t < kRing_Buffer_Frame_Size; t += 512)
+        sendFrames(t, t, 512);
+    stop(kObjectID_Device2);
+    start(kObjectID_Device2);
+    // The mic has not made a single read since the previous sink stopped.
+    sendFrames(0, 70000, 320);
+    sendFrames(320, 70320, 320);
+    assert(gDroppedFrames == 0);
+    expectFrames(0, 70000, 320, 320);
+    expectFrames(320, 70320, 320, 320);
+    expectFrames(640, 0, 0, 320);
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+}
+
 static void* producer(void* unused) {
     for (UInt64 t = 0; t < 262144; t += 64) {
         while (t >= gConsumed + 512) sched_yield();
@@ -117,6 +135,7 @@ int main(void) {
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
     testSlowReader();
+    testRestartWithFullRing();
     testConcurrentIO();
     testClockOffset(0);
     testClockOffset(2 * kRing_Buffer_Frame_Size);

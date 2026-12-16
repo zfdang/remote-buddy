@@ -1,5 +1,5 @@
 diff --git a/BlackHole/BlackHole.c b/BlackHole/BlackHole.c
-index 143af9d..ca0c5f6 100644
+index 143af9d..491893d 100644
 --- a/BlackHole/BlackHole.c
 +++ b/BlackHole/BlackHole.c
 @@ -17,6 +17,8 @@
@@ -187,7 +187,7 @@ index 143af9d..ca0c5f6 100644
 +        // Leave only the unread tail for an active reader. The next writer
 +        // publishes a new start boundary even if the mic never stopped.
 +        gWriting = false;
-+        os_log_info(OS_LOG_DEFAULT, "RemoteBuddyMic rate=%{public}.0f queued=%{public}llu "
++        os_log(OS_LOG_DEFAULT, "RemoteBuddyMic rate=%{public}.0f queued=%{public}llu "
 +            "short_reads=%{public}llu dropped_frames=%{public}llu "
 +            "last_input=%{public}.0f last_output=%{public}.0f",
 +            gDevice_SampleRate, gWritten - gConsumed, gShortReads, gDroppedFrames,

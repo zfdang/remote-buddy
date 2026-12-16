@@ -33,7 +33,7 @@ struct SessionRecoveryTests {
         #expect(completions == 1)
     }
 
-    @Test func emptyDrainCannotTakeARequestThatArrivesAfterItsDecision() {
+    @Test func emptyDrainCannotTakeARequestThatArrivesAfterItsDecision() async throws {
         let clock = ControlledTestScheduler()
         var startNextDrain: (() -> Void)?
         let output = VirtualAudioOutput(logger: { message in
@@ -50,10 +50,11 @@ struct SessionRecoveryTests {
         output.endSessionAfterDraining(source: "empty") { results.append($0) }
         #expect(results == [.normal])
         clock.advance(to: 750)
+        try await waitForTestCondition("forced drain callback") { results.count == 2 }
         #expect(results == [.normal, .forced])
     }
 
-    @Test func aShorterJoiningDrainCannotCutOffTheOriginalTail() {
+    @Test func aShorterJoiningDrainCannotCutOffTheOriginalTail() async throws {
         let clock = ControlledTestScheduler()
         let output = VirtualAudioOutput(logger: { _ in }, uptime: { Double(clock.now) / 1_000 },
             scheduleDrainDeadline: clock.voiceSchedule)
@@ -64,11 +65,12 @@ struct SessionRecoveryTests {
         clock.advance(to: 750)
         #expect(outcomes.isEmpty)
         clock.advance(to: 2_000)
+        try await waitForTestCondition("joined forced drain callbacks") { outcomes.count == 2 }
         #expect(outcomes == [.forced, .forced])
     }
 
     @Test(arguments: [false, true])
-    func mixedDrainRequestsKeepTheFiniteDeadline(unlimitedFirst: Bool) {
+    func mixedDrainRequestsKeepTheFiniteDeadline(unlimitedFirst: Bool) async throws {
         let clock = ControlledTestScheduler()
         let output = VirtualAudioOutput(logger: { _ in }, uptime: { Double(clock.now) / 1_000 },
             scheduleDrainDeadline: clock.voiceSchedule)
@@ -82,6 +84,7 @@ struct SessionRecoveryTests {
         clock.advance(to: deadline - 1)
         #expect(outcomes.isEmpty)
         clock.advance(to: deadline)
+        try await waitForTestCondition("mixed forced drain callbacks") { outcomes.count == 2 }
         #expect(outcomes == [.forced, .forced])
         clock.advance(to: 10_000)
         #expect(outcomes == [.forced, .forced])

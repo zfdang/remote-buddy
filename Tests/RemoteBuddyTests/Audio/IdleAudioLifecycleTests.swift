@@ -99,6 +99,9 @@ struct IdleAudioLifecycleTests {
                 #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 1)
             }
             clock.advance(to: 850)
+            try await waitForTestCondition("forced drain clears pending virtual audio release") {
+                model.audio.pendingVirtualAudioRelease == nil
+            }
             #expect(model.audio.pendingVirtualAudioRelease == nil)
             // The bounded drain releases an abandoned tail, but a fresh session
             // cancels that timer and retains the queued audio.

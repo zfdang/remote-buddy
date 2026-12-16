@@ -1254,7 +1254,7 @@
 "g9n9n.btle_log.action.open_device_management" = "Device Management";
 "g9n9n.btle_log.action.recheck" = "Recheck";
 "g9n9n.btle_log.hid_binding_missing" = "This remote is not bound to an HID device yet. Select its HID device below before pressing OK.";
-"g9n9n.btle_log.privacy_note" = "Privacy & scope: This unsigned profile enables private logging only for com.apple.bluetooth so Remote Buddy can recover dropped reports from your configured Chromecast G9N9N remote. Other devices are ignored, system Bluetooth logs are not archived and nothing is uploaded; when app troubleshooting logging is enabled, local app logs record device IDs and raw button reports. You can remove the profile or turn off this toggle anytime.";
+"g9n9n.btle_log.privacy_note" = "Privacy & scope: This unsigned profile enables private logging only for com.apple.bluetooth so Remote Buddy can recover dropped reports from your configured Google remote (G9N9N or GY3LE). Other devices are ignored, system Bluetooth logs are not archived and nothing is uploaded; when app troubleshooting logging is enabled, local app logs record device IDs and raw button reports. You can remove the profile or turn off this toggle anytime.";
 "connection.device.button_integration" = "Button Integration";
 "connection.g9n9n.integration.native_hid" = "Standard System HID";
 "connection.g9n9n.integration.native_hid_with_gatt" = "Standard System HID + TV GATT";

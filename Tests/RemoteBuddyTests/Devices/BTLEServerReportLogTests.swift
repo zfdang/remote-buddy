@@ -1081,9 +1081,12 @@ struct BTLEServerReportLogTests {
         #expect(drops.last?.isRelease == true)
     }
 
-    @Test @MainActor func bluetoothLogKeyRecoveryPolicyIsRestrictedStrictlyToChromecastG9N9N() {
+    @Test @MainActor func bluetoothLogKeyRecoveryPolicyIsRestrictedToGoogleATVVRemotes() {
         #expect(ChromecastG9N9NDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
-        #expect(!GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+        #expect(GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+        #expect(!RemoteCatalog.descriptor(for: .rc003).supportsBluetoothLogKeyRecovery)
+        #expect(!T1RemoteDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+        #expect(!RemoteCatalog.descriptor(for: .appleSiriRemoteA2854).supportsBluetoothLogKeyRecovery)
 
         let gy3leProfile = RemoteDeviceProfile(
             model: .googleStreamerVoiceRemote,
@@ -1091,7 +1094,7 @@ struct BTLEServerReportLogTests {
             hidInputMode: .bluetoothLogRecovery,
             mappings: AppSettings.defaultMappings(for: .googleStreamerVoiceRemote)
         )
-        #expect(gy3leProfile.effectiveHIDInputMode == .full)
+        #expect(gy3leProfile.effectiveHIDInputMode == .bluetoothLogRecovery)
 
         let g9n9nProfile = RemoteDeviceProfile(
             model: .chromecastVoiceRemote,
@@ -1100,5 +1103,13 @@ struct BTLEServerReportLogTests {
             mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
         )
         #expect(g9n9nProfile.effectiveHIDInputMode == .bluetoothLogRecovery)
+
+        let xiaomiProfile = RemoteDeviceProfile(
+            model: .rc003,
+            bluetoothIdentifier: UUID(),
+            hidInputMode: .bluetoothLogRecovery,
+            mappings: AppSettings.defaultMappings(for: .rc003)
+        )
+        #expect(xiaomiProfile.effectiveHIDInputMode == .full)
     }
 }

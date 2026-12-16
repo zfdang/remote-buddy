@@ -35,3 +35,18 @@ enum PCMNormalization {
     }
 }
 
+
+/// Prime the running player once per utterance. Let two 20 ms Bluetooth
+/// batches accumulate while it plays silence. Existing audio counts as lead.
+struct VoicePlaybackStartup {
+    private var delivery: Int?
+    private var playback: UInt64?
+
+    mutating func leadSamples(delivery: Int, playback: UInt64, pending: Int, incoming: Int) -> Int {
+        guard self.delivery != delivery || self.playback != playback else { return 0 }
+        self.delivery = delivery
+        self.playback = playback
+        let batch = VoicePlaybackQueueCapacity.maximumChunkSamples
+        return max(0, 2 * batch - pending - max(0, incoming - batch))
+    }
+}

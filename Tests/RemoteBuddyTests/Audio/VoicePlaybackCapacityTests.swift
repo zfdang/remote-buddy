@@ -4,6 +4,20 @@ import Testing
 
 @Suite("Voice playback capacity")
 struct VoicePlaybackCapacityTests {
+    @Test func startupCoversTwoLateBatchesWithoutReprimingMidSpeech() {
+        var startup = VoicePlaybackStartup()
+        let lead = startup.leadSamples(delivery: 1, playback: 0, pending: 0, incoming: 320)
+        #expect(lead == 640)
+        // A 20 ms first batch plus the lead bridges a second arrival at 55 ms.
+        #expect(lead + 320 >= 55 * 16)
+        #expect(startup.leadSamples(delivery: 1, playback: 0, pending: 0, incoming: 320) == 0)
+        #expect(startup.leadSamples(delivery: 1, playback: 1, pending: 0, incoming: 320) == 640)
+        #expect(startup.leadSamples(delivery: 2, playback: 1, pending: 320, incoming: 320) == 320)
+        #expect(startup.leadSamples(delivery: 3, playback: 1, pending: 0, incoming: 640) == 320)
+        #expect(startup.leadSamples(delivery: 4, playback: 1, pending: 0, incoming: 960) == 0)
+        #expect(startup.leadSamples(delivery: 5, playback: 1, pending: 0, incoming: 80_000) == 0)
+    }
+
     @Test func burstAndDriftCannotExceedHalfASecond() {
         #expect(VoicePlaybackQueueCapacity.admits(pending: 0, incoming: 8_000))
         #expect(!VoicePlaybackQueueCapacity.admits(pending: 8_000, incoming: 1))

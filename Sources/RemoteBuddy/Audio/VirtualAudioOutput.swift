@@ -107,6 +107,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     var pendingPreRollSampleCount = 0
     var preRollSampleBudget = 0
     var playbackGeneration: UInt64 = 0
+    private var startup = VoicePlaybackStartup()
     var playbackCounters = VirtualAudioPlaybackCounters()
     var playbackCountersByDeliveryGeneration: [Int: VirtualAudioPlaybackCounters] = [:]
     var pendingByDeliveryGeneration: [Int: PendingDeliveryCounters] = [:]
@@ -610,6 +611,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
             logRejectedWrite(reason: "queue_capacity")
             return false
         }
+        let lead = startup.leadSamples(
+            delivery: deliveryGeneration, playback: generation, pending: pendingVoiceSampleCount, incoming: sampleCount
+        )
         pendingVoiceBufferCount += buffers.count
         pendingVoiceSampleCount += sampleCount
         if isPreRoll {
@@ -633,6 +637,19 @@ final class VirtualAudioOutput: @unchecked Sendable {
             guard let player = self.player else {
                 self.stopOnEngineQueue()
                 return
+            }
+            // Keep the lead out of voice delivery counters. FIFO scheduling and
+            // dataPlayedBack on the following voice buffer cover it during drain.
+            if lead > 0 {
+                guard let silence = self.makeBuffer(samples: Array(repeating: 0, count: lead)),
+                      AudioPlayerNodeSafety.schedule(player, buffer: silence, completion: { _ in })
+                else {
+                    self.logger("AUDIO ERROR startup_schedule_failed")
+                    self.stopOnEngineQueue()
+                    self.notifyConfigurationChange()
+                    return
+                }
+                self.logger("AUDIO PLAYBACK startup delivery=\(deliveryGeneration) lead_samples=\(lead) source_rate=16000")
             }
             for (chunk, buffer) in zip(chunks, buffers) {
                 let scheduled = AudioPlayerNodeSafety.schedule(player, buffer: buffer) { [weak self] _ in

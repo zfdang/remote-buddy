@@ -51,7 +51,18 @@ extension BridgeAppModel {
             }
         }
         if identifier == voiceSession.activeDeviceIdentifier, voiceSession.isActive {
-            cancelPendingBluetoothVoiceStart(for: identifier)
+            if voiceSession.pendingStart.identifier == identifier, voiceSession.stopRequested {
+                // Fast release-and-repress while virtual audio output is still configuring:
+                // clear the pending stop and discard the finished press's buffered audio so
+                // the new press seamlessly inherits the in-flight audio configuration.
+                voiceSession.stopRequested = false
+                voiceSession.pendingStart.audio.cancel()
+                AppLogger.shared.write("ATVV STREAM handoff_repress_during_pending_start")
+                return
+            }
+            if outputReadyAtStart {
+                cancelPendingBluetoothVoiceStart(for: identifier)
+            }
             AppLogger.shared.write("ATVV STREAM ignored_duplicate_start")
 
             return

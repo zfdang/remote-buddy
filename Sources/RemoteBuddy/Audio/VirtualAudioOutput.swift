@@ -245,6 +245,12 @@ final class VirtualAudioOutput: @unchecked Sendable {
         cachedOutputState.healthy
     }
 
+    private func isCurrentConfigurationOperation(_ operationID: UInt64) -> Bool {
+        playbackLock.lock()
+        defer { playbackLock.unlock() }
+        return nextConfigurationOperationID == operationID
+    }
+
     func configureAsync(deviceUID: String, completion: @escaping @Sendable (Bool) -> Void) {
         playbackLock.lock()
         nextConfigurationOperationID &+= 1
@@ -277,6 +283,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let elapsedMilliseconds: @Sendable () -> Int = {
             max(0, Int((self.uptime() - startedAtUptime) * 1_000))
         }
+        guard isCurrentConfigurationOperation(operationID) else {
+            logger(
+                "AUDIO CONFIGURE operation_id=\(operationID) phase=cancelled result=superseded " +
+                    "stage=before_start queue=audio_output elapsed_ms=\(elapsedMilliseconds())"
+            )
+            return false
+        }
         let logStage: @Sendable (String) -> Void = { stage in
             self.logger(
                 "AUDIO CONFIGURE operation_id=\(operationID) phase=applying result=pending " +
@@ -298,6 +311,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let maximumAttempts = 2
         var builtGraph: BuiltAudioGraph?
         for attempt in 1...maximumAttempts {
+            guard isCurrentConfigurationOperation(operationID) else {
+                logger(
+                    "AUDIO CONFIGURE operation_id=\(operationID) attempt=\(attempt) " +
+                        "phase=cancelled result=superseded stage=before_attempt queue=audio_output " +
+                        "elapsed_ms=\(elapsedMilliseconds())"
+                )
+                return false
+            }
             let telemetry = AudioGraphBuildTelemetry()
             let recordStage: @Sendable (String) -> Void = { stage in
                 telemetry.record(stage: stage)
@@ -348,6 +369,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
                         "last_stage=\(lastStage) queue=audio_output elapsed_ms=\(elapsedMilliseconds())"
                 )
                 if attempt < maximumAttempts {
+                    guard isCurrentConfigurationOperation(operationID) else {
+                        logger(
+                            "AUDIO CONFIGURE operation_id=\(operationID) attempt=\(attempt) " +
+                                "phase=cancelled result=superseded stage=before_retry queue=audio_output " +
+                                "elapsed_ms=\(elapsedMilliseconds())"
+                        )
+                        return false
+                    }
                     logger(
                         "AUDIO CONFIGURE retry operation_id=\(operationID) next_attempt=\(attempt + 1) " +
                             "reason=prepare_timeout queue=audio_output"
@@ -385,6 +414,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 _ = RemoteBuddyTryStopAudioPlayerNode(player)
                 _ = RemoteBuddyTryStopAudioEngine(engine)
             }
+        }
+        guard isCurrentConfigurationOperation(operationID) else {
+            logger(
+                "AUDIO CONFIGURE operation_id=\(operationID) phase=cancelled result=superseded " +
+                    "stage=before_install queue=audio_output elapsed_ms=\(elapsedMilliseconds())"
+            )
+            return false
         }
 
         logStage("start_player")
@@ -622,6 +658,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
     func stop() {
+        playbackLock.lock()
+        nextConfigurationOperationID &+= 1
+        playbackLock.unlock()
         if DispatchQueue.getSpecific(key: engineQueueKey) != nil {
             stopOnEngineQueue()
         } else if Thread.isMainThread {

@@ -337,11 +337,18 @@ extension RemoteBuddyAppDelegate {
     }
 
     func refreshSystemMicrophoneSubmenu() {
+        populateSystemMicrophoneSubmenuFromSnapshot()
+        model.refreshInputAudioDevicesSnapshot { [weak self] in
+            self?.populateSystemMicrophoneSubmenuFromSnapshot()
+        }
+    }
+
+    private func populateSystemMicrophoneSubmenuFromSnapshot() {
         guard let systemMicrophoneSubmenu else { return }
         SystemMicrophoneMenuBuilder.populate(
             systemMicrophoneSubmenu,
-            devices: CoreAudioDeviceCatalog.inputDevices(),
-            defaultInputUID: CoreAudioDeviceCatalog.defaultInputDevice()?.uid,
+            devices: model.audio.cachedInputDevices,
+            defaultInputUID: model.audio.cachedDefaultInputUID,
             noteTitle: localization.text("menu.system_microphone.note"),
             emptyTitle: localization.text("menu.system_microphone.none"),
             target: self,
@@ -351,16 +358,21 @@ extension RemoteBuddyAppDelegate {
 
     @objc private func selectSystemMicrophone(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
-        let devices = CoreAudioDeviceCatalog.inputDevices()
-        let targetDevice = devices.first { $0.uid == uid }
-        let applied = CoreAudioDeviceCatalog.setDefaultInputDevice(
-            uid: uid,
-            availableInputDevices: { devices }
-        )
-        AppLogger.shared.write(
-            "AUDIO DEFAULT_INPUT_SWITCH phase=completed result=\(applied ? "applied" : "failed") " +
-                "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(targetDevice))}"
-        )
+        model.audio.preparationQueue.async { [weak self] in
+            let devices = CoreAudioDeviceCatalog.inputDevices()
+            let targetDevice = devices.first { $0.uid == uid }
+            let applied = CoreAudioDeviceCatalog.setDefaultInputDevice(
+                uid: uid,
+                availableInputDevices: { devices }
+            )
+            AppLogger.shared.write(
+                "AUDIO DEFAULT_INPUT_SWITCH phase=completed result=\(applied ? "applied" : "failed") " +
+                    "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(targetDevice))}"
+            )
+            DispatchQueue.main.async { [weak self] in
+                self?.model.refreshInputAudioDevicesSnapshot()
+            }
+        }
     }
 
     func refreshStatusItemPresentation() {

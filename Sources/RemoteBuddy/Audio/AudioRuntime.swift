@@ -66,6 +66,9 @@ final class AudioRuntime {
     }
     var startupGeneration: UInt64 = 0
     var deviceRefreshGeneration: UInt64 = 0
+    var inputDeviceRefreshGeneration: UInt64 = 0
+    var cachedInputDevices: [AudioDeviceInfo] = []
+    var cachedDefaultInputUID: String?
     var startupPending = false
     var hardwareListenerRemover: AudioHardwareListenerRemover = { address, queue, listener in
         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener)
@@ -119,6 +122,7 @@ final class AudioRuntime {
     func invalidatePendingWork() {
         startupGeneration &+= 1
         deviceRefreshGeneration &+= 1
+        inputDeviceRefreshGeneration &+= 1
         configurationGeneration &+= 1
         cancelAllConfigurationWaiters()
         startupPending = false

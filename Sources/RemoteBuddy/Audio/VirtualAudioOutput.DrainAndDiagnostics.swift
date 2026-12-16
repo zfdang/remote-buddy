@@ -159,22 +159,25 @@ extension VirtualAudioOutput {
         for context in interrupted.contexts {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
-        resetAndRestartPlayer()
-        drainReporter.complete(
-            interrupted.drains,
-            outcome: .forced,
-            phase: "completed",
-            result: "forced",
-            reason: reason,
-            pendingBuffers: 0,
-            pendingSamples: 0,
-            interruptedBuffers: interrupted.buffers,
-            interruptedSamples: interrupted.samples
-        )
+        let drainReporter = self.drainReporter
+        resetAndRestartPlayer {
+            drainReporter.complete(
+                interrupted.drains,
+                outcome: .forced,
+                phase: "completed",
+                result: "forced",
+                reason: reason,
+                pendingBuffers: 0,
+                pendingSamples: 0,
+                interruptedBuffers: interrupted.buffers,
+                interruptedSamples: interrupted.samples
+            )
+        }
     }
 
-    private func resetAndRestartPlayer() {
+    private func resetAndRestartPlayer(completion: @escaping @Sendable () -> Void) {
         let restartPlayer: @Sendable () -> Void = { [weak self] in
+            defer { completion() }
             guard let self,
                   let player = self.player,
                   self.engine?.isRunning == true

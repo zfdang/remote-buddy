@@ -12,6 +12,8 @@ extension BridgeAppModel {
         AppLogger.shared.write("AUDIO DEVICES refresh_requested id=\(generation)")
         audio.preparationQueue.async { [weak self] in
             let devices = CoreAudioDeviceCatalog.outputDevices()
+            let inputDevices = CoreAudioDeviceCatalog.inputDevices()
+            let defaultInputUID = CoreAudioDeviceCatalog.defaultInputDevice()?.uid
             let diagnostic = Self.audioDevicesDiagnostic(devices)
             DispatchQueue.main.async { [weak self] in
                 guard let self,
@@ -19,7 +21,26 @@ extension BridgeAppModel {
                       self.audio.deviceRefreshGeneration == generation
                 else { return }
                 self.publishAudioDevices(devices)
+                self.audio.cachedInputDevices = inputDevices
+                self.audio.cachedDefaultInputUID = defaultInputUID
                 AppLogger.shared.write("AUDIO DEVICES refreshed id=\(generation) \(diagnostic)")
+            }
+        }
+    }
+
+    func refreshInputAudioDevicesSnapshot(completion: (@MainActor @Sendable () -> Void)? = nil) {
+        audio.inputDeviceRefreshGeneration &+= 1
+        let generation = audio.inputDeviceRefreshGeneration
+        audio.preparationQueue.async { [weak self] in
+            let inputDevices = CoreAudioDeviceCatalog.inputDevices()
+            let defaultInputUID = CoreAudioDeviceCatalog.defaultInputDevice()?.uid
+            DispatchQueue.main.async { [weak self] in
+                guard let self,
+                      self.audio.inputDeviceRefreshGeneration == generation
+                else { return }
+                self.audio.cachedInputDevices = inputDevices
+                self.audio.cachedDefaultInputUID = defaultInputUID
+                completion?()
             }
         }
     }
@@ -29,14 +50,25 @@ extension BridgeAppModel {
         let generation = audio.startupGeneration
         audio.startupPending = true
         AppLogger.shared.write("AUDIO STARTUP scheduled id=\(generation)")
+        // Start observing hardware and connecting Bluetooth immediately so a stalled HAL
+        // enumeration never blocks Bluetooth remote connections or status menu responsiveness.
+        startObservingAudioHardware()
+        if !audio.suspensionState.suspendsHIDMonitoring {
+            startBluetoothConnections()
+        }
         // Device enumeration is the only work on this queue. Route ownership is decided
         // on the main actor after enumeration, using the user's current selection.
         audio.preparationQueue.async { [weak self] in
             let devices = CoreAudioDeviceCatalog.outputDevices()
+            let inputDevices = CoreAudioDeviceCatalog.inputDevices()
+            let defaultInputUID = CoreAudioDeviceCatalog.defaultInputDevice()?.uid
             let diagnostic = Self.audioDevicesDiagnostic(devices)
             AppLogger.shared.write("AUDIO DEVICES startup id=\(generation) \(diagnostic)")
             DispatchQueue.main.async { [weak self] in
-                self?.prepareAudioStartup(generation: generation, devices: devices)
+                guard let self else { return }
+                self.audio.cachedInputDevices = inputDevices
+                self.audio.cachedDefaultInputUID = defaultInputUID
+                self.prepareAudioStartup(generation: generation, devices: devices)
             }
         }
     }
@@ -46,7 +78,7 @@ extension BridgeAppModel {
         guard started, audio.startupGeneration == generation else { return }
         audio.configurationGeneration &+= 1
         let configurationGeneration = audio.configurationGeneration
-        if audio.suspensionState.reasons.contains(.systemSleeping) {
+        if audio.suspensionState.suspendsHIDMonitoring || !allowsInFlightAudioConfiguration {
             finishAudioStartup(generation: generation, configurationGeneration: configurationGeneration,
                 configured: false, devices: devices)
             return
@@ -67,10 +99,12 @@ extension BridgeAppModel {
                 guard let self else { return }
                 let resolvedReady = self.started &&
                     !self.isTerminating &&
+                    !self.audio.suspensionState.suspendsHIDMonitoring &&
+                    self.allowsInFlightAudioConfiguration &&
                     self.audio.configurationGeneration == configurationGeneration &&
                     configured
                 self.finishAudioStartup(generation: generation,
-                    configurationGeneration: configurationGeneration, configured: configured,
+                    configurationGeneration: configurationGeneration, configured: resolvedReady,
                     devices: devices)
                 self.audio.resolveConfigurationWaiters(
                     generation: configurationGeneration,
@@ -102,7 +136,9 @@ extension BridgeAppModel {
                 reason: "startup_complete"
             )
         }
-        startBluetoothConnections()
+        if !audio.suspensionState.suspendsHIDMonitoring {
+            startBluetoothConnections()
+        }
         AppLogger.shared.write(
             "AUDIO REBIND finished reason=startup success=\(configured) status=\(audioStatus.key) " +
                 "state={\(audio.output.diagnosticState())}"
@@ -257,7 +293,10 @@ extension BridgeAppModel {
             _ = discoveryBridge.requestMicrophoneClose()
             discoveryBridge.suspendVoiceTransferState()
         }
-        // Hardware sleep cannot be deferred for an active voice source.
+        // Hardware sleep and inactive user sessions cannot be deferred for an active voice source
+        // or in-flight audio startup enumeration.
+        audio.startupGeneration &+= 1
+        audio.startupPending = false
         audio.configurationGeneration &+= 1
         audio.cancelAllConfigurationWaiters()
         cancelVirtualAudioReleaseIfPending(trigger: "system_sleep")

@@ -9,6 +9,19 @@ struct VirtualAudioDeviceLevelObservation: Equatable {
         VirtualAudioDeviceLevelPolicy.requiresUnmute(mute: mute) ||
             VirtualAudioDeviceLevelPolicy.requiresVolumeRestore(volume: volume)
     }
+
+    func verifiedAfterRepair(from before: Self) -> Bool {
+        guard !requiresAudibilityRepair else { return false }
+        if VirtualAudioDeviceLevelPolicy.requiresUnmute(mute: before.mute), mute != false {
+            return false
+        }
+        if VirtualAudioDeviceLevelPolicy.requiresVolumeRestore(volume: before.volume) {
+            guard let volume, volume.isFinite, !VirtualAudioDeviceLevelPolicy.requiresVolumeRestore(volume: volume) else {
+                return false
+            }
+        }
+        return true
+    }
 }
 
 struct VirtualAudioDeviceAudibilitySnapshot: Equatable {
@@ -55,8 +68,8 @@ struct VirtualAudioDeviceAudibilityRepairResult: Equatable {
     var isReady: Bool {
         !applicable || (
             !writeFailed &&
-                !after.requiresAudibilityRepair &&
-                (!before.requiresAudibilityRepair || after.hasObservation)
+                after.output.verifiedAfterRepair(from: before.output) &&
+                after.input.verifiedAfterRepair(from: before.input)
         )
     }
 }

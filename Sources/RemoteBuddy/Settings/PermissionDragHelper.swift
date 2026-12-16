@@ -13,6 +13,9 @@ struct PermissionDragHelperEnvironment {
     var scheduleTimers: Bool
     var waitingDelayAfterDrag: TimeInterval
     var closeDelayAfterGrant: TimeInterval
+    var scheduleDelayed: @MainActor (TimeInterval, DispatchWorkItem) -> Void = { delay, work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
 
     @MainActor
     static let live = PermissionDragHelperEnvironment(
@@ -531,10 +534,7 @@ final class PermissionDragHelperController {
             self.close(reason: "granted")
         }
         closeWorkItem = work
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + environment.closeDelayAfterGrant,
-            execute: work
-        )
+        environment.scheduleDelayed(environment.closeDelayAfterGrant, work)
     }
 
     func handleDragStarted() {
@@ -569,10 +569,7 @@ final class PermissionDragHelperController {
                 self.cardView?.setState(.waiting)
             }
             waitingWorkItem = work
-            DispatchQueue.main.asyncAfter(
-                deadline: .now() + environment.waitingDelayAfterDrag,
-                execute: work
-            )
+            environment.scheduleDelayed(environment.waitingDelayAfterDrag, work)
         } else {
             let currentDragGeneration = UUID()
             dragGeneration = currentDragGeneration
@@ -595,10 +592,7 @@ final class PermissionDragHelperController {
                     self.cardView?.setState(.fallback)
                 }
                 waitingWorkItem = work
-                DispatchQueue.main.asyncAfter(
-                    deadline: .now() + environment.waitingDelayAfterDrag,
-                    execute: work
-                )
+                environment.scheduleDelayed(environment.waitingDelayAfterDrag, work)
             }
         }
     }

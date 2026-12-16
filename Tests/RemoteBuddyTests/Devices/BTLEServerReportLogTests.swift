@@ -947,6 +947,7 @@ struct BTLEServerReportLogTests {
 
     @Test func circuitBreakerStopsRepeatedQuickFailuresAndResetsOnReconnectOrRestart() async throws {
         let launchCount = OSAllocatedUnfairLock(initialState: 0)
+        let restartDelayCalls = OSAllocatedUnfairLock(initialState: 0)
         let circuitOpenCount = OSAllocatedUnfairLock(initialState: 0)
         let logs = OSAllocatedUnfairLock(initialState: [String]())
 
@@ -967,7 +968,10 @@ struct BTLEServerReportLogTests {
             },
             maxConsecutiveQuickFailures: 3,
             quickFailureWindow: 10.0,
-            restartDelay: { _ in 0.01 }
+            restartDelay: { _ in
+                restartDelayCalls.withLock { $0 += 1 }
+                return 0.01
+            }
         )
         defer { source.stop() }
         source.start()
@@ -975,23 +979,23 @@ struct BTLEServerReportLogTests {
         try await waitForAsyncCondition("first circuit open", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             circuitOpenCount.withLock { $0 >= 1 }
         }
-        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 3)
+        #expect(restartDelayCalls.withLock { $0 } == 2)
         #expect(logs.withLock { $0.contains("HID BTLE_LOG circuit_open failures=3") })
 
         // Unchanged target synchronization and unrelated peripheral events keep the circuit open.
         source.updatePeripherals([remote])
         source.notifyPeripheralReconnected(UUID())
-        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 3)
+        #expect(restartDelayCalls.withLock { $0 } == 2)
 
         // Confirmed reconnect of a target peripheral resets the breaker and relaunches until tripping again.
         source.notifyPeripheralReconnected(remote)
         try await waitForAsyncCondition("relaunched after reconnect and second circuit open", timeout: .seconds(15), pollInterval: .milliseconds(10)) {
             circuitOpenCount.withLock { $0 >= 2 }
         }
-        try await Task.sleep(for: .milliseconds(100))
         #expect(launchCount.withLock { $0 } == 6)
+        #expect(restartDelayCalls.withLock { $0 } == 4)
 
         // Adding a new target peripheral resets the breaker.
         source.updatePeripherals([remote, UUID()])

@@ -44,6 +44,8 @@ final class AppLogger: @unchecked Sendable {
     private static let defaultMaximumFileSize: UInt64 = 10 * 1_024 * 1_024
     private static let fileHeader = Data("Remote Buddy runtime log (UTF-8)\n".utf8)
     private static let diagnosticLogLineLimit = 300
+    private static let initialReopenBackoff: TimeInterval = 1
+    private static let maximumReopenBackoff: TimeInterval = 60
 
     private let queue = DispatchQueue(label: "RemoteBuddy.logger")
     private let enabledLock: OSAllocatedUnfairLock<Bool>
@@ -59,6 +61,9 @@ final class AppLogger: @unchecked Sendable {
     private var sessionSize: UInt64 = 0
     private var oversizedRecordWasReported = false
     private var fileLoggingStopped = false
+    private var reopenPending = false
+    private var nextReopenAttemptAt: Date?
+    private var reopenBackoffSeconds: TimeInterval = AppLogger.initialReopenBackoff
     private var nextSequence: UInt64 = 0
     private var recentRecords: [String] = []
     private var nextRecentRecordIndex = 0
@@ -215,6 +220,9 @@ final class AppLogger: @unchecked Sendable {
         sessionSize = 0
         oversizedRecordWasReported = false
         fileLoggingStopped = false
+        reopenPending = false
+        nextReopenAttemptAt = nil
+        reopenBackoffSeconds = Self.initialReopenBackoff
     }
 
     deinit {
@@ -442,6 +450,12 @@ final class AppLogger: @unchecked Sendable {
 
     private func appendRecord(message: String, date: Date) {
         guard !fileLoggingStopped else { return }
+        if reopenPending {
+            if let nextAttempt = nextReopenAttemptAt, date < nextAttempt {
+                return
+            }
+            guard attemptReopenAfterRotationFailure(at: date) else { return }
+        }
         do {
             let sequence = nextSequence
             let line = "\(formatter.string(from: date)) pid=\(metadata.processID) " +
@@ -455,7 +469,7 @@ final class AppLogger: @unchecked Sendable {
             }
             oversizedRecordWasReported = false
             if sessionSize + UInt64(record.count) > maximumFileSize {
-                try withExclusiveLogLock { try rotateCurrentSession() }
+                try withExclusiveLogLock { try rotateCurrentSession(at: date) }
             }
             try appendAtomically(record)
             if recentRecords.count < Self.diagnosticLogLineLimit {
@@ -470,7 +484,49 @@ final class AppLogger: @unchecked Sendable {
         }
     }
 
-    private func rotateCurrentSession() throws {
+    private func scheduleReopenBackoff(from date: Date) {
+        reopenPending = true
+        nextReopenAttemptAt = date.addingTimeInterval(reopenBackoffSeconds)
+        reopenBackoffSeconds = min(Self.maximumReopenBackoff, reopenBackoffSeconds * 2)
+    }
+
+    private func resetReopenBackoff() {
+        reopenPending = false
+        nextReopenAttemptAt = nil
+        reopenBackoffSeconds = Self.initialReopenBackoff
+    }
+
+    private func attemptReopenAfterRotationFailure(at date: Date) -> Bool {
+        do {
+            try withExclusiveLogLock {
+                let descriptor = Darwin.open(
+                    logURL.path,
+                    O_CREAT | O_EXCL | O_RDWR | O_APPEND | O_CLOEXEC | O_NOFOLLOW,
+                    mode_t(S_IRUSR | S_IWUSR)
+                )
+                guard descriptor >= 0 else { throw POSIXError(.EIO) }
+                guard flock(descriptor, LOCK_SH | LOCK_NB) == 0 else {
+                    _ = Darwin.close(descriptor)
+                    throw POSIXError(.EIO)
+                }
+                sessionDescriptor = descriptor
+                sessionSize = 0
+                try appendAtomically(Self.fileHeader)
+            }
+            resetReopenBackoff()
+            return true
+        } catch {
+            if sessionDescriptor >= 0 {
+                _ = Darwin.close(sessionDescriptor)
+                sessionDescriptor = -1
+            }
+            scheduleReopenBackoff(from: date)
+            diagnose("session_reopen_failed", error: error)
+            return false
+        }
+    }
+
+    private func rotateCurrentSession(at date: Date) throws {
         var current = stat(), owned = stat()
         guard sessionDescriptor >= 0,
               fstat(sessionDescriptor, &owned) == 0,
@@ -487,15 +543,31 @@ final class AppLogger: @unchecked Sendable {
         let descriptor = Darwin.open(logURL.path,
             O_CREAT | O_EXCL | O_RDWR | O_APPEND | O_CLOEXEC | O_NOFOLLOW,
             mode_t(S_IRUSR | S_IWUSR))
-        guard descriptor >= 0 else { throw POSIXError(.EIO) }
+        guard descriptor >= 0 else {
+            scheduleReopenBackoff(from: date)
+            throw POSIXError(.EIO)
+        }
         guard flock(descriptor, LOCK_SH | LOCK_NB) == 0 else {
             _ = Darwin.close(descriptor)
+            scheduleReopenBackoff(from: date)
             throw POSIXError(.EIO)
         }
         sessionDescriptor = descriptor
         sessionSize = 0
-        try appendAtomically(Self.fileHeader)
-        try retireOldSessions(archiveCount: archiveCount, handler: nil)
+        resetReopenBackoff()
+        do {
+            try appendAtomically(Self.fileHeader)
+        } catch {
+            _ = Darwin.close(sessionDescriptor)
+            sessionDescriptor = -1
+            scheduleReopenBackoff(from: date)
+            throw error
+        }
+        do {
+            try retireOldSessions(archiveCount: archiveCount, handler: retirementHandler)
+        } catch {
+            diagnose("session_retirement_failed", error: error)
+        }
     }
 
     private func appendAtomically(_ data: Data) throws {

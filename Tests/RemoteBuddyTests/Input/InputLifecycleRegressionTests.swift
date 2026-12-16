@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import os
 import Testing
 @testable import RemoteBuddy
 
@@ -111,31 +112,64 @@ struct InputLifecycleRegressionTests {
 
     @Test(arguments: [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput])
     func tapRecoveryReturnsBeforePermissionChecksAndDoesNotReviveStoppedPorts(type: CGEventType) {
-        var work: [() -> Void] = []
-        var current = true
-        var permissionChecks = 0, enables = 0, stops = 0
-        EventTapPort.deferRecovery(type: type, dispatch: { work.append($0) },
-            isCurrent: { current }, permissionsGranted: { permissionChecks += 1; return true },
-            enable: { enables += 1 }, stop: { stops += 1 })
-        #expect(permissionChecks == 0 && enables == 0 && stops == 0)
-        current = false
-        work.removeFirst()()
-        #expect(permissionChecks == 0 && enables == 0 && stops == 0)
+        struct RecorderState {
+            var work: [@Sendable () -> Void] = []
+            var current = true
+            var permissionChecks = 0
+            var enables = 0
+            var stops = 0
+        }
+        let state = OSAllocatedUnfairLock(initialState: RecorderState())
+        EventTapPort.deferRecovery(
+            type: type,
+            dispatch: { block in state.withLock { $0.work.append(block) } },
+            isCurrent: { state.withLock { $0.current } },
+            permissionsGranted: {
+                state.withLock { $0.permissionChecks += 1 }
+                return true
+            },
+            enable: { state.withLock { $0.enables += 1 } },
+            stop: { state.withLock { $0.stops += 1 } }
+        )
+        let before = state.withLock { ($0.permissionChecks, $0.enables, $0.stops) }
+        #expect(before == (0, 0, 0))
+        let pending = state.withLock { recorder -> (@Sendable () -> Void) in
+            recorder.current = false
+            return recorder.work.removeFirst()
+        }
+        pending()
+        let after = state.withLock { ($0.permissionChecks, $0.enables, $0.stops) }
+        #expect(after == (0, 0, 0))
     }
 
     @Test(arguments: [false, true])
     func bothTapDisableNotificationsRecoverOnlyWithPermission(granted: Bool) {
-        var work: [() -> Void] = []
-        var enables = 0, stops = 0, checks = 0
-        for type in [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput] {
-            EventTapPort.deferRecovery(type: type, dispatch: { work.append($0) },
-                isCurrent: { true }, permissionsGranted: { checks += 1; return granted },
-                enable: { enables += 1 }, stop: { stops += 1 })
-            work.removeFirst()()
+        struct RecorderState {
+            var work: [@Sendable () -> Void] = []
+            var enables = 0
+            var stops = 0
+            var checks = 0
         }
-        #expect(checks == 2)
-        #expect(enables == (granted ? 2 : 0))
-        #expect(stops == (granted ? 0 : 2))
+        let state = OSAllocatedUnfairLock(initialState: RecorderState())
+        for type in [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput] {
+            EventTapPort.deferRecovery(
+                type: type,
+                dispatch: { block in state.withLock { $0.work.append(block) } },
+                isCurrent: { true },
+                permissionsGranted: {
+                    state.withLock { $0.checks += 1 }
+                    return granted
+                },
+                enable: { state.withLock { $0.enables += 1 } },
+                stop: { state.withLock { $0.stops += 1 } }
+            )
+            let pending = state.withLock { $0.work.removeFirst() }
+            pending()
+        }
+        let counts = state.withLock { ($0.checks, $0.enables, $0.stops) }
+        #expect(counts.0 == 2)
+        #expect(counts.1 == (granted ? 2 : 0))
+        #expect(counts.2 == (granted ? 0 : 2))
     }
 
     @Test func revokedPermissionsClearSharedFilterBeforeInputReset() throws {

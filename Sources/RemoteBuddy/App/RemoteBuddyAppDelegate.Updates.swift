@@ -65,18 +65,22 @@ extension RemoteBuddyAppDelegate {
     }
 
     @objc func checkForUpdates() {
-        packageFallbackCoordinator.resetForManualCheck()
-        if !updater.sessionInProgress {
-            updateUserDriver.clearFallbackState()
+        if updater.sessionInProgress {
+            updateUserDriver.showUpdateInFocus()
+            return
         }
+        packageFallbackCoordinator.resetForManualCheck()
+        updateUserDriver.clearFallbackState()
         performUpdateCheck(.userInitiated)
     }
 
     func installAvailableUpdate(_ update: AvailableUpdateInformation) {
-        packageFallbackCoordinator.resetForManualCheck()
-        if !updater.sessionInProgress {
-            updateUserDriver.prepareForConfirmedInstall(update)
+        if updater.sessionInProgress {
+            updateUserDriver.showUpdateInFocus()
+            return
         }
+        packageFallbackCoordinator.resetForManualCheck()
+        updateUserDriver.prepareForConfirmedInstall(update)
         performUpdateCheck(.userInitiated)
     }
 
@@ -85,9 +89,17 @@ extension RemoteBuddyAppDelegate {
     }
 
     func performUpdateCheck(_ purpose: UpdateCheckPurpose) {
+        if updater.sessionInProgress {
+            if case .userInitiated = purpose { updateUserDriver.showUpdateInFocus() }
+            return
+        }
         updateCheckTask?.cancel()
         updateCheckTask = Task { [weak self] in
             guard let self else { return }
+            if updater.sessionInProgress {
+                if case .userInitiated = purpose { updateUserDriver.showUpdateInFocus() }
+                return
+            }
             updateInformation.beginChecking(timeoutEnabled: purpose.usesInformationTimeout)
             guard updateFeedSelection.feedURLString != nil else {
                 updateInformation.setUnavailable()
@@ -113,6 +125,39 @@ extension RemoteBuddyAppDelegate {
         }
     }
 
+    enum NoUpdateFoundOutcome: Equatable {
+        case upToDate
+        case unavailable(reason: String)
+    }
+
+    static func classifyNoUpdateFoundError(_ error: Error) -> NoUpdateFoundOutcome {
+        let nsError = error as NSError
+        if let rawReason = (nsError.userInfo[SPUNoUpdateFoundReasonKey] as? NSNumber)?.int32Value,
+           let reason = SPUNoUpdateFoundReason(rawValue: rawReason)
+        {
+            switch reason {
+            case .onLatestVersion, .onNewerThanLatestVersion:
+                return .upToDate
+            case .systemIsTooOld:
+                return .unavailable(reason: "system_is_too_old")
+            case .systemIsTooNew:
+                return .unavailable(reason: "system_is_too_new")
+            case .hardwareDoesNotSupportARM64:
+                return .unavailable(reason: "hardware_does_not_support_arm64")
+            case .unknown:
+                return .unavailable(reason: "unknown")
+            @unknown default:
+                return .unavailable(reason: "reason_\(rawReason)")
+            }
+        }
+        if nsError.domain == SUSparkleErrorDomain,
+           nsError.code == Int(SUError.noUpdateError.rawValue)
+        {
+            return .upToDate
+        }
+        return .unavailable(reason: "error_code_\(nsError.code)")
+    }
+
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
         updateInformation.setAvailable(
             displayVersion: item.displayVersionString,
@@ -126,7 +171,16 @@ extension RemoteBuddyAppDelegate {
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
-        updateInformation.setUpToDate()
+        switch Self.classifyNoUpdateFoundError(error) {
+        case .upToDate:
+            updateInformation.setUpToDate()
+        case let .unavailable(reason):
+            updateInformation.setUnavailable()
+            AppLogger.shared.write(
+                "UPDATE CHECK no_update_unavailable reason=\(AppLogger.stableToken(reason)) " +
+                    AppLogger.errorFields(error)
+            )
+        }
     }
 
     func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {

@@ -75,12 +75,20 @@ enum RemoteBuddyApp {
                 )?.activate(options: [.activateAllWindows])
                 return
             case let .failed(reason):
+                AppLogger.shared.write(
+                    "APP LAUNCH single_instance_lock_failed reason=\(AppLogger.stableToken(reason))"
+                )
+                AppLogger.shared.flush()
                 fputs("Single-instance lock unavailable: \(reason)\n", stderr)
-                return
+                exit(EXIT_FAILURE)
             }
         } else {
+            AppLogger.shared.write(
+                "APP LAUNCH single_instance_lock_failed reason=application_support_missing"
+            )
+            AppLogger.shared.flush()
             fputs("Single-instance lock unavailable: application_support_missing\n", stderr)
-            return
+            exit(EXIT_FAILURE)
         }
 
         if let existingApplication = ApplicationInstanceGuard.existingApplication(

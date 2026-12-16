@@ -85,7 +85,7 @@ enum GoogleStreamerGY3LEDescriptor {
         allowsHIDSeizure: true,
         hasHardwareVoiceKey: false,
         supportsSmartToggleVoiceButton: true,
-        supportsBluetoothLogKeyRecovery: true,
+        supportsBluetoothLogKeyRecovery: false,
         allowsHIDIdentityFallbackWithoutNameMatch: true
     )
 }

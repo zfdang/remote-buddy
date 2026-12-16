@@ -7,6 +7,24 @@ enum BluetoothLoggingProfileStatus: String, Equatable, Sendable {
     case notInstalled = "not_installed"
 }
 
+struct BluetoothLoggingProfileSupportDetails: Equatable, Sendable {
+    let hasDefaultOptions: Bool
+    let hasBTLEServer: Bool
+    let hasBluetoothd: Bool
+
+    var isRecoveryReady: Bool {
+        hasDefaultOptions || (hasBTLEServer && hasBluetoothd)
+    }
+
+    var missingCategories: [String] {
+        guard !isRecoveryReady else { return [] }
+        var missing: [String] = []
+        if !hasBTLEServer { missing.append("BTLEServer") }
+        if !hasBluetoothd { missing.append("bluetoothd") }
+        return missing
+    }
+}
+
 enum BluetoothLoggingProfileService {
     static let profileResourceName = "RemoteBuddy-BluetoothLogging"
     static let profileSubdirectory = "Profiles"
@@ -23,8 +41,13 @@ enum BluetoothLoggingProfileService {
     }
 
     /// Parses `profiles list -output stdout-xml` output to check whether any
-    /// installed configuration profile enables private data for `com.apple.bluetooth`.
+    /// installed configuration profile enables private Debug logging for `com.apple.bluetooth`
+    /// (either via `DEFAULT-OPTIONS` or both `BTLEServer` and `bluetoothd`).
     static func isBluetoothPrivateLoggingInstalled(profilesXMLData: Data) -> Bool {
+        inspectBluetoothLoggingDetails(fromProfilesXMLData: profilesXMLData)?.isRecoveryReady == true
+    }
+
+    static func inspectBluetoothLoggingDetails(fromProfilesXMLData profilesXMLData: Data) -> BluetoothLoggingProfileSupportDetails? {
         guard !profilesXMLData.isEmpty,
               let plist = try? PropertyListSerialization.propertyList(
                   from: profilesXMLData,
@@ -32,26 +55,31 @@ enum BluetoothLoggingProfileService {
                   format: nil
               ) as? [String: Any]
         else {
-            return false
+            return nil
         }
+        var hasDefaultOptions = false
+        var hasBTLEServer = false
+        var hasBluetoothd = false
         for value in plist.values {
             guard let profiles = value as? [[String: Any]] else { continue }
             for profile in profiles {
                 guard let items = profile["ProfileItems"] as? [[String: Any]] else { continue }
                 for item in items {
                     guard (item["PayloadType"] as? String) == "com.apple.system.logging",
-                          let content = item["PayloadContent"] as? [String: Any]
+                          let content = item["PayloadContent"] as? [String: Any],
+                          let details = inspectBluetoothLoggingDetails(inPayloadContent: content)
                     else { continue }
-                    if let bluetooth = (content["Subsystems"] as? [String: Any])?["com.apple.bluetooth"] as? [String: Any] {
-                        if enablesPrivateDebugLogging(bluetooth["DEFAULT-OPTIONS"] as? [String: Any]) ||
-                            enablesPrivateDebugLogging(bluetooth["BTLEServer"] as? [String: Any]) {
-                            return true
-                        }
-                    }
+                    hasDefaultOptions = hasDefaultOptions || details.hasDefaultOptions
+                    hasBTLEServer = hasBTLEServer || details.hasBTLEServer
+                    hasBluetoothd = hasBluetoothd || details.hasBluetoothd
                 }
             }
         }
-        return false
+        return BluetoothLoggingProfileSupportDetails(
+            hasDefaultOptions: hasDefaultOptions,
+            hasBTLEServer: hasBTLEServer,
+            hasBluetoothd: hasBluetoothd
+        )
     }
 
     private static func isTruthyFlag(_ value: Any?) -> Bool {
@@ -106,26 +134,41 @@ enum BluetoothLoggingProfileService {
         return nil
     }
 
-    private static func inspectBluetoothLoggingSupport(inPayloadContent content: [String: Any]) -> Bool? {
+    private static func inspectBluetoothLoggingDetails(inPayloadContent content: [String: Any]) -> BluetoothLoggingProfileSupportDetails? {
         guard let rawSubsystems = content["Subsystems"] else {
-            return false
+            return BluetoothLoggingProfileSupportDetails(
+                hasDefaultOptions: false,
+                hasBTLEServer: false,
+                hasBluetoothd: false
+            )
         }
         guard let subsystems = rawSubsystems as? [String: Any] else {
             return nil
         }
         guard let rawBluetooth = subsystems["com.apple.bluetooth"] else {
-            return false
+            return BluetoothLoggingProfileSupportDetails(
+                hasDefaultOptions: false,
+                hasBTLEServer: false,
+                hasBluetoothd: false
+            )
         }
         guard let bluetooth = rawBluetooth as? [String: Any] else {
             return nil
         }
-        for key in ["DEFAULT-OPTIONS", "BTLEServer"] {
+        for key in ["DEFAULT-OPTIONS", "BTLEServer", "bluetoothd"] {
             if let entry = bluetooth[key], !(entry is [String: Any]) {
                 return nil
             }
         }
-        return enablesPrivateDebugLogging(bluetooth["DEFAULT-OPTIONS"] as? [String: Any]) ||
-            enablesPrivateDebugLogging(bluetooth["BTLEServer"] as? [String: Any])
+        return BluetoothLoggingProfileSupportDetails(
+            hasDefaultOptions: enablesPrivateDebugLogging(bluetooth["DEFAULT-OPTIONS"] as? [String: Any]),
+            hasBTLEServer: enablesPrivateDebugLogging(bluetooth["BTLEServer"] as? [String: Any]),
+            hasBluetoothd: enablesPrivateDebugLogging(bluetooth["bluetoothd"] as? [String: Any])
+        )
+    }
+
+    private static func inspectBluetoothLoggingSupport(inPayloadContent content: [String: Any]) -> Bool? {
+        inspectBluetoothLoggingDetails(inPayloadContent: content)?.isRecoveryReady
     }
 
     static func status(fromSystemProfilerXMLData xmlData: Data) -> BluetoothLoggingProfileStatus {

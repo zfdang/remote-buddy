@@ -10,9 +10,28 @@ import os
 /// Unlike the G9N9N production recovery reader, this probe reader does not restrict report
 /// shapes to G9N9N layouts so unknown remotes' 1–16 byte reports can be observed and logged.
 final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
-    enum Event: Sendable {
-        case report(reportID: UInt32, data: Data)
-        case redacted(reportID: UInt32)
+    enum AttributionResult: Equatable, Sendable {
+        case attributed(peripheral: UUID, dispatchDeltaMilliseconds: Int)
+        case unattributed(reason: String, candidatePeripherals: [UUID], dispatchDeltaMilliseconds: Int?)
+    }
+
+    enum Event: Sendable, Equatable {
+        case report(
+            reportID: UInt32,
+            data: Data,
+            attributedToTarget: Bool,
+            peripheralUUID: UUID?,
+            dispatchDeltaMilliseconds: Int?,
+            attributionReason: String
+        )
+        case redacted(
+            reportID: UInt32,
+            attributedToTarget: Bool,
+            peripheralUUID: UUID?,
+            dispatchDeltaMilliseconds: Int?,
+            attributionReason: String
+        )
+        case terminated(reason: String)
     }
 
     private let targetPeripheral: UUID?
@@ -63,6 +82,10 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         queue.sync {
             resourceLock.withLock { $0.process?.processIdentifier }
         }
+    }
+
+    var isRunningForTesting: Bool {
+        resourceLock.withLock { $0.running }
     }
 
     func start() {
@@ -132,7 +155,16 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         } catch {
             try? pipe.fileHandleForWriting.close()
             try? output.close()
-            resourceLock.withLock { $0.running = false }
+            let wasRunning = resourceLock.withLock { state -> Bool in
+                let previous = state.running
+                state.running = false
+                return previous
+            }
+            if wasRunning {
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.terminated(reason: "launch_failed"))
+                }
+            }
         }
     }
 
@@ -154,7 +186,20 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
                 }
             )
         } else if bytesRead == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+            let reason = bytesRead == 0 ? "eof" : "read_error_\(errno)"
+            let wasRunning = resourceLock.withLock { state -> Bool in
+                let previous = state.running
+                state.running = false
+                return previous
+            }
             releaseResources()
+            lineBuffer.reset()
+            pendingIndications.removeAll()
+            if wasRunning {
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.terminated(reason: reason))
+                }
+            }
         }
     }
 
@@ -170,20 +215,124 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
 
         case let .redactedReport(reportID, timestamp):
             pendingIndications.removeAll { timestamp - $0.timestamp > BTLEServerReportLog.attributionWindow }
-            let matchedTarget = isAttributedToTarget(at: timestamp, allowUnattributedWhenRedacted: true)
-            guard matchedTarget else { return }
-            DispatchQueue.main.async { [onEvent] in
-                onEvent(.redacted(reportID: reportID))
+            let attribution = Self.consumeAttributionResult(
+                at: timestamp,
+                targetPeripheral: targetPeripheral,
+                pendingIndications: &pendingIndications,
+                allowUnattributedWhenRedacted: true
+            )
+            switch attribution {
+            case let .attributed(peripheral, deltaMs):
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.redacted(
+                        reportID: reportID,
+                        attributedToTarget: true,
+                        peripheralUUID: peripheral,
+                        dispatchDeltaMilliseconds: deltaMs,
+                        attributionReason: "matched_indication"
+                    ))
+                }
+            case let .unattributed(reason, candidates, deltaMs):
+                guard reason != "different_peripheral" else { return }
+                let candidate = candidates.count == 1 ? candidates[0] : nil
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.redacted(
+                        reportID: reportID,
+                        attributedToTarget: false,
+                        peripheralUUID: candidate,
+                        dispatchDeltaMilliseconds: deltaMs,
+                        attributionReason: reason
+                    ))
+                }
             }
 
         case let .report(report, timestamp):
             pendingIndications.removeAll { timestamp - $0.timestamp > BTLEServerReportLog.attributionWindow }
-            let matchedTarget = isAttributedToTarget(at: timestamp, allowUnattributedWhenRedacted: false)
-            guard matchedTarget else { return }
-            DispatchQueue.main.async { [onEvent] in
-                onEvent(.report(reportID: report.reportID, data: report.data))
+            let attribution = Self.consumeAttributionResult(
+                at: timestamp,
+                targetPeripheral: targetPeripheral,
+                pendingIndications: &pendingIndications,
+                allowUnattributedWhenRedacted: false
+            )
+            switch attribution {
+            case let .attributed(peripheral, deltaMs):
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.report(
+                        reportID: report.reportID,
+                        data: report.data,
+                        attributedToTarget: true,
+                        peripheralUUID: peripheral,
+                        dispatchDeltaMilliseconds: deltaMs,
+                        attributionReason: "matched_indication"
+                    ))
+                }
+            case let .unattributed(reason, candidates, deltaMs):
+                guard reason != "different_peripheral" else { return }
+                let candidate = candidates.count == 1 ? candidates[0] : nil
+                let fullReason: String
+                if candidates.count > 1 {
+                    let joined = candidates.map(\.uuidString).joined(separator: ",")
+                    fullReason = "\(reason):\(joined)"
+                } else {
+                    fullReason = reason
+                }
+                DispatchQueue.main.async { [onEvent] in
+                    onEvent(.report(
+                        reportID: report.reportID,
+                        data: report.data,
+                        attributedToTarget: false,
+                        peripheralUUID: candidate,
+                        dispatchDeltaMilliseconds: deltaMs,
+                        attributionReason: fullReason
+                    ))
+                }
             }
         }
+    }
+
+    static func consumeAttributionResult(
+        at timestamp: TimeInterval,
+        targetPeripheral: UUID?,
+        pendingIndications: inout [(peripheral: UUID, timestamp: TimeInterval)],
+        allowUnattributedWhenRedacted: Bool
+    ) -> AttributionResult {
+        let validIndices = pendingIndications.indices.filter { index in
+            let delta = timestamp - pendingIndications[index].timestamp
+            return delta >= -0.005 && delta <= BTLEServerReportLog.attributionWindow
+        }
+        if !validIndices.isEmpty {
+            let distinct = Set(validIndices.map { pendingIndications[$0].peripheral })
+            guard distinct.count == 1, let only = distinct.first else {
+                let sortedCandidates = Array(distinct).sorted { $0.uuidString < $1.uuidString }
+                return .unattributed(
+                    reason: "ambiguous_multiple_peripherals",
+                    candidatePeripherals: sortedCandidates,
+                    dispatchDeltaMilliseconds: nil
+                )
+            }
+            let matchedIndication = pendingIndications.remove(at: validIndices[0])
+            let deltaMs = Int(((timestamp - matchedIndication.timestamp) * 1_000).rounded())
+            if let targetPeripheral, only != targetPeripheral {
+                return .unattributed(
+                    reason: "different_peripheral",
+                    candidatePeripherals: [only],
+                    dispatchDeltaMilliseconds: deltaMs
+                )
+            }
+            return .attributed(peripheral: only, dispatchDeltaMilliseconds: deltaMs)
+        }
+        if allowUnattributedWhenRedacted {
+            return .unattributed(
+                reason: "redacted_without_indication",
+                candidatePeripherals: [],
+                dispatchDeltaMilliseconds: nil
+            )
+        }
+        return .unattributed(
+            reason: "missing_dispatch_indication",
+            candidatePeripherals: [],
+            dispatchDeltaMilliseconds: nil
+        )
     }
 
     static func consumeAttribution(
@@ -192,25 +341,17 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         pendingIndications: inout [(peripheral: UUID, timestamp: TimeInterval)],
         allowUnattributedWhenRedacted: Bool
     ) -> Bool {
-        let validIndices = pendingIndications.indices.filter { index in
-            let delta = timestamp - pendingIndications[index].timestamp
-            return delta >= -0.005 && delta <= BTLEServerReportLog.attributionWindow
-        }
-        if !validIndices.isEmpty {
-            let distinct = Set(validIndices.map { pendingIndications[$0].peripheral })
-            guard distinct.count == 1, let only = distinct.first else { return false }
-            pendingIndications.remove(at: validIndices[0])
-            if let targetPeripheral {
-                return only == targetPeripheral
-            }
+        switch consumeAttributionResult(
+            at: timestamp,
+            targetPeripheral: targetPeripheral,
+            pendingIndications: &pendingIndications,
+            allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
+        ) {
+        case .attributed:
             return true
+        case let .unattributed(reason, _, _):
+            return allowUnattributedWhenRedacted && reason == "redacted_without_indication"
         }
-        // When the logging profile is not installed, bluetoothd also redacts the peripheral UUID.
-        if allowUnattributedWhenRedacted {
-            return true
-        }
-        // Accept dispatch-less all-zero release reports when no other device was active.
-        return pendingIndications.isEmpty && targetPeripheral == nil
     }
 
     static func isAttributedToTarget(
@@ -224,15 +365,6 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             at: timestamp,
             targetPeripheral: targetPeripheral,
             pendingIndications: &copy,
-            allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
-        )
-    }
-
-    private func isAttributedToTarget(at timestamp: TimeInterval, allowUnattributedWhenRedacted: Bool) -> Bool {
-        Self.consumeAttribution(
-            at: timestamp,
-            targetPeripheral: targetPeripheral,
-            pendingIndications: &pendingIndications,
             allowUnattributedWhenRedacted: allowUnattributedWhenRedacted
         )
     }

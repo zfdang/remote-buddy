@@ -428,11 +428,67 @@ struct BTLEServerReportLogTests {
         </dict>
         </plist>
         """.data(using: .utf8)!
+        let btServerAndBluetoothdDebugXML = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>_computerlevel</key>
+            <array>
+                <dict>
+                    <key>ProfileItems</key>
+                    <array>
+                        <dict>
+                            <key>PayloadType</key>
+                            <string>com.apple.system.logging</string>
+                            <key>PayloadContent</key>
+                            <dict>
+                                <key>Subsystems</key>
+                                <dict>
+                                    <key>com.apple.bluetooth</key>
+                                    <dict>
+                                        <key>BTLEServer</key>
+                                        <dict>
+                                            <key>Enable-Private-Data</key>
+                                            <true/>
+                                            <key>Level</key>
+                                            <dict>
+                                                <key>Enable</key>
+                                                <string>debug</string>
+                                            </dict>
+                                        </dict>
+                                        <key>bluetoothd</key>
+                                        <dict>
+                                            <key>Enable-Private-Data</key>
+                                            <true/>
+                                            <key>Level</key>
+                                            <dict>
+                                                <key>Enable</key>
+                                                <string>Debug</string>
+                                            </dict>
+                                        </dict>
+                                    </dict>
+                                </dict>
+                            </dict>
+                        </dict>
+                    </array>
+                </dict>
+            </array>
+        </dict>
+        </plist>
+        """.data(using: .utf8)!
+
         #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: bluetoothWithoutDebugLevelXML))
         #expect(BluetoothLoggingProfileService.status(fromProfilesXMLData: bluetoothWithoutDebugLevelXML) == .notInstalled)
         #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: systemOnlyLoggingXML))
         #expect(BluetoothLoggingProfileService.status(fromProfilesXMLData: systemOnlyLoggingXML) == .notInstalled)
-        #expect(BluetoothLoggingProfileService.status(fromProfilesXMLData: btServerDebugCaseInsensitiveXML) == .installed)
+        // BTLEServer alone without bluetoothd redacts peripheral UUID indications and cannot attribute reports.
+        #expect(!BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: btServerDebugCaseInsensitiveXML))
+        #expect(BluetoothLoggingProfileService.status(fromProfilesXMLData: btServerDebugCaseInsensitiveXML) == .notInstalled)
+        #expect(BluetoothLoggingProfileService.inspectBluetoothLoggingDetails(fromProfilesXMLData: btServerDebugCaseInsensitiveXML)?.missingCategories == ["bluetoothd"])
+        // Both BTLEServer and bluetoothd enabled satisfies recovery readiness.
+        #expect(BluetoothLoggingProfileService.isBluetoothPrivateLoggingInstalled(profilesXMLData: btServerAndBluetoothdDebugXML))
+        #expect(BluetoothLoggingProfileService.status(fromProfilesXMLData: btServerAndBluetoothdDebugXML) == .installed)
 
         let unrelatedComputerLevelXML = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -1019,5 +1075,26 @@ struct BTLEServerReportLogTests {
         #expect(drops.last?.reason == "tainted_by_other_peripheral")
         #expect(drops.last?.reportID == 1)
         #expect(drops.last?.isRelease == true)
+    }
+
+    @Test func bluetoothLogKeyRecoveryPolicyIsRestrictedStrictlyToChromecastG9N9N() {
+        #expect(ChromecastG9N9NDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+        #expect(!GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+
+        let gy3leProfile = RemoteDeviceProfile(
+            model: .googleStreamerVoiceRemote,
+            bluetoothIdentifier: UUID(),
+            hidInputMode: .bluetoothLogRecovery,
+            mappings: AppSettings.defaultMappings(for: .googleStreamerVoiceRemote)
+        )
+        #expect(gy3leProfile.effectiveHIDInputMode == .full)
+
+        let g9n9nProfile = RemoteDeviceProfile(
+            model: .chromecastVoiceRemote,
+            bluetoothIdentifier: UUID(),
+            hidInputMode: .bluetoothLogRecovery,
+            mappings: AppSettings.defaultMappings(for: .chromecastVoiceRemote)
+        )
+        #expect(g9n9nProfile.effectiveHIDInputMode == .bluetoothLogRecovery)
     }
 }

@@ -135,6 +135,8 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private var localKeyEventMonitor: Any?
     private var btleServerLogReader: NewRemoteProbeBTLEServerReader?
     private(set) var btleLogCaptureGeneration: UInt64 = 0
+    private var btleLogProfileRefreshTask: Task<Void, Never>?
+    private var btleLogProfileRefreshGeneration: UInt64 = 0
 
     private static let discoveryServiceUUIDs: [CBUUID] = [
         CBUUID(string: ATVVProtocol.serviceUUID),
@@ -233,6 +235,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         voiceMicOpenDelayTask = nil
         voiceMicOpenFallbackTask?.cancel()
         voiceMicOpenFallbackTask = nil
+        btleLogProfileRefreshTask?.cancel()
+        btleLogProfileRefreshTask = nil
+        btleLogProfileRefreshGeneration &+= 1
         pendingHostMicOpenAfterReconnect = false
         shouldMaintainBLEConnection = false
         isReconnectingBLE = false
@@ -469,9 +474,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     }
 
     func refreshBTLELogProfileStatus() {
-        Task { @MainActor [weak self] in
+        btleLogProfileRefreshTask?.cancel()
+        btleLogProfileRefreshGeneration &+= 1
+        let generation = btleLogProfileRefreshGeneration
+        btleLogProfileRefreshTask = Task { @MainActor [weak self] in
             let status = await BluetoothLoggingProfileService.detectInstalledStatus()
-            self?.btleLogProfileStatus = status
+            guard let self, !Task.isCancelled, self.btleLogProfileRefreshGeneration == generation else { return }
+            self.btleLogProfileStatus = status
+            self.btleLogProfileRefreshTask = nil
         }
     }
 
@@ -512,31 +522,47 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         _ event: NewRemoteProbeBTLEServerReader.Event,
         generation: UInt64
     ) {
+        guard generation == btleLogCaptureGeneration else { return }
+        if case let .terminated(reason) = event {
+            btleServerLogReader = nil
+            btleLogCaptureEnabled = false
+            log("BTLE_LOG capture terminated reason=\(reason)")
+            return
+        }
         guard btleLogCaptureEnabled,
-              generation == btleLogCaptureGeneration,
               step == .captureStandardButtons || step == .captureCustomButtons
         else { return }
         let elapsed = elapsedMs(since: buttonCaptureStartUptime)
         let sample: NewRemoteProbeBTLEServerEvent
         switch event {
-        case let .report(reportID, data):
+        case let .report(reportID, data, attributedToTarget, peripheralUUID, dispatchDeltaMilliseconds, attributionReason):
             let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
             sample = NewRemoteProbeBTLEServerEvent(
                 elapsedMilliseconds: elapsed,
                 reportID: Int(reportID),
                 byteCount: data.count,
                 rawHex: hex,
-                isRedacted: false
+                isRedacted: false,
+                attributedToTarget: attributedToTarget,
+                peripheralUUID: peripheralUUID?.uuidString,
+                dispatchDeltaMilliseconds: dispatchDeltaMilliseconds,
+                attributionReason: attributionReason
             )
-        case let .redacted(reportID):
+        case let .redacted(reportID, attributedToTarget, peripheralUUID, dispatchDeltaMilliseconds, attributionReason):
             btleLogRedactedObserved = true
             sample = NewRemoteProbeBTLEServerEvent(
                 elapsedMilliseconds: elapsed,
                 reportID: Int(reportID),
                 byteCount: nil,
                 rawHex: nil,
-                isRedacted: true
+                isRedacted: true,
+                attributedToTarget: attributedToTarget,
+                peripheralUUID: peripheralUUID?.uuidString,
+                dispatchDeltaMilliseconds: dispatchDeltaMilliseconds,
+                attributionReason: attributionReason
             )
+        case .terminated:
+            return
         }
 
         if step == .captureCustomButtons {
@@ -764,15 +790,14 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         default: "other"
         }
         let keyCode = Int(event.keyCode)
-        let chars = event.type == .flagsChanged ? nil : event.charactersIgnoringModifiers
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue
         let modsHex = mods == 0 ? nil : String(format: "0x%X", mods)
         return NewRemoteProbeMacOSKeyEvent(
             elapsedMilliseconds: elapsed,
             kind: kind,
             keyCode: keyCode,
-            keyName: Self.macOSKeyName(for: keyCode, characters: chars),
-            characters: chars,
+            keyName: Self.macOSKeyName(for: keyCode),
+            characters: nil,
             modifiersHex: modsHex,
             nxKeyType: nil,
             nxKeyState: nil
@@ -1353,7 +1378,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         return names.isEmpty ? ["none"] : names
     }
 
-    private static func macOSKeyName(for keyCode: Int, characters: String?) -> String {
+    static func macOSKeyName(for keyCode: Int) -> String {
         switch keyCode {
         case 36: return "Return"
         case 48: return "Tab"
@@ -1371,12 +1396,6 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case 125: return "DownArrow"
         case 126: return "UpArrow"
         default:
-            if let characters, !characters.isEmpty {
-                let scalar = characters.unicodeScalars.first!
-                if scalar.value >= 0x20 && scalar.value != 0x7F {
-                    return characters
-                }
-            }
             return "Key\(keyCode)"
         }
     }

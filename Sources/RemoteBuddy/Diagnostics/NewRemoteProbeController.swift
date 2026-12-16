@@ -824,14 +824,15 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         default: "other"
         }
         let keyCode = Int(event.keyCode)
+        let chars = event.type == .flagsChanged ? nil : event.charactersIgnoringModifiers
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue
         let modsHex = mods == 0 ? nil : String(format: "0x%X", mods)
         return NewRemoteProbeMacOSKeyEvent(
             elapsedMilliseconds: elapsed,
             kind: kind,
             keyCode: keyCode,
-            keyName: Self.macOSKeyName(for: keyCode),
-            characters: nil,
+            keyName: Self.macOSKeyName(for: keyCode, characters: chars),
+            characters: chars,
             modifiersHex: modsHex,
             nxKeyType: nil,
             nxKeyState: nil
@@ -1417,7 +1418,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         return names.isEmpty ? ["none"] : names
     }
 
-    static func macOSKeyName(for keyCode: Int) -> String {
+    static func macOSKeyName(for keyCode: Int, characters: String?) -> String {
         switch keyCode {
         case 36: return "Return"
         case 48: return "Tab"
@@ -1435,18 +1436,10 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case 125: return "DownArrow"
         case 126: return "UpArrow"
         default:
-            guard let code = UInt16(exactly: keyCode) else {
-                return "Key\(keyCode)"
-            }
-            if let modifier = StandaloneKeyboardModifier.allCases.first(where: { $0.keyCode == code }) {
-                return modifier.keyLabel.replacingOccurrences(of: " ", with: "")
-            }
-            if let label = StandardKeyboardKey.staticKeyLabel(forKeyCode: code) {
-                switch label {
-                case "−": return "-"
-                case "×": return "*"
-                default: return label.replacingOccurrences(of: " ", with: "")
-                }
+            if let characters, !characters.isEmpty,
+               let scalar = characters.unicodeScalars.first,
+               scalar.value >= 0x20 && scalar.value != 0x7F {
+                return characters
             }
             return "Key\(keyCode)"
         }

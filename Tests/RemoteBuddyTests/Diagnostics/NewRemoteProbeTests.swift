@@ -212,17 +212,17 @@ struct NewRemoteProbeTests {
         #expect(!rendered.contains("EE EE EE"))
     }
 
-    @Test @MainActor func macOSKeyNameUsesStaticANSIKeyLabelsAndFallsBackToKeyCode() {
-        #expect(NewRemoteProbeController.macOSKeyName(for: 36) == "Return")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 49) == "Space")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 126) == "UpArrow")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 0) == "A")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 11) == "B")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 96) == "F5")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 27) == "-")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 55) == "LeftCommand")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 255) == "Key255")
-        #expect(NewRemoteProbeController.macOSKeyName(for: -1) == "Key-1")
+    @Test @MainActor func macOSKeyNamePreservesPrintableCharactersAndFallsBackToKeyCode() {
+        #expect(NewRemoteProbeController.macOSKeyName(for: 36, characters: "\r") == "Return")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 49, characters: " ") == "Space")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 126, characters: nil) == "UpArrow")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0, characters: "a") == "a")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 11, characters: "b") == "b")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 41, characters: "ö") == "ö")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0, characters: nil) == "Key0")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0, characters: "") == "Key0")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0, characters: "\u{0001}") == "Key0")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0, characters: "\u{007F}") == "Key0")
     }
 
     @Test func btleServerAllZeroReleaseDoesNotMarkButtonCaptured() {

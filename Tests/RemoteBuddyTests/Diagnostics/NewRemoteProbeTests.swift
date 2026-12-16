@@ -212,12 +212,17 @@ struct NewRemoteProbeTests {
         #expect(!rendered.contains("EE EE EE"))
     }
 
-    @Test @MainActor func macOSKeyNameOmitsPrintableCharactersAndPreservesHardwareKeyCode() {
+    @Test @MainActor func macOSKeyNameUsesStaticANSIKeyLabelsAndFallsBackToKeyCode() {
         #expect(NewRemoteProbeController.macOSKeyName(for: 36) == "Return")
         #expect(NewRemoteProbeController.macOSKeyName(for: 49) == "Space")
         #expect(NewRemoteProbeController.macOSKeyName(for: 126) == "UpArrow")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 0) == "Key0")
-        #expect(NewRemoteProbeController.macOSKeyName(for: 11) == "Key11")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 0) == "A")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 11) == "B")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 96) == "F5")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 27) == "-")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 55) == "LeftCommand")
+        #expect(NewRemoteProbeController.macOSKeyName(for: 255) == "Key255")
+        #expect(NewRemoteProbeController.macOSKeyName(for: -1) == "Key-1")
     }
 
     @Test func btleServerAllZeroReleaseDoesNotMarkButtonCaptured() {

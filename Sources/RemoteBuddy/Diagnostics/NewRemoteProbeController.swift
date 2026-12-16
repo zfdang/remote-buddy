@@ -1435,6 +1435,19 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case 125: return "DownArrow"
         case 126: return "UpArrow"
         default:
+            guard let code = UInt16(exactly: keyCode) else {
+                return "Key\(keyCode)"
+            }
+            if let modifier = StandaloneKeyboardModifier.allCases.first(where: { $0.keyCode == code }) {
+                return modifier.keyLabel.replacingOccurrences(of: " ", with: "")
+            }
+            if let label = StandardKeyboardKey.staticKeyLabel(forKeyCode: code) {
+                switch label {
+                case "−": return "-"
+                case "×": return "*"
+                default: return label.replacingOccurrences(of: " ", with: "")
+                }
+            }
             return "Key\(keyCode)"
         }
     }

@@ -267,6 +267,10 @@ struct StandardKeyboardKey: Identifiable, Equatable {
         uniquingKeysWith: { first, _ in first }
     )
 
+    static func staticKeyLabel(forKeyCode keyCode: UInt16) -> String? {
+        keyLabelsByCode[keyCode]
+    }
+
     static func keyLabel(forKeyCode keyCode: UInt16) -> String {
         keyLabelsByCode[keyCode] ?? "Key Code \(keyCode)"
     }

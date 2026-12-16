@@ -1096,6 +1096,7 @@
 "application_integration.custom.notice.saved_coordinate" = "已保存「%@」的窗口位置回退配置。";
 "application_integration.custom.notice.open_failed" = "无法打开「%@」，请检查应用是否已安装。";
 "application_integration.custom.notice.timed_out" = "「%@」的输入框录制已超时取消，可随时重试。";
+"application_integration.custom.notice.save_failed" = "无法保存「%@」的自定义配置，请检查是否与已启用的内置应用集成冲突。";
 "application_integration.custom.delete_confirm.title" = "确认删除此自定义应用？";
 "application_integration.custom.delete_confirm.message" = "将移除「%@」及其已录制的输入框聚焦配置。";
 "application_integration.capture.waiting_app" = "正在等待切换到 %@…";

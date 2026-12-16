@@ -1094,6 +1094,7 @@
 "application_integration.custom.notice.saved_coordinate" = "Saved the window-position fallback target for %@.";
 "application_integration.custom.notice.open_failed" = "Could not open %@. Verify that the app is installed.";
 "application_integration.custom.notice.timed_out" = "Input recording for %@ timed out. You can try again at any time.";
+"application_integration.custom.notice.save_failed" = "Could not save the custom configuration for “%@”. Check whether an enabled built-in integration uses the same app.";
 "application_integration.custom.delete_confirm.title" = "Remove This Custom App?";
 "application_integration.custom.delete_confirm.message" = "“%@” and its recorded input focus target will be removed.";
 "application_integration.capture.waiting_app" = "Waiting for %@…";

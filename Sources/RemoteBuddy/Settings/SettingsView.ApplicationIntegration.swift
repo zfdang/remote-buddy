@@ -29,6 +29,7 @@ enum CustomIntegrationNotice: Equatable {
     case bundleIdentifierMissing
     case savedAccessibility(String)
     case savedCoordinate(String)
+    case saveFailed(String)
     case openFailed(String)
     case timedOut(String)
 
@@ -37,7 +38,7 @@ enum CustomIntegrationNotice: Equatable {
         case .savedAccessibility, .savedCoordinate:
             return false
         case .builtInAlreadySupported, .ownAppNotAllowed, .alreadyAdded,
-             .bundleIdentifierMissing, .openFailed, .timedOut:
+             .bundleIdentifierMissing, .saveFailed, .openFailed, .timedOut:
             return true
         }
     }
@@ -263,6 +264,9 @@ private struct ApplicationIntegrationsContentView: View {
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
                 bannerState.showNotice(kind == .accessibility ? .savedAccessibility(name) : .savedCoordinate(name))
                 testResults.removeValue(forKey: id)
+            case let .saveFailed(id):
+                let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
+                bannerState.showNotice(.saveFailed(name))
             case let .openFailed(id):
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
                 bannerState.showNotice(.openFailed(name))
@@ -596,6 +600,12 @@ private struct ApplicationIntegrationsContentView: View {
         case let .savedCoordinate(name):
             return String(
                 format: localization.text("application_integration.custom.notice.saved_coordinate"),
+                locale: localization.locale,
+                name
+            )
+        case let .saveFailed(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.save_failed"),
                 locale: localization.locale,
                 name
             )

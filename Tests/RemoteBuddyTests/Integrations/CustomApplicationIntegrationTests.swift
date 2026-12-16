@@ -1045,6 +1045,88 @@ struct CustomApplicationIntegrationTests {
         #expect(coordinator.lastOutcome == .timedOut(integrationID: secondAppID))
     }
 
+    @Test @MainActor func captureCoordinatorSurfacesSaveFailureAndKeepsCaptureOpenWhenUpdateIsRejected() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.setApplicationIntegration(.weChat, enabled: false)
+        let wechatBundle = ApplicationIntegration.weChat.bundleIdentifier
+        let customWeChat = CustomApplicationIntegration(
+            displayName: "WeChat",
+            bundleIdentifier: wechatBundle,
+            applicationPath: "/Applications/WeChat.app",
+            isEnabled: false
+        )
+        let customID = try #require(settings.addCustomApplicationIntegration(customWeChat))
+
+        final class FakeCaptureBox {
+            var snapshot = CustomIntegrationCaptureSnapshot(
+                inspection: .waitingForTargetApp,
+                windowSignature: nil
+            )
+        }
+        let captureBox = FakeCaptureBox()
+        let env = CustomIntegrationCaptureCoordinator.Environment(
+            isAccessibilityTrusted: { true },
+            resolveApplicationURL: { URL(fileURLWithPath: $0.applicationPath) },
+            openApplication: { _, done in done(true) },
+            frontmostApplication: { (wechatBundle, 432) },
+            inspectCapture: { _, _, _, _ in captureBox.snapshot },
+            dispatchInspection: { $0() },
+            deliverMain: { work in MainActor.assumeIsolated { work() } },
+            schedulePoll: { _, _ in ScheduledOperation {} },
+            scheduleAfter: { _, _ in ScheduledOperation {} },
+            enablesUIAndSystemMonitors: false
+        )
+        let coordinator = CustomIntegrationCaptureCoordinator(
+            settings: settings,
+            environment: env
+        )
+
+        let axTarget = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea",
+            subrole: "",
+            roleDescription: "text entry area",
+            identifier: "chat-composer",
+            title: "",
+            description: "Message",
+            help: "",
+            placeholder: "Message",
+            context: "",
+            ancestorRoles: ["AXWindow"],
+            normalizedFrame: nil
+        )
+        captureBox.snapshot = CustomIntegrationCaptureSnapshot(
+            inspection: .accessibilityTarget(axTarget),
+            windowSignature: nil
+        )
+
+        coordinator.startCapture(for: customID)
+        #expect(coordinator.isCapturing)
+        #expect(coordinator.inspection == .accessibilityTarget(axTarget))
+
+        // Enabling the built-in integration before confirmCapture causes updateCustomApplicationIntegration to reject.
+        settings.setApplicationIntegration(.weChat, enabled: true)
+        coordinator.confirmCapture()
+
+        #expect(coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .saveFailed(integrationID: customID))
+        #expect(settings.customApplicationIntegration(id: customID)?.target == nil)
+        #expect(settings.customApplicationIntegration(id: customID)?.isEnabled == false)
+        #expect(CustomIntegrationNotice.saveFailed("WeChat").isWarning == true)
+
+        // Turning off the conflicting built-in integration allows confirming again cleanly.
+        settings.setApplicationIntegration(.weChat, enabled: false)
+        coordinator.confirmCapture()
+
+        #expect(!coordinator.isCapturing)
+        #expect(coordinator.lastOutcome == .saved(
+            integrationID: customID,
+            bundleIdentifier: wechatBundle,
+            kind: .accessibility
+        ))
+        #expect(settings.customApplicationIntegration(id: customID)?.target == .accessibility(axTarget))
+        #expect(settings.customApplicationIntegration(id: customID)?.isEnabled == true)
+    }
+
     @Test func captureClickWindowTrackingPreservesNewClickAcrossStalePollAndWindowSwitch() {
         let windowA = CustomCaptureWindowSignature(
             pid: 100,

@@ -5,6 +5,7 @@ import SwiftUI
 
 enum CustomIntegrationCaptureOutcome: Equatable {
     case saved(integrationID: UUID, bundleIdentifier: String, kind: Kind)
+    case saveFailed(integrationID: UUID)
     case cancelled(integrationID: UUID)
     case openFailed(integrationID: UUID)
     case timedOut(integrationID: UUID)
@@ -477,7 +478,13 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
         integration.target = target
         integration.isEnabled = true
-        settings.updateCustomApplicationIntegration(integration)
+        guard settings.updateCustomApplicationIntegration(integration) else {
+            lastOutcome = .saveFailed(integrationID: integration.id)
+            AppLogger.shared.write(
+                "CUSTOM INTEGRATION save_failed bundle=\(integration.bundleIdentifier)"
+            )
+            return
+        }
 
         stopCaptureSession(restoreMainApp: true)
         lastOutcome = .saved(

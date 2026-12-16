@@ -1,0 +1,150 @@
+// Offline HAL regression tests. Include the patched source, never the installed plug-in.
+#include <assert.h>
+#include "BlackHole.c"
+
+static AudioServerPlugInDriverRef driver;
+static _Thread_local Float32 samples[512 * kNumber_Of_Channels];
+
+static void start(AudioObjectID device) {
+    assert(BlackHole_StartIO(driver, device, 1) == noErr);
+}
+
+static void stop(AudioObjectID device) {
+    assert(BlackHole_StopIO(driver, device, 1) == noErr);
+}
+
+// Unique, exactly representable stereo samples reveal repeats, gaps and channel swaps.
+static Float32 sample(UInt64 frame, UInt32 channel) {
+    return (channel ? -1 : 1) * (Float32)(frame + 1) / 1048576;
+}
+
+static void sendFrames(UInt64 time, UInt64 first, UInt32 count) {
+    AudioServerPlugInIOCycleInfo cycle = {0};
+    cycle.mOutputTime.mSampleTime = time;
+    assert(count <= 512);
+    for (UInt32 i = 0; i < count; ++i) {
+        for (UInt32 ch = 0; ch < kNumber_Of_Channels; ++ch)
+            samples[i * kNumber_Of_Channels + ch] = sample(first + i, ch);
+    }
+    assert(BlackHole_DoIOOperation(driver, kObjectID_Device2, kObjectID_Stream_Output, 1,
+        kAudioServerPlugInIOOperationWriteMix, count, &cycle, samples, NULL) == noErr);
+}
+
+static void expectFrames(UInt64 time, UInt64 first, UInt32 valid, UInt32 count) {
+    AudioServerPlugInIOCycleInfo cycle = {0};
+    cycle.mInputTime.mSampleTime = time;
+    assert(valid <= count && count <= 512);
+    memset(samples, 0xff, sizeof(samples));
+    assert(BlackHole_DoIOOperation(driver, kObjectID_Device, kObjectID_Stream_Input, 1,
+        kAudioServerPlugInIOOperationReadInput, count, &cycle, samples, NULL) == noErr);
+    for (UInt32 i = 0; i < count; ++i) {
+        for (UInt32 ch = 0; ch < kNumber_Of_Channels; ++ch) {
+            Float32 expected = i < valid ? sample(first + i, ch) : 0;
+            assert(samples[i * kNumber_Of_Channels + ch] == expected);
+        }
+    }
+}
+
+static void testClockOffset(UInt64 offset) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    UInt64 t = 0;
+    // Cross the ring boundary in the middle of a block.
+    for (; t < 2 * kRing_Buffer_Frame_Size; t += 192) {
+        sendFrames(t + offset, t, 192);
+        expectFrames(t, t, 192, 192);
+    }
+    stop(kObjectID_Device2);
+    for (UInt64 i = 0; i < 3 * kRing_Buffer_Frame_Size; i += 256)
+        expectFrames(t + i, 0, 0, 256);
+    stop(kObjectID_Device);
+}
+
+static void testSlowReader(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    gDevice_SampleRate = 16000;
+    for (UInt64 t = 0; t < kRing_Buffer_Frame_Size + 512; t += 512)
+        sendFrames(t, t, 512);
+    // Never overwrite an unread slot. On recovery, keep 40 ms plus both IO quanta.
+    assert(gDroppedFrames == 512);
+    const UInt64 retained = 640 + 512 + 256;
+    expectFrames(0, kRing_Buffer_Frame_Size - retained, 256, 256);
+    assert(gDroppedFrames == 512 + kRing_Buffer_Frame_Size - retained);
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+}
+
+static void* producer(void* unused) {
+    for (UInt64 t = 0; t < 262144; t += 64) {
+        while (t >= gConsumed + 512) sched_yield();
+        sendFrames(123 + t, t, 64);
+    }
+    return NULL;
+}
+
+static void testConcurrentIO(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    pthread_t thread;
+    assert(pthread_create(&thread, NULL, producer, NULL) == 0);
+    for (UInt64 t = 0; t < 262144; t += 128) {
+        while (gWritten < t + 128) sched_yield();
+        expectFrames(t, t, 128, 128);
+    }
+    assert(pthread_join(thread, NULL) == 0);
+    assert(gDroppedFrames == 0 && gShortReads == 0);
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+}
+
+static void expectOperation(AudioObjectID device, UInt32 operation, Boolean expected) {
+    Boolean supported = !expected;
+    assert(BlackHole_WillDoIOOperation(driver, device, 1, operation, &supported, NULL) == noErr);
+    assert(supported == expected);
+}
+
+int main(void) {
+    driver = gAudioServerPlugInDriverRef;
+    expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationReadInput, true);
+    expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationWriteMix, false);
+    expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
+    expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
+    testSlowReader();
+    testConcurrentIO();
+    testClockOffset(0);
+    testClockOffset(2 * kRing_Buffer_Frame_Size);
+    testClockOffset(387);
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    sendFrames(0, 0, 192);
+    start(kObjectID_Device2);
+    start(kObjectID_Device);
+    stop(kObjectID_Device);
+    stop(kObjectID_Device2); // An additional client must not reset the stream.
+    expectFrames(0, 0, 192, 256); // Only the missing suffix is silent.
+    sendFrames(192, 192, 320);
+    expectFrames(256, 192, 128, 128);
+    stop(kObjectID_Device2);
+    expectFrames(384, 320, 192, 256); // Drain the real tail once.
+    expectFrames(640, 0, 0, 256);
+
+    start(kObjectID_Device2);
+    sendFrames(0, 0, 320);
+    stop(kObjectID_Device2);
+    start(kObjectID_Device2);
+    sendFrames(0, 1000, 320);
+    expectFrames(896, 1000, 320, 320); // No previous writer's tail.
+    stop(kObjectID_Device);
+    sendFrames(320, 1320, 320);
+    start(kObjectID_Device);
+    expectFrames(0, 0, 0, 320); // No audio captured before the reader joined.
+    gMute_Master_Value = true;
+    sendFrames(640, 1640, 320);
+    expectFrames(320, 0, 0, 320);
+    gMute_Master_Value = false;
+    expectFrames(640, 0, 0, 320);
+    stop(kObjectID_Device);
+    stop(kObjectID_Device2);
+    return 0;
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify both naming modes against the patched BlackHole source, without installing it."""
+"""Verify driver identity and exercise split-device audio IO without installing the plug-in."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -141,11 +141,15 @@ int main(void) {
                 '-DkDevice2_HasOutput=true',
                 '-DkDevice2_IsHidden=true',
             ]
-        subprocess.run([
-            'xcrun', 'clang', '-O2', '-Werror=format-extra-args',
-            '-I', str(source.parent), *flags, str(harness), '-o', str(executable),
-            '-framework', 'CoreFoundation', '-framework', 'CoreAudio',
-            '-framework', 'Accelerate',
-        ], check=True)
-        subprocess.run([str(executable)], check=True)
-print('Driver naming and unidirectional stream checks passed.')
+        sources = [harness]
+        if not formatted:
+            sources.append(root / 'scripts/test-driver-audio.c')
+        for test in sources:
+            subprocess.run([
+                'xcrun', 'clang', '-O2', '-Werror=format-extra-args',
+                '-I', str(source.parent), *flags, str(test), '-o', str(executable),
+                '-framework', 'CoreFoundation', '-framework', 'CoreAudio',
+                '-framework', 'Accelerate',
+            ], check=True)
+            subprocess.run([str(executable)], check=True, timeout=30)
+print('Driver naming, unidirectional stream and audio continuity checks passed.')

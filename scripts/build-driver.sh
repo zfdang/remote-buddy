@@ -42,8 +42,8 @@ cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName Remote Buddy Virtual Microphone' "$driver/Contents/Info.plist"
 # HAL driver versions evolve independently of the dated app release.
 # Installer refresh decisions compare driver content fingerprints, not these fields.
-/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.3' "$driver/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 4' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.4' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 5' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIconFile BlackHole.icns' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Delete :NSHumanReadableCopyright' "$driver/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c 'Add :NSHumanReadableCopyright string Copyright (C) 2019 Existential Audio Inc. Modified for Remote Buddy (2026). Licensed under GPL-3.0-only.' "$driver/Contents/Info.plist"

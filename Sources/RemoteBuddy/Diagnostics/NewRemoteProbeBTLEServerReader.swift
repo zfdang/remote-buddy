@@ -312,7 +312,14 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             }
             let matchedIndication = pendingIndications.remove(at: validIndices[0])
             let deltaMs = Int(((timestamp - matchedIndication.timestamp) * 1_000).rounded())
-            if let targetPeripheral, only != targetPeripheral {
+            guard let targetPeripheral else {
+                return .unattributed(
+                    reason: "no_target_peripheral",
+                    candidatePeripherals: [only],
+                    dispatchDeltaMilliseconds: deltaMs
+                )
+            }
+            if only != targetPeripheral {
                 return .unattributed(
                     reason: "different_peripheral",
                     candidatePeripherals: [only],

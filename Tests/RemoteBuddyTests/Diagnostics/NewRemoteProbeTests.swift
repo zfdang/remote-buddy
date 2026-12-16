@@ -368,6 +368,65 @@ struct NewRemoteProbeTests {
         ))
     }
 
+    @MainActor
+    @Test func btleServerAttributionWithoutTargetPeripheralPreservesDiagnosticsWithoutMarkingCaptured() {
+        let observed = UUID()
+        var pending: [(peripheral: UUID, timestamp: TimeInterval)] = [(observed, 10.000)]
+
+        let result = NewRemoteProbeBTLEServerReader.consumeAttributionResult(
+            at: 10.015,
+            targetPeripheral: nil,
+            pendingIndications: &pending,
+            allowUnattributedWhenRedacted: false
+        )
+        #expect(result == .unattributed(
+            reason: "no_target_peripheral",
+            candidatePeripherals: [observed],
+            dispatchDeltaMilliseconds: 15
+        ))
+        #expect(pending.isEmpty)
+
+        var checkPending: [(peripheral: UUID, timestamp: TimeInterval)] = [(observed, 10.000)]
+        #expect(!NewRemoteProbeBTLEServerReader.consumeAttribution(
+            at: 10.015,
+            targetPeripheral: nil,
+            pendingIndications: &checkPending,
+            allowUnattributedWhenRedacted: false
+        ))
+        #expect(!NewRemoteProbeBTLEServerReader.isAttributedToTarget(
+            at: 10.015,
+            targetPeripheral: nil,
+            pendingIndications: [(observed, 10.000)],
+            allowUnattributedWhenRedacted: false
+        ))
+
+        let controller = NewRemoteProbeController()
+        controller.step = .captureStandardButtons
+        let okID = NewRemoteProbeButtonSlot.ok.rawValue
+        controller.selectButtonID(okID)
+        controller.btleLogCaptureEnabled = true
+
+        controller.handleBTLEServerLogEvent(
+            .report(
+                reportID: 1,
+                data: Data([0x0A, 0x00]),
+                attributedToTarget: false,
+                peripheralUUID: observed,
+                dispatchDeltaMilliseconds: 15,
+                attributionReason: "no_target_peripheral"
+            ),
+            generation: controller.btleLogCaptureGeneration
+        )
+
+        let record = controller.buttonRecords.first(where: { $0.id == okID })
+        #expect(record?.status == .pending)
+        #expect(record?.btleServerEvents.count == 1)
+        #expect(record?.btleServerEvents.first?.peripheralUUID == observed.uuidString)
+        #expect(record?.btleServerEvents.first?.dispatchDeltaMilliseconds == 15)
+        #expect(record?.btleServerEvents.first?.attributionReason == "no_target_peripheral")
+        #expect(record?.btleServerEvents.first?.attributedToTarget == false)
+    }
+
     @Test func hidEventSampleFiltersAllZeroReleaseReportsAndValues() {
         let report2Press = NewRemoteProbeHIDEventSample(
             elapsedMilliseconds: 100,

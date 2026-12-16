@@ -394,7 +394,15 @@ extension AppSettings {
         let skippedStep = onboardingStep
         discardOnboardingVoiceTrial()
         onboardingVoiceTrigger = nil
-        if verifiedVoiceToolBinding == nil {
+        if let verified = verifiedVoiceToolBinding {
+            onboardingVoiceTool = verified.tool
+            onboardingPreferredGesture = verified.gestureMode
+            voiceKeyMode = verified.shortcut
+            voiceTapModeEnabled = verified.gestureMode == .toggle
+            if verified.tool.preferredInputSourceID == nil {
+                bypassInputSourceSwitching = false
+            }
+        } else {
             onboardingVoiceTool = .unselected
             bypassInputSourceSwitching = false
             onboardingPreferredGesture = nil

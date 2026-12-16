@@ -352,7 +352,13 @@ extension BridgeAppModel {
         if let onVoiceSilenceNoticePresented {
             onVoiceSilenceNoticePresented(title, text)
         } else {
-            voiceSilenceNoticeController.present(title: title, text: text)
+            voiceSilenceNoticeController.present(
+                title: title,
+                text: text,
+                tier: .tip,
+                accessibilityPrefix: NoticeTier.tip.accessibilityPrefixKey.map { localization.text($0) },
+                closeAccessibilityLabel: localization.text("notice.accessibility.dismiss")
+            )
         }
         return true
     }
@@ -372,7 +378,13 @@ extension BridgeAppModel {
         if let onVoiceAudioStallStopNoticePresented {
             onVoiceAudioStallStopNoticePresented(title, text, .error)
         } else {
-            voiceSilenceNoticeController.present(title: title, text: text, tier: .error)
+            voiceSilenceNoticeController.present(
+                title: title,
+                text: text,
+                tier: .error,
+                accessibilityPrefix: NoticeTier.error.accessibilityPrefixKey.map { localization.text($0) },
+                closeAccessibilityLabel: localization.text("notice.accessibility.dismiss")
+            )
         }
     }
 

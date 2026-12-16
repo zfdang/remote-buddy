@@ -281,7 +281,19 @@ final class CommonPhraseClipboardPaste: ObservableObject {
     }
 
     var canRestoreClipboard: Bool {
-        !busy && restoration.map { board.changeCount == $0.lease } == true
+        if let restoration, board.changeCount != restoration.lease {
+            DispatchQueue.main.async { [weak self] in
+                self?.pruneStaleRestorationIfNeeded()
+            }
+            return false
+        }
+        return !busy && restoration.map { board.changeCount == $0.lease } == true
+    }
+
+    func pruneStaleRestorationIfNeeded() {
+        guard let restoration, board.changeCount != restoration.lease else { return }
+        clearRestoration()
+        AppLogger.shared.write("COMMON_PHRASES PASTE restore_cleared reason=clipboard_changed")
     }
 
     @discardableResult

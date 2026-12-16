@@ -227,6 +227,10 @@ extension OnboardingView {
             settings.discardOnboardingVoiceTrial()
             model.applyHIDSettings()
         }
+        if previous == .voiceTest {
+            stageCurrentDocumentedPairingPlanIfPossible()
+            model.applyHIDSettings()
+        }
         if previous == .remoteAvailability {
             model.removeUncommittedOnboardingRemotes()
         }

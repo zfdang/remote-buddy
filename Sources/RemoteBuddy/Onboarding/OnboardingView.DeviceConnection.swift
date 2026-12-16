@@ -239,10 +239,10 @@ extension OnboardingView {
     }
 
     private var chromecastBluetoothLogRecoveryCard: some View {
-        let isExpanded = chromecastBluetoothLogCardExpanded || settings.g9n9nBluetoothLogRecoveryEnabled
+        let isExpanded = chromecastBluetoothLogCardExpanded
         return VStack(alignment: .leading, spacing: 8) {
             Button {
-                chromecastBluetoothLogCardExpanded = !isExpanded
+                chromecastBluetoothLogCardExpanded.toggle()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
@@ -257,6 +257,16 @@ extension OnboardingView {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .onAppear {
+                if settings.g9n9nBluetoothLogRecoveryEnabled {
+                    chromecastBluetoothLogCardExpanded = true
+                }
+            }
+            .onChange(of: settings.g9n9nBluetoothLogRecoveryEnabled) { _, enabled in
+                if enabled {
+                    chromecastBluetoothLogCardExpanded = true
+                }
+            }
 
             if isExpanded {
                 let promptKey = settings.onboardingControlSource == .googleStreamerRemote

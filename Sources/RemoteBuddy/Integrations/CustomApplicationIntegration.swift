@@ -269,6 +269,29 @@ extension AppSettings {
         return nil
     }
 
+    func validatedCustomApplicationIntegration(
+        _ integration: CustomApplicationIntegration,
+        excludingID: UUID? = nil,
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> CustomApplicationIntegration? {
+        let bundleID = integration.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !bundleID.isEmpty,
+              bundleID != ownBundleIdentifier
+        else { return nil }
+        if let builtIn = AppIntegrationCatalog.matching(bundleID),
+           isApplicationIntegrationEnabled(builtIn) {
+            return nil
+        }
+        if customApplicationIntegrations.contains(where: {
+            $0.bundleIdentifier == bundleID && $0.id != excludingID
+        }) {
+            return nil
+        }
+        var normalized = integration
+        normalized.bundleIdentifier = bundleID
+        return normalized
+    }
+
     @discardableResult
     func addCustomApplicationIntegration(_ integration: CustomApplicationIntegration) -> UUID? {
         let bundleID = integration.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -282,17 +305,22 @@ extension AppSettings {
         if let existing = customApplicationIntegrations.first(where: { $0.bundleIdentifier == bundleID }) {
             return existing.id
         }
-        var item = integration
-        item.bundleIdentifier = bundleID
-        customApplicationIntegrations.append(item)
-        return item.id
+        guard let validated = validatedCustomApplicationIntegration(integration) else {
+            return nil
+        }
+        customApplicationIntegrations.append(validated)
+        return validated.id
     }
 
-    func updateCustomApplicationIntegration(_ integration: CustomApplicationIntegration) {
-        guard let index = customApplicationIntegrations.firstIndex(where: { $0.id == integration.id }) else {
-            return
+    @discardableResult
+    func updateCustomApplicationIntegration(_ integration: CustomApplicationIntegration) -> Bool {
+        guard let index = customApplicationIntegrations.firstIndex(where: { $0.id == integration.id }),
+              let validated = validatedCustomApplicationIntegration(integration, excludingID: integration.id)
+        else {
+            return false
         }
-        customApplicationIntegrations[index] = integration
+        customApplicationIntegrations[index] = validated
+        return true
     }
 
     func removeCustomApplicationIntegration(id: UUID) {

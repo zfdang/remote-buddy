@@ -86,14 +86,15 @@ extension OnboardingView {
     }
 
     func refreshPermissionStates() {
+        let snapshot = permissionOverrides == nil ? model.currentPermissionSnapshot() : nil
         let bluetooth = permissionOverrides?.bluetooth ?? CBManager.authorization
-        let input = permissionOverrides?.inputMonitoring ?? HIDRemoteMonitor.isInputMonitoringGranted
-        let accessibility = permissionOverrides?.accessibility ?? KeyboardInjector.isAccessibilityTrusted
+        let input = permissionOverrides?.inputMonitoring ?? snapshot?.inputMonitoringGranted ?? HIDRemoteMonitor.isInputMonitoringGranted
+        let accessibility = permissionOverrides?.accessibility ?? snapshot?.accessibilityGranted ?? AccessibilityRevocationGuard.isAccessibilityTrustedUncached()
         if permissionOverrides == nil { BluetoothPermissionPrompt.authorizationDidChange(bluetooth) }
         if bluetoothAuthorization != bluetooth { bluetoothAuthorization = bluetooth }
         if inputMonitoringGranted != input { inputMonitoringGranted = input }
         if accessibilityGranted != accessibility { accessibilityGranted = accessibility }
-        let postEvent = permissionOverrides?.postEventAccess ?? KeyboardInjector.isPostEventAccessGranted
+        let postEvent = permissionOverrides?.postEventAccess ?? snapshot?.postEventAccessGranted ?? KeyboardInjector.isPostEventAccessGranted
         if postEventAccessGranted != postEvent { postEventAccessGranted = postEvent }
         if permissionOverrides == nil {
             model.refreshRuntimePermissionDiagnosis(

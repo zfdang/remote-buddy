@@ -412,9 +412,7 @@ private extension CGRect {
 
 struct PermissionDragHelperCopy: Equatable {
     let product: String
-    let drag: String
     let hint: String
-    let idle: String
     let checking: String
     let waiting: String
     let added: String
@@ -426,9 +424,7 @@ struct PermissionDragHelperCopy: Equatable {
     @MainActor
     init(localization: LocalizationStore, pane: PermissionDragHelperPane) {
         product = localization.text("app.name")
-        drag = localization.text("permission.drag_helper.drag")
         hint = localization.text(pane.hintLocalizationKey)
-        idle = localization.text("permission.drag_helper.idle")
         checking = localization.text("permission.drag_helper.checking")
         waiting = localization.text("permission.drag_helper.waiting")
         added = localization.text("permission.drag_helper.added")

@@ -40,6 +40,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
     private let shouldHandleEscape: @Sendable () -> Bool
     private let releasePort: (CFMachPort?, CFRunLoopSource?) -> Bool
     private let revocationGuard: AccessibilityRevocationGuard
+    private let recovery = EventTapRecovery()
     private let lock = NSLock()
     private var revocationGuardToken: UUID?
     private var tapGeneration: UInt64 = 0
@@ -189,9 +190,8 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
             lock.lock()
             let generation = tapGeneration
             lock.unlock()
-            EventTapPort.deferRecovery(
+            recovery.recover(
                 type: type,
-                dispatch: { block in DispatchQueue.main.async { block() } },
                 isCurrent: { [weak self] in
                     guard let self else { return false }
                     self.lock.lock()
@@ -200,13 +200,13 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
                 },
                 permissionsGranted: accessibilityTrusted,
                 enable: { [weak self] in
-                    guard let self else { return }
+                    guard let self else { return false }
                     self.lock.lock()
                     let tap = self.tapGeneration == generation ? self.eventTap : nil
                     self.lock.unlock()
-                    if let tap {
-                        CGEvent.tapEnable(tap: tap, enable: true)
-                    }
+                    guard let tap else { return false }
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                    return CGEvent.tapIsEnabled(tap: tap)
                 },
                 stop: { [weak self] in
                     self?.stop()
@@ -320,6 +320,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
     private let environment: Environment
     private var sessionGeneration: UInt64 = 0
     private var clickGeneration: UInt64 = 0
+    private var publishedInspectionClickGeneration: UInt64 = 0
     private var isInspectionInFlight = false
     private var pendingImmediateReinspect = false
     private var activeBundleIdentifier: String?
@@ -416,6 +417,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
         sessionGeneration &+= 1
         clickGeneration &+= 1
+        publishedInspectionClickGeneration = clickGeneration
         activeIntegrationID = integration.id
         activeBundleIdentifier = integration.bundleIdentifier
         targetAppName = integration.displayName
@@ -456,6 +458,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
     func confirmCapture() {
         guard let integrationID = activeIntegrationID,
+              publishedInspectionClickGeneration == clickGeneration,
               var integration = settings.customApplicationIntegration(id: integrationID)
         else { return }
 
@@ -673,6 +676,12 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                 else { return }
                 coordinator.isInspectionInFlight = false
 
+                guard inspectionClickGeneration == coordinator.clickGeneration else {
+                    coordinator.pendingImmediateReinspect = false
+                    coordinator.refreshInspection(prioritizeImmediate: true)
+                    return
+                }
+
                 var nextInspection = snapshot.inspection
                 let tracking = Self.resolveClickWindowTracking(
                     inspectionClickGeneration: inspectionClickGeneration,
@@ -689,6 +698,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                     }
                 }
 
+                coordinator.publishedInspectionClickGeneration = inspectionClickGeneration
                 if nextInspection != coordinator.inspection {
                     coordinator.inspection = nextInspection
                     coordinator.showOrUpdatePanel()

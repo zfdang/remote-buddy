@@ -64,15 +64,27 @@ final class VoiceSilenceNoticeController {
 
     var isVisible: Bool { window != nil }
 
-    func present(title: String, text: String, tier: NoticeTier = .tip) {
+    func present(
+        title: String,
+        text: String,
+        tier: NoticeTier = .tip,
+        accessibilityPrefix: String? = nil,
+        closeAccessibilityLabel: String? = nil
+    ) {
         dismiss(reason: "replaced")
         guard let screen = ActionFeedbackScreenResolver.preferredScreen() else {
             logger("VOICE SILENCE NOTICE phase=shown result=failed reason=no_screen tier=\(tier.rawValue)")
             return
         }
         let hosting = NSHostingView(
-            rootView: NoticeBubble(tier: tier, title: title, text: text)
-                .padding(ActionFeedbackLayout.contentPadding)
+            rootView: NoticeBubble(
+                tier: tier,
+                title: title,
+                text: text,
+                accessibilityPrefix: accessibilityPrefix,
+                closeAccessibilityLabel: closeAccessibilityLabel
+            )
+            .padding(ActionFeedbackLayout.contentPadding)
         )
         hosting.sizingOptions = [.intrinsicContentSize]
         hosting.autoresizingMask = [.width, .height]

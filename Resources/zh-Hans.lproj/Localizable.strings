@@ -1453,10 +1453,8 @@
 "settings.general.tips.detect_new_remote.summary" = "在「关于 → 检测新遥控器」中按向导导出纯文本蓝牙与 HID 协议报告（不含音频与转写），提交至 GitHub Issue 即可帮助适配新设备。";
 
 // 权限拖拽授权浮窗
-"permission.drag_helper.drag" = "拖拽";
 "permission.drag_helper.hint.input_monitoring" = "将此卡片拖入「输入监控」列表";
 "permission.drag_helper.hint.accessibility" = "将此卡片拖入「辅助功能」列表";
-"permission.drag_helper.idle" = "可拖动添加";
 "permission.drag_helper.checking" = "正在检测权限…";
 "permission.drag_helper.waiting" = "请在列表中打开开关";
 "permission.drag_helper.added" = "已获得权限";

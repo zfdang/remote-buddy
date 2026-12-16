@@ -126,9 +126,7 @@ struct PermissionDragHelperTests {
             for pane in PermissionDragHelperPane.allCases {
                 let copy = PermissionDragHelperCopy(localization: localization, pane: pane)
                 #expect(!copy.product.isEmpty)
-                #expect(copy.drag != "permission.drag_helper.drag")
                 #expect(copy.hint != pane.hintLocalizationKey)
-                #expect(copy.idle != "permission.drag_helper.idle")
                 #expect(copy.checking != "permission.drag_helper.checking")
                 #expect(copy.waiting != "permission.drag_helper.waiting")
                 #expect(copy.added != "permission.drag_helper.added")

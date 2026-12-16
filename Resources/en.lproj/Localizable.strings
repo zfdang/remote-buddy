@@ -1451,10 +1451,8 @@
 "settings.general.tips.detect_new_remote.summary" = "Use About → Detect New Remote to export a plain-text Bluetooth & HID protocol report (no audio or transcripts) and submit it on GitHub to help add your device.";
 
 // Permission drag helper floating card
-"permission.drag_helper.drag" = "Drag";
 "permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";
 "permission.drag_helper.hint.accessibility" = "Drag into Accessibility";
-"permission.drag_helper.idle" = "Ready to drag";
 "permission.drag_helper.checking" = "Checking permission…";
 "permission.drag_helper.waiting" = "Turn on the switch in the list";
 "permission.drag_helper.added" = "Permission granted";

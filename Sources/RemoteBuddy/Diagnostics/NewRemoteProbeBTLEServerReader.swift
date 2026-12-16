@@ -38,9 +38,11 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
     private let onEvent: @Sendable (Event) -> Void
     private let executableURL: URL
     private let arguments: [String]
+    private let callbackQueue: DispatchQueue
     private let queue = DispatchQueue(label: "RemoteBuddy.NewRemoteProbeBTLEServerReader")
     private struct ResourceState {
         var running = false
+        var launchID: UUID?
         var process: Process?
         var output: FileHandle?
         var readSource: DispatchSourceRead?
@@ -57,17 +59,20 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             "stream", "--style", "ndjson", "--level", "debug",
             "--predicate", BTLEServerReportLog.predicate,
         ],
+        callbackQueue: DispatchQueue = .main,
         onEvent: @escaping @Sendable (Event) -> Void
     ) {
         self.targetPeripheral = targetPeripheral
         self.executableURL = executableURL
         self.arguments = arguments
+        self.callbackQueue = callbackQueue
         self.onEvent = onEvent
     }
 
     deinit {
         let (readSource, process) = resourceLock.withLock { state -> (DispatchSourceRead?, Process?) in
             state.running = false
+            state.launchID = nil
             let readSource = state.readSource
             let process = state.process
             state.readSource = nil
@@ -113,13 +118,24 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
 
     private func launch() {
         guard resourceLock.withLock({ $0.running && $0.process == nil }) else { return }
+        let launchID = UUID()
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
         let pipe = Pipe()
         let output = pipe.fileHandleForReading
+        // Prevent unrelated concurrent child processes from inheriting pipe FDs and stalling EOF.
+        _ = fcntl(output.fileDescriptor, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { [weak self] exitedProcess in
+            let status = exitedProcess.terminationStatus
+            guard let self else { return }
+            self.queue.async {
+                self.handleProcessExit(launchID: launchID, terminationStatus: status)
+            }
+        }
         lineBuffer.reset()
         pendingIndications.removeAll()
 
@@ -140,6 +156,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             }
             let installed = resourceLock.withLock { state -> Bool in
                 guard state.running, state.process == nil else { return false }
+                state.launchID = launchID
                 state.process = process
                 state.output = output
                 state.readSource = readSource
@@ -153,15 +170,17 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
                 Self.tearDownResources(readSource: nil, process: process, queue: queue)
             }
         } catch {
+            process.terminationHandler = nil
             try? pipe.fileHandleForWriting.close()
             try? output.close()
             let wasRunning = resourceLock.withLock { state -> Bool in
                 let previous = state.running
                 state.running = false
+                state.launchID = nil
                 return previous
             }
             if wasRunning {
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.terminated(reason: "launch_failed"))
                 }
             }
@@ -177,30 +196,68 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         }
         if bytesRead > 0 {
             chunk.count = bytesRead
-            lineBuffer.append(
-                chunk,
-                shouldContinue: { self.resourceLock.withLock { $0.running } },
-                onTruncated: {},
-                onLine: { [weak self] lineData in
-                    self?.processLine(lineData)
-                }
-            )
+            appendOutputChunk(chunk)
         } else if bytesRead == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
             let reason = bytesRead == 0 ? "eof" : "read_error_\(errno)"
             let wasRunning = resourceLock.withLock { state -> Bool in
                 let previous = state.running
                 state.running = false
+                state.launchID = nil
                 return previous
             }
             releaseResources()
             lineBuffer.reset()
             pendingIndications.removeAll()
             if wasRunning {
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.terminated(reason: reason))
                 }
             }
         }
+    }
+
+    private func handleProcessExit(launchID: UUID, terminationStatus: Int32) {
+        guard let output = resourceLock.withLock({ state -> FileHandle? in
+            guard state.running, state.launchID == launchID else { return nil }
+            return state.output
+        }) else { return }
+
+        let fd = output.fileDescriptor
+        while resourceLock.withLock({ $0.running && $0.launchID == launchID }) {
+            var chunk = Data(count: 16 * 1_024)
+            let bytesRead = chunk.withUnsafeMutableBytes { rawBuffer -> Int in
+                guard let base = rawBuffer.baseAddress else { return -1 }
+                return Darwin.read(fd, base, rawBuffer.count)
+            }
+            guard bytesRead > 0 else { break }
+            chunk.count = bytesRead
+            appendOutputChunk(chunk)
+        }
+
+        let wasRunning = resourceLock.withLock { state -> Bool in
+            guard state.running, state.launchID == launchID else { return false }
+            state.running = false
+            state.launchID = nil
+            return true
+        }
+        guard wasRunning else { return }
+        releaseResources()
+        lineBuffer.reset()
+        pendingIndications.removeAll()
+        callbackQueue.async { [onEvent] in
+            onEvent(.terminated(reason: "exit_\(terminationStatus)"))
+        }
+    }
+
+    private func appendOutputChunk(_ chunk: Data) {
+        lineBuffer.append(
+            chunk,
+            shouldContinue: { self.resourceLock.withLock { $0.running } },
+            onTruncated: {},
+            onLine: { [weak self] lineData in
+                self?.processLine(lineData)
+            }
+        )
     }
 
     private func processLine(_ lineData: Data) {
@@ -223,7 +280,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             )
             switch attribution {
             case let .attributed(peripheral, deltaMs):
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.redacted(
                         reportID: reportID,
                         attributedToTarget: true,
@@ -235,7 +292,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             case let .unattributed(reason, candidates, deltaMs):
                 guard reason != "different_peripheral" else { return }
                 let candidate = candidates.count == 1 ? candidates[0] : nil
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.redacted(
                         reportID: reportID,
                         attributedToTarget: false,
@@ -256,7 +313,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
             )
             switch attribution {
             case let .attributed(peripheral, deltaMs):
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.report(
                         reportID: report.reportID,
                         data: report.data,
@@ -276,7 +333,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
                 } else {
                     fullReason = reason
                 }
-                DispatchQueue.main.async { [onEvent] in
+                callbackQueue.async { [onEvent] in
                     onEvent(.report(
                         reportID: report.reportID,
                         data: report.data,
@@ -380,6 +437,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         let (readSource, process) = resourceLock.withLock { state -> (DispatchSourceRead?, Process?) in
             let readSource = state.readSource
             let process = state.process
+            state.launchID = nil
             state.readSource = nil
             state.output = nil
             state.process = nil
@@ -394,6 +452,7 @@ final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
         queue: DispatchQueue
     ) {
         readSource?.cancel()
+        process?.terminationHandler = nil
         guard let process, process.isRunning else { return }
         let pid = process.processIdentifier
         process.terminate()

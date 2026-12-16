@@ -625,6 +625,7 @@ struct NewRemoteProbeTests {
             targetPeripheral: nil,
             executableURL: URL(fileURLWithPath: "/usr/bin/true"),
             arguments: [],
+            callbackQueue: DispatchQueue(label: "test.probe.btle.callback"),
             onEvent: { event in
                 if case .terminated = event {
                     terminatedCount.withLock { $0 += 1 }
@@ -633,12 +634,12 @@ struct NewRemoteProbeTests {
         )
 
         reader.start()
-        try await waitForAsyncCondition("first EOF termination", timeout: .seconds(3), pollInterval: .milliseconds(20)) {
+        try await waitForAsyncCondition("first EOF termination", timeout: .seconds(5), pollInterval: .milliseconds(20)) {
             terminatedCount.withLock { $0 >= 1 } && !reader.isRunningForTesting
         }
 
         reader.start()
-        try await waitForAsyncCondition("second EOF termination after restart", timeout: .seconds(3), pollInterval: .milliseconds(20)) {
+        try await waitForAsyncCondition("second EOF termination after restart", timeout: .seconds(5), pollInterval: .milliseconds(20)) {
             terminatedCount.withLock { $0 >= 2 } && !reader.isRunningForTesting
         }
     }

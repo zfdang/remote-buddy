@@ -53,10 +53,11 @@ extension BridgeAppModel {
         if identifier == voiceSession.activeDeviceIdentifier, voiceSession.isActive {
             if voiceSession.pendingStart.identifier == identifier, voiceSession.stopRequested {
                 // Fast release-and-repress while virtual audio output is still configuring:
-                // clear the pending stop and discard the finished press's buffered audio so
-                // the new press seamlessly inherits the in-flight audio configuration.
+                // clear the pending stop and re-arm the buffer via `begin()` so stale frames
+                // from the finished press are discarded while keeping `isWaiting = true` and
+                // preserving `operationID` for the new press's opening audio.
                 voiceSession.stopRequested = false
-                voiceSession.pendingStart.audio.cancel()
+                voiceSession.pendingStart.audio.begin()
                 AppLogger.shared.write("ATVV STREAM handoff_repress_during_pending_start")
                 return
             }

@@ -103,7 +103,7 @@ struct AudioAuditRemediationTests {
         let bridge = BluetoothRemoteBridge(settings: model.settings, delegate: model, targetIdentifier: deviceID)
         model.started = true
         model.voiceSession.begin(deviceIdentifier: deviceID)
-        model.voiceSession.pendingStart.begin(for: deviceID)
+        let originalOperationID = model.voiceSession.pendingStart.begin(for: deviceID)
         _ = model.voiceSession.pendingStart.appendPreservingOrder([100, 200, 300, 400])
         model.voiceSession.stopRequested = true
         defer {
@@ -117,7 +117,13 @@ struct AudioAuditRemediationTests {
 
         #expect(model.voiceSession.stopRequested == false)
         #expect(model.voiceSession.pendingStart.identifier == deviceID)
+        #expect(model.voiceSession.pendingStart.operationID == originalOperationID)
+        #expect(model.voiceSession.pendingStart.audio.isWaiting == true)
         #expect(model.voiceSession.pendingStart.audio.bufferedSampleCount == 0)
+
+        model.bluetoothBridge(bridge, didDecode: [500, 600, 700])
+        #expect(model.voiceSession.pendingStart.audio.bufferedSampleCount == 3)
+        #expect(model.voiceSession.pendingStart.drain() == [500, 600, 700])
     }
 
     @Test func inputDeviceRefreshGenerationInvalidatedOnInvalidatePendingWork() {

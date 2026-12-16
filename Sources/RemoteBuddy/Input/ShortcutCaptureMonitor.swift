@@ -222,19 +222,19 @@ final class ShortcutCaptureMonitor: @unchecked Sendable {
     func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // Capture must never claim that it suppresses keys while its tap is disabled.
-            // End the prompt immediately; the user can explicitly begin a new capture.
+            // End the prompt immediately; defer the live AX diagnostic check off the event tap callback.
             stop()
             lock.lock()
             let generation = captureGeneration
             lock.unlock()
-            let failure: ShortcutCaptureStartFailure = accessibilityTrusted()
-                ? .eventTapUnavailable : .accessibilityPermissionRequired
             dispatchCallback { [weak self] in
                 guard let self else { return }
                 self.lock.lock()
                 let isCurrent = self.captureGeneration == generation
                 self.lock.unlock()
                 guard isCurrent else { return }
+                let failure: ShortcutCaptureStartFailure = self.accessibilityTrusted()
+                    ? .eventTapUnavailable : .accessibilityPermissionRequired
                 self.onUnavailable(failure)
             }
             return false

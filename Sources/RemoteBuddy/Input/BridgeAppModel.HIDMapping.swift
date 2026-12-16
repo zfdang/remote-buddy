@@ -798,18 +798,28 @@ extension BridgeAppModel {
             if bluetoothLoggingProfileStatus != .installed {
                 bluetoothLoggingProfileStatus = .installed
             }
-            targetMonitor.handleBTLEServerLogReport(reportID: attributed.reportID, data: attributed.data)
+            if attributed.isAmbiguousReleaseCancellation {
+                targetMonitor.cancelBTLEServerLogInteractions()
+                AppLogger.shared.write("HID BTLE_LOG ambiguous_release_cancelled id=\(attributed.reportID)")
+            } else {
+                targetMonitor.handleBTLEServerLogReport(reportID: attributed.reportID, data: attributed.data)
+            }
         case let .btleLogMonitor(profileID, model):
             guard let targetMonitor = btleLogMonitors[profileID] else { return }
             btleServerLogRedactedObserved = false
             if bluetoothLoggingProfileStatus != .installed {
                 bluetoothLoggingProfileStatus = .installed
             }
-            targetMonitor.handleBluetoothOnlyBTLEServerLogReport(
-                reportID: attributed.reportID,
-                data: attributed.data,
-                model: model
-            )
+            if attributed.isAmbiguousReleaseCancellation {
+                targetMonitor.cancelBTLEServerLogInteractions()
+                AppLogger.shared.write("HID BTLE_LOG ambiguous_release_cancelled id=\(attributed.reportID)")
+            } else {
+                targetMonitor.handleBluetoothOnlyBTLEServerLogReport(
+                    reportID: attributed.reportID,
+                    data: attributed.data,
+                    model: model
+                )
+            }
         case let .drop(reason):
             if reason == "unbound_hid_profile", let bridge = connections.bridges[attributed.peripheral] {
                 learnSelectedRemoteHIDIdentity(bridge)

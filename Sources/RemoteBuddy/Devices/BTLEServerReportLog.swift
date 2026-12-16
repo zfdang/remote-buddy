@@ -21,6 +21,19 @@ enum BTLEServerReportLog {
         let peripheral: UUID
         let reportID: UInt32
         let data: Data
+        let isAmbiguousReleaseCancellation: Bool
+
+        init(
+            peripheral: UUID,
+            reportID: UInt32,
+            data: Data,
+            isAmbiguousReleaseCancellation: Bool = false
+        ) {
+            self.peripheral = peripheral
+            self.reportID = reportID
+            self.data = data
+            self.isAmbiguousReleaseCancellation = isAmbiguousReleaseCancellation
+        }
     }
 
     struct RedactedObservation: Equatable, Sendable {
@@ -317,7 +330,8 @@ enum BTLEServerReportLog {
                                 return .report(AttributedReport(
                                     peripheral: target,
                                     reportID: report.reportID,
-                                    data: report.data
+                                    data: report.data,
+                                    isAmbiguousReleaseCancellation: true
                                 ))
                             }
                         }
@@ -348,7 +362,8 @@ enum BTLEServerReportLog {
                             return .report(AttributedReport(
                                 peripheral: matched.peripheral,
                                 reportID: report.reportID,
-                                data: report.data
+                                data: report.data,
+                                isAmbiguousReleaseCancellation: true
                             ))
                         }
                         onDrop?(hasOtherActivity ? "concurrent_peripheral_activity" : "unattributed_report_taint", report)

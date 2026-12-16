@@ -23,6 +23,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
     private let captureBoard: (@Sendable (NSPasteboard) -> ClipboardSnapshot.CaptureResult)?
     private let usesSnapshotService: Bool
     private let schedule: OperationScheduler
+    private let accessibilityTrusted: () -> Bool
     private let postPaste: () -> Bool
     @Published private(set) var hasRestorableClipboard = false
     private var restoration: (snapshot: Snapshot, lease: Int, written: Snapshot)?
@@ -40,7 +41,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
          captureBoard: (@Sendable (NSPasteboard) -> ClipboardSnapshot.CaptureResult)? = nil,
          schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue,
          postPaste: (() -> Bool)? = nil,
-         accessibilityTrusted: @escaping () -> Bool = { KeyboardInjector.isAccessibilityTrusted },
+         accessibilityTrusted: @escaping () -> Bool = { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
          secureInputEnabled: @escaping () -> Bool = SecureInputMonitor.isEnabled,
          pasteEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post) {
         self.modifierFlags = modifierFlags
@@ -52,6 +53,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
         self.captureBoard = captureBoard
         self.usesSnapshotService = readClipboard == nil && captureBoard == nil
         self.schedule = schedule
+        self.accessibilityTrusted = accessibilityTrusted
         self.postPaste = postPaste ?? {
             guard accessibilityTrusted() else {
                 logger("COMMON_PHRASES PASTE rejected reason=accessibility_required")
@@ -219,6 +221,11 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                 guard self.busy, self.generation == token else { return }
                 guard self.board.changeCount == originalCount else { self.finish("paste_failed", completion); return }
                 guard failure == nil, canSubmit() else { self.finish(failure ?? "target_changed", completion); return }
+                guard self.accessibilityTrusted() else {
+                    self.logger("COMMON_PHRASES PASTE rejected reason=accessibility_required")
+                    self.finish("paste_failed", completion)
+                    return
+                }
                 guard self.board.changeCount == originalCount else { self.finish("paste_failed", completion); return }
                 let priorRestoration = self.restoration.flatMap { $0.lease == originalCount ? $0 : nil }
                 let baseline = priorRestoration?.snapshot ?? saved

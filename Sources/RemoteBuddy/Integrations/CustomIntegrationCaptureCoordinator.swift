@@ -248,7 +248,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
         @MainActor
         static let live = Environment(
-            isAccessibilityTrusted: { KeyboardInjector.isAccessibilityTrusted },
+            isAccessibilityTrusted: { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
             resolveApplicationURL: { integration in
                 let savedURL = URL(fileURLWithPath: integration.applicationPath)
                 if Bundle(url: savedURL)?.bundleIdentifier == integration.bundleIdentifier {

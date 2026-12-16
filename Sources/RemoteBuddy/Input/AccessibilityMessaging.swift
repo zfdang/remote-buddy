@@ -8,11 +8,27 @@ enum AccessibilityMessaging {
     static let queryQueue = DispatchQueue(label: "remote-buddy.accessibility", qos: .userInitiated)
 
     static func attributes(_ element: AXUIElement, keys: [String]) -> [String: Any] {
+        attributesWithError(element, keys: keys).attributes
+    }
+
+    static func attributesWithError(_ element: AXUIElement, keys: [String]) -> (attributes: [String: Any], error: AXError) {
         prepareQueries()
         var values: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &values) == .success,
-              let values = values as? [Any], values.count == keys.count else { return [:] }
-        return Dictionary(uniqueKeysWithValues: zip(keys, values).map { ($0, $1) })
+        let error = AXUIElementCopyMultipleAttributeValues(element, keys as CFArray, [], &values)
+        guard error == .success,
+              let values = values as? [Any], values.count == keys.count else {
+            return ([:], error)
+        }
+        return (Dictionary(uniqueKeysWithValues: zip(keys, values).map { ($0, $1) }), .success)
+    }
+
+    static func shouldFallbackToSingleAttributeReads(after batchError: AXError) -> Bool {
+        switch batchError {
+        case .attributeUnsupported, .notImplemented, .actionUnsupported, .illegalArgument:
+            return true
+        default:
+            return false
+        }
     }
 
     private static let setupResult = configureTimeout(

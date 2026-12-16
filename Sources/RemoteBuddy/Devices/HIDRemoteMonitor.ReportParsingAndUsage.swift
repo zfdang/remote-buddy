@@ -109,7 +109,13 @@ extension HIDRemoteMonitor {
                     return "descriptor_report_mismatch"
                 }
             } else {
-                guard reportID == 2, data.count == 2 else {
+                let resolvedModel = currentReportGoogleModel ?? profileID.flatMap { id in
+                    settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model
+                }
+                let matchesStandardReport2 = reportID == 2 && data.count == 2
+                let matchesCompactZTKAIR57 = (resolvedModel == nil || resolvedModel == .chromecastVoiceRemote) &&
+                    ZTKAIR57Protocol.usages(reportID: reportID, data: data, payloadOnly: true) != nil
+                guard matchesStandardReport2 || matchesCompactZTKAIR57 else {
                     return "descriptor_report_mismatch"
                 }
             }

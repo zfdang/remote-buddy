@@ -132,7 +132,7 @@ enum KeyboardInjector {
     static func setVoiceKeyPressed(
         _ mode: VoiceKeyMode,
         isPressed: Bool,
-        accessibilityTrusted: () -> Bool = { isAccessibilityTrusted },
+        accessibilityTrusted: () -> Bool = { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
         keyStatePoster: @escaping KeyStatePoster = postVoiceKeyState,
         secureInputEnabled: () -> Bool = SecureInputMonitor.isEnabled,
         shortcutSession: HeldVoiceShortcut = .shared,
@@ -173,7 +173,7 @@ enum KeyboardInjector {
         },
         urlString: String? = nil,
         urlOpener: (URL) -> Bool = { NSWorkspace.shared.open($0) },
-        accessibilityTrusted: () -> Bool = { isAccessibilityTrusted },
+        accessibilityTrusted: () -> Bool = { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
         secureInputEnabled: () -> Bool = SecureInputMonitor.isEnabled,
         keyPoster: KeyPoster = { postKey(code: $0, flags: $1) },
         keyStatePoster: @escaping KeyStatePoster = postKeyState,

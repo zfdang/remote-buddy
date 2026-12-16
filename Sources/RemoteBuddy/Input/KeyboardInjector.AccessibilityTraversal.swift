@@ -69,7 +69,7 @@ extension KeyboardInjector {
                     + (integration == nil ? [kAXRoleDescriptionAttribute] : [])
                 : []) +
                 (isEditor ? [] : accessibilityChildAttributes)
-            let attributes = accessibilityScanAttributes(current.element, keys: keys)
+            let attributes = accessibilityScanAttributes(current.element, keys: keys, hasTimeRemaining: { budget.hasTimeRemaining })
             let ownContext = contextKeys.compactMap { attributes[$0] as? String }
                 .filter { !$0.isEmpty }.joined(separator: " ")
             let combinedContext = [current.context, ownContext].filter { !$0.isEmpty }.joined(separator: " ")
@@ -99,9 +99,11 @@ extension KeyboardInjector {
                     if visitedElements[hash]?.contains(where: { CFEqual($0, child) }) == true { continue }
                     var role = ""
                     var frame: CGRect?
+                    let hasRemainingTime = { budget.hasTimeRemaining }
                     guard let priority = accessibilityChildPriority(role: {
                         let metadata = accessibilityScanAttributes(child,
-                            keys: [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute])
+                            keys: [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute],
+                            hasTimeRemaining: hasRemainingTime)
                         role = metadata[kAXRoleAttribute] as? String ?? ""
                         frame = accessibilityFrame(read: { metadata[$0] })
                         return role
@@ -119,14 +121,31 @@ extension KeyboardInjector {
         return candidates
     }
 
-    private static func accessibilityScanAttributes(_ element: AXUIElement, keys: [String]) -> [String: Any] {
-        let attributes = AccessibilityMessaging.attributes(element, keys: keys)
-        if !attributes.isEmpty { return attributes }
+    static func accessibilityScanAttributes(
+        _ element: AXUIElement,
+        keys: [String],
+        hasTimeRemaining: () -> Bool,
+        batchQuery: (AXUIElement, [String]) -> (attributes: [String: Any], error: AXError) = AccessibilityMessaging.attributesWithError,
+        singleQuery: (AXUIElement, String) -> CFTypeRef? = { axAttribute($0, attribute: $1) }
+    ) -> [String: Any] {
+        guard hasTimeRemaining() else { return [:] }
+        let batch = batchQuery(element, keys)
+        if batch.error == .success {
+            return batch.attributes
+        }
+        guard AccessibilityMessaging.shouldFallbackToSingleAttributeReads(after: batch.error) else {
+            return [:]
+        }
         // Some native controls do not implement the batch API. Preserve coverage
-        // through the same public metadata keys, without querying editing values.
-        return Dictionary(uniqueKeysWithValues: keys.compactMap { key in
-            axAttribute(element, attribute: key).map { (key, $0 as Any) }
-        })
+        // through the same public metadata keys while respecting the traversal deadline.
+        var resolved: [String: Any] = [:]
+        for key in keys {
+            guard hasTimeRemaining() else { break }
+            if let value = singleQuery(element, key) {
+                resolved[key] = value
+            }
+        }
+        return resolved
     }
 
     /// Metadata-only reader for application integration scans. There

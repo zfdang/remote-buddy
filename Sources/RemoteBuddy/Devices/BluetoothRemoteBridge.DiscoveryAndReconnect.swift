@@ -227,8 +227,18 @@ extension BluetoothRemoteBridge {
                             enabledFamilies: self.enabledFamilies,
                             adoptUnidentifiedATVVAsT1: self.adoptUnidentifiedATVVAsT1())
                         switch decision {
-                        case .adoptSavedIdentity, .adoptRecognizedName: break
-                        default: return
+                        case .adoptSavedIdentity, .adoptRecognizedName:
+                            break
+                        case .ignore:
+                            return
+                        case .rejectForeignProduct, .rejectUnrecognizedName, .rejectUnnamed:
+                            self.recordAdmissionRejection(
+                                identifier: advertisement.identifier,
+                                decision: decision,
+                                source: "shared_scan",
+                                name: advertisement.name
+                            )
+                            return
                         }
                         guard let candidate = central.retrievePeripherals(withIdentifiers: [advertisement.identifier]).first else { return }
                         _ = self.adopt(candidate, using: central, generation: generation, source: "shared_scan",

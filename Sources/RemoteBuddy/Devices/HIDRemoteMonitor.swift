@@ -57,7 +57,7 @@ private func processHIDReportCallback(
 ) {
     nonisolated(unsafe) let context = context
     nonisolated(unsafe) let sender = sender
-    let data = reportLength > 0 ? Data(bytes: report, count: reportLength) : Data()
+    nonisolated(unsafe) let report = report
     // IOHID callbacks are scheduled on CFRunLoopGetMain().
     MainActor.assumeIsolated {
         guard let context else { return }
@@ -90,6 +90,7 @@ private func processHIDReportCallback(
             )
             return
         }
+        let data = Data(bytes: report, count: reportLength)
         let device = Unmanaged<IOHIDDevice>.fromOpaque(sender).takeUnretainedValue()
         monitor.handleReport(
             from: device,

@@ -850,6 +850,15 @@ dialog.lightbox::backdrop {
   font-size: var(--text-sm);
 }
 
+.privacy-badge {
+  margin-top: var(--space-xs);
+}
+
+.privacy-badge a {
+  display: inline-block;
+  line-height: 0;
+}
+
 /* Footer */
 footer.wrap {
   display: flex;
@@ -872,15 +881,6 @@ footer.wrap p {
   font-size: var(--text-sm);
   color: var(--color-muted);
   margin-top: var(--space-2xs);
-}
-
-.footer-badge {
-  margin-top: var(--space-sm);
-}
-
-.footer-badge a {
-  display: inline-block;
-  line-height: 0;
 }
 
 .footer-links {

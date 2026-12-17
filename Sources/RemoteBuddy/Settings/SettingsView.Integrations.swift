@@ -14,63 +14,64 @@ extension SettingsView {
                 linkAccessibilityIdentifier: "integration.faq-link"
             )
         } content: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 14) {
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(localization.text("settings.integration.current"))
-                                .font(.headline)
-                            Text(localization.text(settings.onboardingVoiceTool.titleKey))
-                                .font(.title3.weight(.medium))
-
-                            if settings.onboardingVoiceTool.preferredInputSourceID != nil {
-                                Divider()
-                                    .padding(.vertical, 2)
-                                Toggle(isOn: $settings.bypassInputSourceSwitching) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(bypassSwitchTitle)
-                                            .font(.body)
-                                        Text(bypassSwitchDetail)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                }
-                                .toggleStyle(.switch)
+            VStack(alignment: .leading, spacing: 14) {
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .center, spacing: 20) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(localization.text("settings.integration.current"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(localization.text(settings.onboardingVoiceTool.titleKey))
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(Color.accentColor)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
+                            .frame(minWidth: 136, alignment: .leading)
+
+                            Divider()
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(localization.text("settings.integration.shortcut_title"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                voiceTriggerStatus
+                                    .font(.system(size: 13))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Button(localization.text("settings.integration.configure")) {
+                                SettingsPageBehavior.beginIntegrationSetup(
+                                    tool: settings.onboardingVoiceTool,
+                                    settings: settings
+                                )
+                            }
+                            .compatibilityButtonStyle(.prominent)
+                            .controlSize(.large)
+                            .fixedSize()
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    }
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(localization.text("settings.integration.shortcut_title"))
-                                .font(.headline)
-                            voiceTriggerStatus
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        if settings.onboardingVoiceTool.preferredInputSourceID != nil {
+                            Divider()
+                            Toggle(isOn: $settings.bypassInputSourceSwitching) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(bypassSwitchTitle)
+                                        .font(.system(size: 13, weight: .medium))
+                                    Text(bypassSwitchDetail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .toggleStyle(.switch)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 20) {
-                    Rectangle()
-                        .fill(Color(nsColor: .separatorColor))
-                        .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
-                    Button(localization.text("settings.integration.configure")) {
-                        SettingsPageBehavior.beginIntegrationSetup(
-                            tool: settings.onboardingVoiceTool,
-                            settings: settings
-                        )
-                    }
-                    .compatibilityButtonStyle(.prominent)
-                    .controlSize(.large)
-                    .fixedSize()
-                    Rectangle()
-                        .fill(Color(nsColor: .separatorColor))
-                        .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
-                }
-                .padding(.vertical, 4)
                 Text(localization.text("settings.integration.supported_tools"))
                     .font(.headline)
+                    .padding(.top, 4)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                     ForEach(OnboardingVoiceToolVisibilityPolicy.tools) { tool in
                         integrationToolCard(tool)

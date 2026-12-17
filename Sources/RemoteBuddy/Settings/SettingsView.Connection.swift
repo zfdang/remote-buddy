@@ -200,45 +200,11 @@ extension SettingsView {
                         model.runtimePermissionIssue == nil {
                         connectionFailedNoticePanel(for: profile)
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(localization.text("audio.gain.title")).font(.headline)
-                        HStack(spacing: 12) {
-                            Slider(value: Binding(get: { settings.gainDB(for: profile.id) },
-                                set: { settings.setGainDB($0, for: profile.id) }), in: 0...24, step: 1)
-                                .disabled(model.isStreaming)
-                            Text("\(Int(settings.gainDB(for: profile.id))) dB")
-                                .font(.system(.body, design: .monospaced)).frame(width: 54, alignment: .trailing)
-                        }
-                        Text(localization.text("audio.gain.help"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                     let descriptor = RemoteCatalog.descriptor(for: profile.model)
-                    if descriptor.supportsSmartToggleVoiceButton {
-                        let voiceMode = profile.effectiveVoiceButtonMode
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .center, spacing: 8) {
-                                Text(localization.text("connection.g9n9n.voice_button_mode.title"))
-                                    .font(.headline)
-                                Spacer(minLength: 12)
-                                RemoteVoiceButtonModeSelector(
-                                    selection: settings.voiceButtonMode(for: profile.id),
-                                    isDisabled: model.isVoiceConfigurationBusy
-                                ) { selectedMode in
-                                    settings.setVoiceButtonMode(selectedMode, for: profile.id)
-                                }
-                            }
-                            Text(localization.text(
-                                voiceMode == .smartToggle
-                                    ? "connection.g9n9n.voice_button_mode.smart_toggle_help"
-                                    : "connection.g9n9n.voice_button_mode.hold_help"
-                            ))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    connectionAudioSettingsCard(
+                        for: profile,
+                        supportsSmartToggleVoiceButton: descriptor.supportsSmartToggleVoiceButton
+                    )
                     let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
                     let supportMode = descriptor.supportsBluetoothLogKeyRecovery ? profile.effectiveHIDInputMode : nil
                     connectionHardwareCard(
@@ -252,7 +218,8 @@ extension SettingsView {
                     ) {
                         ConnectionDeviceUsageSection(guide: usageGuide)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
@@ -261,6 +228,60 @@ extension SettingsView {
                     .stroke(Color.accentColor.opacity(0.45), lineWidth: 1.5)
                     .allowsHitTesting(false)
             }
+        }
+    }
+
+    private func connectionAudioSettingsCard(
+        for profile: RemoteDeviceProfile,
+        supportsSmartToggleVoiceButton: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(localization.text("audio.gain.title")).font(.headline)
+                HStack(spacing: 12) {
+                    Slider(value: Binding(get: { settings.gainDB(for: profile.id) },
+                        set: { settings.setGainDB($0, for: profile.id) }), in: 0...24, step: 1)
+                        .disabled(model.isStreaming)
+                    Text("\(Int(settings.gainDB(for: profile.id))) dB")
+                        .font(.system(.body, design: .monospaced)).frame(width: 54, alignment: .trailing)
+                }
+                Text(localization.text("audio.gain.help"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if supportsSmartToggleVoiceButton {
+                Divider()
+                let voiceMode = profile.effectiveVoiceButtonMode
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(localization.text("connection.g9n9n.voice_button_mode.title"))
+                            .font(.headline)
+                        Spacer(minLength: 12)
+                        RemoteVoiceButtonModeSelector(
+                            selection: settings.voiceButtonMode(for: profile.id),
+                            isDisabled: model.isVoiceConfigurationBusy
+                        ) { selectedMode in
+                            settings.setVoiceButtonMode(selectedMode, for: profile.id)
+                        }
+                    }
+                    Text(localization.text(
+                        voiceMode == .smartToggle
+                            ? "connection.g9n9n.voice_button_mode.smart_toggle_help"
+                            : "connection.g9n9n.voice_button_mode.hold_help"
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.secondary.opacity(0.14), lineWidth: 1)
         }
     }
 

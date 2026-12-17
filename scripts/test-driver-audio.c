@@ -140,21 +140,23 @@ static void testSinkRestartDuringRead(Float64 sampleRate, UInt32 queued, unsigne
     assert(!sinkRestartsDuringCopy);
     assert(gActiveRing->shortReads == 0 && gActiveRing->droppedFrames == 0 && gActiveRing->lastInputTime == 0);
     expectFrames(170, 80000 + 320 * (restarts - 1), 320, 320);
+    gDevice_SampleRate = 48000.0;
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
 
-static void testSlowReader(void) {
+static void testSlowReader(Float64 sampleRate) {
     start(kObjectID_Device);
     start(kObjectID_Device2);
-    gDevice_SampleRate = 16000;
+    gDevice_SampleRate = sampleRate;
     // Before overflow, keep 40 ms plus both IO quanta.
     for (UInt64 t = 0; t < kRing_Buffer_Frame_Size; t += 512)
         sendFrames(t, t, 512);
     assert(gActiveRing->droppedFrames == 0);
-    const UInt64 retained = 640 + 512 + 256;
+    const UInt64 retained = (UInt64)(sampleRate * 0.04) + 512 + 256;
     expectFrames(0, kRing_Buffer_Frame_Size - retained, 256, 256);
     assert(gActiveRing->droppedFrames == kRing_Buffer_Frame_Size - retained);
+    gDevice_SampleRate = 48000.0;
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
@@ -313,6 +315,9 @@ static void expectOperation(AudioObjectID device, UInt32 operation, Boolean expe
 
 int main(void) {
     driver = gAudioServerPlugInDriverRef;
+    assert(gDevice_SampleRate == 48000.0);
+    assert(kDevice_SampleRatesSize == 1);
+    assert(kDevice_SampleRates[0] == 48000.0);
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationReadInput, true);
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationWriteMix, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
@@ -326,7 +331,8 @@ int main(void) {
     testSinkRestartDuringRead(48000.0, kRing_Buffer_Frame_Size - 128, 1);
     testSinkRestartDuringRead(48000.0, 64, 1);
     testSinkRestartDuringRead(48000.0, kRing_Buffer_Frame_Size, 3);
-    testSlowReader();
+    testSlowReader(16000.0);
+    testSlowReader(48000.0);
     testOverflowRecovery(false);
     testOverflowRecovery(true);
     testPartialOverflow();

@@ -34,7 +34,7 @@ xcrun clang -arch "$BUILD_ARCH" -mmacosx-version-min=14.0 -bundle -O2 -Werror=fo
     '-DkDevice_Name="Remote Buddy Mic"' '-DkDevice2_Name="Remote Buddy Mic Output"' \
     -DkDevice_HasInput=true -DkDevice_HasOutput=false \
     -DkDevice2_HasInput=false -DkDevice2_HasOutput=true -DkDevice2_IsHidden=true \
-    -DkNumber_Of_Channels=2 -DkHas_Driver_Name_Format=0 \
+    -DkNumber_Of_Channels=2 -DkHas_Driver_Name_Format=0 -DkSampleRates=48000 \
     "$source/BlackHole/BlackHole.c" -o "$driver/Contents/MacOS/RemoteBuddyMic"
 cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable RemoteBuddyMic' "$driver/Contents/Info.plist"
@@ -42,8 +42,8 @@ cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName Remote Buddy Virtual Microphone' "$driver/Contents/Info.plist"
 # HAL driver versions evolve independently of the dated app release.
 # Installer refresh decisions compare driver content fingerprints, not these fields.
-/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.4' "$driver/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 5' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.5' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 6' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIconFile BlackHole.icns' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Delete :NSHumanReadableCopyright' "$driver/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c 'Add :NSHumanReadableCopyright string Copyright (C) 2019 Existential Audio Inc. Modified for Remote Buddy (2026). Licensed under GPL-3.0-only.' "$driver/Contents/Info.plist"

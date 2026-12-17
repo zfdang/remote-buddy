@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify driver identity and exercise split-device audio IO without installing the plug-in."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -8,6 +9,15 @@ root = Path(__file__).resolve().parent.parent
 source = root / '.build/buddy-driver/BlackHole/BlackHole/BlackHole.c'
 if not source.is_file():
     raise SystemExit('Run scripts/build-driver.sh first.')
+
+build_driver = (root / 'scripts/build-driver.sh').read_text()
+build_package = (root / 'scripts/build-driver-package.sh').read_text()
+assert '-DkSampleRates=48000' in build_driver, 'build-driver.sh must pin -DkSampleRates=48000'
+driver_version_match = re.search(r'CFBundleShortVersionString\s+([0-9]+\.[0-9]+\.[0-9]+)', build_driver)
+package_version_match = re.search(r'--version\s+([0-9]+\.[0-9]+\.[0-9]+)', build_package)
+assert driver_version_match and package_version_match and driver_version_match.group(1) == package_version_match.group(1), (
+    'Driver bundle version and installer package version must match'
+)
 
 with tempfile.TemporaryDirectory(prefix='buddy-driver-identity-') as directory:
     work = Path(directory)
@@ -80,6 +90,223 @@ static void expect_uid_translation(AudioObjectPropertySelector selector, CFStrin
     );
     assert(status == kAudioHardwareBadPropertySizeError);
 }
+#if !kHas_Driver_Name_Format
+static void expect_fixed_device_sample_rate(AudioObjectID device_id) {
+    AudioObjectPropertyAddress rate_addr = {
+        kAudioDevicePropertyNominalSampleRate,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    Float64 rate = 0;
+    UInt32 out_size = 0;
+    OSStatus status = BlackHole_GetPropertyData(
+        gAudioServerPlugInDriverRef,
+        device_id,
+        0,
+        &rate_addr,
+        0,
+        NULL,
+        sizeof(rate),
+        &out_size,
+        &rate
+    );
+    assert(status == kAudioHardwareNoError);
+    assert(out_size == sizeof(Float64));
+    assert(rate == 48000.0);
+
+    AudioObjectPropertyAddress avail_addr = {
+        kAudioDevicePropertyAvailableNominalSampleRates,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 avail_size = 0;
+    status = BlackHole_GetPropertyDataSize(
+        gAudioServerPlugInDriverRef,
+        device_id,
+        0,
+        &avail_addr,
+        0,
+        NULL,
+        &avail_size
+    );
+    assert(status == kAudioHardwareNoError);
+    assert(avail_size == sizeof(AudioValueRange));
+
+    AudioValueRange ranges[2] = {{0, 0}, {0, 0}};
+    status = BlackHole_GetPropertyData(
+        gAudioServerPlugInDriverRef,
+        device_id,
+        0,
+        &avail_addr,
+        0,
+        NULL,
+        sizeof(ranges),
+        &out_size,
+        ranges
+    );
+    assert(status == kAudioHardwareNoError);
+    assert(out_size == sizeof(AudioValueRange));
+    assert(ranges[0].mMinimum == 48000.0 && ranges[0].mMaximum == 48000.0);
+
+    Float64 rejected_rates[] = { 16000.0, 44100.0 };
+    for (size_t i = 0; i < sizeof(rejected_rates) / sizeof(rejected_rates[0]); ++i) {
+        Float64 bad_rate = rejected_rates[i];
+        status = BlackHole_SetPropertyData(
+            gAudioServerPlugInDriverRef,
+            device_id,
+            0,
+            &rate_addr,
+            0,
+            NULL,
+            sizeof(bad_rate),
+            &bad_rate
+        );
+        assert(status == kAudioHardwareIllegalOperationError);
+    }
+
+    Float64 valid_rate = 48000.0;
+    status = BlackHole_SetPropertyData(
+        gAudioServerPlugInDriverRef,
+        device_id,
+        0,
+        &rate_addr,
+        0,
+        NULL,
+        sizeof(valid_rate),
+        &valid_rate
+    );
+    assert(status == kAudioHardwareNoError);
+
+    rate = 0;
+    status = BlackHole_GetPropertyData(
+        gAudioServerPlugInDriverRef,
+        device_id,
+        0,
+        &rate_addr,
+        0,
+        NULL,
+        sizeof(rate),
+        &out_size,
+        &rate
+    );
+    assert(status == kAudioHardwareNoError);
+    assert(rate == 48000.0);
+}
+
+static void expect_fixed_stream_sample_rate(AudioObjectID stream_id) {
+    AudioObjectPropertySelector format_selectors[] = {
+        kAudioStreamPropertyVirtualFormat,
+        kAudioStreamPropertyPhysicalFormat
+    };
+    AudioObjectPropertySelector avail_selectors[] = {
+        kAudioStreamPropertyAvailableVirtualFormats,
+        kAudioStreamPropertyAvailablePhysicalFormats
+    };
+    for (size_t s = 0; s < 2; ++s) {
+        AudioObjectPropertyAddress fmt_addr = {
+            format_selectors[s],
+            kAudioObjectPropertyScopeGlobal,
+            kAudioObjectPropertyElementMain
+        };
+        AudioStreamBasicDescription fmt = {0};
+        UInt32 out_size = 0;
+        OSStatus status = BlackHole_GetPropertyData(
+            gAudioServerPlugInDriverRef,
+            stream_id,
+            0,
+            &fmt_addr,
+            0,
+            NULL,
+            sizeof(fmt),
+            &out_size,
+            &fmt
+        );
+        assert(status == kAudioHardwareNoError);
+        assert(out_size == sizeof(AudioStreamBasicDescription));
+        assert(fmt.mSampleRate == 48000.0);
+
+        AudioObjectPropertyAddress avail_addr = {
+            avail_selectors[s],
+            kAudioObjectPropertyScopeGlobal,
+            kAudioObjectPropertyElementMain
+        };
+        UInt32 avail_size = 0;
+        status = BlackHole_GetPropertyDataSize(
+            gAudioServerPlugInDriverRef,
+            stream_id,
+            0,
+            &avail_addr,
+            0,
+            NULL,
+            &avail_size
+        );
+        assert(status == kAudioHardwareNoError);
+        assert(avail_size == sizeof(AudioStreamRangedDescription));
+
+        AudioStreamRangedDescription ranged[2] = {0};
+        status = BlackHole_GetPropertyData(
+            gAudioServerPlugInDriverRef,
+            stream_id,
+            0,
+            &avail_addr,
+            0,
+            NULL,
+            sizeof(ranged),
+            &out_size,
+            ranged
+        );
+        assert(status == kAudioHardwareNoError);
+        assert(out_size == sizeof(AudioStreamRangedDescription));
+        assert(ranged[0].mFormat.mSampleRate == 48000.0);
+        assert(ranged[0].mSampleRateRange.mMinimum == 48000.0);
+        assert(ranged[0].mSampleRateRange.mMaximum == 48000.0);
+
+        Float64 rejected_rates[] = { 16000.0, 44100.0 };
+        for (size_t i = 0; i < sizeof(rejected_rates) / sizeof(rejected_rates[0]); ++i) {
+            AudioStreamBasicDescription bad_fmt = fmt;
+            bad_fmt.mSampleRate = rejected_rates[i];
+            status = BlackHole_SetPropertyData(
+                gAudioServerPlugInDriverRef,
+                stream_id,
+                0,
+                &fmt_addr,
+                0,
+                NULL,
+                sizeof(bad_fmt),
+                &bad_fmt
+            );
+            assert(status == kAudioHardwareIllegalOperationError);
+        }
+
+        status = BlackHole_SetPropertyData(
+            gAudioServerPlugInDriverRef,
+            stream_id,
+            0,
+            &fmt_addr,
+            0,
+            NULL,
+            sizeof(fmt),
+            &fmt
+        );
+        assert(status == kAudioHardwareNoError);
+
+        AudioStreamBasicDescription check_fmt = {0};
+        status = BlackHole_GetPropertyData(
+            gAudioServerPlugInDriverRef,
+            stream_id,
+            0,
+            &fmt_addr,
+            0,
+            NULL,
+            sizeof(check_fmt),
+            &out_size,
+            &check_fmt
+        );
+        assert(status == kAudioHardwareNoError);
+        assert(check_fmt.mSampleRate == 48000.0);
+    }
+}
+#endif
 int main(void) {
     CFStringRef box_uid = get_box_uid();
     CFStringRef device_uid = get_device_uid();
@@ -121,6 +348,10 @@ int main(void) {
     expect_owner(kObjectID_Stream_Output, kObjectID_Device2);
     expect_owner(kObjectID_Volume_Output_Master, kObjectID_Device2);
     expect_owner(kObjectID_Mute_Output_Master, kObjectID_Device2);
+    expect_fixed_device_sample_rate(kObjectID_Device);
+    expect_fixed_device_sample_rate(kObjectID_Device2);
+    expect_fixed_stream_sample_rate(kObjectID_Stream_Input);
+    expect_fixed_stream_sample_rate(kObjectID_Stream_Output);
 #endif
     return 0;
 }
@@ -140,6 +371,7 @@ int main(void) {
                 '-DkDevice2_HasInput=false',
                 '-DkDevice2_HasOutput=true',
                 '-DkDevice2_IsHidden=true',
+                '-DkSampleRates=48000',
             ]
         sources = [harness]
         if not formatted:

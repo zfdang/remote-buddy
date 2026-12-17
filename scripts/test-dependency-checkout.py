@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import hashlib
 import importlib.util
+from unittest import mock
 import json
 from pathlib import Path
 import re
@@ -47,6 +49,33 @@ class CheckoutTests(unittest.TestCase):
 
 
 class SparklePinTests(unittest.TestCase):
+    def test_cache_requires_full_digest_and_never_keeps_partial_downloads(self):
+        spec = importlib.util.spec_from_file_location('prefetch', Path(__file__).with_name('prefetch-sparkle.py'))
+        cache = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cache)
+        digest = hashlib.sha256(b'sparkle').hexdigest()
+        asset = {'sha256': digest.upper(), 'version': '2.10.1', 'assetID': 1}
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(cache.subprocess, 'run') as run:
+            root = Path(directory)
+            run.side_effect = lambda *args, **kwargs: kwargs['stdout'].write(b'sparkle')
+            cache.prefetch(asset, root)
+            cache.prefetch(asset, root)
+            self.assertEqual(run.call_count, 1)
+            target, = root.iterdir()
+            self.assertEqual(target.read_bytes(), b'sparkle')
+            for sha in ('', digest[:10], 'g' * 64, digest + '0'):
+                target.write_bytes(b'sparkle')
+                with self.assertRaises(ValueError):
+                    cache.prefetch(dict(asset, sha256=sha), root)
+                self.assertFalse(target.exists())
+            cache.prefetch(dict(asset, sha256='0' * 64), root)
+            self.assertFalse(target.exists())
+            run.side_effect = subprocess.CalledProcessError(1, 'gh')
+            with self.assertRaises(subprocess.CalledProcessError):
+                cache.prefetch(asset, root)
+            self.assertFalse(list(root.iterdir()))
+
+
     def test_release_asset_manifest_matches_swiftpm_and_notice(self):
         root = Path(__file__).resolve().parent.parent
         asset = json.loads((root / 'scripts/sparkle-release-asset.json').read_text())

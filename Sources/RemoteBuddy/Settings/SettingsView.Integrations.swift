@@ -17,7 +17,7 @@ extension SettingsView {
             VStack(alignment: .leading, spacing: 14) {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: 14) {
-                        HStack(alignment: .center, spacing: 20) {
+                        HStack(alignment: .center, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(localization.text("settings.integration.current"))
                                     .font(.caption.weight(.semibold))
@@ -27,7 +27,7 @@ extension SettingsView {
                                     .foregroundStyle(Color.accentColor)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            .frame(minWidth: 136, alignment: .leading)
+                            .frame(minWidth: 132, maxWidth: 176, alignment: .leading)
 
                             Divider()
 

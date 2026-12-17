@@ -335,9 +335,9 @@ struct BluetoothSystemSuspensionState {
 }
 
 struct BluetoothReconnectPolicy {
-    enum CachedTargetPauseReason: Equatable {
-        case idleSleep
-        case repeatedTimeouts
+    enum CachedTargetPauseReason: String, Equatable {
+        case idleSleep = "idle_sleep"
+        case repeatedTimeouts = "repeated_timeouts"
     }
 
     static let baseDelay: TimeInterval = 3

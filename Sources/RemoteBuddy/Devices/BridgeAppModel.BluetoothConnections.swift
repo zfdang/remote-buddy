@@ -416,14 +416,21 @@ extension BridgeAppModel {
         )
     }
 
-    private func statusMessage(
+    func statusMessage(
         for bridge: BluetoothRemoteBridge,
         state: BluetoothBridgeState
+    ) -> LocalizedMessage {
+        Self.statusMessage(for: state, cachedTargetPauseReason: bridge.cachedTargetPauseReason)
+    }
+
+    static func statusMessage(
+        for state: BluetoothBridgeState,
+        cachedTargetPauseReason: BluetoothReconnectPolicy.CachedTargetPauseReason?
     ) -> LocalizedMessage {
         if state == .scanning || state == .reconnecting {
             switch RemoteConnectionDisplayState.resolve(
                 bridgeState: state,
-                cachedTargetPauseReason: bridge.cachedTargetPauseReason
+                cachedTargetPauseReason: cachedTargetPauseReason
             ) {
             case .sleeping:
                 return LocalizedMessage("connection.status.sleeping")
@@ -449,6 +456,10 @@ extension BridgeAppModel {
                   let state = connections.states[ObjectIdentifier(bridge)]
             else { continue }
             return (bridge, state)
+        }
+        if let discovery = connections.discoveryBridge,
+           let state = connections.states[ObjectIdentifier(discovery)] {
+            return (discovery, state)
         }
         return nil
     }

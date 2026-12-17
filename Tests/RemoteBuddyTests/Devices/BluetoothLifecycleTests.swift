@@ -600,6 +600,37 @@ struct BluetoothLifecycleTests {
         ) == .connectionFailed)
     }
 
+    @Test @MainActor func statusMessageReflectsSleepingAndConnectionFailedStates() {
+        #expect(BridgeAppModel.statusMessage(
+            for: .scanning,
+            cachedTargetPauseReason: .idleSleep
+        ) == LocalizedMessage("connection.status.sleeping"))
+        #expect(BridgeAppModel.statusMessage(
+            for: .reconnecting,
+            cachedTargetPauseReason: .idleSleep
+        ) == LocalizedMessage("connection.status.sleeping"))
+        #expect(BridgeAppModel.statusMessage(
+            for: .scanning,
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == LocalizedMessage("connection.status.connection_failed"))
+        #expect(BridgeAppModel.statusMessage(
+            for: .reconnecting,
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == LocalizedMessage("connection.status.connection_failed"))
+        #expect(BridgeAppModel.statusMessage(
+            for: .scanning,
+            cachedTargetPauseReason: nil
+        ) == BluetoothBridgeState.scanning.message)
+        #expect(BridgeAppModel.statusMessage(
+            for: .connecting,
+            cachedTargetPauseReason: .idleSleep
+        ) == BluetoothBridgeState.connecting.message)
+        #expect(BridgeAppModel.statusMessage(
+            for: .ready("G9N9N"),
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == BluetoothBridgeState.ready("G9N9N").message)
+    }
+
     @Test func poweredOffCancelsWaitingReconnectUntilBluetoothReturns() {
         let generation: UInt64 = 7
         let poweredOff = BluetoothCentralRecoveryPolicy.transition(

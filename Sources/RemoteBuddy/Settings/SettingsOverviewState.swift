@@ -10,7 +10,7 @@ struct SettingsOverviewState: Equatable {
     let integrationAvailability: OnboardingVoiceToolAvailability
 
     var permissionsReady: Bool { missingRequirementKeys.isEmpty }
-    var remoteReady: Bool { !connectedRemoteNames.isEmpty }
+    var remoteReady: Bool { remoteOverviewStatus == .connected }
     var integrationMissing: Bool {
         integrationTool != .unselected && integrationAvailability == .notInstalled
     }

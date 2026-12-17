@@ -718,12 +718,14 @@ extension BluetoothRemoteBridge {
         let cachedIdentifierBypassed = targetIdentifier != nil &&
             !reconnectPolicy.allowsCachedTargetRetrieval
         let cachedPaused = targetIdentifier != nil && reconnectPolicy.isCachedTargetPaused
+        let pauseReason = reconnectPolicy.cachedTargetPauseReason?.rawValue ?? "none"
         AppLogger.shared.write(
             "BLE RECONNECT scheduled failure_count=\(reconnectPolicy.consecutiveFailureCount) " +
                 "delay_ms=\(Int((delay * 1_000).rounded())) " +
                 "cached_identifier_bypassed=\(cachedIdentifierBypassed) " +
                 "cached_failures=\(reconnectPolicy.cachedTargetFailureCount) " +
-                "cached_paused=\(cachedPaused)"
+                "cached_paused=\(cachedPaused) " +
+                "pause_reason=\(pauseReason)"
         )
         return delay
     }

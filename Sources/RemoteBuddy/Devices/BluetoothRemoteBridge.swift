@@ -41,6 +41,7 @@ enum BluetoothBridgeState: Equatable {
 @MainActor
 protocol BluetoothRemoteBridgeDelegate: AnyObject {
     func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState)
+    func bluetoothBridgeDidChangeConnectionPresentation(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16])
@@ -64,6 +65,8 @@ protocol BluetoothRemoteBridgeDelegate: AnyObject {
 }
 
 extension BluetoothRemoteBridgeDelegate {
+    func bluetoothBridgeDidChangeConnectionPresentation(_ bridge: BluetoothRemoteBridge) {}
+
     func bluetoothBridgeShouldCloseStreamingOnRemoteOpenRequest(_ bridge: BluetoothRemoteBridge) -> Bool {
         false
     }
@@ -169,7 +172,16 @@ final class BluetoothRemoteBridge: NSObject {
     var capabilitiesConfirmed = false
     var modelFormatResolved = false
     var requestedReconnectDelay: TimeInterval?
-    var reconnectPolicy = BluetoothReconnectPolicy()
+    var reconnectPolicy = BluetoothReconnectPolicy() {
+        didSet {
+            if oldValue.cachedTargetPauseReason != reconnectPolicy.cachedTargetPauseReason {
+                delegate?.bluetoothBridgeDidChangeConnectionPresentation(self)
+            }
+        }
+    }
+    var cachedTargetPauseReason: BluetoothReconnectPolicy.CachedTargetPauseReason? {
+        reconnectPolicy.cachedTargetPauseReason
+    }
     var transientUnauthorizedRetryCount = 0
     var currentAttemptUsesCachedTarget = false
     var generationCounter: UInt64 = 0

@@ -4,6 +4,8 @@ import Foundation
 struct SettingsOverviewState: Equatable {
     let missingRequirementKeys: [String]
     let connectedRemoteNames: [String]
+    let remoteConnectionStates: [UUID: RemoteConnectionDisplayState]
+    let remoteOverviewStatus: RemoteConnectionDisplayState
     let integrationTool: OnboardingVoiceTool
     let integrationAvailability: OnboardingVoiceToolAvailability
 
@@ -19,6 +21,7 @@ struct SettingsOverviewState: Equatable {
     init(bluetoothGranted: Bool, inputMonitoringGranted: Bool, accessibilityGranted: Bool,
          postEventAccessGranted: Bool,
          audioDevices: [AudioDeviceInfo], profiles: [RemoteDeviceProfile], connectedIDs: Set<UUID>,
+         remoteConnectionStates: [UUID: RemoteConnectionDisplayState] = [:],
          integrationTool: OnboardingVoiceTool,
          integrationAvailability: OnboardingVoiceToolAvailability = .available,
          remoteName: (RemoteDeviceProfile) -> String) {
@@ -31,9 +34,40 @@ struct SettingsOverviewState: Equatable {
             OnboardingAudioSelectionPolicy.isSupportedDevice(uid: $0.uid, name: $0.name)
         }) { missing.append("settings.driver.title") }
         missingRequirementKeys = missing
-        connectedRemoteNames = profiles.filter { connectedIDs.contains($0.id) }.map(remoteName)
+        let connectedNames = profiles.filter { connectedIDs.contains($0.id) }.map(remoteName)
+        connectedRemoteNames = connectedNames
+        self.remoteConnectionStates = remoteConnectionStates
+        if !connectedNames.isEmpty {
+            remoteOverviewStatus = .connected
+        } else {
+            let states = profiles.map { remoteConnectionStates[$0.id] ?? .disconnected }
+            if states.contains(.connectionFailed) {
+                remoteOverviewStatus = .connectionFailed
+            } else if states.contains(.connecting) {
+                remoteOverviewStatus = .connecting
+            } else if states.contains(.sleeping) {
+                remoteOverviewStatus = .sleeping
+            } else {
+                remoteOverviewStatus = .disconnected
+            }
+        }
         self.integrationTool = integrationTool
         self.integrationAvailability = integrationAvailability
+    }
+
+    @MainActor func remoteSummary(using localization: LocalizationStore) -> String {
+        switch remoteOverviewStatus {
+        case .connected:
+            return Self.localizedList(connectedRemoteNames, locale: localization.locale)
+        case .connecting:
+            return localization.text("settings.overview.remote_connecting")
+        case .sleeping:
+            return localization.text("settings.overview.remote_sleeping")
+        case .connectionFailed:
+            return localization.text("settings.overview.remote_connection_failed")
+        case .disconnected:
+            return localization.text("settings.overview.disconnected")
+        }
     }
 
     @MainActor func integrationSummary(using localization: LocalizationStore) -> String {

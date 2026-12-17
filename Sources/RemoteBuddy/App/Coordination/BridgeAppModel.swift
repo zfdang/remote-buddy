@@ -75,6 +75,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         get { devicePresentation.connectedRemoteProfileIDs }
         set { devicePresentation.connectedRemoteProfileIDs = newValue }
     }
+    var remoteConnectionStates: [UUID: RemoteConnectionDisplayState] {
+        get { devicePresentation.remoteConnectionStates }
+        set { devicePresentation.remoteConnectionStates = newValue }
+    }
     var remoteBatteryLevels: [UUID: Int] {
         get { devicePresentation.remoteBatteryLevels }
         set { devicePresentation.remoteBatteryLevels = newValue }
@@ -576,6 +580,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         voiceInputDestinationCoordinator.shutdown()
         voiceTapSession.shutdown()
         connections.stopAll()
+        remoteConnectionStates.removeAll()
         vendorGATTButtonObservedProfileIDs.removeAll()
         voiceSession.end()
         releaseVoiceKeyIfNeeded()

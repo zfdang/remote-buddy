@@ -509,10 +509,95 @@ struct BluetoothLifecycleTests {
         #expect(policy.consecutiveFailureCount == 0)
         #expect(policy.cachedTargetFailureCount == 0)
         #expect(policy.allowsCachedTargetRetrieval)
+        #expect(policy.cachedTargetPauseReason == nil)
         #expect(policy.nextAutomaticDelay(
             bypassCachedTarget: false,
             jitterUnit: 0.5
         ) == 3)
+    }
+
+    @Test func cachedTargetPauseReasonDistinguishesIdleSleepFromRepeatedTimeouts() {
+        var timeoutPolicy = BluetoothReconnectPolicy()
+        #expect(timeoutPolicy.cachedTargetPauseReason == nil)
+
+        for _ in 0 ..< 2 {
+            _ = timeoutPolicy.nextAutomaticDelay(
+                bypassCachedTarget: true,
+                failedCachedTargetAttempt: true,
+                jitterUnit: 0.5
+            )
+            #expect(timeoutPolicy.cachedTargetPauseReason == nil)
+        }
+
+        _ = timeoutPolicy.nextAutomaticDelay(
+            bypassCachedTarget: true,
+            failedCachedTargetAttempt: true,
+            jitterUnit: 0.5
+        )
+        #expect(timeoutPolicy.cachedTargetPauseReason == .repeatedTimeouts)
+        timeoutPolicy.reset()
+        #expect(timeoutPolicy.cachedTargetPauseReason == nil)
+
+        var sleepPolicy = BluetoothReconnectPolicy()
+        sleepPolicy.pauseCachedTargetRetrieval()
+        #expect(sleepPolicy.cachedTargetPauseReason == .idleSleep)
+        _ = sleepPolicy.nextAutomaticDelay(
+            bypassCachedTarget: true,
+            failedCachedTargetAttempt: true,
+            jitterUnit: 0.5
+        )
+        #expect(sleepPolicy.cachedTargetPauseReason == .idleSleep)
+        sleepPolicy.reset()
+        #expect(sleepPolicy.cachedTargetPauseReason == nil)
+    }
+
+    @Test func remoteConnectionDisplayStateResolvesAllBridgeStatesAndPauseReasons() {
+        #expect(RemoteConnectionDisplayState.resolve(bridgeState: nil, cachedTargetPauseReason: nil) == .disconnected)
+        #expect(RemoteConnectionDisplayState.resolve(bridgeState: .stopped, cachedTargetPauseReason: nil) == .disconnected)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .bluetoothUnavailable(LocalizedMessage("bluetooth.status.off")),
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == .disconnected)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .ready("Remote"),
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == .connected)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .connecting,
+            cachedTargetPauseReason: .idleSleep
+        ) == .connecting)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .discovering,
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == .connecting)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .failed(LocalizedMessage("connection.error.voice_service_timeout")),
+            cachedTargetPauseReason: nil
+        ) == .connectionFailed)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .scanning,
+            cachedTargetPauseReason: nil
+        ) == .connecting)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .scanning,
+            cachedTargetPauseReason: .idleSleep
+        ) == .sleeping)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .scanning,
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == .connectionFailed)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .reconnecting,
+            cachedTargetPauseReason: nil
+        ) == .connecting)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .reconnecting,
+            cachedTargetPauseReason: .idleSleep
+        ) == .sleeping)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .reconnecting,
+            cachedTargetPauseReason: .repeatedTimeouts
+        ) == .connectionFailed)
     }
 
     @Test func poweredOffCancelsWaitingReconnectUntilBluetoothReturns() {

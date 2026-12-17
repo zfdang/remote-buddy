@@ -7,6 +7,7 @@ import Testing
 struct SettingsOverviewTests {
     private func state(bluetooth: Bool = true, input: Bool = true, accessibility: Bool = true,
                        postEvent: Bool = true, driver: Bool = true, profiles: [RemoteDeviceProfile] = [], ids: Set<UUID> = [],
+                       remoteStates: [UUID: RemoteConnectionDisplayState] = [:],
                        tool: OnboardingVoiceTool = .unselected,
                        availability: OnboardingVoiceToolAvailability = .available) -> SettingsOverviewState {
         SettingsOverviewState(bluetoothGranted: bluetooth, inputMonitoringGranted: input,
@@ -14,6 +15,7 @@ struct SettingsOverviewTests {
             audioDevices: driver ? [AudioDeviceInfo(id: 111, uid: BuddyMicrophoneDevicePolicy.deviceUID,
                 name: BuddyMicrophoneDevicePolicy.deviceName)] : [],
             profiles: profiles, connectedIDs: ids,
+            remoteConnectionStates: remoteStates,
             integrationTool: tool, integrationAvailability: availability, remoteName: { $0.customName })
     }
 
@@ -124,6 +126,52 @@ struct SettingsOverviewTests {
                 withID: activeID,
                 createList: { TISCreateInputSourceList(nil, false) }
             ) != nil)
+        }
+    }
+
+    @Test @MainActor func remoteOverviewStatusAndSummaryPrioritizeFourStates() {
+        let defaults = EphemeralUserDefaults()
+        let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
+        let first = RemoteDeviceProfile(customName: "Study", mappings: .init(buttonBindings: [:], buttonShortcuts: [:], secondaryButtonBindings: [:]))
+        let second = RemoteDeviceProfile(customName: "Living room", mappings: .init(buttonBindings: [:], buttonShortcuts: [:], secondaryButtonBindings: [:]))
+
+        let connected = state(
+            profiles: [first, second],
+            ids: [first.id],
+            remoteStates: [first.id: .connected, second.id: .connectionFailed]
+        )
+        #expect(connected.remoteOverviewStatus == .connected)
+        #expect(connected.remoteReady)
+
+        let failed = state(
+            profiles: [first, second],
+            remoteStates: [first.id: .sleeping, second.id: .connectionFailed]
+        )
+        #expect(failed.remoteOverviewStatus == .connectionFailed)
+        #expect(!failed.remoteReady)
+
+        let connecting = state(
+            profiles: [first, second],
+            remoteStates: [first.id: .sleeping, second.id: .connecting]
+        )
+        #expect(connecting.remoteOverviewStatus == .connecting)
+
+        let sleeping = state(
+            profiles: [first, second],
+            remoteStates: [first.id: .sleeping, second.id: .disconnected]
+        )
+        #expect(sleeping.remoteOverviewStatus == .sleeping)
+
+        let disconnected = state(profiles: [first, second])
+        #expect(disconnected.remoteOverviewStatus == .disconnected)
+
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            localization.select(language)
+            #expect(connected.remoteSummary(using: localization) == "Study")
+            #expect(failed.remoteSummary(using: localization) == localization.text("settings.overview.remote_connection_failed"))
+            #expect(connecting.remoteSummary(using: localization) == localization.text("settings.overview.remote_connecting"))
+            #expect(sleeping.remoteSummary(using: localization) == localization.text("settings.overview.remote_sleeping"))
+            #expect(disconnected.remoteSummary(using: localization) == localization.text("settings.overview.disconnected"))
         }
     }
 }

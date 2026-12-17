@@ -51,6 +51,8 @@
 "connection.status.chromecast_connected" = "Chromecast remote connected";
 "connection.status.google_streamer_connected" = "Google TV Streamer Remote connected";
 "connection.status.reconnecting" = "Connection lost; preparing to reconnect";
+"connection.status.sleeping" = "Remote is sleeping; press any button to wake";
+"connection.status.connection_failed" = "Unable to connect to remote";
 "connection.error.voice_service_timeout" = "Timed out connecting to the remote’s Bluetooth voice service. Press a remote button to wake it and try again.";
 "connection.error.invalid_voice_response" = "The remote returned an invalid voice capability response";
 "connection.error.unsupported_16khz_codec" = "The remote did not provide a supported 16 kHz voice codec";
@@ -250,6 +252,9 @@
 "remote.device.model.t1_remote" = "T1-Remote";
 "remote.device.model.unknown" = "Unrecognized Remote";
 "remote.device.disconnected" = "Disconnected";
+"remote.device.connecting" = "Connecting…";
+"remote.device.sleeping" = "Sleeping";
+"remote.device.connection_failed" = "Connection failed";
 "remote.device.system_name_unknown" = "System name unavailable";
 "remote.device.battery_unavailable" = "Battery level is temporarily unavailable";
 "remote.device.power.battery" = "Battery power";
@@ -379,6 +384,9 @@
 "settings.overview.remote" = "Remote connection";
 "settings.overview.integration" = "Input integration";
 "settings.overview.disconnected" = "Disconnected";
+"settings.overview.remote_connecting" = "Connecting…";
+"settings.overview.remote_sleeping" = "Sleeping (press any button to wake)";
+"settings.overview.remote_connection_failed" = "Connection failed";
 "settings.overview.not_configured" = "Not configured";
 "settings.overview.integration_unavailable" = "%@ unavailable";
 "voice_tool.unavailable.alert.title" = "%@ Is Unavailable";
@@ -1020,6 +1028,8 @@
 "connection.device.protocol" = "Voice protocol";
 "connection.device.audio" = "Audio format";
 "connection.device.frame_bytes" = "%@ bytes";
+"connection.device.connection_failed.title" = "Unable to connect to this remote";
+"connection.device.connection_failed.detail" = "Repeated connection attempts timed out. Press any button on the remote to wake it and click Reconnect Now. If it still won’t connect, forget and re-pair the remote in Bluetooth Settings, or replace the batteries.";
 "onboarding.remote.chromecast_pairing.third" = "Select the remote in your Mac’s Bluetooth list and connect. Then press a button other than Voice to check input. When pairing again, forget the device in Bluetooth settings first if needed.";
 
 "remote.remove.action" = "Remove Device";

@@ -9,6 +9,7 @@ final class DeviceConnectionPresentation: ObservableObject {
     @Published var connectionStatus = LocalizedMessage("bluetooth.status.initializing")
     @Published var isConnected = false
     @Published var connectedRemoteProfileIDs = Set<UUID>()
+    @Published var remoteConnectionStates: [UUID: RemoteConnectionDisplayState] = [:]
     @Published var remoteBatteryLevels: [UUID: Int] = [:]
     @Published var remotePowerStates: [UUID: RemotePowerState] = [:]
     @Published var remoteSystemDeviceNames: [UUID: String] = [:]

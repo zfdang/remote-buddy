@@ -190,6 +190,10 @@ extension SettingsView {
                 }.frame(width: 248)
                 Divider()
                 VStack(alignment: .leading, spacing: 12) {
+                    if model.remoteConnectionDisplayState(for: profile.id) == .connectionFailed &&
+                        model.runtimePermissionIssue == nil {
+                        connectionFailedNoticePanel
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(localization.text("audio.gain.title")).font(.headline)
                         HStack(spacing: 12) {
@@ -244,6 +248,35 @@ extension SettingsView {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
             }
+        }
+    }
+
+    private var connectionFailedNoticePanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(localization.text("connection.device.connection_failed.title"))
+                    .font(.system(size: 13, weight: .semibold))
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
+
+            Text(localization.text("connection.device.connection_failed.detail"))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(localization.text("onboarding.remote.open_bluetooth")) {
+                openSettingsURL("x-apple.systempreferences:com.apple.BluetoothSettings")
+            }
+            .compatibilityButtonStyle(.standard)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.orange.opacity(0.32), lineWidth: 1)
         }
     }
 

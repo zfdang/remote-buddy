@@ -335,6 +335,11 @@ struct BluetoothSystemSuspensionState {
 }
 
 struct BluetoothReconnectPolicy {
+    enum CachedTargetPauseReason: Equatable {
+        case idleSleep
+        case repeatedTimeouts
+    }
+
     static let baseDelay: TimeInterval = 3
     static let maximumDelay: TimeInterval = 60
     static let jitterRatio = 0.1
@@ -343,6 +348,7 @@ struct BluetoothReconnectPolicy {
     private(set) var consecutiveFailureCount = 0
     private(set) var cachedTargetFailureCount = 0
     private(set) var allowsCachedTargetRetrieval = true
+    private(set) var cachedTargetPauseReason: CachedTargetPauseReason?
 
     mutating func nextAutomaticDelay(
         bypassCachedTarget: Bool,
@@ -355,6 +361,9 @@ struct BluetoothReconnectPolicy {
         }
         if failedCachedTargetAttempt {
             cachedTargetFailureCount += 1
+            if cachedTargetFailureCount >= Self.maximumCachedTargetFailures && cachedTargetPauseReason == nil {
+                cachedTargetPauseReason = .repeatedTimeouts
+            }
         }
 
         let exponent = min(consecutiveFailureCount - 1, 5)
@@ -398,12 +407,48 @@ struct BluetoothReconnectPolicy {
     mutating func pauseCachedTargetRetrieval() {
         cachedTargetFailureCount = Self.maximumCachedTargetFailures
         allowsCachedTargetRetrieval = false
+        cachedTargetPauseReason = .idleSleep
     }
 
     mutating func reset() {
         consecutiveFailureCount = 0
         cachedTargetFailureCount = 0
         allowsCachedTargetRetrieval = true
+        cachedTargetPauseReason = nil
+    }
+}
+
+enum RemoteConnectionDisplayState: Equatable {
+    case connected
+    case connecting
+    case sleeping
+    case connectionFailed
+    case disconnected
+
+    static func resolve(
+        bridgeState: BluetoothBridgeState?,
+        cachedTargetPauseReason: BluetoothReconnectPolicy.CachedTargetPauseReason?
+    ) -> RemoteConnectionDisplayState {
+        guard let bridgeState else { return .disconnected }
+        switch bridgeState {
+        case .ready:
+            return .connected
+        case .failed:
+            return .connectionFailed
+        case .connecting, .discovering:
+            return .connecting
+        case .scanning, .reconnecting:
+            switch cachedTargetPauseReason {
+            case .idleSleep:
+                return .sleeping
+            case .repeatedTimeouts:
+                return .connectionFailed
+            case nil:
+                return .connecting
+            }
+        case .stopped, .bluetoothUnavailable:
+            return .disconnected
+        }
     }
 }
 

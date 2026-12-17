@@ -15,7 +15,7 @@ extension SettingsView {
                 let overview = overviewState
                 HStack(spacing: 10) {
                     overviewCard(titleKey: "settings.section.permissions", status: overview.permissionsSummary(using: localization), ready: overview.permissionsReady, section: .permissions)
-                    overviewCard(titleKey: "settings.overview.remote", status: remoteSummary, ready: overview.remoteReady, section: .connection)
+                    overviewCard(titleKey: "settings.overview.remote", status: overview.remoteSummary(using: localization), ready: overview.remoteReady, optional: overview.remoteOverviewStatus == .sleeping || overview.remoteOverviewStatus == .connecting, section: .connection)
                     overviewCard(titleKey: "settings.overview.integration", status: overview.integrationSummary(using: localization), ready: overview.integrationReady, optional: !overview.integrationMissing, section: .integration)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -62,16 +62,11 @@ extension SettingsView {
             postEventAccessGranted: postEventAccessGranted,
             audioDevices: model.audioDevices, profiles: settings.remoteDeviceProfiles,
             connectedIDs: model.connectedRemoteProfileIDs,
+            remoteConnectionStates: model.remoteConnectionStates,
             integrationTool: settings.onboardingVoiceTool,
             integrationAvailability: integrationToolAvailability,
             remoteName: remoteDisplayName
         )
-    }
-
-    private var remoteSummary: String {
-        let names = overviewState.connectedRemoteNames
-        return names.isEmpty ? localization.text("settings.overview.disconnected")
-            : SettingsOverviewState.localizedList(names, locale: localization.locale)
     }
 
     private func overviewCard(titleKey: String, status: String, ready: Bool, optional: Bool = false, section: SettingsSection) -> some View {

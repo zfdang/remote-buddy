@@ -772,6 +772,17 @@ extension BridgeAppModel {
         connectedRemoteProfileIDs.contains(profileID)
     }
 
+    func remoteConnectionDisplayState(for profileID: UUID) -> RemoteConnectionDisplayState {
+        if connectedRemoteProfileIDs.contains(profileID) {
+            return .connected
+        }
+        return remoteConnectionStates[profileID] ?? .disconnected
+    }
+
+    func bluetoothBridgeDidChangeConnectionPresentation(_ bridge: BluetoothRemoteBridge) {
+        refreshBluetoothPresentation()
+    }
+
     func bluetoothBridge(
         _ bridge: BluetoothRemoteBridge,
         didChange state: BluetoothBridgeState

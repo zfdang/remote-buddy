@@ -635,12 +635,12 @@ extension BluetoothRemoteBridge {
             return
         }
         reconnectWorkItem?.cancel()
-        publishReconnectingState()
         // Only count failures toward the blind-cached pause budget when the attempt itself came from `.cachedTarget`.
         let delay = nextAutomaticReconnectDelay(
             bypassCachedTarget: bypassCachedTarget || currentAttemptUsesCachedTarget,
             failedCachedTargetAttempt: currentAttemptUsesCachedTarget
         )
+        publishReconnectingState()
         if let central, let peripheral {
             if peripheral.state != .disconnected {
                 requestedReconnectDelay = delay

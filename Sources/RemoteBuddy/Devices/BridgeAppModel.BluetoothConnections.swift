@@ -216,6 +216,7 @@ extension BridgeAppModel {
                 startHIDDiscoveryIfNeeded()
             }
         }
+        remoteConnectionStates.removeValue(forKey: profileID)
         remoteBatteryLevels.removeValue(forKey: profileID)
         remotePowerStates.removeValue(forKey: profileID)
         remoteSystemDeviceNames.removeValue(forKey: profileID)
@@ -415,6 +416,23 @@ extension BridgeAppModel {
         )
     }
 
+    private func statusMessage(
+        for bridge: BluetoothRemoteBridge,
+        state: BluetoothBridgeState
+    ) -> LocalizedMessage {
+        if state == .scanning || state == .reconnecting {
+            switch bridge.cachedTargetPauseReason {
+            case .idleSleep:
+                return LocalizedMessage("connection.status.sleeping")
+            case .repeatedTimeouts:
+                return LocalizedMessage("connection.status.connection_failed")
+            case nil:
+                break
+            }
+        }
+        return state.message
+    }
+
     func refreshBluetoothPresentation() {
         let allStates = connections.states.values
         let connectedBluetoothProfileIDs = Set<UUID>(connections.bridges.compactMap { identifier, bridge in
@@ -429,6 +447,19 @@ extension BridgeAppModel {
         })
         connectedRemoteProfileIDs = connectedBluetoothProfileIDs
             .union(connectedChromecastProfileIDs)
+        var resolvedStates: [UUID: RemoteConnectionDisplayState] = [:]
+        for profile in settings.remoteDeviceProfiles {
+            guard let identifier = profile.bluetoothIdentifier,
+                  let bridge = connections.bridges[identifier]
+            else { continue }
+            resolvedStates[profile.id] = RemoteConnectionDisplayState.resolve(
+                bridgeState: connections.states[ObjectIdentifier(bridge)],
+                cachedTargetPauseReason: bridge.cachedTargetPauseReason
+            )
+        }
+        if remoteConnectionStates != resolvedStates {
+            remoteConnectionStates = resolvedStates
+        }
         let bluetoothIsReady = allStates.contains { state in
             if case .ready = state { return true }
             return false
@@ -443,7 +474,7 @@ extension BridgeAppModel {
             )
         } else if let selectedBluetoothBridge,
            let state = connections.states[ObjectIdentifier(selectedBluetoothBridge)] {
-            connectionStatus = state.message
+            connectionStatus = statusMessage(for: selectedBluetoothBridge, state: state)
         } else if let ready = allStates.first(where: { state in
             if case .ready = state { return true }
             return false
@@ -454,6 +485,9 @@ extension BridgeAppModel {
             connectionStatus = LocalizedMessage(
                 isGY3LE ? "connection.status.google_streamer_connected" : "connection.status.chromecast_connected"
             )
+        } else if let fallbackBridge = connections.bridges.values.first(where: { connections.states[ObjectIdentifier($0)] != nil }),
+                  let state = connections.states[ObjectIdentifier(fallbackBridge)] {
+            connectionStatus = statusMessage(for: fallbackBridge, state: state)
         } else if let state = allStates.first {
             connectionStatus = state.message
         } else {

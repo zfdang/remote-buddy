@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 extension SettingsView {
     func remoteDeviceCard(_ profile: RemoteDeviceProfile) -> some View {
         let selected = settings.selectedRemoteProfileID == profile.id
-        let connected = model.isRemoteConnected(profile.id)
+        let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
         let powerState = model.powerState(for: profile.id)
         let displayName = remoteDisplayName(profile)
@@ -40,7 +40,7 @@ extension SettingsView {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     HStack(spacing: 7) {
-                        remoteConnectionLabel(connected: connected)
+                        remoteConnectionLabel(state: connectionState)
                         if showsBattery {
                             remoteBatteryLabel(level: batteryLevel, powerState: powerState)
                         }
@@ -87,12 +87,43 @@ extension SettingsView {
         }
     }
 
-    private func remoteConnectionLabel(connected: Bool) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: connected ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(connected ? Color.green : Color.secondary)
-            Text(localization.text(connected ? "common.status.connected" : "remote.device.disconnected"))
-                .foregroundStyle(.secondary)
+    private func remoteConnectionLabel(state: RemoteConnectionDisplayState) -> some View {
+        let iconName: String
+        let iconColor: Color
+        let labelKey: String
+        let textColor: Color
+        switch state {
+        case .connected:
+            iconName = "checkmark.circle.fill"
+            iconColor = .green
+            labelKey = "common.status.connected"
+            textColor = .secondary
+        case .connecting:
+            iconName = "arrow.triangle.2.circlepath"
+            iconColor = .accentColor
+            labelKey = "remote.device.connecting"
+            textColor = .secondary
+        case .sleeping:
+            iconName = "moon.zzz.fill"
+            iconColor = .secondary
+            labelKey = "remote.device.sleeping"
+            textColor = .secondary
+        case .connectionFailed:
+            iconName = "exclamationmark.triangle.fill"
+            iconColor = .orange
+            labelKey = "remote.device.connection_failed"
+            textColor = .orange
+        case .disconnected:
+            iconName = "circle"
+            iconColor = .secondary
+            labelKey = "remote.device.disconnected"
+            textColor = .secondary
+        }
+        return HStack(spacing: 4) {
+            Image(systemName: iconName)
+                .foregroundStyle(iconColor)
+            Text(localization.text(labelKey))
+                .foregroundStyle(textColor)
         }
     }
 

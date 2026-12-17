@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Expand the uninstall package and validate choices and scripts without executing them."""
 from pathlib import Path
+import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -33,7 +35,15 @@ with tempfile.TemporaryDirectory() as directory:
             subprocess.run(['bash', '-n', str(file)], check=True)
         for name in ['installation-common.sh', 'installer-common.sh', 'uninstall-user.sh']:
             source = root / name if name == 'installation-common.sh' else root / 'uninstaller' / name
-            assert (scripts / name).read_bytes() == source.read_bytes()
+            expected = source.read_bytes()
+            if (component == 'system' and name == 'uninstall-user.sh'
+                    and os.environ.get('CODE_SIGN_IDENTITY', '-') not in ('', '-')):
+                der = subprocess.check_output(['openssl', 'x509', '-in', str(root / 'signing/release-certificate.pem'),
+                                               '-outform', 'DER'])
+                pin = hashlib.sha1(der).hexdigest().encode()
+                assert expected.count(b'release_pin=adhoc') == 1
+                expected = expected.replace(b'release_pin=adhoc', b'release_pin=' + pin)
+            assert (scripts / name).read_bytes() == expected
         for name in (['preinstall', 'postinstall', 'uninstall-system.sh'] if component == 'system' else ['postinstall']):
             source = root / 'uninstaller' / ('cleanup-postinstall' if component == 'data' else name)
             assert (scripts / name).read_bytes() == source.read_bytes()

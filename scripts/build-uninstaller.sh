@@ -10,6 +10,13 @@ for component in system data; do
     mkdir -p "$work/$component"
     cp "$root/scripts/uninstaller/"{installer-common.sh,uninstall-user.sh} "$root/scripts/installation-common.sh" "$work/$component/"
     if [[ "$component" == system ]]; then
+        if [[ "${CODE_SIGN_IDENTITY:--}" != "-" ]]; then
+            pin="$(openssl x509 -in "$root/scripts/signing/release-certificate.pem" -outform DER | shasum -a 1 | cut -d ' ' -f 1)"
+            [[ "$pin" =~ ^[[:xdigit:]]{40}$ && "$pin" == "$(tr '[:upper:]' '[:lower:]' <<< "$CODE_SIGN_IDENTITY")" ]] ||
+                { echo 'Expected the pinned release identity.' >&2; exit 1; }
+            sed -i '' "s/^release_pin=adhoc$/release_pin=$pin/" "$work/$component/uninstall-user.sh"
+            grep -qx "release_pin=$pin" "$work/$component/uninstall-user.sh"
+        fi
         cp "$root/scripts/uninstaller/"{preinstall,postinstall,uninstall-system.sh} "$work/$component/"
     else
         cp "$root/scripts/uninstaller/cleanup-postinstall" "$work/$component/postinstall"

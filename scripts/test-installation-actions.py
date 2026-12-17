@@ -129,6 +129,23 @@ class InstallationActionsTests(unittest.TestCase):
         result = subprocess.run(['bash', str(script), 'prepare'], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(b'login-item removal failed', result.stderr)
+        # The same intact ad-hoc app cannot satisfy a production certificate requirement.
+        pinned = source.replace('release_pin=adhoc', 'release_pin=' + 'a' * 40)
+        script.write_text(pinned)
+        result = subprocess.run(['bash', str(script), 'prepare'], capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b'expected identity', result.stderr)
+        self.assertNotIn(b'login-item removal failed', result.stderr)
+        # Exercise the matching branch with a verifier stand-in checking the exact pin.
+        verifier = staging / 'verify'
+        verifier.write_text('#!/bin/bash\n[[ "$4" == \'-R=identifier "com.zfdang.remote-buddy" and certificate leaf = H"' +
+                            'a' * 40 + '"\' ]]\n')
+        verifier.chmod(0o755)
+        script.write_text(pinned.replace('/usr/bin/codesign', str(verifier)))
+        result = subprocess.run(['bash', str(script), 'prepare'], capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b'login-item removal failed', result.stderr)
+        script.write_text(source)
         # Tampering must skip execution (which would fail with status 37).
         executable.write_text('#!/bin/bash\nexit 37\n')
         result = subprocess.run(['bash', str(script), 'prepare'], capture_output=True)

@@ -14,7 +14,11 @@ static void* memsetChecked(void* destination, int value, size_t size);
 #define memcpy copyWithRestart
 #undef memset
 #define memset memsetChecked
+#include <mach/mach_time.h>
+static uint64_t testHostTime;
+#define mach_absolute_time() testHostTime
 #include "BlackHole.c"
+#undef mach_absolute_time
 #undef memcpy
 #undef memset
 
@@ -313,6 +317,85 @@ static void expectOperation(AudioObjectID device, UInt32 operation, Boolean expe
     assert(supported == expected);
 }
 
+static void testControlLists(void) {
+    const AudioObjectPropertyScope scopes[] = {
+        kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput
+    };
+    const AudioObjectID controls[][3] = {
+        {kObjectID_Volume_Input_Master, kObjectID_Mute_Input_Master, kObjectID_ClockSource},
+        {kObjectID_Volume_Output_Master, kObjectID_Mute_Output_Master}
+    };
+    const UInt32 sizes[][3] = {{3, 2, 0}, {2, 0, 2}};
+    for (unsigned d = 0; d < 2; ++d) {
+        AudioObjectID device = d ? kObjectID_Device2 : kObjectID_Device;
+        for (unsigned s = 0; s < 3; ++s) {
+            AudioObjectPropertyAddress address = {
+                kAudioObjectPropertyControlList, scopes[s], kAudioObjectPropertyElementMain
+            };
+            UInt32 bytes = 0;
+            assert(!BlackHole_GetPropertyDataSize(driver, device, 0, &address, 0, NULL, &bytes));
+            assert(bytes == sizes[d][s] * sizeof(AudioObjectID));
+            for (UInt32 limit = 1; limit <= 4; ++limit) {
+                AudioObjectID ids[5] = {0};
+                assert(!BlackHole_GetPropertyData(driver, device, 0, &address, 0, NULL,
+                    limit * sizeof(AudioObjectID), &bytes, ids));
+                UInt32 count = minimum(sizes[d][s], limit);
+                assert(bytes == count * sizeof(AudioObjectID) && ids[count] == 0);
+                assert(!memcmp(ids, controls[d], bytes));
+            }
+        }
+    }
+}
+
+static void testReaderBoundary(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    BuddyRing* ring = gActiveRing;
+    // StopIO has advanced written by one but has not published consumed yet.
+    ring->written = kRing_Buffer_Frame_Size + 1;
+    sendFrames(0, 0, 64);
+    assert(ring->written == kRing_Buffer_Frame_Size + 1 && !ring->droppedFrames);
+    ring->consumed = 2;
+    sendFrames(64, 64, 64);
+    assert(ring->written == kRing_Buffer_Frame_Size + 2 && ring->droppedFrames == 63);
+    stop(kObjectID_Device);
+    stop(kObjectID_Device2);
+}
+
+static void testSharedClock(void) {
+    mach_timebase_info_data_t tb;
+    mach_timebase_info(&tb);
+    const Float64 ticks = 1e9 * tb.denom / tb.numer / 48000.;
+    gDevice_HostTicksPerFrame = ticks;
+    gDevice_AdjustedTicksPerFrame = ticks * 1.01;
+    publish_clock_interval();
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    Float64 sample;
+    UInt64 host, seed;
+    testHostTime += (UInt64)(ticks * 48000 * 1.2);
+    assert(!BlackHole_GetZeroTimeStamp(driver, kObjectID_Device, 1, &sample, &host, &seed));
+    assert(sample == 3 * kDevice_RingBufferSize);
+    const UInt64 first = host;
+    gClockSource_Value = 1;
+    publish_clock_interval();
+    assert(!BlackHole_GetZeroTimeStamp(driver, kObjectID_Device2, 1, &sample, &host, &seed));
+    assert(host == first && sample == 3 * kDevice_RingBufferSize);
+    testHostTime += (UInt64)(ticks * 2 * kDevice_RingBufferSize);
+    assert(!BlackHole_GetZeroTimeStamp(driver, kObjectID_Device, 1, &sample, &host, &seed));
+    assert(sample == 5 * kDevice_RingBufferSize);
+    assert(host == (UInt64)(ticks * kDevice_RingBufferSize * 3 +
+                            gDevice_AdjustedTicksPerFrame * kDevice_RingBufferSize * 2));
+    gClockSource_Value = 0;
+    publish_clock_interval();
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+    start(kObjectID_Device);
+    assert(!BlackHole_GetZeroTimeStamp(driver, kObjectID_Device, 1, &sample, &host, &seed));
+    assert(sample == 0);
+    stop(kObjectID_Device);
+}
+
 int main(void) {
     driver = gAudioServerPlugInDriverRef;
     assert(gDevice_SampleRate == 48000.0);
@@ -322,6 +405,9 @@ int main(void) {
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationWriteMix, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
+    testControlLists();
+    testSharedClock();
+    testReaderBoundary();
     testReaderRestartDuringWrite();
     testSinkRestartDuringRead(16000.0, kRing_Buffer_Frame_Size, 1);
     testSinkRestartDuringRead(16000.0, kRing_Buffer_Frame_Size - 128, 1);

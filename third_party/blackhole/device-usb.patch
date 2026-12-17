@@ -1,5 +1,5 @@
 diff --git a/BlackHole/BlackHole.c b/BlackHole/BlackHole.c
-index ce8f297..87c97b1 100644
+index ce8f297..39c811a 100644
 --- a/BlackHole/BlackHole.c
 +++ b/BlackHole/BlackHole.c
 @@ -17,6 +17,8 @@
@@ -32,7 +32,7 @@ index ce8f297..87c97b1 100644
  static UInt32                       kClockSource_NumberItems            = 2;
  #define                             kClockSource_InternalFixed         "Internal Fixed"
  #define                             kClockSource_InternalAdjustable    "Internal Adjustable"
-@@ -338,7 +340,24 @@ static const UInt32                 kDevice_SampleRatesSize             = sizeof
+@@ -338,7 +340,33 @@ static const UInt32                 kDevice_SampleRatesSize             = sizeof
  #define                             kBytes_Per_Channel                  (kBits_Per_Channel/ 8)
  #define                             kBytes_Per_Frame                    (kNumber_Of_Channels * kBytes_Per_Channel)
  #define                             kRing_Buffer_Frame_Size             ((65536 + kLatency_Frame_Size))
@@ -55,10 +55,19 @@ index ce8f297..87c97b1 100644
 +static _Atomic(BuddyRing*) gActiveRing;
 +static _Atomic(BuddyRing*) gPinnedRing;
 +static _Atomic bool gReading;
++static _Atomic UInt64 gReadGeneration;
++
++// Publish one coherent interval. Configuration writers hold the state mutex.
++// GetZeroTimeStamp serializes only with the shared clock and the first start.
++static _Atomic Float64 gClockTicksPerFrame;
++static void publish_clock_interval(void)
++{
++    gClockTicksPerFrame = gClockSource_Value ? gDevice_AdjustedTicksPerFrame : gDevice_HostTicksPerFrame;
++}
  
  
  //==================================================================================================
-@@ -436,15 +455,14 @@ static AudioServerPlugInDriverInterface*    gAudioServerPlugInDriverInterfacePtr
+@@ -436,15 +464,14 @@ static AudioServerPlugInDriverInterface*    gAudioServerPlugInDriverInterfacePtr
  static AudioServerPlugInDriverRef            gAudioServerPlugInDriverRef                = &gAudioServerPlugInDriverInterfacePtr;
  
  
@@ -82,7 +91,80 @@ index ce8f297..87c97b1 100644
  
  static CFStringRef get_box_uid(void)          { RETURN_FORMATTED_STRING(kBox_UID) }
  static CFStringRef get_device_uid(void)       { RETURN_FORMATTED_STRING(kDevice_UID) }
-@@ -1518,25 +1536,13 @@ static OSStatus	BlackHole_GetPlugInPropertyData(AudioServerPlugInDriverRef inDri
+@@ -561,39 +588,24 @@ static UInt32 device_stream_list_size(AudioObjectPropertyScope scope, AudioObjec
+ 
+ }
+ 
+-static UInt32 device_control_list_size(AudioObjectPropertyScope scope, AudioObjectID objectID) {
+-    
+-    switch (objectID) {
+-        case kObjectID_Device:
+-        {
+-            
+-            UInt32 count = 0;
+-            for (UInt32 i = 0; i < kDevice_ObjectListSize; i++)
+-            {
+-                count += (kDevice_ObjectList[i].type == kObjectType_Control && (kDevice_ObjectList[i].scope == scope || scope == kAudioObjectPropertyScopeGlobal));
+-            }
+-
+-            return count;
+-        }
+-            break;
+-        case kObjectID_Device2:
+-        {
+-            
+-            UInt32 count = 0;
+-            for (UInt32 i = 0; i < kDevice2_ObjectListSize; i++)
+-            {
+-                count += (kDevice2_ObjectList[i].type == kObjectType_Control && (kDevice2_ObjectList[i].scope == scope || scope == kAudioObjectPropertyScopeGlobal));
+-            }
+-
+-            return count;
+-        }
+-            break;
+-            
+-        default:
+-            return 0;
+-            break;
++static UInt32 device_controls(AudioObjectPropertyScope scope, AudioObjectID device,
++                              AudioObjectID* output, UInt32 capacity)
++{
++    if (device != kObjectID_Device && device != kObjectID_Device2) return 0;
++    const struct ObjectInfo* list = device == kObjectID_Device ? kDevice_ObjectList : kDevice2_ObjectList;
++    const UInt32 size = device == kObjectID_Device ? kDevice_ObjectListSize : kDevice2_ObjectListSize;
++    UInt32 count = 0;
++    pthread_mutex_lock(&gPlugIn_StateMutex);
++    for (UInt32 i = 0; i < size && count < capacity; ++i)
++    {
++        if (list[i].type != kObjectType_Control ||
++            (scope != kAudioObjectPropertyScopeGlobal && scope != list[i].scope) ||
++            (!gPitch_Adjust_Enabled && list[i].id == kObjectID_Pitch_Adjust)) continue;
++        if (output) output[count] = list[i].id;
++        ++count;
+     }
+-
++    pthread_mutex_unlock(&gPlugIn_StateMutex);
++    return count;
+ }
+ 
+ static UInt32 minimum(UInt32 a, UInt32 b) {
+@@ -794,6 +806,7 @@ static OSStatus	BlackHole_Initialize(AudioServerPlugInDriverRef inDriver, AudioS
+ 	theHostClockFrequency *= 1000000000.0;
+ 	gDevice_HostTicksPerFrame = theHostClockFrequency / gDevice_SampleRate;
+     gDevice_AdjustedTicksPerFrame = gDevice_HostTicksPerFrame - gDevice_HostTicksPerFrame/100.0 * 2.0*(gPitch_Adjust - 0.5);
++    publish_clock_interval();
+     
+     // DebugMsg("BlackHole theTimeBaseInfo.numer: %u \t theTimeBaseInfo.denom: %u", theTimeBaseInfo.numer, theTimeBaseInfo.denom);
+ 	
+@@ -934,6 +947,7 @@ static OSStatus	BlackHole_PerformDeviceConfigurationChange(AudioServerPlugInDriv
+             theHostClockFrequency *= 1000000000.0;
+             gDevice_HostTicksPerFrame = theHostClockFrequency / gDevice_SampleRate;
+             gDevice_AdjustedTicksPerFrame = gDevice_HostTicksPerFrame - gDevice_HostTicksPerFrame/100.0 * 2.0*(gPitch_Adjust - 0.5);
++            publish_clock_interval();
+             
+             //	unlock the state mutex
+             pthread_mutex_unlock(&gPlugIn_StateMutex);
+@@ -1518,25 +1532,13 @@ static OSStatus	BlackHole_GetPlugInPropertyData(AudioServerPlugInDriverRef inDri
  			//	qualifier doesn't match any devices. In such case, kAudioObjectUnknown is
  			//	the object ID to return.
  			FailWithAction(inDataSize < sizeof(AudioObjectID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetPlugInPropertyData: not enough space for the return value of kAudioPlugInPropertyTranslateUIDToBox");
@@ -109,7 +191,7 @@ index ce8f297..87c97b1 100644
  				*((AudioObjectID*)outData) = kObjectID_Box;
  			}
  			else
-@@ -1582,7 +1588,7 @@ static OSStatus	BlackHole_GetPlugInPropertyData(AudioServerPlugInDriverRef inDri
+@@ -1582,7 +1584,7 @@ static OSStatus	BlackHole_GetPlugInPropertyData(AudioServerPlugInDriverRef inDri
  			//	qualifier doesn't match any devices. In such case, kAudioObjectUnknown is
  			//	the object ID to return.
  			FailWithAction(inDataSize < sizeof(AudioObjectID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetPlugInPropertyData: not enough space for the return value of kAudioPlugInPropertyTranslateUIDToDevice");
@@ -118,7 +200,16 @@ index ce8f297..87c97b1 100644
  			FailWithAction(inQualifierData == NULL, theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetPlugInPropertyData: no qualifier for kAudioPlugInPropertyTranslateUIDToDevice");
              
              
-@@ -2570,7 +2576,7 @@ static OSStatus	BlackHole_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
+@@ -2389,7 +2391,7 @@ static OSStatus	BlackHole_GetDevicePropertyDataSize(AudioServerPlugInDriverRef i
+ 			break;
+ 
+ 		case kAudioObjectPropertyControlList:
+-            *outDataSize = device_control_list_size(inAddress->mScope, inObjectID) * sizeof(AudioObjectID);
++            *outDataSize = device_controls(inAddress->mScope, inObjectID, NULL, UINT32_MAX) * sizeof(AudioObjectID);
+ 			break;
+ 
+ 		case kAudioDevicePropertySafetyOffset:
+@@ -2570,7 +2572,7 @@ static OSStatus	BlackHole_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
  			//	any 32 bit integer, but common values for this property are defined in
  			//	<CoreAudio/AudioHardwareBase.h>
  			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetDevicePropertyData: not enough space for the return value of kAudioDevicePropertyTransportType for the device");
@@ -127,7 +218,44 @@ index ce8f297..87c97b1 100644
  			*outDataSize = sizeof(UInt32);
  			break;
  
-@@ -3138,7 +3144,7 @@ static OSStatus	BlackHole_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
+@@ -2727,34 +2729,8 @@ static OSStatus	BlackHole_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
+ 			//	number is allowed to be smaller than the actual size of the list. In such
+ 			//	case, only that number of items will be returned
+ 
+-            theNumberItemsToFetch = minimum(inDataSize / sizeof(AudioObjectID), device_control_list_size(inAddress->mScope, inObjectID));
+-
+-            //    fill out the list with as many objects as requested
+-            switch (inObjectID) {
+-                case kObjectID_Device:
+-                    pthread_mutex_lock(&gPlugIn_StateMutex);
+-                    for (UInt32 i = 0, k = 0; k < theNumberItemsToFetch; i++)
+-                    {
+-                        // TODO remove hack! There must be a better way than looking for a fixed i
+-                        if ((kDevice_ObjectList[i].type == kObjectType_Control) && !(!gPitch_Adjust_Enabled && kDevice_ObjectList[i].id==kObjectID_Pitch_Adjust))
+-                        {
+-                            ((AudioObjectID*)outData)[k++] = kDevice_ObjectList[i].id;
+-                        }
+-                    }
+-                    pthread_mutex_unlock(&gPlugIn_StateMutex);
+-                    break;
+-
+-                case kObjectID_Device2:
+-                    for (UInt32 i = 0, k = 0; k < theNumberItemsToFetch; i++)
+-                    {
+-                        if ((kDevice_ObjectList[i].type == kObjectType_Control) && !(!gPitch_Adjust_Enabled && kDevice_ObjectList[i].id==kObjectID_Pitch_Adjust))
+-                        {
+-                            ((AudioObjectID*)outData)[k++] = kDevice2_ObjectList[i].id;
+-                        }
+-                    }
+-                    break;
+-            }
+-
++            theNumberItemsToFetch = device_controls(inAddress->mScope, inObjectID, outData,
++                                                    inDataSize / sizeof(AudioObjectID));
+ 			//	report how much we wrote
+ 			*outDataSize = theNumberItemsToFetch * sizeof(AudioObjectID);
+ 			break;
+@@ -3138,7 +3114,7 @@ static OSStatus	BlackHole_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
  		case kAudioObjectPropertyOwner:
  			//	The stream's owner is the device object
  			FailWithAction(inDataSize < sizeof(AudioObjectID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetStreamPropertyData: not enough space for the return value of kAudioObjectPropertyOwner for the stream");
@@ -136,7 +264,7 @@ index ce8f297..87c97b1 100644
  			*outDataSize = sizeof(AudioObjectID);
  			break;
  			
-@@ -3798,7 +3804,7 @@ static OSStatus	BlackHole_GetControlPropertyData(AudioServerPlugInDriverRef inDr
+@@ -3798,7 +3774,7 @@ static OSStatus	BlackHole_GetControlPropertyData(AudioServerPlugInDriverRef inDr
  				case kAudioObjectPropertyOwner:
  					//	The control's owner is the device object
  					FailWithAction(inDataSize < sizeof(AudioObjectID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetControlPropertyData: not enough space for the return value of kAudioObjectPropertyOwner for the volume control");
@@ -145,7 +273,7 @@ index ce8f297..87c97b1 100644
  					*outDataSize = sizeof(AudioObjectID);
  					break;
  					
-@@ -3926,7 +3932,7 @@ static OSStatus	BlackHole_GetControlPropertyData(AudioServerPlugInDriverRef inDr
+@@ -3926,7 +3902,7 @@ static OSStatus	BlackHole_GetControlPropertyData(AudioServerPlugInDriverRef inDr
  				case kAudioObjectPropertyOwner:
  					//	The control's owner is the device object
  					FailWithAction(inDataSize < sizeof(AudioObjectID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "BlackHole_GetControlPropertyData: not enough space for the return value of kAudioObjectPropertyOwner for the mute control");
@@ -154,18 +282,36 @@ index ce8f297..87c97b1 100644
  					*outDataSize = sizeof(AudioObjectID);
  					break;
  					
-@@ -4360,13 +4366,42 @@ static OSStatus	BlackHole_StartIO(AudioServerPlugInDriverRef inDriver, AudioObje
+@@ -4271,6 +4247,7 @@ static OSStatus	BlackHole_SetControlPropertyData(AudioServerPlugInDriverRef inDr
+ 					{
+ 						gPitch_Adjust = theNewPitch;
+ 						gDevice_AdjustedTicksPerFrame = gDevice_HostTicksPerFrame - gDevice_HostTicksPerFrame/100.0 * 2.0*(gPitch_Adjust - 0.5);
++						publish_clock_interval();
+ 						*outNumberPropertiesChanged = 1;
+ 						outChangedAddresses[0].mSelector = kAudioStereoPanControlPropertyValue;
+ 						outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
+@@ -4299,6 +4276,7 @@ static OSStatus	BlackHole_SetControlPropertyData(AudioServerPlugInDriverRef inDr
+ 					if(gClockSource_Value != theNewSource)
+ 					{
+ 						gClockSource_Value = theNewSource;
++						publish_clock_interval();
+ 						UInt64 changeAction = (theNewSource > 0) ? ChangeAction_EnablePitchControl : ChangeAction_DisablePitchControl;
+ 
+ 						*outNumberPropertiesChanged = 1;
+@@ -4360,13 +4338,45 @@ static OSStatus	BlackHole_StartIO(AudioServerPlugInDriverRef inDriver, AudioObje
      if (inDeviceObjectID == kObjectID_Device2) { gDevice2_IOIsRunning += 1; }
      
      // allocate ring buffer
 -    if ((gDevice_IOIsRunning || gDevice2_IOIsRunning) && gRingBuffer == NULL)
 +    if ((gDevice_IOIsRunning || gDevice2_IOIsRunning) && gRings == NULL)
      {
++        pthread_mutex_lock(&gDevice_IOMutex);
          gDevice_NumberTimeStamps = 0;
          gDevice_AnchorSampleTime = 0;
          gDevice_AnchorHostTime = mach_absolute_time();
          gDevice_PreviousTicks = 0;
 -        gRingBuffer = calloc(kRing_Buffer_Frame_Size * kNumber_Of_Channels, sizeof(Float32));
++        pthread_mutex_unlock(&gDevice_IOMutex);
 +        gRings = calloc(2, sizeof(BuddyRing));
 +        if (!gRings)
 +        {
@@ -181,6 +327,7 @@ index ce8f297..87c97b1 100644
 +    {
 +        BuddyRing* ring = gActiveRing;
 +        ring->consumed = ring->written; // Never expose a previous capture to a new reader.
++        ++gReadGeneration;
 +        gReading = true;
 +    }
 +    if (inDeviceObjectID == kObjectID_Device2 && gDevice2_IOIsRunning == 1)
@@ -199,7 +346,7 @@ index ce8f297..87c97b1 100644
      }
      
      
-@@ -4400,11 +4435,34 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
+@@ -4400,11 +4410,34 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
      if (inDeviceObjectID == kObjectID_Device) { gDevice_IOIsRunning -= 1; }
      if (inDeviceObjectID == kObjectID_Device2) { gDevice2_IOIsRunning -= 1; }
      
@@ -237,7 +384,63 @@ index ce8f297..87c97b1 100644
      }
  	
  	//	unlock the state lock
-@@ -4499,12 +4557,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
+@@ -4429,12 +4462,6 @@ static OSStatus	BlackHole_GetZeroTimeStamp(AudioServerPlugInDriverRef inDriver,
+ 	
+ 	//	declare the local variables
+ 	OSStatus theAnswer = 0;
+-	UInt64 theCurrentHostTime;
+-	Float64 theHostTicksPerRingBuffer;
+-	Float64 theAdjustedTicksPerRingBuffer;
+-	Float64 theNextTickOffset;
+-	UInt64 theNextHostTime;
+-	
+ 	//	check the arguments
+ 	FailWithAction(inDriver != gAudioServerPlugInDriverRef, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_GetZeroTimeStamp: bad driver reference");
+ 	FailWithAction(inDeviceObjectID != kObjectID_Device && inDeviceObjectID != kObjectID_Device2, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_GetZeroTimeStamp: bad device ID");
+@@ -4442,29 +4469,20 @@ static OSStatus	BlackHole_GetZeroTimeStamp(AudioServerPlugInDriverRef inDriver,
+ 	//	we need to hold the locks
+ 	pthread_mutex_lock(&gDevice_IOMutex);
+ 	
+-	//	get the current host time
+-	theCurrentHostTime = mach_absolute_time();
+-	
+-	//	calculate the next host time
+-	theHostTicksPerRingBuffer = gDevice_HostTicksPerFrame * ((Float64)kDevice_RingBufferSize);
+-    if (gClockSource_Value > 0) {
+-        theAdjustedTicksPerRingBuffer = gDevice_AdjustedTicksPerFrame * ((Float64)kDevice_RingBufferSize);
+-    }
+-    else {
+-        theAdjustedTicksPerRingBuffer = gDevice_HostTicksPerFrame * ((Float64)kDevice_RingBufferSize);
++    // Preserve the last phase across pitch changes and catch up in one call.
++    const UInt64 now = mach_absolute_time();
++    const Float64 period = gClockTicksPerFrame * kDevice_RingBufferSize;
++    if (period > 0 && now >= gDevice_AnchorHostTime)
++    {
++        const Float64 elapsed = (Float64)(now - gDevice_AnchorHostTime) - gDevice_PreviousTicks;
++        if (elapsed >= period)
++        {
++            const UInt64 cycles = (UInt64)(elapsed / period);
++            gDevice_NumberTimeStamps += cycles;
++            gDevice_PreviousTicks += cycles * period;
++        }
+     }
+-    
+-	theNextTickOffset = gDevice_PreviousTicks + theAdjustedTicksPerRingBuffer;
+-    
+-	theNextHostTime = gDevice_AnchorHostTime + ((UInt64)theNextTickOffset);
+-	
+-	//	go to the next time if the next host time is less than the current time
+-	if(theNextHostTime <= theCurrentHostTime)
+-	{
+-		++gDevice_NumberTimeStamps;
+-		gDevice_PreviousTicks = theNextTickOffset;
+-	}
+-	
++
+ 	//	set the return values
+ 	*outSampleTime = gDevice_NumberTimeStamps * kDevice_RingBufferSize;
+ 	*outHostTime = gDevice_AnchorHostTime + gDevice_PreviousTicks;
+@@ -4499,12 +4517,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
  	switch(inOperationID)
  	{
  		case kAudioServerPlugInIOOperationReadInput:
@@ -252,7 +455,7 @@ index ce8f297..87c97b1 100644
  			willDoInPlace = true;
  			break;
  			
-@@ -4556,76 +4614,99 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
+@@ -4556,76 +4574,103 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
  	FailWithAction(inDeviceObjectID != kObjectID_Device && inDeviceObjectID != kObjectID_Device2, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad device ID");
  	FailWithAction((inStreamObjectID != kObjectID_Stream_Input) && (inStreamObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad stream ID");
  
@@ -371,10 +574,14 @@ index ce8f297..87c97b1 100644
 -        // Overload error.
 -        if (inIOCycleInfo->mCurrentTime.mSampleTime > inIOCycleInfo->mOutputTime.mSampleTime + inIOBufferFrameSize + kLatency_Frame_Size)
 +        BuddyRing* ring = gActiveRing;
++        const UInt64 generation = gReadGeneration;
 +        if (!gReading || !ring) return noErr;
 +        UInt64 end = ring->written;
 +        const UInt64 consumed = atomic_load_explicit(&ring->consumed, memory_order_acquire);
-+        if (consumed > end) return noErr; // The reader restarted before the copy.
++        // Reject a torn stop/start snapshot before narrowing the distance.
++        // A later stop advances written, invalidating the final compare-exchange.
++        if (consumed > end || end - consumed > kRing_Buffer_Frame_Size ||
++            !gReading || generation != gReadGeneration) return noErr;
 +        const UInt32 freeFrames = kRing_Buffer_Frame_Size - (UInt32)(end - consumed);
 +        const UInt32 count = frames < freeFrames ? frames : freeFrames;
 +        const UInt32 index = end % kRing_Buffer_Frame_Size;

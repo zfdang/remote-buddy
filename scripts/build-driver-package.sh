@@ -12,6 +12,15 @@ cp "$root/scripts/driver-package/"{preinstall,postinstall} "$root/scripts/instal
 chmod 755 "$work/scripts/"*
 cp -R "$root/dist/RemoteBuddyMic.driver" "$work/payload/Library/Audio/Plug-Ins/HAL/"
 pkgbuild --root "$work/payload" --identifier com.zfdang.remote-buddy.mic.installer \
-    --version 0.1.5 --scripts "$work/scripts" --install-location / "$work/component.pkg"
+    --version 0.1.6 --scripts "$work/scripts" --install-location / "$work/component.pkg"
+pkgutil --expand "$work/component.pkg" "$work/expanded"
+python3 - "$work/expanded/PackageInfo" <<'PYTHON'
+import sys
+from xml.etree import ElementTree
+
+info = ElementTree.parse(sys.argv[1]).getroot()
+if info.get('relocatable') != 'false' or info.findall('.//relocate/bundle'):
+    sys.exit('HAL driver must install at its fixed location')
+PYTHON
 "$root/scripts/build-installer-product.sh" "$work/component.pkg" "$root/dist/RemoteBuddy-Microphone.pkg"
 echo 'Built unsigned, unnotarized installer with a pre-install audio interruption notice.'

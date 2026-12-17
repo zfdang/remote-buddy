@@ -270,37 +270,25 @@ struct AudioRecoveryTests {
         #expect(model.isAudioOutputReady)
     }
 
-    @Test func invalidationDuringQueryCannotRestoreStaleAudibility() async {
+    @Test func blockedProbeDoesNotBlockReadersOrOverwriteNewMeasurement() async {
         let cache = AudibilityCache()
-        let queryStarted = DispatchSemaphore(value: 0)
-        let resumeQuery = DispatchSemaphore(value: 0)
-        let firstResult = Task.detached {
-            var calls = 0
-            return cache.value(for: 101, at: 10) {
-                calls += 1
-                if calls == 1 {
-                    queryStarted.signal()
-                    resumeQuery.wait()
-                    return false
-                }
-                return true
-            }
-        }
-        #expect(queryStarted.wait(timeout: .now() + 5) == .success)
+        let device = AudioDeviceInfo(id: 101, uid: "mic", name: "Mic")
+        let other = AudioDeviceInfo(id: 101, uid: "other", name: "Other")
+        let started = DispatchSemaphore(value: 0)
+        let resume = DispatchSemaphore(value: 0)
+        cache.record(true, for: device, at: 10)
+        #expect(cache.value(for: device, at: 11, query: { Issue.record("fresh sample"); return false }, changed: {}))
+        #expect(cache.value(for: device, at: 13, query: {
+            started.signal()
+            resume.wait()
+            return false
+        }, changed: { Issue.record("stale completion") }))
+        #expect(started.wait(timeout: .now() + 5) == .success)
         cache.invalidate()
-        let current = cache.value(for: 101, at: 10) { true }
-        resumeQuery.signal()
-        #expect(await firstResult.value)
-        #expect(current)
-        #expect(cache.value(for: 101, at: 10) { false })
-    }
-
-    @Test func audibilityCachePartitionsDevicesAndExpires() {
-        let cache = AudibilityCache()
-        #expect(cache.value(for: 101, at: 10) { true })
-        #expect(cache.value(for: 101, at: 11) { false })
-        #expect(!cache.value(for: 102, at: 11) { false })
-        #expect(cache.value(for: 102, at: 13) { true })
+        #expect(!cache.value(for: other, at: 14, query: { Issue.record("duplicate worker"); return true }, changed: {}))
+        cache.record(true, for: other, at: 15)
+        resume.signal()
+        #expect(cache.value(for: other, at: 16, query: { false }, changed: {}))
     }
 }
 

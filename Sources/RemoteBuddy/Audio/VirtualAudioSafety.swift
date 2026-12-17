@@ -36,39 +36,50 @@ enum VirtualAudioDrainOutcome: String, Equatable {
     case forced
 }
 
-/// Protects cache state without holding a lock during CoreAudio calls.
+/// Synchronous callers read the last measured value only. One background
+/// refresh may run at a time, even when invalidations outpace HAL responses.
 final class AudibilityCache: Sendable {
-    private struct CacheState {
+    private struct State {
         var generation: UInt64 = 0
-        var cached: (deviceID: AudioObjectID, checkTime: TimeInterval, healthy: Bool)?
+        var sample: (device: AudioDeviceInfo, time: TimeInterval, healthy: Bool)?
+        var refreshing = false
     }
-
-    private let state = OSAllocatedUnfairLock(initialState: CacheState())
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     func invalidate() {
         state.withLock {
             $0.generation &+= 1
-            $0.cached = nil
+            $0.sample = nil
         }
     }
 
-    func value(for deviceID: AudioObjectID, at time: TimeInterval, query: () -> Bool) -> Bool {
-        for _ in 0..<4 {
-            let snapshot = state.withLock { current -> (Bool?, UInt64) in
-                if let cached = current.cached, cached.deviceID == deviceID, time - cached.checkTime < 2.0 {
-                    return (cached.healthy, current.generation)
-                }
-                return (nil, current.generation)
-            }
-            if let value = snapshot.0 { return value }
-            let value = query()
-            let accepted = state.withLock { current -> Bool in
-                guard current.generation == snapshot.1 else { return false }
-                current.cached = (deviceID, time, value)
-                return true
-            }
-            if accepted { return value }
+    func record(_ healthy: Bool, for device: AudioDeviceInfo, at time: TimeInterval) {
+        state.withLock {
+            $0.generation &+= 1
+            $0.sample = (device, time, healthy)
         }
-        return query()
+    }
+
+    func value(for device: AudioDeviceInfo, at time: TimeInterval,
+               query: @escaping @Sendable () -> Bool, changed: @escaping @Sendable () -> Void) -> Bool {
+        let (value, token) = state.withLock { current -> (Bool, UInt64?) in
+            let sample = current.sample.flatMap { $0.device == device ? $0 : nil }
+            let value = sample?.healthy ?? false
+            if current.refreshing || sample.map({ time - $0.time < 2 }) == true { return (value, nil) }
+            current.refreshing = true
+            return (value, current.generation)
+        }
+        guard let token else { return value }
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let result = query()
+            let notify = state.withLock { current in
+                current.refreshing = false
+                guard token == current.generation else { return false }
+                current.sample = (device, time, result)
+                return result != value
+            }
+            if notify { changed() }
+        }
+        return value
     }
 }

@@ -65,7 +65,7 @@ extension BridgeAppModel {
             let diagnostic = Self.audioDevicesDiagnostic(devices)
             AppLogger.shared.write("AUDIO DEVICES startup id=\(generation) \(diagnostic)")
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
+                guard let self, self.started, self.audio.startupGeneration == generation else { return }
                 self.audio.cachedInputDevices = inputDevices
                 self.audio.cachedDefaultInputUID = defaultInputUID
                 self.prepareAudioStartup(generation: generation, devices: devices)
@@ -246,6 +246,10 @@ extension BridgeAppModel {
             )
             return
         }
+        if audio.needsDeviceRefreshOnResume {
+            audio.needsDeviceRefreshOnResume = false
+            refreshAudioDevices()
+        }
         resumeVirtualAudioOutputIfNeeded(reason: event.rawValue)
         flushPendingVoiceToolMappingRefresh()
         completeBluetoothResume(
@@ -295,6 +299,7 @@ extension BridgeAppModel {
         }
         // Hardware sleep and inactive user sessions cannot be deferred for an active voice source
         // or in-flight audio startup enumeration.
+        if audio.startupPending { audio.needsDeviceRefreshOnResume = true }
         audio.startupGeneration &+= 1
         audio.startupPending = false
         audio.configurationGeneration &+= 1
@@ -427,8 +432,7 @@ extension BridgeAppModel {
     func ensureVirtualAudioOutputReady(reason: String) -> Bool {
         if audio.output.isReadyForVoicePlayback {
             if let device = audio.output.actualDevice ?? audio.output.selectedDevice ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices) {
-                let snapshot = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: device)
-                if !snapshot.requiresAudibilityRepair {
+                if audio.output.audibilityHealthy(for: device) {
                     isAudioOutputReady = true
                     AppLogger.shared.write(
                         "AUDIO HEALTH ready reason=\(reason) state={\(audio.output.diagnosticState())}"
@@ -465,8 +469,7 @@ extension BridgeAppModel {
     ) {
         if audio.output.isReadyForVoicePlayback {
             if let device = audio.output.actualDevice ?? audio.output.selectedDevice ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices) {
-                let snapshot = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: device)
-                if !snapshot.requiresAudibilityRepair {
+                if audio.output.audibilityHealthy(for: device) {
                     isAudioOutputReady = true
                     completion(true)
                     return
@@ -515,12 +518,36 @@ extension BridgeAppModel {
         audio.stopObservingVirtualDevice()
         guard let listener = audio.registeredListener else { return }
         guard let device = audio.output.actualDevice ?? audio.output.selectedDevice ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices) else { return }
-        var observedDeviceIDs: [AudioDeviceID] = [device.id]
-        if let companionInput = CoreAudioDeviceCatalog.companionInputDevice(for: device),
-           companionInput.id != device.id {
-            observedDeviceIDs.append(companionInput.id)
+        let generation = audio.observationGeneration
+        let queue = audio.hardwareListenerQueue
+        // A distinct registration per generation lets stale completions remove
+        // only their own listener, even when the same device was reselected.
+        let registration: AudioRuntime.Listener = { count, addresses in listener(count, addresses) }
+        audio.deviceListener = registration
+        audio.preparationQueue.async { [weak self] in
+            let properties = Self.installDeviceObservation(device, queue: queue, listener: registration)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.audio.observationGeneration == generation else {
+                    queue.async {
+                        for (id, var address) in properties {
+                            _ = AudioObjectRemovePropertyListenerBlock(id, &address, queue, registration)
+                        }
+                    }
+                    return
+                }
+                self.audio.observedDeviceProperties = properties
+            }
         }
+    }
 
+    nonisolated private static func installDeviceObservation(
+        _ device: AudioDeviceInfo, queue: DispatchQueue, listener: @escaping AudioObjectPropertyListenerBlock
+    ) -> [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] {
+        var properties: [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] = []
+        var observedDeviceIDs = [device.id]
+        if let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device), companion.id != device.id {
+            observedDeviceIDs.append(companion.id)
+        }
         let propertyConfigs: [(AudioObjectPropertySelector, AudioObjectPropertyScope)] = [
             (kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput),
             (kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput),
@@ -541,11 +568,11 @@ extension BridgeAppModel {
                 let result = AudioObjectAddPropertyListenerBlock(
                     deviceID,
                     &address,
-                    audio.hardwareListenerQueue,
+                    queue,
                     listener
                 )
                 if result == noErr {
-                    audio.observedDeviceProperties.append((objectID: deviceID, address: address))
+                    properties.append((objectID: deviceID, address: address))
                 } else {
                     AppLogger.shared.write(
                         "AUDIO RECOVERY device_listener_failed selector=\(selector) scope=\(scope) " +
@@ -554,6 +581,7 @@ extension BridgeAppModel {
                 }
             }
         }
+        return properties
     }
 
     static let observedHardwareSelectors: [AudioObjectPropertySelector] = [
@@ -634,11 +662,12 @@ extension BridgeAppModel {
             let deviceForAudibility = self.audio.output.actualDevice
                 ?? self.audio.output.selectedDevice
                 ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: self.settings.selectedAudioDeviceUID, in: self.audioDevices)
-            let audibility = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: deviceForAudibility)
-            let configurationHealthy = self.audio.output.isConfigurationHealthyForDiagnostics && !audibility.requiresAudibilityRepair
             if details.contains("device_mute") || details.contains("device_volume") {
+                self.audio.output.invalidateAudibilityCache()
                 self.isAudioOutputReady = false
             }
+            let configurationHealthy = self.audio.output.isConfigurationHealthyForDiagnostics &&
+                self.audio.output.audibilityHealthy(for: deviceForAudibility)
             guard !VirtualAudioRecoveryPolicy.shouldIgnoreDefaultSystemOutputChange(
                 details: details,
                 configurationHealthy: configurationHealthy
@@ -786,17 +815,12 @@ extension BridgeAppModel {
         configureOutput: ((@escaping (Bool) -> Void) -> Void)? = nil,
         diagnosticLog: @escaping (String) -> Void = { AppLogger.shared.write($0) }
     ) {
-        self.audio.output.invalidateAudibilityCache()
         let snapshot = outputSnapshot ?? audio.output.diagnosticSnapshot()
         if finishUnneededAudioRecoveryIfNeeded(generation: generation, reason: effectiveReason,
             snapshot: snapshot, startedAtUptime: startedAtUptime, diagnosticLog: diagnosticLog) { return }
         let selectedDeviceAvailable = self.selectedAudioDeviceIsAvailable
         if selectedDeviceAvailable {
-            let deviceForAudibility = self.audio.output.actualDevice
-                ?? self.audio.output.selectedDevice
-                ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: self.settings.selectedAudioDeviceUID, in: self.audioDevices)
-            let audibility = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: deviceForAudibility)
-            let audibilityHealthy = snapshot.audibilityHealthy && !audibility.requiresAudibilityRepair
+            let audibilityHealthy = snapshot.audibilityHealthy
             let configurationHealthy = snapshot.engineRunning &&
                 snapshot.playerPlaying &&
                 snapshot.boundToSelectedDevice == true &&
@@ -849,13 +873,10 @@ extension BridgeAppModel {
             let completedSnapshot = self.audio.output.diagnosticSnapshot()
             if self.finishUnneededAudioRecoveryIfNeeded(generation: generation, reason: effectiveReason,
                 snapshot: completedSnapshot, startedAtUptime: startedAtUptime, diagnosticLog: diagnosticLog) { return }
-            let completedAudibility = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(
-                for: self.audio.output.actualDevice ?? self.audio.output.selectedDevice
-            )
             let ready = completedSnapshot.engineRunning &&
                 completedSnapshot.playerPlaying &&
                 completedSnapshot.boundToSelectedDevice == true &&
-                !completedAudibility.requiresAudibilityRepair
+                completedSnapshot.audibilityHealthy
             self.isAudioOutputReady = ready
             // A successful rebind can precede a healthy diagnostic snapshot.
             if !configured, !ready, self.longRecordingGeneration == recordingGeneration,
@@ -868,7 +889,7 @@ extension BridgeAppModel {
                     "engine_running=\(completedSnapshot.engineRunning) " +
                     "player_playing=\(completedSnapshot.playerPlaying) " +
                     "bound_to_selected=\(self.optionalDiagnosticBool(completedSnapshot.boundToSelectedDevice)) " +
-                    "audibility_healthy=\(!completedAudibility.requiresAudibilityRepair) " +
+                    "audibility_healthy=\(completedSnapshot.audibilityHealthy) " +
                     "pending_buffers=\(completedSnapshot.pendingBuffers) " +
                     "pending_samples=\(completedSnapshot.pendingSamples) " +
                     "elapsed_ms=\(self.elapsedMilliseconds(since: startedAtUptime)) " +

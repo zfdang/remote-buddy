@@ -5,6 +5,7 @@ import Foundation
 /// confined; engine work and HAL notifications keep their dedicated queues.
 @MainActor
 final class AudioRuntime {
+    typealias Listener = @Sendable (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
     typealias AudioHardwareListenerRemover = (
         inout AudioObjectPropertyAddress, DispatchQueue, @escaping AudioObjectPropertyListenerBlock
     ) -> OSStatus
@@ -70,6 +71,7 @@ final class AudioRuntime {
     var cachedInputDevices: [AudioDeviceInfo] = []
     var cachedDefaultInputUID: String?
     var startupPending = false
+    var needsDeviceRefreshOnResume = false
     var hardwareListenerRemover: AudioHardwareListenerRemover = { address, queue, listener in
         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener)
     }
@@ -78,6 +80,8 @@ final class AudioRuntime {
     }
     let hardwareListenerQueue = DispatchQueue(label: "RemoteBuddy.audioHardware")
     var observedHardwareAddresses: [AudioObjectPropertyAddress] = []
+    var observationGeneration: UInt64 = 0
+    var deviceListener: Listener?
     var observedDeviceProperties: [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] = []
     var recoveryWorkItem: DispatchWorkItem?
     var recoveryGeneration: UInt64 = 0
@@ -86,9 +90,9 @@ final class AudioRuntime {
     var pendingVirtualAudioRelease: (generation: UInt64, reason: String)?
     var suspensionState = SystemAudioSuspensionState()
 
-    private(set) var registeredListener: AudioObjectPropertyListenerBlock?
+    private(set) var registeredListener: Listener?
 
-    func retainHardwareListener(_ listener: @escaping AudioObjectPropertyListenerBlock) {
+    func retainHardwareListener(_ listener: @escaping Listener) {
         registeredListener = listener
     }
 
@@ -109,12 +113,24 @@ final class AudioRuntime {
     }
 
     func stopObservingVirtualDevice() {
-        guard let listener = registeredListener else {
+        observationGeneration &+= 1
+        defer { deviceListener = nil }
+        guard let listener = deviceListener ?? registeredListener else {
             observedDeviceProperties.removeAll()
             return
         }
-        for (objectID, var address) in observedDeviceProperties {
-            _ = devicePropertyListenerRemover(objectID, &address, hardwareListenerQueue, listener)
+        if deviceListener != nil {
+            let properties = observedDeviceProperties
+            let queue = hardwareListenerQueue
+            queue.async {
+                for (id, var address) in properties {
+                    _ = AudioObjectRemovePropertyListenerBlock(id, &address, queue, listener)
+                }
+            }
+        } else {
+            for (id, var address) in observedDeviceProperties {
+                _ = devicePropertyListenerRemover(id, &address, hardwareListenerQueue, listener)
+            }
         }
         observedDeviceProperties.removeAll()
     }
@@ -126,6 +142,7 @@ final class AudioRuntime {
         configurationGeneration &+= 1
         cancelAllConfigurationWaiters()
         startupPending = false
+        needsDeviceRefreshOnResume = false
         recoveryGeneration &+= 1
         recoveryWorkItem?.cancel()
         recoveryWorkItem = nil

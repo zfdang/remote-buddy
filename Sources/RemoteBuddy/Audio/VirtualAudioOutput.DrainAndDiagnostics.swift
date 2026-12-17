@@ -315,15 +315,7 @@ extension VirtualAudioOutput {
             counters = playbackCounters
         }
         playbackLock.unlock()
-        let now = uptime()
-        let audibilityHealthy: Bool
-        if let selected = state.selectedDevice {
-            audibilityHealthy = audibilityCache.value(for: selected.id, at: now) {
-                !CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: selected).requiresAudibilityRepair
-            }
-        } else {
-            audibilityHealthy = true
-        }
+        let audibilityHealthy = audibilityHealthy(for: state.selectedDevice)
         return VirtualAudioOutputDiagnosticSnapshot(
             selectedDeviceKind: .classify(state.selectedDevice),
             actualDeviceKind: .classify(state.actualDevice),

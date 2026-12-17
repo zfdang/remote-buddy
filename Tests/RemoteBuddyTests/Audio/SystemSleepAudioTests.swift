@@ -33,6 +33,21 @@ struct SystemSleepAudioTests {
         #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 0)
     }
 
+    @Test func interruptedStartupSchedulesOneRefreshOnWakeWithoutAVoiceSource() {
+        let model = BridgeAppModel(settings: AppSettings(defaults: EphemeralUserDefaults()), initialAudioDevices: [])
+        model.started = true
+        defer { model.started = false }
+        model.audio.startupPending = true
+        model.handleSystemAudioLifecycle(.systemWillSleep)
+        #expect(model.audio.needsDeviceRefreshOnResume)
+        let before = model.audio.deviceRefreshGeneration
+        model.handleSystemAudioLifecycle(.systemDidWake)
+        #expect(!model.audio.needsDeviceRefreshOnResume)
+        #expect(model.audio.deviceRefreshGeneration == before + 1)
+        model.handleSystemAudioLifecycle(.systemDidWake)
+        #expect(model.audio.deviceRefreshGeneration == before + 1)
+    }
+
     @Test func screenSleepPreservesActiveVoice() throws {
         let values = EphemeralUserDefaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: values), initialAudioDevices: [])

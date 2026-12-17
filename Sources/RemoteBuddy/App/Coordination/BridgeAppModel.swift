@@ -375,7 +375,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var hidMappingRecoveryGeneration: UInt64 = 0
     lazy var audioHardwareListener = Self.makeAudioHardwareListener(owner: self)
 
-    nonisolated private static func makeAudioHardwareListener(owner: BridgeAppModel) -> AudioObjectPropertyListenerBlock {
+    nonisolated private static func makeAudioHardwareListener(owner: BridgeAppModel) -> AudioRuntime.Listener {
         { [weak owner] count, addresses in
             let properties = audioHardwarePropertyNames(count: count, addresses: addresses)
             DispatchQueue.main.async { [weak owner] in

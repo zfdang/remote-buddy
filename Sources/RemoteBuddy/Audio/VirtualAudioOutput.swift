@@ -438,6 +438,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         self.engine = engine
         self.player = player
         updateOutputState { $0.selectedDevice = device }
+        observeConfigurationChanges(for: engine)
         logStage("verify_output")
         refreshOutputStateOnEngineQueue()
         guard isReadyForVoicePlayback else {
@@ -455,7 +456,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
             return false
         }
         accepted = true
-        observeConfigurationChanges(for: engine)
         status = LocalizedMessage("audio.output.current_format", arguments: [BuddyMicrophoneDevicePolicy.displayName(for: device)])
         logger(
             "AUDIO READY target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))} " +
@@ -715,6 +715,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
     }
 
+    func audibilityHealthy(for device: AudioDeviceInfo?) -> Bool {
+        guard let device else { return true }
+        return audibilityCache.value(for: device, at: uptime(), query: {
+            !CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: device).requiresAudibilityRepair
+        }, changed: { [weak self] in self?.notifyConfigurationChange() })
+    }
+
     func invalidateAudibilityCache() {
         audibilityCache.invalidate()
     }
@@ -824,6 +831,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let running = engine?.isRunning == true
         let playing = player?.isPlaying == true
         let audibility = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: selected)
+        if let selected {
+            audibilityCache.record(!audibility.requiresAudibilityRepair, for: selected, at: uptime())
+        }
         let route = CoreAudioDeviceCatalog.routeDiagnostic()
         let healthy = VirtualAudioHealthPolicy.isConfigurationHealthy(
             hasSelectedDevice: selected != nil,
@@ -873,6 +883,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
             $0.ready = true
             $0.healthy = true
         }
+        audibilityCache.record(true, for: device, at: uptime())
     }
 #endif
 }

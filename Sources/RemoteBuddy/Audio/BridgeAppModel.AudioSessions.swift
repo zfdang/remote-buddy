@@ -44,7 +44,7 @@ extension BridgeAppModel {
         let deviceForAudibility = audio.output.actualDevice
             ?? audio.output.selectedDevice
             ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices)
-        let audibilityHealthy = !CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: deviceForAudibility).requiresAudibilityRepair
+        let audibilityHealthy = audio.output.audibilityHealthy(for: deviceForAudibility)
         isAudioOutputReady = audio.output.isReadyForVoicePlayback && audibilityHealthy
         guard !isAudioOutputReady else {
             AppLogger.shared.write(

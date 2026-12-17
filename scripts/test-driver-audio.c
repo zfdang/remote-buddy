@@ -7,11 +7,16 @@
 
 // Force a reader restart inside a WriteMix copy without timing-dependent sleeps.
 static _Thread_local bool restartDuringCopy;
+static _Thread_local unsigned sinkRestartsDuringCopy;
 static void* copyWithRestart(void* destination, const void* source, size_t size);
+static void* memsetChecked(void* destination, int value, size_t size);
 #undef memcpy
 #define memcpy copyWithRestart
+#undef memset
+#define memset memsetChecked
 #include "BlackHole.c"
 #undef memcpy
+#undef memset
 
 static AudioServerPlugInDriverRef driver;
 static _Thread_local Float32 samples[512 * kNumber_Of_Channels];
@@ -24,13 +29,38 @@ static void stop(AudioObjectID device) {
     assert(BlackHole_StopIO(driver, device, 1) == noErr);
 }
 
+static void sendFrames(UInt64 time, UInt64 first, UInt32 count);
+
+static void* restartSink(void* context) {
+    unsigned restarts = *(unsigned*)context;
+    for (unsigned i = 0; i < restarts; ++i) {
+        stop(kObjectID_Device2);
+        start(kObjectID_Device2);
+        sendFrames(0, 80000 + 320 * i, 320);
+    }
+    return NULL;
+}
+
 static void* copyWithRestart(void* destination, const void* source, size_t size) {
+    assert(size > 0);
+    if (sinkRestartsDuringCopy) {
+        pthread_t thread;
+        unsigned restarts = sinkRestartsDuringCopy;
+        sinkRestartsDuringCopy = 0;
+        assert(pthread_create(&thread, NULL, restartSink, &restarts) == 0);
+        assert(pthread_join(thread, NULL) == 0);
+    }
     if (restartDuringCopy) {
         restartDuringCopy = false;
         stop(kObjectID_Device);
         start(kObjectID_Device);
     }
     return memcpy(destination, source, size);
+}
+
+static void* memsetChecked(void* destination, int value, size_t size) {
+    assert(size > 0);
+    return memset(destination, value, size);
 }
 
 // Unique, exactly representable stereo samples reveal repeats, gaps and channel swaps.
@@ -98,6 +128,22 @@ static void testReaderRestartDuringWrite(void) {
     stop(kObjectID_Device);
 }
 
+static void testSinkRestartDuringRead(Float64 sampleRate, UInt32 queued, unsigned restarts) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    gDevice_SampleRate = sampleRate;
+    // End with a known 64-frame quantum to make backlog trimming predictable.
+    for (UInt32 t = 0; t < queued; t += 64) sendFrames(t, t, 64);
+    sinkRestartsDuringCopy = restarts;
+    const UInt32 limit = 128 + 64 + (UInt32)(sampleRate * 0.04);
+    expectFrames(42, queued > limit ? queued - limit : 0, queued < 128 ? queued : 128, 128);
+    assert(!sinkRestartsDuringCopy);
+    assert(gActiveRing->shortReads == 0 && gActiveRing->droppedFrames == 0 && gActiveRing->lastInputTime == 0);
+    expectFrames(170, 80000 + 320 * (restarts - 1), 320, 320);
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+}
+
 static void testSlowReader(void) {
     start(kObjectID_Device);
     start(kObjectID_Device2);
@@ -105,10 +151,10 @@ static void testSlowReader(void) {
     // Before overflow, keep 40 ms plus both IO quanta.
     for (UInt64 t = 0; t < kRing_Buffer_Frame_Size; t += 512)
         sendFrames(t, t, 512);
-    assert(gDroppedFrames == 0);
+    assert(gActiveRing->droppedFrames == 0);
     const UInt64 retained = 640 + 512 + 256;
     expectFrames(0, kRing_Buffer_Frame_Size - retained, 256, 256);
-    assert(gDroppedFrames == kRing_Buffer_Frame_Size - retained);
+    assert(gActiveRing->droppedFrames == kRing_Buffer_Frame_Size - retained);
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
@@ -122,7 +168,7 @@ static void testOverflowRecovery(bool stopSink) {
     if (stopSink) stop(kObjectID_Device2);
     // The last accepted frames are now more than four seconds old at 16 kHz.
     expectFrames(total, 0, 0, 256);
-    assert(gDroppedFrames == total);
+    assert(gActiveRing->droppedFrames == total);
     if (!stopSink) {
         sendFrames(total, total, 320);
         expectFrames(total + 256, total, 320, 320);
@@ -140,7 +186,7 @@ static void testPartialOverflow(void) {
         sendFrames(t, t, end - t < 512 ? (UInt32)(end - t) : 512);
     sendFrames(end, end, 320);
     expectFrames(end, end, 128, 320);
-    assert(gDroppedFrames == end + 192);
+    assert(gActiveRing->droppedFrames == end + 192);
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
@@ -155,7 +201,7 @@ static void testRestartWithFullRing(void) {
     // The mic has not made a single read since the previous sink stopped.
     sendFrames(0, 70000, 320);
     sendFrames(320, 70320, 320);
-    assert(gDroppedFrames == 0);
+    assert(gActiveRing->droppedFrames == 0);
     expectFrames(0, 70000, 320, 320);
     expectFrames(320, 70320, 320, 320);
     expectFrames(640, 0, 0, 320);
@@ -165,7 +211,7 @@ static void testRestartWithFullRing(void) {
 
 static void* producer(void* unused) {
     for (UInt64 t = 0; t < 262144; t += 64) {
-        while (t >= gConsumed + 512) sched_yield();
+        while (t >= gActiveRing->consumed + 512) sched_yield();
         sendFrames(123 + t, t, 64);
     }
     return NULL;
@@ -177,11 +223,11 @@ static void testConcurrentIO(void) {
     pthread_t thread;
     assert(pthread_create(&thread, NULL, producer, NULL) == 0);
     for (UInt64 t = 0; t < 262144; t += 128) {
-        while (gWritten < t + 128) sched_yield();
+        while (gActiveRing->written < t + 128) sched_yield();
         expectFrames(t, t, 128, 128);
     }
     assert(pthread_join(thread, NULL) == 0);
-    assert(gDroppedFrames == 0 && gShortReads == 0);
+    assert(gActiveRing->droppedFrames == 0 && gActiveRing->shortReads == 0);
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
@@ -272,6 +318,14 @@ int main(void) {
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
     testReaderRestartDuringWrite();
+    testSinkRestartDuringRead(16000.0, kRing_Buffer_Frame_Size, 1);
+    testSinkRestartDuringRead(16000.0, kRing_Buffer_Frame_Size - 128, 1);
+    testSinkRestartDuringRead(16000.0, 64, 1);
+    testSinkRestartDuringRead(16000.0, kRing_Buffer_Frame_Size, 3);
+    testSinkRestartDuringRead(48000.0, kRing_Buffer_Frame_Size, 1);
+    testSinkRestartDuringRead(48000.0, kRing_Buffer_Frame_Size - 128, 1);
+    testSinkRestartDuringRead(48000.0, 64, 1);
+    testSinkRestartDuringRead(48000.0, kRing_Buffer_Frame_Size, 3);
     testSlowReader();
     testOverflowRecovery(false);
     testOverflowRecovery(true);

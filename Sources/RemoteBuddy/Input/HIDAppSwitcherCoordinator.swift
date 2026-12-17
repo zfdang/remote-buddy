@@ -7,7 +7,17 @@ final class HIDAppSwitcherCoordinator {
     let session: KeyboardInjector.AppSwitcherSession
     private let scheduler: HIDRemoteScheduling
     private let frontmostBundleIdentifier: () -> String?
-    private let switcherHUDVisible: () -> Bool?
+    typealias HUDQuery = (@escaping (Bool?) -> Void) -> Void
+    private let queryHUD: HUDQuery
+    private var pendingHUDQuery: UUID?
+
+    static func queryDock(_ completion: @escaping (Bool?) -> Void) {
+        nonisolated(unsafe) let completion = completion
+        AccessibilityMessaging.queryQueue.async {
+            let visible = KeyboardInjector.isAppSwitcherHUDVisible()
+            DispatchQueue.main.async { completion(visible) }
+        }
+    }
     private let diagnosticLogger: (String) -> Void
     private var timeoutTask: HIDRemoteScheduledTask?
     private var hudMonitorTask: HIDRemoteScheduledTask?
@@ -29,15 +39,13 @@ final class HIDAppSwitcherCoordinator {
         frontmostBundleIdentifier: @escaping () -> String? = {
             NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         },
-        switcherHUDVisible: @escaping () -> Bool? = {
-            KeyboardInjector.isAppSwitcherHUDVisible()
-        },
+        queryHUD: @escaping HUDQuery = HIDAppSwitcherCoordinator.queryDock,
         diagnosticLogger: @escaping (String) -> Void = AppLogger.shared.write
     ) {
         self.session = session
         self.scheduler = scheduler
         self.frontmostBundleIdentifier = frontmostBundleIdentifier
-        self.switcherHUDVisible = switcherHUDVisible
+        self.queryHUD = queryHUD
         self.diagnosticLogger = diagnosticLogger
     }
 
@@ -107,6 +115,7 @@ final class HIDAppSwitcherCoordinator {
     func finishLifecycle(reason: String, confirmed: Bool, dismissSwitcher: Bool = true) {
         timeoutTask?.cancel()
         timeoutTask = nil
+        pendingHUDQuery = nil
         hudMonitorTask?.cancel()
         hudMonitorTask = nil
         hudAbsentTicks = 0
@@ -166,6 +175,7 @@ final class HIDAppSwitcherCoordinator {
     private func resetState() {
         timeoutTask?.cancel()
         timeoutTask = nil
+        pendingHUDQuery = nil
         hudMonitorTask?.cancel()
         hudMonitorTask = nil
         confirmationProbeTask?.cancel()
@@ -179,27 +189,40 @@ final class HIDAppSwitcherCoordinator {
         confirmationProbeTask?.cancel()
         confirmationProbeTask = nil
         hudAbsentTicks = 0
+        pendingHUDQuery = nil
         hudMonitorTask?.cancel()
         hudMonitorTask = scheduler.schedule(
             afterMilliseconds: HIDRemoteTiming.appSwitcherFrontmostPollMilliseconds,
             repeatingEveryMilliseconds: HIDRemoteTiming.appSwitcherFrontmostPollMilliseconds
         ) { [weak self] in
             guard let self, self.session.isActive else { return }
-            switch self.switcherHUDVisible() {
-            case true?:
-                self.hudAbsentTicks = 0
-            case nil:
-                // An unreadable AX state must not be mistaken for dismissal.
-                return
-            case false?:
-                self.hudAbsentTicks += 1
-                guard self.hudAbsentTicks >= 2 else { return }
-                self.finishLifecycle(
-                    reason: "hud_dismissed",
-                    confirmed: false,
-                    dismissSwitcher: false
-                )
+            guard self.pendingHUDQuery == nil else { return }
+            let token = UUID()
+            self.pendingHUDQuery = token
+            self.queryHUD { [weak self] visible in
+                guard let self, self.pendingHUDQuery == token else { return }
+                self.pendingHUDQuery = nil
+                guard self.session.isActive else { return }
+                self.handleHUDVisibility(visible)
             }
+        }
+    }
+
+    private func handleHUDVisibility(_ visible: Bool?) {
+        switch visible {
+        case true?:
+            self.hudAbsentTicks = 0
+        case nil:
+            // An unreadable AX state must not be mistaken for dismissal.
+            return
+        case false?:
+            self.hudAbsentTicks += 1
+            guard self.hudAbsentTicks >= 2 else { return }
+            self.finishLifecycle(
+                reason: "hud_dismissed",
+                confirmed: false,
+                dismissSwitcher: false
+            )
         }
     }
 

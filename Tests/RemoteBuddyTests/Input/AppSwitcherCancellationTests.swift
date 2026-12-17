@@ -103,6 +103,48 @@ struct AppSwitcherCancellationTests {
         #expect(!events[1].1)
     }
 
+    @Test func coordinatorRetriesExhaustedCommandReleaseOnNextTrigger() {
+        let clock = ControlledTestScheduler()
+        var ups = 0
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: .init(hardwareFlags: { [] }, keyStatePoster: { key, down, _, _ in
+                if key == KeyboardInjector.leftCommandKeyCode && !down {
+                    ups += 1
+                    return ups > 4
+                }
+                return true
+            }, scheduleRelease: clock.voiceSchedule),
+            scheduler: clock, queryHUD: { $0(true) }, diagnosticLogger: { _ in })
+        let owner = UUID()
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        coordinator.finishLifecycle(reason: "test", confirmed: false, dismissSwitcher: false)
+        clock.advance(to: 500)
+        #expect(ups == 4)
+        #expect(!coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        #expect(!coordinator.isActive)
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        coordinator.cancelAll()
+    }
+
+    @Test func delayedHUDResultCannotDismissNextSessionOrPileUp() {
+        let clock = ControlledTestScheduler()
+        var replies: [(Bool?) -> Void] = []
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: .init(hardwareFlags: { [] }, keyStatePoster: { _, _, _, _ in true }),
+            scheduler: clock, queryHUD: { replies.append($0) }, diagnosticLogger: { _ in })
+        let owner = UUID()
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        clock.advance(to: 2_000)
+        #expect(replies.count == 1)
+        coordinator.cancelAll()
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        clock.advance(to: 2_500)
+        replies.first?(false)
+        replies.last?(false)
+        #expect(coordinator.isActive)
+        coordinator.cancelAll()
+    }
+
     @Test func hudWatchdogKeepsSessionAliveOnFrontmostChangeAndSkipsEscapeAfterTwoAbsentTicks() {
         let clock = ControlledTestScheduler()
         var events: [(CGKeyCode, Bool, CGEventFlags)] = []
@@ -121,7 +163,7 @@ struct AppSwitcherCancellationTests {
             ),
             scheduler: clock,
             frontmostBundleIdentifier: { frontmost },
-            switcherHUDVisible: { hudVisible },
+            queryHUD: { $0(hudVisible) },
             diagnosticLogger: { logs.append($0) }
         )
         let owner = UUID()
@@ -323,7 +365,7 @@ struct AppSwitcherCancellationTests {
             session: session,
             scheduler: clock,
             frontmostBundleIdentifier: { "com.apple.Safari" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { _ in }
         )
 
@@ -361,7 +403,7 @@ struct AppSwitcherCancellationTests {
             session: session,
             scheduler: clock,
             frontmostBundleIdentifier: { "com.apple.Safari" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { _ in }
         )
 
@@ -414,11 +456,11 @@ struct AppSwitcherCancellationTests {
             session: session,
             scheduler: clock,
             frontmostBundleIdentifier: { "com.apple.Safari" },
-            switcherHUDVisible: {
+            queryHUD: { reply in
                 let index = min(pollIndex, scriptedResponses.count - 1)
                 pollIndex += 1
                 let children = scriptedResponses[index]
-                return KeyboardInjector.evaluateAppSwitcherHUDVisibility(children: children) { $0 }
+                reply(KeyboardInjector.evaluateAppSwitcherHUDVisibility(children: children) { $0 })
             },
             diagnosticLogger: { _ in }
         )

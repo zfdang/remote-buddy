@@ -32,7 +32,8 @@ final class EventTapRecovery: @unchecked Sendable {
             state.lastAttempt = time
             state.attempts += 1
             let delay = min(8, 0.5 * pow(2, Double(state.attempts - 1)))
-            return (delay, state.attempts > 5)
+            let exhausted = state.attempts > 5
+            return (exhausted ? 0 : delay, exhausted)
         }
         nonisolated(unsafe) let isCurrent = isCurrent
         nonisolated(unsafe) let permissionsGranted = permissionsGranted

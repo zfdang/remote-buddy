@@ -59,6 +59,7 @@ final class AccessibilityRevocationGuard: NSObject, @unchecked Sendable {
         if AppLogger.isTestProcess() {
             return true
         }
+        AccessibilityMessaging.prepareQueries()
         var focused: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(
             AXUIElementCreateSystemWide(),

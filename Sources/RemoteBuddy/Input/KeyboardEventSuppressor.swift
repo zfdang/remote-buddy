@@ -76,6 +76,8 @@ final class KeyboardEventSuppressor {
             pendingEvents.removeAll { $0.event == event }
         }
     }
+    // Serializes installation and detachment. Never hold across a RunLoop drain.
+    private let lifecycle = NSRecursiveLock()
     private let tapRecovery = EventTapRecovery()
     private var tapRecoveryGeneration = 0
     private var eventTap: CFMachPort?
@@ -83,8 +85,13 @@ final class KeyboardEventSuppressor {
     /// Keeps the callback's `userInfo` object alive until the tap RunLoop drains.
     private var tapOwner: Unmanaged<KeyboardEventSuppressor>?
     private var tapReady = false
-    private(set) var didTapCreationFailDespitePermissions = false
+    private var creationFailed = false
+    var didTapCreationFailDespitePermissions: Bool {
+        lifecycle.withLock { creationFailed }
+    }
     var isRunning: Bool {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard tapReady else { return false }
         if let tapOperations { return tapOperations.isEnabled() }
         if AppLogger.isTestProcess(), eventTap == nil { return true }
@@ -99,21 +106,23 @@ final class KeyboardEventSuppressor {
             stop()
             return false
         }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         if let tapOperations {
             if tapReady, tapOperations.isEnabled() {
-                didTapCreationFailDespitePermissions = false
+                creationFailed = false
                 registerRevocationGuardIfNeeded()
                 return true
             }
             tapReady = tapOperations.start()
-            didTapCreationFailDespitePermissions = !tapReady
+            creationFailed = !tapReady
             if tapReady { registerRevocationGuardIfNeeded() }
             return tapReady
         }
         // An installed tap may be temporarily disabled while recovery is queued.
         // Do not install a second port or claim filtering is available then.
         if eventTap != nil {
-            didTapCreationFailDespitePermissions = false
+            creationFailed = false
             return isRunning
         }
 
@@ -124,7 +133,7 @@ final class KeyboardEventSuppressor {
         // start/stop/isRunning semantics with a purely in-memory state instead.
         if AppLogger.isTestProcess() {
             tapReady = true
-            didTapCreationFailDespitePermissions = false
+            creationFailed = false
             registerRevocationGuardIfNeeded()
             return true
         }
@@ -143,7 +152,7 @@ final class KeyboardEventSuppressor {
             userInfo: context
         ) else {
             owner.release()
-            didTapCreationFailDespitePermissions = true
+            creationFailed = true
             return false
         }
         guard let runLoopSource = CFMachPortCreateRunLoopSource(
@@ -159,7 +168,7 @@ final class KeyboardEventSuppressor {
                     "HID FILTER phase=owner_retained action=start_cleanup result=fallback reason=tap_thread_unresponsive"
                 )
             }
-            didTapCreationFailDespitePermissions = false
+            creationFailed = false
             return false
         }
 
@@ -168,7 +177,7 @@ final class KeyboardEventSuppressor {
         self.tapOwner = owner
         EventTapPort.activate(port: eventTap, source: runLoopSource)
         tapReady = true
-        didTapCreationFailDespitePermissions = false
+        creationFailed = false
         registerRevocationGuardIfNeeded()
         return true
     }
@@ -196,13 +205,21 @@ final class KeyboardEventSuppressor {
     deinit { stop() }
 
     func stop() {
+        stop(ifCurrent: nil)
+    }
+
+    private func stop(ifCurrent generation: Int?) {
+        lifecycle.lock()
+        if let generation, generation != tapRecoveryGeneration {
+            lifecycle.unlock()
+            return
+        }
         lock.lock()
         let guardToken = revocationGuardToken
         revocationGuardToken = nil
         lock.unlock()
-        revocationGuard.unregisterTapReleaseHandler(guardToken)
         tapRecoveryGeneration += 1
-        didTapCreationFailDespitePermissions = false
+        creationFailed = false
         lock.lock()
         pendingEvents.removeAll()
         heldEventCounts.removeAll()
@@ -217,7 +234,10 @@ final class KeyboardEventSuppressor {
         eventTap = nil
         tapOwner = nil
         tapReady = false
+        lifecycle.unlock()
+        revocationGuard.unregisterTapReleaseHandler(guardToken)
         let drained = releasePort(port, source)
+        if generation != nil { onSystemDisabled?() }
         EventTapPort.finalizeOwnerRelease(owner, drained: drained) {
             AppLogger.shared.write(
                 "HID FILTER phase=stop_deferred result=owner_retained reason=tap_thread_unresponsive"
@@ -227,6 +247,8 @@ final class KeyboardEventSuppressor {
 
 #if DEBUG
     func installSimulatedRetainedOwnerForTesting() {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard tapOwner == nil else { return }
         tapOwner = Unmanaged.passRetained(self)
     }
@@ -283,24 +305,32 @@ final class KeyboardEventSuppressor {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // Gate non-seized HID injection immediately. Leave the port and
             // monitors alive while recovery runs outside this system callback.
+            lifecycle.lock()
+            defer { lifecycle.unlock() }
             tapReady = false
             tapRecoveryGeneration += 1
             let generation = tapRecoveryGeneration
             if let port = eventTap {
                 tapRecovery.recover(type: type,
                     isCurrent: { [weak self] in
-                        self?.tapRecoveryGeneration == generation && self?.eventTap === port
+                        guard let self else { return false }
+                        return self.lifecycle.withLock {
+                            self.tapRecoveryGeneration == generation && self.eventTap === port
+                        }
                     },
                     permissionsGranted: { [weak self] in self?.permissionsGranted() == true },
                     enable: { [weak self] in
+                        guard let self else { return false }
+                        self.lifecycle.lock()
+                        defer { self.lifecycle.unlock() }
+                        guard self.tapRecoveryGeneration == generation, self.eventTap === port else { return false }
                         CGEvent.tapEnable(tap: port, enable: true)
                         let enabled = CGEvent.tapIsEnabled(tap: port)
-                        self?.tapReady = enabled
+                        self.tapReady = enabled
                         return enabled
                     },
                     stop: { [weak self] in
-                        self?.stop()
-                        self?.onSystemDisabled?()
+                        self?.stop(ifCurrent: generation)
                         AppLogger.shared.write("HID FILTER stopped reason=recovery_exhausted_or_permission_revoked")
                     })
             }

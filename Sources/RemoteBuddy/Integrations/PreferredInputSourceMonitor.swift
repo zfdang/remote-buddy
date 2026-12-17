@@ -315,13 +315,20 @@ final class PreferredInputSourceMonitor {
                 managedInputSourceSession = session
                 return true
             }
-            if currentInputSourceID() == targetInputSourceID {
+            let currentSourceID = currentInputSourceID()
+            if currentSourceID == targetInputSourceID {
                 session.owners.insert(owner)
                 managedInputSourceSession = session
                 return true
             }
-            guard owner == .explicitVoice else {
+            guard owner == .explicitVoice, currentSourceID == session.previousInputSourceID else {
                 logger("VOICE INPUT session_rejected reason=source_changed")
+                return false
+            }
+            let result = prepareInputSource(selectedVoiceTool)
+            logger("VOICE INPUT source_prepare tool=\(selectedVoiceTool.rawValue) result=\(result.rawValue) managed=true retry=true")
+            guard result == .selected else {
+                onSourcePreparationFailure?(selectedVoiceTool, result)
                 return false
             }
             session.owners.insert(owner)

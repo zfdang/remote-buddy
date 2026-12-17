@@ -556,7 +556,7 @@ struct InputLifecycleRegressionTests {
             session: session,
             scheduler: clock,
             frontmostBundleIdentifier: { "test.editor" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { logs.append($0) }
         )
         let monitorA = HIDRemoteMonitor(
@@ -673,7 +673,7 @@ struct InputLifecycleRegressionTests {
             ),
             scheduler: clock,
             frontmostBundleIdentifier: { "test.editor" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { _ in }
         )
         let monitorA = HIDRemoteMonitor(
@@ -792,7 +792,7 @@ struct InputLifecycleRegressionTests {
             ),
             scheduler: clock,
             frontmostBundleIdentifier: { "test.editor" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { _ in }
         )
 

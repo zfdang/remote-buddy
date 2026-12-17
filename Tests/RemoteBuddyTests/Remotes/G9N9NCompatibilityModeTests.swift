@@ -1240,7 +1240,7 @@ struct G9N9NCompatibilityModeTests {
             ),
             scheduler: clock,
             frontmostBundleIdentifier: { "test.editor" },
-            switcherHUDVisible: { true },
+            queryHUD: { $0(true) },
             diagnosticLogger: { _ in }
         )
         let monitor = HIDRemoteMonitor(

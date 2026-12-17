@@ -42,6 +42,7 @@ struct KeyboardFilterRecoveryTests {
             enable: { enables += 1; return recovers && enables == 3 }, stop: { stops += 1 })
         #expect(permissionChecks == 0 && enables == 0 && stops == 0)
         clock.runAll()
+        #expect(clock.now == (recovers ? 3_500 : 15_500))
         #expect(enables == (recovers ? 3 : 5))
         #expect(stops == (recovers ? 0 : 1))
         #expect(clock.activeCount == 0)

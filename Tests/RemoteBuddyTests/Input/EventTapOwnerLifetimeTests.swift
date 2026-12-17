@@ -21,6 +21,17 @@ struct EventTapOwnerLifetimeTests {
         #expect(weakSuppressor == nil)
     }
 
+    @Test func parallelStopsDetachRetainedOwnerOnlyOnce() {
+        weak var weakSuppressor: KeyboardEventSuppressor?
+        do {
+            let suppressor = KeyboardEventSuppressor(uptime: { 0 }, releasePort: { _, _ in true })
+            weakSuppressor = suppressor
+            suppressor.installSimulatedRetainedOwnerForTesting()
+            DispatchQueue.concurrentPerform(iterations: 32) { _ in suppressor.stop() }
+        }
+        #expect(weakSuppressor == nil)
+    }
+
     @Test func suppressorRetainsOwnerOnFallbackWhenPortReleaseTimesOut() {
         var fallbackRetainedObject: AnyObject?
         weak var weakSuppressor: KeyboardEventSuppressor?

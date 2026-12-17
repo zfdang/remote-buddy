@@ -176,7 +176,7 @@ struct RuntimeAuditRegressionTests {
             time += deferred.last!.0
             deferred.last!.1()
         }
-        #expect(deferred.map(\.0) == [0.5, 1, 2, 4, 8, 8])
+        #expect(deferred.map(\.0) == [0.5, 1, 2, 4, 8, 0])
         #expect(enables == 5 && stops == 1)
         time += 31
         recovery.recover(type: .tapDisabledByTimeout, isCurrent: { current },

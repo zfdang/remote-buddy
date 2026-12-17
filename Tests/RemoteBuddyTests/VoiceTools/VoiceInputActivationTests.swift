@@ -419,6 +419,26 @@ struct VoiceInputActivationTests {
         #expect(source == "user_selected")
     }
 
+    @Test(arguments: ["previous", "user"])
+    func explicitSessionRechecksSourceHeldByFn(sourceAfterFn: String) throws {
+        let target = try #require(OnboardingVoiceTool.weixin.preferredInputSourceID)
+        var source = "previous"
+        var attempts = 0
+        let monitor = PreferredInputSourceMonitor(voiceTool: { .weixin },
+            prepareInputSource: { _ in attempts += 1; source = target; return .selected },
+            currentInputSourceID: { source }, restoreInputSource: { source = $0; return .selected },
+            waitForInputSourceActivation: { id, current, _, done in done(current() == id) },
+            installMonitor: { _ in nil }, logger: { _ in })
+        monitor.handleFunctionKeyPressed(true)
+        source = sourceAfterFn
+        let retry = sourceAfterFn == "previous"
+        #expect(beginInlineSession(monitor) == retry)
+        #expect(attempts == (retry ? 2 : 1))
+        #expect(source == (retry ? target : "user"))
+        monitor.endVoiceSession()
+        monitor.handleFunctionKeyPressed(false)
+    }
+
     @Test func ordinaryKeyboardFnLeavesItsInputSourceSelected() throws {
         var source = "previous"
         let target = try #require(OnboardingVoiceTool.weixin.preferredInputSourceID)

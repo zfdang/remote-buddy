@@ -343,7 +343,7 @@ final class HIDRemoteMonitor {
         },
         appSwitcherHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForAppSwitcher,
         appSwitcherOwnedKeyStatePoster: KeyboardInjector.AppSwitcherSession.OwnedKeyStatePoster? = nil,
-        appSwitcherHUDVisible: @escaping () -> Bool? = { KeyboardInjector.isAppSwitcherHUDVisible() },
+        appSwitcherHUDVisible: (() -> Bool?)? = nil,
         appSwitcherCoordinator: HIDAppSwitcherCoordinator? = nil
     ) {
         self.settings = settings
@@ -405,7 +405,8 @@ final class HIDRemoteMonitor {
                 session: session,
                 scheduler: scheduler,
                 frontmostBundleIdentifier: frontmostBundleIdentifier,
-                switcherHUDVisible: appSwitcherHUDVisible,
+                queryHUD: appSwitcherHUDVisible.map { probe in { reply in reply(probe()) } }
+                    ?? HIDAppSwitcherCoordinator.queryDock,
                 diagnosticLogger: diagnosticLogger
             )
         }

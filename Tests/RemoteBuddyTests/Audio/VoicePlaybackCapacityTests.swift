@@ -15,6 +15,8 @@ struct VoicePlaybackCapacityTests {
         #expect(startup.leadSamples(delivery: 2, playback: 1, pending: 320, incoming: 320) == 320)
         #expect(startup.leadSamples(delivery: 3, playback: 1, pending: 0, incoming: 640) == 320)
         #expect(startup.leadSamples(delivery: 4, playback: 1, pending: 0, incoming: 960) == 0)
+        // A pre-roll that already covers the lead must not re-prime on the first live batch.
+        #expect(startup.leadSamples(delivery: 4, playback: 1, pending: 0, incoming: 320) == 0)
         #expect(startup.leadSamples(delivery: 5, playback: 1, pending: 0, incoming: 80_000) == 0)
     }
 

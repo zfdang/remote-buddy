@@ -122,6 +122,79 @@ static void testConcurrentIO(void) {
     stop(kObjectID_Device);
 }
 
+struct ConcurrentRestartState {
+    _Atomic bool readerReady;
+    _Atomic bool stopReader;
+    UInt64 framesSeen;
+};
+
+static void* concurrentRestartReader(void* context) {
+    struct ConcurrentRestartState* state = context;
+    AudioServerPlugInIOCycleInfo cycle = {0};
+    UInt64 lastFrame = 0;
+    bool hasLastFrame = false;
+    UInt64 time = 0;
+    state->readerReady = true;
+    while (!state->stopReader) {
+        cycle.mInputTime.mSampleTime = time;
+        time += 128;
+        memset(samples, 0xff, sizeof(samples));
+        assert(BlackHole_DoIOOperation(driver, kObjectID_Device, kObjectID_Stream_Input, 1,
+            kAudioServerPlugInIOOperationReadInput, 128, &cycle, samples, NULL) == noErr);
+        bool seenZero = false;
+        UInt64 blockPrev = 0;
+        bool hasBlockPrev = false;
+        for (UInt32 i = 0; i < 128; ++i) {
+            Float32 left = samples[i * kNumber_Of_Channels];
+            Float32 right = samples[i * kNumber_Of_Channels + 1];
+            if (left == 0.0f && right == 0.0f) {
+                seenZero = true;
+                continue;
+            }
+            assert(!seenZero);
+            assert(left > 0.0f && right == -left);
+            Float32 scaled = left * 1048576.0f;
+            UInt64 encoded = (UInt64)scaled;
+            assert((Float32)encoded == scaled && encoded >= 1);
+            UInt64 frame = encoded - 1;
+            if (hasBlockPrev) {
+                assert(frame == blockPrev + 1);
+                assert(frame / 4096 == blockPrev / 4096);
+            } else if (hasLastFrame) {
+                assert(frame > lastFrame);
+            }
+            blockPrev = frame;
+            hasBlockPrev = true;
+            lastFrame = frame;
+            hasLastFrame = true;
+            ++state->framesSeen;
+        }
+        sched_yield();
+    }
+    return NULL;
+}
+
+static void testConcurrentRestart(void) {
+    start(kObjectID_Device);
+    struct ConcurrentRestartState state = {0};
+    pthread_t thread;
+    assert(pthread_create(&thread, NULL, concurrentRestartReader, &state) == 0);
+    while (!state.readerReady) sched_yield();
+    for (UInt64 epoch = 0; epoch < 64; ++epoch) {
+        start(kObjectID_Device2);
+        UInt64 base = epoch * 4096;
+        for (UInt64 offset = 0; offset < 512; offset += 64) {
+            sendFrames(base + offset, base + offset, 64);
+            if ((offset & 128) == 0) sched_yield();
+        }
+        stop(kObjectID_Device2);
+    }
+    state.stopReader = true;
+    assert(pthread_join(thread, NULL) == 0);
+    assert(state.framesSeen > 0);
+    stop(kObjectID_Device);
+}
+
 static void expectOperation(AudioObjectID device, UInt32 operation, Boolean expected) {
     Boolean supported = !expected;
     assert(BlackHole_WillDoIOOperation(driver, device, 1, operation, &supported, NULL) == noErr);
@@ -137,6 +210,7 @@ int main(void) {
     testSlowReader();
     testRestartWithFullRing();
     testConcurrentIO();
+    testConcurrentRestart();
     testClockOffset(0);
     testClockOffset(2 * kRing_Buffer_Frame_Size);
     testClockOffset(387);

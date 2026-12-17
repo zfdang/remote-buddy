@@ -108,6 +108,33 @@ struct AppIntegrationCatalogTests {
         }
     }
 
+    @Test func chatGPTScoresTheCodexComposerLabel() {
+        let window = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        // com.openai.codex (ChatGPT desktop, Codex mode) exposes its composer as an
+        // AXTextArea whose AXTitle/AXDescription is "Work with Codex" with an empty
+        // placeholder and identifier. All three are legitimate evidence in ownText.
+        func candidate(title: String, description: String,
+                       placeholder: String = "") -> KeyboardInjector.AccessibilityTextCandidate {
+            .init(role: "AXTextArea", identifier: "", title: title, description: description, help: "",
+                  placeholder: placeholder, context: "",
+                  frame: CGRect(x: 350, y: 620, width: 600, height: 140), enabled: true)
+        }
+        for field in [
+            candidate(title: "Work with Codex", description: "Work with Codex"),
+            candidate(title: "Work with Codex", description: "", placeholder: "Work with Codex"),
+            candidate(title: "", description: "Work with Codex")
+        ] {
+            #expect(KeyboardInjector.integratedComposerScore(
+                field, integration: .chatGPT, windowFrame: window
+            ) == 220)
+        }
+        // Existing wording stays scorable.
+        #expect(KeyboardInjector.integratedComposerScore(
+            candidate(title: "Ask anything", description: "Ask anything"),
+            integration: .chatGPT, windowFrame: window
+        ) == 220)
+    }
+
     @Test func defaultLaunchBundleIdentifiersUsesOnlyPrimaryBundleIdentifier() {
         let definition = AppIntegrationDefinition(
             integration: .antigravity,

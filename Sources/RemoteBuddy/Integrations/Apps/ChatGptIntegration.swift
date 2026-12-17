@@ -14,8 +14,8 @@ enum ChatGptIntegration {
         detailKey: "application_integration.chatGPT.detail",
         focus: ComposerFocusProfile(
             specificHints: [
-                "do anything", "work with chatgpt", "message chatgpt", "ask anything", "ask chatgpt",
-                "询问任何问题", "询问 chatgpt"
+                "do anything", "work with chatgpt", "work with codex", "message chatgpt",
+                "ask anything", "ask chatgpt", "询问任何问题", "询问 chatgpt"
             ]
         )
     )

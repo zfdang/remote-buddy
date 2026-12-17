@@ -1,5 +1,5 @@
 diff --git a/BlackHole/BlackHole.c b/BlackHole/BlackHole.c
-index 143af9d..d855a7f 100644
+index 143af9d..e210885 100644
 --- a/BlackHole/BlackHole.c
 +++ b/BlackHole/BlackHole.c
 @@ -17,6 +17,8 @@
@@ -180,12 +180,18 @@ index 143af9d..d855a7f 100644
      }
      
      
-@@ -4375,6 +4400,20 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
+@@ -4375,6 +4400,26 @@ static OSStatus	BlackHole_StopIO(AudioServerPlugInDriverRef inDriver, AudioObjec
      if (inDeviceObjectID == kObjectID_Device) { gDevice_IOIsRunning -= 1; }
      if (inDeviceObjectID == kObjectID_Device2) { gDevice2_IOIsRunning -= 1; }
      
 +    if (inDeviceObjectID == kObjectID_Device && !gDevice_IOIsRunning)
++    {
 +        gReading = false;
++        // Skip one logical position to invalidate any WriteMix in flight.
++        // Its compare-exchange must either finish before this boundary or
++        // fail. No reader can observe the skipped position.
++        gConsumed = atomic_fetch_add(&gWritten, 1) + 1;
++    }
 +    if (inDeviceObjectID == kObjectID_Device2 && !gDevice2_IOIsRunning)
 +    {
 +        // Leave only the unread tail for an active reader. The next writer
@@ -201,7 +207,7 @@ index 143af9d..d855a7f 100644
      // free the ring buffer
      if (!gDevice_IOIsRunning && !gDevice2_IOIsRunning && gRingBuffer != NULL)
      {
-@@ -4474,12 +4513,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
+@@ -4474,12 +4519,12 @@ static OSStatus	BlackHole_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
  	switch(inOperationID)
  	{
  		case kAudioServerPlugInIOOperationReadInput:
@@ -216,7 +222,7 @@ index 143af9d..d855a7f 100644
  			willDoInPlace = true;
  			break;
  			
-@@ -4531,76 +4570,68 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
+@@ -4531,76 +4576,72 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
  	FailWithAction(inDeviceObjectID != kObjectID_Device && inDeviceObjectID != kObjectID_Device2, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad device ID");
  	FailWithAction((inStreamObjectID != kObjectID_Stream_Input) && (inStreamObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad stream ID");
  
@@ -227,13 +233,13 @@ index 143af9d..d855a7f 100644
 -    UInt32 secondPartFrameSize = 0;
 -    
 -    if (firstPartFrameSize >= inIOBufferFrameSize)
-+    const UInt32 frames = inIOBufferFrameSize;
-+    if (inOperationID == kAudioServerPlugInIOOperationReadInput)
-     {
+-    {
 -        firstPartFrameSize = inIOBufferFrameSize;
 -    }
 -    else
--    {
++    const UInt32 frames = inIOBufferFrameSize;
++    if (inOperationID == kAudioServerPlugInIOOperationReadInput)
+     {
 -        secondPartFrameSize = inIOBufferFrameSize - firstPartFrameSize;
 -    }
 -    
@@ -311,7 +317,7 @@ index 143af9d..d855a7f 100644
 -    
 -    // From Application to BlackHole
 -    if(inOperationID == kAudioServerPlugInIOOperationWriteMix)
-+    else if (inOperationID == kAudioServerPlugInIOOperationWriteMix && gReading)
++    else if (inOperationID == kAudioServerPlugInIOOperationWriteMix)
      {
 -        
 -        // Overload error.
@@ -330,8 +336,10 @@ index 143af9d..d855a7f 100644
 -        // Save the last output time.
 -        lastOutputSampleTime = inIOCycleInfo->mOutputTime.mSampleTime + inIOBufferFrameSize;
 -        isBufferClear = false;
-+        const UInt64 end = gWritten;
++        UInt64 end = gWritten;
++        if (!gReading) return noErr;
 +        const UInt64 consumed = atomic_load_explicit(&gConsumed, memory_order_acquire);
++        if (consumed > end) return noErr; // The reader restarted before the copy.
 +        const UInt32 freeFrames = kRing_Buffer_Frame_Size - (UInt32)(end - consumed);
 +        const UInt32 count = frames < freeFrames ? frames : freeFrames;
 +        const UInt32 index = end % kRing_Buffer_Frame_Size;
@@ -342,7 +350,9 @@ index 143af9d..d855a7f 100644
 +        gWriteQuantum = frames;
 +        gLastOutputTime = inIOCycleInfo->mOutputTime.mSampleTime;
 +        if (count < frames) gDroppedFrames += frames - count;
-+        atomic_store_explicit(&gWritten, end + count, memory_order_release);
++        const UInt64 next = end + count;
++        if (!atomic_compare_exchange_strong(&gWritten, &end, next))
++            gDroppedFrames += count; // Never retry this block in the new capture.
      }
  
  Done:

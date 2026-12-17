@@ -2,7 +2,16 @@
 // Assertions execute HAL and pthread calls, including in release builds.
 #undef NDEBUG
 #include <assert.h>
+#include <string.h>
+#include <stdbool.h>
+
+// Force a reader restart inside a WriteMix copy without timing-dependent sleeps.
+static _Thread_local bool restartDuringCopy;
+static void* copyWithRestart(void* destination, const void* source, size_t size);
+#undef memcpy
+#define memcpy copyWithRestart
 #include "BlackHole.c"
+#undef memcpy
 
 static AudioServerPlugInDriverRef driver;
 static _Thread_local Float32 samples[512 * kNumber_Of_Channels];
@@ -13,6 +22,15 @@ static void start(AudioObjectID device) {
 
 static void stop(AudioObjectID device) {
     assert(BlackHole_StopIO(driver, device, 1) == noErr);
+}
+
+static void* copyWithRestart(void* destination, const void* source, size_t size) {
+    if (restartDuringCopy) {
+        restartDuringCopy = false;
+        stop(kObjectID_Device);
+        start(kObjectID_Device);
+    }
+    return memcpy(destination, source, size);
 }
 
 // Unique, exactly representable stereo samples reveal repeats, gaps and channel swaps.
@@ -63,6 +81,20 @@ static void testClockOffset(UInt64 offset) {
     stop(kObjectID_Device2);
     for (UInt64 i = 0; i < 3 * kRing_Buffer_Frame_Size; i += 256)
         expectFrames(t + i, 0, 0, 256);
+    stop(kObjectID_Device);
+}
+
+static void testReaderRestartDuringWrite(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    sendFrames(0, 0, 128);
+    restartDuringCopy = true;
+    sendFrames(128, 128, 320);
+    assert(!restartDuringCopy);
+    expectFrames(0, 0, 0, 320);
+    sendFrames(448, 448, 320);
+    expectFrames(320, 448, 320, 320);
+    stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
 
@@ -207,6 +239,7 @@ int main(void) {
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationWriteMix, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationReadInput, false);
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
+    testReaderRestartDuringWrite();
     testSlowReader();
     testRestartWithFullRing();
     testConcurrentIO();

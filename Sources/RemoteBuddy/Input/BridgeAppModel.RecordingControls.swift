@@ -96,19 +96,22 @@ extension BridgeAppModel {
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + Self.longRecordingCloseTimeout)
         timer.setEventHandler { [weak self] in
-            guard let self,
-                  self.longRecordingGeneration == generation,
-                  !self.longRecordingRequested,
-                  self.voiceSession.isActive,
-                  let bridge = self.longRecordingBridge,
-                  BluetoothVoiceDeviceOwnershipPolicy.matches(bridge.deviceIdentifier, active: self.voiceSession.activeDeviceIdentifier)
-            else { return }
-            self.longRecordingCloseTimer = nil
-            AppLogger.shared.write("LONG RECORDING close_timeout reconnecting=true")
-            bridge.reconnectNow(userInitiated: false)
+            self?.handleLongRecordingCloseTimeout(generation: generation)
         }
         longRecordingCloseTimer = timer
         timer.resume()
+    }
+
+    func handleLongRecordingCloseTimeout(generation: UInt64) {
+        guard longRecordingGeneration == generation,
+              !longRecordingRequested,
+              voiceSession.isActive,
+              let bridge = longRecordingBridge,
+              BluetoothVoiceDeviceOwnershipPolicy.matches(bridge.deviceIdentifier, active: voiceSession.activeDeviceIdentifier)
+        else { return }
+        longRecordingCloseTimer = nil
+        AppLogger.shared.write("LONG RECORDING close_timeout reconnecting=true")
+        bridge.reconnectNow(trigger: .recordingCloseTimeout)
     }
 
     func finishLongRecording(reason: String) {

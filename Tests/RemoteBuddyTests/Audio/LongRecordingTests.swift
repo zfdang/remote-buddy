@@ -69,6 +69,28 @@ struct LongRecordingOwnershipTests {
         }
     }
 
+    @Test func closeTimeoutFollowedBySilentRetriesShowsConnectionFailure() throws {
+        try withRemotes { model, owner, _, _ in
+            owner.shouldRun = true
+            model.longRecordingBridge = owner
+            model.longRecordingRequested = true
+            model.voiceSession.begin(deviceIdentifier: owner.deviceIdentifier!)
+            model.stopLongRecording(reason: "test")
+            try #require(model.longRecordingCloseTimer != nil)
+            model.handleLongRecordingCloseTimeout(generation: model.longRecordingGeneration)
+            #expect(model.longRecordingCloseTimer == nil)
+
+            for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+                owner.currentAttemptUsesCachedTarget = true
+                owner.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+            }
+            #expect(owner.cachedTargetPauseReason == .repeatedTimeouts)
+            #expect(RemoteConnectionDisplayState.resolve(
+                bridgeState: owner.state, cachedTargetPauseReason: owner.cachedTargetPauseReason
+            ) == .connectionFailed)
+        }
+    }
+
     @Test func stopTargetsTheOwnerAfterSelectionChangesAndRetainsOwnershipUntilClosed() throws {
         try withRemotes { model, owner, other, otherProfile in
             model.longRecordingBridge = owner

@@ -573,7 +573,13 @@ final class BluetoothRemoteBridge: NSObject {
         state = .stopped
     }
 
-    func reconnectNow(userInitiated: Bool = true) {
+    enum ReconnectTrigger: String {
+        case manual
+        case passiveRecovery = "passive_recovery"
+        case recordingCloseTimeout = "recording_close_timeout"
+    }
+
+    func reconnectNow(trigger: ReconnectTrigger = .manual) {
         guard shouldRun else { return }
         guard !systemSuspension.isSuspended else {
             systemSuspension.markConnectionCycleNeeded()
@@ -584,7 +590,7 @@ final class BluetoothRemoteBridge: NSObject {
         }
         _ = systemSuspension.consumeConnectionCycleNeeded()
         reconnectWorkItem?.cancel()
-        reconnectPolicy.reset(allowWaitingForWake: !userInitiated)
+        reconnectPolicy.reset(allowWaitingForWake: trigger == .passiveRecovery)
         systemConnectedWakeGate.reset()
         systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
@@ -592,8 +598,8 @@ final class BluetoothRemoteBridge: NSObject {
         let generationText = currentGeneration().map(String.init) ?? "none"
         let peripheralState = peripheral.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
-            "BLE RECONNECT manual phase=\(lifecycle) generation=\(generationText) " +
-                "peripheral_state=\(peripheralState) user_initiated=\(userInitiated)"
+            "BLE RECONNECT \(trigger.rawValue) phase=\(lifecycle) generation=\(generationText) " +
+                "peripheral_state=\(peripheralState) user_initiated=\(trigger == .manual)"
         )
         if let central, let peripheral {
             if peripheral.state != .disconnected {
@@ -632,7 +638,7 @@ final class BluetoothRemoteBridge: NSObject {
                 "central_state=\(centralState) " +
                 "generation=\(generationCounter)"
         )
-        reconnectNow(userInitiated: false)
+        reconnectNow(trigger: .passiveRecovery)
     }
 
     func setSystemSuspended(_ suspended: Bool, reason: String) {
@@ -682,6 +688,6 @@ final class BluetoothRemoteBridge: NSObject {
             "BLE SYSTEM_SUSPENSION phase=recovering result=requested reason=\(reason) " +
                 "lifecycle=\(String(describing: lifecycle))"
         )
-        reconnectNow(userInitiated: false)
+        reconnectNow(trigger: .passiveRecovery)
     }
 }

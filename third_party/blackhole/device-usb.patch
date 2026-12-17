@@ -1,5 +1,5 @@
 diff --git a/BlackHole/BlackHole.c b/BlackHole/BlackHole.c
-index 143af9d..e210885 100644
+index 143af9d..f43b16b 100644
 --- a/BlackHole/BlackHole.c
 +++ b/BlackHole/BlackHole.c
 @@ -17,6 +17,8 @@
@@ -41,7 +41,7 @@ index 143af9d..e210885 100644
 +// Each side publishes its own monotonically increasing cursor after copying.
 +// Neither side may overwrite storage still owned by the other.
 +_Static_assert(ATOMIC_LLONG_LOCK_FREE == 2, "Audio cursors must be lock-free");
-+static _Atomic UInt64 gWritten, gConsumed, gWriterStart;
++static _Atomic UInt64 gWritten, gConsumed, gWriterStart, gOverflowThrough;
 +static _Atomic bool gReading, gWriting, gReadInProgress;
 +static _Atomic UInt32 gWriteQuantum;
 +static _Atomic UInt64 gShortReads, gDroppedFrames;
@@ -159,7 +159,7 @@ index 143af9d..e210885 100644
 +            pthread_mutex_unlock(&gPlugIn_StateMutex);
 +            return kAudioHardwareUnspecifiedError;
 +        }
-+        gWritten = gConsumed = gWriterStart = 0;
++        gWritten = gConsumed = gWriterStart = gOverflowThrough = 0;
 +    }
 +
 +    if (inDeviceObjectID == kObjectID_Device && gDevice_IOIsRunning == 1)
@@ -222,7 +222,7 @@ index 143af9d..e210885 100644
  			willDoInPlace = true;
  			break;
  			
-@@ -4531,76 +4576,72 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
+@@ -4531,76 +4576,88 @@ static OSStatus	BlackHole_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
  	FailWithAction(inDeviceObjectID != kObjectID_Device && inDeviceObjectID != kObjectID_Device2, theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad device ID");
  	FailWithAction((inStreamObjectID != kObjectID_Stream_Input) && (inStreamObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "BlackHole_DoIOOperation: bad stream ID");
  
@@ -259,6 +259,16 @@ index 143af9d..e210885 100644
 +        UInt64 cursor = gConsumed;
 +        const UInt64 start = gWriterStart;
 +        if (cursor < start) cursor = start < end ? start : end;
++
++        // Once writes have been lost, queue depth no longer bounds the age
++        // of the old data. Skip it even if the sink has already stopped.
++        const UInt64 cutoff = gOverflowThrough;
++        if (cursor < cutoff)
++        {
++            const UInt64 discardTo = cutoff < end ? cutoff : end;
++            gDroppedFrames += discardTo - cursor;
++            cursor = discardTo;
++        }
 +
 +        // Bound latency after a stalled reader, allowing for different HAL
 +        // block sizes. Only the reader discards backlog, never the writer.
@@ -349,7 +359,13 @@ index 143af9d..e210885 100644
 +        memcpy(gRingBuffer, (Float32*)ioMainBuffer + first * kNumber_Of_Channels, (count - first) * kBytes_Per_Frame);
 +        gWriteQuantum = frames;
 +        gLastOutputTime = inIOCycleInfo->mOutputTime.mSampleTime;
-+        if (count < frames) gDroppedFrames += frames - count;
++        if (count < frames)
++        {
++            // Invalidate only the backlog, preserving any fresh prefix that
++            // fits. The reader retains ownership of slots it may be copying.
++            gOverflowThrough = end;
++            gDroppedFrames += frames - count;
++        }
 +        const UInt64 next = end + count;
 +        if (!atomic_compare_exchange_strong(&gWritten, &end, next))
 +            gDroppedFrames += count; // Never retry this block in the new capture.

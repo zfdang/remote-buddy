@@ -102,13 +102,45 @@ static void testSlowReader(void) {
     start(kObjectID_Device);
     start(kObjectID_Device2);
     gDevice_SampleRate = 16000;
-    for (UInt64 t = 0; t < kRing_Buffer_Frame_Size + 512; t += 512)
+    // Before overflow, keep 40 ms plus both IO quanta.
+    for (UInt64 t = 0; t < kRing_Buffer_Frame_Size; t += 512)
         sendFrames(t, t, 512);
-    // Never overwrite an unread slot. On recovery, keep 40 ms plus both IO quanta.
-    assert(gDroppedFrames == 512);
+    assert(gDroppedFrames == 0);
     const UInt64 retained = 640 + 512 + 256;
     expectFrames(0, kRing_Buffer_Frame_Size - retained, 256, 256);
-    assert(gDroppedFrames == 512 + kRing_Buffer_Frame_Size - retained);
+    assert(gDroppedFrames == kRing_Buffer_Frame_Size - retained);
+    stop(kObjectID_Device2);
+    stop(kObjectID_Device);
+}
+
+static void testOverflowRecovery(bool stopSink) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    const UInt64 total = 2 * kRing_Buffer_Frame_Size;
+    for (UInt64 t = 0; t < total; t += 512)
+        sendFrames(t, t, 512);
+    if (stopSink) stop(kObjectID_Device2);
+    // The last accepted frames are now more than four seconds old at 16 kHz.
+    expectFrames(total, 0, 0, 256);
+    assert(gDroppedFrames == total);
+    if (!stopSink) {
+        sendFrames(total, total, 320);
+        expectFrames(total + 256, total, 320, 320);
+        stop(kObjectID_Device2);
+    }
+    expectFrames(total + 576, 0, 0, 256);
+    stop(kObjectID_Device);
+}
+
+static void testPartialOverflow(void) {
+    start(kObjectID_Device);
+    start(kObjectID_Device2);
+    const UInt64 end = kRing_Buffer_Frame_Size - 128;
+    for (UInt64 t = 0; t < end; t += 512)
+        sendFrames(t, t, end - t < 512 ? (UInt32)(end - t) : 512);
+    sendFrames(end, end, 320);
+    expectFrames(end, end, 128, 320);
+    assert(gDroppedFrames == end + 192);
     stop(kObjectID_Device2);
     stop(kObjectID_Device);
 }
@@ -241,6 +273,9 @@ int main(void) {
     expectOperation(kObjectID_Device2, kAudioServerPlugInIOOperationWriteMix, true);
     testReaderRestartDuringWrite();
     testSlowReader();
+    testOverflowRecovery(false);
+    testOverflowRecovery(true);
+    testPartialOverflow();
     testRestartWithFullRing();
     testConcurrentIO();
     testConcurrentRestart();

@@ -120,6 +120,14 @@ struct RuntimeAuditRegressionTests {
         #expect(queue.enqueue(Data([3])))
     }
 
+    @Test func sharedScanOnlyRetriesTransientDenialsWithinBudget() {
+        #expect(SharedBluetoothScanner.retryDelay(authorization: .denied, attempt: 0) == nil)
+        #expect(SharedBluetoothScanner.retryDelay(authorization: .restricted, attempt: 0) == nil)
+        #expect(SharedBluetoothScanner.retryDelay(authorization: .allowedAlways, attempt: 0) == 0.5)
+        #expect(SharedBluetoothScanner.retryDelay(authorization: .allowedAlways, attempt: 3) == 4)
+        #expect(SharedBluetoothScanner.retryDelay(authorization: .allowedAlways, attempt: 4) == nil)
+    }
+
     @Test func newOfflineRemoteSubscriptionRestartsSharedScan() {
         var starts = 0
         var stops = 0
@@ -362,7 +370,7 @@ struct RuntimeAuditRegressionTests {
         final class DummyDelegate: BluetoothRemoteBridgeDelegate {
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
             func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
-            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {}
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
             func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}

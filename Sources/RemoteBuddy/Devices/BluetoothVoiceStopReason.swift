@@ -23,3 +23,18 @@ enum BluetoothVoiceStopReason: String {
     case initializationFailed = "initialization_failed"
     case audioStallTimeout = "audio_stall_timeout"
 }
+
+/// A queued decoder callback can arrive after the next transport session starts.
+struct BluetoothVoiceStop: Sendable {
+    let reason: BluetoothVoiceStopReason?
+    let at: TimeInterval
+    let sessionID: UInt8
+    let localCloseRequested: Bool
+
+    @MainActor init(_ bridge: BluetoothRemoteBridge) {
+        reason = bridge.lastVoiceStopReason
+        at = bridge.lastVoiceStopAt ?? bridge.nowUptime()
+        sessionID = bridge.activeStreamSessionID ?? bridge.sessionID
+        localCloseRequested = bridge.localMicrophoneCloseRequested
+    }
+}

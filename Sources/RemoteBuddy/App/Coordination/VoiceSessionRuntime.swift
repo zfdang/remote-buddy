@@ -10,7 +10,10 @@ final class VoiceSessionRuntime {
     var isActive = false
     var loggedBluetoothVoiceAudioDeviceIdentifier: UUID?
     let pendingStart = BluetoothPendingAudioStart()
-    var stopRequested = false
+    var deferredVoiceStop: BluetoothVoiceStop?
+    var stopRequested = false {
+        didSet { if !stopRequested { deferredVoiceStop = nil } }
+    }
     var pendingKeyRelease: (id: UUID, deviceIdentifier: UUID)?
     var activeDeviceIdentifier: UUID?
     var bluetoothVoiceTraceCounter: UInt64 = 0

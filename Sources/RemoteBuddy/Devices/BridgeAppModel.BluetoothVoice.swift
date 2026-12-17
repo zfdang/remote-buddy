@@ -274,6 +274,7 @@ extension BridgeAppModel {
                         return
                     }
                     let stopRequested = self.voiceSession.stopRequested
+                    let deferredStop = self.voiceSession.deferredVoiceStop
                     self.voiceSession.stopRequested = false
                     let bufferedAudio = self.voiceSession.pendingStart.drain()
                     guard ready else {
@@ -298,7 +299,7 @@ extension BridgeAppModel {
                     }
                     self.flushPendingCommandVoiceAudio(for: bridge)
                     if stopRequested {
-                        self.bluetoothBridgeDidStopVoice(bridge)
+                        self.bluetoothBridgeDidStopVoice(bridge, stop: deferredStop ?? BluetoothVoiceStop(bridge))
                     } else if self.smartToggle.state.isAwaitingReopenWithPendingPreparationRelease,
                               self.smartToggle.ownerBridgeID == identifier {
                         self.enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
@@ -338,6 +339,10 @@ extension BridgeAppModel {
 
 
     func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) {
+        bluetoothBridgeDidStopVoice(bridge, stop: BluetoothVoiceStop(bridge))
+    }
+
+    func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {
         defer {
             if pendingTemporaryVoiceShortcut != nil {
                 // The bridge may still report pending work until its stop callback returns.
@@ -349,11 +354,11 @@ extension BridgeAppModel {
             voiceSession.pendingStart.identifier == identifier {
             if smartToggle.state.recordShortReleaseDuringPreparation(
                 bridgeID: identifier,
-                stopReason: bridge.lastVoiceStopReason,
-                localCloseRequested: bridge.localMicrophoneCloseRequested,
+                stopReason: stop.reason,
+                localCloseRequested: stop.localCloseRequested,
                 hasReceivedAudio: hasReceivedAudioInCurrentBluetoothPress,
                 allowsDelayedZeroAudioShortTap: supportsDelayedZeroAudioShortTap(for: bridge),
-                at: bridge.lastVoiceStopAt ?? bridge.nowUptime()
+                at: stop.at
             ) {
                 AppLogger.shared.write("G9N9N SMART_TOGGLE short_release_during_preparation")
                 return
@@ -374,6 +379,7 @@ extension BridgeAppModel {
             return
         }
         if voiceSession.pendingStart.identifier == identifier {
+            voiceSession.deferredVoiceStop = stop
             voiceSession.stopRequested = true
             AppLogger.shared.write(
                 "ATVV STREAM stop_deferred_until_audio_ready result=pending_tail " +
@@ -385,7 +391,7 @@ extension BridgeAppModel {
         if rc003VoiceExtension.isEnabled,
            rc003VoiceExtension.isActive,
            rc003VoiceExtension.bridge === bridge {
-            if bridge.lastVoiceStopReason == .audioStallTimeout {
+            if stop.reason == .audioStallTimeout {
                 finishRC003VoiceExtensionTest(reason: "audio_stall_timeout")
             } else {
                 voiceSession.isActive = false
@@ -412,16 +418,16 @@ extension BridgeAppModel {
         }
         if smartToggle.state.shouldReopenOnPhysicalStop(
             bridgeID: identifier,
-            stopReason: bridge.lastVoiceStopReason,
-            localCloseRequested: bridge.localMicrophoneCloseRequested,
+            stopReason: stop.reason,
+            localCloseRequested: stop.localCloseRequested,
             hasReceivedAudio: hasReceivedAudioInCurrentBluetoothPress,
             allowsDelayedZeroAudioShortTap: supportsDelayedZeroAudioShortTap(for: bridge),
-            at: bridge.lastVoiceStopAt ?? bridge.nowUptime()
+            at: stop.at
         ) {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
-        let stoppedByAudioStallTimeout = bridge.lastVoiceStopReason == .audioStallTimeout
+        let stoppedByAudioStallTimeout = stop.reason == .audioStallTimeout
         let stallTimeoutSeconds = max(
             1,
             Int((bridge.audioStallTimeout ?? BluetoothRemoteBridge.defaultAudioStallTimeout).rounded())
@@ -455,7 +461,7 @@ extension BridgeAppModel {
         )
         AppLogger.shared.write(
             "ATVV STREAM summary trace=\(traceID) model=\(voiceSession.bluetoothVoiceTraceModel.rawValue) " +
-                "stop_reason=\(bridge.lastVoiceStopReason?.rawValue ?? "unknown") " +
+                "session=\(stop.sessionID) stop_reason=\(stop.reason?.rawValue ?? "unknown") " +
                 "duration_ms=\(durationMilliseconds) batches=\(voiceSession.bluetoothVoiceDecodedBatchCount) " +
                 "samples=\(voiceSession.bluetoothVoiceDecodedSampleCount) " +
                 "enqueue_failures=\(voiceSession.bluetoothVoiceEnqueueFailureCount) " +

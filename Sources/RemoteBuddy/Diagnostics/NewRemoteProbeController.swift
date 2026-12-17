@@ -3,6 +3,7 @@ import AppKit
 import CoreBluetooth
 import Foundation
 import IOKit.hid
+import os
 
 private final class NewRemoteProbeHIDContext {
     weak var controller: NewRemoteProbeController?
@@ -231,28 +232,36 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         }
     }
 
-    func stopAll() {
+    nonisolated private let probeGeneration = OSAllocatedUnfairLock(initialState: UInt64(0))
+
+    private func disconnectProbe() {
+        probeGeneration.withLock { $0 &+= 1 }
         bleProbeTimeoutTask?.cancel()
         bleProbeTimeoutTask = nil
-        voiceMicOpenDelayTask?.cancel()
-        voiceMicOpenDelayTask = nil
-        voiceMicOpenFallbackTask?.cancel()
-        voiceMicOpenFallbackTask = nil
+        shouldMaintainBLEConnection = false
+        isReconnectingBLE = false
+        isProbingBluetooth = false
+        stopVoiceCapture()
+        if let peripheral = connectedPeripheral {
+            connectedPeripheral = nil
+            peripheral.delegate = nil
+            centralManager?.cancelPeripheralConnection(peripheral)
+        }
+        atvvTransmitCharacteristic = nil
+        atvvAudioCharacteristic = nil
+        atvvControlCharacteristic = nil
+        parsedATVVCapabilities = nil
+        activeVoiceSessionID = 0
+    }
+
+    func stopAll() {
+        disconnectProbe()
         btleLogProfileRefreshTask?.cancel()
         btleLogProfileRefreshTask = nil
         btleLogProfileRefreshGeneration &+= 1
-        pendingHostMicOpenAfterReconnect = false
-        shouldMaintainBLEConnection = false
-        isReconnectingBLE = false
-        stopVoiceCapture()
         stopBTLELogCapture()
         stopHIDCapture()
         stopMacOSKeyMonitor()
-        if let peripheral = connectedPeripheral {
-            centralManager?.cancelPeripheralConnection(peripheral)
-            connectedPeripheral = nil
-        }
-        isProbingBluetooth = false
     }
 
     isolated deinit {
@@ -429,11 +438,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case .selectDevice:
             break
         case .probeBluetooth:
-            bleProbeTimeoutTask?.cancel()
-            bleProbeTimeoutTask = nil
-            shouldMaintainBLEConnection = false
-            isReconnectingBLE = false
-            isProbingBluetooth = false
+            disconnectProbe()
             step = .selectDevice
         case .captureStandardButtons:
             stopBTLELogCapture()
@@ -618,23 +623,12 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     // MARK: - Step 2: BLE / GATT / ATVV Probe
 
     func startBluetoothProbe() {
-        bleProbeTimeoutTask?.cancel()
-        voiceMicOpenDelayTask?.cancel()
-        voiceMicOpenDelayTask = nil
-        voiceMicOpenFallbackTask?.cancel()
-        voiceMicOpenFallbackTask = nil
-        pendingHostMicOpenAfterReconnect = false
-        shouldMaintainBLEConnection = false
-        isReconnectingBLE = false
+        disconnectProbe()
         bleProbeError = nil
         bleProbeCompleted = false
         bleMetadata = NewRemoteProbeDeviceMetadata()
         gattServices = []
         atvvSummary = NewRemoteProbeATVVSummary()
-        atvvTransmitCharacteristic = nil
-        atvvAudioCharacteristic = nil
-        atvvControlCharacteristic = nil
-        parsedATVVCapabilities = nil
         pendingServiceDiscoveries = 0
         pendingCharacteristicReads = 0
 
@@ -1057,7 +1051,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         }
         log("VOICE trace started mode=\(mode.rawValue)")
 
-        guard let peripheral = connectedPeripheral else {
+        guard let peripheral = connectedPeripheral, peripheral.identifier == selectedBLEID else {
             log("VOICE trace running without active BLE connection")
             return
         }
@@ -1130,7 +1124,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             }
             guard let self,
                   let currentPeripheral = self.connectedPeripheral,
-                  currentPeripheral.identifier == peripheralID
+                  currentPeripheral.identifier == peripheralID, self.selectedBLEID == peripheralID
             else { return }
             self.voiceMicOpenDelayTask = nil
             self.pendingHostMicOpenAfterReconnect = false
@@ -1140,6 +1134,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     private func sendPrimaryHostMicOpenAndScheduleFallbacks(on peripheral: CBPeripheral) {
         guard activeVoiceTestMode == .hostInitiatedMicOpen,
+              peripheral === connectedPeripheral, peripheral.identifier == selectedBLEID,
               !hostInitiatedVoiceAttempt.hostSentMicOpen,
               peripheral.state == .connected,
               let tx = atvvTransmitCharacteristic
@@ -1179,7 +1174,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
                       !Task.isCancelled,
                       self.activeVoiceTestMode == .hostInitiatedMicOpen,
                       let currentPeripheral = self.connectedPeripheral,
-                      currentPeripheral.identifier == peripheralID,
+                      currentPeripheral.identifier == peripheralID, self.selectedBLEID == peripheralID,
                       currentPeripheral.state == .connected,
                       self.hostInitiatedVoiceAttempt.audioStreamStats.packetCount == 0,
                       self.hostInitiatedVoiceAttempt.observedSessionIDs.isEmpty,
@@ -1213,7 +1208,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         case .hostInitiatedMicOpen: hostInitiatedVoiceAttempt
         }
         if currentAttempt.shouldSendMicrophoneClose,
-           let peripheral = connectedPeripheral, peripheral.state == .connected,
+           let peripheral = connectedPeripheral, peripheral.identifier == selectedBLEID, peripheral.state == .connected,
            let tx = atvvTransmitCharacteristic {
             let version = parsedATVVCapabilities?.version ?? 0x0100
             let closeSessionID = currentAttempt.latestObservedSessionID ?? activeVoiceSessionID
@@ -1480,8 +1475,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
 
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         nonisolated(unsafe) let peripheral = peripheral
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             self.bleMetadata.maxWriteWithoutResponseBytes = peripheral.maximumWriteValueLength(for: .withoutResponse)
             self.bleMetadata.maxWriteWithResponseBytes = peripheral.maximumWriteValueLength(for: .withResponse)
             if self.bleProbeCompleted {
@@ -1504,12 +1502,13 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: Error?
     ) {
-        let peripheralID = peripheral.identifier
+        nonisolated(unsafe) let peripheral = peripheral
         let errorDescription = error?.localizedDescription ?? "none"
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self,
-                  let peripheral = self.connectedPeripheral,
-                  peripheral.identifier == peripheralID else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             self.voiceMicOpenDelayTask?.cancel()
             self.voiceMicOpenDelayTask = nil
             self.voiceMicOpenFallbackTask?.cancel()
@@ -1532,9 +1531,13 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
         didFailToConnect peripheral: CBPeripheral,
         error: Error?
     ) {
+        nonisolated(unsafe) let peripheral = peripheral
         let message = error?.localizedDescription ?? "connect_failed"
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             self.bleProbeError = message
             self.isProbingBluetooth = false
             self.bleProbeCompleted = true
@@ -1545,8 +1548,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
     nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         nonisolated(unsafe) let peripheral = peripheral
         let errorMessage = error?.localizedDescription
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             if let errorMessage {
                 self.bleProbeError = errorMessage
                 self.isProbingBluetooth = false
@@ -1577,8 +1583,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
     ) {
         nonisolated(unsafe) let peripheral = peripheral
         nonisolated(unsafe) let service = service
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             let characteristics = service.characteristics ?? []
 
             if self.isReconnectingBLE {
@@ -1677,8 +1686,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
         let data = characteristic.value
         let uuid = characteristic.uuid.uuidString.uppercased()
         let serviceUUID = characteristic.service?.uuid.uuidString.uppercased() ?? ""
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
 
             if Self.readableDISCharacteristicUUIDs.contains(uuid) {
                 self.pendingCharacteristicReads = max(0, self.pendingCharacteristicReads - 1)
@@ -1780,8 +1792,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
         let uuid = characteristic.uuid.uuidString.uppercased()
         let isNotifying = characteristic.isNotifying
         let errorDescription = error?.localizedDescription
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             if let errorDescription {
                 self.log("BLE notify_state_failed uuid=\(uuid) error=\(errorDescription)")
             } else if uuid == ATVVProtocol.audioUUID.uppercased() || uuid == ATVVProtocol.controlUUID.uppercased() {
@@ -1806,8 +1821,11 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
         nonisolated(unsafe) let peripheral = peripheral
         let uuid = characteristic.uuid.uuidString.uppercased()
         let errorDescription = error?.localizedDescription
+        let generation = probeGeneration.withLock { $0 }
         Task { @MainActor [weak self] in
-            guard let self, peripheral.identifier == self.connectedPeripheral?.identifier else { return }
+            guard let self, self.probeGeneration.withLock({ $0 }) == generation,
+                  self.connectedPeripheral === peripheral,
+                  self.selectedBLEID == peripheral.identifier else { return }
             if let errorDescription {
                 self.log("BLE write_failed uuid=\(uuid) error=\(errorDescription)")
             }

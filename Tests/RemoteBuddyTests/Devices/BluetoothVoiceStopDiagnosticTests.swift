@@ -9,7 +9,11 @@ struct BluetoothVoiceStopDiagnosticTests {
         var reasons: [BluetoothVoiceStopReason?] = []
         func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
         func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
-        func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge) { reasons.append(bridge.lastVoiceStopReason) }
+        func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {
+            stops.append(stop)
+            reasons.append(stop.reason)
+        }
+        var stops: [BluetoothVoiceStop] = []
         func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
         func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
         func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
@@ -181,5 +185,43 @@ struct BluetoothVoiceStopDiagnosticTests {
         #expect(scheduledDelays.count == 1)
         #expect(!bridge.allowsCachedTargetRetrievalForTesting)
         #expect(bridge.cachedTargetFailureCountForTesting == 0)
+    }
+
+    @Test func replacedSessionKeepsStopContextAcrossQueuedCallbacks() async {
+        let delegate = Delegate()
+        let queue = DispatchQueue(label: "voice-stop-replaced")
+        let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate, targetIdentifier: UUID(), audioPipeline: BluetoothAudioPipeline(queue: queue),
+            scheduleMicrophoneClose: ControlledTestScheduler().voiceSchedule)
+        defer { bridge.stop() }
+        bridge.simulateChromecastReadyStateForTesting(nowUptime: { 42 })
+        bridge.simulateControlPacketForTesting(Data([4, 3, 2, 1]))
+        bridge.simulateControlPacketForTesting(Data([4, 3, 2, 2]))
+        await withCheckedContinuation { continuation in
+            queue.async { DispatchQueue.main.async { continuation.resume() } }
+        }
+        #expect(delegate.reasons == [.sessionReplaced])
+        #expect(delegate.stops.first?.at == 42)
+        #expect(delegate.stops.first?.sessionID == 1)
+        #expect(bridge.lastVoiceStopReason == nil)
+        #expect(bridge.streaming)
+    }
+
+    @Test func hostResponsePreservesImplicitPhysicalStart() {
+        let delegate = Delegate()
+        let clock = ControlledTestScheduler()
+        let bridge = BluetoothRemoteBridge(settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate, targetIdentifier: UUID(), scheduleMicrophoneClose: clock.voiceSchedule)
+        defer { bridge.stop() }
+        bridge.simulateChromecastReadyStateForTesting(nowUptime: { Double(clock.now) / 1000 })
+        bridge.capabilities = ATVVCapabilities(version: 0x0100, codecs: 2, interaction: 3,
+            frameSize: 120, selectedCodec: 2, sampleRate: 16_000)
+        bridge.simulateControlPacketForTesting(Data([4, 0, 2, 1]))
+        #expect(bridge.capabilities.interaction == 3)
+        bridge.simulateControlPacketForTesting(Data([0]))
+        clock.advance(to: 10_000)
+        bridge.simulateAudioPacketForTesting(Data([0]))
+        #expect(bridge.streaming)
+        #expect(bridge.lastVoiceStartIsPhysicalPress)
     }
 }

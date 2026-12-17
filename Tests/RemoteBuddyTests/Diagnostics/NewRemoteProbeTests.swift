@@ -899,4 +899,17 @@ struct NewRemoteProbeTests {
         #expect(controller.buttonRecords.last?.customLabel == "Empty")
         #expect(controller.buttonRecords.last?.status == .noIOHIDEvent)
     }
+
+    @MainActor @Test func leavingProbeCancelsVoiceAndAllowsHIDOnlyRestart() {
+        let controller = NewRemoteProbeController()
+        controller.step = .probeBluetooth
+        controller.startVoiceCapture(mode: .hostInitiatedMicOpen)
+        controller.goBack()
+        #expect(controller.activeVoiceTestMode == nil)
+        #expect(controller.step == .selectDevice)
+        controller.startBluetoothProbe()
+        #expect(controller.bleProbeCompleted)
+        #expect(!controller.isProbingBluetooth)
+        #expect(controller.bleProbeError == nil)
+    }
 }

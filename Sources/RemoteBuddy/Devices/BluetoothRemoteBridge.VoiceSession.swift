@@ -275,7 +275,7 @@ extension BluetoothRemoteBridge {
         audioDecoder.reset()
         if hadVoiceStartNotified {
             voiceStartNotified = false
-            delegate?.bluetoothBridgeDidStopVoice(self)
+            delegate?.bluetoothBridgeDidStopVoice(self, stop: BluetoothVoiceStop(self))
         }
         if wasStreaming {
             lastStopAt = nowUptime()
@@ -309,7 +309,7 @@ extension BluetoothRemoteBridge {
         audioDecoder.reset()
         if voiceStartNotified {
             voiceStartNotified = false
-            delegate?.bluetoothBridgeDidStopVoice(self)
+            delegate?.bluetoothBridgeDidStopVoice(self, stop: BluetoothVoiceStop(self))
         }
         microphoneOpened = false
         localMicrophoneCloseRequested = false
@@ -581,7 +581,8 @@ extension BluetoothRemoteBridge {
                 candidate = ATVVCapabilities(
                     version: capabilities.version,
                     codecs: capabilities.codecs,
-                    interaction: bytes[1],
+                    // AUDIO_START describes this press, not the negotiated button capability.
+                    interaction: capabilities.interaction,
                     frameSize: capabilities.frameSize,
                     selectedCodec: codec,
                     sampleRate: codec == 0x02 ? 16_000 : 8_000
@@ -591,8 +592,6 @@ extension BluetoothRemoteBridge {
                 rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
                 return
             }
-            capabilities = candidate
-            deviceInformation.capabilities = candidate
             let incomingInteraction: UInt8? = bytes.count >= 2 ? bytes[1] : nil
             let explicitSessionID: UInt8? = bytes.count >= 4 ? bytes[3] : nil
             let receivedSessionID = explicitSessionID ?? sessionID
@@ -674,6 +673,8 @@ extension BluetoothRemoteBridge {
             ) {
                 stopStreaming(reason: .sessionReplaced)
             }
+            capabilities = candidate
+            deviceInformation.capabilities = candidate
             let initiatedByPhysicalPress = microphoneOpened || incomingInteraction == 0x03
             sessionID = receivedSessionID
             hostOpenedStream = answersHostOpen
@@ -837,6 +838,7 @@ extension BluetoothRemoteBridge {
 
     func stopStreaming(reason: BluetoothVoiceStopReason) {
         recordStreamStop(reason: reason)
+        let stop = BluetoothVoiceStop(self)
         activeStreamSessionID = nil
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
@@ -857,7 +859,7 @@ extension BluetoothRemoteBridge {
             onStop: { [weak self] in
                 guard let self else { return }
                 self.voiceStartNotified = false
-                self.delegate?.bluetoothBridgeDidStopVoice(self)
+                self.delegate?.bluetoothBridgeDidStopVoice(self, stop: stop)
             }
         )
         lastStopAt = nowUptime()

@@ -10,6 +10,20 @@ final class SharedBluetoothScanner: NSObject, @preconcurrency CBCentralManagerDe
         let data: [String: Any]
     }
     private var central: CBCentralManager?
+    private var recovery: Task<Void, Never>?
+    private var attempts = 0
+
+    static func retryDelay(authorization: CBManagerAuthorization, attempt: Int) -> TimeInterval? {
+        guard BluetoothCentralRecoveryPolicy.unauthorizedEvent(for: authorization) == .transientUnauthorized,
+              (0..<4).contains(attempt) else { return nil }
+        return 0.5 * Double(1 << attempt)
+    }
+
+    private func cancelRecovery() {
+        recovery?.cancel()
+        recovery = nil
+        attempts = 0
+    }
     private lazy var subscriptions = BluetoothScanSubscriptions<Advertisement>(
         start: { [weak self] in self?.startScanning() },
         stop: { [weak self] in self?.central?.stopScan() }
@@ -19,9 +33,13 @@ final class SharedBluetoothScanner: NSObject, @preconcurrency CBCentralManagerDe
         subscriptions.subscribe(observer)
     }
 
-    func unsubscribe(_ token: UUID) { subscriptions.unsubscribe(token) }
+    func unsubscribe(_ token: UUID) {
+        subscriptions.unsubscribe(token)
+        if !subscriptions.hasObservers { cancelRecovery() }
+    }
 
     private func startScanning() {
+        guard recovery == nil else { return }
         if central == nil {
             central = CBCentralManager(delegate: self, queue: .main,
                 options: [CBCentralManagerOptionShowPowerAlertKey: true])
@@ -33,11 +51,30 @@ final class SharedBluetoothScanner: NSObject, @preconcurrency CBCentralManagerDe
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state == .poweredOn, subscriptions.hasObservers { startScanning() }
+        guard central === self.central else { return }
+        if central.state == .poweredOn {
+            cancelRecovery()
+            if subscriptions.hasObservers { startScanning() }
+            return
+        }
+        guard central.state == .unauthorized, subscriptions.hasObservers,
+              let delay = Self.retryDelay(authorization: CBManager.authorization, attempt: attempts) else { return }
+        central.delegate = nil
+        self.central = nil
+        attempts += 1
+        AppLogger.shared.write("BLE SHARED_SCAN transient_unauthorized attempt=\(attempts) delay_s=\(delay)")
+        recovery = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self else { return }
+            self.recovery = nil
+            guard self.subscriptions.hasObservers, CBManager.authorization == .allowedAlways else { return }
+            self.startScanning()
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        guard central === self.central else { return }
         subscriptions.publish(Advertisement(identifier: peripheral.identifier,
             name: VoiceRemoteAdmission.resolvedName(
                 advertisedName: advertisementData[CBAdvertisementDataLocalNameKey] as? String,

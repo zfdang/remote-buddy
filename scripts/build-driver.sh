@@ -62,7 +62,7 @@ Copyright (C) 2019 Existential Audio Inc.
 Modified for Remote Buddy by Remote Buddy contributors (2026).
 
 Modification Notice (GNU General Public License v3.0, Section 5(a)):
-This HAL audio driver is a modified version of Existential Audio BlackHole v0.7.2
+This HAL audio driver is a modified version of Existential Audio BlackHole v0.7.3
 (upstream revision fd80bb03a7e64de91f95698acff67168d28ab195), patched with
 third_party/blackhole/device-usb.patch and compiled with Remote Buddy's bundle
 identifier (com.zfdang.remote-buddy.mic), fixed UID (BuddyMic2ch_UID), and product

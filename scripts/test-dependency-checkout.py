@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,5 +57,50 @@ class SparklePinTests(unittest.TestCase):
         self.assertIn(f'pinned Sparkle {version} distribution', (root / 'THIRD_PARTY_NOTICES.md').read_text())
         self.assertRegex(asset['sha256'], r'^[a-f0-9]{64}$')
         self.assertGreater(asset['assetID'], 0)
+
+
+class BlackHolePinTests(unittest.TestCase):
+    def test_pinned_revision_matches_notices_and_docs(self):
+        root = Path(__file__).resolve().parent.parent
+        build_driver = (root / 'scripts/build-driver.sh').read_text()
+        revision_match = re.search(r'^revision=([0-9a-f]{40})$', build_driver, re.MULTILINE)
+        self.assertIsNotNone(revision_match)
+        sha = revision_match.group(1)
+
+        notice_match = re.search(
+            r'Existential Audio BlackHole v([0-9]+\.[0-9]+\.[0-9]+)\n\(upstream revision ([0-9a-f]{40})\)',
+            build_driver,
+        )
+        self.assertIsNotNone(notice_match)
+        version = notice_match.group(1)
+        self.assertEqual(notice_match.group(2), sha)
+
+        notices = (root / 'THIRD_PARTY_NOTICES.md').read_text()
+        self.assertIn(f'BlackHole v{version}', notices)
+        self.assertIn(f'Pinned source revision: `v{version}` / `{sha}`', notices)
+
+        source_code = (root / 'docs/source-code.md').read_text()
+        self.assertIn(
+            f'[{sha}](https://github.com/ExistentialAudio/BlackHole/tree/{sha}), version v{version}.',
+            source_code,
+        )
+
+        development = (root / 'docs/development.md').read_text()
+        self.assertIn(f'BlackHole v{version} 的 {sha}', development)
+
+        provenance = (root / 'docs/provenance.md').read_text()
+        self.assertIn(f'BlackHole v{version}', provenance)
+
+        for readme in ('README.md', 'README.en.md'):
+            self.assertIn(
+                f'[BlackHole](https://github.com/ExistentialAudio/BlackHole) v{version}',
+                (root / readme).read_text(),
+            )
+
+        for guide in (
+            'Resources/en.lproj/VirtualMicrophoneSetup.md',
+            'Resources/zh-Hans.lproj/VirtualMicrophoneSetup.md',
+        ):
+            self.assertIn(f'BlackHole v{version}', (root / guide).read_text())
 
 if __name__ == '__main__': unittest.main()

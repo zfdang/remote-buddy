@@ -2,7 +2,7 @@
 
 ## Current distribution
 
-Remote Buddy bundles its app and the independently named RemoteBuddyMic driver in one PKG. Driver sources are BlackHole v0.7.2 with `third_party/blackhole/device-usb.patch`. Matching project source and the `_sources.tar.gz` archive (including pinned `BlackHole` and `Sparkle` sources) are published alongside each release on GitHub (<https://github.com/zfdang/remote-buddy/releases>) and documented in <https://github.com/zfdang/remote-buddy/blob/main/docs/source-code.md>. RC003 product photos, upstream proprietary artwork, libopus binaries and private extensions are not distributed. The historical descriptions below do not imply they are bundled or supported.
+Remote Buddy bundles its app and the independently named RemoteBuddyMic driver in one PKG. Driver sources are BlackHole v0.7.3 with `third_party/blackhole/device-usb.patch`. Matching project source and the `_sources.tar.gz` archive (including pinned `BlackHole` and `Sparkle` sources) are published alongside each release on GitHub (<https://github.com/zfdang/remote-buddy/releases>) and documented in <https://github.com/zfdang/remote-buddy/blob/main/docs/source-code.md>. RC003 product photos, upstream proprietary artwork, libopus binaries and private extensions are not distributed. The historical descriptions below do not imply they are bundled or supported.
 
 ## Sparkle
 
@@ -240,7 +240,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 - Project: `ExistentialAudio/BlackHole`
 - Source: <https://github.com/ExistentialAudio/BlackHole>
-- Pinned source revision: `v0.7.2` / `561d934c77a1fa64987e01ccabe890fed30e181f`
+- Pinned source revision: `v0.7.3` / `fd80bb03a7e64de91f95698acff67168d28ab195`
 - Copyright: Copyright (C) 2019 Existential Audio Inc.
 - License: GNU General Public License v3.0 (`GPL-3.0`)
 - Bundled driver license: `Contents/Resources/BlackHole-LICENSE` inside `RemoteBuddyMic.driver`

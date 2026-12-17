@@ -5,6 +5,9 @@ import base64
 import json
 import hashlib
 import re
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -98,11 +101,48 @@ def verify_published_assets(directory, release):
         raise ValueError(f'Missing SHA-256 digest for published asset: {source_archive}')
 
 
-def verify(directory, release, *, require_packages=False):
+def verify_payload_signature(package_path, signature_b64, public_key_b64):
+    """Verify package Ed25519 signature against public key."""
+    if len(base64.b64decode(signature_b64, validate=True)) != 64:
+        raise ValueError("Invalid signature length")
+
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
+        pub.verify(base64.b64decode(signature_b64), package_path.read_bytes())
+        return True
+    except ImportError:
+        pass
+
+    if sys.platform.startswith('linux'):
+        # OpenSSL 3 supports Ed25519 via pkeyutl on the Pages runner.
+        with tempfile.TemporaryDirectory() as directory:
+            public = Path(directory) / 'public.der'
+            signature = Path(directory) / 'signature'
+            public.write_bytes(bytes.fromhex('302a300506032b6570032100') +
+                               base64.b64decode(public_key_b64, validate=True))
+            signature.write_bytes(base64.b64decode(signature_b64, validate=True))
+            subprocess.run(['openssl', 'pkeyutl', '-verify', '-rawin', '-pubin', '-keyform', 'DER',
+                            '-inkey', public, '-in', package_path, '-sigfile', signature], check=True)
+            return True
+
+    verify_script = Path(__file__).with_name("verify-update-signature.swift")
+    result = subprocess.run(
+        ["swift", str(verify_script), public_key_b64, signature_b64, str(package_path)],
+        capture_output=True,
+        text=True
+    )
+    if result.returncode != 0:
+        raise ValueError(f"Signature verification failed: {result.stderr.strip()}")
+    return True
+
+
+def verify(directory, release, *, require_packages=False, public_key=None):
     directory = Path(directory)
     tag, assets, installers, uninstaller_name = _release_packages(release)
     downloads_dir = directory / 'downloads'
-    check_packages = require_packages or downloads_dir.exists()
+    check_packages = public_key is not None or require_packages or downloads_dir.exists()
+    signatures = {}
     enclosure_lengths = {}
 
     for architecture, package in installers.items():
@@ -144,7 +184,8 @@ def verify(directory, release, *, require_packages=False):
                     f"Enclosure length mismatch: feed has {enclosure.get('length')}, release asset has {expected_length}"
                 )
         enclosure_lengths[package] = enclosure.get('length')
-        if len(base64.b64decode(enclosure.get(f'{{{SPARKLE}}}edSignature', ''), validate=True)) != 64:
+        signatures[package] = enclosure.get(f'{{{SPARKLE}}}edSignature', '')
+        if len(base64.b64decode(signatures[package], validate=True)) != 64:
             raise ValueError(f'{path.name} is missing a valid 64-byte Ed25519 signature')
 
     if check_packages:
@@ -153,6 +194,11 @@ def verify(directory, release, *, require_packages=False):
         expected_files = list(installers.values())
         if uninstaller_name:
             expected_files.append(uninstaller_name)
+        if public_key is not None:
+            if len(base64.b64decode(public_key, validate=True)) != 32:
+                raise ValueError('Expected a Sparkle Ed25519 public key')
+            if {path.name for path in downloads_dir.glob('*.pkg')} != set(expected_files):
+                raise ValueError('Mirror package set does not match the release')
         for filename in expected_files:
             pkg_path = downloads_dir / filename
             if not pkg_path.is_file():
@@ -171,6 +217,12 @@ def verify(directory, release, *, require_packages=False):
                 raise ValueError(
                     f'Mirrored package size mismatch vs appcast for {filename}: got {actual_size}, feed has {enclosure_lengths[filename]}'
                 )
+            if public_key is not None:
+                digest = 'sha256:' + hashlib.sha256(pkg_path.read_bytes()).hexdigest()
+                if asset.get('digest') != digest:
+                    raise ValueError(f'Missing or mismatched release digest for {filename}')
+                if filename in signatures:
+                    verify_payload_signature(pkg_path, signatures[filename], public_key)
         manifest_path = downloads_dir / 'latest.json'
         if not manifest_path.is_file():
             raise FileNotFoundError('Missing downloads/latest.json manifest')
@@ -188,6 +240,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('directory', type=Path)
     parser.add_argument('release_json', type=Path)
+    parser.add_argument('--verify-mirror', action='store_true')
     parser.add_argument('--require-packages', action='store_true')
     parser.add_argument('--published-assets', action='store_true')
     parser.add_argument('--write-manifest', action='store_true')
@@ -201,7 +254,8 @@ def main():
         return
     if args.published_assets:
         verify_published_assets(args.directory, release)
-    verify(args.directory, release, require_packages=args.require_packages)
+    verify(args.directory, release, require_packages=args.require_packages,
+           public_key=os.environ['SPARKLE_PUBLIC_KEY'] if args.verify_mirror else None)
 
 
 if __name__ == '__main__':

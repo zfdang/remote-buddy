@@ -88,28 +88,7 @@ print(signature.base64EncodedString())
     return result.stdout.strip()
 
 
-def verify_payload_signature(package_path, signature_b64, public_key_b64):
-    """Verify package Ed25519 signature against public key."""
-    if len(base64.b64decode(signature_b64, validate=True)) != 64:
-        raise ValueError("Invalid signature length")
-
-    try:
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
-        pub.verify(base64.b64decode(signature_b64), package_path.read_bytes())
-        return True
-    except ImportError:
-        pass
-
-    verify_script = Path(__file__).with_name("verify-update-signature.swift")
-    result = subprocess.run(
-        ["swift", str(verify_script), public_key_b64, signature_b64, str(package_path)],
-        capture_output=True,
-        text=True
-    )
-    if result.returncode != 0:
-        raise ValueError(f"Signature verification failed: {result.stderr.strip()}")
-    return True
+verify_payload_signature = verify_module.verify_payload_signature
 
 
 def extract_summary_from_release_body(body):

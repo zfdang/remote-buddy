@@ -22,9 +22,9 @@ finalize_candidate() {
     done
     shopt -u nullglob
     python3 "$root/scripts/verify-pages-update-feeds.py" \
-        --write-manifest "$work/candidate" "$work/release.json" >/dev/null
+        --write-manifest "$work/candidate" "$work/release.json" >/dev/null || return 1
     python3 "$root/scripts/verify-pages-update-feeds.py" \
-        --require-packages "$work/candidate" "$work/release.json"
+        --verify-mirror "$work/candidate" "$work/release.json"
 }
 
 valid_candidate=false

@@ -70,6 +70,9 @@ class WindowsDownloadsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Size mismatch"):
             win.verify_downloaded_asset(zip_path, {**asset, "size": len(self.payload) + 1})
 
+        with self.assertRaisesRegex(ValueError, "Missing SHA-256"):
+            win.verify_downloaded_asset(zip_path, {"name": zip_path.name})
+
         bad_digest = "sha256:" + ("0" * 64)
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             win.verify_downloaded_asset(zip_path, {**asset, "digest": bad_digest})
@@ -98,7 +101,7 @@ class WindowsDownloadsTests(unittest.TestCase):
 
         staged_zip = self.root / f"Remote_Buddy_Windows_{self.tag}_x64.zip"
         staged_zip.write_bytes(self.payload)
-        manifest = win.build_manifest(self.tag, staged_zip.name, len(self.payload))
+        manifest = win.build_manifest(self.tag, staged_zip.name, len(self.payload), self.digest)
 
         win.publish_to_pages(pages_dir, manifest, staged_zip)
 
@@ -113,11 +116,33 @@ class WindowsDownloadsTests(unittest.TestCase):
         self.assertEqual(written["packages"]["x64"]["name"], staged_zip.name)
         self.assertEqual(written["packages"]["x64"]["size"], len(self.payload))
 
+        self.assertEqual(written["packages"]["x64"]["digest"], self.digest)
+
+    def test_live_mirror_requires_independent_release_digest(self):
+        name = self.release["assets"][1]["name"]
+        manifest = win.build_manifest(self.tag, name, len(self.payload), self.digest)
+        payload = self.payload
+
+        def download(url, path, **kwargs):
+            path.write_bytes(json.dumps(manifest).encode() if url.endswith(".json") else payload)
+
+        with mock.patch.object(win, "download_url_to_file", side_effect=download), \
+             mock.patch.object(win, "fetch_release_metadata", return_value=self.release) as metadata:
+            restored, _ = win.stage_from_live_mirror("https://example.invalid", self.root)
+            self.assertEqual(restored, manifest)
+            metadata.assert_called_once_with(win.DEFAULT_WINDOWS_REPO, self.tag)
+            payload = bytes(len(self.payload))
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                win.stage_from_live_mirror("https://example.invalid", self.root)
+            manifest["packages"]["x64"]["digest"] = "sha256:" + hashlib.sha256(payload).hexdigest()
+            with self.assertRaisesRegex(ValueError, "digest does not match"):
+                win.stage_from_live_mirror("https://example.invalid", self.root)
+
     def test_prepare_windows_downloads_fallback_and_strict_modes(self):
         pages_dir = self.root / "pages"
         live_zip = self.root / f"Remote_Buddy_Windows_{self.tag}_x64.zip"
         live_zip.write_bytes(self.payload)
-        live_manifest = win.build_manifest(self.tag, live_zip.name, len(self.payload))
+        live_manifest = win.build_manifest(self.tag, live_zip.name, len(self.payload), self.digest)
 
         with mock.patch.object(win, "fetch_release_metadata", side_effect=RuntimeError("gh down")), \
              mock.patch.object(win, "stage_from_live_mirror", return_value=(live_manifest, live_zip)):

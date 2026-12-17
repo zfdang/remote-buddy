@@ -224,7 +224,16 @@ else: sys.exit(1)
         project = self.root / 'project'
         scripts = project / 'scripts'; scripts.mkdir(parents=True, exist_ok=True)
         pages_dir = project / 'pages'; pages_dir.mkdir(parents=True, exist_ok=True)
-        for name in ['prepare-pages-update-feeds.sh', 'verify-pages-update-feeds.py']:
+        private, public = generate_disposable_keypair()
+        for arch in ['arm64', 'intel']:
+            path = self.root / f'appcast-{arch}.xml'
+            tree = ET.parse(path)
+            package = self.root / f'Remote_Buddy_{self.tag}_macOS_{arch}.pkg'
+            tree.find('channel/item/enclosure').set(f'{{{feeds.SPARKLE}}}edSignature',
+                                                    rebuild.sign_payload(package, private))
+            tree.write(path)
+        self.release = self.published_metadata()
+        for name in ['prepare-pages-update-feeds.sh', 'verify-pages-update-feeds.py', 'verify-update-signature.swift']:
             shutil.copy2(Path(__file__).with_name(name), scripts / name)
         artifact_directory = self.root / 'artifact'; artifact_directory.mkdir(parents=True, exist_ok=True)
         for path in [*self.root.glob('appcast-*.xml'), *self.root.glob('*.pkg')]:
@@ -283,6 +292,7 @@ shutil.copy2(pathlib.Path(os.environ['FIXTURE_LIVE'])/filename,args[args.index('
 """)
         gh.chmod(0o755); curl.chmod(0o755)
         environment = {**os.environ, 'PATH': str(binaries) + os.pathsep + os.environ['PATH'],
+                       'SPARKLE_PUBLIC_KEY': public,
                        'PAGES_UPDATE_RUN_ID': '123' if artifact else '',
                        'FIXTURE_RELEASE': str(release), 'FIXTURE_ARTIFACT': '1' if artifact else '0',
                        'FIXTURE_RECENT_RUN': '1' if recent_run else '0',
@@ -291,6 +301,33 @@ shutil.copy2(pathlib.Path(os.environ['FIXTURE_LIVE'])/filename,args[args.index('
         subprocess.run(['bash', str(scripts / 'prepare-pages-update-feeds.sh')], env=environment,
                        capture_output=True, check=True)
         feeds.verify(project / 'pages', self.release, require_packages=True)
+
+    def test_mirror_rejects_unsigned_same_length_changes_and_missing_digests(self):
+        private, public = generate_disposable_keypair()
+        downloads = self.root / 'downloads'
+        downloads.mkdir()
+        for path in self.root.glob('*.pkg'):
+            shutil.copy2(path, downloads / path.name)
+        for arch in ['arm64', 'intel']:
+            package = self.root / f'Remote_Buddy_{self.tag}_macOS_{arch}.pkg'
+            appcast.generate(package, self.tag, '43', rebuild.sign_payload(package, private),
+                             self.root / f'appcast-{arch}.xml')
+        release = self.published_metadata()
+        feeds.write_latest_manifest(self.root, release)
+        feeds.verify(self.root, release, public_key=public)
+        with self.assertRaises(Exception):
+            feeds.verify(self.root, release, public_key=generate_disposable_keypair()[1])
+        for path in downloads.glob('*.pkg'):
+            original = path.read_bytes()
+            path.write_bytes(bytes(len(original)))
+            with self.assertRaisesRegex(ValueError, 'digest'):
+                feeds.verify(self.root, release, public_key=public)
+            path.write_bytes(original)
+            asset = next(a for a in release['assets'] if a['name'] == path.name)
+            digest = asset.pop('digest')
+            with self.assertRaisesRegex(ValueError, 'digest'):
+                feeds.verify(self.root, release, public_key=public)
+            asset['digest'] = digest
 
     def test_release_workflow_downloads_metadata_artifact(self):
         self.deploy(artifact=True)

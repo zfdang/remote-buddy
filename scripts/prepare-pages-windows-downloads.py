@@ -66,7 +66,7 @@ def select_windows_asset(release: dict) -> tuple[str, dict]:
 
 
 def verify_downloaded_asset(path: Path, asset: dict) -> int:
-    """Verify file existence, size limits, expected size, and optional SHA-256 digest."""
+    """Verify file existence, size limits, expected size, and required SHA-256 digest."""
     if not path.is_file():
         raise FileNotFoundError(f"Missing downloaded Windows package: {path}")
 
@@ -84,25 +84,26 @@ def verify_downloaded_asset(path: Path, asset: dict) -> int:
             )
 
     digest = asset.get("digest")
-    if digest:
-        if not isinstance(digest, str):
-            raise ValueError(f"Invalid digest type for {path.name}: {digest!r}")
-        match = SHA256_DIGEST_RE.fullmatch(digest.strip())
-        if not match:
-            raise ValueError(f"Unsupported digest format for {path.name}: {digest!r}")
-        expected_hex = match.group(1).lower()
-        hasher = hashlib.sha256()
-        with path.open("rb") as handle:
-            while True:
-                chunk = handle.read(65536)
-                if not chunk:
-                    break
-                hasher.update(chunk)
-        actual_hex = hasher.hexdigest()
-        if actual_hex != expected_hex:
-            raise ValueError(
-                f"SHA-256 mismatch for {path.name}: got {actual_hex}, expected {expected_hex}"
-            )
+    if not digest:
+        raise ValueError(f"Missing SHA-256 digest for {path.name}")
+    if not isinstance(digest, str):
+        raise ValueError(f"Invalid digest type for {path.name}: {digest!r}")
+    match = SHA256_DIGEST_RE.fullmatch(digest.strip())
+    if not match:
+        raise ValueError(f"Unsupported digest format for {path.name}: {digest!r}")
+    expected_hex = match.group(1).lower()
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(65536)
+            if not chunk:
+                break
+            hasher.update(chunk)
+    actual_hex = hasher.hexdigest()
+    if actual_hex != expected_hex:
+        raise ValueError(
+            f"SHA-256 mismatch for {path.name}: got {actual_hex}, expected {expected_hex}"
+        )
 
     return actual_size
 
@@ -111,6 +112,7 @@ def build_manifest(
     tag: str,
     asset_name: str,
     size: int,
+    digest: str,
     repo: str = DEFAULT_WINDOWS_REPO,
 ) -> dict:
     """Build pages/downloads/windows-latest.json manifest payload."""
@@ -122,16 +124,19 @@ def build_manifest(
             "x64": {
                 "name": asset_name,
                 "size": int(size),
+                "digest": digest,
             }
         },
     }
 
 
-def fetch_release_metadata(repo: str) -> dict:
-    """Fetch latest release metadata using gh CLI with GitHub REST API fallback."""
+def fetch_release_metadata(repo: str, tag: str = "") -> dict:
+    """Use a tagged release to independently verify a previous live mirror."""
+    if tag and not re.fullmatch(r"v[0-9]+-[0-9]+-[0-9]+\.[0-9]+", tag):
+        raise ValueError("Unexpected Windows release tag")
     try:
         proc = subprocess.run(
-            ["gh", "release", "view", "--repo", repo, "--json", "tagName,assets"],
+            ["gh", "release", "view", *([tag] if tag else []), "--repo", repo, "--json", "tagName,assets"],
             capture_output=True,
             text=True,
             check=True,
@@ -139,7 +144,8 @@ def fetch_release_metadata(repo: str) -> dict:
         )
         return json.loads(proc.stdout)
     except (FileNotFoundError, subprocess.SubprocessError, json.JSONDecodeError) as gh_err:
-        api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+        endpoint = f"tags/{tag}" if tag else "latest"
+        api_url = f"https://api.github.com/repos/{repo}/releases/{endpoint}"
         headers = {
             "Accept": "application/vnd.github+json",
             "User-Agent": "remote-buddy-pages",
@@ -270,10 +276,15 @@ def stage_from_live_mirror(
         if size <= 0 or size > MAX_WINDOWS_PACKAGE_BYTES:
             raise ValueError(f"Live manifest Windows asset size {size} exceeds 100 MB limit")
 
+    trusted_tag, trusted_asset = select_windows_asset(fetch_release_metadata(repo, tag))
+    if trusted_tag != tag or trusted_asset["name"] != name:
+        raise ValueError("Live mirror does not match the published Windows release")
+    if pkg.get("digest") and pkg["digest"] != trusted_asset.get("digest"):
+        raise ValueError("Live mirror digest does not match the published Windows release")
     zip_path = dest_dir / name
     download_url_to_file(f"{base}/{name}", zip_path, max_bytes=MAX_WINDOWS_PACKAGE_BYTES)
-    actual_size = verify_downloaded_asset(zip_path, pkg)
-    normalized = build_manifest(tag, name, actual_size, repo=repo)
+    actual_size = verify_downloaded_asset(zip_path, trusted_asset)
+    normalized = build_manifest(tag, name, actual_size, trusted_asset["digest"], repo=repo)
     return normalized, zip_path
 
 
@@ -312,7 +323,7 @@ def prepare_windows_downloads(
             tag, asset = select_windows_asset(release)
             zip_path = download_release_asset(repo, tag, asset, work / "github")
             actual_size = verify_downloaded_asset(zip_path, asset)
-            manifest = build_manifest(tag, asset["name"], actual_size, repo=repo)
+            manifest = build_manifest(tag, asset["name"], actual_size, asset["digest"], repo=repo)
             publish_to_pages(pages_dir, manifest, zip_path)
             print(
                 f"Mirrored Windows release {tag} ({asset['name']}, {actual_size} bytes) into {pages_dir / 'downloads'}."

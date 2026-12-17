@@ -1033,7 +1033,7 @@
 "connection.device.frame_bytes" = "%@ bytes";
 "connection.device.waiting_for_wake.title" = "Waiting for the remote to wake";
 "connection.device.connection_failed.title" = "Unable to connect to this remote";
-"connection.device.waiting_for_wake.detail" = "The remote may be asleep. Press any button on the remote and Remote Buddy will try to reconnect automatically.";
+"connection.device.waiting_for_wake.detail" = "The remote may be asleep. Press any button on the remote and Remote Buddy will try to reconnect automatically. If nothing happens, click %@ on the left.";
 "connection.device.connection_failed.detail" = "Repeated connection attempts timed out. Press any button on the remote to wake it and click Reconnect Now. If it still won’t connect, forget and re-pair the remote in Bluetooth Settings, or replace the batteries.";
 "onboarding.remote.chromecast_pairing.third" = "Select the remote in your Mac’s Bluetooth list and connect. Then press a button other than Voice to check input. When pairing again, forget the device in Bluetooth settings first if needed.";
 

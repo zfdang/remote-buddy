@@ -556,6 +556,13 @@ enum SettingsPageBehavior {
         settings.setOnboardingStep(.permissions)
     }
 
+    @MainActor static func waitingForWakeDetail(using localization: LocalizationStore) -> String {
+        LocalizedMessage(
+            "connection.device.waiting_for_wake.detail",
+            arguments: [localization.text("connection.action.reconnect")]
+        ).text(using: localization)
+    }
+
     static func showsReconnectAction(for profile: RemoteDeviceProfile) -> Bool {
         profile.bluetoothIdentifier != nil
     }

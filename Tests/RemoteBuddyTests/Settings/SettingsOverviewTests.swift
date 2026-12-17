@@ -183,9 +183,10 @@ struct SettingsOverviewTests {
             #expect(connecting.remoteSummary(using: localization) == localization.text("settings.overview.remote_connecting"))
             #expect(sleeping.remoteSummary(using: localization) == localization.text("settings.overview.remote_sleeping"))
             #expect(waiting.remoteSummary(using: localization) == localization.text("settings.overview.remote_waiting_for_wake"))
-            let detail = localization.text("connection.device.waiting_for_wake.detail")
+            let detail = SettingsPageBehavior.waitingForWakeDetail(using: localization)
             #expect(detail.contains(language == .english ? "automatically" : "自动"))
-            #expect(!detail.contains(localization.text("connection.action.reconnect")))
+            #expect(detail.contains(localization.text("connection.action.reconnect")))
+            #expect(!detail.contains("%@"))
             #expect(disconnected.remoteSummary(using: localization) == localization.text("settings.overview.disconnected"))
         }
     }

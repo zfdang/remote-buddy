@@ -36,20 +36,36 @@ enum VirtualAudioDrainOutcome: String, Equatable {
     case forced
 }
 
-/// Synchronous callers read the last measured value only. One background
-/// refresh may run at a time, even when invalidations outpace HAL responses.
+/// A missing measurement does not veto an otherwise ready engine. Probe off
+/// the caller's thread and report a change if HAL actually finds a problem.
 final class AudibilityCache: Sendable {
+    private struct Probe: Sendable {
+        let device: AudioDeviceInfo
+        let time: TimeInterval
+        let generation: UInt64
+        let previous: Bool
+        let query: @Sendable () -> Bool
+        let changed: @Sendable () -> Void
+    }
+
     private struct State {
         var generation: UInt64 = 0
         var sample: (device: AudioDeviceInfo, time: TimeInterval, healthy: Bool)?
         var refreshing = false
+        var pending: Probe?
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
+    private let queue: DispatchQueue
+
+    init(queue: DispatchQueue = DispatchQueue(label: "RemoteBuddy.audibility", qos: .userInitiated)) {
+        self.queue = queue
+    }
 
     func invalidate() {
         state.withLock {
             $0.generation &+= 1
             $0.sample = nil
+            $0.pending = nil
         }
     }
 
@@ -57,29 +73,44 @@ final class AudibilityCache: Sendable {
         state.withLock {
             $0.generation &+= 1
             $0.sample = (device, time, healthy)
+            $0.pending = nil
         }
     }
 
     func value(for device: AudioDeviceInfo, at time: TimeInterval,
                query: @escaping @Sendable () -> Bool, changed: @escaping @Sendable () -> Void) -> Bool {
-        let (value, token) = state.withLock { current -> (Bool, UInt64?) in
+        let (value, start) = state.withLock { current -> (Bool, Bool) in
             let sample = current.sample.flatMap { $0.device == device ? $0 : nil }
-            let value = sample?.healthy ?? false
-            if current.refreshing || sample.map({ time - $0.time < 2 }) == true { return (value, nil) }
+            let value = sample?.healthy ?? true
+            if let sample, time - sample.time < 2 { return (value, false) }
+            if current.refreshing, current.pending?.generation == current.generation,
+               current.pending?.device == device { return (value, false) }
+            // An invalidation may arrive during a blocked HAL call. Keep only
+            // the latest request and run it when the obsolete call finishes.
+            current.pending = Probe(device: device, time: time, generation: current.generation,
+                                    previous: value, query: query, changed: changed)
+            guard !current.refreshing else { return (value, false) }
             current.refreshing = true
-            return (value, current.generation)
+            return (value, true)
         }
-        guard let token else { return value }
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
-            let result = query()
-            let notify = state.withLock { current in
-                current.refreshing = false
-                guard token == current.generation else { return false }
-                current.sample = (device, time, result)
-                return result != value
-            }
-            if notify { changed() }
-        }
+        if start { queue.async { [self] in refresh() } }
         return value
+    }
+
+    private func refresh() {
+        while let probe = state.withLock({ current -> Probe? in
+            if current.pending == nil { current.refreshing = false }
+            return current.pending
+        }) {
+            let result = probe.query()
+            let notify = state.withLock { current in
+                guard probe.generation == current.generation,
+                      current.pending?.device == probe.device else { return false }
+                current.pending = nil
+                current.sample = (probe.device, probe.time, result)
+                return result != probe.previous
+            }
+            if notify { probe.changed() }
+        }
     }
 }

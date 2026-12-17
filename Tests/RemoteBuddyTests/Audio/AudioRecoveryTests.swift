@@ -270,8 +270,46 @@ struct AudioRecoveryTests {
         #expect(model.isAudioOutputReady)
     }
 
-    @Test func blockedProbeDoesNotBlockReadersOrOverwriteNewMeasurement() async {
-        let cache = AudibilityCache()
+    @Test(arguments: [true, false])
+    func coldAudibilityDoesNotForceRebindBeforeMeasurement(healthy: Bool) {
+        let queue = DispatchQueue(label: "test.audibility")
+        let cache = AudibilityCache(queue: queue)
+        let device = AudioDeviceInfo(id: 101, uid: "mic", name: "Mic")
+        cache.record(false, for: device, at: 10)
+        cache.invalidate()
+        let changed = DispatchSemaphore(value: 0)
+        #expect(cache.value(for: device, at: 11, query: { healthy }, changed: { changed.signal() }))
+        queue.sync {}
+        #expect((changed.wait(timeout: .now()) == .success) == !healthy)
+        #expect(cache.value(for: device, at: 12, query: { Issue.record("duplicate"); return true },
+                            changed: {}) == healthy)
+    }
+
+    @Test func invalidationDuringBlockedProbeRefreshesLatestRequestOnce() {
+        let queue = DispatchQueue(label: "test.audibility")
+        let cache = AudibilityCache(queue: queue)
+        let device = AudioDeviceInfo(id: 101, uid: "mic", name: "Mic")
+        let started = DispatchSemaphore(value: 0)
+        let resume = DispatchSemaphore(value: 0)
+        let changed = DispatchSemaphore(value: 0)
+        #expect(cache.value(for: device, at: 10, query: {
+            started.signal()
+            resume.wait()
+            return false
+        }, changed: { Issue.record("obsolete result") }))
+        #expect(started.wait(timeout: .now() + 5) == .success)
+        cache.invalidate()
+        #expect(cache.value(for: device, at: 11, query: { false }, changed: { changed.signal() }))
+        #expect(cache.value(for: device, at: 11, query: { Issue.record("duplicate"); return true }, changed: {}))
+        resume.signal()
+        queue.sync {}
+        #expect(changed.wait(timeout: .now()) == .success)
+        #expect(!cache.value(for: device, at: 12, query: { true }, changed: {}))
+    }
+
+    @Test func blockedProbeDoesNotBlockReadersOrOverwriteNewMeasurement() {
+        let queue = DispatchQueue(label: "test.audibility")
+        let cache = AudibilityCache(queue: queue)
         let device = AudioDeviceInfo(id: 101, uid: "mic", name: "Mic")
         let other = AudioDeviceInfo(id: 101, uid: "other", name: "Other")
         let started = DispatchSemaphore(value: 0)
@@ -285,9 +323,10 @@ struct AudioRecoveryTests {
         }, changed: { Issue.record("stale completion") }))
         #expect(started.wait(timeout: .now() + 5) == .success)
         cache.invalidate()
-        #expect(!cache.value(for: other, at: 14, query: { Issue.record("duplicate worker"); return true }, changed: {}))
+        #expect(cache.value(for: other, at: 14, query: { Issue.record("superseded request"); return true }, changed: {}))
         cache.record(true, for: other, at: 15)
         resume.signal()
+        queue.sync {}
         #expect(cache.value(for: other, at: 16, query: { false }, changed: {}))
     }
 }

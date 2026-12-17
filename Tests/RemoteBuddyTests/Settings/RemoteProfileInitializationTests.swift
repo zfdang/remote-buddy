@@ -2,9 +2,34 @@ import Foundation
 import Testing
 @testable import RemoteBuddy
 
+private final class GainCountingDefaults: UserDefaults {
+    private(set) var writes = 0
+
+    override func set(_ value: Double, forKey key: String) {
+        if key == "gainDB" { writes += 1 }
+        super.set(value, forKey: key)
+    }
+}
+
 @Suite("Remote profile initialization")
 @MainActor
 struct RemoteProfileInitializationTests {
+    @Test func restoringSelectedRemoteDoesNotRewriteUnchangedGain() throws {
+        let suite = "RemoteBuddyTests.gain.\(UUID().uuidString)"
+        let defaults = try #require(GainCountingDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        settings.selectRemoteProfile(settings.registerBluetoothRemote(identifier: UUID()))
+        settings.gainDB = 16
+        let before = defaults.writes
+        #expect(before > 0)
+        let restored = AppSettings(defaults: defaults)
+        #expect(restored.gainDB == 16)
+        #expect(defaults.writes == before)
+        restored.gainDB = 10
+        #expect(defaults.writes == before + 1)
+    }
+
     @Test func newInstallationHasNoInventedRemoteAndRegistrationPersists() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)

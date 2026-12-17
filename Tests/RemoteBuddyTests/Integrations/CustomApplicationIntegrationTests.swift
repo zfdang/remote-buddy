@@ -90,6 +90,13 @@ struct CustomApplicationIntegrationTests {
         #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
             == .custom(loadedWeChatOverride))
 
+        reloadedWithOverride.setAllApplicationIntegrations(enabled: false)
+        reloadedWithOverride.setAllApplicationIntegrations(enabled: true)
+        #expect(!reloadedWithOverride.isApplicationIntegrationEnabled(.weChat))
+        #expect(reloadedWithOverride.isApplicationIntegrationEnabled(.claude))
+        #expect(reloadedWithOverride.updateCustomApplicationIntegration(loadedWeChatOverride))
+        #expect(!AppSettings(defaults: defaults).isApplicationIntegrationEnabled(.weChat))
+
         // Even if the built-in toggle is turned back on later, active custom integration takes precedence.
         reloadedWithOverride.setApplicationIntegration(.weChat, enabled: true)
         #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)

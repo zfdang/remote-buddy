@@ -1014,38 +1014,18 @@ struct HeldVoiceShortcutTests {
     }
 
     @MainActor
-    @Test func legacyVoiceFnTapDefaultsAndTriggerConfigMigrateToNewKeysOnWrite() throws {
+    @Test func triggerAndDefaultsRoundTripCurrentTapMode() throws {
         let defaults = EphemeralUserDefaults()
-        defaults.set(true, forKey: "voiceFnTapModeEnabled")
-        let legacyTriggerJSON = #"{"voiceKeyMode":"fn","voiceFnTapModeEnabled":true}"#
-        defaults.set(Data(legacyTriggerJSON.utf8), forKey: "onboarding.voiceTrigger")
-
+        let settings = AppSettings(defaults: defaults)
+        #expect(!settings.voiceTapModeEnabled)
+        settings.voiceTapModeEnabled = true
+        let trigger = VoiceTriggerConfiguration(voiceKeyMode: .function, voiceTapModeEnabled: true)
+        defaults.set(try JSONEncoder().encode(trigger), forKey: "onboarding.voiceTrigger")
         let loaded = AppSettings(defaults: defaults)
         #expect(loaded.voiceTapModeEnabled)
-        #expect(defaults.object(forKey: "voiceTapModeEnabled") != nil)
-        #expect(defaults.bool(forKey: "voiceTapModeEnabled"))
-        #expect(defaults.object(forKey: "voiceFnTapModeEnabled") == nil)
-        #expect(loaded.onboardingVoiceTrigger?.voiceTapModeEnabled == true)
-
-        let reencoded = try JSONEncoder().encode(
-            try #require(loaded.onboardingVoiceTrigger)
-        )
-        let reencodedObject = try #require(
-            try JSONSerialization.jsonObject(with: reencoded) as? [String: Any]
-        )
-        #expect(reencodedObject["voiceTapModeEnabled"] as? Bool == true)
-        #expect(reencodedObject["voiceFnTapModeEnabled"] == nil)
-
-        // Setting false under the new key must persist and never fall back to the stale legacy key.
+        #expect(loaded.onboardingVoiceTrigger == trigger)
         loaded.voiceTapModeEnabled = false
-        let reloaded = AppSettings(defaults: defaults)
-        #expect(!reloaded.voiceTapModeEnabled)
-
-        // If a stale legacy key coexists with the new key, keep the new value and remove the legacy key.
-        defaults.set(true, forKey: "voiceFnTapModeEnabled")
-        let cleaned = AppSettings(defaults: defaults)
-        #expect(!cleaned.voiceTapModeEnabled)
-        #expect(defaults.object(forKey: "voiceFnTapModeEnabled") == nil)
+        #expect(!AppSettings(defaults: defaults).voiceTapModeEnabled)
     }
 
 }

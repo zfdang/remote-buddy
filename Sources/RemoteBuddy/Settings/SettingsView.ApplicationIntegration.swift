@@ -178,7 +178,7 @@ private struct ApplicationIntegrationsContentView: View {
     }
 
     private var allIntegrationsEnabled: Bool {
-        ApplicationIntegration.allCases.allSatisfy(settings.isApplicationIntegrationEnabled)
+        settings.enabledApplicationIntegrations == settings.bulkEnabledBuiltIns
             && settings.customApplicationIntegrations
                 .filter { $0.target != nil }
                 .allSatisfy(\.isEnabled)
@@ -265,8 +265,13 @@ private struct ApplicationIntegrationsContentView: View {
                 bannerState.showNotice(kind == .accessibility ? .savedAccessibility(name) : .savedCoordinate(name))
                 testResults.removeValue(forKey: id)
             case let .saveFailed(id):
-                let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
-                bannerState.showNotice(.saveFailed(name))
+                let custom = settings.customApplicationIntegration(id: id)
+                if let builtIn = ApplicationIntegration.matching(custom?.bundleIdentifier),
+                   settings.isApplicationIntegrationEnabled(builtIn) {
+                    bannerState.showNotice(.builtInAlreadySupported(builtIn.displayName(using: localization)))
+                } else {
+                    bannerState.showNotice(.saveFailed(custom?.displayName ?? ""))
+                }
             case let .openFailed(id):
                 let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
                 bannerState.showNotice(.openFailed(name))
@@ -462,7 +467,12 @@ private struct ApplicationIntegrationsContentView: View {
                             ? localization.text("application_integration.custom.record")
                             : localization.text("application_integration.custom.rerecord")
                     ) {
-                        beginRecording(for: integration.id)
+                        if let builtIn = ApplicationIntegration.matching(integration.bundleIdentifier),
+                           settings.isApplicationIntegrationEnabled(builtIn) {
+                            bannerState.showNotice(.builtInAlreadySupported(builtIn.displayName(using: localization)))
+                        } else {
+                            beginRecording(for: integration.id)
+                        }
                     }
                     .compatibilityButtonStyle(integration.target == nil ? .prominent : .standard)
                     .disabled(isRecordingThis)

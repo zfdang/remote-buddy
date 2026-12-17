@@ -247,8 +247,15 @@ extension AppSettings {
         else { enabledApplicationIntegrations.remove(application.rawValue) }
     }
 
+    var bulkEnabledBuiltIns: Set<String> {
+        let overrides = customApplicationIntegrations.compactMap { item in
+            item.target == nil ? nil : ApplicationIntegration.matching(item.bundleIdentifier)?.rawValue
+        }
+        return Set(ApplicationIntegration.allCases.map(\.rawValue)).subtracting(overrides)
+    }
+
     func setAllApplicationIntegrations(enabled: Bool) {
-        let nextBuiltIn = enabled ? Set(ApplicationIntegration.allCases.map(\.rawValue)) : []
+        let nextBuiltIn = enabled ? bulkEnabledBuiltIns : []
         if enabledApplicationIntegrations != nextBuiltIn {
             enabledApplicationIntegrations = nextBuiltIn
         }

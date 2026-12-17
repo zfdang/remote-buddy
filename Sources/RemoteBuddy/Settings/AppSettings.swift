@@ -58,7 +58,6 @@ final class AppSettings: ObservableObject {
         static let diagnosticLoggingEnabled = AppLogger.diagnosticLoggingEnabledKey
         static let g9n9nBluetoothLogRecoveryEnabled = "g9n9nBluetoothLogRecoveryEnabled"
         static let voiceTapModeEnabled = "voiceTapModeEnabled"
-        static let legacyVoiceFnTapModeEnabled = "voiceFnTapModeEnabled"
         static let voiceKeyMode = "voiceKeyMode"
         static let voiceAutoStopMinutes = "voiceAutoStopMinutes"
         static let hideAllActionFeedback = "hideAllActionFeedback"
@@ -106,7 +105,9 @@ final class AppSettings: ObservableObject {
             let normalized = Self.normalizedGain(newValue)
             let changed = storedGainDB != normalized
             if changed { storedGainDB = normalized }
-            defaults.set(normalized, forKey: Keys.gainDB)
+            if (defaults.object(forKey: Keys.gainDB) as? NSNumber)?.doubleValue != normalized {
+                defaults.set(normalized, forKey: Keys.gainDB)
+            }
             if changed { saveSelectedRemoteGain() }
         }
     }
@@ -633,19 +634,7 @@ final class AppSettings: ObservableObject {
             ? true
             : defaults.bool(forKey: Keys.diagnosticLoggingEnabled)
         g9n9nBluetoothLogRecoveryEnabled = defaults.bool(forKey: Keys.g9n9nBluetoothLogRecoveryEnabled)
-        if defaults.object(forKey: Keys.voiceTapModeEnabled) != nil {
-            voiceTapModeEnabled = defaults.bool(forKey: Keys.voiceTapModeEnabled)
-            if defaults.object(forKey: Keys.legacyVoiceFnTapModeEnabled) != nil {
-                defaults.removeObject(forKey: Keys.legacyVoiceFnTapModeEnabled)
-            }
-        } else if defaults.object(forKey: Keys.legacyVoiceFnTapModeEnabled) != nil {
-            let migrated = defaults.bool(forKey: Keys.legacyVoiceFnTapModeEnabled)
-            voiceTapModeEnabled = migrated
-            defaults.set(migrated, forKey: Keys.voiceTapModeEnabled)
-            defaults.removeObject(forKey: Keys.legacyVoiceFnTapModeEnabled)
-        } else {
-            voiceTapModeEnabled = false
-        }
+        voiceTapModeEnabled = defaults.bool(forKey: Keys.voiceTapModeEnabled)
         voiceKeyMode = VoiceKeyMode(
             rawValue: defaults.string(forKey: Keys.voiceKeyMode) ?? ""
         ) ?? .suggestedShortcut

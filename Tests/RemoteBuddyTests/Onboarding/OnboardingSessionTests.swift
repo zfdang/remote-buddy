@@ -247,7 +247,7 @@ struct OnboardingSessionTests {
         }
     }
 
-    @Test func onboardingReturnConfigurationReadsLegacyFnTapKeyAndWritesNewTapKey() throws {
+    @Test func onboardingReturnConfigurationRoundTripsTapMode() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         settings.voiceTapModeEnabled = true
@@ -255,15 +255,11 @@ struct OnboardingSessionTests {
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
 
         let savedData = try #require(defaults.data(forKey: "onboarding.returnConfiguration"))
-        var json = try #require(
+        let json = try #require(
             try JSONSerialization.jsonObject(with: savedData) as? [String: Any]
         )
         #expect(json["tapModeEnabled"] as? Bool == true)
         #expect(json["fnTapModeEnabled"] == nil)
-
-        json.removeValue(forKey: "tapModeEnabled")
-        json["fnTapModeEnabled"] = true
-        defaults.set(try JSONSerialization.data(withJSONObject: json), forKey: "onboarding.returnConfiguration")
 
         let restored = AppSettings(defaults: defaults)
         restored.voiceTapModeEnabled = false

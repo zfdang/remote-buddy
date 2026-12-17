@@ -45,6 +45,8 @@ struct SettingsOverviewState: Equatable {
                 remoteOverviewStatus = .connectionFailed
             } else if states.contains(.connecting) {
                 remoteOverviewStatus = .connecting
+            } else if states.contains(.waitingForWake) {
+                remoteOverviewStatus = .waitingForWake
             } else if states.contains(.sleeping) {
                 remoteOverviewStatus = .sleeping
             } else {
@@ -61,6 +63,8 @@ struct SettingsOverviewState: Equatable {
             return Self.localizedList(connectedRemoteNames, locale: localization.locale)
         case .connecting:
             return localization.text("settings.overview.remote_connecting")
+        case .waitingForWake:
+            return localization.text("settings.overview.remote_waiting_for_wake")
         case .sleeping:
             return localization.text("settings.overview.remote_sleeping")
         case .connectionFailed:

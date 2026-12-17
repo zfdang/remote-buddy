@@ -15,7 +15,12 @@ extension SettingsView {
                 let overview = overviewState
                 HStack(spacing: 10) {
                     overviewCard(titleKey: "settings.section.permissions", status: overview.permissionsSummary(using: localization), ready: overview.permissionsReady, section: .permissions)
-                    overviewCard(titleKey: "settings.overview.remote", status: overview.remoteSummary(using: localization), ready: overview.remoteReady, optional: overview.remoteOverviewStatus == .sleeping || overview.remoteOverviewStatus == .connecting, section: .connection)
+                    overviewCard(
+                        titleKey: "settings.overview.remote", status: overview.remoteSummary(using: localization),
+                        ready: overview.remoteReady,
+                        optional: [.sleeping, .waitingForWake, .connecting].contains(overview.remoteOverviewStatus),
+                        section: .connection
+                    )
                     overviewCard(titleKey: "settings.overview.integration", status: overview.integrationSummary(using: localization), ready: overview.integrationReady, optional: !overview.integrationMissing, section: .integration)
                 }
                 .fixedSize(horizontal: false, vertical: true)

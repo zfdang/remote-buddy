@@ -157,7 +157,8 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         }
         lifecycle = transition.phase
         if transition.shouldResetReconnectPolicy {
-            reconnectPolicy.reset()
+            // A power transition can occur in the middle of a manual retry.
+            reconnectPolicy.reset(allowWaitingForWake: reconnectPolicy.canWaitForWake)
             systemConnectedWakeGate.reset()
         }
         return transition
@@ -240,6 +241,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         }
         connectionTimeoutWorkItem?.cancel()
         connectionTimeoutWorkItem = nil
+        reconnectPolicy.recordRemoteActivity()
         lifecycle = .discovering(generation)
         state = .discovering
         startInitializationTimeout(generation: generation)
@@ -270,7 +272,8 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         )
         systemConnectedWakeGate.recordUnreadyFailure()
         let delay = reconnectDelayAfterFailure(
-            bypassCachedTarget: currentAttemptUsesCachedTarget
+            bypassCachedTarget: currentAttemptUsesCachedTarget,
+            connectionTimedOut: (error as? CBError)?.code == .connectionTimeout
         )
         finishAttempt(reconnectAfter: delay)
         if !shouldRun { state = .stopped }
@@ -325,7 +328,8 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
         )
         let delay = reconnectDelayAfterFailure(
             bypassCachedTarget: shouldBypassCachedTarget || currentAttemptUsesCachedTarget,
-            pauseCachedTarget: pauseCachedTarget
+            pauseCachedTarget: pauseCachedTarget,
+            connectionTimedOut: (error as? CBError)?.code == .connectionTimeout
         )
         finishAttempt(reconnectAfter: delay, stopReason: .disconnected)
         if !shouldRun { state = .stopped }

@@ -52,6 +52,7 @@
 "connection.status.google_streamer_connected" = "Google TV Streamer 遥控器已连接";
 "connection.status.reconnecting" = "连接断开，准备重连";
 "connection.status.sleeping" = "遥控器已休眠，按任意键唤醒";
+"connection.status.waiting_for_wake" = "等待唤醒，请按一下遥控器上的任意键";
 "connection.status.connection_failed" = "无法连接遥控器";
 "connection.error.voice_service_timeout" = "连接遥控器蓝牙语音服务超时，请按一下遥控器唤醒后重试";
 "connection.error.invalid_voice_response" = "遥控器返回了无效的语音能力响应";
@@ -254,6 +255,7 @@
 "remote.device.disconnected" = "未连接";
 "remote.device.connecting" = "正在连接…";
 "remote.device.sleeping" = "已休眠";
+"remote.device.waiting_for_wake" = "等待唤醒";
 "remote.device.connection_failed" = "连接失败";
 "remote.device.system_name_unknown" = "系统名称未知";
 "remote.device.battery_unavailable" = "暂时无法读取电量";
@@ -386,6 +388,7 @@
 "settings.overview.disconnected" = "未连接";
 "settings.overview.remote_connecting" = "正在连接…";
 "settings.overview.remote_sleeping" = "已休眠（按任意键唤醒）";
+"settings.overview.remote_waiting_for_wake" = "等待唤醒（按遥控器任意键）";
 "settings.overview.remote_connection_failed" = "连接失败";
 "settings.overview.not_configured" = "未设置";
 "settings.overview.integration_unavailable" = "%@ 不可用";
@@ -1030,7 +1033,9 @@
 "connection.device.protocol" = "语音协议";
 "connection.device.audio" = "音频格式";
 "connection.device.frame_bytes" = "%@ 字节";
+"connection.device.waiting_for_wake.title" = "等待遥控器唤醒";
 "connection.device.connection_failed.title" = "多次尝试连接遥控器均超时";
+"connection.device.waiting_for_wake.detail" = "遥控器可能已休眠。按一下遥控器上的任意键，遥控搭子会自动尝试重新连接。";
 "connection.device.connection_failed.detail" = "请按一下遥控器任意键唤醒后点击「立即重新连接」。如果仍无法连接，建议在系统蓝牙设置中忽略此设备后重新配对，或检查遥控器电量。";
 "onboarding.remote.chromecast_pairing.third" = "在 Mac 的蓝牙列表中选择遥控器并连接。连接后按一个普通按键，确认电脑收到输入。重新配对时，可先在蓝牙设置中忽略设备。";
 

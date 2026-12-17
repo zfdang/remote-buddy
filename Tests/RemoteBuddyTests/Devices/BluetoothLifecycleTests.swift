@@ -516,6 +516,82 @@ struct BluetoothLifecycleTests {
         ) == 3)
     }
 
+    @Test @MainActor func onlyAutomaticCachedTimeoutsSuggestWakingTheRemote() {
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(), targetIdentifier: UUID(), scheduleReconnect: { _, _ in }
+        )
+        bridge.shouldRun = true
+        defer { bridge.stop() }
+
+        func exhaustRetries() {
+            for attempt in 1 ... BluetoothReconnectPolicy.maximumCachedTargetFailures {
+                bridge.currentAttemptUsesCachedTarget = true
+                bridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+                if attempt < BluetoothReconnectPolicy.maximumCachedTargetFailures {
+                    #expect(bridge.cachedTargetPauseReason == nil)
+                }
+            }
+            #expect(!bridge.advanceCachedTargetRetrievalPermissionForTesting())
+        }
+
+        // A cold launch needs no preceding sleep/wake event.
+        exhaustRetries()
+        #expect(bridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(bridge.cachedTargetPauseReason?.diagnosticName == "repeated_timeouts")
+        for state in [BluetoothBridgeState.scanning, .reconnecting] {
+            #expect(RemoteConnectionDisplayState.resolve(
+                bridgeState: state, cachedTargetPauseReason: bridge.cachedTargetPauseReason
+            ) == .waitingForWake)
+            #expect(BridgeAppModel.statusMessage(
+                for: state, cachedTargetPauseReason: bridge.cachedTargetPauseReason
+            ) == LocalizedMessage("connection.status.waiting_for_wake"))
+        }
+
+        bridge.reconnectPolicy.recordRemoteActivity()
+        #expect(bridge.cachedTargetPauseReason == nil)
+        #expect(!bridge.advanceCachedTargetRetrievalPermissionForTesting())
+        bridge.scheduleReconnect()
+        #expect(bridge.cachedTargetPauseReason == .repeatedTimeouts)
+
+        bridge.reconnectNow()
+        bridge.simulatePowerOnRecoveryTransitionForTesting()
+        exhaustRetries()
+        #expect(bridge.cachedTargetPauseReason == .repeatedTimeouts)
+
+        bridge.recoverVoiceLink(reason: "session_activated")
+        exhaustRetries()
+        #expect(bridge.cachedTargetPauseReason == .automaticTimeouts)
+
+        bridge.recoverVoiceLink(reason: "system_wake")
+        bridge.lifecycle = .connecting(bridge.generationCounter)
+        bridge.recoverAfterRemoteActivity(reason: "hid")
+        exhaustRetries()
+        #expect(bridge.cachedTargetPauseReason == .repeatedTimeouts)
+    }
+
+    @Test func cachedFailureOrRemoteActivityRulesOutAnAutomaticWakeHint() {
+        for failure in [true, false] {
+            var policy = BluetoothReconnectPolicy()
+            for attempt in 1 ... BluetoothReconnectPolicy.maximumCachedTargetFailures {
+                if !failure && attempt == 2 { policy.recordRemoteActivity() }
+                _ = policy.nextAutomaticDelay(bypassCachedTarget: true, failedCachedTargetAttempt: true,
+                                              connectionTimedOut: !failure || attempt != 2, jitterUnit: 0.5)
+            }
+            #expect(policy.cachedTargetPauseReason == .repeatedTimeouts)
+        }
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .failed(LocalizedMessage("connection.error.voice_service_missing")),
+            cachedTargetPauseReason: .automaticTimeouts
+        ) == .connectionFailed)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .connecting, cachedTargetPauseReason: .automaticTimeouts
+        ) == .connecting)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: .ready("G9N9N"), cachedTargetPauseReason: .automaticTimeouts
+        ) == .connected)
+    }
+
     @Test func cachedTargetPauseReasonDistinguishesIdleSleepFromRepeatedTimeouts() {
         var timeoutPolicy = BluetoothReconnectPolicy()
         #expect(timeoutPolicy.cachedTargetPauseReason == nil)

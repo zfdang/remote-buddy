@@ -154,7 +154,7 @@ extension BridgeAppModel {
         guard started else { return }
         if connections.bridges.isEmpty && connections.discoveryBridge == nil {
             AppLogger.shared.write("BLE RECONNECT starting_missing_bridges")
-            startBluetoothConnections()
+            startBluetoothConnections(userInitiated: true)
             return
         }
         if let selectedBluetoothBridge {

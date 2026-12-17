@@ -105,7 +105,7 @@ extension BridgeAppModel {
             else { return }
             self.longRecordingCloseTimer = nil
             AppLogger.shared.write("LONG RECORDING close_timeout reconnecting=true")
-            bridge.reconnectNow()
+            bridge.reconnectNow(userInitiated: false)
         }
         longRecordingCloseTimer = timer
         timer.resume()

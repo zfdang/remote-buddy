@@ -536,10 +536,10 @@ final class BluetoothRemoteBridge: NSObject {
         }
     }
 
-    func start() {
+    func start(userInitiated: Bool = false) {
         shouldRun = true
         reconnectWorkItem?.cancel()
-        reconnectPolicy.reset()
+        reconnectPolicy.reset(allowWaitingForWake: !userInitiated)
         systemConnectedWakeGate.reset()
         systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
@@ -573,7 +573,7 @@ final class BluetoothRemoteBridge: NSObject {
         state = .stopped
     }
 
-    func reconnectNow() {
+    func reconnectNow(userInitiated: Bool = true) {
         guard shouldRun else { return }
         guard !systemSuspension.isSuspended else {
             systemSuspension.markConnectionCycleNeeded()
@@ -584,7 +584,7 @@ final class BluetoothRemoteBridge: NSObject {
         }
         _ = systemSuspension.consumeConnectionCycleNeeded()
         reconnectWorkItem?.cancel()
-        reconnectPolicy.reset()
+        reconnectPolicy.reset(allowWaitingForWake: !userInitiated)
         systemConnectedWakeGate.reset()
         systemConnectedSettleSatisfied = false
         transientUnauthorizedRetryCount = 0
@@ -593,7 +593,7 @@ final class BluetoothRemoteBridge: NSObject {
         let peripheralState = peripheral.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
             "BLE RECONNECT manual phase=\(lifecycle) generation=\(generationText) " +
-                "peripheral_state=\(peripheralState)"
+                "peripheral_state=\(peripheralState) user_initiated=\(userInitiated)"
         )
         if let central, let peripheral {
             if peripheral.state != .disconnected {
@@ -632,7 +632,7 @@ final class BluetoothRemoteBridge: NSObject {
                 "central_state=\(centralState) " +
                 "generation=\(generationCounter)"
         )
-        reconnectNow()
+        reconnectNow(userInitiated: false)
     }
 
     func setSystemSuspended(_ suspended: Bool, reason: String) {
@@ -682,6 +682,6 @@ final class BluetoothRemoteBridge: NSObject {
             "BLE SYSTEM_SUSPENSION phase=recovering result=requested reason=\(reason) " +
                 "lifecycle=\(String(describing: lifecycle))"
         )
-        reconnectNow()
+        reconnectNow(userInitiated: false)
     }
 }

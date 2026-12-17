@@ -335,9 +335,17 @@ struct BluetoothSystemSuspensionState {
 }
 
 struct BluetoothReconnectPolicy {
-    enum CachedTargetPauseReason: String, Equatable {
-        case idleSleep = "idle_sleep"
-        case repeatedTimeouts = "repeated_timeouts"
+    enum CachedTargetPauseReason: Equatable {
+        case idleSleep
+        case automaticTimeouts
+        case repeatedTimeouts
+
+        var diagnosticName: String {
+            switch self {
+            case .idleSleep: return "idle_sleep"
+            case .automaticTimeouts, .repeatedTimeouts: return "repeated_timeouts"
+            }
+        }
     }
 
     static let baseDelay: TimeInterval = 3
@@ -352,10 +360,21 @@ struct BluetoothReconnectPolicy {
     /// further cached-target connects until `reset()` (wake, activity, or manual reconnect),
     /// so it intentionally takes precedence over `.repeatedTimeouts` until reset.
     private(set) var cachedTargetPauseReason: CachedTargetPauseReason?
+    // Scoped to one remote and one retry window. Only blind automatic
+    // timeouts are consistent with a remote that has yet to wake up.
+    private(set) var canWaitForWake = true
+
+    mutating func recordRemoteActivity() {
+        canWaitForWake = false
+        // Stop displaying the wake hint as soon as the remote responds.
+        // The retry budget remains paused until the normal recovery path resets it.
+        if cachedTargetPauseReason == .automaticTimeouts { cachedTargetPauseReason = nil }
+    }
 
     mutating func nextAutomaticDelay(
         bypassCachedTarget: Bool,
         failedCachedTargetAttempt: Bool = false,
+        connectionTimedOut: Bool = false,
         jitterUnit: Double
     ) -> TimeInterval {
         consecutiveFailureCount += 1
@@ -364,9 +383,10 @@ struct BluetoothReconnectPolicy {
         }
         if failedCachedTargetAttempt {
             cachedTargetFailureCount += 1
-            if cachedTargetFailureCount >= Self.maximumCachedTargetFailures && cachedTargetPauseReason == nil {
-                cachedTargetPauseReason = .repeatedTimeouts
-            }
+            if !connectionTimedOut { canWaitForWake = false }
+        }
+        if isCachedTargetPaused && cachedTargetPauseReason != .idleSleep {
+            cachedTargetPauseReason = canWaitForWake ? .automaticTimeouts : .repeatedTimeouts
         }
 
         let exponent = min(consecutiveFailureCount - 1, 5)
@@ -413,7 +433,8 @@ struct BluetoothReconnectPolicy {
         cachedTargetPauseReason = .idleSleep
     }
 
-    mutating func reset() {
+    mutating func reset(allowWaitingForWake: Bool = true) {
+        canWaitForWake = allowWaitingForWake
         consecutiveFailureCount = 0
         cachedTargetFailureCount = 0
         allowsCachedTargetRetrieval = true
@@ -425,6 +446,7 @@ enum RemoteConnectionDisplayState: Equatable {
     case connected
     case connecting
     case sleeping
+    case waitingForWake
     case connectionFailed
     case disconnected
 
@@ -445,6 +467,8 @@ enum RemoteConnectionDisplayState: Equatable {
             switch cachedTargetPauseReason {
             case .idleSleep:
                 return .sleeping
+            case .automaticTimeouts:
+                return .waitingForWake
             case .repeatedTimeouts:
                 return .connectionFailed
             case nil:

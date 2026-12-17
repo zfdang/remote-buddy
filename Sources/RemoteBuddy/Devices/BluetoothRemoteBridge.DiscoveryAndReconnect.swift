@@ -25,10 +25,12 @@ extension BluetoothRemoteBridge {
 
     /// Called only for activity routed to this saved remote's HID profile.
     func recoverAfterRemoteActivity(reason: String) {
+        // HID can arrive while a cached connect is already in flight.
+        if !lifecycle.isReady { reconnectPolicy.recordRemoteActivity() }
         guard canRecoverRemoteWake, central?.state == .poweredOn else { return }
         AppLogger.shared.write("BLE WAKE RECOVERY trigger=\(reason) phase=\(lifecycle) result=retry_now")
         remoteWakeStartedAt = ProcessInfo.processInfo.systemUptime
-        reconnectPolicy.reset()
+        reconnectPolicy.reset(allowWaitingForWake: false)
         systemConnectedWakeGate.reset()
         startFreshConnectionCycle()
     }
@@ -62,6 +64,7 @@ extension BluetoothRemoteBridge {
     /// Delays attaching to a freshly system-connected remote briefly so `BTLEServer` can
     /// finish SMP encryption before Remote Buddy initiates `central.connect` and GATT discovery.
     func scheduleSystemConnectedWakeRecovery(reason: String) {
+        reconnectPolicy.recordRemoteActivity()
         let expectedGeneration = lifecycle.generation
         let settleDelay = BluetoothReconnectWakePolicy.systemConnectedSettleDelay
         AppLogger.shared.write(
@@ -82,7 +85,7 @@ extension BluetoothRemoteBridge {
                   self.reconnectWorkItem === scheduledWork
             else { return }
             self.reconnectWorkItem = nil
-            self.reconnectPolicy.reset()
+            self.reconnectPolicy.reset(allowWaitingForWake: false)
             self.systemConnectedSettleSatisfied = true
             self.startFreshConnectionCycle()
         }
@@ -240,6 +243,7 @@ extension BluetoothRemoteBridge {
                             )
                             return
                         }
+                        self.reconnectPolicy.recordRemoteActivity()
                         guard let candidate = central.retrievePeripherals(withIdentifiers: [advertisement.identifier]).first else { return }
                         _ = self.adopt(candidate, using: central, generation: generation, source: "shared_scan",
                             advertisesVoiceService: serviceMatch, advertisedName: advertisement.name)
@@ -320,6 +324,7 @@ extension BluetoothRemoteBridge {
                 case .adoptSavedIdentity, .adoptRecognizedName:
                     let isSystemConnected = source == .systemConnected ||
                         resolveSystemConnected().contains(where: { identifier($0) == candidateID })
+                    if isSystemConnected { reconnectPolicy.recordRemoteActivity() }
                     let shouldSettle = BluetoothReconnectWakePolicy.shouldSettleSystemConnectedAttempt(
                         isSystemConnected: isSystemConnected,
                         consecutiveFailureCount: reconnectPolicy.consecutiveFailureCount,
@@ -493,6 +498,7 @@ extension BluetoothRemoteBridge {
         stopScan()
         peripheral = candidate
         currentAttemptUsesCachedTarget = usesCachedTarget
+        if !usesCachedTarget || candidate.state == .connected { reconnectPolicy.recordRemoteActivity() }
         let proxy = BluetoothRemotePeripheralDelegateProxy(generation: generation, owner: self)
         peripheralDelegateProxy = proxy
         candidate.delegate = proxy
@@ -607,7 +613,7 @@ extension BluetoothRemoteBridge {
                     "cached_target=\(self.currentAttemptUsesCachedTarget)"
             )
             self.connectionTimeoutWorkItem = nil
-            self.scheduleReconnect(bypassCachedTarget: self.currentAttemptUsesCachedTarget)
+            self.scheduleReconnect(bypassCachedTarget: self.currentAttemptUsesCachedTarget, connectionTimedOut: true)
         }
         connectionTimeoutWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
@@ -619,7 +625,7 @@ extension BluetoothRemoteBridge {
         state = .reconnecting
     }
 
-    func scheduleReconnect(bypassCachedTarget: Bool = false) {
+    func scheduleReconnect(bypassCachedTarget: Bool = false, connectionTimedOut: Bool = false) {
         guard shouldRun else { return }
         if !lifecycle.isReady {
             systemConnectedWakeGate.recordUnreadyFailure()
@@ -638,7 +644,8 @@ extension BluetoothRemoteBridge {
         // Only count failures toward the blind-cached pause budget when the attempt itself came from `.cachedTarget`.
         let delay = nextAutomaticReconnectDelay(
             bypassCachedTarget: bypassCachedTarget || currentAttemptUsesCachedTarget,
-            failedCachedTargetAttempt: currentAttemptUsesCachedTarget
+            failedCachedTargetAttempt: currentAttemptUsesCachedTarget,
+            connectionTimedOut: connectionTimedOut
         )
         publishReconnectingState()
         if let central, let peripheral {
@@ -705,7 +712,8 @@ extension BluetoothRemoteBridge {
     func nextAutomaticReconnectDelay(
         bypassCachedTarget: Bool,
         failedCachedTargetAttempt: Bool,
-        pauseCachedTarget: Bool = false
+        pauseCachedTarget: Bool = false,
+        connectionTimedOut: Bool = false
     ) -> TimeInterval {
         if pauseCachedTarget {
             reconnectPolicy.pauseCachedTargetRetrieval()
@@ -713,26 +721,29 @@ extension BluetoothRemoteBridge {
         let delay = reconnectPolicy.nextAutomaticDelay(
             bypassCachedTarget: bypassCachedTarget || pauseCachedTarget,
             failedCachedTargetAttempt: failedCachedTargetAttempt && !pauseCachedTarget,
+            connectionTimedOut: connectionTimedOut,
             jitterUnit: Double.random(in: 0 ... 1)
         )
         let cachedIdentifierBypassed = targetIdentifier != nil &&
             !reconnectPolicy.allowsCachedTargetRetrieval
         let cachedPaused = targetIdentifier != nil && reconnectPolicy.isCachedTargetPaused
-        let pauseReason = reconnectPolicy.cachedTargetPauseReason?.rawValue ?? "none"
+        let pauseReason = reconnectPolicy.cachedTargetPauseReason?.diagnosticName ?? "none"
         AppLogger.shared.write(
             "BLE RECONNECT scheduled failure_count=\(reconnectPolicy.consecutiveFailureCount) " +
                 "delay_ms=\(Int((delay * 1_000).rounded())) " +
                 "cached_identifier_bypassed=\(cachedIdentifierBypassed) " +
                 "cached_failures=\(reconnectPolicy.cachedTargetFailureCount) " +
                 "cached_paused=\(cachedPaused) " +
-                "pause_reason=\(pauseReason)"
+                "pause_reason=\(pauseReason) " +
+                "waiting_for_wake=\(reconnectPolicy.cachedTargetPauseReason == .automaticTimeouts)"
         )
         return delay
     }
 
     func reconnectDelayAfterFailure(
         bypassCachedTarget: Bool,
-        pauseCachedTarget: Bool = false
+        pauseCachedTarget: Bool = false,
+        connectionTimedOut: Bool = false
     ) -> TimeInterval? {
         guard shouldRun else { return nil }
         guard !systemSuspension.isSuspended else {
@@ -742,7 +753,8 @@ extension BluetoothRemoteBridge {
         return requestedReconnectDelay ?? nextAutomaticReconnectDelay(
             bypassCachedTarget: bypassCachedTarget,
             failedCachedTargetAttempt: currentAttemptUsesCachedTarget,
-            pauseCachedTarget: pauseCachedTarget
+            pauseCachedTarget: pauseCachedTarget,
+            connectionTimedOut: connectionTimedOut
         )
     }
 

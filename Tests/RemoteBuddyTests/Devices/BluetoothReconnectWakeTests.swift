@@ -295,6 +295,9 @@ struct BluetoothReconnectWakeTests {
         #expect(connects.last?.1 == .cachedTarget)
         #expect(scheduled.isEmpty)
 
+        // A cached UUID can also appear in the system-connected list.
+        #expect(!bridge.reconnectPolicy.canWaitForWake)
+
         // 2. Reconnect with cachedTarget present in systemConnectedCandidates settles 800ms before connecting.
         bridge.simulateDiscoveryFailureReconnectForTesting(
             bypassCachedTarget: false,

@@ -11,7 +11,7 @@ extension BridgeAppModel {
         return connections.bridges[identifier]
     }
 
-    func startBluetoothConnections() {
+    func startBluetoothConnections(userInitiated: Bool = false) {
         let identifiers = Set(settings.remoteDeviceProfiles.compactMap(\.bluetoothIdentifier))
         for identifier in identifiers where connections.bridges[identifier] == nil {
             let bridge = BluetoothRemoteBridge(
@@ -26,7 +26,7 @@ extension BridgeAppModel {
                 audio.suspensionState.isSuspended,
                 reason: "bridge_start"
             )
-            bridge.start()
+            bridge.start(userInitiated: userInitiated)
         }
         synchronizeBluetoothDiscovery()
     }
@@ -434,6 +434,8 @@ extension BridgeAppModel {
             ) {
             case .sleeping:
                 return LocalizedMessage("connection.status.sleeping")
+            case .waitingForWake:
+                return LocalizedMessage("connection.status.waiting_for_wake")
             case .connectionFailed:
                 return LocalizedMessage("connection.status.connection_failed")
             case .connected, .connecting, .disconnected:

@@ -129,7 +129,7 @@ struct SettingsOverviewTests {
         }
     }
 
-    @Test @MainActor func remoteOverviewStatusAndSummaryPrioritizeFourStates() {
+    @Test @MainActor func remoteOverviewStatusAndSummaryPrioritizeActiveAndFailedConnections() {
         let defaults = EphemeralUserDefaults()
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
         let first = RemoteDeviceProfile(customName: "Study", mappings: .init(buttonBindings: [:], buttonShortcuts: [:], secondaryButtonBindings: [:]))
@@ -162,6 +162,17 @@ struct SettingsOverviewTests {
         )
         #expect(sleeping.remoteOverviewStatus == .sleeping)
 
+        let waiting = state(
+            profiles: [first, second],
+            remoteStates: [first.id: .sleeping, second.id: .waitingForWake]
+        )
+        #expect(waiting.remoteOverviewStatus == .waitingForWake)
+        #expect(!waiting.remoteReady)
+        for priority in [RemoteConnectionDisplayState.connectionFailed, .connecting] {
+            let mixed = state(profiles: [first, second], remoteStates: [first.id: .waitingForWake, second.id: priority])
+            #expect(mixed.remoteOverviewStatus == priority)
+        }
+
         let disconnected = state(profiles: [first, second])
         #expect(disconnected.remoteOverviewStatus == .disconnected)
 
@@ -171,6 +182,10 @@ struct SettingsOverviewTests {
             #expect(failed.remoteSummary(using: localization) == localization.text("settings.overview.remote_connection_failed"))
             #expect(connecting.remoteSummary(using: localization) == localization.text("settings.overview.remote_connecting"))
             #expect(sleeping.remoteSummary(using: localization) == localization.text("settings.overview.remote_sleeping"))
+            #expect(waiting.remoteSummary(using: localization) == localization.text("settings.overview.remote_waiting_for_wake"))
+            let detail = localization.text("connection.device.waiting_for_wake.detail")
+            #expect(detail.contains(language == .english ? "automatically" : "自动"))
+            #expect(!detail.contains(localization.text("connection.action.reconnect")))
             #expect(disconnected.remoteSummary(using: localization) == localization.text("settings.overview.disconnected"))
         }
     }

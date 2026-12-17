@@ -89,11 +89,11 @@ extension SettingsView {
             foreground = .accentColor
             background = Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.12)
             labelKey = "remote.device.connecting"
-        case .sleeping:
+        case .sleeping, .waitingForWake:
             iconName = "moon.zzz.fill"
             foreground = .secondary
             background = Color.primary.opacity(0.06)
-            labelKey = "remote.device.sleeping"
+            labelKey = state == .waitingForWake ? "remote.device.waiting_for_wake" : "remote.device.sleeping"
         case .connectionFailed:
             iconName = "exclamationmark.triangle.fill"
             foreground = .orange

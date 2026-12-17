@@ -931,6 +931,7 @@ extension AppSettings {
 
     static let defaultSecondaryBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]] = [
         .ok: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
+        .back: [.longPress: ConfiguredButtonAction(action: .commandDelete, shortcut: nil)],
     ]
 
     static let defaultBindings: [RemoteButton: ButtonAction] = [

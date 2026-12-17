@@ -43,11 +43,11 @@ struct HoldRepeatConfigurationTests {
             for button in [RemoteButton.up, .down, .left, .right, .volumeUp, .volumeDown, .power] {
                 #expect(settings.configuredBaseAction(for: button, trigger: .longPress).action == .repeatSingleClick)
             }
-            #expect(settings.configuredAction(for: .back, trigger: .longPress).action == .disabled)
+            #expect(settings.configuredAction(for: .back, trigger: .longPress).action == .commandDelete)
         }
     }
 
-    @Test func defaultPowerRepeatsDeletionWhileBackSendsEscapeOnce() throws {
+    @Test func powerRepeatsDeletionAndBackDistinguishesTapFromHold() throws {
         try withSettings { settings in
             let clock = ControlledTestScheduler(), events = Events()
             let monitor = monitor(settings, clock: clock, events: events)
@@ -59,10 +59,15 @@ struct HoldRepeatConfigurationTests {
             clock.advance(to: 1_000)
             #expect(events.actions.count == 4)
             press(.back, on: monitor)
+            clock.advance(to: 1_060)
+            release(monitor)
             clock.advance(to: 2_000)
             #expect(events.actions == Array(repeating: .deleteBackward, count: 4) + [.escape])
+            press(.back, on: monitor)
+            clock.advance(to: 4_000)
             release(monitor)
-            #expect(events.actions.count == 5)
+            #expect(events.actions == Array(repeating: .deleteBackward, count: 4) + [.escape, .commandDelete])
+            #expect(events.triggers.last == .longPress)
         }
     }
 

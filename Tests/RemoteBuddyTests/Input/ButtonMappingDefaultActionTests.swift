@@ -72,8 +72,10 @@ struct ButtonMappingDefaultActionTests {
                 #expect(action.action == .repeatSingleClick)
             }
 
+            #expect(settings.defaultAction(for: .back, trigger: .longPress).action == .commandDelete)
+
             // Other buttons return disabled for long press
-            let nonRepeatingButtons: [RemoteButton] = [.back, .home, .menu, .tv, .playPause, .mute]
+            let nonRepeatingButtons: [RemoteButton] = [.home, .menu, .tv, .playPause, .mute]
             for button in nonRepeatingButtons {
                 let action = settings.defaultAction(for: button, trigger: .longPress)
                 #expect(action.action == .disabled)
@@ -98,6 +100,21 @@ struct ButtonMappingDefaultActionTests {
             #expect(settings.configuredAction(for: .menu, trigger: .doubleClick).action == .volumeUp)
             #expect(settings.configuredAction(for: .menu, trigger: .longPress).action == .showDesktop)
         }
+    }
+
+    @Test func backLongPressKeepsExplicitChoicesUntilReset() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.selectRemoteProfile(settings.registerBluetoothRemote(identifier: UUID()))
+        #expect(settings.configuredAction(for: .back, trigger: .longPress).action == .commandDelete)
+        for action in [ButtonAction.commandCopy, .disabled] {
+            settings.setAction(action, for: .back, trigger: .longPress)
+            let restored = AppSettings(defaults: defaults)
+            #expect(restored.configuredAction(for: .back, trigger: .longPress).action == action)
+            #expect(restored.configuredAction(for: .back, trigger: .singleClick).action == .escape)
+        }
+        settings.resetBindings()
+        #expect(settings.configuredAction(for: .back, trigger: .longPress).action == .commandDelete)
     }
 
     @Test func resetAllBindingsRestoresDefaultsAcrossAllButtonsAndTriggers() throws {

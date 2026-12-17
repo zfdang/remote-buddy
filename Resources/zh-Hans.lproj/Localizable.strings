@@ -1031,7 +1031,7 @@
 "connection.device.audio" = "音频格式";
 "connection.device.frame_bytes" = "%@ 字节";
 "connection.device.connection_failed.title" = "多次尝试连接遥控器均超时";
-"connection.device.connection_failed.detail" = "请按一下遥控器任意键唤醒后点击左侧「立即重新连接」。如果仍无法连接，建议在系统蓝牙设置中忽略此设备后重新配对，或检查遥控器电量。";
+"connection.device.connection_failed.detail" = "请按一下遥控器任意键唤醒后点击「立即重新连接」。如果仍无法连接，建议在系统蓝牙设置中忽略此设备后重新配对，或检查遥控器电量。";
 "onboarding.remote.chromecast_pairing.third" = "在 Mac 的蓝牙列表中选择遥控器并连接。连接后按一个普通按键，确认电脑收到输入。重新配对时，可先在蓝牙设置中忽略设备。";
 
 "remote.remove.action" = "删除设备";

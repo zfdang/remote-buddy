@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    func remoteDeviceCard(_ profile: RemoteDeviceProfile) -> some View {
+    func remoteDeviceIdentityHeader(_ profile: RemoteDeviceProfile) -> some View {
         let selected = settings.selectedRemoteProfileID == profile.id
         let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
@@ -21,110 +21,100 @@ extension SettingsView {
             level: batteryLevel,
             powerState: powerState
         )
-        return ZStack(alignment: .topTrailing) {
-            Button {
-                model.selectRemoteProfile(profile.id)
-            } label: {
-                VStack(alignment: .center, spacing: 5) {
+        return VStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .center, spacing: 4) {
+                Button {
+                    model.selectRemoteProfile(profile.id)
+                } label: {
                     Text(displayName)
                         .help(displayName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .minimumScaleFactor(0.88)
-                        .padding(.horizontal, 24)
-                    Text(subtitle)
-                        .help(subtitleHelp)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    HStack(spacing: 7) {
-                        remoteConnectionLabel(state: connectionState)
-                        if showsBattery {
-                            remoteBatteryLabel(level: batteryLevel, powerState: powerState)
-                        }
-                    }
-                    .font(.system(size: 12))
-                    .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("\(displayName), \(subtitle)"))
-            .accessibilityAddTraits(selected ? .isSelected : [])
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("\(displayName), \(subtitle)"))
+                .accessibilityAddTraits(selected ? .isSelected : [])
 
-            RemoteAliasEditIconButton(
-                helpText: localization.text("remote.alias.edit"),
-                accessibilityLabel: LocalizedMessage(
-                    "remote.alias.edit_for_device",
-                    arguments: [displayName]
-                ).text(using: localization),
-                accessibilityIdentifier: "connection.remote-alias.edit.\(profile.id.uuidString)"
-            ) {
-                remoteAliasEditingProfile = profile
-            }
-            .offset(x: 2, y: -2)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .background {
-            // The background handles padding; foreground buttons keep their own actions.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(selected ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.045))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .onTapGesture {
-                    model.selectRemoteProfile(profile.id)
+                RemoteAliasEditIconButton(
+                    helpText: localization.text("remote.alias.edit"),
+                    accessibilityLabel: LocalizedMessage(
+                        "remote.alias.edit_for_device",
+                        arguments: [displayName]
+                    ).text(using: localization),
+                    accessibilityIdentifier: "connection.remote-alias.edit.\(profile.id.uuidString)"
+                ) {
+                    remoteAliasEditingProfile = profile
                 }
-                .accessibilityHidden(true)
+            }
+
+            Text(subtitle)
+                .help(subtitleHelp)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            HStack(spacing: 8) {
+                remoteConnectionStatusPill(state: connectionState)
+                if showsBattery {
+                    remoteBatteryLabel(level: batteryLevel, powerState: powerState)
+                        .font(.system(size: 12))
+                }
+            }
+            .lineLimit(1)
+            .padding(.top, 2)
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(selected ? Color.accentColor.opacity(0.65) : Color.secondary.opacity(0.18))
-                .allowsHitTesting(false)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            model.selectRemoteProfile(profile.id)
         }
     }
 
-    private func remoteConnectionLabel(state: RemoteConnectionDisplayState) -> some View {
+    private func remoteConnectionStatusPill(state: RemoteConnectionDisplayState) -> some View {
         let iconName: String
-        let iconColor: Color
+        let foreground: Color
+        let background: Color
         let labelKey: String
-        let textColor: Color
         switch state {
         case .connected:
             iconName = "checkmark.circle.fill"
-            iconColor = .green
+            foreground = AppTheme.successAccent(for: colorScheme)
+            background = foreground.opacity(colorScheme == .dark ? 0.18 : 0.12)
             labelKey = "common.status.connected"
-            textColor = .secondary
         case .connecting:
             iconName = "arrow.triangle.2.circlepath"
-            iconColor = .accentColor
+            foreground = .accentColor
+            background = Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.12)
             labelKey = "remote.device.connecting"
-            textColor = .secondary
         case .sleeping:
             iconName = "moon.zzz.fill"
-            iconColor = .secondary
+            foreground = .secondary
+            background = Color.primary.opacity(0.06)
             labelKey = "remote.device.sleeping"
-            textColor = .secondary
         case .connectionFailed:
             iconName = "exclamationmark.triangle.fill"
-            iconColor = .orange
+            foreground = .orange
+            background = Color.orange.opacity(colorScheme == .dark ? 0.20 : 0.14)
             labelKey = "remote.device.connection_failed"
-            textColor = .orange
         case .disconnected:
             iconName = "circle"
-            iconColor = .secondary
+            foreground = .secondary
+            background = Color.primary.opacity(0.06)
             labelKey = "remote.device.disconnected"
-            textColor = .secondary
         }
         return HStack(spacing: 4) {
             Image(systemName: iconName)
-                .foregroundStyle(iconColor)
+                .font(.system(size: 11, weight: .semibold))
             Text(localization.text(labelKey))
-                .foregroundStyle(textColor)
+                .font(.system(size: 11.5, weight: .medium))
         }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(background, in: Capsule())
     }
 
     private func remoteBatteryLabel(

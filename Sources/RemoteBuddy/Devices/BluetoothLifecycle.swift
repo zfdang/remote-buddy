@@ -348,6 +348,9 @@ struct BluetoothReconnectPolicy {
     private(set) var consecutiveFailureCount = 0
     private(set) var cachedTargetFailureCount = 0
     private(set) var allowsCachedTargetRetrieval = true
+    /// Preserves why blind cached-target connects were paused. `.idleSleep` suppresses
+    /// further cached-target connects until `reset()` (wake, activity, or manual reconnect),
+    /// so it intentionally takes precedence over `.repeatedTimeouts` until reset.
     private(set) var cachedTargetPauseReason: CachedTargetPauseReason?
 
     mutating func nextAutomaticDelay(
@@ -436,6 +439,7 @@ enum RemoteConnectionDisplayState: Equatable {
         case .failed:
             return .connectionFailed
         case .connecting, .discovering:
+            // Active GATT connection/discovery always takes precedence over any prior pause reason.
             return .connecting
         case .scanning, .reconnecting:
             switch cachedTargetPauseReason {

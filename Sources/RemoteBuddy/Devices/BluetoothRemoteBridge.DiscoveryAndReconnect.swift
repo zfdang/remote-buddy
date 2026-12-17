@@ -25,6 +25,7 @@ extension BluetoothRemoteBridge {
 
     /// Called only for activity routed to this saved remote's HID profile.
     func recoverAfterRemoteActivity(reason: String) {
+        guard shouldRun, !systemSuspension.isSuspended else { return }
         // HID can arrive while a cached connect is already in flight.
         if !lifecycle.isReady { reconnectPolicy.recordRemoteActivity() }
         guard canRecoverRemoteWake, central?.state == .poweredOn else { return }

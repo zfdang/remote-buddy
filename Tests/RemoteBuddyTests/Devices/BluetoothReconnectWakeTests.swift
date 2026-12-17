@@ -381,4 +381,31 @@ struct BluetoothReconnectWakeTests {
         #expect(!bridge.isSystemConnectedSettleSatisfiedForTesting)
         #expect(scanCount == 0)
     }
+
+    @Test @MainActor func suspendedHIDActivityPreservesWaitingForWake() {
+        var schedules = 0
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: BluetoothLifecycleTests.NoopBridgeDelegate(), targetIdentifier: UUID(),
+            scheduleReconnect: { _, _ in schedules += 1 }
+        )
+        bridge.shouldRun = true
+        defer { bridge.stop() }
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            bridge.currentAttemptUsesCachedTarget = true
+            bridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+        }
+        #expect(bridge.cachedTargetPauseReason == .automaticTimeouts)
+        let beforeSuspend = schedules
+        bridge.setSystemSuspended(true, reason: "test_suspend")
+        bridge.recoverAfterRemoteActivity(reason: "hid")
+        #expect(schedules == beforeSuspend)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: bridge.state, cachedTargetPauseReason: bridge.cachedTargetPauseReason
+        ) == .waitingForWake)
+
+        bridge.setSystemSuspended(false, reason: "test_resume")
+        bridge.recoverAfterRemoteActivity(reason: "hid")
+        #expect(bridge.cachedTargetPauseReason == nil)
+    }
 }

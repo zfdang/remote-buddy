@@ -874,6 +874,15 @@ footer.wrap p {
   margin-top: var(--space-2xs);
 }
 
+.footer-badge {
+  margin-top: var(--space-sm);
+}
+
+.footer-badge a {
+  display: inline-block;
+  line-height: 0;
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;

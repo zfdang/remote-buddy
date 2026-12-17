@@ -2,6 +2,7 @@
 """Build local dist artifacts with the existing, pinned signing identity."""
 import argparse
 import base64
+import json
 import os
 from pathlib import Path
 import shutil
@@ -24,13 +25,15 @@ def build(identity_directory, configuration):
     for key in ('MACOS_SIGNING_P12_BASE64', 'MACOS_SIGNING_P12_PASSWORD'):
         local_environment.pop(key, None)
     setup_environment = dict(local_environment,
-        RUNNER_TEMP=str(temporary), GITHUB_ENV=str(environment_file),
+        RUNNER_TEMP=str(temporary), GITHUB_ENV=str(environment_file))
+    credentials = dict(
         MACOS_SIGNING_P12_BASE64=base64.b64encode(archive.read_bytes()).decode(),
         MACOS_SIGNING_P12_PASSWORD=password.read_text().strip())
     helper = ROOT / 'scripts/release-signing-keychain.py'
     cleanup_environment = dict(local_environment, RUNNER_TEMP=str(temporary))
     try:
-        subprocess.run([sys.executable, str(helper), 'setup'], env=setup_environment, check=True)
+        subprocess.run([sys.executable, str(helper), '--credentials-stdin', 'setup'],
+                       env=setup_environment, input=json.dumps(credentials).encode(), check=True)
         build_environment = dict(local_environment, CONFIGURATION=configuration)
         # Signing credentials belong only to setup, never to compiler or package scripts.
         for key in ('MACOS_SIGNING_P12_BASE64', 'MACOS_SIGNING_P12_PASSWORD'):

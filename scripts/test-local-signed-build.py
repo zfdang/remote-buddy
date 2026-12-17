@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check fixed-identity local builds, credential isolation, and cleanup on failure."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -41,7 +42,9 @@ class LocalSignedBuildTests(unittest.TestCase):
             local_build.build(self.identity, 'debug')
         self.assertEqual(len(self.calls), 6)
         setup = self.calls[0][1]['env']
-        self.assertEqual(setup['MACOS_SIGNING_P12_PASSWORD'], 'fixture-password')
+        self.assertNotIn('MACOS_SIGNING_P12_PASSWORD', setup)
+        self.assertNotIn('MACOS_SIGNING_P12_BASE64', setup)
+        self.assertEqual(json.loads(self.calls[0][1]['input'])['MACOS_SIGNING_P12_PASSWORD'], 'fixture-password')
         self.assertTrue(setup['PATH'].startswith('/usr/bin:'))
         for _, arguments in self.calls[1:]:
             self.assertNotIn('MACOS_SIGNING_P12_BASE64', arguments['env'])

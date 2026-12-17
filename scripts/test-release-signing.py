@@ -181,6 +181,19 @@ class ReleaseSigningTests(unittest.TestCase):
         self.assertFalse((self.directory / 'identity.p12').exists())
         self.assertFalse(self.environment.exists())
 
+    def test_password_commands_use_single_command_stdin_and_clean_environment(self):
+        for action in ('create-keychain', 'unlock-keychain', 'import', 'set-key-partition-list'):
+            with mock.patch.object(signing.subprocess, 'run') as run:
+                run.return_value.returncode = 0
+                self.real_run(['security', action, '-p', 'test "value" \\ end'])
+                args, kwargs = run.call_args
+                self.assertEqual(args[0], ['security', '-i'])
+                self.assertEqual(kwargs['input'], (action + ' "-p" "test \\"value\\" \\\\ end"\n').encode())
+                self.assertNotIn('MACOS_SIGNING_P12_PASSWORD', kwargs['env'])
+                self.assertNotIn('MACOS_SIGNING_P12_BASE64', kwargs['env'])
+        with self.assertRaisesRegex(RuntimeError, 'Unsupported line break'):
+            self.real_run(['security', 'import', '-P', 'test\nvalue'])
+
     def test_failed_commands_do_not_expose_passwords_or_tool_output(self):
         result = subprocess.CompletedProcess(['security'], 1, stdout=b'private-key', stderr=b'fixture-password')
         with mock.patch.object(signing.subprocess, 'run', return_value=result):

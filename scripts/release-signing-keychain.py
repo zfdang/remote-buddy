@@ -15,7 +15,19 @@ CERTIFICATE = Path(__file__).resolve().parent / 'signing/release-certificate.pem
 
 
 def run(arguments, *, input=None):
-    result = subprocess.run(arguments, input=input, capture_output=True)
+    # Send one command per process so security -i returns that command's status.
+    if arguments[0] == 'security' and arguments[1] in {
+            'create-keychain', 'unlock-keychain', 'import', 'set-key-partition-list'}:
+        if any(c in arg for arg in arguments for c in '\0\r\n'):
+            raise RuntimeError('Unsupported line break in signing parameters')
+        def quote(arg):
+            return '"' + arg.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        input = (arguments[1] + ' ' + ' '.join(map(quote, arguments[2:])) + '\n').encode()
+        arguments = ['security', '-i']
+    env = os.environ.copy()
+    for key in ('MACOS_SIGNING_P12_BASE64', 'MACOS_SIGNING_P12_PASSWORD'):
+        env.pop(key, None)
+    result = subprocess.run(arguments, input=input, env=env, capture_output=True)
     if result.returncode:
         # Commands may carry passwords. Never print their arguments or output.
         raise RuntimeError(f'{Path(arguments[0]).name} failed (exit {result.returncode})')
@@ -55,12 +67,14 @@ def cleanup(directory):
         print('Warning: signing cleanup state could not be removed; runner disposal will remove it.', file=sys.stderr)
 
 
-def setup(directory):
+def setup(directory, credentials=None):
     state_file = directory / 'state.json'
     if state_file.exists():
         raise RuntimeError('Release signing is already prepared; refusing to replace the active keychain')
-    encoded = os.environ.get('MACOS_SIGNING_P12_BASE64', '')
-    password = os.environ.get('MACOS_SIGNING_P12_PASSWORD', '')
+    if credentials is None:
+        credentials = os.environ
+    encoded = credentials.get('MACOS_SIGNING_P12_BASE64', '')
+    password = credentials.get('MACOS_SIGNING_P12_PASSWORD', '')
     if not encoded or not password:
         raise RuntimeError('Both macOS signing secrets are required for production releases')
     archive = base64.b64decode(encoded, validate=True)
@@ -109,10 +123,14 @@ def setup(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['setup', 'cleanup'])
+    parser.add_argument('--credentials-stdin', action='store_true')
     args = parser.parse_args()
     directory = Path(os.environ['RUNNER_TEMP']) / 'remote-buddy-signing'
     try:
-        (setup if args.action == 'setup' else cleanup)(directory)
+        if args.action == 'setup':
+            setup(directory, json.load(sys.stdin) if args.credentials_stdin else None)
+        else:
+            cleanup(directory)
     except Exception as error:
         # Only messages created by this script are safe to expose.
         print(str(error) if isinstance(error, RuntimeError) else 'Release signing setup/cleanup failed', file=sys.stderr)

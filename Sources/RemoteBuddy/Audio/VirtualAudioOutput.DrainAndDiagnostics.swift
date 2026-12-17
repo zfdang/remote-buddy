@@ -136,6 +136,7 @@ extension VirtualAudioOutput {
         recordPendingDeliveriesAsInterrupted()
         pendingVoiceBufferCount = 0
         pendingVoiceSampleCount = 0
+        pendingStartupLeadSampleCount = 0
         pendingPreRollSampleCount = 0
         preRollSampleBudget = 0
         playbackGeneration &+= 1
@@ -196,6 +197,14 @@ extension VirtualAudioOutput {
         }
     }
 
+    func scheduledStartupLeadDidFinish(sampleCount: Int, generation: UInt64) {
+        playbackLock.lock()
+        if generation == playbackGeneration {
+            pendingStartupLeadSampleCount = max(0, pendingStartupLeadSampleCount - sampleCount)
+        }
+        playbackLock.unlock()
+    }
+
     func scheduledVoiceBufferDidFinish(
         sampleCount: Int,
         generation: UInt64,
@@ -226,6 +235,7 @@ extension VirtualAudioOutput {
             }
         }
         if pendingVoiceBufferCount == 0 {
+            pendingStartupLeadSampleCount = 0
             preRollSampleBudget = 0
             drainedContexts = pendingDrainLogContexts
             pendingDrainLogContexts.removeAll()

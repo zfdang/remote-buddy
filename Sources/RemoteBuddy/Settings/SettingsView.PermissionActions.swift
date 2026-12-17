@@ -95,13 +95,8 @@ extension SettingsView {
             localization: localization,
             logger: logger
         )
-        SettingsPageBehavior.copyDiagnosticSummary(
-            snapshot,
-            writeToPasteboard: { summary in
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(logger.appendingRecentLog(to: summary), forType: .string)
-            },
-            writeAuditLog: logger.write
-        )
+        DiagnosticClipboard.copy(snapshot.summary, logger: logger) { copied in
+            if copied { logger.write(snapshot.auditLog) }
+        }
     }
 }

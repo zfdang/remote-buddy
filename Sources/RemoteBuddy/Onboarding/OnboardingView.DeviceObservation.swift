@@ -34,17 +34,13 @@ extension OnboardingView {
         )
         let logger = AppLogger.shared
         let summary = snapshot.redactedText
-        let clipboardText = logger.appendingRecentLog(to: summary)
-        NSPasteboard.general.clearContents()
-        diagnosticCopySucceeded = NSPasteboard.general.setString(clipboardText, forType: .string)
-        logger.write(
-            "ONBOARDING DIAGNOSTICS copied step=\(settings.onboardingStep.rawValue) " +
-                "failure=\(failureReason?.rawValue ?? "none")"
-        )
-        logger.writeDiagnosticSummary(
-            summary,
-            event: "ONBOARDING DIAGNOSTICS"
-        )
+        let audit = "ONBOARDING DIAGNOSTICS copied step=\(settings.onboardingStep.rawValue) " +
+            "failure=\(failureReason?.rawValue ?? "none")"
+        DiagnosticClipboard.copy(summary, logger: logger) { copied in
+            diagnosticCopySucceeded = copied
+            if copied { logger.write(audit) }
+            logger.writeDiagnosticSummary(summary, event: "ONBOARDING DIAGNOSTICS")
+        }
     }
 
     func recoverRemoteConnectionIfNeeded() {

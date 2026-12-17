@@ -301,15 +301,25 @@ final class AppLogger: @unchecked Sendable {
 
     func appendingRecentLog(to summary: String) -> String {
         dispatchPrecondition(condition: .notOnQueue(queue))
-        return queue.sync {
-            guard isEnabled else { return summary }
-            let current = Array(recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex])
-            let previous = previousSessionRecords(limit: Self.diagnosticLogLineLimit - current.count)
-            let records = (previous + current).sorted { $0.prefix(24) < $1.prefix(24) }
-            guard !records.isEmpty else { return summary }
-            return summary + "\n\n### 最近运行日志 / Recent Runtime Log\n\n~~~text\n" +
-                records.joined() + "~~~"
+        return queue.sync { assembleRecentLog(summary) }
+    }
+
+    func assembleDiagnostics(_ summary: String, completion: @escaping @MainActor @Sendable (String) -> Void) {
+        queue.async { [self] in
+            let result = assembleRecentLog(summary)
+            DispatchQueue.main.async { completion(result) }
         }
+    }
+
+    private func assembleRecentLog(_ summary: String) -> String {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard isEnabled else { return summary }
+        let current = Array(recentRecords[nextRecentRecordIndex...] + recentRecords[..<nextRecentRecordIndex])
+        let previous = previousSessionRecords(limit: Self.diagnosticLogLineLimit - current.count)
+        let records = (previous + current).sorted { $0.prefix(24) < $1.prefix(24) }
+        guard !records.isEmpty else { return summary }
+        return summary + "\n\n### 最近运行日志 / Recent Runtime Log\n\n~~~text\n" +
+            records.joined() + "~~~"
     }
 
     private func previousSessionRecords(limit: Int) -> [String] {

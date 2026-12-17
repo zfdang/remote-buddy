@@ -176,13 +176,7 @@ final class CommonPhraseController: ObservableObject {
             close(reason: "direct_phrase")
         }
         guard let targetPID = frontmostProcessID() else { return false }
-        inserter.insert(text, into: targetPID) { key in
-            if Thread.isMainThread {
-                MainActor.assumeIsolated { completion(key) }
-            } else {
-                DispatchQueue.main.async { MainActor.assumeIsolated { completion(key) } }
-            }
-        }
+        inserter.insert(text, into: targetPID, completion: completion)
         return true
     }
 

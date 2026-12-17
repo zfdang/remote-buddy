@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -58,7 +59,7 @@ struct LocalDiagnosticTests {
         #expect(logger.appendingRecentLog(to: "Summary") == "Summary")
     }
 
-    @Test func copiedDiagnosticsIncludeTheLatestThreeHundredRuntimeLinesAcrossRotation() throws {
+    @Test func copiedDiagnosticsIncludeTheLatestThreeHundredRuntimeLinesAcrossRotation() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let logger = AppLogger(
@@ -76,6 +77,10 @@ struct LocalDiagnosticTests {
         }
 
         let copied = logger.appendingRecentLog(to: "Summary")
+        let asynchronous = await withCheckedContinuation { continuation in
+            logger.assembleDiagnostics("Summary") { continuation.resume(returning: $0) }
+        }
+        #expect(asynchronous == copied)
         let expectedRecords = (6...305).map { "record=\($0)" }
         let copiedRecords = copied.split(separator: "\n").compactMap { line in
             line.split(separator: " ").last.map(String.init)
@@ -85,7 +90,7 @@ struct LocalDiagnosticTests {
         #expect(copied.hasPrefix("Summary\n\n"))
         #expect(copiedRecords == expectedRecords)
     }
-    @Test func copiedDiagnosticsIncludePreviousSessionAndSkipSymlinks() throws {
+    @Test func copiedDiagnosticsIncludePreviousSessionAndSkipSymlinks() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let previous = directory.appendingPathComponent("remotebuddy.app-previous.log")
@@ -100,6 +105,10 @@ struct LocalDiagnosticTests {
         let second = AppLogger(logURL: directory.appendingPathComponent("remotebuddy.app-current.log"))
         second.writeSynchronously("second process started", at: now.addingTimeInterval(1))
         let copied = second.appendingRecentLog(to: "Summary")
+        let asynchronous = await withCheckedContinuation { continuation in
+            second.assembleDiagnostics("Summary") { continuation.resume(returning: $0) }
+        }
+        #expect(asynchronous == copied)
         #expect(copied.contains("device=example report=022102"))
         #expect(copied.contains("second process started"))
         #expect(!copied.contains("not a diagnostic record"))
@@ -120,7 +129,7 @@ struct LocalDiagnosticTests {
         #expect(try String(contentsOf: owned, encoding: .utf8).contains("owned session"))
     }
 
-    @Test func settingsDiagnosticSnapshotContainsComprehensiveRedactedInfo() {
+    @Test @MainActor func settingsDiagnosticSnapshotPreservesDetailsOnClipboard() async {
         let snapshot = SettingsDiagnosticSnapshot(
             appVersion: "1.2.3",
             appBuild: "42",
@@ -155,17 +164,21 @@ struct LocalDiagnosticTests {
         #expect(!summary.contains("Privacy Notice"))
         #expect(!summary.contains("```yaml"))
 
-        var writtenSummary: String?
-        var writtenAudit: String?
-        SettingsPageBehavior.copyDiagnosticSummary(
-            snapshot,
-            writeToPasteboard: { writtenSummary = $0 },
-            writeAuditLog: { writtenAudit = $0 }
-        )
-        #expect(writtenSummary == summary)
-        #expect(writtenAudit?.contains("SETTINGS DIAGNOSTICS copied") == true)
-        #expect(writtenAudit?.contains("bluetooth=true") == true)
-        #expect(writtenAudit?.contains("accessibility=false") == true)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let logger = AppLogger(logURL: url)
+        let copied = await withCheckedContinuation { continuation in
+            DiagnosticClipboard.copy(summary, logger: logger, board: board) {
+                continuation.resume(returning: $0)
+            }
+        }
+        #expect(copied)
+        #expect(board.string(forType: .string)?.contains(summary) == true)
+        #expect(snapshot.auditLog.contains("SETTINGS DIAGNOSTICS copied"))
+        #expect(snapshot.auditLog.contains("bluetooth=true"))
+        #expect(snapshot.auditLog.contains("accessibility=false"))
     }
 
     @Test func diagnosticSnapshotPreservesLogPathAndDeviceNames() {

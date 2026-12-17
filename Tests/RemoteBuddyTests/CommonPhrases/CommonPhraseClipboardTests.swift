@@ -25,6 +25,16 @@ struct CommonPhraseClipboardTests {
         ])
     }
 
+    @Test func expiredSnapshotSkipsServiceLookup() {
+        let result = ClipboardSnapshotClient.readGeneralClipboard(deadline: .now(), logger: { _ in
+            Issue.record("expired request contacted the service")
+        })
+        guard case .failed(.unavailable) = result else {
+            Issue.record("expired snapshot did not fail")
+            return
+        }
+    }
+
     @Test func clipboardServiceLogsTransportAndTimeoutWithoutPayload() throws {
         var logs: [String] = []
         let failure = NSError(domain: "clipboard.fixture", code: 42,

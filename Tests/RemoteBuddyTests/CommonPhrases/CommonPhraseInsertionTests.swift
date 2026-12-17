@@ -5,6 +5,19 @@ import Testing
 @Suite("Common phrase accessible insertion")
 @MainActor
 struct CommonPhraseInsertionTests {
+    @Test func backgroundWriterCompletesOnMainActor() async {
+        let inserter = CommonPhraseInserter(write: { _, _, reply in
+            DispatchQueue.global().async { reply(.inserted) }
+        }, logger: { _ in })
+        await withCheckedContinuation { continuation in
+            inserter.insert("test", into: 100) { result in
+                MainActor.preconditionIsolated()
+                #expect(result == "common_phrases.inserted")
+                continuation.resume()
+            }
+        }
+    }
+
     @Test func successfulInsertionNeverTouchesClipboard() {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

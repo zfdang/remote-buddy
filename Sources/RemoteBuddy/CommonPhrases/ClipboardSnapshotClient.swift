@@ -7,8 +7,10 @@ enum ClipboardSnapshotClient {
 
     static func readGeneralClipboard(
         bundleURL: URL = Bundle.main.bundleURL,
+        deadline: DispatchTime = .now() + 2,
         logger: (String) -> Void = AppLogger.shared.write
     ) -> ClipboardSnapshot.CaptureResult {
+        guard DispatchTime.now() < deadline else { return .failed(.unavailable) }
         let serviceURL = bundleURL.appendingPathComponent(
             "Contents/XPCServices/ClipboardSnapshotService.xpc", isDirectory: true
         )
@@ -26,7 +28,13 @@ enum ClipboardSnapshotClient {
         connection.resume()
         defer { connection.invalidate() }
 
-        return awaitSnapshot(timeout: ClipboardSnapshot.clientTimeout, logger: logger) { reply in
+        let now = DispatchTime.now()
+        guard now < deadline else {
+            logger("COMMON_PHRASES XPC failed reason=timeout")
+            return .failed(.unavailable)
+        }
+        let remaining = Double(deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000
+        return awaitSnapshot(timeout: min(remaining, ClipboardSnapshot.clientTimeout), logger: logger) { reply in
             guard let service = connection.remoteObjectProxyWithErrorHandler({ reply(.failure($0)) })
                 as? ClipboardSnapshotService else {
                 reply(.failure(ConnectionFailure.unexpectedProxy))

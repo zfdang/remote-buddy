@@ -1,10 +1,10 @@
 import AppKit
 @preconcurrency import ApplicationServices
-import os
 
 /// Inserts using AXSelectedText or a temporary clipboard paste after validating
 /// public focus metadata. Target text is never read.
-final class CommonPhraseInserter: @unchecked Sendable {
+@MainActor
+final class CommonPhraseInserter {
     enum WriteResult: Sendable {
         case inserted
         case pasteSubmitted
@@ -12,23 +12,19 @@ final class CommonPhraseInserter: @unchecked Sendable {
     }
     typealias Writer = (String, pid_t, @escaping @Sendable (WriteResult) -> Void) -> Void
 
-    private struct Request: @unchecked Sendable {
+    private struct Request: Sendable {
         let operationID: UInt64
         let start: TimeInterval
         let text: String
         let processID: pid_t
-        let completion: (String) -> Void
+        let completion: @MainActor @Sendable (String) -> Void
     }
 
-    private struct State: @unchecked Sendable {
-        var queue: [Request] = []
-        var busy = false
-        var operation: UInt64 = 0
-    }
-
+    private var queue: [Request] = []
+    private var busy = false
+    private var operation: UInt64 = 0
     private let write: Writer
     private let logger: (String) -> Void
-    private let state = OSAllocatedUnfairLock(initialState: State())
 
     init(write: @escaping Writer = { text, processID, completion in
         writeUsingAvailableRoute(text, processID: processID, completion: completion)
@@ -37,54 +33,51 @@ final class CommonPhraseInserter: @unchecked Sendable {
         self.logger = logger
     }
 
-    func insert(_ text: String, into processID: pid_t, completion: @escaping (String) -> Void) {
-        nonisolated(unsafe) let completion = completion
-        let operationID = state.withLock { state in
-            state.operation &+= 1
-            let operationID = state.operation
-            state.queue.append(Request(operationID: operationID, start: ProcessInfo.processInfo.systemUptime,
-                text: text, processID: processID, completion: completion))
-            return operationID
-        }
-        logger("COMMON_PHRASES INSERT operation_id=\(operationID) phase=requested")
+    func insert(_ text: String, into processID: pid_t, completion: @escaping @MainActor @Sendable (String) -> Void) {
+        operation &+= 1
+        queue.append(Request(operationID: operation, start: ProcessInfo.processInfo.systemUptime,
+                             text: text, processID: processID, completion: completion))
+        logger("COMMON_PHRASES INSERT operation_id=\(operation) phase=requested")
         drain()
     }
 
     func cancelPending() {
-        let pending = state.withLock { state in
-            let pending = state.queue
-            state.queue.removeAll()
-            return pending
-        }
+        let pending = queue
+        queue.removeAll()
         for request in pending { request.completion("common_phrases.error.cancelled") }
     }
 
     private func drain() {
-        guard let request = state.withLock({ state -> Request? in
-            guard !state.busy, !state.queue.isEmpty else { return nil }
-            state.busy = true
-            return state.queue.removeFirst()
-        }) else { return }
+        guard !busy, !queue.isEmpty else { return }
+        busy = true
+        let request = queue.removeFirst()
         write(request.text, request.processID) { [weak self] result in
-            guard let self else { return }
-            let message: String
-            let status: String
-            let reason: String
-            switch result {
-            case .inserted:
-                message = "common_phrases.inserted"; status = "inserted"; reason = "ax_inserted"
-            case .pasteSubmitted:
-                message = "common_phrases.paste_submitted"; status = "event_submitted"; reason = "clipboard_paste"
-            case let .failed(failure):
-                message = "common_phrases.error." + failure; status = "failed"; reason = failure
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.finish(request, result) }
+            } else {
+                DispatchQueue.main.async { [weak self] in self?.finish(request, result) }
             }
-            self.logger("COMMON_PHRASES INSERT operation_id=\(request.operationID) phase=completed " +
-                "result=\(status) reason=\(reason) " +
-                "elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - request.start) * 1000))")
-            self.state.withLock { $0.busy = false }
-            request.completion(message)
-            self.drain()
         }
+    }
+
+    private func finish(_ request: Request, _ result: WriteResult) {
+        let message: String
+        let status: String
+        let reason: String
+        switch result {
+        case .inserted:
+            message = "common_phrases.inserted"; status = "inserted"; reason = "ax_inserted"
+        case .pasteSubmitted:
+            message = "common_phrases.paste_submitted"; status = "event_submitted"; reason = "clipboard_paste"
+        case let .failed(failure):
+            message = "common_phrases.error." + failure; status = "failed"; reason = failure
+        }
+        self.logger("COMMON_PHRASES INSERT operation_id=\(request.operationID) phase=completed " +
+            "result=\(status) reason=\(reason) " +
+            "elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - request.start) * 1000))")
+        request.completion(message)
+        busy = false
+        drain()
     }
 
     private struct PasteTarget: @unchecked Sendable {
@@ -94,18 +87,18 @@ final class CommonPhraseInserter: @unchecked Sendable {
         let bundleIdentifier: String
     }
 
-    static func prefersPaste(bundleIdentifier: String, electron: Bool, webContent: Bool) -> Bool {
+    nonisolated static func prefersPaste(bundleIdentifier: String, electron: Bool, webContent: Bool) -> Bool {
         electron || webContent || isTerminal(bundleIdentifier) || bundleIdentifier == "com.sublimetext.4" ||
             ["com.openai.codex", "com.apple.Safari", "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac",
              "com.brave.Browser", "org.mozilla.firefox"].contains { bundleIdentifier == $0 || bundleIdentifier.hasPrefix($0 + ".") }
     }
 
-    static func isTerminal(_ bundleIdentifier: String) -> Bool {
+    nonisolated static func isTerminal(_ bundleIdentifier: String) -> Bool {
         ["com.apple.Terminal", "com.googlecode.iterm2", "org.alacritty", "com.mitchellh.ghostty", "app.getmoshi.desktop"]
             .contains(bundleIdentifier)
     }
 
-    private static func writeUsingAvailableRoute(_ text: String, processID: pid_t,
+    private nonisolated static func writeUsingAvailableRoute(_ text: String, processID: pid_t,
                                                 completion: @escaping @Sendable (WriteResult) -> Void) {
         AccessibilityMessaging.queryQueue.async {
             @Sendable func finish(_ failure: String?) { DispatchQueue.main.async { completion(failure.map { .failed($0) } ?? .inserted) } }
@@ -153,17 +146,17 @@ final class CommonPhraseInserter: @unchecked Sendable {
         }
     }
 
-    private static func submissionFailure(_ processID: pid_t) -> String {
+    private nonisolated static func submissionFailure(_ processID: pid_t) -> String {
         KeyboardInjector.isAccessibilityTrusted ? "target_changed" : "accessibility_required"
     }
 
-    private static func canSubmit(to processID: pid_t) -> Bool {
+    private nonisolated static func canSubmit(to processID: pid_t) -> Bool {
         KeyboardInjector.isAccessibilityTrusted && !SecureInputMonitor.isEnabled() &&
             !AXSelfTargetPolicy.isOwnProcess(processID) &&
             NSWorkspace.shared.frontmostApplication?.processIdentifier == processID
     }
 
-    private static func focusedElement(_ processID: pid_t) -> AXUIElement? {
+    private nonisolated static func focusedElement(_ processID: pid_t) -> AXUIElement? {
         AccessibilityMessaging.prepareQueries()
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(processID),
@@ -172,7 +165,7 @@ final class CommonPhraseInserter: @unchecked Sendable {
         return unsafeBitCast(focused, to: AXUIElement.self)
     }
 
-    private static func safeField(_ element: AXUIElement, target: PasteTarget) -> Bool {
+    private nonisolated static func safeField(_ element: AXUIElement, target: PasteTarget) -> Bool {
         let terminal = target.terminal
         let values = AccessibilityMessaging.attributes(element, keys: [kAXRoleAttribute, kAXSubroleAttribute,
             kAXEnabledAttribute, "AXProtectedContent", kAXIdentifierAttribute, kAXTitleAttribute,
@@ -199,7 +192,7 @@ final class CommonPhraseInserter: @unchecked Sendable {
         return AXValueGetValue(unsafeBitCast(value as CFTypeRef, to: AXValue.self), .cfRange, &range) && range.length == 0
     }
 
-    private static func validate(_ target: PasteTarget) -> String? {
+    private nonisolated static func validate(_ target: PasteTarget) -> String? {
         guard canSubmit(to: target.processID) else { return submissionFailure(target.processID) }
         let current = focusedElement(target.processID)
         if let original = target.element {
@@ -209,7 +202,7 @@ final class CommonPhraseInserter: @unchecked Sendable {
         return nil
     }
 
-    private static func paste(_ text: String, target: PasteTarget, completion: @escaping @Sendable (WriteResult) -> Void) {
+    private nonisolated static func paste(_ text: String, target: PasteTarget, completion: @escaping @Sendable (WriteResult) -> Void) {
         DispatchQueue.main.async {
             CommonPhraseClipboardPaste.shared.paste(text, validate: { done in
                 AccessibilityMessaging.queryQueue.async {
@@ -222,11 +215,11 @@ final class CommonPhraseInserter: @unchecked Sendable {
         }
     }
 
-    static func permitsWindowEditor(bundleIdentifier: String, role: String, subrole: String) -> Bool {
+    nonisolated static func permitsWindowEditor(bundleIdentifier: String, role: String, subrole: String) -> Bool {
         bundleIdentifier == "com.sublimetext.4" && role == kAXWindowRole && subrole == kAXStandardWindowSubrole
     }
 
-    private static func hasEnabledPasteCommand(processID: pid_t) -> Bool {
+    private nonisolated static func hasEnabledPasteCommand(processID: pid_t) -> Bool {
         let app = AXUIElementCreateApplication(processID)
         let attributes = AccessibilityMessaging.attributes(app, keys: [kAXMenuBarAttribute])
         guard let value = attributes[kAXMenuBarAttribute], CFGetTypeID(value as CFTypeRef) == AXUIElementGetTypeID() else { return false }
@@ -244,7 +237,7 @@ final class CommonPhraseInserter: @unchecked Sendable {
         return false
     }
 
-    static func permitsInsertion(role: String, subrole: String, enabled: Bool,
+    nonisolated static func permitsInsertion(role: String, subrole: String, enabled: Bool,
                                  protectedContent: Bool, identifier: String, secureInputEnabled: Bool = false) -> Bool {
         !secureInputEnabled && enabled && !protectedContent && subrole != kAXSecureTextFieldSubrole &&
             [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) &&

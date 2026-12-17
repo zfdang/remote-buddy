@@ -494,6 +494,27 @@ enum RemoteBatteryPresentationPolicy {
     }
 }
 
+@MainActor
+enum DiagnosticClipboard {
+    private static var request: UInt64 = 0
+
+    static func copy(_ summary: String, logger: AppLogger, board: NSPasteboard = .general,
+                     completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+        request &+= 1
+        let token = request
+        let original = board.changeCount
+        logger.assembleDiagnostics(summary) { text in
+            guard token == request, board.changeCount == original else {
+                logger.write("DIAGNOSTICS copy_skipped reason=superseded")
+                completion(false)
+                return
+            }
+            board.clearContents()
+            completion(board.setString(text, forType: .string))
+        }
+    }
+}
+
 enum SettingsPageBehavior {
     static let sidebarWidth: CGFloat = 124
     static let sidebarDividerWidth: CGFloat = 1
@@ -603,14 +624,7 @@ enum SettingsPageBehavior {
         }
     }
 
-    static func copyDiagnosticSummary(
-        _ snapshot: SettingsDiagnosticSnapshot,
-        writeToPasteboard: (String) -> Void,
-        writeAuditLog: (String) -> Void
-    ) {
-        writeToPasteboard(snapshot.summary)
-        writeAuditLog(snapshot.auditLog)
-    }
+
 }
 
 

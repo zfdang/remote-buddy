@@ -13,7 +13,9 @@ final class CommonPhraseClipboardPaste: ObservableObject {
     typealias CaptureFailureReason = ClipboardSnapshot.CaptureFailureReason
     typealias CaptureResult = ClipboardSnapshot.CaptureResult
     typealias Validation = (@escaping @Sendable (String?) -> Void) -> Void
-    private static let snapshotQueue = DispatchQueue(label: "remote-buddy.clipboard.snapshot", qos: .userInitiated)
+    // Allow a retry to proceed if the previous identity check is still blocked.
+    // Never queue more work behind two stalled requests.
+    private static let snapshotSlots = DispatchSemaphore(value: 2)
     private let modifierFlags: () -> CGEventFlags
     private let modifierDiagnostics: () -> String
     private let logger: (String) -> Void
@@ -49,7 +51,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
         self.logger = logger
         self.uptime = uptime
         self.board = board
-        self.readClipboard = readClipboard ?? { work in Self.snapshotQueue.async { work() } }
+        self.readClipboard = readClipboard ?? { work in DispatchQueue.global(qos: .userInitiated).async(execute: work) }
         self.captureBoard = captureBoard
         self.usesSnapshotService = readClipboard == nil && captureBoard == nil
         self.schedule = schedule
@@ -135,6 +137,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                     let name = self.board.name
                     self.snapshotInFlight = true
                     self.snapshotWaitingToken = token
+                    let expires = DispatchTime.now() + 2
                     let deadline = self.schedule(2) {
                         Self.onMain {
                             guard self.snapshotWaitingToken == token, self.busy, self.generation == token else { return }
@@ -145,11 +148,21 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                     }
                     let usesSnapshotService = self.usesSnapshotService
                     let captureBoard = self.captureBoard
+                    let slots = Self.snapshotSlots
+                    if usesSnapshotService, slots.wait(timeout: .now()) != .success {
+                        deadline.cancel()
+                        self.snapshotInFlight = false
+                        self.snapshotWaitingToken = nil
+                        self.logger("COMMON_PHRASES SNAPSHOT failed reason=busy")
+                        self.finish("clipboard_write_failed", completion)
+                        return
+                    }
                     self.readClipboard {
+                        defer { if usesSnapshotService { slots.signal() } }
                         // Promised clipboard data may require IPC to an unresponsive app.
                         // Read through the signed service, before any mutation.
                         let captureResult: ClipboardSnapshot.CaptureResult = usesSnapshotService
-                            ? (name == .general ? ClipboardSnapshotClient.readGeneralClipboard() : .failed(.unavailable))
+                            ? (name == .general ? ClipboardSnapshotClient.readGeneralClipboard(deadline: expires) : .failed(.unavailable))
                             : (captureBoard?(NSPasteboard(name: name)) ?? ClipboardSnapshot.captureWithReason(NSPasteboard(name: name)))
                         Self.onMain {
                             guard self.snapshotWaitingToken == token, self.busy, self.generation == token else { return }

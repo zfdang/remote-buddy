@@ -73,7 +73,11 @@ public enum ClipboardSnapshot {
     }
 
     public static func isRemoteBuddyOwned(_ items: [NSPasteboardItem]) -> Bool {
-        !items.isEmpty && items.allSatisfy { $0.types.contains(remoteBuddyOwnedType) }
+        items.count == 1 && items[0].types.contains(remoteBuddyOwnedType)
+    }
+
+    public static func isRemoteBuddyOwned(_ contents: Contents) -> Bool {
+        contents.count == 1 && contents[0].contains { $0.type == remoteBuddyOwnedType.rawValue }
     }
 
     public static func capture(_ board: NSPasteboard) -> Contents? {

@@ -696,6 +696,36 @@ struct CommonPhraseClipboardTests {
         afterRestart.paste("after restart", validate: { $0(nil) }, canSubmit: { true }) { result = $0 }
         #expect(result == nil)
         #expect(board.string(forType: .string) == "after restart")
+        #expect(!afterRestart.hasRestorableClipboard)
+        #expect(!afterRestart.canRestoreClipboard)
+        #expect(!afterRestart.restorePreviousClipboard())
+
+        var followUpResult: String?
+        afterRestart.paste("after restart 2", validate: { $0(nil) }, canSubmit: { true }) { followUpResult = $0 }
+        #expect(followUpResult == nil)
+        #expect(board.string(forType: .string) == "after restart 2")
+        #expect(!afterRestart.canRestoreClipboard)
+    }
+
+    @Test func mixedRemoteBuddyAndSensitiveItemsAreStillBlocked() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let owned = NSPasteboardItem()
+        owned.setString("phrase", forType: .string)
+        owned.setData(Data(), forType: CommonPhraseClipboardPaste.transientType)
+        owned.setData(Data(), forType: CommonPhraseClipboardPaste.concealedType)
+        owned.setData(Data(), forType: CommonPhraseClipboardPaste.remoteBuddyOwnedType)
+
+        let secret = NSPasteboardItem()
+        secret.setString("third-party secret", forType: .string)
+        secret.setData(Data(), forType: CommonPhraseClipboardPaste.concealedType)
+
+        #expect(board.writeObjects([owned, secret]))
+        let writer = CommonPhraseClipboardPaste(board: board, modifierFlags: { [] },
+            readClipboard: { $0() }, postPaste: { Issue.record("Unexpected paste"); return false })
+        var result: String?
+        writer.paste("next phrase", validate: { $0(nil) }, canSubmit: { true }) { result = $0 }
+        #expect(result == "clipboard_sensitive_content")
     }
 
     @Test func browserAndTerminalRoutesPreferNativePaste() {

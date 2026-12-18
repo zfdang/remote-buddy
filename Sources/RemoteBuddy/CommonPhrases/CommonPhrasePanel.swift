@@ -213,7 +213,11 @@ final class CommonPhraseController: ObservableObject {
         window.orderFrontRegardless()
         AppLogger.shared.write("COMMON_PHRASES FEEDBACK operation_id=\(generation) phase=shown result=visible reason=insertion_failed")
         let current = generation
-        let duration: TimeInterval = key == "common_phrases.error.input_unavailable" ? 5 : 3
+        let duration: TimeInterval = [
+            "common_phrases.error.input_unavailable",
+            "common_phrases.error.clipboard_sensitive_content",
+            "common_phrases.error.clipboard_permission_required",
+        ].contains(key) ? 5 : 3
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
             guard let self, self.generation == current,
                   self.feedbackGeneration == feedbackToken else { return }

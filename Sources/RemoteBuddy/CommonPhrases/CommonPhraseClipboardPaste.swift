@@ -29,7 +29,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
     private let accessibilityTrusted: () -> Bool
     private let postPaste: () -> Bool
     @Published private(set) var hasRestorableClipboard = false
-    private var restoration: (snapshot: Snapshot, lease: Int, written: Snapshot)?
+    private var restoration: (snapshot: Snapshot?, lease: Int, written: Snapshot)?
     private var busy = false
     private var snapshotInFlight = false
     private var snapshotWaitingToken: UInt64?
@@ -246,7 +246,13 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                 let priorRestoration = self.restoration.flatMap {
                     ($0.lease == originalCount || Self.snapshotsMatch(saved, $0.written)) ? $0 : nil
                 }
-                let baseline = priorRestoration?.snapshot ?? saved
+                let baseline: Snapshot? = if let priorRestoration {
+                    priorRestoration.snapshot
+                } else if ClipboardSnapshot.isRemoteBuddyOwned(saved) {
+                    nil
+                } else {
+                    saved
+                }
                 self.board.clearContents()
                 let lease = self.board.changeCount
                 let rollback = {
@@ -254,7 +260,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                     let restored = self.restore(saved, lease: lease)
                     if owned, restored, let priorRestoration {
                         self.restoration = (priorRestoration.snapshot, self.board.changeCount, priorRestoration.written)
-                        self.hasRestorableClipboard = true
+                        self.hasRestorableClipboard = priorRestoration.snapshot != nil
                     } else if !owned || !restored { self.clearRestoration() }
                     return restored
                 }
@@ -289,7 +295,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
                 // old potentially sensitive content on a timer before a delayed Cmd-V.
                 if self.board.changeCount == lease {
                     self.restoration = (baseline, lease, written)
-                    self.hasRestorableClipboard = true
+                    self.hasRestorableClipboard = baseline != nil
                 } else {
                     self.clearRestoration()
                     AppLogger.shared.write("COMMON_PHRASES PASTE restore_unavailable reason=clipboard_changed")
@@ -306,7 +312,7 @@ final class CommonPhraseClipboardPaste: ObservableObject {
             }
             return false
         }
-        return !busy && restoration.map { board.changeCount == $0.lease } == true
+        return !busy && restoration.map { $0.snapshot != nil && board.changeCount == $0.lease } == true
     }
 
     func pruneStaleRestorationIfNeeded() {
@@ -317,8 +323,8 @@ final class CommonPhraseClipboardPaste: ObservableObject {
 
     @discardableResult
     func restorePreviousClipboard() -> Bool {
-        guard !busy, let restoration else { return false }
-        let restored = restore(restoration.snapshot, lease: restoration.lease, requireLease: true)
+        guard !busy, let restoration, let snapshot = restoration.snapshot else { return false }
+        let restored = restore(snapshot, lease: restoration.lease, requireLease: true)
         clearRestoration()
         AppLogger.shared.write("COMMON_PHRASES PASTE manual_restore result=\(restored ? "restored" : "clipboard_changed_or_failed")")
         return restored

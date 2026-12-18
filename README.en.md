@@ -18,25 +18,25 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 ### General
 
-<img src="pages/assets/screenshots/readme-general.jpg" alt="General" width="640">
+<img src="pages/assets/screenshots/general-en.jpg" alt="General settings showing permissions, remote connections and Voice Buddy integration" width="640">
 
 ---
 
 ### Remote connections
 
-<img src="pages/assets/screenshots/readme-connection.jpg" alt="Remote connections" width="640">
+<img src="pages/assets/screenshots/connection-en.jpg" alt="Connection status and microphone gain for Xiaomi Remote 2 Pro and G9N9N" width="640">
 
 ---
 
 ### Voice tool integration
 
-<img src="pages/assets/screenshots/readme-integration.jpg" alt="Voice tool integration with WeType selected" width="640">
+<img src="pages/assets/screenshots/integration-en.jpg" alt="Voice tool integration with Voice Buddy selected" width="640">
 
 ---
 
 ### Button mapping
 
-<img src="pages/assets/screenshots/readme-mapping.jpg" alt="Button mapping" width="640">
+<img src="pages/assets/screenshots/mapping-en.jpg" alt="Default single-click, double-click and long-press actions for G9N9N across all apps" width="640">
 
 ## What can it do?
 

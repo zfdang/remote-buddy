@@ -18,25 +18,25 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 ### 通用
 
-<img src="pages/assets/screenshots/readme-general.jpg" alt="通用" width="640">
+<img src="pages/assets/screenshots/general-zh.jpg" alt="通用设置中的权限、遥控器连接与 Voice Buddy 集成状态" width="640">
 
 ---
 
 ### 遥控器连接
 
-<img src="pages/assets/screenshots/readme-connection.jpg" alt="遥控器连接" width="640">
+<img src="pages/assets/screenshots/connection-zh.jpg" alt="小米遥控器 2 Pro 和 G9N9N 的连接状态与麦克风增益" width="640">
 
 ---
 
 ### 输入法集成
 
-<img src="pages/assets/screenshots/readme-integration.jpg" alt="输入法集成，当前工具为微信输入法" width="640">
+<img src="pages/assets/screenshots/integration-zh.jpg" alt="输入法与语音工具集成，已选中 Voice Buddy（语音搭子）" width="640">
 
 ---
 
 ### 按键映射
 
-<img src="pages/assets/screenshots/readme-mapping.jpg" alt="按键映射" width="640">
+<img src="pages/assets/screenshots/mapping-zh.jpg" alt="G9N9N 在所有应用中的默认单击、双击和长按动作" width="640">
 
 ## 能做什么
 

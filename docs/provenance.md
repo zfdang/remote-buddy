@@ -32,4 +32,6 @@ Wispr Flow 的快捷键与选麦截图由维护者于 2026-11-30 提供，保留
 
 2026-12-03 将中英文 README 的界面预览更新为维护者提供的四张完整窗口截图（保留 macOS 窗口边框与圆角，不裁切，等比缩放至 1280×969 像素）：`readme-general.jpg`、`readme-connection.jpg`（展示实机连接的 G9N9N，HID 0x0110，固件 26.2）、`readme-integration.jpg`（展示当前工具为微信输入法）与 `readme-mapping.jpg`（展示 G9N9N 的 Chrome 应用预设）。
 
-中文官网的按键映射图（`mapping-zh.jpg`）来自维护者于 2026-11-29 提供的应用截图，展示 G9N9N 的 Chrome 应用预设。
+2026-11-29 版中文官网使用了维护者提供的按键映射截图，展示 G9N9N 的 Chrome 应用预设。
+
+2026-12-18 更新了官网和两份 README 的界面预览。中英文 README 各自引用同语言的官网截图，替换了原先共用的四张独立截图。`scripts/generate-website-screenshots.py` 从当前 macOS 应用源码渲染 1380 × 1044 像素的截图，使用示例设备和权限状态。设置和向导选用 Voice Buddy（语音搭子），按键映射展示 G9N9N 的全局默认配置。

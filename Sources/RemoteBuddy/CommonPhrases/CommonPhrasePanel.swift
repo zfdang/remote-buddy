@@ -180,6 +180,24 @@ final class CommonPhraseController: ObservableObject {
         return true
     }
 
+    static func feedbackToastView(text: String) -> some View {
+        Text(text)
+            .font(.system(size: 16, weight: .medium))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
+            .frame(width: 300)
+            .frame(minHeight: 100)
+            .background(Color(white: 0.075).opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    static func feedbackToastSize(for text: String) -> CGSize {
+        let hosting = NSHostingView(rootView: feedbackToastView(text: text))
+        hosting.layoutSubtreeIfNeeded()
+        return CGSize(width: 300, height: max(100, ceil(hosting.fittingSize.height)))
+    }
+
     private func showFailure(_ key: String) {
         guard let localization else { return }
         feedbackPanel?.close()
@@ -187,7 +205,9 @@ final class CommonPhraseController: ObservableObject {
         feedbackGeneration &+= 1
         let feedbackToken = feedbackGeneration
         messageKey = key
-        let size = CGSize(width: 300, height: 100)
+        let hosting = NSHostingView(rootView: Self.feedbackToastView(text: localization.text(key)))
+        hosting.layoutSubtreeIfNeeded()
+        let size = CGSize(width: 300, height: max(100, ceil(hosting.fittingSize.height)))
         let window = CommonPhrasePanel(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = .floating
@@ -196,11 +216,7 @@ final class CommonPhraseController: ObservableObject {
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.contentView = NSHostingView(rootView:
-            Text(localization.text(key)).font(.system(size: 16, weight: .medium))
-                .multilineTextAlignment(.center).foregroundStyle(.white).padding(16)
-                .frame(width: size.width, height: size.height)
-                .background(Color(white: 0.075).opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous)))
+        window.contentView = hosting
         if let screen = ActionFeedbackScreenResolver.preferredScreen() {
             let origin = ActionFeedbackLayout.origin(
                 visibleFrame: screen.visibleFrame,

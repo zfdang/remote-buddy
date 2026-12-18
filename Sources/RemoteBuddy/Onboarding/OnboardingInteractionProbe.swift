@@ -15,6 +15,7 @@ final class OnboardingInteractionProbe {
     private(set) var invokedActions: [String] = []
 
     var lastHandledRemoteReport: RemoteButtonObservation?
+    var voiceToolRuntimeOverrides: [OnboardingVoiceTool: OnboardingVoiceToolRuntimeState] = [:]
 
     var openURL: (URL) -> Void
 

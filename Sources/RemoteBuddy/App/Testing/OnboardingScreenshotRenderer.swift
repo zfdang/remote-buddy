@@ -237,6 +237,11 @@ enum OnboardingScreenshotRenderer {
             }
             settings.setOnboardingStep(step)
             let actionProbe = OnboardingInteractionProbe(openURL: { _ in })
+            // Keep the voice test preview independent of apps running on the capture Mac.
+            if !interactive, !allVoiceToolsUnavailable,
+               OnboardingVoiceToolRuntimePolicy.requiresRunningApplication(for: settings.onboardingVoiceTool) {
+                actionProbe.voiceToolRuntimeOverrides[settings.onboardingVoiceTool] = .running
+            }
             let rootView = Group {
                 if ProcessInfo.processInfo.environment["REMOTE_BUDDY_ONBOARDING_SCREENSHOT_SHORTCUT_EDITOR"] == "1" {
                     KeyboardShortcutEditor(shortcut: CustomKeyboardShortcut(keyCode: 9,

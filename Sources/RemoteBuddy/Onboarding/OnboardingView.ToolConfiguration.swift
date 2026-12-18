@@ -25,7 +25,8 @@ extension OnboardingView {
 
     func refreshSelectedVoiceToolRuntimeState() {
         let tool = settings.onboardingVoiceTool
-        let state = OnboardingInputSourceSwitcher.runtimeState(for: tool)
+        let state = interactionProbe?.voiceToolRuntimeOverrides[tool]
+            ?? OnboardingInputSourceSwitcher.runtimeState(for: tool)
         if voiceToolRuntimeState[tool] != state { voiceToolRuntimeState[tool] = state }
     }
 

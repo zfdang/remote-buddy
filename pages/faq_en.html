@@ -467,6 +467,7 @@
         <ul>
           <li>Turn off the app's built-in switch first, then click <strong>Add App</strong> to add a custom entry for that same app and record the exact input box or area you prefer.</li>
           <li>Built-in and custom apps appear in one unified sorted list. Custom cards carry a <strong>Custom</strong> badge, always appear ahead of their built-in counterpart, and <strong>take precedence over built-in integrations</strong> whenever enabled.</li>
+          <li><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code>), which differs from the native desktop client even when the app name looks identical. If a built-in integration does not match your PWA, turn off the built-in switch (if present), click <strong>Add App</strong> to select the PWA, and record its input box.</li>
         </ul>
         <p><strong>Privacy &amp; Safety Boundaries:</strong> Recording and focusing read only public control metadata (role, labels, and relative geometry) and never inspect message or field contents. Password fields and Secure Input contexts are blocked from recording and focusing.</p>
       </div>
@@ -573,6 +574,27 @@
           If you prefer non-default system shortcuts, select <strong>Custom Shortcut</strong> in Remote Buddy’s Button Mapping editor and pick your exact system key combination using the built-in virtual keyboard.</li>
         </ol>
         <a class="text-link" href="https://support.apple.com/en-us/102650">Apple Mac Keyboard Shortcuts Reference</a>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="shortcut-conflicts">
+      <summary><span class="troubleshooting-question">Why does a mapped shortcut trigger another app’s popup/action, or why does Fn + letter just type a plain letter?</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>Test the exact same shortcut on your Mac’s physical keyboard first to isolate the cause:</strong></p>
+        <ol>
+          <li><strong>The physical keyboard also triggers another app or does nothing:</strong> A macOS system shortcut or a background app’s global hotkey is intercepting that combination. Disable or remap the conflicting hotkey in that app or in System Settings.</li>
+          <li><strong>The physical keyboard works, but an <code>Fn + letter</code> chord (such as <code>Fn+F</code>) types a plain letter from the remote:</strong> macOS does not allow software-synthesized <code>Fn / 🌐 + letter</code> chords to trigger system Globe shortcuts (see below). Switch to a standard modifier chord such as <code>⌃⌘F</code> for full screen.</li>
+          <li><strong>The physical keyboard works, and a non-<code>Fn</code> chord does nothing from the remote:</strong> Check macOS permissions and try enabling <a class="text-link" href="#shortcut-hid-mode">HID compatibility mode</a> for that shortcut. If the cursor is in a password field, <a class="text-link" href="#secure-input">Secure Input</a> is blocking synthetic keys.</li>
+        </ol>
+        <p><strong>Common apps and system settings that hijack global shortcuts:</strong></p>
+        <ul>
+          <li><strong>Messaging apps (QQ, WeChat, DingTalk, Feishu):</strong> For example, desktop <strong>QQ</strong> binds <code>⌃⌘F</code> to “Screen Translate” by default, hijacking macOS’s native full-screen shortcut and popping up a screen-capture overlay instead; <strong>WeChat</strong> global screenshot or voice hotkeys (such as <code>⌃⌘A</code> or <code>Fn</code>) also frequently collide. Open the app’s <strong>Settings &gt; Shortcuts</strong> to clear or reassign the conflicting binding.</li>
+          <li><strong>Input methods &amp; voice tools:</strong> WeType, Doubao, Sogou, and macOS input-source switching (<code>⌘Space</code> / <code>⌃Space</code>) commonly register global hotkeys for voice input, language switching, or text cleanup.</li>
+          <li><strong>Launchers, clipboard managers, screenshot &amp; window tools:</strong> Menu-bar utilities such as Raycast, Alfred, Snipaste, CleanShot X, Paste, Magnet, and Rectangle frequently claim chords like <code>⌥Space</code>, <code>⇧⌘C</code>, <code>⌃⌘F</code>, and <code>⌃⌥Arrows</code>.</li>
+          <li><strong>macOS System Shortcuts:</strong> Bindings under <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts…</strong> (Spotlight, Screenshots, Mission Control, Input Sources, Accessibility) take precedence over regular app shortcuts (see <a class="text-link" href="#system-shortcuts">System Shortcuts</a> above).</li>
+        </ul>
+        <p><strong>Why <code>Fn / 🌐 + letter</code> chords (such as <code>Fn+F</code> for Full Screen) type a plain letter:</strong></p>
+        <p>macOS 13 and later include hardware-level <code>🌐 + letter</code> shortcuts (such as <code>🌐+F</code> to toggle full screen or <code>🌐+C</code> for Control Center). Software-synthesized <code>Fn + letter</code> events cannot trigger those system Globe shortcuts and usually type the letter into the frontmost app instead (<code>Fn + F1–F12</code> and navigation keys are unaffected). <strong>Workaround:</strong> Map the standard modifier equivalent instead (for example, <code>⌃⌘F</code> for full screen), or bind a standard modifier chord in <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts…</strong>.</p>
       </div>
     </details>
 

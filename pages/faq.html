@@ -467,6 +467,7 @@
         <ul>
           <li>先在列表中<strong>关闭该应用的内置集成开关</strong>，然后即可通过右上角<strong>「+ 添加应用」</strong>为同一个应用添加自定义配置并录制你想要的输入框或位置区域。</li>
           <li>所有集成应用会在同一列表中统一排序，自定义项带有<strong>「自定义」</strong>标记；当存在同应用的自定义项和内置项时，自定义项会<strong>排在前面</strong>，并在语音输入时<strong>优先于内置集成生效</strong>。</li>
+          <li><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code>）与官方桌面客户端属于不同应用，即使名称相同也不会自动匹配内置集成。遇到此类应用时，先关闭同名内置集成开关（若存在），再点击「+ 添加应用」选中该网页应用并录制输入框即可。</li>
         </ul>
         <p><strong>安全与隐私边界：</strong>录制与自动聚焦仅读取控件的角色、标签和窗口相对位置等公开元数据，不读取聊天或输入框正文；遇到密码框或系统安全输入状态时会自动拦截，不允许录制或聚焦。</p>
       </div>
@@ -573,6 +574,27 @@
           如果在 macOS 中习惯使用其他自定义热键触发这些功能，只需在 Remote Buddy 按键映射中改选<strong>「自定义快捷键」</strong>，并通过内置虚拟键盘录入你自己在系统设置里绑定的按键组合即可。</li>
         </ol>
         <a class="text-link" href="https://support.apple.com/zh-cn/102650">Apple 官方 Mac 键盘快捷键说明</a>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="shortcut-conflicts">
+      <summary><span class="troubleshooting-question">为什么映射的快捷键触发了其他软件的弹窗或动作，或者 Fn+字母 只输入了普通字母？</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>先用 Mac 实体键盘按同一组快捷键，三步快速定位原因：</strong></p>
+        <ol>
+          <li><strong>实体键盘也触发了其他软件的动作或同样无效：</strong>说明这组快捷键已被 macOS 系统设置或某个常驻后台应用的全局热键截走，需要到冲突软件中关闭或改键。</li>
+          <li><strong>实体键盘正常，但遥控器把 <code>Fn + 字母</code>（如 <code>Fn+F</code>）打成了普通字母：</strong>属于 macOS 对软件合成 <code>Fn / 🌐</code> 组合键的系统限制（见下方说明），请改用标准修饰键组合（例如全屏用 <code>⌃⌘F</code>）。</li>
+          <li><strong>实体键盘正常，非 <code>Fn</code> 组合键在遥控器上无反应：</strong>请检查系统权限，并按<a class="text-link" href="#shortcut-hid-mode">HID 兼容模式说明</a>尝试为该条快捷键开启 HID 兼容模式；若当前光标位于密码框内，则会受<a class="text-link" href="#secure-input">安全输入</a>拦截。</li>
+        </ol>
+        <p><strong>常见截走全局热键的第三方软件与系统入口（对照排查）：</strong></p>
+        <ul>
+          <li><strong>即时通讯软件（QQ、微信、钉钉、飞书）：</strong>例如桌面端 <strong>QQ</strong> 默认将 <code>⌃⌘F</code> 绑定为「屏幕翻译」，会截走 macOS 原生的窗口全屏快捷键，导致按下 <code>⌃⌘F</code> 时弹出取色/截屏翻译浮层而不是全屏；<strong>微信</strong>默认的全局截屏或语音快捷键（如 <code>⌃⌘A</code>、<code>Fn</code> 等）也常与自定义快捷键冲突。建议打开对应软件的「设置 → 快捷键」逐项检查并清空或修改。</li>
+          <li><strong>输入法与语音工具：</strong>微信输入法、豆包输入法、搜狗输入法以及 macOS 输入源切换（<code>⌘Space</code> / <code>⌃Space</code>）常注册全局热键用于唤起语音、切换中英文或文字整理。</li>
+          <li><strong>效率启动器、剪贴板与截屏/窗口工具：</strong>Raycast、Alfred、Snipaste、CleanShot X、Paste、Magnet / Rectangle 等菜单栏常驻工具常占用 <code>⌥Space</code>、<code>⇧⌘C</code>、<code>⌃⌘F</code>、<code>⌃⌥方向键</code> 等高频组合键。</li>
+          <li><strong>macOS 系统快捷键：</strong>「系统设置 → 键盘 → 键盘快捷键…」中的聚焦搜索、截屏、调度中心、输入法与辅助功能快捷键会优先于普通应用生效（详见上一条<a class="text-link" href="#system-shortcuts">系统快捷键说明</a>）。</li>
+        </ul>
+        <p><strong>关于 <code>Fn / 🌐 + 字母键</code>（如 <code>Fn+F</code> 全屏）只输入字母的说明：</strong></p>
+        <p>macOS 13 及以上为苹果键盘提供了一批 <code>🌐 + 字母</code> 系统快捷键（如 <code>🌐+F</code> 切换全屏、<code>🌐+C</code> 打开控制中心）。这类组合依赖底层硬件 HID 键码，第三方软件通过标准事件接口合成的 <code>Fn + 字母</code> 无法触发系统 <code>🌐</code> 快捷键，通常会直接输入对应字母（<code>Fn + F1–F12</code> 与方向/翻页键不受此限制）。<strong>解决方法：</strong>改用对应的标准修饰键组合（例如窗口全屏用 <code>⌃⌘F</code> 替代 <code>Fn+F</code>），或在「系统设置 → 键盘 → 键盘快捷键…」中绑定标准修饰键后再映射到遥控器。</p>
       </div>
     </details>
 

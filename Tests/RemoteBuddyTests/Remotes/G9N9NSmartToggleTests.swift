@@ -339,6 +339,7 @@ struct G9N9NSmartToggleTests {
     @Test func playbackModeAnswerCancelsCaptureModeFallback() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, _) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -361,6 +362,7 @@ struct G9N9NSmartToggleTests {
     @Test func shortTapReopensHandsFreeAndSecondPress0x08StopsCleanly() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -422,6 +424,7 @@ struct G9N9NSmartToggleTests {
     @Test func secondPressAudioStart040302ClosesSessionInsteadOfReplacingStream() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -745,6 +748,7 @@ struct G9N9NSmartToggleTests {
     @Test func secondPress0x04FollowedBy0x08SendsSingleMicClose() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -776,6 +780,7 @@ struct G9N9NSmartToggleTests {
     @Test func retransmittedAudioStartDuringClosingKeepsWatchdogIntact() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -862,6 +867,7 @@ struct G9N9NSmartToggleTests {
     @Test func directAudioStartA3Firmware260SequenceReopensAndStopsOnSecondPress() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()

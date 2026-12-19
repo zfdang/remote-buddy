@@ -24,7 +24,7 @@ extension BridgeAppModel {
     }
 
     var hasActiveVirtualAudioSource: Bool {
-        voiceSession.isActive || voiceSession.pendingKeyRelease != nil ||
+        voiceSession.isActive || isStreaming || voiceSession.pendingKeyRelease != nil ||
             hasPendingBluetoothVoiceWork
     }
 

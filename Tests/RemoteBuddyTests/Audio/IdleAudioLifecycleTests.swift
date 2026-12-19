@@ -128,4 +128,35 @@ struct IdleAudioLifecycleTests {
             #expect(!model.shouldKeepVirtualAudioActive)
         }
     }
+
+    @Test func holdModeRemoteStopDoesNotTriggerVoiceTapIdleReleaseBeforeSessionEnds() async throws {
+        try await withModel { model, bridge in
+            let identifier = try #require(bridge.deviceIdentifier)
+            model.voiceSession.begin(deviceIdentifier: identifier)
+            model.beginVoiceSessionIfNeeded()
+            model.recordVoiceAudioReceipt(samples: Array(repeating: 1, count: 256), route: .virtualAudioDirect)
+
+            // Guard against premature release while isStreaming is still true even after voiceSession.end().
+            model.voiceSession.end()
+            #expect(model.shouldKeepVirtualAudioActive)
+
+            var onIdleCalled = false
+            let tapSession = VoiceTapSessionController(
+                setTriggerPressed: { _ in true },
+                enqueueAudio: { _ in },
+                drainAudio: { _, done in done() },
+                onFailure: { _ in Issue.record("Unexpected failure") },
+                onIdle: { onIdleCalled = true }
+            )
+            // Tap mode is disabled (.idle); stopVoice() must not invoke onIdle (voice_tap_idle).
+            #expect(!tapSession.stopVoice())
+            #expect(!onIdleCalled)
+            #expect(!tapSession.cancelVoiceWithoutStopTap())
+            #expect(!onIdleCalled)
+
+            // Once endVoiceSessionIfNeeded finishes, audio output may be released.
+            model.endVoiceSessionIfNeeded(flushAudio: false)
+            #expect(!model.shouldKeepVirtualAudioActive)
+        }
+    }
 }

@@ -259,8 +259,13 @@ final class VoiceTapSessionController {
             remoteEnded = true
             return true
         case .idle:
+            let hadPressedTrigger = triggerIsPressed
             releaseTriggerIfNeeded()
-            runIdleCompletions()
+            if hadPressedTrigger {
+                runIdleCompletions()
+            } else {
+                finishCleanupCompletions(success: !releaseRecoveryBlocked)
+            }
             return false
         }
     }
@@ -275,8 +280,13 @@ final class VoiceTapSessionController {
         pendingVoice = nil
         switch phase {
         case .idle:
+            let hadPressedTrigger = triggerIsPressed
             releaseTriggerIfNeeded()
-            runIdleCompletions()
+            if hadPressedTrigger {
+                runIdleCompletions()
+            } else {
+                finishCleanupCompletions(success: !releaseRecoveryBlocked)
+            }
             return false
         case .starting, .active, .draining, .stopping:
             generation &+= 1

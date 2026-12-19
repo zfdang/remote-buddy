@@ -1190,6 +1190,7 @@
 "onboarding.voice_tool.use_fn" = "改用 Fn/地球键";
 
 "shortcut.keyboard.main_key_required" = "请再选择一个普通按键，或只保留一个修饰键。";
+"shortcut.keyboard.fn_chord_warning" = "受 macOS 限制，软件模拟的 Fn/Globe 组合键（如 Fn+F）通常无法触发系统级 Globe 快捷键，可能会把字母本身直接输入出去；建议改用 ⌃⌘F 等标准组合快捷键。";
 
 "connection.voice_key.chord_help" = "下一步请在输入工具中设置相同组合键和所选录音方式，并避开其他应用已用的快捷键（推荐尽量不要用 Fn 键，Fn 容易被系统、微信等各类软件占用冲突）。";
 "connection.voice_key.chord_help.highlight" = "设置相同组合键和所选录音方式";

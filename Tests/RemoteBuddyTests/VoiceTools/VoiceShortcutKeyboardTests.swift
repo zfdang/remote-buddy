@@ -57,6 +57,13 @@ struct VoiceShortcutKeyboardTests {
         #expect(shortcut.modifierFlags.contains(.function))
         #expect(shortcut.keyCode == 9)
         #expect(draft.canUse(for: .mapping))
+        #expect(draft.validationHintKey(for: .mapping) == nil)
+        #expect(draft.advisoryHintKey(for: .mapping) == "shortcut.keyboard.fn_chord_warning")
+        // Function keys and standalone Fn should not trigger the Fn+letter advisory hint.
+        draft.select(.init("f11", keyCode: 103, label: "F11"), purpose: .mapping)
+        #expect(draft.advisoryHintKey(for: .mapping) == nil)
+        let standaloneFn = ShortcutKeyboardSelection(shortcut: StandaloneKeyboardModifier.function.shortcut)
+        #expect(standaloneFn.advisoryHintKey(for: .mapping) == nil)
         draft = ShortcutKeyboardSelection(shortcut: nil)
         draft.select(.init("caps_lock", keyCode: 57, label: "Caps Lock"), purpose: .mapping)
         #expect(draft.canUse(for: .mapping))

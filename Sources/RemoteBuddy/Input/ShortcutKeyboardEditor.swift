@@ -65,9 +65,25 @@ struct ShortcutKeyboardSelection {
         return VoiceKeyMode(configuredShortcut: shortcut) != nil
     }
 
+    private static let functionAndNavigationKeyCodes: Set<UInt16> = [
+        64, 79, 80, 90, 96, 97, 98, 99, 100, 101, 103, 105, 106, 107, 109, 111, 113, 118, 120, 122,
+        114, 115, 116, 117, 119, 121, 123, 124, 125, 126,
+    ]
+
     func validationHintKey(for purpose: ShortcutKeyboardPurpose) -> String? {
         guard key != nil || !modifiers.isEmpty, !canUse(for: purpose) else { return nil }
         return purpose == .voice ? "connection.voice_key.custom_unsupported" : "shortcut.keyboard.main_key_required"
+    }
+
+    func advisoryHintKey(for purpose: ShortcutKeyboardPurpose) -> String? {
+        guard purpose == .mapping,
+              canUse(for: purpose),
+              let shortcut,
+              shortcut.standaloneModifier == nil,
+              shortcut.modifierFlags.contains(.function),
+              !Self.functionAndNavigationKeyCodes.contains(shortcut.keyCode)
+        else { return nil }
+        return "shortcut.keyboard.fn_chord_warning"
     }
 
     @MainActor func displayName(using localization: LocalizationStore) -> String {
@@ -204,6 +220,7 @@ struct KeyboardShortcutEditor: View {
                     .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
             }
             if let hint = errorKey ?? selection.validationHintKey(for: purpose)
+                ?? selection.advisoryHintKey(for: purpose)
                 ?? (replacedFnSelection ? "voice.keyboard.fn_replaced" : nil)
                 ?? (matchesBaseVoiceMode ? "voice.keyboard.matches_base_voice" : nil) {
                 Text(localization.text(hint)).font(.caption).foregroundStyle(.orange)

@@ -1188,6 +1188,7 @@
 "onboarding.voice_tool.use_fn" = "Use Fn/Globe";
 
 "shortcut.keyboard.main_key_required" = "Choose a main key, or keep just one standalone modifier.";
+"shortcut.keyboard.fn_chord_warning" = "On macOS, software-simulated Fn/Globe combinations (such as Fn+F) usually cannot trigger system Globe hotkeys and may type the plain key instead. Prefer standard modifier shortcuts like ⌃⌘F.";
 
 "connection.voice_key.chord_help" = "Set the same chord and recording mode in your input tool in the next step, and avoid shortcuts already used by other apps (avoid Fn/Globe when possible, as it is often claimed by macOS or apps like WeChat).";
 "connection.voice_key.chord_help.highlight" = "Set the same chord and recording mode";

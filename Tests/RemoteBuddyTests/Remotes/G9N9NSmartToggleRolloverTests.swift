@@ -28,24 +28,24 @@ extension G9N9NSmartToggleTests {
         await flushAudio()
         #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
 
-        // 2. Incoming audio packets keep resetting the 4s stall watchdog.
+        // 2. Incoming audio packets keep resetting the 2s stall watchdog.
         let sampleAudioPacket = Data(repeating: 0x11, count: 20)
-        clock.advance(to: 5_000)
+        clock.advance(to: 3_500)
         bridge.handleAudio(sampleAudioPacket)
-        clock.advance(to: 8_500)
+        clock.advance(to: 5_000)
         bridge.handleAudio(sampleAudioPacket)
         #expect(bridge.streaming)
         #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
 
         // 3. Hardware silently stops sending audio (e.g. 0x011B 60s cutoff without AUDIO_STOP).
-        // At 3.5s elapsed: still streaming.
-        clock.advance(to: 12_000)
+        // At 1.5s elapsed: still streaming.
+        clock.advance(to: 6_500)
         #expect(bridge.streaming)
         #expect(!writtenCommands().contains(Data([0x0D, 0x00])))
         #expect(stallNotices.isEmpty)
 
-        // At 4.0s elapsed (8_500 + 4_000 = 12_500): watchdog sends MIC_CLOSE and ends session.
-        clock.advance(to: 12_500)
+        // At 2.0s elapsed (5_000 + 2_000 = 7_000): watchdog sends MIC_CLOSE and ends session.
+        clock.advance(to: 7_000)
         await flushAudio()
         #expect(!bridge.streaming)
         #expect(!model.isStreaming)
@@ -57,10 +57,10 @@ extension G9N9NSmartToggleTests {
         #expect(stallNotices.count == 1)
         #expect(stallNotices[0].tier == .error)
         #expect(!stallNotices[0].title.isEmpty)
-        #expect(stallNotices[0].text.contains("4"))
+        #expect(stallNotices[0].text.contains("2"))
     }
 
-    @Test func holdToTalkAudioStallWatchdogEndsSessionAfter4Seconds() async throws {
+    @Test func holdToTalkAudioStallWatchdogEndsSessionAfter2Seconds() async throws {
         let (model, bridge, clock, flushAudio, _, writtenCommands, _) = try makeSmartToggleFixture(
             voiceButtonMode: .holdToTalk
         )
@@ -77,12 +77,12 @@ extension G9N9NSmartToggleTests {
         await flushAudio()
         #expect(bridge.streaming)
 
-        // Before 4s: still streaming.
-        clock.advance(to: 4_500)
+        // Before 2s: still streaming.
+        clock.advance(to: 2_500)
         #expect(bridge.streaming)
 
-        // At 4s after start (1_000 + 4_000 = 5_000): watchdog sends MIC_CLOSE and stops streaming.
-        clock.advance(to: 5_000)
+        // At 2s after start (1_000 + 2_000 = 3_000): watchdog sends MIC_CLOSE and stops streaming.
+        clock.advance(to: 3_000)
         await flushAudio()
         #expect(!bridge.streaming)
         #expect(!model.isStreaming)
@@ -91,7 +91,7 @@ extension G9N9NSmartToggleTests {
         #expect(stallNotices.count == 1)
         #expect(stallNotices[0].tier == .error)
         #expect(!stallNotices[0].title.isEmpty)
-        #expect(stallNotices[0].text.contains("4"))
+        #expect(stallNotices[0].text.contains("2"))
     }
 
     @Test func longSessionWithContinuousAudioPacketsKeepsWatchdogAliveAcrossKeepalives() async throws {
@@ -104,7 +104,7 @@ extension G9N9NSmartToggleTests {
             bridge.stop()
         }
 
-        // Enter hands-free mode at t=1_450 with the default 4s audio-stall watchdog active.
+        // Enter hands-free mode at t=1_450 with the default 2s audio-stall watchdog active.
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
         await flushAudio()
         clock.advance(to: 1_300)
@@ -115,10 +115,10 @@ extension G9N9NSmartToggleTests {
         await flushAudio()
         #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridge.deviceIdentifier!))
 
-        // Feed audio packets every 2s across 24s (spanning two 10s MIC_EXTEND keepalives).
+        // Feed audio packets every 1s across 24s (spanning two 10s MIC_EXTEND keepalives).
         let sampleAudioPacket = Data(repeating: 0x11, count: 20)
-        for step in 1...12 {
-            clock.advance(to: 1_450 + UInt64(step) * 2_000)
+        for step in 1...24 {
+            clock.advance(to: 1_450 + UInt64(step) * 1_000)
             bridge.handleAudio(sampleAudioPacket)
         }
         await flushAudio()

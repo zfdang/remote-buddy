@@ -241,10 +241,11 @@ final class BluetoothRemoteBridge: NSObject {
     var microphoneOpened = false
     var microphoneClosePending = false
     var microphoneCloseSessionID: UInt8?
-    static let defaultAudioStallTimeout: TimeInterval = 4
+    static let defaultAudioStallTimeout: TimeInterval = 2
     var audioStallTimeout: TimeInterval? = defaultAudioStallTimeout
     var audioStallWatchdog: ScheduledOperation?
     var audioStallWatchdogToken: UUID?
+    var streamAudioPacketCount = 0
     var microphoneCloseWatchdog: ScheduledOperation?
     let scheduleMicrophoneClose: OperationScheduler
     var microphoneCloseWatchdogToken: UUID?

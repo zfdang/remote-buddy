@@ -218,8 +218,16 @@ extension BluetoothRemoteBridge {
                   self.streamStopWatchdog == nil
             else { return }
             self.cancelAudioStallWatchdog()
+            let elapsedMilliseconds: Int
+            if let startedAt = self.lastVoiceStartAt {
+                elapsedMilliseconds = max(0, Int(((self.nowUptime() - startedAt) * 1_000).rounded()))
+            } else {
+                elapsedMilliseconds = 0
+            }
+            let audioPackets = self.streamAudioPacketCount
             AppLogger.shared.write(
-                "ATVV AUDIO stall_timeout session=\(expectedSession) timeout_s=\(Int(timeout.rounded()))"
+                "ATVV AUDIO stall_timeout session=\(expectedSession) timeout_s=\(Int(timeout.rounded())) " +
+                    "elapsed_ms=\(elapsedMilliseconds) audio_packets=\(audioPackets)"
             )
             _ = self.requestMicrophoneClose()
             self.stopStreaming(reason: .audioStallTimeout)
@@ -269,6 +277,7 @@ extension BluetoothRemoteBridge {
         let wasStreaming = streaming
         let hadVoiceStartNotified = voiceStartNotified
         activeStreamSessionID = nil
+        streamAudioPacketCount = 0
         microphoneOpened = false
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
@@ -318,6 +327,7 @@ extension BluetoothRemoteBridge {
         hostOpenedStream = false
         sessionID = 0
         activeStreamSessionID = nil
+        streamAudioPacketCount = 0
         lastVoiceStartAt = nil
         lastVoiceStopAt = nil
         lastVoiceStartIsPhysicalPress = false
@@ -812,6 +822,7 @@ extension BluetoothRemoteBridge {
             self.voiceStartNotified = true
             self.delegate?.bluetoothBridgeDidStartVoice(self)
         }) else { return }
+        streamAudioPacketCount = 0
         lastVoiceStartAt = capturedStartAt
         lastVoiceStopAt = nil
         lastVoiceStartIsPhysicalPress = initiatedByPhysicalPress
@@ -840,6 +851,7 @@ extension BluetoothRemoteBridge {
         recordStreamStop(reason: reason)
         let stop = BluetoothVoiceStop(self)
         activeStreamSessionID = nil
+        streamAudioPacketCount = 0
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
         microphoneKeepaliveCount = 0
@@ -920,6 +932,7 @@ extension BluetoothRemoteBridge {
             startStreaming(initiatedByPhysicalPress: microphoneOpened || capabilities.interaction == 0x03)
             AppLogger.shared.write("ATVV STREAM implicit_audio_race")
         }
+        streamAudioPacketCount += 1
         scheduleAudioStallWatchdog()
 
         let accepted = audioDecoder.append(

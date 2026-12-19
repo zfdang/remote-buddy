@@ -159,4 +159,60 @@ struct IdleAudioLifecycleTests {
             #expect(!model.shouldKeepVirtualAudioActive)
         }
     }
+
+    @Test func holdModeBluetoothStopDrainsAudioBeforeReleasingVirtualOutput() async throws {
+        let clock = ControlledTestScheduler()
+        let output = VirtualAudioOutput(
+            logger: { _ in },
+            uptime: { Double(clock.now) / 1_000 },
+            scheduleDrainDeadline: clock.voiceSchedule
+        )
+        try await withModel(audioOutput: output) { model, bridge in
+            model.started = true
+            model.isAudioOutputReady = true
+            #expect(!model.voiceTapSession.isEnabled)
+
+            var releasedKeyWhileAudioReady = false
+            model.voiceKeyStateSetter = { _, isPressed in
+                if !isPressed {
+                    releasedKeyWhileAudioReady = model.isAudioOutputReady
+                }
+                return true
+            }
+            defer { model.voiceKeyStateSetter = nil }
+
+            let identifier = try #require(bridge.deviceIdentifier)
+            _ = model.voiceKeyLatch.transition(streaming: true)
+            model.heldVoiceKeyMode = .function
+            model.voiceSession.begin(deviceIdentifier: identifier)
+            model.beginVoiceSessionIfNeeded()
+            model.recordVoiceAudioReceipt(samples: Array(repeating: 1, count: 256), route: .virtualAudioDirect)
+            model.audio.output.registerPendingVoiceBuffer()
+
+            model.bluetoothBridgeDidStopVoice(bridge)
+
+            // Hold-mode remote stop must not trigger a premature voice_tap_idle teardown
+            // while queued audio is still draining and the dictation key is held.
+            #expect(!model.voiceSession.isActive)
+            #expect(model.isStreaming)
+            #expect(model.voiceKeyLatch.isHeld)
+            #expect(model.voiceSession.pendingKeyRelease?.deviceIdentifier == identifier)
+            #expect(model.isAudioOutputReady)
+            #expect(model.audio.pendingVirtualAudioRelease == nil)
+            #expect(model.shouldKeepVirtualAudioActive)
+            #expect(model.audio.output.pendingVoiceBufferCountForDiagnostics == 1)
+
+            clock.advance(to: 850)
+            try await waitForTestCondition("hold-mode drain finishes and releases key") {
+                model.voiceSession.pendingKeyRelease == nil && !model.isStreaming
+            }
+
+            #expect(releasedKeyWhileAudioReady)
+            #expect(!model.voiceKeyLatch.isHeld)
+            #expect(!model.isStreaming)
+            #expect(!model.shouldKeepVirtualAudioActive)
+            #expect(!model.isAudioOutputReady)
+            #expect(model.voiceSession.voiceAudioDeliveryDiagnostic.sessionEnded)
+        }
+    }
 }

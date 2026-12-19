@@ -467,7 +467,7 @@
         <ul>
           <li>Turn off the app's built-in switch first, then click <strong>Add App</strong> to add a custom entry for that same app and record the exact input box or area you prefer.</li>
           <li>Built-in and custom apps appear in one unified sorted list. Custom cards carry a <strong>Custom</strong> badge, always appear ahead of their built-in counterpart, and <strong>take precedence over built-in integrations</strong> whenever enabled.</li>
-          <li><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code>), which differs from the native desktop client even when the app name looks identical. If a built-in integration does not match your PWA, turn off the built-in switch (if present), click <strong>Add App</strong> to select the PWA, and record its input box.</li>
+          <li><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code> or <code>com.microsoft.edgemac.app.*</code>), which differs from the native desktop client even when the app name looks identical. If a built-in integration does not match your PWA, turn off the built-in switch (if present), click <strong>Add App</strong> to select the PWA, and record its input box.</li>
         </ul>
         <p><strong>Privacy &amp; Safety Boundaries:</strong> Recording and focusing read only public control metadata (role, labels, and relative geometry) and never inspect message or field contents. Password fields and Secure Input contexts are blocked from recording and focusing.</p>
       </div>
@@ -594,7 +594,7 @@
           <li><strong>macOS System Shortcuts:</strong> Bindings under <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts…</strong> (Spotlight, Screenshots, Mission Control, Input Sources, Accessibility) take precedence over regular app shortcuts (see <a class="text-link" href="#system-shortcuts">System Shortcuts</a> above).</li>
         </ul>
         <p><strong>Why <code>Fn / 🌐 + letter</code> chords (such as <code>Fn+F</code> for Full Screen) type a plain letter:</strong></p>
-        <p>macOS 13 and later include hardware-level <code>🌐 + letter</code> shortcuts (such as <code>🌐+F</code> to toggle full screen or <code>🌐+C</code> for Control Center). Software-synthesized <code>Fn + letter</code> events cannot trigger those system Globe shortcuts and usually type the letter into the frontmost app instead (<code>Fn + F1–F12</code> and navigation keys are unaffected). <strong>Workaround:</strong> Map the standard modifier equivalent instead (for example, <code>⌃⌘F</code> for full screen), or bind a standard modifier chord in <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts…</strong>.</p>
+        <p>macOS 13 and later include hardware-level <code>🌐 + letter</code> shortcuts (such as <code>🌐+F</code> to toggle full screen or <code>🌐+C</code> for Control Center). Software-synthesized <code>Fn + letter</code> events usually cannot trigger those system Globe shortcuts and may type the letter into the frontmost app instead (<code>Fn + F1–F12</code> and navigation keys are unaffected). <strong>Workaround:</strong> Map the standard modifier equivalent instead (for example, <code>⌃⌘F</code> for full screen), or bind a standard modifier chord in <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts…</strong>.</p>
       </div>
     </details>
 

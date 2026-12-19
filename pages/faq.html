@@ -467,7 +467,7 @@
         <ul>
           <li>先在列表中<strong>关闭该应用的内置集成开关</strong>，然后即可通过右上角<strong>「+ 添加应用」</strong>为同一个应用添加自定义配置并录制你想要的输入框或位置区域。</li>
           <li>所有集成应用会在同一列表中统一排序，自定义项带有<strong>「自定义」</strong>标记；当存在同应用的自定义项和内置项时，自定义项会<strong>排在前面</strong>，并在语音输入时<strong>优先于内置集成生效</strong>。</li>
-          <li><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code>）与官方桌面客户端属于不同应用，即使名称相同也不会自动匹配内置集成。遇到此类应用时，先关闭同名内置集成开关（若存在），再点击「+ 添加应用」选中该网页应用并录制输入框即可。</li>
+          <li><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code> 或 <code>com.microsoft.edgemac.app.*</code>）与官方桌面客户端属于不同应用，即使名称相同也不会自动匹配内置集成。遇到此类应用时，先关闭同名内置集成开关（若存在），再点击「+ 添加应用」选中该网页应用并录制输入框即可。</li>
         </ul>
         <p><strong>安全与隐私边界：</strong>录制与自动聚焦仅读取控件的角色、标签和窗口相对位置等公开元数据，不读取聊天或输入框正文；遇到密码框或系统安全输入状态时会自动拦截，不允许录制或聚焦。</p>
       </div>
@@ -594,7 +594,7 @@
           <li><strong>macOS 系统快捷键：</strong>「系统设置 → 键盘 → 键盘快捷键…」中的聚焦搜索、截屏、调度中心、输入法与辅助功能快捷键会优先于普通应用生效（详见上一条<a class="text-link" href="#system-shortcuts">系统快捷键说明</a>）。</li>
         </ul>
         <p><strong>关于 <code>Fn / 🌐 + 字母键</code>（如 <code>Fn+F</code> 全屏）只输入字母的说明：</strong></p>
-        <p>macOS 13 及以上为苹果键盘提供了一批 <code>🌐 + 字母</code> 系统快捷键（如 <code>🌐+F</code> 切换全屏、<code>🌐+C</code> 打开控制中心）。这类组合依赖底层硬件 HID 键码，第三方软件通过标准事件接口合成的 <code>Fn + 字母</code> 无法触发系统 <code>🌐</code> 快捷键，通常会直接输入对应字母（<code>Fn + F1–F12</code> 与方向/翻页键不受此限制）。<strong>解决方法：</strong>改用对应的标准修饰键组合（例如窗口全屏用 <code>⌃⌘F</code> 替代 <code>Fn+F</code>），或在「系统设置 → 键盘 → 键盘快捷键…」中绑定标准修饰键后再映射到遥控器。</p>
+        <p>macOS 13 及以上为苹果键盘提供了一批 <code>🌐 + 字母</code> 系统快捷键（如 <code>🌐+F</code> 切换全屏、<code>🌐+C</code> 打开控制中心）。这类组合依赖底层硬件 HID 键码，第三方软件通过标准事件接口合成的 <code>Fn + 字母</code> 通常无法触发系统 <code>🌐</code> 快捷键，可能会直接输入对应字母（<code>Fn + F1–F12</code> 与方向/翻页键不受此限制）。<strong>解决方法：</strong>改用对应的标准修饰键组合（例如窗口全屏用 <code>⌃⌘F</code> 替代 <code>Fn+F</code>），或在「系统设置 → 键盘 → 键盘快捷键…」中绑定标准修饰键后再映射到遥控器。</p>
       </div>
     </details>
 

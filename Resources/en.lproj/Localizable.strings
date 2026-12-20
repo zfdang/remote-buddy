@@ -1044,7 +1044,7 @@
 
 "remote.remove.action" = "Remove Device";
 "remote.remove.confirm_title" = "Remove this device?";
-"remote.remove.confirm_detail" = "Remove %@ and its saved button settings and gain from Remote Buddy, and stop automatically connecting to it (macOS Bluetooth pairing is not removed). Only remove this device if you no longer use it. For connection issues, forget and re-pair it in macOS Bluetooth Settings instead—no need to remove it here; reconnecting or running Add Device will keep its existing settings.";
+"remote.remove.confirm_detail" = "Remove %@ and its saved button settings and gain from Remote Buddy, and stop automatically connecting to it (macOS Bluetooth pairing is not removed). Only remove this device if you no longer use it. For connection issues, forget and re-pair it in macOS Bluetooth Settings instead—no need to remove it here. Reconnecting or running Add Device again will not create a duplicate for the same remote and will keep all existing settings.";
 
 "onboarding.action.skip" = "Skip Setup";
 

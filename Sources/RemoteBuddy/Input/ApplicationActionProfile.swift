@@ -19,6 +19,13 @@ struct CustomApplicationProfile: Codable, Equatable, Identifiable {
         self.bundleIdentifier = bundleIdentifier
         self.applicationPath = applicationPath
     }
+
+    var isInstalled: Bool {
+        if !applicationPath.isEmpty, FileManager.default.fileExists(atPath: applicationPath) {
+            return true
+        }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) != nil
+    }
 }
 
 enum PresetApplication: String, CaseIterable, Identifiable, Sendable {

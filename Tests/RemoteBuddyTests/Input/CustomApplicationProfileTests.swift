@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+@testable import RemoteBuddy
+
+@Suite("Custom application profile lifecycle") @MainActor
+struct CustomApplicationProfileTests {
+    @Test func removeCustomApplicationProfileDeletesEntryAndClearsDanglingReferencesAcrossRemotes() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.frontmostApplicationBundleIdentifier = { nil }
+
+        let primaryRemote = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let secondaryRemote = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(primaryRemote)
+
+        let removedAppID = settings.addCustomApplicationProfile(
+            CustomApplicationProfile(
+                displayName: "RemovedApp",
+                bundleIdentifier: "com.example.removed-app",
+                applicationPath: "/Applications/RemovedApp.app"
+            )
+        )
+        let keptAppID = settings.addCustomApplicationProfile(
+            CustomApplicationProfile(
+                displayName: "KeptApp",
+                bundleIdentifier: "com.example.kept-app",
+                applicationPath: "/Applications/KeptApp.app"
+            )
+        )
+
+        // Primary remote: single-click, double-click, and per-app override bound to removedAppID, plus one bound to keptAppID.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            for: .home,
+            trigger: .singleClick,
+            profileID: primaryRemote
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            for: .menu,
+            trigger: .doubleClick,
+            profileID: primaryRemote
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: keptAppID),
+            for: .tv,
+            trigger: .singleClick,
+            profileID: primaryRemote
+        )
+        settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            bundleID: "com.apple.Safari",
+            button: .back,
+            trigger: .longPress
+        )
+
+        // Secondary (non-selected) remote: single-click and long-press bound to removedAppID.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            for: .home,
+            trigger: .singleClick,
+            profileID: secondaryRemote
+        )
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            for: .menu,
+            trigger: .longPress,
+            profileID: secondaryRemote
+        )
+
+        #expect(settings.removeCustomApplicationProfile(id: UUID()) == false)
+        #expect(settings.removeCustomApplicationProfile(id: removedAppID) == true)
+
+        // Entry removed from list while unrelated entry remains.
+        #expect(settings.customApplicationProfiles.map(\.id) == [keptAppID])
+        #expect(settings.customApplicationProfile(id: removedAppID) == nil)
+        #expect(settings.customApplicationProfile(id: keptAppID)?.displayName == "KeptApp")
+
+        // Dangling references cleared on primary remote.
+        #expect(settings.configuredAction(for: .home, trigger: .singleClick).applicationProfileID == nil)
+        #expect(settings.configuredAction(for: .menu, trigger: .doubleClick).applicationProfileID == nil)
+        #expect(settings.configuredAction(for: .tv, trigger: .singleClick).applicationProfileID == keptAppID)
+        #expect(
+            settings.applicationButtonOverride(
+                for: .back,
+                trigger: .longPress,
+                profileID: primaryRemote,
+                applicationScope: .fixed("com.apple.Safari")
+            )?.applicationProfileID == nil
+        )
+
+        // Dangling references cleared on non-selected remote.
+        #expect(
+            settings.configuredAction(
+                for: .home,
+                trigger: .singleClick,
+                profileID: secondaryRemote,
+                applicationScope: .disabled
+            ).applicationProfileID == nil
+        )
+        #expect(
+            settings.configuredAction(
+                for: .menu,
+                trigger: .longPress,
+                profileID: secondaryRemote,
+                applicationScope: .disabled
+            ).applicationProfileID == nil
+        )
+
+        // Persisted cleanly across reload.
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.customApplicationProfiles.map(\.id) == [keptAppID])
+        #expect(reloaded.configuredAction(for: .home, trigger: .singleClick).applicationProfileID == nil)
+        #expect(reloaded.configuredAction(for: .tv, trigger: .singleClick).applicationProfileID == keptAppID)
+    }
+
+    @Test func isInstalledReflectsMissingApplicationPathAndUnknownBundleIdentifier() {
+        let missing = CustomApplicationProfile(
+            displayName: "GhostApp",
+            bundleIdentifier: "com.example.definitely-not-installed-remote-buddy-test",
+            applicationPath: "/Applications/DefinitelyNotInstalledRemoteBuddyTest.app"
+        )
+        #expect(missing.isInstalled == false)
+    }
+}

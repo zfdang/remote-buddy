@@ -234,6 +234,7 @@
 "custom_application.target" = "目标应用";
 "custom_application.not_configured" = "尚未选择应用";
 "custom_application.add" = "选择应用";
+"custom_application.remove_help" = "移除「%@」";
 "custom_application.test" = "测试打开应用";
 "custom_application.picker.title" = "选择要打开的应用";
 "settings.section.connection" = "遥控器连接";

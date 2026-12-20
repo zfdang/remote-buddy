@@ -265,6 +265,76 @@ private struct InlineURLEditor: View {
     }
 }
 
+private struct CustomApplicationProfileTile: View {
+    @EnvironmentObject private var localization: LocalizationStore
+
+    let profile: CustomApplicationProfile
+    let selected: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+
+    @State private var isHoveringDelete = false
+
+    var body: some View {
+        let installed = profile.isInstalled
+        let removeHelp = String(
+            format: localization.text("custom_application.remove_help"),
+            locale: localization.locale,
+            profile.displayName
+        )
+
+        ZStack(alignment: .topTrailing) {
+            Button(action: onSelect) {
+                HStack(spacing: 7) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "app")
+                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    Text(
+                        profile.displayName +
+                        (installed ? "" : localization.text("common.suffix.not_installed"))
+                    )
+                    .foregroundStyle(installed ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .padding(.leading, 10)
+                .padding(.trailing, 14)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .background(
+                    selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(selected ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.16))
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+
+            Button(action: onDelete) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(
+                        isHoveringDelete ? Color.white : Color.secondary,
+                        isHoveringDelete ? Color.red : Color(nsColor: .controlBackgroundColor)
+                    )
+                    .frame(width: 18, height: 18)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .offset(x: 5, y: -5)
+            .onHover { isHoveringDelete = $0 }
+            .help(removeHelp)
+            .accessibilityLabel(removeHelp)
+            .accessibilityIdentifier("custom-application.remove.\(profile.bundleIdentifier)")
+        }
+    }
+}
+
 extension SettingsView {
     func mappingTriggerEditor(
         _ button: RemoteButton,
@@ -720,17 +790,21 @@ extension SettingsView {
             }
 
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 150), spacing: 8)],
+                columns: [GridItem(.adaptive(minimum: 150), spacing: 10)],
                 alignment: .leading,
-                spacing: 8
+                spacing: 10
             ) {
                 ForEach(settings.customApplicationProfiles) { profile in
-                    profileSelectionButton(
-                        profile,
-                        selected: configured.applicationProfileID == profile.id
-                    ) {
-                        setMappingApplicationProfileID(profile.id, for: button, trigger: trigger)
-                    }
+                    CustomApplicationProfileTile(
+                        profile: profile,
+                        selected: configured.applicationProfileID == profile.id,
+                        onSelect: {
+                            setMappingApplicationProfileID(profile.id, for: button, trigger: trigger)
+                        },
+                        onDelete: {
+                            settings.removeCustomApplicationProfile(id: profile.id)
+                        }
+                    )
                 }
 
                 Button {
@@ -742,38 +816,11 @@ extension SettingsView {
                 }
                 .compatibilityButtonStyle(.standard)
             }
+            .padding(.top, 4)
+            .padding(.trailing, 4)
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func profileSelectionButton(
-        _ profile: CustomApplicationProfile,
-        selected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "app")
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                Text(profile.displayName)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 13, weight: selected ? .semibold : .regular))
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(
-                selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
-                in: RoundedRectangle(cornerRadius: 8)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(selected ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.16))
-            }
-        }
-        .buttonStyle(.plain)
     }
 
     private func holdRepeatSection(

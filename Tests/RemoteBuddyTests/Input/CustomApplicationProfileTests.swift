@@ -55,7 +55,16 @@ struct CustomApplicationProfileTests {
             trigger: .longPress
         )
 
-        // Secondary (non-selected) remote: single-click and long-press bound to removedAppID.
+        // Secondary (non-selected) remote: single-click, long-press, and per-app override bound to removedAppID.
+        settings.selectRemoteProfile(secondaryRemote)
+        settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            bundleID: "com.apple.Safari",
+            button: .back,
+            trigger: .doubleClick
+        )
+        settings.selectRemoteProfile(primaryRemote)
         settings.setBaseBinding(
             ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
             for: .home,
@@ -106,6 +115,14 @@ struct CustomApplicationProfileTests {
                 profileID: secondaryRemote,
                 applicationScope: .disabled
             ).applicationProfileID == nil
+        )
+        #expect(
+            settings.applicationButtonOverride(
+                for: .back,
+                trigger: .doubleClick,
+                profileID: secondaryRemote,
+                applicationScope: .fixed("com.apple.Safari")
+            )?.applicationProfileID == nil
         )
 
         // Persisted cleanly across reload.
@@ -182,6 +199,54 @@ struct CustomApplicationProfileTests {
             applicationPath: "/tmp"
         )
         #expect(nonBundleDirectory.isInstalled == false)
+
+        // A real system app bundle with matching bundle identifier is reported as installed.
+        let finder = CustomApplicationProfile(
+            displayName: "Finder",
+            bundleIdentifier: "com.apple.finder",
+            applicationPath: "/System/Library/CoreServices/Finder.app"
+        )
+        #expect(finder.isInstalled == true)
+    }
+
+    @Test func deleteConfirmationMessageFormatsSingleAndPluralInEnglishAndChinese() {
+        let enSettings = AppSettings(defaults: EphemeralUserDefaults())
+        enSettings.applicationLanguage = .english
+        let enStore = LocalizationStore(
+            settings: enSettings,
+            resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment
+        )
+        let enSingle = CustomApplicationEditorSection.deleteConfirmationMessage(
+            displayName: "Foo",
+            referenceCount: 1,
+            using: enStore
+        )
+        let enPlural = CustomApplicationEditorSection.deleteConfirmationMessage(
+            displayName: "Foo",
+            referenceCount: 3,
+            using: enStore
+        )
+        #expect(enSingle.contains("Foo") && enSingle.contains("1 button mapping"))
+        #expect(enPlural.contains("Foo") && enPlural.contains("3 button mappings"))
+
+        let zhSettings = AppSettings(defaults: EphemeralUserDefaults())
+        zhSettings.applicationLanguage = .simplifiedChinese
+        let zhStore = LocalizationStore(
+            settings: zhSettings,
+            resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment
+        )
+        let zhSingle = CustomApplicationEditorSection.deleteConfirmationMessage(
+            displayName: "Foo",
+            referenceCount: 1,
+            using: zhStore
+        )
+        let zhPlural = CustomApplicationEditorSection.deleteConfirmationMessage(
+            displayName: "Foo",
+            referenceCount: 3,
+            using: zhStore
+        )
+        #expect(zhSingle.contains("Foo") && zhSingle.contains("1 处按键映射"))
+        #expect(zhPlural.contains("Foo") && zhPlural.contains("3 处按键映射"))
     }
 
     @Test func customApplicationProfileReferenceCountCountsOnlyActiveReferencesAcrossRemotes() {

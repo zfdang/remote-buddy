@@ -323,11 +323,11 @@ private struct CustomApplicationProfileTile: View {
                         isHoveringDelete ? Color.white : Color.secondary,
                         isHoveringDelete ? Color.red : Color(nsColor: .controlBackgroundColor)
                     )
-                    .frame(width: 18, height: 18)
+                    .frame(width: 24, height: 24)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .offset(x: 4, y: -4)
+            .offset(x: 6, y: -6)
             .onHover { isHoveringDelete = $0 }
             .help(removeHelp)
             .accessibilityLabel(removeHelp)
@@ -336,7 +336,7 @@ private struct CustomApplicationProfileTile: View {
     }
 }
 
-private struct CustomApplicationEditorSection: View {
+struct CustomApplicationEditorSection: View {
     @ObservedObject var settings: AppSettings
     @EnvironmentObject private var localization: LocalizationStore
 
@@ -346,6 +346,34 @@ private struct CustomApplicationEditorSection: View {
 
     @State private var pendingDeleteProfile: CustomApplicationProfile?
     @State private var pendingDeleteReferenceCount = 0
+    @State private var installedByProfileID: [UUID: Bool] = [:]
+
+    @MainActor
+    static func deleteConfirmationMessage(
+        displayName: String,
+        referenceCount: Int,
+        using localization: LocalizationStore
+    ) -> String {
+        if referenceCount == 1 {
+            return String(
+                format: localization.text("custom_application.delete_confirm.message_single"),
+                locale: localization.locale,
+                displayName
+            )
+        }
+        return String(
+            format: localization.text("custom_application.delete_confirm.message"),
+            locale: localization.locale,
+            displayName,
+            referenceCount
+        )
+    }
+
+    private func refreshInstalledStates() {
+        installedByProfileID = Dictionary(
+            uniqueKeysWithValues: settings.customApplicationProfiles.map { ($0.id, $0.isInstalled) }
+        )
+    }
 
     var body: some View {
         let selectedProfile = settings.customApplicationProfile(id: configured.applicationProfileID)
@@ -382,7 +410,7 @@ private struct CustomApplicationEditorSection: View {
                 ForEach(settings.customApplicationProfiles) { profile in
                     CustomApplicationProfileTile(
                         profile: profile,
-                        installed: profile.isInstalled,
+                        installed: installedByProfileID[profile.id] ?? profile.isInstalled,
                         selected: configured.applicationProfileID == profile.id,
                         onSelect: {
                             onSelectProfile(profile.id)
@@ -406,11 +434,17 @@ private struct CustomApplicationEditorSection: View {
                 }
                 .compatibilityButtonStyle(.standard)
             }
-            .padding(.top, 6)
-            .padding(.trailing, 6)
+            .padding(.top, 8)
+            .padding(.trailing, 8)
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        .onAppear {
+            refreshInstalledStates()
+        }
+        .onChange(of: settings.customApplicationProfiles) { _, _ in
+            refreshInstalledStates()
+        }
         .confirmationDialog(
             localization.text("custom_application.delete_confirm.title"),
             isPresented: Binding(
@@ -429,20 +463,11 @@ private struct CustomApplicationEditorSection: View {
             }
         } message: {
             if let profile = pendingDeleteProfile {
-                if pendingDeleteReferenceCount == 1 {
-                    Text(String(
-                        format: localization.text("custom_application.delete_confirm.message_single"),
-                        locale: localization.locale,
-                        profile.displayName
-                    ))
-                } else {
-                    Text(String(
-                        format: localization.text("custom_application.delete_confirm.message"),
-                        locale: localization.locale,
-                        profile.displayName,
-                        pendingDeleteReferenceCount
-                    ))
-                }
+                Text(Self.deleteConfirmationMessage(
+                    displayName: profile.displayName,
+                    referenceCount: pendingDeleteReferenceCount,
+                    using: localization
+                ))
             }
         }
     }

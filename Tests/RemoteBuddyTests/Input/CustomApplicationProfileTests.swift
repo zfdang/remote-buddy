@@ -115,12 +115,72 @@ struct CustomApplicationProfileTests {
         #expect(reloaded.configuredAction(for: .tv, trigger: .singleClick).applicationProfileID == keptAppID)
     }
 
-    @Test func isInstalledReflectsMissingApplicationPathAndUnknownBundleIdentifier() {
+    @Test func removeCustomApplicationProfilePrunesNowRedundantApplicationOverrides() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.frontmostApplicationBundleIdentifier = { nil }
+
+        let remoteID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(remoteID)
+
+        let removedAppID = settings.addCustomApplicationProfile(
+            CustomApplicationProfile(
+                displayName: "RemovedApp",
+                bundleIdentifier: "com.example.removed-app",
+                applicationPath: "/Applications/RemovedApp.app"
+            )
+        )
+
+        // Base mapping is openCustomApplication (no target yet); Safari overrides with removedAppID.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: nil),
+            for: .home,
+            trigger: .singleClick,
+            profileID: remoteID
+        )
+        settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            bundleID: "com.apple.Safari",
+            button: .home,
+            trigger: .singleClick
+        )
+        #expect(
+            settings.applicationButtonOverride(
+                for: .home,
+                trigger: .singleClick,
+                profileID: remoteID,
+                applicationScope: .fixed("com.apple.Safari")
+            )?.applicationProfileID == removedAppID
+        )
+
+        #expect(settings.removeCustomApplicationProfile(id: removedAppID) == true)
+
+        // After clearing removedAppID, Safari's override equals the inherited base action and must be pruned.
+        #expect(
+            settings.applicationButtonOverride(
+                for: .home,
+                trigger: .singleClick,
+                profileID: remoteID,
+                applicationScope: .fixed("com.apple.Safari")
+            ) == nil
+        )
+    }
+
+    @Test func isInstalledRequiresMatchingBundleIdentifierAtPathOrWorkspace() {
         let missing = CustomApplicationProfile(
             displayName: "GhostApp",
             bundleIdentifier: "com.example.definitely-not-installed-remote-buddy-test",
             applicationPath: "/Applications/DefinitelyNotInstalledRemoteBuddyTest.app"
         )
         #expect(missing.isInstalled == false)
+
+        // An existing directory without a matching app bundle must not be treated as installed.
+        let nonBundleDirectory = CustomApplicationProfile(
+            displayName: "NotABundle",
+            bundleIdentifier: "com.example.definitely-not-installed-remote-buddy-test",
+            applicationPath: "/tmp"
+        )
+        #expect(nonBundleDirectory.isInstalled == false)
     }
 }

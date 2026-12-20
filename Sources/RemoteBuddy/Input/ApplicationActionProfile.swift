@@ -21,8 +21,11 @@ struct CustomApplicationProfile: Codable, Equatable, Identifiable {
     }
 
     var isInstalled: Bool {
-        if !applicationPath.isEmpty, FileManager.default.fileExists(atPath: applicationPath) {
-            return true
+        if !applicationPath.isEmpty {
+            let savedURL = URL(fileURLWithPath: applicationPath)
+            if Bundle(url: savedURL)?.bundleIdentifier == bundleIdentifier {
+                return true
+            }
         }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) != nil
     }

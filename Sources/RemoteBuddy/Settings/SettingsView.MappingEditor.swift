@@ -269,6 +269,7 @@ private struct CustomApplicationProfileTile: View {
     @EnvironmentObject private var localization: LocalizationStore
 
     let profile: CustomApplicationProfile
+    let installed: Bool
     let selected: Bool
     let onSelect: () -> Void
     let onDelete: () -> Void
@@ -276,7 +277,6 @@ private struct CustomApplicationProfileTile: View {
     @State private var isHoveringDelete = false
 
     var body: some View {
-        let installed = profile.isInstalled
         let removeHelp = String(
             format: localization.text("custom_application.remove_help"),
             locale: localization.locale,
@@ -313,6 +313,7 @@ private struct CustomApplicationProfileTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("custom-application.select.\(profile.bundleIdentifier)")
 
             Button(action: onDelete) {
                 Image(systemName: "xmark.circle.fill")
@@ -326,7 +327,7 @@ private struct CustomApplicationProfileTile: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .offset(x: 5, y: -5)
+            .offset(x: 4, y: -4)
             .onHover { isHoveringDelete = $0 }
             .help(removeHelp)
             .accessibilityLabel(removeHelp)
@@ -797,6 +798,7 @@ extension SettingsView {
                 ForEach(settings.customApplicationProfiles) { profile in
                     CustomApplicationProfileTile(
                         profile: profile,
+                        installed: profile.isInstalled,
                         selected: configured.applicationProfileID == profile.id,
                         onSelect: {
                             setMappingApplicationProfileID(profile.id, for: button, trigger: trigger)
@@ -816,8 +818,8 @@ extension SettingsView {
                 }
                 .compatibilityButtonStyle(.standard)
             }
-            .padding(.top, 4)
-            .padding(.trailing, 4)
+            .padding(.top, 6)
+            .padding(.trailing, 6)
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))

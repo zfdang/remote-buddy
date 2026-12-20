@@ -334,6 +334,55 @@ extension AppSettings {
         customApplicationProfiles[index] = profile
     }
 
+    private static func clearingCustomApplicationProfileID(
+        _ id: UUID,
+        in secondary: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]]
+    ) -> (updated: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]], changed: Bool) {
+        var updated = secondary
+        var changed = false
+        for (button, var triggers) in updated {
+            var buttonChanged = false
+            for (trigger, var binding) in triggers where binding.applicationProfileID == id {
+                binding.applicationProfileID = nil
+                triggers[trigger] = binding
+                buttonChanged = true
+            }
+            if buttonChanged {
+                updated[button] = triggers
+                changed = true
+            }
+        }
+        return (updated, changed)
+    }
+
+    private static func clearingCustomApplicationProfileID(
+        _ id: UUID,
+        in profiles: [String: ApplicationButtonProfile]
+    ) -> (updated: [String: ApplicationButtonProfile], changed: Bool) {
+        var updated = profiles
+        var changed = false
+        for (bundleID, var appProfile) in updated {
+            var profileChanged = false
+            for (buttonKey, var triggers) in appProfile.buttons {
+                var buttonChanged = false
+                for (triggerKey, var binding) in triggers where binding.applicationProfileID == id {
+                    binding.applicationProfileID = nil
+                    triggers[triggerKey] = binding
+                    buttonChanged = true
+                }
+                if buttonChanged {
+                    appProfile.buttons[buttonKey] = triggers
+                    profileChanged = true
+                }
+            }
+            if profileChanged {
+                updated[bundleID] = appProfile
+                changed = true
+            }
+        }
+        return (updated, changed)
+    }
+
     @discardableResult
     func removeCustomApplicationProfile(id: UUID) -> Bool {
         guard customApplicationProfiles.contains(where: { $0.id == id }) else {
@@ -342,62 +391,37 @@ extension AppSettings {
         customApplicationProfiles.removeAll { $0.id == id }
 
         withMappingEdit {
+            var selectedChanged = false
+
             let clearedSingleClick = buttonApplicationProfileIDs.filter { $0.value != id }
             if clearedSingleClick.count != buttonApplicationProfileIDs.count {
                 buttonApplicationProfileIDs = clearedSingleClick
+                selectedChanged = true
             }
 
-            var updatedSecondary = secondaryButtonBindings
-            var secondaryChanged = false
-            for (button, var triggers) in updatedSecondary {
-                var buttonChanged = false
-                for (trigger, var binding) in triggers where binding.applicationProfileID == id {
-                    binding.applicationProfileID = nil
-                    triggers[trigger] = binding
-                    buttonChanged = true
-                }
-                if buttonChanged {
-                    updatedSecondary[button] = triggers
-                    secondaryChanged = true
-                }
-            }
-            if secondaryChanged {
-                secondaryButtonBindings = updatedSecondary
+            let secondaryResult = Self.clearingCustomApplicationProfileID(id, in: secondaryButtonBindings)
+            if secondaryResult.changed {
+                secondaryButtonBindings = secondaryResult.updated
+                selectedChanged = true
             }
 
-            var updatedAppProfiles = applicationButtonProfiles
-            var appProfilesChanged = false
-            for (bundleID, var appProfile) in updatedAppProfiles {
-                var profileChanged = false
-                for (buttonKey, var triggers) in appProfile.buttons {
-                    var buttonChanged = false
-                    for (triggerKey, var binding) in triggers where binding.applicationProfileID == id {
-                        binding.applicationProfileID = nil
-                        triggers[triggerKey] = binding
-                        buttonChanged = true
-                    }
-                    if buttonChanged {
-                        appProfile.buttons[buttonKey] = triggers
-                        profileChanged = true
-                    }
-                }
-                if profileChanged {
-                    updatedAppProfiles[bundleID] = appProfile
-                    appProfilesChanged = true
-                }
-            }
-            if appProfilesChanged {
-                applicationButtonProfiles = updatedAppProfiles
+            let appProfilesResult = Self.clearingCustomApplicationProfileID(id, in: applicationButtonProfiles)
+            if appProfilesResult.changed {
+                applicationButtonProfiles = appProfilesResult.updated
+                selectedChanged = true
             }
 
+            if selectedChanged {
+                pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
+            }
+
+            var changedNonSelectedProfileIDs: [UUID] = []
             for index in remoteDeviceProfiles.indices {
                 if remoteDeviceProfiles[index].id == selectedRemoteProfileID {
                     continue
                 }
                 let mappings = remoteDeviceProfiles[index].mappings
                 var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
-                var parsedSecondary = mappings.parsedSecondaryButtonBindings
-                var parsedAppProfiles = mappings.parsedApplicationButtonProfiles
                 var remoteChanged = false
 
                 let filteredAppIDs = parsedAppIDs.filter { $0.value != id }
@@ -406,37 +430,20 @@ extension AppSettings {
                     remoteChanged = true
                 }
 
-                for (button, var triggers) in parsedSecondary {
-                    var buttonChanged = false
-                    for (trigger, var binding) in triggers where binding.applicationProfileID == id {
-                        binding.applicationProfileID = nil
-                        triggers[trigger] = binding
-                        buttonChanged = true
-                    }
-                    if buttonChanged {
-                        parsedSecondary[button] = triggers
-                        remoteChanged = true
-                    }
+                let remoteSecondary = Self.clearingCustomApplicationProfileID(
+                    id,
+                    in: mappings.parsedSecondaryButtonBindings
+                )
+                if remoteSecondary.changed {
+                    remoteChanged = true
                 }
 
-                for (bundleID, var appProfile) in parsedAppProfiles {
-                    var profileChanged = false
-                    for (buttonKey, var triggers) in appProfile.buttons {
-                        var buttonChanged = false
-                        for (triggerKey, var binding) in triggers where binding.applicationProfileID == id {
-                            binding.applicationProfileID = nil
-                            triggers[triggerKey] = binding
-                            buttonChanged = true
-                        }
-                        if buttonChanged {
-                            appProfile.buttons[buttonKey] = triggers
-                            profileChanged = true
-                        }
-                    }
-                    if profileChanged {
-                        parsedAppProfiles[bundleID] = appProfile
-                        remoteChanged = true
-                    }
+                let remoteAppProfiles = Self.clearingCustomApplicationProfileID(
+                    id,
+                    in: mappings.parsedApplicationButtonProfiles
+                )
+                if remoteAppProfiles.changed {
+                    remoteChanged = true
                 }
 
                 if remoteChanged {
@@ -447,10 +454,15 @@ extension AppSettings {
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: mappings.parsedButtonURLs,
                         buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
-                        secondaryButtonBindings: parsedSecondary,
-                        applicationButtonProfiles: parsedAppProfiles
+                        secondaryButtonBindings: remoteSecondary.updated,
+                        applicationButtonProfiles: remoteAppProfiles.updated
                     )
+                    changedNonSelectedProfileIDs.append(remoteDeviceProfiles[index].id)
                 }
+            }
+
+            for profileID in changedNonSelectedProfileIDs {
+                pruneAllMatchingApplicationOverrides(for: profileID)
             }
         }
 

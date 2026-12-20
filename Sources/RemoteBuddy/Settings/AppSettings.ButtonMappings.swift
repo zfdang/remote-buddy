@@ -383,6 +383,60 @@ extension AppSettings {
         return (updated, changed)
     }
 
+    private static func countCustomApplicationProfileReferences(
+        id: UUID,
+        singleClickBindings: [RemoteButton: ButtonAction],
+        singleClickAppIDs: [RemoteButton: UUID],
+        secondary: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]],
+        appProfiles: [String: ApplicationButtonProfile]
+    ) -> Int {
+        var count = 0
+        for (button, appID) in singleClickAppIDs
+            where appID == id && singleClickBindings[button] == .openCustomApplication {
+            count += 1
+        }
+        for triggers in secondary.values {
+            for binding in triggers.values
+                where binding.action == .openCustomApplication && binding.applicationProfileID == id {
+                count += 1
+            }
+        }
+        for appProfile in appProfiles.values {
+            for triggers in appProfile.buttons.values {
+                for binding in triggers.values
+                    where binding.action == .openCustomApplication && binding.applicationProfileID == id {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+
+    /// Counts active button mappings (across all triggers, per-app overrides, and remotes)
+    /// that currently reference `id` via `.openCustomApplication`.
+    func customApplicationProfileReferenceCount(id: UUID) -> Int {
+        var total = Self.countCustomApplicationProfileReferences(
+            id: id,
+            singleClickBindings: buttonBindings,
+            singleClickAppIDs: buttonApplicationProfileIDs,
+            secondary: secondaryButtonBindings,
+            appProfiles: applicationButtonProfiles
+        )
+        for profile in remoteDeviceProfiles where profile.id != selectedRemoteProfileID {
+            let mappings = profile.mappings
+            total += Self.countCustomApplicationProfileReferences(
+                id: id,
+                singleClickBindings: Self.defaultMappings(for: profile.model)
+                    .parsedButtonBindings
+                    .merging(mappings.parsedButtonBindings) { _, saved in saved },
+                singleClickAppIDs: mappings.parsedButtonApplicationProfileIDs,
+                secondary: mappings.parsedSecondaryButtonBindings,
+                appProfiles: mappings.parsedApplicationButtonProfiles
+            )
+        }
+        return total
+    }
+
     @discardableResult
     func removeCustomApplicationProfile(id: UUID) -> Bool {
         guard customApplicationProfiles.contains(where: { $0.id == id }) else {

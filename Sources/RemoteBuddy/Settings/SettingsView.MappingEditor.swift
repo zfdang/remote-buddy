@@ -336,6 +336,118 @@ private struct CustomApplicationProfileTile: View {
     }
 }
 
+private struct CustomApplicationEditorSection: View {
+    @ObservedObject var settings: AppSettings
+    @EnvironmentObject private var localization: LocalizationStore
+
+    let configured: ConfiguredButtonAction
+    let onSelectProfile: (UUID) -> Void
+    let onAddApp: () -> Void
+
+    @State private var pendingDeleteProfile: CustomApplicationProfile?
+    @State private var pendingDeleteReferenceCount = 0
+
+    var body: some View {
+        let selectedProfile = settings.customApplicationProfile(id: configured.applicationProfileID)
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(localization.text("custom_application.target"))
+                    .font(.system(size: 14, weight: .semibold))
+
+                if selectedProfile == nil {
+                    Text(localization.text("custom_application.not_configured"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.orange)
+                }
+
+                Spacer(minLength: 8)
+
+                if let profile = selectedProfile {
+                    Button(localization.text("custom_application.test")) {
+                        _ = KeyboardInjector.send(
+                            .openCustomApplication,
+                            applicationProfile: profile
+                        )
+                    }
+                    .compatibilityButtonStyle(.prominent)
+                }
+            }
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 150), spacing: 10)],
+                alignment: .leading,
+                spacing: 10
+            ) {
+                ForEach(settings.customApplicationProfiles) { profile in
+                    CustomApplicationProfileTile(
+                        profile: profile,
+                        installed: profile.isInstalled,
+                        selected: configured.applicationProfileID == profile.id,
+                        onSelect: {
+                            onSelectProfile(profile.id)
+                        },
+                        onDelete: {
+                            let refCount = settings.customApplicationProfileReferenceCount(id: profile.id)
+                            if refCount > 0 {
+                                pendingDeleteReferenceCount = refCount
+                                pendingDeleteProfile = profile
+                            } else {
+                                settings.removeCustomApplicationProfile(id: profile.id)
+                            }
+                        }
+                    )
+                }
+
+                Button(action: onAddApp) {
+                    Label(localization.text("custom_application.add"), systemImage: "plus")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .compatibilityButtonStyle(.standard)
+            }
+            .padding(.top, 6)
+            .padding(.trailing, 6)
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        .confirmationDialog(
+            localization.text("custom_application.delete_confirm.title"),
+            isPresented: Binding(
+                get: { pendingDeleteProfile != nil },
+                set: { if !$0 { pendingDeleteProfile = nil } }
+            )
+        ) {
+            Button(localization.text("common.action.delete"), role: .destructive) {
+                if let profile = pendingDeleteProfile {
+                    settings.removeCustomApplicationProfile(id: profile.id)
+                }
+                pendingDeleteProfile = nil
+            }
+            Button(localization.text("common.action.cancel"), role: .cancel) {
+                pendingDeleteProfile = nil
+            }
+        } message: {
+            if let profile = pendingDeleteProfile {
+                if pendingDeleteReferenceCount == 1 {
+                    Text(String(
+                        format: localization.text("custom_application.delete_confirm.message_single"),
+                        locale: localization.locale,
+                        profile.displayName
+                    ))
+                } else {
+                    Text(String(
+                        format: localization.text("custom_application.delete_confirm.message"),
+                        locale: localization.locale,
+                        profile.displayName,
+                        pendingDeleteReferenceCount
+                    ))
+                }
+            }
+        }
+    }
+}
+
 extension SettingsView {
     func mappingTriggerEditor(
         _ button: RemoteButton,
@@ -764,65 +876,16 @@ extension SettingsView {
         trigger: ButtonTrigger,
         configured: ConfiguredButtonAction
     ) -> some View {
-        let selectedProfile = settings.customApplicationProfile(id: configured.applicationProfileID)
-
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(localization.text("custom_application.target"))
-                    .font(.system(size: 14, weight: .semibold))
-
-                if selectedProfile == nil {
-                    Text(localization.text("custom_application.not_configured"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.orange)
-                }
-
-                Spacer(minLength: 8)
-
-                if let profile = selectedProfile {
-                    Button(localization.text("custom_application.test")) {
-                        _ = KeyboardInjector.send(
-                            .openCustomApplication,
-                            applicationProfile: profile
-                        )
-                    }
-                    .compatibilityButtonStyle(.prominent)
-                }
+        CustomApplicationEditorSection(
+            settings: settings,
+            configured: configured,
+            onSelectProfile: { profileID in
+                setMappingApplicationProfileID(profileID, for: button, trigger: trigger)
+            },
+            onAddApp: {
+                chooseCustomApplication(for: button, trigger: trigger)
             }
-
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 150), spacing: 10)],
-                alignment: .leading,
-                spacing: 10
-            ) {
-                ForEach(settings.customApplicationProfiles) { profile in
-                    CustomApplicationProfileTile(
-                        profile: profile,
-                        installed: profile.isInstalled,
-                        selected: configured.applicationProfileID == profile.id,
-                        onSelect: {
-                            setMappingApplicationProfileID(profile.id, for: button, trigger: trigger)
-                        },
-                        onDelete: {
-                            settings.removeCustomApplicationProfile(id: profile.id)
-                        }
-                    )
-                }
-
-                Button {
-                    chooseCustomApplication(for: button, trigger: trigger)
-                } label: {
-                    Label(localization.text("custom_application.add"), systemImage: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                }
-                .compatibilityButtonStyle(.standard)
-            }
-            .padding(.top, 6)
-            .padding(.trailing, 6)
-        }
-        .padding(12)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        )
     }
 
     private func holdRepeatSection(

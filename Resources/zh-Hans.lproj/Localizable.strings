@@ -235,6 +235,9 @@
 "custom_application.not_configured" = "尚未选择应用";
 "custom_application.add" = "选择应用";
 "custom_application.remove_help" = "移除「%@」";
+"custom_application.delete_confirm.title" = "确认移除此自定义应用？";
+"custom_application.delete_confirm.message_single" = "「%1$@」当前被 1 处按键映射使用。移除后，该按键将变为未选择应用状态。";
+"custom_application.delete_confirm.message" = "「%1$@」当前被 %2$d 处按键映射使用。移除后，这些按键将变为未选择应用状态。";
 "custom_application.test" = "测试打开应用";
 "custom_application.picker.title" = "选择要打开的应用";
 "settings.section.connection" = "遥控器连接";

@@ -183,4 +183,61 @@ struct CustomApplicationProfileTests {
         )
         #expect(nonBundleDirectory.isInstalled == false)
     }
+
+    @Test func customApplicationProfileReferenceCountCountsOnlyActiveReferencesAcrossRemotes() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.frontmostApplicationBundleIdentifier = { nil }
+
+        let primaryRemote = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let secondaryRemote = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(primaryRemote)
+
+        let appID = settings.addCustomApplicationProfile(
+            CustomApplicationProfile(
+                displayName: "TargetApp",
+                bundleIdentifier: "com.example.target-app",
+                applicationPath: "/Applications/TargetApp.app"
+            )
+        )
+        #expect(settings.customApplicationProfileReferenceCount(id: appID) == 0)
+
+        // 1: primary single-click
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            for: .home,
+            trigger: .singleClick,
+            profileID: primaryRemote
+        )
+        // 2: primary double-click
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            for: .menu,
+            trigger: .doubleClick,
+            profileID: primaryRemote
+        )
+        // 3: primary per-app override
+        settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            bundleID: "com.apple.Safari",
+            button: .back,
+            trigger: .longPress
+        )
+        // 4: secondary remote single-click
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            for: .tv,
+            trigger: .singleClick,
+            profileID: secondaryRemote
+        )
+        // Stale applicationProfileID on a button whose action changed away from .openCustomApplication must NOT be counted.
+        settings.setAction(.returnKey, for: .playPause)
+        settings.buttonApplicationProfileIDs[.playPause] = appID
+
+        #expect(settings.customApplicationProfileReferenceCount(id: appID) == 4)
+
+        #expect(settings.removeCustomApplicationProfile(id: appID) == true)
+        #expect(settings.customApplicationProfileReferenceCount(id: appID) == 0)
+    }
 }

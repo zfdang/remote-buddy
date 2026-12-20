@@ -609,22 +609,42 @@ extension AppSettings {
         }
     }
 
-    @discardableResult
-    func bindCompatibleHID(_ binding: RemoteHIDBinding, to profileID: UUID) -> Bool {
-        guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) else { return false }
-        let descriptor = RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model)
+    func canBindCompatibleHID(_ binding: RemoteHIDBinding, to profileID: UUID, manually: Bool) -> Bool {
+        guard let target = remoteDeviceProfiles.first(where: { $0.id == profileID }) else { return false }
+        let descriptor = RemoteCatalog.descriptor(for: target.model)
         guard descriptor.protocolFamily != nil,
               !binding.identity.isStandard || descriptor.standardHIDIdentity == binding.identity,
-              binding.identity.vendorID != 0, !binding.fingerprint.isEmpty,
-              !remoteDeviceProfiles.contains(where: {
-                  $0.id != profileID && $0.hidFingerprint == binding.fingerprint
-              }) else { return false }
-        var profile = remoteDeviceProfiles[index]
+              binding.identity.vendorID != 0, !binding.fingerprint.isEmpty else { return false }
+
+        let owners = remoteDeviceProfiles.filter { $0.id != profileID && $0.hidFingerprint == binding.fingerprint }
+        if owners.isEmpty { return true }
+        // Only the picker may consume an untouched HID-only discovery record.
+        guard manually, binding.identity == .xiaomi, target.bluetoothIdentifier != nil,
+              target.hidFingerprint == nil, owners.count == 1, let owner = owners.first else { return false }
+        return owner.bluetoothIdentifier == nil && (owner.model == .unknown || owner.model == target.model) &&
+            owner.customName.isEmpty && owner.compatibleHIDBinding == nil &&
+            owner.hidInputMode == nil && owner.voiceButtonMode == nil && gainDB(for: owner.id) == 10 &&
+            owner.mappings == Self.defaultMappings(for: owner.model)
+    }
+
+    @discardableResult
+    func bindCompatibleHID(_ binding: RemoteHIDBinding, to profileID: UUID, manually: Bool = false) -> Bool {
+        guard canBindCompatibleHID(binding, to: profileID, manually: manually),
+              let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) else { return false }
+        var profiles = remoteDeviceProfiles
+        var profile = profiles[index]
         profile.hidFingerprint = binding.fingerprint
         // Standard identities already belong to the built-in list.
         profile.compatibleHIDBinding = binding.identity.isStandard ? nil : binding
-        guard profile != remoteDeviceProfiles[index] else { return false }
-        remoteDeviceProfiles[index] = profile
+        guard profile != profiles[index] else { return false }
+        profiles[index] = profile
+        if let pendingIndex = profiles.firstIndex(where: { $0.id != profileID && $0.hidFingerprint == binding.fingerprint }) {
+            let pending = profiles[pendingIndex]
+            profiles[index].hardwareShortID = profile.hardwareShortID ?? pending.hardwareShortID
+            if selectedRemoteProfileID == pending.id { selectRemoteProfile(profileID) }
+            profiles.remove(at: pendingIndex)
+        }
+        remoteDeviceProfiles = profiles
         return true
     }
 
@@ -633,16 +653,18 @@ extension AppSettings {
         if let existing = remoteDeviceProfiles.first(where: { $0.bluetoothIdentifier == identifier }) {
             return existing.id
         }
-        let matching = remoteDeviceProfiles.indices.filter {
-            remoteDeviceProfiles[$0].bluetoothIdentifier == nil && remoteDeviceProfiles[$0].model == model
+        // Xiaomi HID discovery reports an unknown model until BLE identifies it.
+        // Count those fingerprints alongside exact matches, regardless of discovery order.
+        let isXiaomi = RemoteCatalog.descriptor(for: model).protocolFamily == .xiaomi
+        let candidates = remoteDeviceProfiles.indices.filter {
+            let profile = remoteDeviceProfiles[$0]
+            return profile.bluetoothIdentifier == nil && profile.hidFingerprint != nil &&
+                (profile.model == model || (isXiaomi && profile.model == .unknown))
         }
-        let matchingIndex = model.isATVVRemote
-            ? (matching.count == 1 ? matching.first : nil) : matching.first
         let emptyIndex = remoteDeviceProfiles.firstIndex {
-            $0.bluetoothIdentifier == nil && $0.model == .unknown &&
-                (!model.isATVVRemote || $0.hidFingerprint == nil)
+            $0.bluetoothIdentifier == nil && $0.hidFingerprint == nil && ($0.model == model || $0.model == .unknown)
         }
-        if let index = matchingIndex ?? emptyIndex {
+        if let index = candidates.count == 1 ? candidates.first : emptyIndex {
             remoteDeviceProfiles[index].bluetoothIdentifier = identifier
             if model != .unknown { remoteDeviceProfiles[index].model = model }
             seedDefaultApplicationProfilesIfNeeded(at: index)

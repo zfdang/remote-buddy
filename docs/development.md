@@ -247,6 +247,13 @@ fingerprint and a matching system name. Ambiguous or missing metadata leaves a
 manual Associate button device picker in the connection step; it never opens all
 keyboards to learn IDs. Normal connection and button validation remain required.
 
+When Xiaomi HID devices appear before BLE, both matching and unidentified
+HID-only profiles count toward the same candidate set. Only a unique candidate
+can be linked automatically. With several candidates, the picker shows a short
+fingerprint for each and can combine an untouched HID-only profile with the
+selected BLE profile. It cannot take a fingerprint from a paired device or
+discard a customized HID profile.
+
 Nonstandard VID/PID pairs are saved with the selected profile and used for future
 HID matching. Standard pairs only bind the fingerprint, without another whitelist
 entry. Removing or replacing a profile removes its old whitelist entry. Xiaomi

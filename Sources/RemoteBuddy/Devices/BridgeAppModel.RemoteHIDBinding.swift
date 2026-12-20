@@ -41,7 +41,7 @@ extension BridgeAppModel {
                 "REMOTE HID version_observed hid_version=\(String(format: "0x%04X", hidVersion)) source=iohid"
             )
         }
-        bindCompatibleRemote(candidate, profileID: profileID, select: false)
+        bindCompatibleRemote(candidate, profileID: profileID, manually: false)
     }
 
     private func availableCandidatesExcludingOtherProfiles(for profileID: UUID) -> [RemoteHIDCandidate] {
@@ -92,7 +92,7 @@ extension BridgeAppModel {
     }
 
     @discardableResult
-    func bindCompatibleRemote(_ candidate: RemoteHIDCandidate, profileID: UUID, select: Bool = true) -> Bool {
+    func bindCompatibleRemote(_ candidate: RemoteHIDCandidate, profileID: UUID, manually: Bool) -> Bool {
         guard let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
               settings.allowsSetupCandidate(hidFingerprint: candidate.id, model: profile.model),
               let identifier = profile.bluetoothIdentifier,
@@ -103,13 +103,13 @@ extension BridgeAppModel {
               RemoteHIDCandidate.available().contains(candidate),
               !isStreaming, !voiceKeyLatch.isHeld,
               !voiceTapSession.requiresCleanupBeforeMapping else { return false }
-        guard settings.bindCompatibleHID(candidate.binding, to: profileID) else {
+        guard settings.bindCompatibleHID(candidate.binding, to: profileID, manually: manually) else {
             return settings.remoteDeviceProfiles.contains {
                 $0.id == profileID && $0.hidFingerprint == candidate.id &&
                     ($0.compatibleHIDBinding == candidate.binding || candidate.binding.identity.isStandard)
             }
         }
-        if select { selectRemoteProfile(profileID) }
+        if manually { selectRemoteProfile(profileID) }
         if started { applyHIDSettings() }
         AppLogger.shared.write(
             "REMOTE HID binding_saved custom_identity=\(!candidate.binding.identity.isStandard) " +

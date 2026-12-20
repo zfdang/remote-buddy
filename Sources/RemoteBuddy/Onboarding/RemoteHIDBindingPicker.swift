@@ -16,7 +16,9 @@ struct RemoteHIDBindingPicker: View {
             List(candidates, selection: $selected) { candidate in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(candidate.name)
-                    Text(String(format: "%04X:%04X", candidate.binding.identity.vendorID, candidate.binding.identity.productID))
+                    let identity = candidate.binding.identity
+                    let ids = String(format: "%04X:%04X", identity.vendorID, identity.productID)
+                    Text(verbatim: ids + " · " + candidate.id.prefix(6).uppercased())
                         .font(.caption.monospaced()).foregroundStyle(.secondary)
                 }.tag(candidate.id)
             }.frame(minHeight: 180, maxHeight: 320)
@@ -29,7 +31,7 @@ struct RemoteHIDBindingPicker: View {
                 Spacer()
                 Button(localization.text("remote.hid_binding.save")) {
                     guard let candidate = candidates.first(where: { $0.id == selected }) else { return }
-                    if model.bindCompatibleRemote(candidate, profileID: profile.id) { dismiss() }
+                    if model.bindCompatibleRemote(candidate, profileID: profile.id, manually: true) { dismiss() }
                     else { failed = true }
                 }.buttonStyle(.borderedProminent).disabled(selected == nil || model.isStreaming)
                     .keyboardShortcut(.defaultAction)
@@ -40,9 +42,7 @@ struct RemoteHIDBindingPicker: View {
 
     private func refresh() {
         candidates = RemoteHIDCandidate.available().filter { candidate in
-            !model.settings.remoteDeviceProfiles.contains {
-                $0.id != profile.id && $0.hidFingerprint == candidate.id
-            }
+            model.settings.canBindCompatibleHID(candidate.binding, to: profile.id, manually: true)
         }
         if !candidates.contains(where: { $0.id == selected }) { selected = nil }
         failed = false

@@ -287,6 +287,80 @@ struct CompatibleRemoteBindingTests {
 @Suite("Xiaomi HID identity binding")
 @MainActor
 struct XiaomiHIDBindingTests {
+    @Test(arguments: [RemoteModel.rc001, .rc003, .unknown], [false, true])
+    func ambiguousHIDProfilesStaySeparateWhenBluetoothArrives(model: RemoteModel, reverse: Bool) throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let fingerprints = reverse ? ["B", "A"] : ["A", "B"]
+        for fingerprint in fingerprints {
+            _ = try #require(settings.registerHIDRemote(fingerprint: fingerprint))
+        }
+        let pending = settings.remoteDeviceProfiles
+        let identifier = UUID()
+        let id = settings.registerBluetoothRemote(identifier: identifier, model: model)
+        #expect(settings.remoteDeviceProfiles.filter { $0.id != id } == pending)
+        #expect(settings.remoteDeviceProfiles.first { $0.id == id }?.hidFingerprint == nil)
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.registerBluetoothRemote(identifier: identifier, model: model) == id)
+        #expect(reloaded.remoteDeviceProfiles == settings.remoteDeviceProfiles)
+    }
+
+    @Test(arguments: [RemoteModel.unknown, .rc003])
+    func onlyExplicitSelectionCanCombinePendingHIDAndBluetooth(secondModel: RemoteModel) throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let first = try #require(settings.registerHIDRemote(fingerprint: "A", model: .rc003))
+        let second = try #require(settings.registerHIDRemote(fingerprint: "B", model: secondModel))
+        let target = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        #expect(target != first && target != second)
+        settings.selectRemoteProfile(target)
+        settings.setAction(.commandCopy, for: .ok)
+        settings.selectRemoteProfile(second)
+        let binding = RemoteHIDBinding(identity: .xiaomi, fingerprint: "B")
+        #expect(!settings.bindCompatibleHID(binding, to: target))
+        #expect(settings.canBindCompatibleHID(binding, to: target, manually: true))
+        #expect(settings.bindCompatibleHID(binding, to: target, manually: true))
+        #expect(settings.selectedRemoteProfileID == target)
+        #expect(settings.action(for: .ok) == .commandCopy)
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.remoteDeviceProfiles.count == 2)
+        #expect(reloaded.profileID(forHIDFingerprint: "A") == first)
+        #expect(reloaded.profileID(forHIDFingerprint: "B") == target)
+        let other = reloaded.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        #expect(other == first)
+        #expect(!reloaded.bindCompatibleHID(binding, to: other, manually: true))
+    }
+
+    @Test func manualSelectionCannotDiscardPersonalizedOrPairedDevices() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let customized = try #require(settings.registerHIDRemote(fingerprint: "customized"))
+        settings.selectRemoteProfile(customized)
+        settings.setAction(.commandCopy, for: .ok)
+        _ = try #require(settings.registerHIDRemote(fingerprint: "paired"))
+        let target = settings.registerBluetoothRemote(identifier: UUID(), model: .rc001)
+        let other = settings.registerBluetoothRemote(identifier: UUID(), model: .rc001)
+        let paired = RemoteHIDBinding(identity: .xiaomi, fingerprint: "paired")
+        #expect(settings.bindCompatibleHID(paired, to: other, manually: true))
+        let before = settings.remoteDeviceProfiles
+        for binding in [paired, RemoteHIDBinding(identity: .xiaomi, fingerprint: "customized")] {
+            #expect(!settings.canBindCompatibleHID(binding, to: target, manually: true))
+            #expect(!settings.bindCompatibleHID(binding, to: target, manually: true))
+        }
+        #expect(settings.remoteDeviceProfiles == before)
+        #expect(settings.action(for: .ok) == .commandCopy)
+    }
+
+    @Test func uniqueHIDProfileKeepsItsSettingsWhenBluetoothArrives() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let hid = try #require(settings.registerHIDRemote(fingerprint: "only"))
+        settings.selectRemoteProfile(hid)
+        settings.setAction(.commandCopy, for: .ok)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        #expect(id == hid)
+        #expect(settings.selectedRemoteProfile?.model == .rc003)
+        #expect(settings.action(for: .ok) == .commandCopy)
+    }
+
     @Test(arguments: [false, true])
     func ambiguousBluetoothProfilesWaitForExplicitBinding(selectSecond: Bool) throws {
         let defaults = EphemeralUserDefaults()

@@ -368,6 +368,34 @@ struct CommonPhraseStorageTests {
         }
     }
 
+    @Test(arguments: [498, 499, 500])
+    func upgradingNearCapacityPreservesUserEntriesAndOnlyBindsAddedPhrases(count: Int) throws {
+        try run { store, defaults, _ in
+            let entries = (0..<count).map { phrase("user-\($0)") }
+            let saved = CommonPhraseArchive(entries: entries, bindings: ["ok": "user-1"])
+            try store.importData(JSONEncoder().encode(saved))
+            let original = try #require(defaults.data(forKey: "commonPhrases.archive.v2"))
+            var updated = bundled
+            updated.entries += [phrase("builtin-three"), phrase("builtin-four")]
+            updated.bindings["right"] = "builtin-three"
+            updated.bindings["down"] = "builtin-four"
+            let data = try JSONEncoder().encode(updated)
+            let upgraded = CommonPhraseStore(defaults: defaults, builtInData: data)
+            #expect(upgraded.isAvailable && !upgraded.loadFailed)
+            #expect(upgraded.archive.entries.count == 500)
+            #expect(upgraded.archive.entries.prefix(count).elementsEqual(entries))
+            #expect(upgraded.phrase(for: .ok)?.id == "user-1")
+            #expect(upgraded.phrase(for: .right)?.id == (count < 500 ? "builtin-three" : nil))
+            #expect(upgraded.phrase(for: .down)?.id == (count < 499 ? "builtin-four" : nil))
+            #expect(defaults.data(forKey: "commonPhrases.archive.v2") == original)
+            #expect(defaults.data(forKey: "commonPhrases.archive.v2.corrupt") == nil)
+
+            try upgraded.assign(.ok, to: "user-2")
+            let reopened = CommonPhraseStore(defaults: defaults, builtInData: data)
+            #expect(reopened.archive == upgraded.archive)
+        }
+    }
+
     @Test func entryLimitRejectsAnAdditionalPhraseWithoutLosingExistingEntries() throws {
         try run { store, _, _ in
             let full = CommonPhraseArchive(entries: (0..<500).map { phrase("user-\($0)") }, bindings: [:])

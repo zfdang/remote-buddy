@@ -49,6 +49,8 @@ struct CommonPhrase: Codable, Equatable, Identifiable {
 }
 
 struct CommonPhraseArchive: Codable, Equatable {
+    static let maximumEntryCount = 500
+
     var schemaVersion = 2
     var website: String?
     var github: String?
@@ -76,7 +78,7 @@ struct CommonPhraseArchive: Codable, Equatable {
     }
 
     func validate() throws {
-        guard schemaVersion == 2, entries.count <= 500,
+        guard schemaVersion == 2, entries.count <= Self.maximumEntryCount,
               entries.allSatisfy(\.isValid), Set(entries.map(\.id)).count == entries.count,
               Set(bindings.keys).isSubset(of: Set(CommonPhraseStore.buttons.map(\.rawValue))),
               bindings.values.allSatisfy({ id in entries.contains { $0.id == id } })
@@ -133,7 +135,7 @@ final class CommonPhraseStore: ObservableObject {
                 do {
                     var savedCandidate = try JSONDecoder().decode(CommonPhraseArchive.self, from: saved)
                     try savedCandidate.validate()
-                    let known = Set(savedCandidate.builtInIDs ?? savedCandidate.entries.filter { $0.id.hasPrefix("builtin-") }.map(\.id))
+                    let known = Set(savedCandidate.builtInIDs ?? []).union(savedCandidate.entries.map(\.id))
                     // Archives saved before `builtInBindingKeys` existed only offered `baseButtons`;
                     // treating them as known prevents re-filling a base key the user intentionally cleared.
                     let knownBindingKeys = Set(
@@ -142,7 +144,9 @@ final class CommonPhraseStore: ObservableObject {
                     savedCandidate.entries = savedCandidate.entries.compactMap { phrase in
                         phrase.id.hasPrefix("builtin-") ? builtIns.first { $0.id == phrase.id } : phrase
                     }
-                    savedCandidate.entries += builtIns.filter { !known.contains($0.id) }
+                    // Existing entries own their slots. Add new defaults in bundle order only while they fit.
+                    let remaining = CommonPhraseArchive.maximumEntryCount - savedCandidate.entries.count
+                    savedCandidate.entries += builtIns.lazy.filter { !known.contains($0.id) }.prefix(remaining)
                     savedCandidate.bindings = savedCandidate.bindings.filter { _, id in savedCandidate.entries.contains { $0.id == id } }
                     // Backfill default bindings only for keys newly added to the bundle
                     // that were neither previously offered nor targeting a deleted phrase.
@@ -152,7 +156,6 @@ final class CommonPhraseStore: ObservableObject {
                             savedCandidate.bindings[key] = defaultID
                         }
                     }
-                    try savedCandidate.validate()
                     candidate = savedCandidate
                 } catch {
                     defaults.set(saved, forKey: Self.defaultsKey + ".corrupt")

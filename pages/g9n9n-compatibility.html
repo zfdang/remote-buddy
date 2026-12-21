@@ -30,7 +30,7 @@
   <section id="batches" aria-labelledby="batches-title">
     <div class="downloads-head">
       <h1 class="section-title" id="batches-title">G9N9N / Google ATVV 遥控器硬件版本实测汇总</h1>
-      <p class="lead-sub">更新日期：2026-12-19。下表按实测样本列出身份字段、普通键通道、ATVV 语音支持、时长上限与来源。</p>
+      <p class="lead-sub">更新日期：2026-12-21。下表按实测样本列出身份字段、普通键通道、ATVV 语音支持、时长上限与来源。</p>
       <ul class="device-specs">
         <li><strong>身份字段</strong>：对应 App「设置 &gt; 遥控器连接 &gt; 硬件信息」；固件（FW）、软件（SW）、硬件（HW）为三个独立字段，<code>—</code> 表示该样本未采集到对应值。</li>
         <li><strong>普通键 — <code>IOHID</code></strong>：HID 报告实际长度与描述符声明一致（如 <code>Report ID 1</code> 完整 3B），由 macOS 公开系统 HID 直接上送，无需额外配置。</li>
@@ -152,21 +152,11 @@
             <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
             <td><code>ZTKA-IR57</code> / <code>V3.4.2.1</code> / <code>V1.04</code> / <code>PVT</code><br><span class="device-model-code"><code>Google TV Remote</code></span></td>
             <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
-            <td>支持（probe）</td>
-            <td>支持（probe）</td>
+            <td>支持</td>
+            <td>支持</td>
             <td>待测</td>
-            <td>G9N9N 外观；无公开 <code>IOHIDDevice</code>，Report ID <code>2</code> 为 2B 紧凑码 <code>01</code>–<code>0D</code>、音量走 Report ID <code>1</code> (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz）；全键手感与音质待实测。</td>
+            <td>G9N9N 外观（罕见非标准批次）；无公开 <code>IOHIDDevice</code>，Report ID <code>2</code> 为 2B 紧凑码 <code>01</code>–<code>0D</code>、音量走 Report ID <code>1</code> (6B)；8 kHz IMA-ADPCM / 134B 帧（升采样至 16 kHz），#374 用户已实测可用；因采样率仅 8 kHz 且非标准批次，不推荐新购。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/374">#374</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/376">PR #376</a></td>
-          </tr>
-          <tr>
-            <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
-            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code> · GY3LE 外观</span></td>
-            <td><code>IOHID</code>（仅 9 键）</td>
-            <td><span class="device-status is-planned">不支持</span></td>
-            <td><span class="device-status is-planned">不支持</span></td>
-            <td><strong>—</strong>（无音频流）</td>
-            <td><strong>GY3LE 外观</strong>（非 G9N9N 外观，右下角星号键）；音量±/静音/电源/星号 5 键按下无 BLE 码、仅松手发全零包；首集合声明 Keyboard (<code>0x01:0x06</code>) 易被 Karabiner 抢占；<code>GET_CAPS</code> 返回 10B (16 kHz/240B) 但语音键仅松手发 <code>00 02</code>、<code>MIC_OPEN</code> 无响应。</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/probe-detected-remotes.md">Probe 台账抓包</a></td>
           </tr>
         </tbody>
       </table>
@@ -174,7 +164,7 @@
 
     <div class="download-note" id="notice">
       <strong>判别要点：</strong>
-      同为 <code>18D1:9450</code> 或同为 <code>HID 0x0110</code>、甚至同报 <code>2A24=ZTKA-IR57</code> 的设备，实际报文与语音上限仍可能完全不同。连上 Mac 后可在<strong>设置 &gt; 遥控器连接 &gt; 硬件信息</strong>查看当前设备的「按键接入方式」、<code>HID 版本</code>、固件、软件与硬件版本，并结合 15 秒 / 60 秒长按实测确认；已验证样本来源链接见上表及 <a class="text-link" href="device.html">支持设备页面</a>。
+      同为 <code>18D1:9450</code> 或同为 <code>HID 0x0110</code> 的设备，实际报文与语音上限仍可能完全不同。连上 Mac 后可在<strong>设置 &gt; 遥控器连接 &gt; 硬件信息</strong>查看当前设备的「按键接入方式」、<code>HID 版本</code>、固件、软件与硬件版本，并结合 15 秒 / 60 秒长按实测确认；已验证样本来源链接见上表及 <a class="text-link" href="device.html">支持设备页面</a>。
     </div>
   </section>
 

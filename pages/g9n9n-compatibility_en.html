@@ -30,7 +30,7 @@
   <section id="batches" aria-labelledby="batches-title">
     <div class="downloads-head">
       <h1 class="section-title" id="batches-title">G9N9N / Google ATVV Hardware Test Matrix</h1>
-      <p class="lead-sub">Updated 2026-12-19. Summary of observed BLE/DIS identity fields, ordinary button paths, ATVV voice capabilities, duration caps, and source reports.</p>
+      <p class="lead-sub">Updated 2026-12-21. Summary of observed BLE/DIS identity fields, ordinary button paths, ATVV voice capabilities, duration caps, and source reports.</p>
       <ul class="device-specs">
         <li><strong>Identity fields</strong>: Matches <strong>Settings &gt; Connection &gt; Hardware info</strong>; Firmware (FW), Software (SW), and Hardware (HW) are separate DIS/system fields, and <code>—</code> means that field was not captured in the sample.</li>
         <li><strong>Buttons — <code>IOHID</code></strong>: HID payload length matches the descriptor declaration (e.g. full 3B <code>Report ID 1</code>), delivered directly to public macOS <code>IOHID</code> with no extra configuration.</li>
@@ -152,21 +152,11 @@
             <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
             <td><code>ZTKA-IR57</code> / <code>V3.4.2.1</code> / <code>V1.04</code> / <code>PVT</code><br><span class="device-model-code"><code>Google TV Remote</code></span></td>
             <td><span class="device-status is-supported">BTLEServer Log (14 keys)</span></td>
-            <td>Supported (probe)</td>
-            <td>Supported (probe)</td>
+            <td>Supported</td>
+            <td>Supported</td>
             <td>Untested</td>
-            <td>G9N9N shell; no public <code>IOHIDDevice</code>; Report ID <code>2</code> compact 2B codes <code>01</code>–<code>0D</code>, volume on Report ID <code>1</code> (6B); 8 kHz IMA-ADPCM / 134B frames upsampled to 16 kHz.</td>
+            <td>G9N9N shell (uncommon non-standard batch); no public <code>IOHIDDevice</code>; Report ID <code>2</code> compact 2B codes <code>01</code>–<code>0D</code>, volume on Report ID <code>1</code> (6B); 8 kHz IMA-ADPCM / 134B frames upsampled to 16 kHz; confirmed working by the #374 user, not recommended for new purchases due to 8 kHz audio.</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/374">#374</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/376">PR #376</a></td>
-          </tr>
-          <tr>
-            <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
-            <td><code>ZTKA-IR57</code> / <code>26.5</code> / <code>V1.02</code> / <code>PVT</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Google TV Remote</code> · GY3LE shell</span></td>
-            <td><code>IOHID</code> (9 keys only)</td>
-            <td><span class="device-status is-planned">Unsupported</span></td>
-            <td><span class="device-status is-planned">Unsupported</span></td>
-            <td><strong>—</strong> (no audio stream)</td>
-            <td><strong>GY3LE shell</strong> (not G9N9N; star key at bottom-right); Volume±/Mute/Power/Star emit no BLE press code (zero-filled release only); top Keyboard collection (<code>0x01:0x06</code>) intercepted by Karabiner; <code>GET_CAPS</code> returns 10B (16 kHz/240B) but voice sends <code>00 02</code> on release only and <code>MIC_OPEN</code> gets no response.</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/probe-detected-remotes.md">Probe ledger capture</a></td>
           </tr>
         </tbody>
       </table>
@@ -174,7 +164,7 @@
 
     <div class="download-note" id="notice">
       <strong>Identification Notes:</strong>
-      Units sharing <code>18D1:9450</code>, <code>HID 0x0110</code>, or even <code>2A24=ZTKA-IR57</code> can still differ completely in button payload size and ATVV session limits. Check <strong>Settings &gt; Connection &gt; Hardware info</strong> for Button Integration, <code>HID version</code>, firmware, software, and hardware fields, and verify with a hold recording past 15s / 60s. See also the <a class="text-link" href="device_en.html">Supported Remotes page</a>.
+      Units sharing <code>18D1:9450</code> or <code>HID 0x0110</code> can still differ completely in button payload size and ATVV session limits. Check <strong>Settings &gt; Connection &gt; Hardware info</strong> for Button Integration, <code>HID version</code>, firmware, software, and hardware fields, and verify with a hold recording past 15s / 60s. See also the <a class="text-link" href="device_en.html">Supported Remotes page</a>.
     </div>
   </section>
 

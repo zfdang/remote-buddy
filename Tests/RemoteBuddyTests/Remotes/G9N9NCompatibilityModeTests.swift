@@ -965,6 +965,7 @@ struct G9N9NCompatibilityModeTests {
         defer { monitor.stop() }
 
         // 2-byte Report ID 1 (G9N9N A0 / FW 26.7): OK press (07 00) and release (00 00).
+        // OK has a default long-press binding, so singleClick fires on release.
         monitor.handleBluetoothOnlyBTLEServerLogReport(
             reportID: 1,
             data: Data([0x07, 0x00]),
@@ -972,8 +973,7 @@ struct G9N9NCompatibilityModeTests {
         )
         #expect(active == [.ok])
         #expect(observed.last == [.ok])
-        #expect(actions.count == 1)
-        #expect(actions.last?.0 == .ok && actions.last?.1 == .space)
+        #expect(actions.isEmpty)
 
         monitor.handleBluetoothOnlyBTLEServerLogReport(
             reportID: 1,
@@ -981,6 +981,8 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote
         )
         #expect(active.isEmpty)
+        #expect(actions.count == 1)
+        #expect(actions.last?.0 == .ok && actions.last?.1 == .space)
 
         // 2-byte Report ID 1 D-pad Up (03 00) and release (00 00).
         monitor.handleBluetoothOnlyBTLEServerLogReport(
@@ -990,6 +992,8 @@ struct G9N9NCompatibilityModeTests {
         )
         #expect(active == [.up])
         #expect(observed.last == [.up])
+        #expect(actions.count == 2)
+        #expect(actions.last?.0 == .up && actions.last?.1 == .arrowUp)
         monitor.handleBluetoothOnlyBTLEServerLogReport(
             reportID: 1,
             data: Data([0x00, 0x00]),
@@ -1010,6 +1014,8 @@ struct G9N9NCompatibilityModeTests {
             model: .chromecastVoiceRemote
         )
         #expect(active.isEmpty)
+        #expect(actions.count == 3)
+        #expect(actions.last?.0 == .ok && actions.last?.1 == .space)
 
         // Out-of-range index on Report ID 1 is still rejected.
         let actionCountBeforeInvalid = actions.count

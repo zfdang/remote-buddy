@@ -30,26 +30,26 @@ struct CustomApplicationProfileTests {
 
         // Primary remote: single-click, double-click, and per-app override bound to removedAppID, plus one bound to keptAppID.
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             for: .home,
             trigger: .singleClick,
             profileID: primaryRemote
         )
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             for: .menu,
             trigger: .doubleClick,
             profileID: primaryRemote
         )
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: keptAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: keptAppID),
             for: .tv,
             trigger: .singleClick,
             profileID: primaryRemote
         )
         settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
         settings.setApplicationScopedAction(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             bundleID: "com.apple.Safari",
             button: .back,
             trigger: .longPress
@@ -59,20 +59,20 @@ struct CustomApplicationProfileTests {
         settings.selectRemoteProfile(secondaryRemote)
         settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
         settings.setApplicationScopedAction(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             bundleID: "com.apple.Safari",
             button: .back,
             trigger: .doubleClick
         )
         settings.selectRemoteProfile(primaryRemote)
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             for: .home,
             trigger: .singleClick,
             profileID: secondaryRemote
         )
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             for: .menu,
             trigger: .longPress,
             profileID: secondaryRemote
@@ -150,14 +150,14 @@ struct CustomApplicationProfileTests {
 
         // Base mapping is openCustomApplication (no target yet); Safari overrides with removedAppID.
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: nil),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: nil),
             for: .home,
             trigger: .singleClick,
             profileID: remoteID
         )
         settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
         settings.setApplicationScopedAction(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: removedAppID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: removedAppID),
             bundleID: "com.apple.Safari",
             button: .home,
             trigger: .singleClick
@@ -269,14 +269,14 @@ struct CustomApplicationProfileTests {
 
         // 1: primary single-click
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: appID),
             for: .home,
             trigger: .singleClick,
             profileID: primaryRemote
         )
         // 2: primary double-click
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: appID),
             for: .menu,
             trigger: .doubleClick,
             profileID: primaryRemote
@@ -284,14 +284,14 @@ struct CustomApplicationProfileTests {
         // 3: primary per-app override
         settings.addApplicationButtonProfile(bundleID: "com.apple.Safari", name: "Safari")
         settings.setApplicationScopedAction(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: appID),
             bundleID: "com.apple.Safari",
             button: .back,
             trigger: .longPress
         )
         // 4: secondary remote single-click
         settings.setBaseBinding(
-            ConfiguredButtonAction(action: .openCustomApplication, applicationProfileID: appID),
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: appID),
             for: .tv,
             trigger: .singleClick,
             profileID: secondaryRemote

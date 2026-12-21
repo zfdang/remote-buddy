@@ -1160,13 +1160,31 @@ struct G9N9NCompatibilityModeTests {
                 HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
             }
         )
+        let mockLogInputPipe = Pipe()
+        let mockProcessLaunched = OSAllocatedUnfairLock(initialState: false)
         model.bluetoothLoggingProfileStatusProvider = { .installed }
+        model.btleServerReportLogSourceFactory = { peripherals, diagnosticLogger, onReport, onRedactedReport in
+            BTLEServerReportLogSource(
+                peripherals: peripherals,
+                diagnosticLogger: diagnosticLogger,
+                onReport: onReport,
+                onRedactedReport: onRedactedReport,
+                makeProcess: {
+                    mockProcessLaunched.withLock { $0 = true }
+                    let process = Process()
+                    process.executableURL = URL(fileURLWithPath: "/bin/cat")
+                    process.standardInput = mockLogInputPipe
+                    return process
+                }
+            )
+        }
         model.isConnected = true
         model.connectedRemoteProfileIDs = [googleID]
         model.started = true
         defer {
             model.setG9N9NBluetoothLogRecoveryEnabled(false)
             model.stop()
+            try? mockLogInputPipe.fileHandleForWriting.close()
         }
 
         let probe = OnboardingInteractionProbe(openURL: { _ in })
@@ -1194,6 +1212,10 @@ struct G9N9NCompatibilityModeTests {
         model.setG9N9NBluetoothLogRecoveryEnabled(true)
         await model.bluetoothLoggingProfileRefreshTask?.value
         #expect(model.bluetoothLoggingProfileStatus == .installed)
+        #expect(model.btleServerReportLogSource != nil)
+        try await waitForTestCondition("mock BTLE log process launched") {
+            mockProcessLaunched.withLock { $0 }
+        }
         #expect(model.btleLogMonitors[googleID] != nil)
         // Use the production makeHIDMonitor wiring with simulated runtime permissions for headless CI.
         model.btleLogMonitors[googleID]?.stop()

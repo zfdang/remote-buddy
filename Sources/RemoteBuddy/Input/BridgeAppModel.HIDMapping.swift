@@ -754,19 +754,19 @@ extension BridgeAppModel {
         }
         btleServerReportLogGeneration &+= 1
         let generation = btleServerReportLogGeneration
-        let source = BTLEServerReportLogSource(
-            peripherals: chromecastPeripherals,
-            diagnosticLogger: { message in
+        let source = btleServerReportLogSourceFactory(
+            chromecastPeripherals,
+            { message in
                 DispatchQueue.main.async {
                     AppLogger.shared.write(message)
                 }
             },
-            onReport: { [weak self] attributed in
+            { [weak self] attributed in
                 MainActor.assumeIsolated {
                     self?.handleAttributedBTLEServerReport(attributed, sourceGeneration: generation)
                 }
             },
-            onRedactedReport: { [weak self] observation in
+            { [weak self] observation in
                 MainActor.assumeIsolated {
                     self?.handleRedactedBTLEServerReport(observation, sourceGeneration: generation)
                 }

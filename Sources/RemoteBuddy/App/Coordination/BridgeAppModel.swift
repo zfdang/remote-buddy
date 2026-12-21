@@ -128,6 +128,19 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         set { devicePresentation.vendorGATTButtonObservedProfileIDs = newValue }
     }
     var btleServerReportLogSource: BTLEServerReportLogSource?
+    var btleServerReportLogSourceFactory: (
+        Set<UUID>,
+        @escaping @Sendable (String) -> Void,
+        @escaping @Sendable (BTLEServerReportLog.AttributedReport) -> Void,
+        @escaping @Sendable (BTLEServerReportLog.RedactedObservation) -> Void
+    ) -> BTLEServerReportLogSource = { peripherals, diagnosticLogger, onReport, onRedactedReport in
+        BTLEServerReportLogSource(
+            peripherals: peripherals,
+            diagnosticLogger: diagnosticLogger,
+            onReport: onReport,
+            onRedactedReport: onRedactedReport
+        )
+    }
     var btleServerReportLogGeneration: UInt64 = 0
     var bluetoothLoggingProfileStatusGeneration: UInt64 = 0
     var bluetoothLoggingProfileRefreshTask: Task<Void, Never>?

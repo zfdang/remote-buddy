@@ -42,10 +42,22 @@ final class GoogleATVVHIDAdapter: RemoteHIDProtocolAdapter {
                 voiceHoldChanged: nil
             )
         }
+        // Bluetooth-only log recovery has no IOHID descriptor; reuse the built-in indexed
+        // Consumer layout for 1-2 byte Report ID 1 payloads (which BTLEServerReportLog already
+        // attributed to a configured Google remote and validated, and which cannot collide with
+        // 6-byte ZTKA-IR57 Report ID 1 or Report ID 2).
+        let effectiveDescriptor: Data? = if descriptor == nil,
+           origin == .btleServerLog,
+           reportID == 1,
+           (1...2).contains(normalizedData.count) {
+            G9N9NProtocol.indexedConsumerDescriptor
+        } else {
+            descriptor
+        }
         guard let usages = G9N9NProtocol.usages(
             reportID: reportID,
             data: normalizedData,
-            descriptor: descriptor,
+            descriptor: effectiveDescriptor,
             payloadOnly: payloadOnly,
             model: model
         ) else {

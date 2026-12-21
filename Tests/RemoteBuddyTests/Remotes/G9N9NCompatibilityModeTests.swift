@@ -919,6 +919,121 @@ struct G9N9NCompatibilityModeTests {
         #expect(actions == [.arrowUp])
     }
 
+    @Test func bleOnlyBTLEServerLogDecodesIndexedReport1WithoutIOHIDDescriptor() throws {
+        let defaults = EphemeralUserDefaults()
+
+        let settings = AppSettings(defaults: defaults)
+        let googleID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(googleID)
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: googleID)
+        settings.completeOnboarding()
+        settings.frontmostApplicationBundleIdentifier = { nil }
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .space, shortcut: nil),
+            for: .ok,
+            trigger: .singleClick,
+            profileID: googleID
+        )
+
+        var actions: [(RemoteButton, ButtonAction)] = []
+        var observed: [Set<RemoteButton>] = []
+        var active = Set<RemoteButton>()
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            enabledFamilies: .allSupported,
+            profileID: googleID,
+            targetFingerprint: nil,
+            runtimePermissions: { true },
+            nativeSuppressionAvailable: { true },
+            actionPerformer: { button, _, configured in
+                actions.append((button, configured.action))
+                return true
+            },
+            diagnosticLogger: { _ in }
+        )
+        monitor.onButtonPressed = { id, fingerprint, _ in
+            #expect(fingerprint == nil)
+            guard let id else { return nil }
+            return (id, true)
+        }
+        monitor.onObservedButtonReport = { _, buttons in
+            observed.append(buttons)
+        }
+        monitor.onActiveButtons = { _, buttons in
+            active = buttons
+        }
+        defer { monitor.stop() }
+
+        // 2-byte Report ID 1 (G9N9N A0 / FW 26.7): OK press (07 00) and release (00 00).
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x07, 0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active == [.ok])
+        #expect(observed.last == [.ok])
+        #expect(actions.count == 1)
+        #expect(actions.last?.0 == .ok && actions.last?.1 == .space)
+
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x00, 0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active.isEmpty)
+
+        // 2-byte Report ID 1 D-pad Up (03 00) and release (00 00).
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x03, 0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active == [.up])
+        #expect(observed.last == [.up])
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x00, 0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active.isEmpty)
+
+        // 1-byte shortened Report ID 1 also decodes cleanly.
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x07]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active == [.ok])
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active.isEmpty)
+
+        // Out-of-range index on Report ID 1 is still rejected.
+        let actionCountBeforeInvalid = actions.count
+        monitor.handleBluetoothOnlyBTLEServerLogReport(
+            reportID: 1,
+            data: Data([0xFF, 0x00]),
+            model: .chromecastVoiceRemote
+        )
+        #expect(active.isEmpty)
+        #expect(actions.count == actionCountBeforeInvalid)
+
+        // Non-btle_log (.iohid) without descriptor still rejects Report ID 1.
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([0x07, 0x00]),
+            descriptor: nil,
+            source: "device",
+            origin: .iohid,
+            model: .chromecastVoiceRemote
+        )
+        #expect(active.isEmpty)
+        #expect(actions.count == actionCountBeforeInvalid)
+    }
+
     @Test func remoteButtonObservationComparesOrigin() {
         let profileID = UUID()
         let iohid = RemoteButtonObservation(profileID: profileID, buttons: [.up], origin: .iohid)

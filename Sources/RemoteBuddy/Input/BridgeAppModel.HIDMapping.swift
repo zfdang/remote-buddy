@@ -1107,7 +1107,7 @@ extension BridgeAppModel {
                 resolvedProfileID = profileID
             }
             self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
-            self.selectRemoteProfile(resolvedProfileID)
+            self.selectRemoteProfileAutomatically(resolvedProfileID)
             self.remoteInput.lastRemoteButtonPress = button
             let reportingModel = self.settings.remoteDeviceProfiles
                 .first(where: { $0.id == resolvedProfileID })?.model ?? monitor.reportedModel
@@ -1141,7 +1141,7 @@ extension BridgeAppModel {
             ) else { return nil }
             if inT1OrG10ControlOnboarding {
                 self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
-                self.selectRemoteProfile(resolvedProfileID)
+                self.selectRemoteProfileAutomatically(resolvedProfileID)
                 self.remoteInput.lastRemoteButtonPress = button
             } else if resolvedProfileID == self.settings.selectedRemoteProfileID {
                 self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
@@ -1151,7 +1151,7 @@ extension BridgeAppModel {
         }
         monitor.onInternalAction = { [weak self] profileID, action in
             guard let self else { return }
-            if let profileID { self.selectRemoteProfile(profileID) }
+            if let profileID { self.selectRemoteProfileAutomatically(profileID) }
             self.performInternalAction(action, source: Self.commonPhraseHIDSource(profileID))
         }
         monitor.onT1VoiceHoldChanged = { _, isPressed in

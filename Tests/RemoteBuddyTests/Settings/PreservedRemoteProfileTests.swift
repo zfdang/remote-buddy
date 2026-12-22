@@ -79,6 +79,30 @@ struct PreservedRemoteProfileTests {
         #expect(restored.remoteDeviceProfiles.map(\.id) == [original.id])
     }
 
+    @Test func onlyExplicitSelectionCommitsTheActiveFallback() throws {
+        let original = futureProfile(first, fingerprint: "first")
+        let fallback = RemoteDeviceProfile(model: .rc003, mappings: AppSettings.defaultMappings(for: .rc003))
+        let other = RemoteDeviceProfile(model: .rc001, mappings: AppSettings.defaultMappings(for: .rc001))
+        let settings = try downgrade([original, fallback, other])
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        defer { model.connections.stopAll() }
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        model.dismissOnboardingSetup()
+        #expect(settings.selectedRemoteProfileID == fallback.id)
+        #expect(defaults.string(forKey: AppSettings.Keys.selectedRemoteProfileID) == original.id.uuidString)
+
+        model.connectedRemoteProfileIDs = [other.id]
+        model.selectDefaultMappingRemoteIfAvailable()
+        #expect(settings.selectedRemoteProfileID == other.id)
+        model.selectRemoteProfileAutomatically(other.id)
+        #expect(defaults.string(forKey: AppSettings.Keys.selectedRemoteProfileID) == original.id.uuidString)
+
+        model.selectRemoteProfile(other.id)
+        #expect(settings.preservedSelectedRemoteProfileID == nil)
+        let restored = try upgrade()
+        #expect(restored.selectedRemoteProfileID == other.id)
+    }
+
     @Test func completingSetupOnlyTransfersConfirmedHardware() throws {
         let original = futureProfile(first, fingerprint: "first")
         let untouched = futureProfile(second, fingerprint: "second")

@@ -155,11 +155,24 @@ extension BridgeAppModel {
     }
 
     func selectRemoteProfile(_ profileID: UUID) {
-        guard profileID != settings.selectedRemoteProfileID else { return }
+        // Clicking the current fallback explicitly makes it the saved selection.
+        let changed = profileID != settings.selectedRemoteProfileID
         settings.selectRemoteProfile(profileID)
+        guard changed else { return }
         refreshBluetoothPresentation()
         if !settings.isOnboardingComplete {
             synchronizeBTLEServerLogSource()
+        }
+    }
+
+    func selectRemoteProfileAutomatically(_ profileID: UUID) {
+        guard profileID != settings.selectedRemoteProfileID else { return }
+        // During setup the current candidate must survive relaunch. Cancellation
+        // restores the selection captured when the wizard started.
+        if settings.preservedSelectedRemoteProfileID != nil && settings.isOnboardingComplete {
+            settings.withPreservedSelectedProfilePersistence { selectRemoteProfile(profileID) }
+        } else {
+            selectRemoteProfile(profileID)
         }
     }
 
@@ -298,9 +311,6 @@ extension BridgeAppModel {
         guard settings.canDismissOnboarding else { return }
         removeUncommittedOnboardingRemotes()
         settings.dismissOnboarding()
-        if let profileID = settings.selectedRemoteProfileID {
-            selectRemoteProfile(profileID)
-        }
         applyHIDSettings()
         refreshRemoteDiscovery()
     }
@@ -317,7 +327,7 @@ extension BridgeAppModel {
         let profiles = onboardingRemoteProfiles
         guard !profiles.contains(where: { $0.id == settings.selectedRemoteProfileID }),
               profiles.count == 1, let profile = profiles.first else { return }
-        selectRemoteProfile(profile.id)
+        selectRemoteProfileAutomatically(profile.id)
     }
 
     func selectDefaultMappingRemoteIfAvailable() {
@@ -356,12 +366,12 @@ extension BridgeAppModel {
             return
         }
 #endif
-        selectRemoteProfile(profile.id)
+        selectRemoteProfileAutomatically(profile.id)
     }
 
     func activateRemoteProfile(for bridge: BluetoothRemoteBridge) -> UUID? {
         guard let profileID = registerBluetoothBridgeIfNeeded(bridge) else { return nil }
-        selectRemoteProfile(profileID)
+        selectRemoteProfileAutomatically(profileID)
         return profileID
     }
 

@@ -68,6 +68,27 @@ struct G10SProBTVoiceTests {
         }
     }
 
+    @Test func hostOpenReplyDoesNotConsumeQuickSecondHIDPress() {
+        for interaction in [UInt8(0x03), 0x00, nil] {
+            let fixture = Fixture()
+            defer { fixture.bridge.stop() }
+            fixture.bridge.handleHIDVoiceSearchFallback()
+            fixture.clock.advance(to: 150)
+            #expect(fixture.commands == [Data([0x0C, 0])])
+            if let interaction {
+                fixture.bridge.simulateControlPacketForTesting(Data([4, interaction, 2, 5]))
+            } else {
+                fixture.bridge.handleAudio(Data(repeating: 0, count: 128))
+            }
+            #expect(fixture.bridge.streaming)
+            fixture.clock.advance(to: 180)
+            fixture.bridge.handleHIDVoiceSearchFallback()
+            fixture.clock.advance(to: 310)
+            let closeID: UInt8 = interaction == 0x03 ? 5 : 0
+            #expect(fixture.commands == [Data([0x0C, 0]), Data([0x0D, closeID])])
+        }
+    }
+
     @Test func controlBeforeHIDDoesNotCloseTheNewStream() {
         let fixture = Fixture()
         defer { fixture.bridge.stop() }

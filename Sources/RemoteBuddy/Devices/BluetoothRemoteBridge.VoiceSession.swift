@@ -642,6 +642,9 @@ extension BluetoothRemoteBridge {
             let incomingInteraction: UInt8? = bytes.count >= 2 ? bytes[1] : nil
             let explicitSessionID: UInt8? = bytes.count >= 4 ? bytes[3] : nil
             let receivedSessionID = explicitSessionID ?? sessionID
+            // G10S may answer a host open with interaction 0x03 and its own session ID.
+            // Remember the pending press before clearing it, independently of session addressing.
+            let pendingHostOpen = !streaming && hostMicrophoneOpenSentAt != nil
             let answersHostOpen = isAnswerToHostMicrophoneOpen(interaction: incomingInteraction)
             if answersHostOpen {
                 if hostMicrophoneOpenUsedCaptureMode, !prefersCaptureModeMicrophoneOpen {
@@ -673,7 +676,7 @@ extension BluetoothRemoteBridge {
                 activeStreamSessionID == nil && lastVoiceStartAt.map {
                     nowUptime() - $0 <= Self.g10VoiceSignalWindow
                 } == true
-            if !confirmsImplicitStart { recordG10VoiceSignal() }
+            if !confirmsImplicitStart { recordG10VoiceSignal(respondingToHostOpen: pendingHostOpen) }
             if candidateFamily == .g10sProBT, streaming, !answersHostOpen, !confirmsImplicitStart {
                 sessionID = receivedSessionID
                 hostOpenedStream = false
@@ -1006,7 +1009,7 @@ extension BluetoothRemoteBridge {
                 )
                 return
             }
-            recordG10VoiceSignal()
+            recordG10VoiceSignal(respondingToHostOpen: hostMicrophoneOpenSentAt != nil)
             startStreaming(initiatedByPhysicalPress: microphoneOpened || capabilities.interaction == 0x03)
             AppLogger.shared.write("ATVV STREAM implicit_audio_race")
         }
@@ -1035,9 +1038,12 @@ extension BluetoothRemoteBridge {
 
     // HID and ATVV arrive on separate callbacks. Pair one rising edge with one remote
     // signal in either order, without consuming the next independent press.
-    private func recordG10VoiceSignal() {
+    private func recordG10VoiceSignal(respondingToHostOpen: Bool = false) {
         guard candidateFamily == .g10sProBT else { return }
-        g10UnpairedVoiceSignalAt = g10VoiceSearchFallback == nil ? nowUptime() : nil
+        // A host reply belongs to the preceding HID edge or 0x08, never to the next press.
+        if !respondingToHostOpen {
+            g10UnpairedVoiceSignalAt = g10VoiceSearchFallback == nil ? nowUptime() : nil
+        }
         cancelG10VoiceSearchFallback()
     }
 

@@ -322,6 +322,7 @@ final class HIDRemoteMonitor {
     var isMonitoring: Bool { manager != nil }
     var onInternalAction: ((UUID?, ButtonAction) -> Void)?
     var onT1VoiceHoldChanged: ((UUID?, Bool) -> Void)?
+    var allowsDiscoveryInput: () -> Bool = { true }
     var onG10VoiceSearchPressed: ((UUID?) -> Void)?
     var onNativeGoogleIOHIDVerified: ((UUID?) -> Void)?
     var onboardingWindowIsActive: () -> Bool = { true }

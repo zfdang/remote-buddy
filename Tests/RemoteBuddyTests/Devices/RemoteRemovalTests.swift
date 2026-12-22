@@ -1,9 +1,37 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import RemoteBuddy
 
 @Suite("Removing remotes") @MainActor
 struct RemoteRemovalTests {
+    @Test func removedRemoteKeepsNativeInputUntilExplicitSetup() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
+        let known = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.bindHIDFingerprint("known", to: known)
+        let removed = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.bindHIDFingerprint("removed", to: removed)
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        #expect(model.removeRemoteDevice(removed))
+        let monitor = model.makeHIDMonitor(profileID: nil, targetFingerprint: nil, runtimePermissions: { true })
+        monitor.currentReportFamily = .g10sProBT
+        monitor.connectSimulatedDevice(fingerprint: "removed", profileID: nil, isSeized: false)
+        let up = Data([1, 0, 0, 0x52, 0, 0, 0, 0, 0])
+        #expect(!monitor.allowsDiscoveryInput())
+        monitor.handleSimulatedReport(reportID: 1, data: up, source: "device")
+        #expect(settings.profileID(forHIDFingerprint: "removed") == nil)
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 126, keyDown: true))
+        #expect(!model.hidEventSuppressor.handle(type: .keyDown, event: event))
+
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        settings.setOnboardingControlSource(.g10sProBT)
+        settings.setOnboardingStep(.controls)
+        #expect(monitor.allowsDiscoveryInput())
+        monitor.handleSimulatedReport(reportID: 1, data: up, source: "device")
+        #expect(settings.profileID(forHIDFingerprint: "removed") != nil)
+    }
+
     @Test func removalPreservesOtherDeviceAndRemembersExclusionsAcrossRelaunch() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)

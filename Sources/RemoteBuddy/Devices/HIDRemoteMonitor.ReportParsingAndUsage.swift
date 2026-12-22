@@ -156,6 +156,8 @@ extension HIDRemoteMonitor {
     }
 
     func parseAndProcess(reportID: UInt32, data: Data, source: String) {
+        // A previously promoted probe may still receive reports after setup has ended.
+        guard profileID != nil || allowsDiscoveryInput() else { return }
         if let rejectReason = shouldRejectBTLEServerLogGoogleReport(reportID: reportID, data: data) {
             diagnosticLogger("HID GOOGLE report dropped reason=\(rejectReason) source=\(source)")
             return

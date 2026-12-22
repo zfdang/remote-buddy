@@ -413,6 +413,8 @@ extension HIDRemoteMonitor {
         }
         let discoveryReport: ParsedHIDReport?
         if deviceFingerprint == nil, targetFingerprint == nil {
+            // Keep the probe passive until setup starts. Decoding can itself trigger voice actions.
+            guard allowsDiscoveryInput() else { return }
             guard let parsed = parseReport(reportID: reportID, data: data, source: reportSource) else {
                 return
             }

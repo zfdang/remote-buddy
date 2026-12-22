@@ -1002,6 +1002,11 @@ extension BridgeAppModel {
             },
             appSwitcherCoordinator: appSwitcherCoordinator
         )
+        monitor.allowsDiscoveryInput = { [weak self, weak monitor] in
+            guard let self, let monitor else { return false }
+            return self.shouldDiscoverNewBluetoothRemotes ||
+                (!self.settings.isOnboardingComplete && monitor.currentReportFamily == .xiaomi)
+        }
         monitor.onboardingWindowIsActive = { [weak self] in
             self?.onboardingWindowIsActive() ?? true
         }
@@ -1086,13 +1091,11 @@ extension BridgeAppModel {
             }
             let resolvedProfileID: UUID
             if let fingerprint {
-                let allowRegister = self.shouldDiscoverNewBluetoothRemotes ||
-                    (!self.settings.isOnboardingComplete && monitor.currentReportFamily == .xiaomi)
                 guard let resolved = self.resolveProfileIDForMonitor(
                     monitor,
                     profileID: profileID,
                     fingerprint: fingerprint,
-                    registerIfMissing: allowRegister
+                    registerIfMissing: monitor.allowsDiscoveryInput()
                 ) else { return nil }
                 resolvedProfileID = resolved
             } else {

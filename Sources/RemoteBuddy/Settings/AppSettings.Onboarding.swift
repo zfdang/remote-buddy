@@ -55,7 +55,8 @@ extension AppSettings {
             voiceKeyMode: voiceKeyMode,
             tapModeEnabled: voiceTapModeEnabled,
             selectedRemoteProfileID: selectedRemoteProfileID,
-            initialRemoteProfileIDs: remoteDeviceProfiles.map(\.id),
+            initialRemoteProfileIDs: remoteDeviceProfiles.map(\.id) +
+                preservedUnknownRemoteProfileObjects.compactMap { UUID(uuidString: $0.id) },
             initialRemoteHIDInputModes: Dictionary(
                 uniqueKeysWithValues: remoteDeviceProfiles
                     .filter { RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery }
@@ -300,6 +301,8 @@ extension AppSettings {
             ?? onboardingPurpose.completionDestination
         finalizeTransientOnboardingRemotes()
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
+        // Only the confirmed candidate may claim a preserved profile's hardware.
+        if !preservedUnknownRemoteProfileObjects.isEmpty { saveRemoteDeviceProfiles() }
         recordFirstUseEvent(.completed, step: .complete)
         onboardingStep = .complete
         onboardingCompletedVersion = Self.currentOnboardingVersion

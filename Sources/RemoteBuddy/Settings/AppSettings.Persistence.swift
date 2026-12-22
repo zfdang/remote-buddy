@@ -191,12 +191,15 @@ extension AppSettings {
     }
 
     private func detachConflictingPreservedIdentities() {
+        // Discovery candidates can disappear on cancellation, even after a restart.
+        let pending = Set(uncommittedOnboardingRemoteProfileIDs())
+        let committed = remoteDeviceProfiles.filter { !pending.contains($0.id) }
         let knownBluetoothIDs = Set(
-            remoteDeviceProfiles.compactMap { $0.bluetoothIdentifier?.uuidString.lowercased() }
+            committed.compactMap { $0.bluetoothIdentifier?.uuidString.lowercased() }
         )
         let knownHIDFingerprints = Set(
-            remoteDeviceProfiles.compactMap { $0.hidFingerprint }.filter { !$0.isEmpty } +
-            remoteDeviceProfiles.compactMap { $0.compatibleHIDBinding?.fingerprint }.filter { !$0.isEmpty }
+            committed.compactMap { $0.hidFingerprint }.filter { !$0.isEmpty } +
+            committed.compactMap { $0.compatibleHIDBinding?.fingerprint }.filter { !$0.isEmpty }
         )
         guard !knownBluetoothIDs.isEmpty || !knownHIDFingerprints.isEmpty else { return }
         for index in preservedUnknownRemoteProfileObjects.indices {

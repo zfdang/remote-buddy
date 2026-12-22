@@ -968,6 +968,11 @@ extension BridgeAppModel {
         return true
     }
 
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        guard let identifier = bridge.deviceIdentifier else { return false }
+        return smartToggle.ownerBridgeID == identifier
+    }
+
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {
         guard let identifier = bridge.deviceIdentifier,
               smartToggle.ownerBridgeID == identifier

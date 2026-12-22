@@ -57,6 +57,7 @@ protocol BluetoothRemoteBridgeDelegate: AnyObject {
     ) -> Bool
     func bluetoothBridgeIsClosingToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridge(
         _ bridge: BluetoothRemoteBridge,
@@ -85,6 +86,10 @@ extension BluetoothRemoteBridgeDelegate {
     }
 
     func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        false
+    }
+
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
         false
     }
 

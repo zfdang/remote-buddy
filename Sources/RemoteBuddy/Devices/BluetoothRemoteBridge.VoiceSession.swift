@@ -659,11 +659,7 @@ extension BluetoothRemoteBridge {
                    lastStopAt: lastVoiceStopAt,
                    now: nowUptime()
                ),
-               delegate?.bluetoothBridgeShouldStopToggleVoiceOnRemoteAudioStart(
-                   self,
-                   interaction: incomingInteraction,
-                   incomingSessionID: explicitSessionID
-               ) == true {
+               delegate?.bluetoothBridgeHasActiveToggleVoice(self) == true {
                 AppLogger.shared.write(
                     "ATVV STREAM_START ignored reason=short_tap_stop_echo session=\(receivedSessionID)"
                 )

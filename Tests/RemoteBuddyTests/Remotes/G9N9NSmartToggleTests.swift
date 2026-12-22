@@ -1450,6 +1450,7 @@ struct G9N9NSmartToggleTests {
             tapModeEnabled: true
         )
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -1511,6 +1512,7 @@ struct G9N9NSmartToggleTests {
             tapModeEnabled: true
         )
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
         defer {
             model.started = false
             bridge.stop()
@@ -1673,5 +1675,48 @@ struct G9N9NSmartToggleTests {
         #expect(settleModel.smartToggle.phase == .handsFreeActive(bridgeID: settleID))
         #expect(settleModel.isStreaming)
         #expect(settleKeyEdges() == [true, false])
+
+        // 3. Same-millisecond race path (mirrors 06:45:53.135): 04 03 02 arrives immediately
+        //    after 00 02 before the async audioDecoder endStream callback delivers didStopVoice
+        //    to the main actor (smartToggle is still in physicalPressed with releasedAt == nil).
+        let raceFixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (raceModel, raceBridge, raceClock, flushRace, _, raceCommands, raceKeyEdges) = raceFixture
+        defer {
+            raceModel.started = false
+            raceBridge.stop()
+        }
+        let raceID = try #require(raceBridge.deviceIdentifier)
+        raceBridge.prefersCaptureModeMicrophoneOpen = true
+
+        raceBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x55]))
+        await flushRace()
+        raceClock.advance(to: 1_070)
+        // Deliver 00 02 and the 0 ms echo 04 03 02 back-to-back without flushing in between.
+        raceBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        raceBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x56]))
+        await flushRace()
+
+        #expect(!raceBridge.streaming)
+        #expect(raceModel.smartToggle.isAwaitingReopen)
+        #expect(raceCommands().isEmpty)
+
+        // Echo's trailing 00 02 arrives 74 ms later and must not disturb awaitingReopen.
+        raceClock.advance(to: 1_144)
+        raceBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushRace()
+        #expect(raceModel.smartToggle.isAwaitingReopen)
+
+        // Settle delay finishes at +120 ms -> MIC_OPEN (0C 01) succeeds instead of reopen_rejected.
+        raceClock.advance(to: 1_190)
+        #expect(raceCommands() == [Data([0x0C, 0x01])])
+        raceClock.advance(to: 1_470)
+        raceBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x57]))
+        await flushRace()
+        #expect(raceModel.smartToggle.phase == .handsFreeActive(bridgeID: raceID))
+        #expect(raceModel.isStreaming)
+        #expect(raceKeyEdges() == [true, false])
     }
 }

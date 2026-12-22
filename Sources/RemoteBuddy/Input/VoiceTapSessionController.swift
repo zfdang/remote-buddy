@@ -25,6 +25,7 @@ final class VoiceTapSessionController {
     private struct PendingVoice {
         var samples: [Int16] = []
         var ended = false
+        var target: ResolvedVoiceTarget?
     }
 
     /// Upper bound on `.draining`. Comfortably above the audio side's own drain fallback,
@@ -53,6 +54,7 @@ final class VoiceTapSessionController {
     private let onIdle: () -> Void
 
     private(set) var phase: Phase = .idle
+    private(set) var activeTarget: ResolvedVoiceTarget?
     private(set) var isEnabled = false
     private(set) var isSuspended = false
     private var generation: UInt64 = 0
@@ -181,7 +183,7 @@ final class VoiceTapSessionController {
     }
 
     @discardableResult
-    func startVoice() -> Bool {
+    func startVoice(target: ResolvedVoiceTarget? = nil) -> Bool {
         guard isEnabled else {
             logger("VOICE TAP start rejected reason=disabled")
             return false
@@ -199,7 +201,7 @@ final class VoiceTapSessionController {
         if queuesNextVoice {
             // The previous session owns its remaining key edges. Start this
             // press only after its stop pulse has been successfully released.
-            if pendingVoice == nil { pendingVoice = PendingVoice() }
+            if pendingVoice == nil { pendingVoice = PendingVoice(target: target) }
             return true
         }
         guard !triggerIsPressed else {
@@ -208,7 +210,7 @@ final class VoiceTapSessionController {
         }
         switch phase {
         case .idle:
-            beginSession()
+            beginSession(target: target)
         case .starting, .active, .draining, .stopping:
             break
         }
@@ -319,35 +321,42 @@ final class VoiceTapSessionController {
             return
         case .starting, .idle: needsStopTap = false
         }
-        generation &+= 1
-        cancelScheduledTasks()
         if needsStopTap {
-            guard validateStop() else {
-                logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown_stop_skipped")
-                resetSessionState()
-                runIdleCompletions()
-                return
-            }
-            phase = .stopping(generation)
-            let token = generation
-            performTriggerTap(generation: token) { [weak self] success in
-                guard let self, self.generation == token else { return }
-                if !success { self.onFailure(.stopTapFailed) }
-                self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
-                self.resetSessionState()
-                self.runIdleCompletions()
-            }
+            performShutdownStopTap()
         } else {
+            generation &+= 1
+            cancelScheduledTasks()
             logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
             resetSessionState()
             runIdleCompletions()
         }
     }
 
-    private func beginSession(preloaded: PendingVoice? = nil) {
+    private func performShutdownStopTap() {
+        generation &+= 1
+        cancelScheduledTasks()
+        guard validateStop() else {
+            logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown_stop_skipped")
+            resetSessionState()
+            runIdleCompletions()
+            return
+        }
+        phase = .stopping(generation)
+        let token = generation
+        performTriggerTap(generation: token) { [weak self] success in
+            guard let self, self.generation == token else { return }
+            if !success { self.onFailure(.stopTapFailed) }
+            self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
+            self.resetSessionState()
+            self.runIdleCompletions()
+        }
+    }
+
+    private func beginSession(target: ResolvedVoiceTarget? = nil, preloaded: PendingVoice? = nil) {
         generation &+= 1
         let sessionGeneration = generation
         phase = .starting(sessionGeneration)
+        activeTarget = preloaded?.target ?? target
         preRoll = preloaded?.samples ?? []
         remoteEnded = preloaded?.ended ?? false
         switch destinationReadiness({ [weak self] result in
@@ -435,17 +444,7 @@ final class VoiceTapSessionController {
             }
             self.startSequenceBegan = false
             if self.shuttingDown {
-                self.generation &+= 1
-                self.cancelScheduledTasks()
-                let token = self.generation
-                self.phase = .stopping(token)
-                self.performTriggerTap(generation: token) { [weak self] stopSuccess in
-                    guard let self, self.generation == token else { return }
-                    if !stopSuccess { self.onFailure(.stopTapFailed) }
-                    self.logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown")
-                    self.resetSessionState()
-                    self.runIdleCompletions()
-                }
+                self.performShutdownStopTap()
                 return
             }
             self.phase = .active(sessionGeneration)
@@ -607,6 +606,7 @@ final class VoiceTapSessionController {
 
     private func resetSessionState() {
         phase = .idle
+        activeTarget = nil
         startSequenceBegan = false
         shuttingDown = false
         abortPendingStartTaps = false

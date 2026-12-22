@@ -557,9 +557,6 @@ private struct ApplicationIntegrationsContentView: View {
         let preset = entry.defaultNativeVoicePreset
         let effectiveShortcut = config.shortcut
         let showsShortcutControls = effectiveShortcut != nil || preset != nil
-        let differsFromPreset = preset.map {
-            config.shortcut != $0.shortcut || config.gestureMode != $0.gestureMode
-        } ?? false
 
         return VStack(alignment: .leading, spacing: 8) {
             Text(localization.text("application_integration.voice_mode.section_title"))
@@ -618,16 +615,6 @@ private struct ApplicationIntegrationsContentView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .frame(maxWidth: 160)
-
-                    if let preset, differsFromPreset {
-                        Button(localization.text("application_integration.voice_mode.reset_default")) {
-                            var updated = config
-                            updated.shortcut = preset.shortcut
-                            updated.gestureMode = preset.gestureMode
-                            settings.setApplicationNativeVoice(updated, for: entry.id)
-                        }
-                        .compatibilityButtonStyle(.standard)
-                    }
 
                     Spacer(minLength: 0)
                 }
@@ -838,7 +825,7 @@ private struct ApplicationIntegrationsContentView: View {
             displayName: displayName,
             bundleIdentifier: bundleID,
             applicationPath: url.path,
-            focusMode: .off,
+            focusMode: .custom,
             target: nil,
             nativeVoice: AppNativeVoiceConfiguration()
         )

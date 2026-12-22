@@ -175,7 +175,7 @@ struct CustomApplicationIntegration: Codable, Equatable, Identifiable, Sendable 
         displayName: String,
         bundleIdentifier: String,
         applicationPath: String,
-        focusMode: AppFocusMode = .off,
+        focusMode: AppFocusMode = .custom,
         target: CustomIntegrationInputTarget? = nil,
         nativeVoice: AppNativeVoiceConfiguration = AppNativeVoiceConfiguration()
     ) {
@@ -308,7 +308,13 @@ extension AppSettings {
     // MARK: - Unified Entries
 
     private func catalogConfig(for definition: AppIntegrationDefinition) -> CatalogApplicationIntegrationConfig {
-        catalogApplicationIntegrations[definition.id] ?? .defaultFor(definition)
+        guard var stored = catalogApplicationIntegrations[definition.id] else {
+            return .defaultFor(definition)
+        }
+        if stored.nativeVoice.shortcut == nil, let preset = definition.defaultNativeVoice {
+            stored.nativeVoice.shortcut = preset.shortcut
+        }
+        return stored
     }
 
     private func makeCatalogEntry(

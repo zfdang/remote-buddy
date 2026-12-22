@@ -134,7 +134,7 @@ extension BridgeAppModel {
         }
         guard Self.canStartBluetoothVoice(
             mode: settings.effectiveVoiceKeyMode,
-            voiceTapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            voiceTapModeEnabled: activeTarget.usesTapMode || settings.effectiveVoiceTapModeEnabled,
             isVoiceKeyNeutralized: voiceFunctionMapper.isVoiceKeyNeutralized,
             hasHardwareVoiceKey: hasHardwareVoiceKey,
             accessibilityGranted: currentPermissionSnapshot.accessibilityGranted,
@@ -245,7 +245,7 @@ extension BridgeAppModel {
                 )
             } else {
                 if activeTarget.usesTapMode, voiceTapSession.isEnabled {
-                    _ = voiceTapSession.startVoice()
+                    _ = voiceTapSession.startVoice(target: activeTarget)
                 }
                 beginVoiceSessionIfNeeded()
                 if rc003VoiceExtension.isEnabled, !(bridge.identifiedModel?.isATVVRemote == true) {
@@ -443,6 +443,8 @@ extension BridgeAppModel {
         if smartToggle.ownerBridgeID == identifier {
             clearG9N9NSmartToggleState(reason: "session_stopped")
         }
+        let currentSessionUsesTapMode = voiceSession.activeVoiceTarget?.usesTapMode
+            ?? settings.effectiveVoiceTapModeEnabled
         voiceSession.end()
         voiceSession.commandAudio.cancel()
         if longRecordingBridge === bridge {
@@ -452,9 +454,14 @@ extension BridgeAppModel {
                 finishLongRecording(reason: "close_confirmed")
             }
         }
-        let handledByTapMode = suppressStopTap
-            ? voiceTapSession.cancelVoiceWithoutStopTap()
-            : voiceTapSession.stopVoice()
+        let handledByTapMode: Bool
+        if currentSessionUsesTapMode {
+            handledByTapMode = suppressStopTap
+                ? voiceTapSession.cancelVoiceWithoutStopTap()
+                : voiceTapSession.stopVoice()
+        } else {
+            handledByTapMode = false
+        }
         let traceID = voiceSession.activeBluetoothVoiceTraceID ?? 0
         let durationMilliseconds = voiceSession.bluetoothVoiceTraceStartedAt.map {
             max(0, Int(Date().timeIntervalSince($0) * 1_000))
@@ -613,7 +620,10 @@ extension BridgeAppModel {
     ) {
         guard identifier == voiceSession.activeDeviceIdentifier else { return }
         let deliveryGeneration = voiceSession.voiceAudioDeliveryDiagnostic.generation
-        let handledByTapMode = voiceTapSession.receive(samples, isPreRoll: isPreRoll)
+        let currentSessionUsesTapMode = voiceSession.activeVoiceTarget?.usesTapMode
+            ?? settings.effectiveVoiceTapModeEnabled
+        let handledByTapMode = currentSessionUsesTapMode
+            && voiceTapSession.receive(samples, isPreRoll: isPreRoll)
         let enqueued: Bool
         if handledByTapMode {
             enqueued = true

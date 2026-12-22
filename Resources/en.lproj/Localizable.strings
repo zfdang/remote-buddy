@@ -1064,8 +1064,8 @@
 "application_integration.disable_all" = "Disable All";
 "application_integration.chatGPT.detail" = "The message box in the current conversation.";
 "application_integration.antigravity.detail" = "The Agent conversation input in the current window.";
-"application_integration.weChat.detail" = "The message box in the current conversation. Open a conversation first.";
-"application_integration.claude.detail" = "The input in the current chat or project. Open the relevant page first.";
+"application_integration.weChat.detail" = "The message box in the current conversation.";
+"application_integration.claude.detail" = "The input in the current chat or project.";
 "application_integration.deepSeek.detail" = "The message box in the current session or task.";
 "application_integration.workBuddy.detail" = "The message box in the current conversation or new task.";
 "application_integration.hermes.detail" = "The message box in the current conversation.";
@@ -1126,7 +1126,6 @@
 "application_integration.voice_mode.mic_hint" = "Set the microphone to Remote Buddy Mic in this app or System Settings.";
 "application_integration.voice_mode.shortcut_label" = "Trigger Shortcut";
 "application_integration.voice_mode.change_shortcut" = "Change Shortcut";
-"application_integration.voice_mode.reset_default" = "Reset Default";
 "application_integration.voice_mode.gesture.toggle" = "Toggle";
 "application_integration.voice_mode.gesture.hold" = "Hold";
 "application_integration.voice_mode.sheet_title" = "Set Voice Shortcut for “%@”";

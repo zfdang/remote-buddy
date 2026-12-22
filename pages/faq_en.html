@@ -442,33 +442,48 @@
     <h2 class="section-title" id="cat-integrations-title">6. App Integrations</h2>
 
     <details class="troubleshooting-card" id="app-integrations-overview">
-      <summary><span class="troubleshooting-question">What is "App Integrations" and what does it do?</span></summary>
+      <summary><span class="troubleshooting-question">What is "App Integrations" and what features does it include?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Core Purpose:</strong> "App Integrations" automatically <strong>focuses the conversation input text box when a supported application is already your active frontmost window</strong>, preventing dropped text when cursor focus is absent. Alongside the built-in apps, you can also add any Mac app as a custom integration and record its target input box.</p>
-        <p><strong>Use Cases &amp; How It Works:</strong></p>
+        <p><strong>One unified entry, two independent controls:</strong> "App Integrations" no longer splits built-in and custom apps into separate lists. Every app card provides two independent sections:</p>
         <ul>
-          <li><strong>Solves Missing Focus Without Reaching for the Mouse:</strong> When using apps like WeChat, ChatGPT, Antigravity, Claude, DeepSeek, Hermes, or WorkBuddy (or any custom app you add), you often scroll through conversation history or click elsewhere, leaving the text box unselected. Without App Integrations, speaking into your remote would fail to insert text because no text box has focus.</li>
-          <li><strong>Automatic Intelligent Focusing:</strong> When integration is enabled for an app, pressing the remote voice button prompts Remote Buddy to inspect the window's Accessibility hierarchy and automatically focus its primary message input box. If a text field is already focused, Remote Buddy preserves your current selection.</li>
+          <li><strong>Focus Settings (ON by default for all apps):</strong> Automatically focuses the conversation input box when a supported app is frontmost (preserving your selection if a text field is already focused). Built-in support covers <strong>WeChat, Antigravity, ChatGPT, Claude, DeepSeek, Hermes, and WorkBuddy</strong> (switchable between Built-in Focus, Custom Focus, and Off), and you can add any other Mac app with <strong>Add App</strong>.</li>
+          <li><strong>Voice Mode Integration (OFF by default for all apps):</strong> For apps with built-in voice modes (such as AI and coding tools), turning this on lets the remote voice button <strong>directly trigger the app's native voice shortcut</strong> and stream audio through <code>Remote Buddy Mic</code>, bypassing third-party dictation tools. When off, Remote Buddy uses your global voice tool as usual.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="app-native-voice-mode">
+      <summary><span class="troubleshooting-question">What is "Voice Mode Integration" and how do I use an app's built-in voice mode?</span></summary>
+      <div class="troubleshooting-body">
+        <p><strong>When to use it:</strong> Many AI and coding apps now include their own voice input or dictation mode. Enabling Voice Mode Integration sends that app's voice shortcut directly whenever it is frontmost, without routing through a separate third-party input tool.</p>
+        <p><strong>Apps with pre-filled default shortcuts (just toggle on to use):</strong></p>
+        <ul>
+          <li><strong>Antigravity:</strong> <code>⌃M</code> (Toggle)</li>
+          <li><strong>ChatGPT / Codex:</strong> <code>⇧⌘D</code> (Toggle, unified support for <code>com.openai.chat</code> and <code>com.openai.codex</code>)</li>
+          <li><strong>WorkBuddy:</strong> <code>⌘D</code> (Toggle)</li>
+        </ul>
+        <p>If you changed the shortcut inside the app, click <strong>Change Shortcut</strong> on its card to update it, and switch between Toggle and Hold modes anytime.</p>
+        <p><strong>Other apps:</strong> For built-in or user-added apps without a pre-filled preset shortcut, flipping <strong>Enable App Native Voice Mode</strong> on opens the shortcut editor so you can record that app's voice shortcut and save it.</p>
+        <p><strong>Good to know:</strong></p>
+        <ul>
+          <li>Select <code>Remote Buddy Mic</code> as the microphone inside the app or in macOS System Settings &gt; Sound &gt; Input.</li>
+          <li>Focus Settings and Voice Mode Integration are independent: clicking <strong>Enable All Focus</strong> only enables focus settings and never turns on native voice switches automatically.</li>
         </ul>
       </div>
     </details>
 
     <details class="troubleshooting-card" id="custom-integrations">
-      <summary><span class="troubleshooting-question">How do I add a custom app and record its input box? What if a built-in integration doesn't fit?</span></summary>
+      <summary><span class="troubleshooting-question">How do I customize the focus target or add a new Mac app?</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>Adding &amp; Recording Steps:</strong></p>
+        <p><strong>Using Custom Focus for a built-in app:</strong> There is no need to disable a built-in entry or create a duplicate. Directly switch <strong>Focus Settings</strong> on that app's card from Built-in to <strong>Custom</strong> and click <strong>Record Input Box</strong>. Switching back to Built-in later preserves your recorded custom target.</p>
+        <p><strong>Adding a new Mac app and recording its input box:</strong></p>
         <ol>
-          <li>Open <strong>App Integrations</strong> and click <strong>Add App</strong> in the top-right toolbar to choose any Mac application (such as Slack, Feishu, or Notes).</li>
-          <li>When the app opens, a non-activating floating HUD appears at the top of the screen. Click the text box you want to use for voice input in that app, verify the detected control in the HUD, and click <strong>Save Input</strong> (press <code>Esc</code> or click Cancel at any time to abort).</li>
+          <li>Open <strong>App Integrations</strong> and click <strong>Add App</strong> in the top-right toolbar to choose any Mac application (such as Slack, Feishu, or Notes). Newly added apps default to <strong>Custom Focus (unrecorded)</strong> with Voice Mode Integration turned off.</li>
+          <li>Click <strong>Record Input Box</strong> on the card. When the app opens, a non-activating floating HUD appears at the top of the screen. Click the text box you want to use for voice input in that app, verify the detected control in the HUD, and click <strong>Save Input</strong> (press <code>Esc</code> or click Cancel at any time to abort).</li>
           <li>Use <strong>Test Focus</strong> on the card to verify focusing, or click <strong>Re-record</strong> later if the app's UI changes.</li>
         </ol>
         <p><strong>Self-Drawn UIs Without Standard AX Inputs:</strong> If the app does not expose standard Accessibility text fields, clicking the target area during recording switches the HUD to <strong>Position Fallback</strong> mode, which saves a window-relative click location (checked against the frontmost window before clicking). Re-record if the window layout changes significantly.</p>
-        <p><strong>Overriding a Built-in Integration:</strong></p>
-        <ul>
-          <li>Turn off the app's built-in switch first, then click <strong>Add App</strong> to add a custom entry for that same app and record the exact input box or area you prefer.</li>
-          <li>Built-in and custom apps appear in one unified sorted list. Custom cards carry a <strong>Custom</strong> badge, always appear ahead of their built-in counterpart, and <strong>take precedence over built-in integrations</strong> whenever enabled.</li>
-          <li><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code> or <code>com.microsoft.edgemac.app.*</code>), which differs from the native desktop client even when the app name looks identical. If a built-in integration does not match your PWA, turn off the built-in switch (if present), click <strong>Add App</strong> to select the PWA, and record its input box.</li>
-        </ul>
+        <p><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code> or <code>com.microsoft.edgemac.app.*</code>), which differs from the native desktop client even when the app name looks identical. Simply click <strong>Add App</strong>, choose the PWA, and record its input box—you do not need to change the matching desktop app's settings.</p>
         <p><strong>Privacy &amp; Safety Boundaries:</strong> Recording and focusing read only public control metadata (role, labels, and relative geometry) and never inspect message or field contents. Password fields and Secure Input contexts are blocked from recording and focusing.</p>
       </div>
     </details>

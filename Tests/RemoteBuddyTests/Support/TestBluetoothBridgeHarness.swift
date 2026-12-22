@@ -51,6 +51,11 @@ func makeChromecastSmartToggleFixture(
     })
     model.voiceInputDestinationCoordinator = makeReadyVoiceDestinationCoordinator()
     model.preferredInputSourceMonitor = makeStubPreferredInputSourceMonitor()
+    model.applicationIntegrationController = ApplicationIntegrationController(
+        settings: settings,
+        notifications: NotificationCenter(),
+        frontmost: { nil }
+    )
 
     let clock = ControlledTestScheduler()
     clock.advance(to: initialTimeMs)

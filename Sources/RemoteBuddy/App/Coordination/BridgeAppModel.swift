@@ -290,7 +290,8 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         }
     )
     lazy var voiceTapTrigger = VoiceTapTrigger(selectedMode: { [weak self] in
-        self?.voiceSession.activeVoiceTarget?.voiceKeyMode
+        self?.voiceTapSession.activeTarget?.voiceKeyMode
+            ?? self?.voiceSession.activeVoiceTarget?.voiceKeyMode
             ?? self?.settings.effectiveVoiceKeyMode
             ?? .suggestedShortcut
     })

@@ -7,7 +7,7 @@ enum ChatGptIntegration {
         presetApplication: .chatGPT,
         bundleIdentifier: "com.openai.codex",
         foregroundBundleIdentifiers: ["com.openai.codex", "com.openai.chat"],
-        launchBundleIdentifiers: ["com.openai.codex", "com.openai.chat"],
+        launchBundleIdentifiers: ["com.openai.chat", "com.openai.codex"],
         title: "ChatGPT",
         detailKey: "application_integration.chatGPT.detail",
         focus: ComposerFocusProfile(

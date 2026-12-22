@@ -31,15 +31,18 @@ extension BridgeAppModel {
         var startTarget: ApplicationIntegrationController.VoiceInputTarget?
         return VoiceTapSessionController(
             startTapCount: { [weak self] in
-                if self?.voiceSession.activeVoiceTarget?.isAppNative == true {
+                guard let self else { return 1 }
+                let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
+                if resolvedTapTarget?.isAppNative == true {
                     return 1
                 }
-                return self?.settings.onboardingVoiceTool.functionKeyStartTapCount ?? 1
+                return self.settings.onboardingVoiceTool.functionKeyStartTapCount
             },
             schedule: schedule,
             destinationReadiness: { [weak self] completion in
                 guard let self else { return .immediate }
-                if let activeTarget = self.voiceSession.activeVoiceTarget, activeTarget.isAppNative {
+                let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
+                if let activeTarget = resolvedTapTarget, activeTarget.isAppNative {
                     startTarget = activeTarget.pinnedApplicationTarget
                     return self.prepareIntegratedVoiceInputDestination(
                         includeInputSourceSwitch: false,
@@ -68,9 +71,10 @@ extension BridgeAppModel {
                 return true
             },
             validateStop: { [weak self] in
-                guard let self,
-                      self.voiceSession.activeVoiceTarget?.isAppNative == true,
-                      let target = startTarget ?? self.voiceSession.activeVoiceTarget?.pinnedApplicationTarget
+                guard let self else { return true }
+                let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
+                guard resolvedTapTarget?.isAppNative == true,
+                      let target = startTarget ?? resolvedTapTarget?.pinnedApplicationTarget
                 else { return true }
                 guard self.applicationIntegrationController.isCurrentVoiceInputTarget(target) else {
                     AppLogger.shared.write("VOICE TAP stop_skipped reason=target_changed")
@@ -83,7 +87,8 @@ extension BridgeAppModel {
                 let submitted = trigger.setPressed(pressed)
                 if pressed {
                     self?.completeApplicationIntegrationVoiceTrigger(started: submitted)
-                    if submitted, self?.voiceSession.activeVoiceTarget?.isAppNative != true {
+                    let resolvedTapTarget = self?.voiceTapSession.activeTarget ?? self?.voiceSession.activeVoiceTarget
+                    if submitted, resolvedTapTarget?.isAppNative != true {
                         self?.preferredInputSourceMonitor.markVoiceTriggerSubmitted()
                     }
                 }
@@ -116,15 +121,20 @@ extension BridgeAppModel {
             pendingPlaybackDuration: { [weak self] in self?.audio.output.pendingPlaybackDuration ?? 0 },
             logger: { AppLogger.shared.write($0) },
             onIdle: { [weak self, trigger = voiceTapTrigger] in
+                startTarget = nil
                 trigger.reset()
                 guard let self else { return }
-                if !self.voiceSession.isActive && self.voiceSession.pendingKeyRelease == nil {
+                let anotherSessionOwnsVoice = self.voiceSession.isActive
+                    || self.voiceKeyLatch.isHeld
+                    || self.voiceKeyActivationInProgress
+                    || self.voiceSession.pendingKeyRelease != nil
+                if !anotherSessionOwnsVoice {
                     self.voiceSession.clearActiveVoiceTarget()
+                    self.preferredInputSourceMonitor.endVoiceSession()
+                    KeyboardInjector.startPostVoicePhantomModifierSweep()
                 }
-                self.preferredInputSourceMonitor.endVoiceSession()
                 self.flushPendingVoiceToolMappingRefresh()
                 self.releaseVirtualAudioOutputIfUnused(reason: "voice_tap_idle")
-                KeyboardInjector.startPostVoicePhantomModifierSweep()
             }
         )
     }

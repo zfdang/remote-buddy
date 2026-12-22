@@ -281,7 +281,9 @@ extension BridgeAppModel {
             let bridge = self.smartToggle.bridge
             let maxMinutes = self.settings.voiceAutoStopDuration.minutes
             let now = bridge?.nowUptime() ?? ProcessInfo.processInfo.systemUptime
-            let suppressStopTap = self.settings.effectiveVoiceTapModeEnabled &&
+            let usesTapMode = self.voiceSession.activeVoiceTarget?.usesTapMode
+                ?? self.settings.effectiveVoiceTapModeEnabled
+            let suppressStopTap = usesTapMode &&
                 self.voiceSilenceNoticeTracker.isCurrentlySilent(now: now)
             if bridge?.streaming == true {
                 self.smartToggle.suppressNextTapStopOnClose = suppressStopTap

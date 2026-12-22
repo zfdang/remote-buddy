@@ -260,6 +260,144 @@ struct ATVVProtocolTests {
         #expect(standard.decoder.stepIndex != standardContinuous.stepIndex)
     }
 
+    @Test func unaffectedHardwareKeepsLegacySyncBehaviorAcrossFrameNumbersAndPartialFrames() {
+        let climbFrame = Data(repeating: 0x77, count: 160)
+        let probeCycle: [UInt8] = [0x48, 0x84, 0x08]
+        let probeFrame = Data((0..<160).map { probeCycle[$0 % probeCycle.count] })
+
+        let expectedSynced = IMAADPCMDecoder()
+        expectedSynced.reset(predictor: 1234, stepIndex: 24)
+        _ = expectedSynced.decode(probeFrame)
+
+        // When ignoreContiguousZeroSync is false, valid syncs at delta = -1, 0, +1 must all apply
+        // on the immediately following frame instead of being dropped or delayed by frameNumber.
+        for frameNumber: UInt16 in [15, 16, 17] {
+            let pipeline = ATVVAudioDecoder()
+            for _ in 0..<16 {
+                _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+            }
+            #expect(pipeline.synchronize(
+                predictor: 1234,
+                stepIndex: 24,
+                frameNumber: frameNumber,
+                ignoreContiguousZeroSync: false
+            ))
+            #expect(pipeline.ignoredContiguousZeroSyncCount == 0)
+            _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+            #expect(pipeline.decoder.predictor == expectedSynced.predictor)
+            #expect(pipeline.decoder.stepIndex == expectedSynced.stepIndex)
+        }
+
+        // Mid-frame arrival with ignoreContiguousZeroSync: false must still defer by 1 frame
+        // regardless of frameNumber (including delta = -1 and delta = +2).
+        for frameNumber: UInt16 in [15, 16, 18] {
+            let pipeline = ATVVAudioDecoder()
+            let continuous = IMAADPCMDecoder()
+            for _ in 0..<16 {
+                _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+                _ = continuous.decode(climbFrame)
+            }
+            #expect(pipeline.append(probeFrame.prefix(80), frameSize: 160, gainDB: 0).isEmpty)
+            #expect(pipeline.synchronize(
+                predictor: 1234,
+                stepIndex: 24,
+                frameNumber: frameNumber,
+                ignoreContiguousZeroSync: false
+            ))
+            // Completing the partial frame keeps the pre-sync state.
+            _ = pipeline.append(probeFrame.dropFirst(80), frameSize: 160, gainDB: 0)
+            _ = continuous.decode(probeFrame)
+            #expect(pipeline.decoder.predictor == continuous.predictor)
+            #expect(pipeline.decoder.stepIndex == continuous.stepIndex)
+
+            // The very next complete frame applies the deferred sync.
+            _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+            #expect(pipeline.decoder.predictor == expectedSynced.predictor)
+            #expect(pipeline.decoder.stepIndex == expectedSynced.stepIndex)
+        }
+    }
+
+    @Test func g9n9nA0Firmware262RealignsFrameCounterAfterLargeForwardJumpAndResumesIgnoringContiguousZeroSync() {
+        let pipeline = ATVVAudioDecoder()
+        let climbFrame = Data(repeating: 0x77, count: 160)
+        let probeCycle: [UInt8] = [0x48, 0x84, 0x08]
+        let probeFrame = Data((0..<160).map { probeCycle[$0 % probeCycle.count] })
+
+        let resetProbe = IMAADPCMDecoder()
+        _ = resetProbe.decode(probeFrame)
+
+        let climbedProbe = IMAADPCMDecoder()
+        for _ in 0..<15 {
+            _ = climbedProbe.decode(climbFrame)
+        }
+        _ = climbedProbe.decode(probeFrame)
+        #expect(climbedProbe.stepIndex != resetProbe.stepIndex)
+
+        // 1. Decode 16 frames (0..15) and ignore contiguous zero sync at frame 16.
+        for _ in 0..<16 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(!pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 16, ignoreContiguousZeroSync: true))
+        #expect(pipeline.ignoredContiguousZeroSyncCount == 1)
+
+        // Decode 16 more frames (16..31), so local decodedFrameIndex is 32.
+        for _ in 0..<16 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+
+        // 2. Large forward frame jump to 64 (delta = +32 > 16) must apply and realign local counter to 64.
+        #expect(pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 64, ignoreContiguousZeroSync: true))
+        _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.predictor == resetProbe.predictor)
+        #expect(pipeline.decoder.stepIndex == resetProbe.stepIndex)
+
+        // 3. Recover 16-frame cadence: 15 more frames reach frame 80; contiguous zero sync at 80 must be ignored.
+        for _ in 0..<15 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(!pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 80, ignoreContiguousZeroSync: true))
+        #expect(pipeline.ignoredContiguousZeroSyncCount == 2)
+        _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.stepIndex == climbedProbe.stepIndex)
+
+        // 4. Another 16-frame cadence cycle: 15 more frames reach frame 96; zero sync at 96 must also be ignored.
+        for _ in 0..<15 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(!pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 96, ignoreContiguousZeroSync: true))
+        #expect(pipeline.ignoredContiguousZeroSyncCount == 3)
+        _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.stepIndex == climbedProbe.stepIndex)
+
+        // 5. Large forward jump arriving mid-frame (80 pending bytes) must defer sync to frame 144
+        //    and realign counter so frame 160 is contiguous and ignored.
+        for _ in 0..<15 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(pipeline.append(probeFrame.prefix(80), frameSize: 160, gainDB: 0).isEmpty)
+        #expect(pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 144, ignoreContiguousZeroSync: true))
+        _ = pipeline.append(probeFrame.dropFirst(80), frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.stepIndex == climbedProbe.stepIndex)
+        _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.stepIndex == resetProbe.stepIndex)
+
+        for _ in 0..<15 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(!pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 160, ignoreContiguousZeroSync: true))
+        #expect(pipeline.ignoredContiguousZeroSyncCount == 4)
+        _ = pipeline.append(probeFrame, frameSize: 160, gainDB: 0)
+        #expect(pipeline.decoder.stepIndex == climbedProbe.stepIndex)
+
+        // 6. A single late stale sync (delta < -16) must not roll back the local frame counter.
+        #expect(pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 16, ignoreContiguousZeroSync: true))
+        for _ in 0..<15 {
+            _ = pipeline.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        #expect(!pipeline.synchronize(predictor: 0, stepIndex: 0, frameNumber: 176, ignoreContiguousZeroSync: true))
+        #expect(pipeline.ignoredContiguousZeroSyncCount == 5)
+    }
+
     @Test func frameAccumulatorPreservesPartialData() {
         var accumulator = FrameAccumulator()
         #expect(accumulator.append(Data([1, 2]), frameSize: 3).isEmpty)

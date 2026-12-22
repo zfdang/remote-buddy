@@ -1152,18 +1152,16 @@ extension BridgeAppModel {
         monitor.onT1VoiceHoldChanged = { _, isPressed in
             AppLogger.shared.write("HID T1 voice_hold changed pressed=\(isPressed) mode=toggle")
         }
-        monitor.onG10VoiceSearchPressed = { [weak self] profileID in
-            guard let self else { return }
-            let targetBridge: BluetoothRemoteBridge?
-            if let profileID,
-               let btID = self.settings.remoteDeviceProfiles.first(where: { $0.id == profileID })?.bluetoothIdentifier {
-                targetBridge = self.connections.bridges[btID]
-            } else {
-                targetBridge = self.connections.bridges.values.first(where: {
-                    $0.identifiedModel?.isG10SProBT == true && $0.lifecycle.isReady
-                }) ?? self.connections.discoveryBridge
-            }
-            targetBridge?.handleHIDVoiceSearchFallback()
+        monitor.onG10VoiceSearchPressed = { [weak self, weak monitor] profileID in
+            // AC Search can arrive while probing, before any button has established ownership.
+            guard let self, let profileID, let fingerprint = monitor?.deviceFingerprint,
+                  let profile = self.settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
+                  profile.model == .g10sProBT, profile.hidFingerprint == fingerprint,
+                  let identifier = profile.bluetoothIdentifier,
+                  let bridge = self.connections.bridges[identifier],
+                  bridge.deviceIdentifier == identifier, bridge.identifiedModel == .g10sProBT
+            else { return }
+            bridge.handleHIDVoiceSearchFallback()
         }
         return monitor
     }

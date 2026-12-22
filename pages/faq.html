@@ -442,12 +442,12 @@
     <h2 class="section-title" id="cat-integrations-title">6. 应用集成</h2>
 
     <details class="troubleshooting-card" id="app-integrations-overview">
-      <summary><span class="troubleshooting-question">“应用集成”是干什么用的？现在包含哪些功能？</span></summary>
+      <summary><span class="troubleshooting-question">“应用集成”是干什么用的？它包含哪些功能？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>统一入口，两项独立能力：</strong>「应用集成」不再区分内置列表与自定义列表，每个应用卡片都统一提供以下两项可独立开关的设置：</p>
+        <p><strong>每个应用包含两项可独立配置的设置：</strong></p>
         <ul>
-          <li><strong>聚焦设置（默认全部开启）：</strong>当支持的应用处于当前前台窗口时，按下语音键自动将光标定位到对话输入框（如果光标已在输入框内则保留当前选择）。内置支持 <strong>微信、Antigravity、ChatGPT、Claude、DeepSeek、Hermes、WorkBuddy</strong>（支持在「内置聚焦 / 自定义聚焦 / 关闭」间自由切换），也可通过<strong>「+ 添加应用」</strong>添加任意 Mac 应用。</li>
-          <li><strong>语音模式集成（默认全部关闭）：</strong>对于自带语音模式的应用（尤其是 AI 与编程工具），开启后按遥控器语音键会<strong>直接触发该应用内置的语音快捷键</strong>，并通过 <code>Remote Buddy Mic</code> 传输语音流，跳过第三方输入法/语音工具；关闭时沿用全局语音工具。</li>
+          <li><strong>聚焦设置（默认全部开启）：</strong>当应用处于当前前台窗口时，按下语音键自动将光标定位到对话输入框（如果光标已在输入框内则保留当前选择）。内置支持 <strong>微信、Antigravity、ChatGPT、Claude、DeepSeek、Hermes、WorkBuddy</strong>，可在「内置聚焦 / 自定义聚焦 / 关闭」间自由切换；也可通过<strong>「+ 添加应用」</strong>添加任意 Mac 应用。</li>
+          <li><strong>语音模式集成（默认全部关闭）：</strong>对于自带语音模式的应用（如 AI 与编程工具），开启后按遥控器语音键会<strong>直接触发该应用内置的语音快捷键</strong>，并通过 <code>Remote Buddy Mic</code> 传输语音流，跳过全局输入法或者输入工具；关闭时沿用全局输入法或者输入工具。</li>
         </ul>
       </div>
     </details>
@@ -455,19 +455,19 @@
     <details class="troubleshooting-card" id="app-native-voice-mode">
       <summary><span class="troubleshooting-question">什么是“语音模式集成”？如何让遥控器直接调用应用自带语音？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>适用场景：</strong>越来越多的 AI 客户端与编程工具已经内置了语音输入/对话模式。开启「语音模式集成」后，当该应用位于前台时，按遥控器语音键会直接向该应用发送对应的语音快捷键，不再经过第三方语音输入法。</p>
+        <p><strong>适用场景：</strong>对于自带语音输入或对话模式的 AI 客户端与编程工具，开启「语音模式集成」后，当该应用位于前台时，按遥控器语音键会直接向该应用发送对应的语音快捷键，跳过全局输入法或者输入工具。</p>
         <p><strong>已预填默认快捷键的应用（打开开关即可直接使用）：</strong></p>
         <ul>
           <li><strong>Antigravity：</strong><code>⌃M</code>（点按切换）</li>
-          <li><strong>ChatGPT / Codex：</strong><code>⇧⌘D</code>（点按切换，统一适配 <code>com.openai.chat</code> 与 <code>com.openai.codex</code>）</li>
+          <li><strong>ChatGPT / Codex：</strong><code>⇧⌘D</code>（点按切换，同时适配 <code>com.openai.chat</code> 与 <code>com.openai.codex</code>）</li>
           <li><strong>WorkBuddy：</strong><code>⌘D</code>（点按切换）</li>
         </ul>
         <p>如果你在应用内修改过默认快捷键，点击卡片上的<strong>「修改快捷键」</strong>同步更新即可；也可以在「点按切换」和「按住说话」模式之间切换。</p>
-        <p><strong>其他应用如何配置：</strong>对于没有预填默认快捷键的内置应用或手动添加的应用，直接打开<strong>「启用应用原生语音模式」</strong>开关，会弹出快捷键编辑器，录入该应用内设置的语音快捷键并保存即可。</p>
+        <p><strong>其他应用如何配置：</strong>对于未预填快捷键的应用，打开<strong>「启用应用原生语音模式」</strong>开关，在弹出的快捷键编辑器中设置该应用对应的语音快捷键并保存即可。</p>
         <p><strong>使用提示：</strong></p>
         <ul>
           <li>请在该应用内或系统「声音 → 输入」中将麦克风设置为 <code>Remote Buddy Mic</code>。</li>
-          <li>「聚焦设置」与「语音模式集成」相互独立；点击页面顶部的<strong>「全部开启聚焦」</strong>只会开启各应用的聚焦设置，不会自动开启原生语音模式。</li>
+          <li>「聚焦设置」与「语音模式集成」相互独立；点击页面顶部的<strong>「全部开启聚焦」</strong>仅开启各应用的聚焦设置，不会开启语音模式集成。</li>
         </ul>
       </div>
     </details>
@@ -475,15 +475,15 @@
     <details class="troubleshooting-card" id="custom-integrations">
       <summary><span class="troubleshooting-question">如何自定义聚焦输入框，或添加新的 Mac 应用？</span></summary>
       <div class="troubleshooting-body">
-        <p><strong>为已有内置应用改用自定义聚焦：</strong>无需关闭或新建重复条目，直接在对应应用卡片的<strong>「聚焦设置」</strong>中切换为<strong>「自定义聚焦」</strong>，然后点击<strong>「录制输入框」</strong>即可。之后若切回「内置聚焦」，已录制的自定义目标仍会保留，方便随时切换。</p>
+        <p><strong>为内置应用切换自定义聚焦：</strong>直接在对应应用卡片的<strong>「聚焦设置」</strong>中选择<strong>「自定义聚焦」</strong>，然后点击<strong>「录制输入框」</strong>即可。之后切回「内置聚焦」时，已录制的自定义目标仍会保留。</p>
         <p><strong>添加新的 Mac 应用并录制输入框：</strong></p>
         <ol>
-          <li>打开<strong>「应用集成」</strong>页面，点击右上角的<strong>「+ 添加应用」</strong>，选择任意需要支持的 Mac 应用（如飞书、Slack、备忘录等）。新添加的应用默认处于<strong>「自定义聚焦（待录制）」</strong>状态，且「语音模式集成」默认关闭。</li>
+          <li>打开<strong>「应用集成」</strong>页面，点击右上角的<strong>「+ 添加应用」</strong>，选择任意需要支持的 Mac 应用（如飞书、Slack、备忘录等）。新添加的应用默认为<strong>「自定义聚焦（待录制）」</strong>，「语音模式集成」默认关闭。</li>
           <li>点击卡片上的<strong>「录制输入框」</strong>。应用启动或切到最前时，屏幕顶部会出现非抢焦点的悬浮提示浮窗；请在目标应用中<strong>点击要用于语音输入的输入框</strong>，浮窗实时识别到标准 Accessibility 输入框后点击<strong>「确认保存」</strong>即可（按 <code>Esc</code> 或点取消可随时退出）。</li>
           <li>保存后可回到卡片点击<strong>「测试聚焦」</strong>验证效果；若目标页面改版或位置变化，随时可点击<strong>「重新录制」</strong>。</li>
         </ol>
         <p><strong>遇到自绘界面（读不到标准 AX 输入框）怎么办：</strong>在录制期间点击目标输入区域后，若应用未暴露标准文本控件，悬浮浮窗会提示切换为<strong>「位置回退」</strong>（记录窗口相对位置并在点击前校验当前最前窗口归属）。如果窗口布局有较大变化，重新录制一次即可。</p>
-        <p><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code> 或 <code>com.microsoft.edgemac.app.*</code>）与官方桌面客户端属于不同应用，即使名称相同也不会自动匹配内置集成。直接点击<strong>「+ 添加应用」</strong>选中该网页应用并录制输入框即可，无需修改同名桌面应用的设置。</p>
+        <p><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code> 或 <code>com.microsoft.edgemac.app.*</code>）与官方桌面客户端属于不同应用。直接点击<strong>「+ 添加应用」</strong>选中该网页应用并录制输入框即可。</p>
         <p><strong>安全与隐私边界：</strong>录制与自动聚焦仅读取控件的角色、标签和窗口相对位置等公开元数据，不读取聊天或输入框正文；遇到密码框或系统安全输入状态时会自动拦截，不允许录制或聚焦。</p>
       </div>
     </details>

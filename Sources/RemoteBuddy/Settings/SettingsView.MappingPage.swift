@@ -39,10 +39,15 @@ extension SettingsView {
         _ shortcut: CustomKeyboardShortcut?,
         action: ButtonAction = .customShortcut,
         deliveryMode: ShortcutDeliveryMode = .standard,
+        secondaryStep: Bool = false,
         for button: RemoteButton, trigger: ButtonTrigger
     ) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.shortcut = shortcut
+        if secondaryStep {
+            configured.secondaryShortcut = shortcut
+        } else {
+            configured.shortcut = shortcut
+        }
         if shortcut != nil { configured.action = action }
         configured.shortcutDeliveryMode =
             (configured.action == .customShortcut && shortcut != nil && deliveryMode == .hidCompatible)

@@ -141,6 +141,8 @@ struct KeyboardShortcutEditor: View {
     let baseVoiceMode: VoiceKeyMode?
     let titleOverride: String?
     let subtitleOverride: String?
+    /// Actions whose delivery mode is fixed to `.standard` hide the HID-compatible toggle.
+    let allowsHIDCompatibleMode: Bool
     let onSelect: (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void
     let onCancel: () -> Void
     @EnvironmentObject private var localization: LocalizationStore
@@ -155,6 +157,7 @@ struct KeyboardShortcutEditor: View {
          deliveryMode: ShortcutDeliveryMode = .standard,
          titleOverride: String? = nil,
          subtitleOverride: String? = nil,
+         allowsHIDCompatibleMode: Bool = true,
          onSelect: @escaping (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void,
          onCancel: @escaping () -> Void) {
         let selection = ShortcutKeyboardSelection(shortcut: shortcut)
@@ -164,6 +167,7 @@ struct KeyboardShortcutEditor: View {
         self.baseVoiceMode = baseVoiceMode
         self.titleOverride = titleOverride
         self.subtitleOverride = subtitleOverride
+        self.allowsHIDCompatibleMode = allowsHIDCompatibleMode
         self.onSelect = onSelect
         self.onCancel = onCancel
     }
@@ -238,7 +242,7 @@ struct KeyboardShortcutEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .center, spacing: 12) {
-                if purpose == .mapping {
+                if purpose == .mapping, allowsHIDCompatibleMode {
                     let supportsHIDMode = selection.shortcut?.supportsHIDCompatibleDelivery ?? false
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
@@ -274,7 +278,8 @@ struct KeyboardShortcutEditor: View {
                     guard selection.canUse(for: purpose), let shortcut = selection.shortcut else { return }
                     recording = false
                     let resolvedDeliveryMode: ShortcutDeliveryMode =
-                        (purpose == .mapping && useHIDCompatibleMode && shortcut.supportsHIDCompatibleDelivery)
+                        (purpose == .mapping && allowsHIDCompatibleMode && useHIDCompatibleMode
+                         && shortcut.supportsHIDCompatibleDelivery)
                         ? .hidCompatible
                         : .standard
                     onSelect(shortcut, resolvedDeliveryMode)

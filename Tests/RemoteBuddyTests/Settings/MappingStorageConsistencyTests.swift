@@ -69,6 +69,68 @@ struct MappingStorageConsistencyTests {
         #expect(settings.action(for: .right) == .commandPaste)
         #expect(AppSettings(defaults: values).action(for: .right) == .commandPaste)
     }
+
+    @Test(arguments: ButtonTrigger.allCases)
+    func shortcutSequenceKeepsBothStepsAcrossReloadAndDropsThemWhenSwitching(trigger: ButtonTrigger) throws {
+        let values = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: values)
+        let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(profile)
+        let first = CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.control, .command], keyLabel: "D")
+        let second = StandaloneKeyboardModifier.function.shortcut
+        settings.setBaseBinding(
+            .init(action: .customShortcutSequence, shortcut: first, secondaryShortcut: second,
+                  shortcutDeliveryMode: .hidCompatible),
+            for: .right, trigger: trigger, profileID: profile
+        )
+        let restored = AppSettings(defaults: values)
+        let configured = restored.configuredAction(for: .right, trigger: trigger)
+        #expect(configured.action == .customShortcutSequence)
+        #expect(configured.shortcut == first)
+        #expect(configured.secondaryShortcut == second)
+        #expect(configured.shortcutDeliveryMode == nil)
+        #expect(configured.normalizedForAction() == configured)
+        // Application overrides compare the second step too.
+        let bundleID = "com.example.sequence"
+        restored.setApplicationScopedAction(
+            .init(action: .customShortcutSequence, shortcut: first, secondaryShortcut: nil),
+            bundleID: bundleID, button: .right, trigger: trigger
+        )
+        #expect(restored.isApplicationOverride(bundleID: bundleID, button: .right, trigger: trigger))
+        #expect(restored.applicationScopedAction(bundleID: bundleID, button: .right, trigger: trigger).secondaryShortcut == nil)
+        #expect(restored.configuredAction(for: .right, trigger: trigger).secondaryShortcut == second)
+        restored.setApplicationScopedAction(
+            .init(action: .customShortcutSequence, shortcut: first, secondaryShortcut: second),
+            bundleID: bundleID, button: .right, trigger: trigger
+        )
+        #expect(!restored.isApplicationOverride(bundleID: bundleID, button: .right, trigger: trigger))
+        // Switching to another action drops the stale second step.
+        restored.setBaseBinding(.init(action: .escape, shortcut: nil, secondaryShortcut: second),
+                                for: .right, trigger: trigger, profileID: profile)
+        let switched = AppSettings(defaults: values).configuredAction(for: .right, trigger: trigger)
+        #expect(switched.action == .escape)
+        #expect(switched.shortcut == nil)
+        #expect(switched.secondaryShortcut == nil)
+    }
+
+    @Test func shortcutSequenceEncodingOmitsSecondStepForOtherActions() throws {
+        let second = StandaloneKeyboardModifier.function.shortcut
+        let mappings = RemoteDeviceMappings(
+            buttonBindings: [.ok: .customShortcutSequence, .right: .customShortcut],
+            buttonShortcuts: [
+                .ok: CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.control, .command], keyLabel: "D"),
+                .right: CustomKeyboardShortcut(keyCode: 8, modifierFlags: .command, keyLabel: "C"),
+            ],
+            buttonSecondaryShortcuts: [.ok: second, .right: second],
+            secondaryButtonBindings: [:]
+        )
+        let data = try JSONEncoder().encode(mappings)
+        let decoded = try JSONDecoder().decode(RemoteDeviceMappings.self, from: data)
+        #expect(decoded.parsedButtonSecondaryShortcuts == [.ok: second])
+        #expect(decoded.buttonSecondaryShortcuts?["ok"] == second)
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(json.contains("\"buttonSecondaryShortcuts\""))
+    }
 }
 
 @Suite("Power mapping persistence")

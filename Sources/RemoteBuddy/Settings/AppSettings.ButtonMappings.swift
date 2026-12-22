@@ -167,6 +167,7 @@ extension AppSettings {
                     buttonBindings = Self.defaultBindings
                     buttonShortcuts = [:]
                     buttonShortcutDeliveryModes = [:]
+                    buttonSecondaryShortcuts = [:]
                     buttonApplicationProfileIDs = [:]
                     buttonURLs = [:]
                     buttonPhraseTexts = [:]
@@ -205,6 +206,9 @@ extension AppSettings {
             buttonBindings[button] = action
             if action != .customShortcut {
                 buttonShortcutDeliveryModes.removeValue(forKey: button)
+            }
+            if action != .customShortcutSequence {
+                buttonSecondaryShortcuts.removeValue(forKey: button)
             }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
@@ -584,10 +588,12 @@ extension AppSettings {
                 profile.mappings.parsedButtonBindings
             ) { _, saved in saved }
             let shortcuts = profile.mappings.parsedButtonShortcuts
+            let secondaryShortcuts = profile.mappings.parsedButtonSecondaryShortcuts
             if trigger == .singleClick {
                 return ConfiguredButtonAction(
                     action: bindings[button] ?? .disabled,
                     shortcut: shortcuts[button],
+                    secondaryShortcut: secondaryShortcuts[button],
                     shortcutDeliveryMode: profile.mappings.parsedButtonShortcutDeliveryModes[button],
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
                     urlString: profile.mappings.parsedButtonURLs[button],
@@ -606,6 +612,7 @@ extension AppSettings {
             return ConfiguredButtonAction(
                 action: buttonBindings[button] ?? .disabled,
                 shortcut: buttonShortcuts[button],
+                secondaryShortcut: buttonSecondaryShortcuts[button],
                 shortcutDeliveryMode: buttonShortcutDeliveryModes[button],
                 applicationProfileID: applicationProfileID(for: button),
                 urlString: urlString(for: button),
@@ -676,6 +683,7 @@ extension AppSettings {
             }
             buttonShortcuts = profile.mappings.parsedButtonShortcuts
             buttonShortcutDeliveryModes = profile.mappings.parsedButtonShortcutDeliveryModes
+            buttonSecondaryShortcuts = profile.mappings.parsedButtonSecondaryShortcuts
             buttonApplicationProfileIDs = profile.mappings.parsedButtonApplicationProfileIDs
             buttonURLs = profile.mappings.parsedButtonURLs
             buttonPhraseTexts = profile.mappings.parsedButtonPhraseTexts
@@ -760,6 +768,26 @@ extension AppSettings {
             return .holdToTalk
         }
         return profile.effectiveVoiceButtonMode
+    }
+
+    /// Whether this remote has answered a Capture-mode `MIC_OPEN` before, so the next
+    /// connection skips the Playback-mode attempt it never answers.
+    func prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier identifier: UUID?) -> Bool {
+        guard let identifier,
+              let profile = remoteDeviceProfiles.first(where: { $0.bluetoothIdentifier == identifier })
+        else { return false }
+        return profile.prefersCaptureModeMicrophoneOpen == true
+    }
+
+    func setPrefersCaptureModeMicrophoneOpen(_ preferred: Bool, forBluetoothIdentifier identifier: UUID?) {
+        guard let identifier,
+              let index = remoteDeviceProfiles.firstIndex(where: { $0.bluetoothIdentifier == identifier }),
+              remoteDeviceProfiles[index].prefersCaptureModeMicrophoneOpen != preferred
+        else { return }
+        remoteDeviceProfiles[index].prefersCaptureModeMicrophoneOpen = preferred
+        AppLogger.shared.write(
+            "SETTINGS MIC_OPEN_MODE capture_preferred=\(preferred) identifier=\(identifier.uuidString)"
+        )
     }
 
     func setVoiceButtonMode(_ mode: RemoteVoiceButtonMode, for profileID: UUID?) {
@@ -1071,6 +1099,7 @@ extension AppSettings {
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]
             buttonShortcutDeliveryModes = [:]
+            buttonSecondaryShortcuts = [:]
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
             buttonPhraseTexts = [:]
@@ -1098,6 +1127,9 @@ extension AppSettings {
     static func seedDefaultApplicationProfilesIfNeeded(in profile: inout RemoteDeviceProfile) -> Bool {
         let defaults = defaultApplicationButtonProfiles(for: profile.model)
         guard !defaults.isEmpty else { return false }
+        let customizedButtons = profile.userCustomizedButtons(
+            deviceDefaults: defaultMappings(for: profile.model)
+        )
 
         var seeded = Set(profile.seededDefaultApplicationProfiles ?? [])
         var appProfiles = profile.mappings.parsedApplicationButtonProfiles
@@ -1106,7 +1138,7 @@ extension AppSettings {
         for (bundleID, defaultProfile) in defaults where !seeded.contains(bundleID) {
             seeded.insert(bundleID)
             if appProfiles[bundleID] == nil {
-                appProfiles[bundleID] = defaultProfile
+                appProfiles[bundleID] = defaultProfile.excludingButtons(customizedButtons)
             }
             changed = true
         }
@@ -1118,6 +1150,7 @@ extension AppSettings {
             buttonBindings: mappings.parsedButtonBindings,
             buttonShortcuts: mappings.parsedButtonShortcuts,
             buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
+            buttonSecondaryShortcuts: mappings.parsedButtonSecondaryShortcuts,
             buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,

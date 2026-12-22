@@ -59,6 +59,10 @@ extension SettingsView {
         if configured.action == .directPassthrough {
             return button.directPassthroughSummary(using: localization, detailed: detailed)
         }
+        if configured.action == .customShortcutSequence,
+           let shortcut = configured.shortcut, let secondaryShortcut = configured.secondaryShortcut {
+            return "\(shortcut.visualDisplayName(using: localization)) → \(secondaryShortcut.visualDisplayName(using: localization))"
+        }
         if configured.action == .customShortcut, let shortcut = configured.shortcut {
             return shortcut.visualDisplayName(using: localization)
         }

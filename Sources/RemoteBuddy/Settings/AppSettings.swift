@@ -117,6 +117,7 @@ final class AppSettings: ObservableObject {
                     var parsedBindings = mappings.parsedButtonBindings
                     var parsedShortcuts = mappings.parsedButtonShortcuts
                     var parsedDeliveryModes = mappings.parsedButtonShortcutDeliveryModes
+                    var parsedSecondaryShortcuts = mappings.parsedButtonSecondaryShortcuts
                     var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                     var parsedURLs = mappings.parsedButtonURLs
                     var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
@@ -129,6 +130,11 @@ final class AppSettings: ObservableObject {
                             parsedShortcuts.removeValue(forKey: button)
                         }
                         parsedDeliveryModes[button] = configured.storedShortcutDeliveryMode
+                        if configured.action == .customShortcutSequence, let secondaryShortcut = configured.secondaryShortcut {
+                            parsedSecondaryShortcuts[button] = secondaryShortcut
+                        } else {
+                            parsedSecondaryShortcuts.removeValue(forKey: button)
+                        }
                         if let appID = configured.applicationProfileID {
                             parsedAppIDs[button] = appID
                         } else {
@@ -149,6 +155,8 @@ final class AppSettings: ObservableObject {
                         var secondary = parsedSecondary[button] ?? [:]
                         var stored = configured
                         stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
+                        stored.secondaryShortcut = configured.action == .customShortcutSequence
+                            ? configured.secondaryShortcut : nil
                         stored.phraseText = configured.action == .textSnippet
                             ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                             : nil
@@ -159,6 +167,7 @@ final class AppSettings: ObservableObject {
                         buttonBindings: parsedBindings,
                         buttonShortcuts: parsedShortcuts,
                         buttonShortcutDeliveryModes: parsedDeliveryModes,
+                        buttonSecondaryShortcuts: parsedSecondaryShortcuts,
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: parsedURLs,
                         buttonPhraseTexts: parsedPhraseTexts,
@@ -175,6 +184,11 @@ final class AppSettings: ObservableObject {
                         buttonShortcuts.removeValue(forKey: button)
                     }
                     buttonShortcutDeliveryModes[button] = configured.storedShortcutDeliveryMode
+                    if configured.action == .customShortcutSequence, let secondaryShortcut = configured.secondaryShortcut {
+                        buttonSecondaryShortcuts[button] = secondaryShortcut
+                    } else {
+                        buttonSecondaryShortcuts.removeValue(forKey: button)
+                    }
                     if let appID = configured.applicationProfileID {
                         buttonApplicationProfileIDs[button] = appID
                     } else {
@@ -195,6 +209,8 @@ final class AppSettings: ObservableObject {
                     var secondary = secondaryButtonBindings[button] ?? [:]
                     var stored = configured
                     stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
+                    stored.secondaryShortcut = configured.action == .customShortcutSequence
+                        ? configured.secondaryShortcut : nil
                     stored.phraseText = configured.action == .textSnippet
                         ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                         : nil
@@ -216,6 +232,11 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] {
         didSet { if oldValue != buttonShortcutDeliveryModes { mappingDidChange() } }
+    }
+
+    /// Second step of `.customShortcutSequence` on the single-click binding.
+    @Published var buttonSecondaryShortcuts: [RemoteButton: CustomKeyboardShortcut] {
+        didSet { if oldValue != buttonSecondaryShortcuts { mappingDidChange() } }
     }
 
     @Published var buttonApplicationProfileIDs: [RemoteButton: UUID] {
@@ -581,6 +602,7 @@ final class AppSettings: ObservableObject {
         buttonBindings = Self.defaultBindings.merging(mappings?.parsedButtonBindings ?? [:]) { _, saved in saved }
         buttonShortcuts = mappings?.parsedButtonShortcuts ?? [:]
         buttonShortcutDeliveryModes = mappings?.parsedButtonShortcutDeliveryModes ?? [:]
+        buttonSecondaryShortcuts = mappings?.parsedButtonSecondaryShortcuts ?? [:]
         buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
         buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
@@ -704,6 +726,7 @@ final class AppSettings: ObservableObject {
                 }
                 buttonShortcuts = selected.mappings.parsedButtonShortcuts
                 buttonShortcutDeliveryModes = selected.mappings.parsedButtonShortcutDeliveryModes
+                buttonSecondaryShortcuts = selected.mappings.parsedButtonSecondaryShortcuts
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts

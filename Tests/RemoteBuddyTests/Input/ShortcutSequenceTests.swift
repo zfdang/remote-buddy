@@ -90,6 +90,92 @@ struct ShortcutSequenceTests {
         }
     }
 
+    private static let commandControlD = CustomKeyboardShortcut(
+        keyCode: 2, modifierFlags: [.control, .command], keyLabel: "D"
+    )
+    private static let standaloneFn = StandaloneKeyboardModifier.function.shortcut
+
+    @Test func sequenceReleasesFirstShortcutBeforeSendingSecond() {
+        var posted: [Posted] = []
+        var keyStates: [(code: CGKeyCode, pressed: Bool, flags: CGEventFlags)] = []
+        #expect(KeyboardInjector.send(
+            .customShortcutSequence,
+            shortcut: Self.commandControlD,
+            secondaryShortcut: Self.standaloneFn,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { code, pressed, flags in
+                keyStates.append((code, pressed, flags))
+                return true
+            },
+            shortcutEventPoster: { posted.append(Posted($0)); return true },
+            shortcutHardwareFlags: { [] }
+        ))
+        #expect(posted.map(\.code) == [59, 55, 2, 2, 55, 59])
+        #expect(posted[2].type == .keyDown && posted[2].flags.contains([.maskCommand, .maskControl]))
+        #expect(posted[3].type == .keyUp && posted[3].flags.contains([.maskCommand, .maskControl]))
+        #expect(posted[4...5].allSatisfy { $0.type == .flagsChanged && !$0.flags.contains(.maskCommand) })
+        #expect(!posted[5].flags.contains(.maskControl))
+        #expect(keyStates.map(\.code) == [63, 63])
+        #expect(keyStates.map(\.pressed) == [true, false])
+        #expect(keyStates[0].flags.contains(.maskSecondaryFn))
+        #expect(!keyStates[0].flags.contains([.maskCommand, .maskControl]))
+        #expect(keyStates[1].flags.isEmpty)
+    }
+
+    @Test func sequenceDoesNotSendSecondShortcutWhenFirstFails() {
+        var posted: [Posted] = []
+        var keyStates: [CGKeyCode] = []
+        #expect(!KeyboardInjector.send(
+            .customShortcutSequence,
+            shortcut: Self.commandControlD,
+            secondaryShortcut: Self.standaloneFn,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { code, _, _ in
+                keyStates.append(code)
+                return true
+            },
+            shortcutEventPoster: { event in
+                posted.append(Posted(event))
+                return event.type != .keyDown
+            },
+            shortcutHardwareFlags: { [] }
+        ))
+        #expect(posted.contains { $0.code == 2 && $0.type == .keyUp })
+        #expect(!keyStates.contains(63))
+    }
+
+    @Test func sequenceRequiresBothStepsBeforePostingAnything() {
+        var posted: [Posted] = []
+        #expect(KeyboardInjector.send(.customShortcutSequence, shortcut: nil, secondaryShortcut: Self.standaloneFn,
+            accessibilityTrusted: { true }, secureInputEnabled: { false },
+            shortcutEventPoster: { posted.append(Posted($0)); return true }, shortcutHardwareFlags: { [] }))
+        #expect(!KeyboardInjector.send(.customShortcutSequence, shortcut: Self.commandControlD,
+            accessibilityTrusted: { true }, secureInputEnabled: { false },
+            shortcutEventPoster: { posted.append(Posted($0)); return true }, shortcutHardwareFlags: { [] }))
+        #expect(posted.isEmpty)
+    }
+
+    @Test func sequenceIgnoresHIDCompatibleDeliveryMode() {
+        var posted: [Posted] = []
+        var hidPosted: [CGEvent] = []
+        #expect(KeyboardInjector.send(
+            .customShortcutSequence,
+            shortcut: Self.commandControlD,
+            secondaryShortcut: Self.standaloneFn,
+            shortcutDeliveryMode: .hidCompatible,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { _, _, _ in true },
+            shortcutEventPoster: { posted.append(Posted($0)); return true },
+            hidShortcutEventPoster: { hidPosted.append($0); return true },
+            shortcutHardwareFlags: { [] }
+        ))
+        #expect(posted.map(\.code) == [59, 55, 2, 2, 55, 59])
+        #expect(hidPosted.isEmpty)
+    }
+
     @Test func standaloneModifierRetriesFailedReleaseWithoutAnotherPress() {
         var downs: [Bool] = []
         let submitted = KeyboardInjector.send(.customShortcut, shortcut: StandaloneKeyboardModifier.leftCommand.shortcut,

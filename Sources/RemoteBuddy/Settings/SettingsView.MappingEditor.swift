@@ -525,6 +525,7 @@ extension SettingsView {
                         onSelect: { action in
                             if action.usesShortcutConfiguration {
                                 shortcutCaptureAction = action
+                                shortcutCaptureSecondaryStep = false
                                 shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
                             } else {
                                 setMappingAction(action, for: button, trigger: trigger)
@@ -549,7 +550,13 @@ extension SettingsView {
                         )
                     }
 
-                    if currentCategory == .custom, configured.action.usesShortcutConfiguration {
+                    if currentCategory == .custom, configured.action == .customShortcutSequence {
+                        inlineShortcutSequenceEditor(
+                            button: button,
+                            trigger: trigger,
+                            configured: configured
+                        )
+                    } else if currentCategory == .custom, configured.action.usesShortcutConfiguration {
                         inlineShortcutEditor(
                             button: button,
                             trigger: trigger,
@@ -586,13 +593,17 @@ extension SettingsView {
             set: { if !$0 { shortcutCaptureTarget = nil } }
         )) {
             let action = shortcutCaptureAction
+            let isSecondaryStep = action == .customShortcutSequence && shortcutCaptureSecondaryStep
+            let editingCurrentAction = configured.action == action
             KeyboardShortcutEditor(
-                shortcut: configured.action == action ? configured.shortcut : nil,
+                shortcut: editingCurrentAction ? (isSecondaryStep ? configured.secondaryShortcut : configured.shortcut) : nil,
                 purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
                 baseVoiceMode: action == .toggleTemporaryVoiceShortcut ? settings.voiceKeyMode : nil,
-                deliveryMode: configured.action == action ? configured.effectiveShortcutDeliveryMode : .standard,
+                deliveryMode: editingCurrentAction ? configured.effectiveShortcutDeliveryMode : .standard,
+                allowsHIDCompatibleMode: action != .customShortcutSequence,
                 onSelect: { shortcut, deliveryMode in
-                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode, for: button, trigger: trigger)
+                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode,
+                                       secondaryStep: isSecondaryStep, for: button, trigger: trigger)
                     shortcutCaptureTarget = nil
                 }, onCancel: { shortcutCaptureTarget = nil }
             )
@@ -771,6 +782,81 @@ extension SettingsView {
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
 
+    }
+
+    /// Two independently recorded shortcuts; the first is fully released before the second runs.
+    @ViewBuilder
+    private func inlineShortcutSequenceEditor(
+        button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(localization.text("shortcut_sequence.help"))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            shortcutSequenceStepRow(
+                title: localization.text("shortcut_sequence.first_step"),
+                shortcut: configured.shortcut,
+                stepIdentifier: "first",
+                choose: {
+                    shortcutCaptureAction = .customShortcutSequence
+                    shortcutCaptureSecondaryStep = false
+                    shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
+                },
+                clear: {
+                    setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: false,
+                                       for: button, trigger: trigger)
+                }
+            )
+            Image(systemName: "arrow.down")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+            shortcutSequenceStepRow(
+                title: localization.text("shortcut_sequence.second_step"),
+                shortcut: configured.secondaryShortcut,
+                stepIdentifier: "second",
+                choose: {
+                    shortcutCaptureAction = .customShortcutSequence
+                    shortcutCaptureSecondaryStep = true
+                    shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
+                },
+                clear: {
+                    setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: true,
+                                       for: button, trigger: trigger)
+                }
+            )
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func shortcutSequenceStepRow(
+        title: String,
+        shortcut: CustomKeyboardShortcut?,
+        stepIdentifier: String,
+        choose: @escaping () -> Void,
+        clear: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            Text(shortcut?.detailedDisplayName(using: localization, showsModifierSymbols: true)
+                 ?? localization.text("shortcut.editor.not_recorded"))
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(localization.text("shortcut.keyboard.choose"), action: choose)
+                .compatibilityButtonStyle(.standard)
+                .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).choose")
+            Button(localization.text("common.action.clear"), action: clear)
+                .compatibilityButtonStyle(.standard)
+                .disabled(shortcut == nil)
+                .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).clear")
+        }
     }
 
     @ViewBuilder

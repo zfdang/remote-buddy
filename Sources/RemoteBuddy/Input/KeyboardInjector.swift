@@ -163,6 +163,7 @@ enum KeyboardInjector {
     static func send(
         _ action: ButtonAction,
         shortcut: CustomKeyboardShortcut? = nil,
+        secondaryShortcut: CustomKeyboardShortcut? = nil,
         shortcutDeliveryMode: ShortcutDeliveryMode = .standard,
         applicationProfile: CustomApplicationProfile? = nil,
         applicationURL: (String) -> URL? = defaultPresetApplicationURL,
@@ -235,9 +236,13 @@ enum KeyboardInjector {
             AppLogger.shared.write("URL ACTION open scheme=\(url.scheme ?? "unknown") success=\(opened)")
             return opened
         }
-        if action == .customShortcut, shortcut == nil {
+        if action == .customShortcut || action == .customShortcutSequence, shortcut == nil {
             AppLogger.shared.write("SHORTCUT ACTION ignored reason=not_configured")
             return true
+        }
+        if action == .customShortcutSequence, secondaryShortcut == nil {
+            AppLogger.shared.write("SHORTCUT SEQUENCE ignored reason=second_not_configured")
+            return false
         }
         guard accessibilityTrusted() else { return false }
         if action != .appSwitcher {
@@ -361,6 +366,40 @@ enum KeyboardInjector {
             systemKeyPoster(18)
         case .nextCommandRight:
             systemKeyPoster(17)
+        case .customShortcutSequence:
+            // Both steps use standard event delivery so the first shortcut is fully
+            // released before the second one starts.
+            guard let secondaryShortcut else { return false }
+            guard send(
+                .customShortcut,
+                shortcut: shortcut,
+                accessibilityTrusted: accessibilityTrusted,
+                secureInputEnabled: secureInputEnabled,
+                keyPoster: keyPoster,
+                keyStatePoster: keyStatePoster,
+                modifierReleaseRecovery: modifierReleaseRecovery,
+                scrollPoster: scrollPoster,
+                systemKeyPoster: systemKeyPoster,
+                shortcutEventPoster: shortcutEventPoster,
+                hidShortcutSession: hidShortcutSession,
+                hidShortcutEventPoster: hidShortcutEventPoster,
+                shortcutHardwareFlags: rawShortcutFlags
+            ) else { return false }
+            return send(
+                .customShortcut,
+                shortcut: secondaryShortcut,
+                accessibilityTrusted: accessibilityTrusted,
+                secureInputEnabled: secureInputEnabled,
+                keyPoster: keyPoster,
+                keyStatePoster: keyStatePoster,
+                modifierReleaseRecovery: modifierReleaseRecovery,
+                scrollPoster: scrollPoster,
+                systemKeyPoster: systemKeyPoster,
+                shortcutEventPoster: shortcutEventPoster,
+                hidShortcutSession: hidShortcutSession,
+                hidShortcutEventPoster: hidShortcutEventPoster,
+                shortcutHardwareFlags: rawShortcutFlags
+            )
         case .customShortcut:
             if let shortcut {
                 let eventFlags = shortcut.cgEventFlags

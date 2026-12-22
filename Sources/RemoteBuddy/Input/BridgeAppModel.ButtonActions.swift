@@ -147,7 +147,12 @@ extension BridgeAppModel {
                 return false
             }
         }
-        if configured.action == .customShortcut, configured.shortcut == nil {
+        if configured.action == .customShortcut || configured.action == .customShortcutSequence,
+           configured.shortcut == nil {
+            record(.failure(.configurationUnavailable), nil, nil)
+            return false
+        }
+        if configured.action == .customShortcutSequence, configured.secondaryShortcut == nil {
             record(.failure(.configurationUnavailable), nil, nil)
             return false
         }
@@ -213,6 +218,7 @@ extension BridgeAppModel {
             handled = KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
+                secondaryShortcut: configured.secondaryShortcut,
                 shortcutDeliveryMode: configured.effectiveShortcutDeliveryMode,
                 applicationProfile: applicationProfile,
                 applicationURL: presetApplicationURL,

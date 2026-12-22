@@ -189,6 +189,10 @@
 "action.previous_command_left" = "上一曲";
 "action.next_command_right" = "下一曲";
 "action.custom_shortcut" = "自定义快捷键";
+"action.custom_shortcut_sequence" = "连续快捷键（两步）";
+"shortcut_sequence.first_step" = "第一步";
+"shortcut_sequence.second_step" = "第二步";
+"shortcut_sequence.help" = "分别选择两组按键；第一步完整松开后，再执行第二步。";
 "action.open_custom_application" = "打开自定义应用";
 "action.open_url" = "打开网址 / URL Scheme";
 "action.toggle_temporary_voice_shortcut" = "临时切换语音键快捷键";

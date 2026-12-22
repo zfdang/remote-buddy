@@ -742,6 +742,9 @@ extension ConfiguredButtonAction {
         customApplicationName: String? = nil
     ) -> String {
         switch action {
+        case .customShortcutSequence:
+            guard let shortcut, let secondaryShortcut else { return action.displayName(using: localization) }
+            return "\(shortcut.visualDisplayName(using: localization)) → \(secondaryShortcut.visualDisplayName(using: localization))"
         case .customShortcut:
             return shortcut?.visualDisplayName(using: localization)
                 ?? action.displayName(using: localization)

@@ -48,6 +48,7 @@ struct SettingsView: View {
     @State var pendingRemoveApplicationBundleID: String?
     @State var shortcutCaptureTarget: ShortcutEditingTarget?
     @State var shortcutCaptureAction: ButtonAction = .customShortcut
+    @State var shortcutCaptureSecondaryStep = false
     @State var openURLTestFeedback: OpenURLTestFeedback?
     @State var bluetoothAuthorization: CBManagerAuthorization
     @State var inputMonitoringGranted: Bool

@@ -192,4 +192,65 @@ struct BluetoothAudioPipelineTests {
         #expect(peak > 0)
         #expect(peak < Int32(Int16.max))
     }
+
+    @Test func g9n9nA0Firmware262ControlAudioSyncPreservesContinuousAudioWhileUnaffectedHardwareResets() throws {
+        let raw16k160 = try #require(ATVVCapabilities.parse(Data([0x0B, 0x01, 0x00, 0x02, 0x03, 0x00, 0xA0])))
+        let climbFrame = Data(repeating: 0x77, count: 160)
+        let probeCycle: [UInt8] = [0x48, 0x84, 0x08]
+        let probeFrame = Data((0..<160).map { probeCycle[$0 % probeCycle.count] })
+        let zeroSyncFrame16 = Data([0x0A, 0x02, 0x00, 0x10, 0x00, 0x00, 0x00])
+
+        let continuousRef = ATVVAudioDecoder()
+        let resetRef = ATVVAudioDecoder()
+        for _ in 0..<16 {
+            _ = continuousRef.append(climbFrame, frameSize: 160, gainDB: 0)
+            _ = resetRef.append(climbFrame, frameSize: 160, gainDB: 0)
+        }
+        _ = resetRef.synchronize(predictor: 0, stepIndex: 0, frameNumber: 16, ignoreContiguousZeroSync: false)
+        let expectedContinuousFrame16 = try #require(continuousRef.append(probeFrame, frameSize: 160, gainDB: 0).first)
+        let expectedResetFrame16 = try #require(resetRef.append(probeFrame, frameSize: 160, gainDB: 0).first)
+        #expect(expectedContinuousFrame16 != expectedResetFrame16)
+
+        func runThroughBridge(deviceInformation: RemoteDeviceInformation) -> [Int16]? {
+            let queue = DispatchQueue(label: "test.audio.zero-sync")
+            let deliveries = AudioDeliveries()
+            let pipeline = BluetoothAudioPipeline(queue: queue, deliver: { deliveries.enqueue($0) })
+            let defaults = EphemeralUserDefaults()
+            let model = BridgeAppModel(settings: AppSettings(defaults: defaults))
+            let bridge = BluetoothRemoteBridge(settings: model.settings, delegate: model, audioPipeline: pipeline)
+            bridge.lifecycle = .ready(1)
+            bridge.capabilities = raw16k160
+            bridge.capabilitiesConfirmed = true
+            bridge.deviceInformation = deviceInformation
+
+            var decodedFrames: [[Int16]] = []
+            #expect(pipeline.beginStream {})
+            for _ in 0..<16 {
+                #expect(pipeline.append(climbFrame, frameSize: 160, gainDB: 0) { decodedFrames.append($0) })
+            }
+            bridge.handleControl(zeroSyncFrame16)
+            #expect(pipeline.append(probeFrame, frameSize: 160, gainDB: 0) { decodedFrames.append($0) })
+            queue.sync {}
+            deliveries.run()
+            return decodedFrames.last
+        }
+
+        let a0Info = RemoteDeviceInformation(
+            modelNumber: "A0",
+            firmwareRevision: "26.2",
+            identity: RemoteHIDIdentity(vendorID: 0x18D1, productID: 0x9450),
+            hidVersion: 0x0110,
+            capabilities: raw16k160
+        )
+        #expect(runThroughBridge(deviceInformation: a0Info) == expectedContinuousFrame16)
+
+        let a3Info = RemoteDeviceInformation(
+            modelNumber: "A3",
+            firmwareRevision: "26.5",
+            identity: RemoteHIDIdentity(vendorID: 0x18D1, productID: 0x9450),
+            hidVersion: 0x011B,
+            capabilities: raw16k160
+        )
+        #expect(runThroughBridge(deviceInformation: a3Info) == expectedResetFrame16)
+    }
 }

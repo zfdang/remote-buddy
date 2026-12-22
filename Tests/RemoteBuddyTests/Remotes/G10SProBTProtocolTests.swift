@@ -382,6 +382,50 @@ struct G10SProBTProtocolTests {
         #expect(CommonPhraseKeyGlyph.glyph(for: .playPause) == .symbol("playpause"))
     }
 
+    @Test @MainActor func holdingPageKeysScrollsUntilRelease() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.selectRemoteProfile(id)
+        for (key, action) in [(UInt8(0x4B), ButtonAction.scrollUp), (0x4E, .scrollDown)] {
+            let clock = ControlledTestScheduler()
+            var actions: [ButtonAction] = []
+            let monitor = HIDRemoteMonitor(
+                settings: settings, enabledFamilies: [.g10sProBT], profileID: id,
+                scheduler: clock, runtimePermissions: { true }, nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, configured in
+                    actions.append(configured.action)
+                    return true
+                },
+                frontmostBundleIdentifier: { "test.editor" }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "page", profileID: id, isSeized: false)
+            defer { monitor.disconnectSimulatedDevice() }
+            monitor.currentReportFamily = .g10sProBT
+            monitor.handleSimulatedReport(reportID: 1, data: Data([1, 0, 0, key, 0, 0, 0, 0, 0]))
+            clock.advance(to: 600)
+            #expect(actions.count > 1)
+            #expect(actions.allSatisfy { $0 == action })
+            let count = actions.count
+            monitor.handleSimulatedReport(reportID: 1, data: Data(repeating: 0, count: 8))
+            clock.advance(to: 1_200)
+            #expect(actions.count == count)
+        }
+    }
+
+    @Test @MainActor func pageKeysRepeatByDefaultAndRespectExplicitBindings() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.selectRemoteProfile(id)
+        for button in [RemoteButton.pageUp, .pageDown] {
+            let action: ButtonAction = button == .pageUp ? .scrollUp : .scrollDown
+            #expect(settings.configuredAction(for: button, trigger: .singleClick).action == action)
+            #expect(settings.defaultAction(for: button, trigger: .longPress).action == .repeatSingleClick)
+            #expect(settings.allowsHoldRepeat(for: button, profileID: id))
+            settings.setBaseBinding(.disabled, for: button, trigger: .longPress, profileID: id)
+            #expect(!settings.allowsHoldRepeat(for: button, profileID: id))
+        }
+    }
+
     @Test @MainActor func g10sTriggerRestrictionsAndDefaultPowerDeleteMappings() {
         let descriptor = RemoteCatalog.descriptor(for: RemoteModel.g10sProBT)
         for button in [RemoteButton.back, .home, .menu] {

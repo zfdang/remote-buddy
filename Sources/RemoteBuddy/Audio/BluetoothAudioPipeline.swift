@@ -107,11 +107,27 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         }
     }
 
-    func synchronize(predictor: Int, stepIndex: Int) {
+    func synchronize(
+        predictor: Int,
+        stepIndex: Int,
+        frameNumber: UInt16? = nil,
+        ignoreContiguousZeroSync: Bool = false
+    ) {
         let token = lock.withLock { generation }
         queue.async { [self] in
             guard isCurrent(token) else { return }
-            decoder.synchronize(predictor: predictor, stepIndex: stepIndex)
+            let previousIgnored = decoder.ignoredContiguousZeroSyncCount
+            _ = decoder.synchronize(
+                predictor: predictor,
+                stepIndex: stepIndex,
+                frameNumber: frameNumber,
+                ignoreContiguousZeroSync: ignoreContiguousZeroSync
+            )
+            if previousIgnored == 0 && decoder.ignoredContiguousZeroSyncCount == 1 {
+                AppLogger.shared.write(
+                    "ATVV AUDIO_SYNC ignored_contiguous_zero frame=\(frameNumber ?? 0) action=preserve_adpcm_state"
+                )
+            }
         }
     }
 

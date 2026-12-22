@@ -72,6 +72,32 @@ enum ATVVProtocol {
         guard version >= 0x0100 else { return nil }
         return Data([0x0E, sessionID])
     }
+
+    /// G9N9N hardware revision A0 running firmware 26.2 (VID 18D1 / PID 9450, PnP version 0x0110)
+    /// emits periodic AUDIO_SYNC (0x0A) packets every 16 frames with contiguous frame numbers but
+    /// zeroed predictor and stepIndex (0, 0) while encoding a continuous 16 kHz / 160-byte raw ADPCM
+    /// stream (zfdang/remote-buddy-windows#184). Applying those zeroed syncs resets stepIndex to 0
+    /// every 320 ms and causes periodic volume drops.
+    static func shouldIgnoreContiguousZeroAudioSync(
+        deviceInformation: RemoteDeviceInformation,
+        capabilities: ATVVCapabilities? = nil
+    ) -> Bool {
+        guard let identity = deviceInformation.identity,
+              identity.vendorID == 0x18D1,
+              identity.productID == 0x9450,
+              deviceInformation.hidVersion == 0x0110,
+              let model = deviceInformation.modelNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
+              model.caseInsensitiveCompare("A0") == .orderedSame,
+              let firmware = deviceInformation.firmwareRevision?.trimmingCharacters(in: .whitespacesAndNewlines),
+              firmware.caseInsensitiveCompare("26.2") == .orderedSame,
+              let resolvedCapabilities = capabilities ?? deviceInformation.capabilities
+        else {
+            return false
+        }
+        return resolvedCapabilities.frameFormat == .rawADPCM &&
+            resolvedCapabilities.sampleRate == 16_000 &&
+            resolvedCapabilities.frameSize == 160
+    }
 }
 
 struct ATVVCapabilities: Equatable {
@@ -216,12 +242,41 @@ final class ATVVAudioDecoder {
     private let postprocessor = PCMPostprocessor()
     private var pendingSync: (predictor: Int, stepIndex: Int)?
     private var framesBeforeSync = 0
+    private var decodedFrameIndex: UInt16 = 0
+    private var sawNonZeroSyncFrame = false
+    private var hasDecodedFrame = false
+    private(set) var ignoredContiguousZeroSyncCount = 0
     private var lastUpsampleInput: Int?
     var pendingByteCount: Int { accumulator.pending.count }
 
-    func synchronize(predictor: Int, stepIndex: Int) {
+    @discardableResult
+    func synchronize(
+        predictor: Int,
+        stepIndex: Int,
+        frameNumber: UInt16? = nil,
+        ignoreContiguousZeroSync: Bool = false
+    ) -> Bool {
+        if let frameNumber, frameNumber != 0 || sawNonZeroSyncFrame {
+            sawNonZeroSyncFrame = true
+            let delta = Int(Int16(bitPattern: frameNumber &- decodedFrameIndex))
+            if delta < 0 && delta >= -16 {
+                // Stale AudioSync for an already-decoded frame; discard instead of corrupting a later frame.
+                return false
+            }
+            if delta >= 0 && delta <= 16 {
+                if ignoreContiguousZeroSync && hasDecodedFrame && predictor == 0 && stepIndex == 0 {
+                    ignoredContiguousZeroSyncCount += 1
+                    return false
+                }
+                pendingSync = (predictor, stepIndex)
+                framesBeforeSync = delta
+                return true
+            }
+        }
+
         pendingSync = (predictor, stepIndex)
         framesBeforeSync = accumulator.pending.isEmpty ? 0 : 1
+        return true
     }
 
     func reset() {
@@ -229,6 +284,10 @@ final class ATVVAudioDecoder {
         accumulator.reset()
         pendingSync = nil
         framesBeforeSync = 0
+        decodedFrameIndex = 0
+        sawNonZeroSyncFrame = false
+        hasDecodedFrame = false
+        ignoredContiguousZeroSyncCount = 0
         lastUpsampleInput = nil
         decoder.reset()
         postprocessor.reset()
@@ -284,6 +343,8 @@ final class ATVVAudioDecoder {
             if framesBeforeSync > 0 { framesBeforeSync -= 1 }
             rawPCM = decoder.decode(frame)
         }
+        decodedFrameIndex &+= 1
+        hasDecodedFrame = true
         let pcm = sampleRate == 8_000 ? upsample8kTo16k(rawPCM) : rawPCM
         return postprocessor.process(pcm, gainDB: gainDB)
     }

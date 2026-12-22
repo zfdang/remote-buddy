@@ -736,9 +736,20 @@ extension BluetoothRemoteBridge {
         case 0x0A:
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
             guard bytes.count >= 7 else { return }
+            let frameNumber = UInt16(bytes[2]) << 8 | UInt16(bytes[3])
             let predictorBits = UInt16(bytes[4]) << 8 | UInt16(bytes[5])
             let predictor = Int(Int16(bitPattern: predictorBits))
-            audioDecoder.synchronize(predictor: predictor, stepIndex: Int(bytes[6]))
+            let stepIndex = Int(bytes[6])
+            let ignoreContiguousZeroSync = ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(
+                deviceInformation: deviceInformation,
+                capabilities: capabilities
+            )
+            audioDecoder.synchronize(
+                predictor: predictor,
+                stepIndex: stepIndex,
+                frameNumber: frameNumber,
+                ignoreContiguousZeroSync: ignoreContiguousZeroSync
+            )
         default:
             break
         }

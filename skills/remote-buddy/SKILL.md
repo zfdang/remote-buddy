@@ -49,6 +49,8 @@ description: 帮助用户完成 Remote Buddy（遥控搭子）在 macOS 与 Wind
 
 | 路径 | 说明 |
 |---|---|
+| `references/guided-setup.md` | macOS 与 Windows 分步安装指南（中文） |
+| `references/guided-setup.en.md` | macOS 与 Windows 分步安装指南（英文） |
 | `references/macos-setup.md` | macOS 安装、虚拟麦克风、TCC 权限与语音工具配置 |
 | `references/windows-setup.md` | Windows 安装、VB-CABLE、系统权限与配置指南 |
 | `references/macos-mapping-schema.md` | macOS `com.zfdang.remote-buddy` 存储结构、合法动作、修饰键与 keyCode |

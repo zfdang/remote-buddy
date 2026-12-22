@@ -24,6 +24,11 @@ struct G9N9NSmartToggleState: Equatable {
     /// 0–33 ms after the initial short-tap release, before host `MIC_OPEN` is sent. Treating
     /// that echo as a second press aborts the session before hands-free even begins.
     static let shortTapStopEchoWindow: TimeInterval = reopenSettleDelay
+    /// Safety fallback when an ignored short-tap echo/bounce does not emit a trailing `00 02`.
+    static let shortTapEchoStopFallbackDelay: TimeInterval = 0.25
+    /// If a Capture-mode hands-free stream stops within this window with no `capture_continuation`
+    /// (e.g. a trailing `00 02` from a late button bounce), transparently reopen once.
+    static let prematureCaptureStopRecoveryWindow: TimeInterval = 0.25
 
     static func isHandsFreeStopEcho(lastStopAt: TimeInterval?, now: TimeInterval) -> Bool {
         guard let lastStopAt else { return false }

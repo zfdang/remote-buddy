@@ -246,6 +246,7 @@ extension BridgeAppModel {
                 )
             } else if isSmartToggleContinuation {
                 if smartToggle.state.enterHandsFreeActive(bridgeID: identifier) != nil {
+                    smartToggle.handsFreeEnteredAt = bridge.nowUptime()
                     smartToggle.cancelSegmentTimers()
                     scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
                     startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
@@ -445,6 +446,22 @@ extension BridgeAppModel {
             allowsDelayedZeroAudioShortTap: supportsDelayedZeroAudioShortTap(for: bridge),
             at: stop.at
         ) {
+            enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
+            return
+        }
+        if case .handsFreeActive(identifier) = smartToggle.phase,
+           bridge.prefersCaptureModeMicrophoneOpen,
+           stop.reason == .remoteNotification,
+           !stop.localCloseRequested,
+           !bridge.receivedCaptureContinuationInCurrentStream,
+           smartToggle.prematureStopRecoveryCount < 1,
+           let enteredAt = smartToggle.handsFreeEnteredAt,
+           stop.at - enteredAt < G9N9NSmartToggleState.prematureCaptureStopRecoveryWindow {
+            smartToggle.prematureStopRecoveryCount += 1
+            AppLogger.shared.write(
+                "G9N9N SMART_TOGGLE premature_capture_stop_recover " +
+                    "elapsed_ms=\(Int(((stop.at - enteredAt) * 1_000).rounded()))"
+            )
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
@@ -987,6 +1004,26 @@ extension BridgeAppModel {
     func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
         guard let identifier = bridge.deviceIdentifier else { return false }
         return smartToggle.ownerBridgeID == identifier
+    }
+
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {
+        guard let identifier = bridge.deviceIdentifier,
+              smartToggle.isAwaitingReopen,
+              smartToggle.bridge === bridge,
+              smartToggle.ownerBridgeID == identifier,
+              smartToggle.reopenTimer == nil
+        else { return }
+        enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
+    }
+
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {
+        guard let identifier = bridge.deviceIdentifier,
+              smartToggle.isAwaitingReopen,
+              smartToggle.bridge === bridge,
+              smartToggle.ownerBridgeID == identifier,
+              smartToggle.reopenTimer == nil
+        else { return }
+        enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
     }
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {

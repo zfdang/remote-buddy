@@ -220,6 +220,25 @@ extension BridgeAppModel {
         voiceSession.isActive = false
         voiceSession.loggedBluetoothVoiceAudioDeviceIdentifier = nil
         let generation = smartToggle.state.enterAwaitingReopen(bridgeID: identifier)
+        if bridge.awaitingShortTapEchoStop {
+            let fallbackDelay = G9N9NSmartToggleState.shortTapEchoStopFallbackDelay
+            AppLogger.shared.write(
+                "G9N9N SMART_TOGGLE reopen_deferred_for_echo fallback_ms=\(Int((fallbackDelay * 1_000).rounded())) " +
+                    "generation=\(generation)"
+            )
+            smartToggle.reopenDelayTimer = scheduleSmartToggle(fallbackDelay) { [weak self] in
+                guard let self,
+                      self.smartToggle.isAwaitingReopen,
+                      self.smartToggle.generation == generation,
+                      self.smartToggle.bridge === bridge,
+                      bridge.deviceIdentifier == identifier
+                else { return }
+                self.smartToggle.reopenDelayTimer = nil
+                bridge.awaitingShortTapEchoStop = false
+                self.dispatchG9N9NSmartToggleReopen(bridge: bridge, generation: generation)
+            }
+            return
+        }
         let settleDelay = G9N9NSmartToggleState.remainingReopenSettleDelay(
             lastStreamStopAt: bridge.lastVoiceStopAt,
             now: bridge.nowUptime()

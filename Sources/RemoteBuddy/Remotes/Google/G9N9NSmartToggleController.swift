@@ -11,6 +11,10 @@ final class G9N9NSmartToggleController {
     var suppressNextTapStopOnClose = false
     /// Owner and uptime of the hands-free session most recently ended by a remote stop.
     var lastHandsFreeStop: (bridgeID: UUID, at: TimeInterval)?
+    /// Uptime when the current hands-free segment became active.
+    var handsFreeEnteredAt: TimeInterval?
+    /// Bounded retry count for recovering from a premature Capture-mode stop right after reopen.
+    var prematureStopRecoveryCount = 0
 
     var isActive: Bool { state.isActive }
     var isAwaitingReopen: Bool { state.isAwaitingReopen }
@@ -37,6 +41,8 @@ final class G9N9NSmartToggleController {
     func reset() {
         cancelTimers()
         suppressNextTapStopOnClose = false
+        handsFreeEnteredAt = nil
+        prematureStopRecoveryCount = 0
         bridge = nil
         state.reset()
     }

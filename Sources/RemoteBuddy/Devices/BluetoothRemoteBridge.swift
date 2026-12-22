@@ -58,6 +58,8 @@ protocol BluetoothRemoteBridgeDelegate: AnyObject {
     func bluetoothBridgeIsClosingToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridge(
         _ bridge: BluetoothRemoteBridge,
@@ -92,6 +94,10 @@ extension BluetoothRemoteBridgeDelegate {
     func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
         false
     }
+
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
+
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {}
 
@@ -268,6 +274,11 @@ final class BluetoothRemoteBridge: NSObject {
     var hostOpenedStream = false
     /// Set once this connection answered only the Capture-mode `MIC_OPEN` fallback.
     var prefersCaptureModeMicrophoneOpen = false
+    /// Set when a `short_tap_stop_echo` (`04 03 02`) is ignored before host `MIC_OPEN`,
+    /// so reopen waits for its trailing `00 02` instead of sending `MIC_OPEN` mid-bounce.
+    var awaitingShortTapEchoStop = false
+    /// True once a `capture_continuation` `AUDIO_START` arrived during the current Capture stream.
+    var receivedCaptureContinuationInCurrentStream = false
     var sessionID: UInt8 = 0
     var activeStreamSessionID: UInt8?
     var lastStopAt: TimeInterval?

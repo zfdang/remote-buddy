@@ -288,6 +288,8 @@ extension BluetoothRemoteBridge {
         microphoneOpened = false
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
+        awaitingShortTapEchoStop = false
+        receivedCaptureContinuationInCurrentStream = false
         audioDecoder.reset()
         if hadVoiceStartNotified {
             voiceStartNotified = false
@@ -332,6 +334,8 @@ extension BluetoothRemoteBridge {
         cancelledMicrophoneOpenAt = nil
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
+        awaitingShortTapEchoStop = false
+        receivedCaptureContinuationInCurrentStream = false
         sessionID = 0
         activeStreamSessionID = nil
         streamAudioPacketCount = 0
@@ -645,6 +649,7 @@ extension BluetoothRemoteBridge {
                delegate?.bluetoothBridgeIsHandsFreeToggleVoice(self) == true {
                 sessionID = receivedSessionID
                 if let explicitSessionID { activeStreamSessionID = explicitSessionID }
+                receivedCaptureContinuationInCurrentStream = true
                 AppLogger.shared.write(
                     "ATVV STREAM_START capture_continuation session=\(receivedSessionID)"
                 )
@@ -660,9 +665,11 @@ extension BluetoothRemoteBridge {
                    now: nowUptime()
                ),
                delegate?.bluetoothBridgeHasActiveToggleVoice(self) == true {
+                awaitingShortTapEchoStop = true
                 AppLogger.shared.write(
                     "ATVV STREAM_START ignored reason=short_tap_stop_echo session=\(receivedSessionID)"
                 )
+                delegate?.bluetoothBridgeDidObserveShortTapStopEcho(self)
                 return
             }
             if delegate?.bluetoothBridgeShouldStopToggleVoiceOnRemoteAudioStart(
@@ -732,6 +739,15 @@ extension BluetoothRemoteBridge {
             }
         case 0x00:
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
+            if awaitingShortTapEchoStop, !streaming {
+                awaitingShortTapEchoStop = false
+                let stoppedAt = nowUptime()
+                lastVoiceStopAt = stoppedAt
+                lastStopAt = stoppedAt
+                AppLogger.shared.write("ATVV STREAM_STOP short_tap_stop_echo_finished session=\(sessionID)")
+                delegate?.bluetoothBridgeDidFinishShortTapStopEcho(self)
+                return
+            }
             let stopReason: BluetoothVoiceStopReason = (bytes.count > 1 && bytes[1] == 0x00)
                 ? .localStop
                 : .remoteNotification
@@ -838,6 +854,8 @@ extension BluetoothRemoteBridge {
         }
         guard !streaming else { return }
         clearHostMicrophoneOpenRequest()
+        awaitingShortTapEchoStop = false
+        receivedCaptureContinuationInCurrentStream = false
         lastVoiceStopReason = nil
         streamStopRecorded = false
         localMicrophoneCloseRequested = false

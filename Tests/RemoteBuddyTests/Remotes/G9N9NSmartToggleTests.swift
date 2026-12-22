@@ -1623,11 +1623,11 @@ struct G9N9NSmartToggleTests {
         #expect(prepModel.smartToggle.state.isAwaitingReopenWithPendingPreparationRelease)
         #expect(prepCommands().isEmpty)
 
-        // Audio finishes preparing -> enters awaitingReopen, waits remaining settle delay, sends 0C 01.
+        // Audio finishes preparing -> enters awaitingReopen, waits 120 ms settle delay after echo stop (1_076), sends 0C 01.
         prepModel.voiceSession.pendingStart.cancel(ifOwnedBy: bridgeID)
         prepModel.enterG9N9NSmartToggleAwaitingReopen(bridge: prepBridge, identifier: bridgeID)
         #expect(prepModel.smartToggle.isAwaitingReopen)
-        prepClock.advance(to: 1_169)
+        prepClock.advance(to: 1_196)
         #expect(prepCommands() == [Data([0x0C, 0x01])])
 
         prepClock.advance(to: 1_448)
@@ -1667,7 +1667,7 @@ struct G9N9NSmartToggleTests {
         #expect(settleModel.smartToggle.isAwaitingReopen)
         #expect(settleCommands().isEmpty)
 
-        settleClock.advance(to: 1_169)
+        settleClock.advance(to: 1_196)
         #expect(settleCommands() == [Data([0x0C, 0x01])])
         settleClock.advance(to: 1_448)
         settleBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x3A]))
@@ -1709,8 +1709,8 @@ struct G9N9NSmartToggleTests {
         await flushRace()
         #expect(raceModel.smartToggle.isAwaitingReopen)
 
-        // Settle delay finishes at +120 ms -> MIC_OPEN (0C 01) succeeds instead of reopen_rejected.
-        raceClock.advance(to: 1_190)
+        // Settle delay finishes 120 ms after echo stop (1_144 -> 1_264) -> MIC_OPEN (0C 01) succeeds.
+        raceClock.advance(to: 1_264)
         #expect(raceCommands() == [Data([0x0C, 0x01])])
         raceClock.advance(to: 1_470)
         raceBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x57]))
@@ -1810,5 +1810,98 @@ struct G9N9NSmartToggleTests {
         #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: identifier))
         #expect(model.isStreaming)
         #expect(keyEdges() == [true, false, true, false, true, false])
+    }
+
+    /// Regression for 2026-12-22 15:57:01–06: a button bounce arrives 119 ms after release
+    /// (1 ms before MIC_OPEN would fire) and holds for ~107 ms. MIC_OPEN must wait until
+    /// after the bounce's `00 02` finishes instead of firing mid-bounce and getting killed
+    /// 40 ms after entering hands-free. Also verifies Layer-2 premature-stop recovery if a
+    /// stray `00 02` without `capture_continuation` stops hands-free within 250 ms.
+    @Test func lateBounceDefersMicOpenUntilBounceEndsAndPrematureCaptureStopRecoversOnce() async throws {
+        // 1. Layer 1: 119 ms bounce pauses reopenDelayTimer until bounce's 00 02 finishes.
+        let bounceFixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (bModel, bBridge, bClock, flushB, _, bCommands, bKeyEdges) = bounceFixture
+        bBridge.audioStallTimeout = nil
+        defer {
+            bModel.started = false
+            bBridge.stop()
+        }
+        let bID = try #require(bBridge.deviceIdentifier)
+        bBridge.prefersCaptureModeMicrophoneOpen = true
+
+        bBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2C]))
+        await flushB()
+        bClock.advance(to: 1_046)
+        bBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushB()
+        #expect(bModel.smartToggle.isAwaitingReopen)
+
+        // Bounce arrives at +119 ms (1_165) — 1 ms before original 1_166 MIC_OPEN!
+        bClock.advance(to: 1_165)
+        bBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2D]))
+        await flushB()
+        // At 1_170, MIC_OPEN must NOT have been sent mid-bounce.
+        bClock.advance(to: 1_170)
+        #expect(bCommands().isEmpty)
+
+        // Bounce ends 107 ms later (1_272).
+        bClock.advance(to: 1_272)
+        bBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushB()
+        #expect(bCommands().isEmpty)
+
+        // 120 ms clean settle delay after 1_272 -> MIC_OPEN fires at 1_392.
+        bClock.advance(to: 1_392)
+        #expect(bCommands() == [Data([0x0C, 0x01])])
+        bClock.advance(to: 1_672)
+        bBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2E]))
+        await flushB()
+        #expect(bModel.smartToggle.phase == .handsFreeActive(bridgeID: bID))
+        #expect(bModel.isStreaming)
+        #expect(bKeyEdges() == [true, false])
+
+        // 2. Layer 2: stray 00 02 kills Capture hands-free 40 ms after reopen with no capture_continuation.
+        let recFixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (rModel, rBridge, rClock, flushR, _, rCommands, rKeyEdges) = recFixture
+        rBridge.audioStallTimeout = nil
+        defer {
+            rModel.started = false
+            rBridge.stop()
+        }
+        let rID = try #require(rBridge.deviceIdentifier)
+        rBridge.prefersCaptureModeMicrophoneOpen = true
+
+        rBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2C]))
+        await flushR()
+        rClock.advance(to: 1_046)
+        rBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushR()
+        rClock.advance(to: 1_166)
+        #expect(rCommands() == [Data([0x0C, 0x01])])
+        rClock.advance(to: 1_206)
+        rBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2E]))
+        await flushR()
+        #expect(rModel.smartToggle.phase == .handsFreeActive(bridgeID: rID))
+
+        // 40 ms later, stray 00 02 arrives without any capture_continuation press -> recovers once.
+        rClock.advance(to: 1_246)
+        rBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushR()
+        #expect(rModel.smartToggle.isAwaitingReopen)
+        rClock.advance(to: 1_366)
+        #expect(rCommands() == [Data([0x0C, 0x01]), Data([0x0C, 0x01])])
+        rClock.advance(to: 1_650)
+        rBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x2F]))
+        await flushR()
+        #expect(rModel.smartToggle.phase == .handsFreeActive(bridgeID: rID))
+        #expect(rModel.isStreaming)
+        // Still only the original start tap — user's dictation tool was never interrupted.
+        #expect(rKeyEdges() == [true, false])
     }
 }

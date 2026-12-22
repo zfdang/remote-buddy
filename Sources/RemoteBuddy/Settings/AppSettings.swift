@@ -41,7 +41,7 @@ final class AppSettings: ObservableObject {
     static let currentOnboardingVersion = 1
 
     enum Keys {
-        static let disabledApplicationIntegrations = "disabledApplicationIntegrations"
+        static let catalogApplicationIntegrations = "catalogApplicationIntegrations"
         static let gainDB = "gainDB"
         static let buttonMappings = "buttonMappings"
         static let customApplicationProfiles = "customApplicationProfiles"
@@ -79,17 +79,6 @@ final class AppSettings: ObservableObject {
         static let firstUseLastSignature = "onboarding.diagnostics.lastSignature"
         static let persistenceFailureNoticeDismissed = "persistenceFailureNoticeDismissed"
         static let nextGeneralTipIndex = "generalTips.nextIndex"
-    }
-
-    private static var allApplicationIntegrationIdentifiers: Set<String> {
-        Set(ApplicationIntegration.allCases.map(\.rawValue))
-    }
-
-    @Published var enabledApplicationIntegrations: Set<String> {
-        didSet {
-            let disabled = Self.allApplicationIntegrationIdentifiers.subtracting(enabledApplicationIntegrations)
-            defaults.set(disabled.sorted(), forKey: Keys.disabledApplicationIntegrations)
-        }
     }
 
     let defaults: UserDefaults
@@ -251,6 +240,10 @@ final class AppSettings: ObservableObject {
 
     @Published var customApplicationProfiles: [CustomApplicationProfile] {
         didSet { saveCustomApplicationProfiles() }
+    }
+
+    @Published var catalogApplicationIntegrations: [String: CatalogApplicationIntegrationConfig] {
+        didSet { saveCatalogApplicationIntegrations() }
     }
 
     @Published var customApplicationIntegrations: [CustomApplicationIntegration] {
@@ -549,6 +542,7 @@ final class AppSettings: ObservableObject {
         case Keys.buttonMappings:
             "button_mapping"
         case "customApplicationProfiles": "custom_apps"
+        case Keys.catalogApplicationIntegrations: "catalog_app_integrations"
         case Keys.customApplicationIntegrations: "custom_app_integrations"
         case "onboarding.stagedVoiceBinding": "onboarding"
         default: "other"
@@ -570,9 +564,6 @@ final class AppSettings: ObservableObject {
     }
 
     init(defaults: UserDefaults = .standard) {
-        let disabled = Set(defaults.stringArray(forKey: Keys.disabledApplicationIntegrations) ?? [])
-            .intersection(Self.allApplicationIntegrationIdentifiers)
-        enabledApplicationIntegrations = Self.allApplicationIntegrationIdentifiers.subtracting(disabled)
         var corruptedKeys: [String] = []
         self.defaults = defaults
         persistenceFailureNoticeDismissed = defaults.bool(forKey: Keys.persistenceFailureNoticeDismissed)
@@ -603,6 +594,14 @@ final class AppSettings: ObservableObject {
             from: defaults,
             corrupted: &corruptedKeys
         ) ?? []
+
+        let decodedCatalogIntegrations = Self.decodeSetting(
+            [String: CatalogApplicationIntegrationConfig].self,
+            forKey: Keys.catalogApplicationIntegrations,
+            from: defaults,
+            corrupted: &corruptedKeys
+        ) ?? [:]
+        catalogApplicationIntegrations = Self.sanitizeCatalogApplicationIntegrations(decodedCatalogIntegrations)
 
         let decodedCustomIntegrations = Self.decodeSetting(
             [CustomApplicationIntegration].self,

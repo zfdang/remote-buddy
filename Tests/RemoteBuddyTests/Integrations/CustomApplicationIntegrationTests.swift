@@ -45,7 +45,8 @@ struct CustomApplicationIntegrationTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
 
-        // Built-in apps are rejected while their built-in toggle is enabled, and Remote Buddy itself is rejected.
+        // Catalog apps already have unified entries and cannot be added again as user entries;
+        // Remote Buddy itself is also rejected.
         #expect(settings.addCustomApplicationIntegration(
             CustomApplicationIntegration(
                 displayName: "WeChat",
@@ -63,7 +64,9 @@ struct CustomApplicationIntegrationTests {
             ) == nil)
         }
 
-        // Turning off a built-in toggle allows adding that app as a custom override.
+        // Catalog apps can record a custom focus target directly on their unified entry,
+        // switch freely between builtIn / custom / off, and retain the recorded target.
+        let weChatEntryID = AppIntegrationEntry.catalogID(for: .weChat)
         let weChatTarget = CustomIntegrationInputTarget.windowCoordinate(
             CustomIntegrationCoordinateTarget(
                 horizontalRatio: 0.5,
@@ -73,40 +76,24 @@ struct CustomApplicationIntegrationTests {
                 minimumWindowHeight: 200
             )
         )
-        settings.setApplicationIntegration(.weChat, enabled: false)
-        let weChatCustomID = try #require(
-            settings.addCustomApplicationIntegration(
-                CustomApplicationIntegration(
-                    displayName: "WeChat",
-                    bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier,
-                    applicationPath: "/Applications/WeChat.app",
-                    isEnabled: true,
-                    target: weChatTarget
-                )
-            )
-        )
+        #expect(settings.saveRecordedCustomFocusTarget(weChatTarget, for: weChatEntryID))
         let reloadedWithOverride = AppSettings(defaults: defaults)
-        let loadedWeChatOverride = try #require(reloadedWithOverride.customApplicationIntegration(id: weChatCustomID))
         #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
-            == .custom(loadedWeChatOverride))
+            == .custom(bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier, displayName: "WeChat", target: weChatTarget))
 
         reloadedWithOverride.setAllApplicationIntegrations(enabled: false)
+        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier) == nil)
         reloadedWithOverride.setAllApplicationIntegrations(enabled: true)
-        #expect(!reloadedWithOverride.isApplicationIntegrationEnabled(.weChat))
+        #expect(reloadedWithOverride.isApplicationIntegrationEnabled(.weChat))
         #expect(reloadedWithOverride.isApplicationIntegrationEnabled(.claude))
-        #expect(reloadedWithOverride.updateCustomApplicationIntegration(loadedWeChatOverride))
-        #expect(!AppSettings(defaults: defaults).isApplicationIntegrationEnabled(.weChat))
-
-        // Even if the built-in toggle is turned back on later, active custom integration takes precedence.
-        reloadedWithOverride.setApplicationIntegration(.weChat, enabled: true)
-        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
-            == .custom(loadedWeChatOverride))
-        reloadedWithOverride.setCustomApplicationIntegration(id: weChatCustomID, enabled: false)
+        // Switching back to built-in restores built-in focus while preserving the recorded target.
+        reloadedWithOverride.setApplicationFocusMode(.builtIn, for: weChatEntryID)
         #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
             == .builtIn(.weChat))
-        reloadedWithOverride.removeCustomApplicationIntegration(id: weChatCustomID)
-        settings.removeCustomApplicationIntegration(id: weChatCustomID)
-        settings.setApplicationIntegration(.weChat, enabled: true)
+        #expect(reloadedWithOverride.applicationIntegrationEntry(id: weChatEntryID)?.customFocusTarget == weChatTarget)
+        reloadedWithOverride.setApplicationFocusMode(.custom, for: weChatEntryID)
+        #expect(reloadedWithOverride.activeApplicationIntegrationTarget(for: ApplicationIntegration.weChat.bundleIdentifier)
+            == .custom(bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier, displayName: "WeChat", target: weChatTarget))
 
         let target = CustomIntegrationAccessibilityTarget(
             role: "AXTextArea",
@@ -127,7 +114,7 @@ struct CustomApplicationIntegrationTests {
                     displayName: "Slack",
                     bundleIdentifier: "com.tinyspeck.slackmacgap",
                     applicationPath: "/Applications/Slack.app",
-                    isEnabled: true,
+                    focusMode: .custom,
                     target: .accessibility(target)
                 )
             )
@@ -147,13 +134,14 @@ struct CustomApplicationIntegrationTests {
         let loadedItem = try #require(reloaded.customApplicationIntegration(id: firstID))
         #expect(loadedItem.target == .accessibility(target))
         #expect(loadedItem.isActive)
-        #expect(reloaded.activeApplicationIntegrationTarget(for: "com.tinyspeck.slackmacgap") == .custom(loadedItem))
+        #expect(reloaded.activeApplicationIntegrationTarget(for: "com.tinyspeck.slackmacgap")
+            == .custom(bundleIdentifier: "com.tinyspeck.slackmacgap", displayName: "Slack", target: .accessibility(target)))
 
-        reloaded.setCustomApplicationIntegration(id: firstID, enabled: false)
+        reloaded.setApplicationFocusMode(.off, for: AppIntegrationEntry.userID(for: firstID))
         #expect(reloaded.activeApplicationIntegrationTarget(for: "com.tinyspeck.slackmacgap") == nil)
 
         reloaded.setAllApplicationIntegrations(enabled: true)
-        #expect(reloaded.customApplicationIntegration(id: firstID)?.isEnabled == true)
+        #expect(reloaded.customApplicationIntegration(id: firstID)?.focusMode == .custom)
 
         reloaded.removeCustomApplicationIntegration(id: firstID)
         #expect(AppSettings(defaults: defaults).customApplicationIntegrations.isEmpty)
@@ -299,32 +287,19 @@ struct CustomApplicationIntegrationTests {
                     displayName: "Custom Chat",
                     bundleIdentifier: "com.example.customchat",
                     applicationPath: "/Applications/CustomChat.app",
-                    isEnabled: true,
+                    focusMode: .custom,
                     target: customTarget
                 )
             )
         )
-        let customItem = try #require(settings.customApplicationIntegration(id: customID))
+        _ = try #require(settings.customApplicationIntegration(id: customID))
 
-        settings.setApplicationIntegration(.claude, enabled: false)
-        let claudeCustomID = try #require(
-            settings.addCustomApplicationIntegration(
-                CustomApplicationIntegration(
-                    displayName: "Claude Custom",
-                    bundleIdentifier: ApplicationIntegration.claude.bundleIdentifier,
-                    applicationPath: "/Applications/Claude.app",
-                    isEnabled: true,
-                    target: customTarget
-                )
-            )
-        )
-        let claudeCustom = try #require(settings.customApplicationIntegration(id: claudeCustomID))
-        // Re-enable built-in Claude too; custom override must win whenever active.
-        settings.setApplicationIntegration(.claude, enabled: true)
+        let claudeEntryID = AppIntegrationEntry.catalogID(for: .claude)
+        #expect(settings.saveRecordedCustomFocusTarget(customTarget, for: claudeEntryID))
 
         var current: (bundleIdentifier: String?, pid: pid_t)? = ("com.example.customchat", 888)
         var builtInCalls: [ApplicationIntegration] = []
-        var customCalls: [CustomApplicationIntegration] = []
+        var customCalls: [(bundleIdentifier: String, target: CustomIntegrationInputTarget)] = []
         let controller = ApplicationIntegrationController(
             settings: settings,
             notifications: notifications,
@@ -334,8 +309,8 @@ struct CustomApplicationIntegrationTests {
                 done(.focused)
                 return ScheduledOperation {}
             },
-            focusCustom: { integration, _, done in
-                customCalls.append(integration)
+            focusCustom: { bundleID, target, _, done in
+                customCalls.append((bundleID, target))
                 done(.focused)
                 return ScheduledOperation {}
             }
@@ -345,17 +320,21 @@ struct CustomApplicationIntegrationTests {
         var waitOutcome: VoiceInputDestinationWaitResult?
         _ = controller.prepareForVoiceInput { waitOutcome = $0 }
         #expect(builtInCalls.isEmpty)
-        #expect(customCalls == [customItem])
+        #expect(customCalls.count == 1)
+        #expect(customCalls[0].bundleIdentifier == "com.example.customchat")
+        #expect(customCalls[0].target == customTarget)
         #expect(waitOutcome == .ready)
 
-        // Active custom integration overrides enabled built-in integration for the same bundle ID.
+        // Catalog app switched to custom focus mode uses the recorded custom target.
         current = (ApplicationIntegration.claude.bundleIdentifier, 999)
         _ = controller.prepareForVoiceInput { _ in }
         #expect(builtInCalls.isEmpty)
-        #expect(customCalls == [customItem, claudeCustom])
+        #expect(customCalls.count == 2)
+        #expect(customCalls[1].bundleIdentifier == ApplicationIntegration.claude.bundleIdentifier)
+        #expect(customCalls[1].target == customTarget)
 
-        // Disabling the custom integration falls back cleanly to the built-in integration.
-        settings.setCustomApplicationIntegration(id: claudeCustomID, enabled: false)
+        // Switching the catalog app back to built-in falls back cleanly to built-in focus.
+        settings.setApplicationFocusMode(.builtIn, for: claudeEntryID)
         _ = controller.prepareForVoiceInput { _ in }
         #expect(builtInCalls == [.claude])
     }
@@ -379,7 +358,7 @@ struct CustomApplicationIntegrationTests {
                     displayName: "Custom Notes",
                     bundleIdentifier: "com.example.notes",
                     applicationPath: "/Applications/Notes.app",
-                    isEnabled: true,
+                    focusMode: .custom,
                     target: .windowCoordinate(
                         CustomIntegrationCoordinateTarget(
                             horizontalRatio: 0.5,
@@ -398,7 +377,7 @@ struct CustomApplicationIntegrationTests {
             permissionSnapshot: HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
         ) == .accessibility)
 
-        settings.setCustomApplicationIntegration(id: id, enabled: false)
+        settings.setApplicationFocusMode(.off, for: AppIntegrationEntry.userID(for: id))
         #expect(!model.requiresOrderedVoiceFn)
     }
 
@@ -414,66 +393,45 @@ struct CustomApplicationIntegrationTests {
             == CGPoint(x: 320, y: 880))
     }
 
-    @Test func unifiedListSortsBuiltInAndCustomTogetherWithCustomFirstOnDuplicates() throws {
-        let localize: (String) -> String = { key in
-            switch key {
-            case "application.wechat": return "微信"
-            default: return key
-            }
-        }
-        let customFeishu = CustomApplicationIntegration(
-            displayName: "飞书",
-            bundleIdentifier: "com.electron.lark",
-            applicationPath: "/Applications/Feishu.app"
-        )
-        let customSlack = CustomApplicationIntegration(
-            displayName: "Slack",
-            bundleIdentifier: "com.tinyspeck.slackmacgap",
-            applicationPath: "/Applications/Slack.app"
-        )
-        let customChatGPT = CustomApplicationIntegration(
-            displayName: "ChatGPT",
-            bundleIdentifier: ApplicationIntegration.chatGPT.bundleIdentifier,
-            applicationPath: "/Applications/ChatGPT.app"
-        )
-        let customWeChat = CustomApplicationIntegration(
-            displayName: "WeChat",
-            bundleIdentifier: ApplicationIntegration.weChat.bundleIdentifier,
-            applicationPath: "/Applications/WeChat.app"
-        )
+    @Test func unifiedListSortsCatalogAndUserEntriesTogether() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        _ = try #require(settings.addCustomApplicationIntegration(
+            CustomApplicationIntegration(
+                displayName: "飞书",
+                bundleIdentifier: "com.electron.lark",
+                applicationPath: "/Applications/Feishu.app"
+            )
+        ))
+        _ = try #require(settings.addCustomApplicationIntegration(
+            CustomApplicationIntegration(
+                displayName: "Slack",
+                bundleIdentifier: "com.tinyspeck.slackmacgap",
+                applicationPath: "/Applications/Slack.app"
+            )
+        ))
 
-        let entries = ApplicationIntegrationListEntry.sorted(
-            builtIn: AppIntegrationCatalog.all,
-            custom: [customSlack, customChatGPT, customFeishu, customWeChat],
-            using: localize
+        let entries = AppIntegrationEntry.sorted(
+            settings.applicationIntegrationEntries(using: { key in
+                key == "application.wechat" ? "微信" : key
+            })
         )
-        let labels = entries.map { entry -> String in
-            switch entry {
-            case let .builtIn(def): return "builtin:\(def.displayName(using: localize))"
-            case let .custom(item): return "custom:\(item.displayName)"
-            }
-        }
-        let nonASCII = Array(labels.prefix(3))
-        #expect(Set(nonASCII) == ["custom:飞书", "custom:WeChat", "builtin:微信"])
-        let weChatCustomIndex = try #require(nonASCII.firstIndex(of: "custom:WeChat"))
-        let weChatBuiltInIndex = try #require(nonASCII.firstIndex(of: "builtin:微信"))
-        #expect(weChatCustomIndex + 1 == weChatBuiltInIndex)
-        let feishuIndex = try #require(nonASCII.firstIndex(of: "custom:飞书"))
-        if "微信".localizedCaseInsensitiveCompare("飞书") == .orderedAscending {
-            #expect(weChatBuiltInIndex < feishuIndex)
-        } else {
-            #expect(feishuIndex < weChatCustomIndex)
-        }
+        let names = entries.map(\.displayName)
+        #expect(entries.count == ApplicationIntegration.allCases.count + 2)
+        #expect(Set(names.prefix(2)) == ["微信", "飞书"])
+        #expect(names.contains("Slack"))
+        #expect(names.filter { $0 == "ChatGPT" }.count == 1)
+        #expect(names.filter { $0 == "Codex" }.count == 1)
+        #expect(names.filter { $0 == "微信" }.count == 1)
 
-        #expect(Array(labels.dropFirst(3)) == [
-            "builtin:Antigravity",
-            "custom:ChatGPT",
-            "builtin:ChatGPT",
-            "builtin:Claude",
-            "builtin:DeepSeek Harness",
-            "builtin:Hermes",
-            "custom:Slack",
-            "builtin:WorkBuddy",
+        #expect(Array(names.dropFirst(2)) == [
+            "Antigravity",
+            "ChatGPT",
+            "Claude",
+            "Codex",
+            "DeepSeek Harness",
+            "Hermes",
+            "Slack",
+            "WorkBuddy",
         ])
     }
 
@@ -585,7 +543,7 @@ struct CustomApplicationIntegrationTests {
                     displayName: "Custom Chat",
                     bundleIdentifier: "com.example.customchat",
                     applicationPath: "/Applications/CustomChat.app",
-                    isEnabled: true,
+                    focusMode: .custom,
                     target: customTarget
                 )
             )
@@ -597,7 +555,7 @@ struct CustomApplicationIntegrationTests {
             settings: settings,
             notifications: NotificationCenter(),
             frontmost: { ("com.example.customchat", 777) },
-            focusCustom: { _, _, done in
+            focusCustom: { _, _, _, done in
                 focusDone = done
                 return ScheduledOperation {}
             },
@@ -907,26 +865,28 @@ struct CustomApplicationIntegrationTests {
     @Test func captureCoordinatorStateMachineHandlesConfirmCancelOpenFailureAndTimeoutGenerationGuard() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
-        let appID = try #require(
+        let appUUID = try #require(
             settings.addCustomApplicationIntegration(
                 CustomApplicationIntegration(
                     displayName: "Demo App",
                     bundleIdentifier: "com.example.demo",
                     applicationPath: "/Applications/Demo.app",
-                    isEnabled: false
+                    focusMode: .off
                 )
             )
         )
-        let secondAppID = try #require(
+        let appID = AppIntegrationEntry.userID(for: appUUID)
+        let secondAppUUID = try #require(
             settings.addCustomApplicationIntegration(
                 CustomApplicationIntegration(
                     displayName: "Second App",
                     bundleIdentifier: "com.example.second",
                     applicationPath: "/Applications/Second.app",
-                    isEnabled: false
+                    focusMode: .off
                 )
             )
         )
+        let secondAppID = AppIntegrationEntry.userID(for: secondAppUUID)
 
         final class FakeCaptureBox: @unchecked Sendable {
             var snapshot = CustomIntegrationCaptureSnapshot(
@@ -939,7 +899,7 @@ struct CustomApplicationIntegrationTests {
         var afterTimers: [(delay: TimeInterval, work: @MainActor () -> Void)] = []
         let env = CustomIntegrationCaptureCoordinator.Environment(
             isAccessibilityTrusted: { true },
-            resolveApplicationURL: { URL(fileURLWithPath: $0.applicationPath) },
+            resolveApplicationURL: { URL(fileURLWithPath: $0.applicationPath ?? "/Applications/App.app") },
             openApplication: { _, done in done(openSucceeded) },
             frontmostApplication: { ("com.example.demo", 321) },
             inspectCapture: { _, _, _, _ in captureBox.snapshot },
@@ -974,7 +934,7 @@ struct CustomApplicationIntegrationTests {
         coordinator.confirmCapture()
         #expect(coordinator.isCapturing)
 
-        // Confirm accessibility target saves, enables integration, and clears active capture.
+        // Confirm accessibility target saves, enables custom focus, and clears active capture.
         let axTarget = CustomIntegrationAccessibilityTarget(
             role: "AXTextArea",
             subrole: "",
@@ -996,12 +956,12 @@ struct CustomApplicationIntegrationTests {
         coordinator.confirmCapture()
         #expect(!coordinator.isCapturing)
         #expect(coordinator.lastOutcome == .saved(
-            integrationID: appID,
+            entryID: appID,
             bundleIdentifier: "com.example.demo",
             kind: .accessibility
         ))
-        #expect(settings.customApplicationIntegration(id: appID)?.target == .accessibility(axTarget))
-        #expect(settings.customApplicationIntegration(id: appID)?.isEnabled == true)
+        #expect(settings.customApplicationIntegration(id: appUUID)?.target == .accessibility(axTarget))
+        #expect(settings.customApplicationIntegration(id: appUUID)?.focusMode == .custom)
 
         // Confirm window coordinate target saves coordinate kind.
         let coordTarget = CustomIntegrationCoordinateTarget(
@@ -1018,7 +978,7 @@ struct CustomApplicationIntegrationTests {
         coordinator.startCapture(for: appID)
         coordinator.confirmCapture()
         #expect(coordinator.lastOutcome == .saved(
-            integrationID: appID,
+            entryID: appID,
             bundleIdentifier: "com.example.demo",
             kind: .windowCoordinate
         ))
@@ -1027,13 +987,13 @@ struct CustomApplicationIntegrationTests {
         coordinator.startCapture(for: appID)
         coordinator.cancelCapture()
         #expect(!coordinator.isCapturing)
-        #expect(coordinator.lastOutcome == .cancelled(integrationID: appID))
+        #expect(coordinator.lastOutcome == .cancelled(entryID: appID))
 
         // Open failure sets openFailed and stops capture.
         openSucceeded = false
         coordinator.startCapture(for: appID)
         #expect(!coordinator.isCapturing)
-        #expect(coordinator.lastOutcome == .openFailed(integrationID: appID))
+        #expect(coordinator.lastOutcome == .openFailed(entryID: appID))
 
         // Stale timeout from an older session generation must not stop a newer session.
         openSucceeded = true
@@ -1044,25 +1004,18 @@ struct CustomApplicationIntegrationTests {
         let secondSessionTimeout = try #require(afterTimers.last(where: { $0.delay == 60 })?.work)
 
         firstSessionTimeout()
-        #expect(coordinator.activeIntegrationID == secondAppID)
+        #expect(coordinator.activeEntryID == secondAppID)
         #expect(coordinator.lastOutcome == nil)
 
         secondSessionTimeout()
         #expect(!coordinator.isCapturing)
-        #expect(coordinator.lastOutcome == .timedOut(integrationID: secondAppID))
+        #expect(coordinator.lastOutcome == .timedOut(entryID: secondAppID))
     }
 
-    @Test @MainActor func captureCoordinatorSurfacesSaveFailureAndKeepsCaptureOpenWhenUpdateIsRejected() throws {
+    @Test @MainActor func captureCoordinatorRecordsCustomFocusDirectlyOnCatalogApp() throws {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
-        settings.setApplicationIntegration(.weChat, enabled: false)
-        let wechatBundle = ApplicationIntegration.weChat.bundleIdentifier
-        let customWeChat = CustomApplicationIntegration(
-            displayName: "WeChat",
-            bundleIdentifier: wechatBundle,
-            applicationPath: "/Applications/WeChat.app",
-            isEnabled: false
-        )
-        let customID = try #require(settings.addCustomApplicationIntegration(customWeChat))
+        let weChatEntryID = AppIntegrationEntry.catalogID(for: .weChat)
+        let weChatBundle = ApplicationIntegration.weChat.bundleIdentifier
 
         final class FakeCaptureBox {
             var snapshot = CustomIntegrationCaptureSnapshot(
@@ -1073,9 +1026,9 @@ struct CustomApplicationIntegrationTests {
         let captureBox = FakeCaptureBox()
         let env = CustomIntegrationCaptureCoordinator.Environment(
             isAccessibilityTrusted: { true },
-            resolveApplicationURL: { URL(fileURLWithPath: $0.applicationPath) },
+            resolveApplicationURL: { _ in URL(fileURLWithPath: "/Applications/WeChat.app") },
             openApplication: { _, done in done(true) },
-            frontmostApplication: { (wechatBundle, 432) },
+            frontmostApplication: { (weChatBundle, 432) },
             inspectCapture: { _, _, _, _ in captureBox.snapshot },
             dispatchInspection: { $0() },
             deliverMain: { work in MainActor.assumeIsolated { work() } },
@@ -1106,32 +1059,22 @@ struct CustomApplicationIntegrationTests {
             windowSignature: nil
         )
 
-        coordinator.startCapture(for: customID)
+        coordinator.startCapture(for: weChatEntryID)
         #expect(coordinator.isCapturing)
         #expect(coordinator.inspection == .accessibilityTarget(axTarget))
 
-        // Enabling the built-in integration before confirmCapture causes updateCustomApplicationIntegration to reject.
-        settings.setApplicationIntegration(.weChat, enabled: true)
         coordinator.confirmCapture()
-
-        #expect(coordinator.isCapturing)
-        #expect(coordinator.lastOutcome == .saveFailed(integrationID: customID))
-        #expect(settings.customApplicationIntegration(id: customID)?.target == nil)
-        #expect(settings.customApplicationIntegration(id: customID)?.isEnabled == false)
-        #expect(CustomIntegrationNotice.saveFailed("WeChat").isWarning == true)
-
-        // Turning off the conflicting built-in integration allows confirming again cleanly.
-        settings.setApplicationIntegration(.weChat, enabled: false)
-        coordinator.confirmCapture()
-
         #expect(!coordinator.isCapturing)
         #expect(coordinator.lastOutcome == .saved(
-            integrationID: customID,
-            bundleIdentifier: wechatBundle,
+            entryID: weChatEntryID,
+            bundleIdentifier: weChatBundle,
             kind: .accessibility
         ))
-        #expect(settings.customApplicationIntegration(id: customID)?.target == .accessibility(axTarget))
-        #expect(settings.customApplicationIntegration(id: customID)?.isEnabled == true)
+        let entry = try #require(settings.applicationIntegrationEntry(id: weChatEntryID))
+        #expect(entry.focusMode == .custom)
+        #expect(entry.customFocusTarget == .accessibility(axTarget))
+        #expect(settings.activeApplicationIntegrationTarget(for: weChatBundle)
+            == .custom(bundleIdentifier: weChatBundle, displayName: "WeChat", target: .accessibility(axTarget)))
     }
 
     @Test func captureClickWindowTrackingPreservesNewClickAcrossStalePollAndWindowSwitch() {
@@ -1244,7 +1187,6 @@ struct CustomApplicationIntegrationTests {
         )
         #expect(sanitized.map(\.bundleIdentifier) == [
             "com.example.alpha",
-            ApplicationIntegration.chatGPT.bundleIdentifier,
         ])
         #expect(sanitized.first?.displayName == "Trimmed First")
     }
@@ -1268,7 +1210,7 @@ struct CustomApplicationIntegrationTests {
                         displayName: "Custom \(index)",
                         bundleIdentifier: "com.example.app\(index)",
                         applicationPath: "/Applications/App\(index).app",
-                        isEnabled: true,
+                        focusMode: .custom,
                         target: target
                     )
                 )
@@ -1277,7 +1219,7 @@ struct CustomApplicationIntegrationTests {
 
         var combinedEmissions = 0
         let combinedSub = Publishers.CombineLatest(
-            settings.$enabledApplicationIntegrations.removeDuplicates(),
+            settings.$catalogApplicationIntegrations.removeDuplicates(),
             settings.$customApplicationIntegrations.removeDuplicates()
         )
         .dropFirst()
@@ -1287,7 +1229,7 @@ struct CustomApplicationIntegrationTests {
         defer { combinedSub.cancel() }
 
         // Identical re-assignments must not trigger Combined emissions.
-        settings.enabledApplicationIntegrations = settings.enabledApplicationIntegrations
+        settings.catalogApplicationIntegrations = settings.catalogApplicationIntegrations
         settings.customApplicationIntegrations = settings.customApplicationIntegrations
         #expect(combinedEmissions == 0)
 
@@ -1301,7 +1243,7 @@ struct CustomApplicationIntegrationTests {
 
         settings.setAllApplicationIntegrations(enabled: false)
         #expect(customBatchEmissions == 1)
-        #expect(settings.customApplicationIntegrations.allSatisfy { !$0.isEnabled })
+        #expect(settings.customApplicationIntegrations.allSatisfy { $0.focusMode == .off })
 
         // Repeated call with no change must not emit again.
         settings.setAllApplicationIntegrations(enabled: false)
@@ -1309,7 +1251,7 @@ struct CustomApplicationIntegrationTests {
 
         settings.setAllApplicationIntegrations(enabled: true)
         #expect(customBatchEmissions == 2)
-        let allEnabled = settings.customApplicationIntegrations.allSatisfy { $0.isEnabled }
+        let allEnabled = settings.customApplicationIntegrations.allSatisfy { $0.focusMode == .custom }
         #expect(allEnabled)
     }
 }

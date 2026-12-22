@@ -372,10 +372,24 @@ struct SettingsDiagnosticSnapshot: Equatable {
             verifiedVoiceBindingSummary: verifiedBindingSummary,
             bypassInputSourceSwitching: settings.bypassInputSourceSwitching,
             voiceAutoStopMinutes: settings.voiceAutoStopDuration.minutes,
-            enabledApplicationIntegrations: (
-                settings.enabledApplicationIntegrations
-                    + settings.customApplicationIntegrations.filter(\.isActive).map { "custom:\($0.bundleIdentifier)" }
-            ).sorted(),
+            enabledApplicationIntegrations: settings.applicationIntegrationEntries()
+                .filter(\.isActive)
+                .map { entry in
+                    var parts: [String] = []
+                    if entry.isFocusActive {
+                        parts.append("focus=\(entry.focusMode.rawValue)")
+                    }
+                    if entry.isNativeVoiceActive {
+                        let trigger = entry.nativeVoice.voiceKeyMode?.rawValue ?? "audio_only"
+                        parts.append("voice=\(entry.nativeVoice.gestureMode.rawValue):\(trigger)")
+                    }
+                    let base = entry.catalogIntegration?.rawValue ?? "custom:\(entry.bundleIdentifier)"
+                    if parts == ["focus=builtIn"] {
+                        return base
+                    }
+                    return "\(base)(\(parts.joined(separator: ",")))"
+                }
+                .sorted(),
             corruptedSettingKeys: settings.corruptedSettingKeys,
             persistenceFailedSettingKeys: settings.persistenceFailedSettingKeys,
             runtimeLogEnabled: settings.diagnosticLoggingEnabled,

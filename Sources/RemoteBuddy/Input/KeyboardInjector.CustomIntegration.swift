@@ -449,13 +449,13 @@ extension KeyboardInjector {
     }
 
     static func focusCustomIntegratedApplication(
-        _ integration: CustomApplicationIntegration,
+        bundleIdentifier: String,
+        target: CustomIntegrationInputTarget,
         processIdentifier: pid_t,
         completion: @escaping (ApplicationFocusResult) -> Void
     ) -> ScheduledOperation {
         let gate = ApplicationFocusRequestGate()
         let requestID = gate.begin()
-        let bundleIdentifier = integration.bundleIdentifier
         nonisolated(unsafe) let completion = completion
 
         @Sendable func finish(_ result: ApplicationFocusResult) {
@@ -485,7 +485,8 @@ extension KeyboardInjector {
 
                 var nextClickAttempted = clickAttempted
                 let result = focusRecordedCustomIntegration(
-                    integration,
+                    bundleIdentifier: bundleIdentifier,
+                    target: target,
                     processIdentifier: processIdentifier,
                     clickAttempted: &nextClickAttempted,
                     canContinue: canContinue
@@ -498,7 +499,7 @@ extension KeyboardInjector {
                     result: result,
                     attemptNumber: number,
                     clickAttempted: nextClickAttempted,
-                    target: integration.target
+                    target: target
                 ), canContinue() {
                     attempt(number + 1, clickAttempted: nextClickAttempted)
                 } else {
@@ -512,14 +513,13 @@ extension KeyboardInjector {
     }
 
     private static func focusRecordedCustomIntegration(
-        _ integration: CustomApplicationIntegration,
+        bundleIdentifier: String,
+        target: CustomIntegrationInputTarget,
         processIdentifier: pid_t,
         clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
-        guard let target = integration.target,
-              !AXSelfTargetPolicy.isOwnProcess(processIdentifier)
-        else { return .unavailable }
+        guard !AXSelfTargetPolicy.isOwnProcess(processIdentifier) else { return .unavailable }
 
         let app = AXUIElementCreateApplication(processIdentifier)
         guard canContinue(), axString(app, attribute: kAXRoleAttribute) == "AXApplication",
@@ -529,7 +529,7 @@ extension KeyboardInjector {
         if preserveEditableFocusInCustomApp(
             app: app,
             processIdentifier: processIdentifier,
-            bundleIdentifier: integration.bundleIdentifier,
+            bundleIdentifier: bundleIdentifier,
             canContinue: canContinue
         ) {
             return .preserved
@@ -560,7 +560,7 @@ extension KeyboardInjector {
                 window: window,
                 windowFrame: windowFrame,
                 processIdentifier: processIdentifier,
-                bundleIdentifier: integration.bundleIdentifier,
+                bundleIdentifier: bundleIdentifier,
                 clickAttempted: &clickAttempted,
                 canContinue: targetIsCurrent
             )
@@ -570,7 +570,7 @@ extension KeyboardInjector {
                 app: app,
                 windowFrame: windowFrame,
                 processIdentifier: processIdentifier,
-                bundleIdentifier: integration.bundleIdentifier,
+                bundleIdentifier: bundleIdentifier,
                 clickAttempted: &clickAttempted,
                 canContinue: targetIsCurrent
             )

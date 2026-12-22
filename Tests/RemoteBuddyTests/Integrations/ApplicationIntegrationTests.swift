@@ -14,26 +14,33 @@ struct ApplicationIntegrationTests {
 
     @Test func switchesPersistIndependentlyAndSupportBulkChanges() throws {
         try withSettings { settings, defaults in
-            let allIdentifiers = Set(ApplicationIntegration.allCases.map(\.rawValue))
-            #expect(settings.enabledApplicationIntegrations == allIdentifiers)
+            let allCount = ApplicationIntegration.allCases.count
+            #expect(settings.applicationIntegrationEntries().filter(\.isActive).count == allCount)
             settings.setApplicationIntegration(.weChat, enabled: false)
             let afterSingleDisable = AppSettings(defaults: defaults)
-            #expect(afterSingleDisable.enabledApplicationIntegrations.count == ApplicationIntegration.allCases.count - 1)
+            #expect(afterSingleDisable.applicationIntegrationEntries().filter(\.isActive).count == allCount - 1)
             #expect(!afterSingleDisable.isApplicationIntegrationEnabled(.weChat))
             #expect(afterSingleDisable.isApplicationIntegrationEnabled(.chatGPT))
+            #expect(afterSingleDisable.isApplicationIntegrationEnabled(.codex))
             #expect(afterSingleDisable.isApplicationIntegrationEnabled(.deepSeek))
 
             settings.setAllApplicationIntegrations(enabled: false)
-            #expect(AppSettings(defaults: defaults).enabledApplicationIntegrations.isEmpty)
+            #expect(AppSettings(defaults: defaults).applicationIntegrationEntries().filter(\.isActive).isEmpty)
 
-            // Newly added integrations not present in the stored disabled list stay enabled by default.
-            let priorIntegrations = allIdentifiers.subtracting([ApplicationIntegration.deepSeek.rawValue])
-            defaults.set(priorIntegrations.sorted(), forKey: AppSettings.Keys.disabledApplicationIntegrations)
+            // Newly added integrations not present in the stored config default to built-in focus enabled.
+            var stored = Dictionary(
+                uniqueKeysWithValues: ApplicationIntegration.allCases
+                    .filter { $0 != .deepSeek }
+                    .map { ($0.rawValue, CatalogApplicationIntegrationConfig(focusMode: .off)) }
+            )
+            let data = try JSONEncoder().encode(stored)
+            defaults.set(data, forKey: AppSettings.Keys.catalogApplicationIntegrations)
             let upgraded = AppSettings(defaults: defaults)
-            #expect(upgraded.enabledApplicationIntegrations == [ApplicationIntegration.deepSeek.rawValue])
+            #expect(upgraded.applicationIntegrationEntries().filter(\.isActive).compactMap(\.catalogIntegration) == [.deepSeek])
+            stored.removeAll()
 
             settings.setAllApplicationIntegrations(enabled: true)
-            #expect(AppSettings(defaults: defaults).enabledApplicationIntegrations == allIdentifiers)
+            #expect(AppSettings(defaults: defaults).applicationIntegrationEntries().filter(\.isActive).count == allCount)
         }
     }
 
@@ -54,14 +61,14 @@ struct ApplicationIntegrationTests {
             notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
             #expect(calls.isEmpty)
             _ = controller.prepareForVoiceInput { _ in }
-            #expect(calls == [.chatGPT])
-            settings.setApplicationIntegration(.chatGPT, enabled: false)
+            #expect(calls == [.codex])
+            settings.setApplicationIntegration(.codex, enabled: false)
             _ = controller.prepareForVoiceInput { _ in }
             current = ("com.apple.TextEdit", 42)
             _ = controller.prepareForVoiceInput { _ in }
             current = nil
             _ = controller.prepareForVoiceInput { _ in }
-            #expect(calls == [.chatGPT])
+            #expect(calls == [.codex])
         }
     }
 

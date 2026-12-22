@@ -4,11 +4,11 @@ import CoreGraphics
 import SwiftUI
 
 enum CustomIntegrationCaptureOutcome: Equatable {
-    case saved(integrationID: UUID, bundleIdentifier: String, kind: Kind)
-    case saveFailed(integrationID: UUID)
-    case cancelled(integrationID: UUID)
-    case openFailed(integrationID: UUID)
-    case timedOut(integrationID: UUID)
+    case saved(entryID: String, bundleIdentifier: String, kind: Kind)
+    case saveFailed(entryID: String)
+    case cancelled(entryID: String)
+    case openFailed(entryID: String)
+    case timedOut(entryID: String)
 
     enum Kind: Equatable {
         case accessibility
@@ -232,7 +232,7 @@ final class CustomCaptureEscapeEventTap: @unchecked Sendable {
 final class CustomIntegrationCaptureCoordinator: ObservableObject {
     struct Environment {
         var isAccessibilityTrusted: @MainActor () -> Bool
-        var resolveApplicationURL: @MainActor (CustomApplicationIntegration) -> URL?
+        var resolveApplicationURL: @MainActor (AppIntegrationEntry) -> URL?
         var openApplication: @MainActor (URL, @escaping @Sendable (Bool) -> Void) -> Void
         var frontmostApplication: @MainActor () -> (bundleIdentifier: String?, pid: pid_t)?
         var inspectCapture: @Sendable (String, String?, pid_t?, CGPoint?) -> CustomIntegrationCaptureSnapshot
@@ -250,12 +250,19 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         @MainActor
         static let live = Environment(
             isAccessibilityTrusted: { AccessibilityRevocationGuard.isAccessibilityTrustedUncached() },
-            resolveApplicationURL: { integration in
-                let savedURL = URL(fileURLWithPath: integration.applicationPath)
-                if Bundle(url: savedURL)?.bundleIdentifier == integration.bundleIdentifier {
-                    return savedURL
+            resolveApplicationURL: { entry in
+                if let appPath = entry.applicationPath {
+                    let savedURL = URL(fileURLWithPath: appPath)
+                    if Bundle(url: savedURL)?.bundleIdentifier == entry.bundleIdentifier {
+                        return savedURL
+                    }
                 }
-                return NSWorkspace.shared.urlForApplication(withBundleIdentifier: integration.bundleIdentifier)
+                for bundleID in entry.launchBundleIdentifiers + entry.foregroundBundleIdentifiers {
+                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+                        return url
+                    }
+                }
+                return nil
             },
             openApplication: { applicationURL, completion in
                 let configuration = NSWorkspace.OpenConfiguration()
@@ -309,12 +316,12 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
 
     private static let captureTimeoutSeconds: TimeInterval = 60
 
-    @Published private(set) var activeIntegrationID: UUID?
+    @Published private(set) var activeEntryID: String?
     @Published private(set) var targetAppName: String = ""
     @Published private(set) var inspection: CustomIntegrationCaptureInspection = .waitingForTargetApp
     @Published private(set) var lastOutcome: CustomIntegrationCaptureOutcome?
 
-    var isCapturing: Bool { activeIntegrationID != nil }
+    var isCapturing: Bool { activeEntryID != nil }
 
     private let settings: AppSettings
     private var localization: LocalizationStore
@@ -325,6 +332,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
     private var isInspectionInFlight = false
     private var pendingImmediateReinspect = false
     private var activeBundleIdentifier: String?
+    private var activeForegroundBundleIdentifiers: Set<String> = []
     private var lastWindowClickQuartzPoint: CGPoint?
     private var recordedClickWindowSignature: CustomCaptureWindowSignature?
     private var pollOperation: ScheduledOperation?
@@ -405,11 +413,14 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         return (false, nextWindowSignature)
     }
 
-    func startCapture(for integrationID: UUID, localization: LocalizationStore? = nil) {
+    func startCapture(for entryID: String, localization: LocalizationStore? = nil) {
         if let localization {
             self.localization = localization
         }
-        guard let integration = settings.customApplicationIntegration(id: integrationID) else { return }
+        guard let entry = settings.applicationIntegrationEntry(
+            id: entryID,
+            using: { self.localization.text($0) }
+        ) else { return }
         if !environment.isAccessibilityTrusted() {
             return
         }
@@ -419,9 +430,10 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         sessionGeneration &+= 1
         clickGeneration &+= 1
         publishedInspectionClickGeneration = clickGeneration
-        activeIntegrationID = integration.id
-        activeBundleIdentifier = integration.bundleIdentifier
-        targetAppName = integration.displayName
+        activeEntryID = entry.id
+        activeBundleIdentifier = entry.bundleIdentifier
+        activeForegroundBundleIdentifiers = Set(entry.foregroundBundleIdentifiers)
+        targetAppName = entry.displayName
         lastWindowClickQuartzPoint = nil
         recordedClickWindowSignature = nil
         inspection = .waitingForTargetApp
@@ -431,13 +443,13 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         installMonitors()
         startPollingAndTimeout()
 
-        guard let applicationURL = environment.resolveApplicationURL(integration) else {
+        guard let applicationURL = environment.resolveApplicationURL(entry) else {
             stopCaptureSession(restoreMainApp: true)
-            lastOutcome = .openFailed(integrationID: integration.id)
+            lastOutcome = .openFailed(entryID: entry.id)
             return
         }
 
-        let integrationID = integration.id
+        let capturedEntryID = entry.id
         let generation = sessionGeneration
         let deliverMain = environment.deliverMain
         environment.openApplication(applicationURL) { [weak self] opened in
@@ -445,11 +457,11 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             deliverMain {
                 guard let coordinator,
                       coordinator.sessionGeneration == generation,
-                      coordinator.activeIntegrationID == integrationID
+                      coordinator.activeEntryID == capturedEntryID
                 else { return }
                 if !opened {
                     coordinator.stopCaptureSession(restoreMainApp: true)
-                    coordinator.lastOutcome = .openFailed(integrationID: integrationID)
+                    coordinator.lastOutcome = .openFailed(entryID: capturedEntryID)
                     return
                 }
                 coordinator.refreshInspection(prioritizeImmediate: true)
@@ -458,9 +470,12 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
     }
 
     func confirmCapture() {
-        guard let integrationID = activeIntegrationID,
+        guard let entryID = activeEntryID,
               publishedInspectionClickGeneration == clickGeneration,
-              var integration = settings.customApplicationIntegration(id: integrationID)
+              let entry = settings.applicationIntegrationEntry(
+                id: entryID,
+                using: { self.localization.text($0) }
+              )
         else { return }
 
         let target: CustomIntegrationInputTarget
@@ -476,31 +491,29 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             return
         }
 
-        integration.target = target
-        integration.isEnabled = true
-        guard settings.updateCustomApplicationIntegration(integration) else {
-            lastOutcome = .saveFailed(integrationID: integration.id)
+        guard settings.saveRecordedCustomFocusTarget(target, for: entryID) else {
+            lastOutcome = .saveFailed(entryID: entryID)
             AppLogger.shared.write(
-                "CUSTOM INTEGRATION save_failed bundle=\(integration.bundleIdentifier)"
+                "CUSTOM INTEGRATION save_failed bundle=\(entry.bundleIdentifier)"
             )
             return
         }
 
         stopCaptureSession(restoreMainApp: true)
         lastOutcome = .saved(
-            integrationID: integration.id,
-            bundleIdentifier: integration.bundleIdentifier,
+            entryID: entryID,
+            bundleIdentifier: entry.bundleIdentifier,
             kind: kind
         )
         AppLogger.shared.write(
-            "CUSTOM INTEGRATION recorded bundle=\(integration.bundleIdentifier) kind=\(kind == .accessibility ? "ax" : "coordinate")"
+            "CUSTOM INTEGRATION recorded bundle=\(entry.bundleIdentifier) kind=\(kind == .accessibility ? "ax" : "coordinate")"
         )
     }
 
     func cancelCapture() {
-        guard let integrationID = activeIntegrationID else { return }
+        guard let entryID = activeEntryID else { return }
         stopCaptureSession(restoreMainApp: true)
-        lastOutcome = .cancelled(integrationID: integrationID)
+        lastOutcome = .cancelled(entryID: entryID)
     }
 
     func stop() {
@@ -518,10 +531,10 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         timeoutOperation = environment.scheduleAfter(Self.captureTimeoutSeconds) { [weak self] in
             guard let self,
                   self.sessionGeneration == generation,
-                  let integrationID = self.activeIntegrationID
+                  let entryID = self.activeEntryID
             else { return }
             self.stopCaptureSession(restoreMainApp: true)
-            self.lastOutcome = .timedOut(integrationID: integrationID)
+            self.lastOutcome = .timedOut(entryID: entryID)
         }
     }
 
@@ -536,7 +549,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                 self?.handleGlobalMouseDown(appKitPoint: appKitPoint, quartzPoint: quartzPoint)
             }
         }
-        let targetBundleIdentifier = activeBundleIdentifier
+        let targetBundleIdentifiers = activeForegroundBundleIdentifiers
         let escapeTap = CustomCaptureEscapeEventTap(
             onEscape: { [weak self] in
                 Task { @MainActor [weak self] in
@@ -547,10 +560,11 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
             shouldHandleEscape: {
                 MainActor.assumeIsolated {
                     let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                    let matchedTarget = frontmostBundleID.flatMap { targetBundleIdentifiers.contains($0) ? $0 : nil }
                     return CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
                         keyCode: CustomCaptureEscapeEventTap.escapeKeyCode,
                         frontmostBundleIdentifier: frontmostBundleID,
-                        targetBundleIdentifier: targetBundleIdentifier
+                        targetBundleIdentifier: matchedTarget
                     )
                 }
             }
@@ -563,10 +577,13 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self, self.isCapturing else { return }
                     let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                    let matchedTarget = frontmostBundleID.flatMap {
+                        self.activeForegroundBundleIdentifiers.contains($0) ? $0 : nil
+                    }
                     guard CustomCaptureEscapeEventTap.shouldConsumeKeyDown(
                         keyCode: CustomCaptureEscapeEventTap.escapeKeyCode,
                         frontmostBundleIdentifier: frontmostBundleID,
-                        targetBundleIdentifier: self.activeBundleIdentifier
+                        targetBundleIdentifier: matchedTarget
                     ) else { return }
                     self.cancelCapture()
                 }
@@ -619,13 +636,14 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
     }
 
     private func handleGlobalMouseDown(appKitPoint: CGPoint, quartzPoint: CGPoint?) {
-        guard isCapturing, let bundleID = activeBundleIdentifier else { return }
+        guard isCapturing, !activeForegroundBundleIdentifiers.isEmpty else { return }
         if let panel, panel.frame.contains(appKitPoint) {
             return
         }
         guard let frontmost = environment.frontmostApplication(),
               !AXSelfTargetPolicy.isOwnProcess(frontmost.pid),
-              frontmost.bundleIdentifier == bundleID
+              let frontmostBundleID = frontmost.bundleIdentifier,
+              activeForegroundBundleIdentifiers.contains(frontmostBundleID)
         else { return }
 
         let primaryScreenHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
@@ -664,6 +682,9 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         let frontmost = environment.frontmostApplication()
         let frontmostBundleID = frontmost?.bundleIdentifier
         let frontmostPID = frontmost?.pid
+        let inspectTargetBundleID = frontmostBundleID.flatMap {
+            activeForegroundBundleIdentifiers.contains($0) ? $0 : nil
+        } ?? bundleID
         let inspectCapture = environment.inspectCapture
         let deliverMain = environment.deliverMain
 
@@ -671,7 +692,7 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         environment.dispatchInspection { [weak self] in
             let coordinator = self
             let snapshot = inspectCapture(
-                bundleID,
+                inspectTargetBundleID,
                 frontmostBundleID,
                 frontmostPID,
                 clickPoint
@@ -737,8 +758,9 @@ final class CustomIntegrationCaptureCoordinator: ObservableObject {
         panel = nil
         hostingView = nil
 
-        activeIntegrationID = nil
+        activeEntryID = nil
         activeBundleIdentifier = nil
+        activeForegroundBundleIdentifiers = []
         lastWindowClickQuartzPoint = nil
         recordedClickWindowSignature = nil
         inspection = .waitingForTargetApp

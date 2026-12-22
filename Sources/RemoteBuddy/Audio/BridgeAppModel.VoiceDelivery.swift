@@ -164,21 +164,27 @@ extension BridgeAppModel {
             completion(false)
             return false
         }
+        let activeTarget = voiceSession.activeVoiceTarget
+        let isAppNative = activeTarget?.isAppNative == true
         if !streaming {
             voiceSession.pendingKeyRelease = nil
             applicationIntegrationController.cancelPending()
-        } else if !ensureVoiceToolApplicationAvailable() {
+        } else if !isAppNative, !ensureVoiceToolApplicationAvailable() {
             completion(false)
             return false
         }
+        if streaming, activeTarget?.usesAudioOnly == true {
+            completion(true)
+            return true
+        }
         // Tap conversion owns the full shortcut transaction; do not also hold its keys.
-        if streaming && settings.effectiveVoiceTapModeEnabled {
+        if streaming, (activeTarget?.usesTapMode ?? settings.effectiveVoiceTapModeEnabled) {
             completion(true)
             return true
         }
         let mode = streaming
-            ? settings.effectiveVoiceKeyMode
-            : (heldVoiceKeyMode ?? pendingVoiceKeyMode ?? settings.effectiveVoiceKeyMode)
+            ? (activeTarget?.voiceKeyMode ?? settings.effectiveVoiceKeyMode)
+            : (heldVoiceKeyMode ?? pendingVoiceKeyMode ?? activeTarget?.voiceKeyMode ?? settings.effectiveVoiceKeyMode)
         guard forceSoftware || !mode.usesHardwareMapping || requiresOrderedVoiceFn else {
             if streaming { clearApplicationIntegrationStatus() }
             completion(true)
@@ -229,7 +235,9 @@ extension BridgeAppModel {
                     self.pendingVoiceKeyMode = nil
                     self.voiceSession.commandAudio.cancel()
                     self.voiceKeyLatch.rollback(transition)
-                    self.preferredInputSourceMonitor.endVoiceSession()
+                    if !isAppNative {
+                        self.preferredInputSourceMonitor.endVoiceSession()
+                    }
                     if targetChanged {
                         self.recordApplicationIntegrationStatus(.cancelled(.targetChanged))
                     } else {
@@ -253,7 +261,8 @@ extension BridgeAppModel {
                 guard self.voiceKeyActivationGeneration == generation,
                       self.voiceKeyActivationInProgress else { immediateResult = false; return }
                 guard sourceActivated else { activationCompleted(false); return }
-                let switchedInputSource = self.preferredInputSourceMonitor.lastExplicitVoiceSessionSwitchedInputSource
+                let switchedInputSource = !isAppNative
+                    && self.preferredInputSourceMonitor.lastExplicitVoiceSessionSwitchedInputSource
                 let finishFocus: (VoiceInputDestinationWaitResult) -> Void = { [weak self] result in
                     guard let self else { completion(false); return }
                     guard self.voiceKeyActivationGeneration == generation,
@@ -271,7 +280,11 @@ extension BridgeAppModel {
                 case .waiting: break
                 }
             }
-            preferredInputSourceMonitor.beginVoiceSession(completion: prepareDestinationFocus)
+            if isAppNative {
+                prepareDestinationFocus(true)
+            } else {
+                preferredInputSourceMonitor.beginVoiceSession(completion: prepareDestinationFocus)
+            }
             // An asynchronous start is accepted; the caller continues only at completion.
             return immediateResult ?? true
         }
@@ -315,12 +328,15 @@ extension BridgeAppModel {
         transition: VoiceKeyTransition,
         keySetter: (VoiceKeyMode, Bool) -> Bool
     ) -> Bool {
+        let isAppNative = voiceSession.activeVoiceTarget?.isAppNative == true
         guard keySetter(mode, shouldHold) else {
             if shouldHold {
                 completeApplicationIntegrationVoiceTrigger(started: false)
                 pendingVoiceKeyMode = nil
                 voiceSession.commandAudio.cancel()
-                preferredInputSourceMonitor.endVoiceSession()
+                if !isAppNative {
+                    preferredInputSourceMonitor.endVoiceSession()
+                }
             }
             voiceKeyLatch.rollback(transition)
             AppLogger.shared.write(
@@ -330,8 +346,10 @@ extension BridgeAppModel {
         }
         if shouldHold {
             completeApplicationIntegrationVoiceTrigger(started: true)
-            preferredInputSourceMonitor.markVoiceTriggerSubmitted()
-        } else {
+            if !isAppNative {
+                preferredInputSourceMonitor.markVoiceTriggerSubmitted()
+            }
+        } else if !isAppNative {
             preferredInputSourceMonitor.endVoiceSession()
         }
         if shouldHold {

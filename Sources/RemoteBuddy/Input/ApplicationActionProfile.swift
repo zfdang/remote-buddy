@@ -67,7 +67,6 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         }
         switch self {
         case .remoteBuddy: return localization.text("app.name")
-        case .codex: return "Codex"
         case .cursor: return "Cursor"
         case .vsCode: return "VS Code"
         case .xcode: return "Xcode"
@@ -85,7 +84,7 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         case .appleMusic: return localization.text("application.apple_music")
         case .spotify: return "Spotify"
         case .finder: return localization.text("application.finder")
-        case .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
+        case .codex, .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
             preconditionFailure("Integrated apps must be resolved from AppIntegrationCatalog.")
         }
     }
@@ -96,7 +95,6 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         }
         switch self {
         case .remoteBuddy: return "com.zfdang.remote-buddy"
-        case .codex: return "com.openai.codex"
         case .cursor: return "com.todesktop.230313mzl4w4u92"
         case .vsCode: return "com.microsoft.VSCode"
         case .xcode: return "com.apple.dt.Xcode"
@@ -114,7 +112,7 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         case .appleMusic: return "com.apple.Music"
         case .spotify: return "com.spotify.client"
         case .finder: return "com.apple.finder"
-        case .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
+        case .codex, .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
             preconditionFailure("Integrated apps must be resolved from AppIntegrationCatalog.")
         }
     }

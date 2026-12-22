@@ -83,6 +83,11 @@ struct OnboardingAndUIAuditRemediationTests {
         var duplicateBundle = first
         duplicateBundle.bundleIdentifier = "com.example.two"
         #expect(settings.updateCustomApplicationIntegration(duplicateBundle) == false)
+
+        // Updating to a catalog app bundle ID is rejected because catalog apps already have a unified entry.
+        var catalogBundle = first
+        catalogBundle.bundleIdentifier = ApplicationIntegration.weChat.bundleIdentifier
+        #expect(settings.updateCustomApplicationIntegration(catalogBundle) == false)
     }
 
     @Test @MainActor func noticeBubbleUsesAppLanguageLocalizationForAccessibilityLabels() {

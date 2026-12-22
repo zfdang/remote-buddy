@@ -42,6 +42,7 @@ final class VoiceTapSessionController {
     private let schedule: Scheduler
     private let destinationReadiness: DestinationReadiness
     private let validateStart: () -> Bool
+    private let validateStop: () -> Bool
     private let setTriggerPressed: TriggerSetter
     private let enqueueAudio: AudioEnqueuer
     private let enqueuePreRollAudio: AudioEnqueuer
@@ -102,6 +103,7 @@ final class VoiceTapSessionController {
         schedule: @escaping Scheduler = ScheduledOperation.mainQueue,
         destinationReadiness: @escaping DestinationReadiness = { _ in .immediate },
         validateStart: @escaping () -> Bool = { true },
+        validateStop: @escaping () -> Bool = { true },
         setTriggerPressed: @escaping TriggerSetter,
         enqueueAudio: @escaping AudioEnqueuer,
         drainAudio: @escaping AudioDrainer,
@@ -120,6 +122,7 @@ final class VoiceTapSessionController {
         self.schedule = schedule
         self.destinationReadiness = destinationReadiness
         self.validateStart = validateStart
+        self.validateStop = validateStop
         self.setTriggerPressed = setTriggerPressed
         self.enqueueAudio = enqueueAudio
         self.enqueuePreRollAudio = enqueuePreRollAudio ?? enqueueAudio
@@ -319,6 +322,12 @@ final class VoiceTapSessionController {
         generation &+= 1
         cancelScheduledTasks()
         if needsStopTap {
+            guard validateStop() else {
+                logDrainTerminalIfNeeded(result: "cancelled", reason: "shutdown_stop_skipped")
+                resetSessionState()
+                runIdleCompletions()
+                return
+            }
             phase = .stopping(generation)
             let token = generation
             performTriggerTap(generation: token) { [weak self] success in
@@ -497,6 +506,11 @@ final class VoiceTapSessionController {
 
     private func beginStopTap(generation sessionGeneration: UInt64) {
         guard phase == .draining(sessionGeneration), generation == sessionGeneration else { return }
+        guard validateStop() else {
+            logDrainTerminalIfNeeded(result: "skipped", reason: "stop_validation_failed")
+            finishSession()
+            return
+        }
         phase = .stopping(sessionGeneration)
         performTriggerTap(generation: sessionGeneration) { [weak self] success in
             guard let self,

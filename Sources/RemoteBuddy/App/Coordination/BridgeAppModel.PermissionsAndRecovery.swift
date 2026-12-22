@@ -37,9 +37,10 @@ extension BridgeAppModel {
         monitoringConfigurationApplied: Bool,
         appliedPermissionSnapshot: HIDPermissionSnapshot?,
         currentPermissionSnapshot: HIDPermissionSnapshot,
-        requiresT1VoiceKeySuppression: Bool = false
+        requiresT1VoiceKeySuppression: Bool = false,
+        nativeVoiceTapEnabled: Bool = false
     ) -> Bool {
-        let needsNeutralization = mode != .function || tapModeEnabled || requiresOrderedFn
+        let needsNeutralization = mode != .function || tapModeEnabled || requiresOrderedFn || nativeVoiceTapEnabled
         if monitoringInterrupted || !monitoringConfigurationApplied { return true }
         if appliedPermissionSnapshot?.monitoringPermissions != currentPermissionSnapshot.monitoringPermissions {
             return true
@@ -49,7 +50,7 @@ extension BridgeAppModel {
             return true
         }
         if hasHardwareVoiceKey, needsNeutralization, !isVoiceKeyNeutralized { return true }
-        if tapModeEnabled, !requiresOrderedFn, !tapSessionEnabled,
+        if ((tapModeEnabled && !requiresOrderedFn) || nativeVoiceTapEnabled), !tapSessionEnabled,
            currentPermissionSnapshot.accessibilityGranted {
             return true
         }
@@ -63,9 +64,11 @@ extension BridgeAppModel {
         hasHardwareVoiceKey: Bool = true,
         accessibilityGranted: Bool = false,
         requiresOrderedFn: Bool = false,
-        nativeVoiceMappingIsValid: Bool = true
+        nativeVoiceMappingIsValid: Bool = true,
+        audioOnly: Bool = false
     ) -> Bool {
         guard nativeVoiceMappingIsValid else { return false }
+        if audioOnly { return !hasHardwareVoiceKey || isVoiceKeyNeutralized }
         if !hasHardwareVoiceKey { return accessibilityGranted }
         if requiresOrderedFn { return accessibilityGranted && isVoiceKeyNeutralized }
         return (mode == .function && !voiceTapModeEnabled) || isVoiceKeyNeutralized

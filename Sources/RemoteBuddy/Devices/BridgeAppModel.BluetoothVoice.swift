@@ -104,6 +104,10 @@ extension BridgeAppModel {
                 expectedVoiceKeyNeutralization: neutralizeVoiceKey,
                 requiresT1VoiceKeySuppression: requiresT1VoiceKeySuppression
             )
+        let activeTarget = (isSmartToggleContinuation || isRC003Continuation)
+            ? (voiceSession.activeVoiceTarget ?? resolveVoiceTargetForCurrentFrontmost())
+            : resolveVoiceTargetForCurrentFrontmost()
+        AppLogger.shared.write("VOICE TARGET resolved=\(activeTarget.diagnosticDescription)")
         let reapplyMappings = Self.shouldReapplyHIDSettingsBeforeVoiceStart(
             mode: settings.effectiveVoiceKeyMode,
             tapModeEnabled: settings.effectiveVoiceTapModeEnabled,
@@ -117,7 +121,8 @@ extension BridgeAppModel {
             monitoringConfigurationApplied: appliedHIDMonitoringConfiguration != nil,
             appliedPermissionSnapshot: appliedHIDPermissionSnapshot,
             currentPermissionSnapshot: currentPermissionSnapshot,
-            requiresT1VoiceKeySuppression: requiresT1VoiceKeySuppression
+            requiresT1VoiceKeySuppression: requiresT1VoiceKeySuppression,
+            nativeVoiceTapEnabled: settings.hasAnyEnabledNativeVoiceToggleIntegration
         )
         AppLogger.shared.write("VOICE START mapping_check current_matches=\(currentServicesMatchDesiredMapping) " +
             "matching_services_present=\(voiceFunctionMapper.hasMatchingServices) neutralized=\(voiceFunctionMapper.isVoiceKeyNeutralized) " +
@@ -138,7 +143,8 @@ extension BridgeAppModel {
                 expectedPowerKeySuppression: expectedPowerKeySuppression,
                 expectedVoiceKeyNeutralization: neutralizeVoiceKey,
                 requiresT1VoiceKeySuppression: true
-            )
+            ),
+            audioOnly: activeTarget.usesAudioOnly
         ) else {
             _ = bridge.requestMicrophoneClose()
             cancelPendingBluetoothVoiceStart(for: identifier)
@@ -169,7 +175,7 @@ extension BridgeAppModel {
             bridge.lastVoiceStartIsPhysicalPress &&
             bridge.identifiedModel.map { RemoteCatalog.descriptor(for: $0).supportsSmartToggleVoiceButton } == true &&
             settings.voiceButtonMode(for: profileID) == .smartToggle
-        voiceSession.begin(deviceIdentifier: identifier)
+        voiceSession.begin(deviceIdentifier: identifier, voiceTarget: activeTarget)
         if isSmartToggleEligible {
             let pressStartedAt = bridge.lastVoiceStartAt ?? bridge.nowUptime()
             smartToggle.state.beginPhysicalPress(bridgeID: identifier, at: pressStartedAt)
@@ -177,8 +183,9 @@ extension BridgeAppModel {
         }
         updateVoiceKeyState(
             streaming: true,
-            forceSoftware: requiresOrderedVoiceFn ||
-                (bridge.identifiedModel?.isATVVRemote == true && !settings.effectiveVoiceTapModeEnabled),
+            forceSoftware: activeTarget.isAppNative
+                || requiresOrderedVoiceFn
+                || (bridge.identifiedModel?.isATVVRemote == true && !activeTarget.usesTapMode),
             completion: { [self] activated in
             guard activated else {
                 if smartToggle.ownerBridgeID == identifier {
@@ -187,10 +194,11 @@ extension BridgeAppModel {
                 _ = bridge.requestMicrophoneClose()
                 voiceSession.isActive = false
                 voiceSession.activeDeviceIdentifier = nil
+                voiceSession.clearActiveVoiceTarget()
                 voiceSession.pendingStart.cancel()
                 voiceSession.stopRequested = false
                 AppLogger.shared.write(
-                    "ATVV STREAM rejected reason=voice_key mode=\(settings.effectiveVoiceKeyMode.rawValue)"
+                    "ATVV STREAM rejected reason=voice_key target=\(activeTarget.diagnosticDescription)"
                 )
 
                 return
@@ -237,7 +245,7 @@ extension BridgeAppModel {
                     "G9N9N SMART_TOGGLE reopened trace=\(voiceSession.activeBluetoothVoiceTraceID ?? 0)"
                 )
             } else {
-                if voiceTapSession.isEnabled {
+                if activeTarget.usesTapMode, voiceTapSession.isEnabled {
                     _ = voiceTapSession.startVoice()
                 }
                 beginVoiceSessionIfNeeded()
@@ -510,6 +518,9 @@ extension BridgeAppModel {
         guard !handledByTapMode, voiceKeyLatch.isHeld, heldVoiceKeyMode != nil else {
             release()
             endVoiceSessionIfNeeded(flushAudio: false)
+            if !voiceSession.isActive && !voiceTapSession.hasPendingAudioSession {
+                voiceSession.clearActiveVoiceTarget()
+            }
             releaseVirtualAudioOutputIfUnused(reason: "bluetooth_voice_finished")
             return
         }
@@ -528,6 +539,9 @@ extension BridgeAppModel {
             AppLogger.shared.write("VOICE HOLD playback_stop id=\(id) phase=completed result=\(outcome.rawValue)")
             release()
             self.endVoiceSessionIfNeeded(flushAudio: false)
+            if !self.voiceSession.isActive && !self.voiceTapSession.hasPendingAudioSession {
+                self.voiceSession.clearActiveVoiceTarget()
+            }
             self.releaseVirtualAudioOutputIfUnused(reason: "bluetooth_voice_finished")
         }
     }

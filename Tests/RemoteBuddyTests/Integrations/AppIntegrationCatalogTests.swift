@@ -38,7 +38,7 @@ struct AppIntegrationCatalogTests {
             #expect(integration.detailKey == definition.detailKey)
         }
         #expect(ApplicationIntegration.matching("com.openai.chat") == .chatGPT)
-        #expect(ApplicationIntegration.matching("com.openai.codex") == .chatGPT)
+        #expect(ApplicationIntegration.matching("com.openai.codex") == .codex)
         #expect(ApplicationIntegration.matching("com.unknown.app") == nil)
         #expect(ApplicationIntegration.matching(nil) == nil)
     }
@@ -108,11 +108,8 @@ struct AppIntegrationCatalogTests {
         }
     }
 
-    @Test func chatGPTScoresTheCodexComposerLabel() {
+    @Test func codexScoresTheCodexComposerLabel() {
         let window = CGRect(x: 0, y: 0, width: 1200, height: 800)
-        // com.openai.codex (ChatGPT desktop, Codex mode) exposes its composer as an
-        // AXTextArea whose AXTitle/AXDescription is "Work with Codex" with an empty
-        // placeholder and identifier. All three are legitimate evidence in ownText.
         func candidate(title: String, description: String,
                        placeholder: String = "") -> KeyboardInjector.AccessibilityTextCandidate {
             .init(role: "AXTextArea", identifier: "", title: title, description: description, help: "",
@@ -125,14 +122,33 @@ struct AppIntegrationCatalogTests {
             candidate(title: "", description: "Work with Codex")
         ] {
             #expect(KeyboardInjector.integratedComposerScore(
-                field, integration: .chatGPT, windowFrame: window
+                field, integration: .codex, windowFrame: window
             ) == 220)
         }
-        // Existing wording stays scorable.
         #expect(KeyboardInjector.integratedComposerScore(
             candidate(title: "Ask anything", description: "Ask anything"),
             integration: .chatGPT, windowFrame: window
         ) == 220)
+    }
+
+    @Test func defaultNativeVoicePresetsMatchAntigravityCodexAndWorkBuddy() {
+        let antigravity = AppIntegrationCatalog.definition(for: .antigravity).defaultNativeVoice
+        #expect(antigravity?.shortcut.keyCode == 46)
+        #expect(antigravity?.shortcut.modifierFlags == [.control])
+        #expect(antigravity?.shortcut.keyLabel == "M")
+        #expect(antigravity?.gestureMode == .toggle)
+
+        let codex = AppIntegrationCatalog.definition(for: .codex).defaultNativeVoice
+        #expect(codex?.shortcut.keyCode == 2)
+        #expect(codex?.shortcut.modifierFlags == [.command, .shift])
+        #expect(codex?.shortcut.keyLabel == "D")
+        #expect(codex?.gestureMode == .toggle)
+
+        let workBuddy = AppIntegrationCatalog.definition(for: .workBuddy).defaultNativeVoice
+        #expect(workBuddy?.shortcut.keyCode == 2)
+        #expect(workBuddy?.shortcut.modifierFlags == [.command])
+        #expect(workBuddy?.shortcut.keyLabel == "D")
+        #expect(workBuddy?.gestureMode == .toggle)
     }
 
     @Test func defaultLaunchBundleIdentifiersUsesOnlyPrimaryBundleIdentifier() {

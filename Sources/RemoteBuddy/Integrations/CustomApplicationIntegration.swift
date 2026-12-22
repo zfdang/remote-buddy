@@ -126,105 +126,161 @@ enum CustomIntegrationInputTarget: Codable, Equatable, Sendable {
     case windowCoordinate(CustomIntegrationCoordinateTarget)
 }
 
+/// Persisted per-catalog-app configuration override (focus mode, optional recorded custom focus,
+/// and native voice settings). Absence of an entry means `defaultFor(_:)`.
+struct CatalogApplicationIntegrationConfig: Codable, Equatable, Sendable {
+    var focusMode: AppFocusMode
+    var customFocusTarget: CustomIntegrationInputTarget?
+    var nativeVoice: AppNativeVoiceConfiguration
+
+    init(
+        focusMode: AppFocusMode = .builtIn,
+        customFocusTarget: CustomIntegrationInputTarget? = nil,
+        nativeVoice: AppNativeVoiceConfiguration = AppNativeVoiceConfiguration()
+    ) {
+        self.focusMode = focusMode
+        self.customFocusTarget = customFocusTarget
+        self.nativeVoice = nativeVoice
+    }
+
+    static func defaultFor(_ definition: AppIntegrationDefinition) -> Self {
+        Self(
+            focusMode: .builtIn,
+            customFocusTarget: nil,
+            nativeVoice: .defaultFor(preset: definition.defaultNativeVoice)
+        )
+    }
+
+    func normalizedForPersistence() -> Self {
+        Self(
+            focusMode: focusMode,
+            customFocusTarget: customFocusTarget,
+            nativeVoice: nativeVoice.normalizedForPersistence()
+        )
+    }
+}
+
+/// Persisted user-added application integration (apps not in `AppIntegrationCatalog`).
 struct CustomApplicationIntegration: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     var displayName: String
     var bundleIdentifier: String
     var applicationPath: String
-    var isEnabled: Bool
+    var focusMode: AppFocusMode
     var target: CustomIntegrationInputTarget?
+    var nativeVoice: AppNativeVoiceConfiguration
 
     init(
         id: UUID = UUID(),
         displayName: String,
         bundleIdentifier: String,
         applicationPath: String,
-        isEnabled: Bool = true,
-        target: CustomIntegrationInputTarget? = nil
+        focusMode: AppFocusMode = .off,
+        target: CustomIntegrationInputTarget? = nil,
+        nativeVoice: AppNativeVoiceConfiguration = AppNativeVoiceConfiguration()
     ) {
         self.id = id
         self.displayName = displayName
         self.bundleIdentifier = bundleIdentifier
         self.applicationPath = applicationPath
-        self.isEnabled = isEnabled
+        self.focusMode = focusMode == .builtIn ? .off : focusMode
         self.target = target
+        self.nativeVoice = nativeVoice
+    }
+
+    var isFocusActive: Bool {
+        focusMode == .custom && target != nil
+    }
+
+    var isNativeVoiceActive: Bool {
+        nativeVoice.isEnabled
     }
 
     var isActive: Bool {
-        isEnabled && target != nil
+        isFocusActive || isNativeVoiceActive
     }
 }
 
-enum ApplicationIntegrationListEntry: Identifiable, Sendable {
-    case builtIn(AppIntegrationDefinition)
-    case custom(CustomApplicationIntegration)
+/// Unified runtime/UI view model representing a single app entry in App Integrations,
+/// regardless of whether it ships with built-in catalog metadata or was added by the user.
+struct AppIntegrationEntry: Identifiable, Equatable, Sendable {
+    static func catalogID(for integration: ApplicationIntegration) -> String {
+        "catalog:\(integration.rawValue)"
+    }
 
-    var id: String {
-        switch self {
-        case let .builtIn(definition): return "builtin:\(definition.id)"
-        case let .custom(integration): return "custom:\(integration.id.uuidString)"
+    static func userID(for id: UUID) -> String {
+        "user:\(id.uuidString)"
+    }
+
+    let id: String
+    let catalogIntegration: ApplicationIntegration?
+    let userIntegrationID: UUID?
+    let displayName: String
+    let bundleIdentifier: String
+    let foregroundBundleIdentifiers: [String]
+    let launchBundleIdentifiers: [String]
+    let applicationPath: String?
+    let builtInFocusDetailKey: String?
+    let defaultNativeVoicePreset: AppNativeVoicePreset?
+    var focusMode: AppFocusMode
+    var customFocusTarget: CustomIntegrationInputTarget?
+    var nativeVoice: AppNativeVoiceConfiguration
+
+    var hasBuiltInFocus: Bool { catalogIntegration != nil }
+    var isRemovable: Bool { catalogIntegration == nil }
+
+    var isFocusActive: Bool {
+        switch focusMode {
+        case .off: return false
+        case .builtIn: return hasBuiltInFocus
+        case .custom: return customFocusTarget != nil
         }
     }
 
-    var isCustom: Bool {
-        if case .custom = self { return true }
-        return false
+    var isNativeVoiceActive: Bool {
+        nativeVoice.isEnabled
     }
 
-    func sortDisplayName(using localize: (String) -> String) -> String {
-        switch self {
-        case let .builtIn(definition):
-            return definition.displayName(using: localize)
-        case let .custom(integration):
-            if let matchedBuiltIn = AppIntegrationCatalog.definition(matching: integration.bundleIdentifier) {
-                return matchedBuiltIn.displayName(using: localize)
-            }
-            return integration.displayName
-        }
+    var isActive: Bool {
+        isFocusActive || isNativeVoiceActive
     }
 
-    static func sorted(
-        builtIn: [AppIntegrationDefinition],
-        custom: [CustomApplicationIntegration],
-        using localize: (String) -> String
-    ) -> [ApplicationIntegrationListEntry] {
-        let entries = builtIn.map(Self.builtIn) + custom.map(Self.custom)
-        return entries.sorted { lhs, rhs in
-            let lhsName = lhs.sortDisplayName(using: localize)
-            let rhsName = rhs.sortDisplayName(using: localize)
-            let lhsEnglish = lhsName.allSatisfy(\.isASCII)
-            let rhsEnglish = rhsName.allSatisfy(\.isASCII)
+    static func sorted(_ entries: [AppIntegrationEntry]) -> [AppIntegrationEntry] {
+        entries.sorted { lhs, rhs in
+            let lhsEnglish = lhs.displayName.allSatisfy(\.isASCII)
+            let rhsEnglish = rhs.displayName.allSatisfy(\.isASCII)
             if lhsEnglish != rhsEnglish { return !lhsEnglish }
-            let comparison = lhsName.localizedCaseInsensitiveCompare(rhsName)
+            let comparison = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
             if comparison != .orderedSame { return comparison == .orderedAscending }
-            if lhs.isCustom != rhs.isCustom { return lhs.isCustom }
             return lhs.id < rhs.id
         }
-    }
-
-    @MainActor
-    static func sorted(
-        builtIn: [AppIntegrationDefinition],
-        custom: [CustomApplicationIntegration],
-        using localization: LocalizationStore
-    ) -> [ApplicationIntegrationListEntry] {
-        sorted(builtIn: builtIn, custom: custom, using: { localization.text($0) })
     }
 }
 
 enum ApplicationIntegrationTarget: Equatable, Sendable {
     case builtIn(ApplicationIntegration)
-    case custom(CustomApplicationIntegration)
+    case custom(bundleIdentifier: String, displayName: String, target: CustomIntegrationInputTarget)
 
     var bundleIdentifier: String {
         switch self {
         case let .builtIn(integration): return integration.bundleIdentifier
-        case let .custom(integration): return integration.bundleIdentifier
+        case let .custom(bundleIdentifier, _, _): return bundleIdentifier
         }
     }
 }
 
 extension AppSettings {
+    static func sanitizeCatalogApplicationIntegrations(
+        _ entries: [String: CatalogApplicationIntegrationConfig]
+    ) -> [String: CatalogApplicationIntegrationConfig] {
+        var sanitized: [String: CatalogApplicationIntegrationConfig] = [:]
+        for (key, value) in entries {
+            guard ApplicationIntegration(rawValue: key) != nil else { continue }
+            sanitized[key] = value.normalizedForPersistence()
+        }
+        return sanitized
+    }
+
     static func sanitizeCustomApplicationIntegrations(
         _ entries: [CustomApplicationIntegration],
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier
@@ -235,18 +291,252 @@ extension AppSettings {
             let bundleID = entry.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !bundleID.isEmpty,
                   bundleID != ownBundleIdentifier,
+                  AppIntegrationCatalog.matching(bundleID) == nil,
                   seenBundleIDs.insert(bundleID).inserted
             else { continue }
             var normalized = entry
             normalized.bundleIdentifier = bundleID
+            if normalized.focusMode == .builtIn {
+                normalized.focusMode = .off
+            }
+            normalized.nativeVoice = entry.nativeVoice.normalizedForPersistence()
             sanitized.append(normalized)
         }
         return sanitized
     }
 
+    // MARK: - Unified Entries
+
+    private func catalogConfig(for definition: AppIntegrationDefinition) -> CatalogApplicationIntegrationConfig {
+        catalogApplicationIntegrations[definition.id] ?? .defaultFor(definition)
+    }
+
+    private func makeCatalogEntry(
+        _ definition: AppIntegrationDefinition,
+        using localize: (String) -> String
+    ) -> AppIntegrationEntry {
+        let config = catalogConfig(for: definition)
+        return AppIntegrationEntry(
+            id: AppIntegrationEntry.catalogID(for: definition.integration),
+            catalogIntegration: definition.integration,
+            userIntegrationID: nil,
+            displayName: definition.displayName(using: localize),
+            bundleIdentifier: definition.bundleIdentifier,
+            foregroundBundleIdentifiers: definition.foregroundBundleIdentifiers,
+            launchBundleIdentifiers: definition.launchBundleIdentifiers,
+            applicationPath: nil,
+            builtInFocusDetailKey: definition.detailKey,
+            defaultNativeVoicePreset: definition.defaultNativeVoice,
+            focusMode: config.focusMode,
+            customFocusTarget: config.customFocusTarget,
+            nativeVoice: config.nativeVoice
+        )
+    }
+
+    private func makeUserEntry(_ integration: CustomApplicationIntegration) -> AppIntegrationEntry {
+        AppIntegrationEntry(
+            id: AppIntegrationEntry.userID(for: integration.id),
+            catalogIntegration: nil,
+            userIntegrationID: integration.id,
+            displayName: integration.displayName,
+            bundleIdentifier: integration.bundleIdentifier,
+            foregroundBundleIdentifiers: [integration.bundleIdentifier],
+            launchBundleIdentifiers: [integration.bundleIdentifier],
+            applicationPath: integration.applicationPath,
+            builtInFocusDetailKey: nil,
+            defaultNativeVoicePreset: nil,
+            focusMode: integration.focusMode == .builtIn ? .off : integration.focusMode,
+            customFocusTarget: integration.target,
+            nativeVoice: integration.nativeVoice
+        )
+    }
+
+    func applicationIntegrationEntries(
+        using localize: (String) -> String = { $0 }
+    ) -> [AppIntegrationEntry] {
+        let catalogEntries = AppIntegrationCatalog.all.map { makeCatalogEntry($0, using: localize) }
+        let userEntries = customApplicationIntegrations.map(makeUserEntry)
+        return catalogEntries + userEntries
+    }
+
+    @MainActor
+    func sortedApplicationIntegrationEntries(
+        using localization: LocalizationStore
+    ) -> [AppIntegrationEntry] {
+        AppIntegrationEntry.sorted(
+            applicationIntegrationEntries(using: { localization.text($0) })
+        )
+    }
+
+    func applicationIntegrationEntry(
+        id entryID: String,
+        using localize: (String) -> String = { $0 }
+    ) -> AppIntegrationEntry? {
+        if entryID.hasPrefix("catalog:") {
+            let rawValue = String(entryID.dropFirst("catalog:".count))
+            guard let integration = ApplicationIntegration(rawValue: rawValue) else { return nil }
+            return makeCatalogEntry(AppIntegrationCatalog.definition(for: integration), using: localize)
+        }
+        if entryID.hasPrefix("user:") {
+            guard let uuid = UUID(uuidString: String(entryID.dropFirst("user:".count))),
+                  let item = customApplicationIntegration(id: uuid)
+            else { return nil }
+            return makeUserEntry(item)
+        }
+        return nil
+    }
+
+    func applicationIntegrationEntry(
+        matching bundleIdentifier: String?,
+        using localize: (String) -> String = { $0 }
+    ) -> AppIntegrationEntry? {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return nil }
+        if let definition = AppIntegrationCatalog.definition(matching: bundleIdentifier) {
+            return makeCatalogEntry(definition, using: localize)
+        }
+        if let item = customApplicationIntegration(matching: bundleIdentifier) {
+            return makeUserEntry(item)
+        }
+        return nil
+    }
+
+    // MARK: - Unified Mutations
+
+    private func updateCatalogConfig(
+        for integration: ApplicationIntegration,
+        _ mutate: (inout CatalogApplicationIntegrationConfig) -> Void
+    ) {
+        let definition = AppIntegrationCatalog.definition(for: integration)
+        let defaultConfig = CatalogApplicationIntegrationConfig.defaultFor(definition)
+        var config = catalogApplicationIntegrations[integration.rawValue] ?? defaultConfig
+        mutate(&config)
+        let normalized = config.normalizedForPersistence()
+        if normalized == defaultConfig {
+            if catalogApplicationIntegrations[integration.rawValue] != nil {
+                catalogApplicationIntegrations.removeValue(forKey: integration.rawValue)
+            }
+        } else if catalogApplicationIntegrations[integration.rawValue] != normalized {
+            catalogApplicationIntegrations[integration.rawValue] = normalized
+        }
+    }
+
+    func setApplicationFocusMode(_ mode: AppFocusMode, for entryID: String) {
+        if entryID.hasPrefix("catalog:") {
+            let rawValue = String(entryID.dropFirst("catalog:".count))
+            guard let integration = ApplicationIntegration(rawValue: rawValue) else { return }
+            updateCatalogConfig(for: integration) { config in
+                config.focusMode = mode
+            }
+        } else if entryID.hasPrefix("user:") {
+            guard let uuid = UUID(uuidString: String(entryID.dropFirst("user:".count))),
+                  let index = customApplicationIntegrations.firstIndex(where: { $0.id == uuid })
+            else { return }
+            let clamped: AppFocusMode = mode == .builtIn ? .off : mode
+            if customApplicationIntegrations[index].focusMode != clamped {
+                customApplicationIntegrations[index].focusMode = clamped
+            }
+        }
+    }
+
+    @discardableResult
+    func saveRecordedCustomFocusTarget(_ target: CustomIntegrationInputTarget, for entryID: String) -> Bool {
+        if entryID.hasPrefix("catalog:") {
+            let rawValue = String(entryID.dropFirst("catalog:".count))
+            guard let integration = ApplicationIntegration(rawValue: rawValue) else { return false }
+            updateCatalogConfig(for: integration) { config in
+                config.customFocusTarget = target
+                config.focusMode = .custom
+            }
+            return true
+        } else if entryID.hasPrefix("user:") {
+            guard let uuid = UUID(uuidString: String(entryID.dropFirst("user:".count))),
+                  var integration = customApplicationIntegration(id: uuid)
+            else { return false }
+            integration.target = target
+            integration.focusMode = .custom
+            return updateCustomApplicationIntegration(integration)
+        }
+        return false
+    }
+
+    func setApplicationNativeVoice(_ configuration: AppNativeVoiceConfiguration, for entryID: String) {
+        let normalized = configuration.normalizedForPersistence()
+        if entryID.hasPrefix("catalog:") {
+            let rawValue = String(entryID.dropFirst("catalog:".count))
+            guard let integration = ApplicationIntegration(rawValue: rawValue) else { return }
+            updateCatalogConfig(for: integration) { config in
+                config.nativeVoice = normalized
+            }
+        } else if entryID.hasPrefix("user:") {
+            guard let uuid = UUID(uuidString: String(entryID.dropFirst("user:".count))),
+                  let index = customApplicationIntegrations.firstIndex(where: { $0.id == uuid })
+            else { return }
+            if customApplicationIntegrations[index].nativeVoice != normalized {
+                customApplicationIntegrations[index].nativeVoice = normalized
+            }
+        }
+    }
+
+    func removeApplicationIntegration(id entryID: String) {
+        guard entryID.hasPrefix("user:"),
+              let uuid = UUID(uuidString: String(entryID.dropFirst("user:".count)))
+        else { return }
+        removeCustomApplicationIntegration(id: uuid)
+    }
+
+    // MARK: - Capability Queries
+
+    var hasAnyEnabledFocusIntegration: Bool {
+        applicationIntegrationEntries().contains(where: \.isFocusActive)
+    }
+
+    var hasAnyEnabledNativeVoiceIntegration: Bool {
+        applicationIntegrationEntries().contains(where: \.isNativeVoiceActive)
+    }
+
+    var hasAnyEnabledNativeVoiceToggleIntegration: Bool {
+        applicationIntegrationEntries().contains { $0.nativeVoice.usesToggleShortcut }
+    }
+
+    var hasAnyEnabledNativeVoiceShortcutIntegration: Bool {
+        applicationIntegrationEntries().contains {
+            $0.nativeVoice.isEnabled && $0.nativeVoice.voiceKeyMode != nil
+        }
+    }
+
     var hasAnyEnabledApplicationIntegration: Bool {
-        !enabledApplicationIntegrations.isEmpty
-            || customApplicationIntegrations.contains(where: \.isActive)
+        hasAnyEnabledFocusIntegration || hasAnyEnabledNativeVoiceIntegration
+    }
+
+    var allFocusIntegrationsEnabled: Bool {
+        let catalogAllEnabled = AppIntegrationCatalog.all.allSatisfy { definition in
+            catalogConfig(for: definition).focusMode != .off
+        }
+        let userAllEnabled = customApplicationIntegrations
+            .filter { $0.target != nil }
+            .allSatisfy { $0.focusMode == .custom }
+        return catalogAllEnabled && userAllEnabled
+    }
+
+    func nativeVoiceConfiguration(for integration: ApplicationIntegration) -> AppNativeVoiceConfiguration {
+        catalogConfig(for: AppIntegrationCatalog.definition(for: integration)).nativeVoice
+    }
+
+    func setNativeVoiceConfiguration(
+        _ configuration: AppNativeVoiceConfiguration,
+        for integration: ApplicationIntegration
+    ) {
+        setApplicationNativeVoice(configuration, for: AppIntegrationEntry.catalogID(for: integration))
+    }
+
+    func activeNativeVoiceIntegration(
+        for bundleIdentifier: String?
+    ) -> (name: String, bundleIdentifier: String, config: AppNativeVoiceConfiguration)? {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty,
+              let entry = applicationIntegrationEntry(matching: bundleIdentifier),
+              entry.nativeVoice.isEnabled
+        else { return nil }
+        return (entry.catalogIntegration?.title ?? entry.displayName, bundleIdentifier, entry.nativeVoice)
     }
 
     func customApplicationIntegration(id: UUID) -> CustomApplicationIntegration? {
@@ -259,15 +549,26 @@ extension AppSettings {
     }
 
     func activeApplicationIntegrationTarget(for bundleIdentifier: String?) -> ApplicationIntegrationTarget? {
-        if let custom = customApplicationIntegration(matching: bundleIdentifier), custom.isActive {
-            return .custom(custom)
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty,
+              let entry = applicationIntegrationEntry(matching: bundleIdentifier)
+        else { return nil }
+        switch entry.focusMode {
+        case .off:
+            return nil
+        case .builtIn:
+            guard let integration = entry.catalogIntegration else { return nil }
+            return .builtIn(integration)
+        case .custom:
+            guard let target = entry.customFocusTarget else { return nil }
+            return .custom(
+                bundleIdentifier: bundleIdentifier,
+                displayName: entry.catalogIntegration?.title ?? entry.displayName,
+                target: target
+            )
         }
-        if let builtIn = ApplicationIntegration.matching(bundleIdentifier),
-           isApplicationIntegrationEnabled(builtIn) {
-            return .builtIn(builtIn)
-        }
-        return nil
     }
+
+    // MARK: - User-Added App CRUD
 
     func validatedCustomApplicationIntegration(
         _ integration: CustomApplicationIntegration,
@@ -276,12 +577,9 @@ extension AppSettings {
     ) -> CustomApplicationIntegration? {
         let bundleID = integration.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bundleID.isEmpty,
-              bundleID != ownBundleIdentifier
+              bundleID != ownBundleIdentifier,
+              AppIntegrationCatalog.matching(bundleID) == nil
         else { return nil }
-        if let builtIn = AppIntegrationCatalog.matching(bundleID),
-           isApplicationIntegrationEnabled(builtIn) {
-            return nil
-        }
         if customApplicationIntegrations.contains(where: {
             $0.bundleIdentifier == bundleID && $0.id != excludingID
         }) {
@@ -289,6 +587,10 @@ extension AppSettings {
         }
         var normalized = integration
         normalized.bundleIdentifier = bundleID
+        if normalized.focusMode == .builtIn {
+            normalized.focusMode = .off
+        }
+        normalized.nativeVoice = integration.nativeVoice.normalizedForPersistence()
         return normalized
     }
 
@@ -296,12 +598,9 @@ extension AppSettings {
     func addCustomApplicationIntegration(_ integration: CustomApplicationIntegration) -> UUID? {
         let bundleID = integration.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bundleID.isEmpty,
-              bundleID != Bundle.main.bundleIdentifier
+              bundleID != Bundle.main.bundleIdentifier,
+              AppIntegrationCatalog.matching(bundleID) == nil
         else { return nil }
-        if let builtIn = AppIntegrationCatalog.matching(bundleID),
-           isApplicationIntegrationEnabled(builtIn) {
-            return nil
-        }
         if let existing = customApplicationIntegrations.first(where: { $0.bundleIdentifier == bundleID }) {
             return existing.id
         }
@@ -325,12 +624,5 @@ extension AppSettings {
 
     func removeCustomApplicationIntegration(id: UUID) {
         customApplicationIntegrations.removeAll { $0.id == id }
-    }
-
-    func setCustomApplicationIntegration(id: UUID, enabled: Bool) {
-        guard let index = customApplicationIntegrations.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-        customApplicationIntegrations[index].isEnabled = enabled
     }
 }

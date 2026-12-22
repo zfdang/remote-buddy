@@ -16,6 +16,7 @@ final class VoiceSessionRuntime {
     }
     var pendingKeyRelease: (id: UUID, deviceIdentifier: UUID)?
     var activeDeviceIdentifier: UUID?
+    var activeVoiceTarget: ResolvedVoiceTarget?
     var bluetoothVoiceTraceCounter: UInt64 = 0
     var activeBluetoothVoiceTraceID: UInt64?
     var bluetoothVoiceTraceStartedAt: Date?
@@ -26,13 +27,20 @@ final class VoiceSessionRuntime {
     var bluetoothVoiceTraceRoute = "none"
     var bluetoothVoiceTailDiagnostics = BluetoothVoiceTailDiagnostics()
 
-    func begin(deviceIdentifier: UUID) {
+    func begin(deviceIdentifier: UUID, voiceTarget: ResolvedVoiceTarget? = nil) {
         commandAudio.cancel()
         activeDeviceIdentifier = deviceIdentifier
+        if let voiceTarget {
+            activeVoiceTarget = voiceTarget
+        }
         loggedBluetoothVoiceAudioDeviceIdentifier = nil
         bluetoothVoiceDecodedBatchCount = 0
         bluetoothVoiceDecodedSampleCount = 0
         isActive = true
+    }
+
+    func clearActiveVoiceTarget() {
+        activeVoiceTarget = nil
     }
 
     func end() {

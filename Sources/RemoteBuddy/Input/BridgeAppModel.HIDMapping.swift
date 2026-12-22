@@ -40,7 +40,8 @@ extension BridgeAppModel {
         let requestedVoiceKeyMode = settings.effectiveVoiceKeyMode
         let accessibilityGranted = permissionSnapshot.accessibilityGranted
         let requestedTapMode = settings.effectiveVoiceTapModeEnabled
-        if !requestedTapMode, voiceTapSession.requiresCleanupBeforeMapping {
+        let needsTapController = requestedTapMode || settings.hasAnyEnabledNativeVoiceToggleIntegration
+        if !needsTapController, voiceTapSession.requiresCleanupBeforeMapping {
             if !shouldSuppressPowerKey {
                 _ = applyVoiceFunctionMapping(
                     neutralizeVoiceKey: voiceFunctionMapper.isVoiceKeyNeutralized || shouldNeutralizeNativeVoiceKey,
@@ -65,7 +66,7 @@ extension BridgeAppModel {
                 neutralizeVoiceKey: shouldNeutralizeNativeVoiceKey,
                 suppressPowerKey: shouldSuppressPowerKey
             )
-            voiceTapSession.setEnabled(requestedTapMode && accessibilityGranted)
+            voiceTapSession.setEnabled(needsTapController && accessibilityGranted)
             startHIDMonitors(
                 powerKeySuppressed: atvvPowerKeySuppressed,
                 forceRestart: forceRestartMonitors,
@@ -89,16 +90,18 @@ extension BridgeAppModel {
         )
         var powerKeySuppressed: Bool
         if requiresOrderedVoiceFn {
-            voiceTapSession.setEnabled(false)
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
                 suppressPowerKey: shouldSuppressPowerKey
+            )
+            voiceTapSession.setEnabled(
+                needsTapController && accessibilityGranted && voiceFunctionMapper.isVoiceKeyNeutralized
             )
             if !voiceFunctionMapper.isVoiceKeyNeutralized {
                 voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                 AppLogger.shared.write("VOICE KEY ordered_fn waiting reason=native_key_not_neutralized")
             }
-        } else if requestedTapMode, accessibilityGranted {
+        } else if needsTapController, accessibilityGranted {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
                 suppressPowerKey: shouldSuppressPowerKey
@@ -195,7 +198,7 @@ extension BridgeAppModel {
                 neutralizeVoiceKey: false,
                 suppressPowerKey: shouldSuppressPowerKey
             )
-            if requestedTapMode, !accessibilityGranted {
+            if needsTapController, !accessibilityGranted {
                 voiceShortcutStatus = LocalizedMessage(
                     "connection.voice_key_mode.command_permission"
                 )

@@ -23,6 +23,7 @@ enum PersistenceFailureNotice {
     private static let itemKeysByStorageKey: [String: String] = [
         AppSettings.Keys.buttonMappings: buttonMappingItemKey,
         "customApplicationProfiles": customApplicationItemKey,
+        AppSettings.Keys.catalogApplicationIntegrations: customApplicationItemKey,
         AppSettings.Keys.customApplicationIntegrations: customApplicationItemKey,
         "remoteGainDB": otherItemKey,
         "remoteDeviceProfiles": remoteDeviceItemKey,

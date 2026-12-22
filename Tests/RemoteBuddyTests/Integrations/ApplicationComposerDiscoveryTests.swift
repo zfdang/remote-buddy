@@ -335,7 +335,7 @@ extension ApplicationIntegrationTests {
                         if key == "AXEditable" { return explicit }
                         return nil
                     }, valueIsSettable: { settable })
-                #expect(KeyboardInjector.shouldPreserveIntegratedInput(snapshot, integration: .chatGPT) == (explicit ?? settable))
+                #expect(KeyboardInjector.shouldPreserveIntegratedInput(snapshot, integration: .codex) == (explicit ?? settable))
             }
         }
     }
@@ -410,9 +410,10 @@ extension ApplicationIntegrationTests {
             integration: .chatGPT, windowFrame: window) != nil)
         #expect(KeyboardInjector.integratedComposerScore(candidate("Do anything"),
             integration: .chatGPT, windowFrame: window) != nil)
-        #expect(ApplicationIntegration.chatGPT.bundleIdentifier == "com.openai.codex")
+        #expect(ApplicationIntegration.chatGPT.bundleIdentifier == "com.openai.chat")
+        #expect(ApplicationIntegration.codex.bundleIdentifier == "com.openai.codex")
         #expect(ApplicationIntegration.matching("com.google.antigravity-ide") == nil)
-        #expect(ApplicationIntegration.matching("com.openai.codex") == .chatGPT)
+        #expect(ApplicationIntegration.matching("com.openai.codex") == .codex)
         #expect(ApplicationIntegration.matching("com.openai.chat") == .chatGPT)
         #expect(ApplicationIntegration.matching("com.nousresearch.hermes") == .hermes)
         #expect(KeyboardInjector.integratedComposerScore(candidate("", description: "消息"),
@@ -720,10 +721,10 @@ extension ApplicationIntegrationTests {
             }
             localization.select(.simplifiedChinese)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.weChat, .antigravity, .chatGPT, .claude, .deepSeek, .hermes, .workBuddy])
+                [.weChat, .antigravity, .chatGPT, .claude, .codex, .deepSeek, .hermes, .workBuddy])
             localization.select(.english)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.antigravity, .chatGPT, .claude, .deepSeek, .hermes, .weChat, .workBuddy])
+                [.antigravity, .chatGPT, .claude, .codex, .deepSeek, .hermes, .weChat, .workBuddy])
         }
     }
 }

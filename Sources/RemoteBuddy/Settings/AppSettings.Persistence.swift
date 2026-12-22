@@ -48,6 +48,10 @@ extension AppSettings {
         encodeAndSave(customApplicationProfiles, forKey: Keys.customApplicationProfiles)
     }
 
+    func saveCatalogApplicationIntegrations() {
+        encodeAndSave(catalogApplicationIntegrations, forKey: Keys.catalogApplicationIntegrations)
+    }
+
     func saveCustomApplicationIntegrations() {
         encodeAndSave(customApplicationIntegrations, forKey: Keys.customApplicationIntegrations)
     }

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 enum WorkBuddyIntegration {
@@ -14,6 +15,10 @@ enum WorkBuddyIntegration {
         focus: ComposerFocusProfile(
             verifiedControl: .workBuddyComposer,
             verifiedOnly: true
+        ),
+        defaultNativeVoice: AppNativeVoicePreset(
+            shortcut: CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.command], keyLabel: "D"),
+            gestureMode: .toggle
         )
     )
 }

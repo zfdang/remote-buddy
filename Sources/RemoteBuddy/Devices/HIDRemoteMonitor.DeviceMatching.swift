@@ -161,7 +161,7 @@ extension HIDRemoteMonitor {
                     "HID CONNECTED mode=monitored " +
                         AppLogger.errorFields(domain: "io_return", code: Int($0), fieldPrefix: "seize_error") +
                         metadataSuffix
-                } ?? "HID CONNECTED mode=monitored reason=t1_passthrough\(metadataSuffix)"
+                } ?? "HID CONNECTED mode=monitored reason=\(family.rawValue)_passthrough\(metadataSuffix)"
             )
             onDeviceConnected?(profileID, fingerprint)
             return true

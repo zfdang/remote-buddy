@@ -141,6 +141,7 @@ To uninstall, download `Remote_Buddy_Uninstaller_*_macOS_universal.pkg` (works o
 | [mi-ao](https://github.com/fanxeon/mi-ao) | macOS ATVV decoding and capability validation reference; unverified models such as GY3LE still require hardware validation |
 | [mi_remote_control](https://github.com/godarrenw/mi_remote_control) | Reference for button actions, application profiles, and troubleshooting |
 | [open-voice-bridge](https://github.com/nijez/open-voice-bridge) | Reference for device capability modeling and audio-path diagnostics |
+| [10RemoteHub](https://github.com/yizhixiaoheigou/10RemoteHub) | Cross-platform TV remote voice decoding (ATVV/HID mSBC/USB mic), photo key learning, and per-app mapping reference |
 | [BlackHole](https://github.com/ExistentialAudio/BlackHole) v0.7.3 | Virtual microphone driver |
 | [MiRemoteVoice](https://github.com/VincentKingHsu/MiRemoteVoice) | USB-transport loopback compatibility design reference |
 | [Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1 | macOS in-app updates with signed combined installers |

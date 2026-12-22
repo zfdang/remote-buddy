@@ -141,6 +141,7 @@ HID `0x011B`（`zhuhai_jieli`）短按后会延迟报告停止。若期间没有
 | [mi-ao](https://github.com/fanxeon/mi-ao) | macOS ATVV 协议、解码与能力验证参考；GY3LE 等未验收型号仍需真机验证 |
 | [mi_remote_control](https://github.com/godarrenw/mi_remote_control) | 按键动作、应用预设与故障排查的设计参考 |
 | [open-voice-bridge](https://github.com/nijez/open-voice-bridge) | 设备能力建模与语音链路诊断的设计参考 |
+| [10RemoteHub](https://github.com/yizhixiaoheigou/10RemoteHub) | 跨平台电视遥控器语音解码（ATVV／HID mSBC／USB 麦）、拍照学键与分应用按键映射参考 |
 | [BlackHole](https://github.com/ExistentialAudio/BlackHole) v0.7.3 | 虚拟麦克风驱动 |
 | [MiRemoteVoice](https://github.com/VincentKingHsu/MiRemoteVoice) | USB transport 回环音频设备的兼容设计参考 |
 | [Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1 | macOS 应用内更新，验证一体安装包的签名 |

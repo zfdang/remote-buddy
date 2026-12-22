@@ -66,6 +66,21 @@ class SetupGuidesTests(unittest.TestCase):
             self.assertIn(f"```text\n{prompt}\n```", readme)
             self.assertIn(f'href="AI-GUIDE{suffix}.md" download', home)
 
+    def test_missing_or_invalid_publication_time_identifies_manifest(self):
+        for path in (self.windows, self.downloads / "latest.json"):
+            original = path.read_text()
+            manifest = json.loads(original)
+            del manifest["publishedAt"]
+            for fields in (
+                {}, {"publishedAt": None}, {"publishedAt": ""}, {"publishedAt": " "},
+                {"publishedAt": 42}, {"publishedAt": "not-a-date"},
+            ):
+                with self.subTest(filename=path.name, fields=fields):
+                    path.write_text(json.dumps({**manifest, **fields}))
+                    with self.assertRaisesRegex(ValueError, rf"publishedAt.*{re.escape(path.name)}"):
+                        generate(self.pages)
+            path.write_text(original)
+
     def test_guides_accept_iso_timestamps_with_fractional_seconds_and_offsets(self):
         latest_path = self.downloads / "latest.json"
         latest = json.loads(latest_path.read_text())

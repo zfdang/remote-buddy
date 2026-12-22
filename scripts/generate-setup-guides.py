@@ -15,8 +15,13 @@ def release(downloads, filename, packages):
     tag = manifest["tag"]
     if not re.fullmatch(r"v\d+-\d+-\d+\.\d+", tag):
         raise ValueError(f"Unexpected release tag in {filename}")
-    published_at = manifest["publishedAt"]
-    parsed = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+    published_at = manifest.get("publishedAt")
+    if not isinstance(published_at, str) or not published_at.strip():
+        raise ValueError(f"Missing publishedAt in {filename}")
+    try:
+        parsed = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError(f"Invalid publishedAt in {filename}") from error
     if parsed.tzinfo is None:
         raise ValueError(f"Missing timezone in publishedAt for {filename}")
     date = parsed.astimezone(timezone.utc).date()

@@ -290,13 +290,13 @@ extension BridgeAppModel {
                     self.preferredInputSourceMonitor.beginVoiceSession(completion: prepareDestinationFocus)
                 }
             }
-            if voiceTapSession.isTriggerPressed {
-                pendingVoiceKeyTapReleaseWait = voiceTapSession.whenTriggerReleased { [weak self] released in
+            if voiceTapSession.requiresCleanupBeforeMapping {
+                pendingVoiceKeyTapReleaseWait = voiceTapSession.whenIdle { [weak self] idle in
                     guard let self else { completion(false); return }
                     guard self.voiceKeyActivationGeneration == generation,
                           self.voiceKeyActivationInProgress else { return }
                     self.pendingVoiceKeyTapReleaseWait = nil
-                    guard released else {
+                    guard idle else {
                         activationCompleted(false)
                         return
                     }

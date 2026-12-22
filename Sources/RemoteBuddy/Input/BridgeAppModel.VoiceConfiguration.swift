@@ -7,7 +7,8 @@ import Foundation
 
 extension BridgeAppModel {
     func resolveVoiceTargetForCurrentFrontmost() -> ResolvedVoiceTarget {
-        if let frontmost = applicationIntegrationController.currentVoiceInputTarget(),
+        let frontmost = applicationIntegrationController.currentVoiceInputTarget()
+        if let frontmost,
            let bundleID = frontmost.bundleIdentifier,
            let active = settings.activeNativeVoiceIntegration(for: bundleID),
            let keyMode = active.config.voiceKeyMode {
@@ -21,7 +22,8 @@ extension BridgeAppModel {
         }
         return .globalVoiceTool(
             mode: settings.effectiveVoiceKeyMode,
-            tapModeEnabled: settings.effectiveVoiceTapModeEnabled
+            tapModeEnabled: settings.effectiveVoiceTapModeEnabled,
+            target: frontmost
         )
     }
 
@@ -53,10 +55,12 @@ extension BridgeAppModel {
                         }
                     )
                 }
-                startTarget = self.settings.onboardingVoiceTool.functionKeyStartTapCount > 1
-                    ? self.applicationIntegrationController.currentVoiceInputTarget() : nil
+                let pinnedGlobalTarget = resolvedTapTarget?.pinnedApplicationTarget
+                startTarget = pinnedGlobalTarget ?? (self.settings.onboardingVoiceTool.functionKeyStartTapCount > 1
+                    ? self.applicationIntegrationController.currentVoiceInputTarget() : nil)
                 return self.prepareIntegratedVoiceInputDestination(
                     includeInputSourceSwitch: true,
+                    expectedTarget: pinnedGlobalTarget,
                     completion: completion,
                     onTarget: { target in
                         if startTarget == nil { startTarget = target }

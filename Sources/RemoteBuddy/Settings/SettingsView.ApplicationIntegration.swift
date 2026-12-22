@@ -192,9 +192,15 @@ private struct ApplicationIntegrationsContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(localization.text("application_integration.introduction"))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(localization.text("application_integration.introduction"))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Label(localization.text("application_integration.accessibility_help"), systemImage: "accessibility")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !accessibilityGranted {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: 8) {
@@ -236,11 +242,6 @@ private struct ApplicationIntegrationsContentView: View {
                     applicationIntegrationCard(entry)
                 }
             }
-
-            Label(localization.text("application_integration.accessibility_help"), systemImage: "accessibility")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: model.applicationIntegrationStatus) { _, status in
             bannerState.receiveRuntimeStatus(status)

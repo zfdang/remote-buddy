@@ -51,7 +51,7 @@ final class ApplicationIntegrationController {
     typealias Focuser = (ApplicationIntegration, pid_t, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
     typealias DetailedFocuser = (ApplicationIntegration, pid_t, Bool, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
     typealias CustomFocuser = (String, CustomIntegrationInputTarget, pid_t, @escaping (ApplicationFocusResult) -> Void) -> ScheduledOperation
-    struct VoiceInputTarget {
+    struct VoiceInputTarget: Equatable, Sendable {
         let bundleIdentifier: String?
         let pid: pid_t
     }
@@ -137,14 +137,16 @@ final class ApplicationIntegrationController {
         completion: @escaping (VoiceInputDestinationWaitResult) -> Void
     ) -> VoiceInputDestinationWait {
         cancelPending()
-        if let expectedTarget, !isCurrentVoiceInputTarget(expectedTarget) {
+        let snapshot = currentVoiceInputTarget()
+        if let expectedTarget,
+           snapshot?.pid != expectedTarget.pid || snapshot?.bundleIdentifier != expectedTarget.bundleIdentifier {
             let bundle = expectedTarget.bundleIdentifier ?? "unknown"
             AppLogger.shared.write("APP INTEGRATION cancelled bundle=\(bundle) reason=\(VoiceInputDestinationCancellation.targetChanged.rawValue)")
             onStateChange(.cancelled(.targetChanged))
             return .cancelled(.targetChanged)
         }
         guard started else { return .immediate }
-        guard let target = currentVoiceInputTarget(),
+        guard let target = snapshot,
               let integrationTarget = settings.activeApplicationIntegrationTarget(for: target.bundleIdentifier)
         else { return .immediate }
         onTarget(target)

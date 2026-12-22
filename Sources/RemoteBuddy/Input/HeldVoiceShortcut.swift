@@ -56,6 +56,9 @@ final class HeldVoiceShortcut: @unchecked Sendable {
             return release()
         }
         if shortcut == requested && self.owner == owner { return true }
+        if shortcut != nil, let owner, let activeOwner = self.owner, activeOwner != owner {
+            return false
+        }
         guard release(), VoiceKeyMode.supportsShortcut(requested) else { return false }
         self.post = post
         readHardware = hardwareFlags

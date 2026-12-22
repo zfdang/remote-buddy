@@ -63,7 +63,7 @@ final class VoiceTapSessionController {
     private var pendingVoices: [PendingVoice] = []
     private var scheduledTasks: [ScheduledOperation] = []
     private var triggerIsPressed = false
-    private var triggerReleaseCompletions: [(UUID, (Bool) -> Void)] = []
+    private var sessionIdleWaiters: [(UUID, (Bool) -> Void)] = []
     /// Once the first start tap is sent, the rest of the start sequence must follow.
     private var startSequenceBegan = false
     private var shuttingDown = false
@@ -93,20 +93,16 @@ final class VoiceTapSessionController {
         phase != .idle || !pendingVoices.isEmpty
     }
 
-    var isTriggerPressed: Bool {
-        triggerIsPressed
-    }
-
     @discardableResult
-    func whenTriggerReleased(_ completion: @escaping (Bool) -> Void) -> ScheduledOperation {
-        guard triggerIsPressed else {
+    func whenIdle(_ completion: @escaping (Bool) -> Void) -> ScheduledOperation {
+        guard requiresCleanupBeforeMapping else {
             completion(!releaseRecoveryBlocked)
             return ScheduledOperation.mainQueueCancellation {}
         }
         let token = UUID()
-        triggerReleaseCompletions.append((token, completion))
+        sessionIdleWaiters.append((token, completion))
         return ScheduledOperation.mainQueueCancellation { [weak self] in
-            self?.triggerReleaseCompletions.removeAll { $0.0 == token }
+            self?.sessionIdleWaiters.removeAll { $0.0 == token }
         }
     }
 
@@ -159,8 +155,8 @@ final class VoiceTapSessionController {
         keyReleaseRetryTask?.cancel()
         if triggerIsPressed {
             _ = setTriggerPressed(false)
-            flushTriggerReleaseCompletions(success: true)
         }
+        flushSessionIdleWaiters(success: true)
     }
 
     func setEnabled(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
@@ -663,14 +659,12 @@ final class VoiceTapSessionController {
             nextKeyReleaseRetryDelay = 1
             failedKeyReleaseAttempts = 0
             releaseRecoveryBlocked = false
-            flushTriggerReleaseCompletions(success: true)
         } else if keyReleaseRetryTask == nil {
             failedKeyReleaseAttempts += 1
             if failedKeyReleaseAttempts >= maximumKeyReleaseAttempts {
                 releaseRecoveryBlocked = true
                 logger("VOICE TAP cleanup blocked reason=key_release_failed attempts=\(failedKeyReleaseAttempts)")
                 onFailure(.stopTapFailed)
-                flushTriggerReleaseCompletions(success: false)
                 finishCleanupCompletions(success: false)
                 return false
             }
@@ -719,18 +713,27 @@ final class VoiceTapSessionController {
         }
     }
 
-    private func flushTriggerReleaseCompletions(success: Bool) {
-        guard !triggerReleaseCompletions.isEmpty else { return }
-        let completions = triggerReleaseCompletions
-        triggerReleaseCompletions.removeAll()
-        completions.forEach { $0.1(success) }
+    private func flushSessionIdleWaiters(success: Bool) {
+        guard !sessionIdleWaiters.isEmpty else { return }
+        let waiters = sessionIdleWaiters
+        sessionIdleWaiters.removeAll()
+        waiters.forEach { $0.1(success) }
     }
 
     private func runIdleCompletions() {
-        if releaseRecoveryBlocked { finishCleanupCompletions(success: false); return }
+        if releaseRecoveryBlocked {
+            flushSessionIdleWaiters(success: false)
+            finishCleanupCompletions(success: false)
+            return
+        }
         guard phase == .idle, !triggerIsPressed else { return }
         finishCleanupCompletions(success: true)
-        if phase == .idle, !triggerIsPressed { onIdle() }
+        if phase == .idle, !triggerIsPressed {
+            onIdle()
+            if phase == .idle, !triggerIsPressed {
+                flushSessionIdleWaiters(success: true)
+            }
+        }
     }
 
     private func finishCleanupCompletions(success: Bool) {

@@ -69,7 +69,11 @@ struct AppNativeVoiceConfiguration: Codable, Equatable, Sendable {
 }
 
 enum ResolvedVoiceTarget: Equatable, Sendable {
-    case globalVoiceTool(mode: VoiceKeyMode, tapModeEnabled: Bool)
+    case globalVoiceTool(
+        mode: VoiceKeyMode,
+        tapModeEnabled: Bool,
+        target: ApplicationIntegrationController.VoiceInputTarget? = nil
+    )
     case appNativeVoice(
         integrationName: String,
         bundleIdentifier: String,
@@ -85,7 +89,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
 
     var usesTapMode: Bool {
         switch self {
-        case let .globalVoiceTool(_, tapModeEnabled):
+        case let .globalVoiceTool(_, tapModeEnabled, _):
             return tapModeEnabled
         case let .appNativeVoice(_, _, _, _, gestureMode):
             return gestureMode == .toggle
@@ -94,7 +98,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
 
     var usesHoldMode: Bool {
         switch self {
-        case let .globalVoiceTool(_, tapModeEnabled):
+        case let .globalVoiceTool(_, tapModeEnabled, _):
             return !tapModeEnabled
         case let .appNativeVoice(_, _, _, _, gestureMode):
             return gestureMode == .hold
@@ -103,7 +107,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
 
     var voiceKeyMode: VoiceKeyMode {
         switch self {
-        case let .globalVoiceTool(mode, _):
+        case let .globalVoiceTool(mode, _, _):
             return mode
         case let .appNativeVoice(_, _, _, keyMode, _):
             return keyMode
@@ -112,8 +116,8 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
 
     var pinnedApplicationTarget: ApplicationIntegrationController.VoiceInputTarget? {
         switch self {
-        case .globalVoiceTool:
-            return nil
+        case let .globalVoiceTool(_, _, target):
+            return target
         case let .appNativeVoice(_, bundleIdentifier, pid, _, _):
             return ApplicationIntegrationController.VoiceInputTarget(
                 bundleIdentifier: bundleIdentifier,
@@ -124,7 +128,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
 
     var diagnosticDescription: String {
         switch self {
-        case let .globalVoiceTool(mode, tapModeEnabled):
+        case let .globalVoiceTool(mode, tapModeEnabled, _):
             return "global(mode=\(mode.rawValue),tap=\(tapModeEnabled))"
         case let .appNativeVoice(_, bundleIdentifier, _, keyMode, gestureMode):
             return "app_native(bundle=\(bundleIdentifier),trigger=\(keyMode.rawValue),gesture=\(gestureMode.rawValue))"

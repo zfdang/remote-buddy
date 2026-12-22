@@ -144,7 +144,11 @@ struct AppNativeVoiceTests {
 
         foreground = ("com.apple.Safari", 202)
         let resolvedSafari = model.resolveVoiceTargetForCurrentFrontmost()
-        #expect(resolvedSafari == .globalVoiceTool(mode: .function, tapModeEnabled: false))
+        #expect(resolvedSafari == .globalVoiceTool(
+            mode: .function,
+            tapModeEnabled: false,
+            target: .init(bundleIdentifier: "com.apple.Safari", pid: 202)
+        ))
     }
 
     @Test func orthogonalFocusRunsOnlyWhenFocusModeEnabledAndSkipsVoiceToolAndIME() throws {
@@ -348,7 +352,11 @@ struct AppNativeVoiceTests {
         #expect(settings.activeNativeVoiceIntegration(for: "com.tencent.xinWeChat") == nil)
         #expect(settings.hasAnyEnabledNativeVoiceIntegration == false)
         #expect(settings.hasAnyEnabledNativeVoiceToggleIntegration == false)
-        #expect(model.resolveVoiceTargetForCurrentFrontmost() == .globalVoiceTool(mode: .function, tapModeEnabled: false))
+        #expect(model.resolveVoiceTargetForCurrentFrontmost() == .globalVoiceTool(
+            mode: .function,
+            tapModeEnabled: false,
+            target: .init(bundleIdentifier: "com.tencent.xinWeChat", pid: 707)
+        ))
 
         // Preset apps retain their default shortcut even if a stored override has shortcut == nil.
         let workBuddyEntryID = AppIntegrationEntry.catalogID(for: .workBuddy)
@@ -559,7 +567,11 @@ struct AppNativeVoiceTests {
         // Switch to TextEdit and start a Global Hold session while Antigravity is still draining.
         foreground = ("com.apple.TextEdit", 202)
         let globalHoldTarget = model.resolveVoiceTargetForCurrentFrontmost()
-        #expect(globalHoldTarget == .globalVoiceTool(mode: .function, tapModeEnabled: false))
+        #expect(globalHoldTarget == .globalVoiceTool(
+            mode: .function,
+            tapModeEnabled: false,
+            target: .init(bundleIdentifier: "com.apple.TextEdit", pid: 202)
+        ))
         model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: globalHoldTarget)
 
         // Resolve the old Antigravity drain callback.
@@ -911,16 +923,23 @@ struct AppNativeVoiceTests {
             }
             #expect(held.setPressed(true, shortcut: ctrlM, owner: .tap, post: poster, hardwareFlags: { [] }))
             events.removeAll()
-            #expect(held.setPressed(true, shortcut: nextShortcut, owner: .hold, post: poster, hardwareFlags: { [] }))
-            events.removeAll()
-
-            // A stale release from the previous .tap owner must NOT release the active .hold shortcut.
-            #expect(held.setPressed(false, shortcut: ctrlM, owner: .tap, post: poster, hardwareFlags: { [] }))
+            // Cross-owner key-down preemption must be rejected without releasing the active owner's chord.
+            #expect(!held.setPressed(true, shortcut: nextShortcut, owner: .hold, post: poster, hardwareFlags: { [] }))
             #expect(events.isEmpty)
 
-            // Releasing with the actual .hold owner cleanly releases the active chord.
+            // A stale release from the other owner must NOT release the active .tap shortcut.
             #expect(held.setPressed(false, shortcut: nextShortcut, owner: .hold, post: poster, hardwareFlags: { [] }))
-            #expect(events.contains { $0.0 == nextShortcut.keyCode && $0.1 == false })
+            #expect(events.isEmpty)
+
+            // Releasing with the actual .tap owner cleanly releases the active chord.
+            #expect(held.setPressed(false, shortcut: ctrlM, owner: .tap, post: poster, hardwareFlags: { [] }))
+            #expect(events.contains { $0.0 == ctrlM.keyCode && $0.1 == false })
+
+            // After release, the new owner can acquire its shortcut normally.
+            events.removeAll()
+            #expect(held.setPressed(true, shortcut: nextShortcut, owner: .hold, post: poster, hardwareFlags: { [] }))
+            #expect(events.contains { $0.0 == nextShortcut.keyCode && $0.1 == true })
+            #expect(held.setPressed(false, shortcut: nextShortcut, owner: .hold, post: poster, hardwareFlags: { [] }))
         }
 
         // Full BridgeAppModel flow: Toggle stop pulse is still held when Hold starts, then releases.
@@ -1039,7 +1058,7 @@ struct AppNativeVoiceTests {
         model.voiceSession.end()
         #expect(model.voiceTapSession.stopVoice())
         drainCompletions.removeFirst()() // stop pulse key-down now pressed
-        #expect(model.voiceTapSession.isTriggerPressed)
+        #expect(model.voiceTapSession.requiresCleanupBeforeMapping)
         #expect(antiTarget.voiceKeyMode == ctrlMMode)
 
         // Switch to WorkBuddy Hold while Antigravity's stop pulse is still held.
@@ -1329,5 +1348,278 @@ struct AppNativeVoiceTests {
         #expect(triggerEvents.count == 4) // Antigravity stop (2) + 3rd Antigravity start (2)
         #expect(triggerEvents[2].0 == thirdTarget.voiceKeyMode && triggerEvents[2].1 == true)
         #expect(triggerEvents[3].0 == thirdTarget.voiceKeyMode && triggerEvents[3].1 == false)
+    }
+
+    @Test func drainingGlobalToggleWaitsBeforeActivatingNextHoldShortcut() throws {
+        let (model, settings) = makeModel()
+        let ctrlJ = CustomKeyboardShortcut(keyCode: 38, modifierFlags: [.control], keyLabel: "J")
+        let cmdD = CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.command], keyLabel: "D")
+        let ctrlJMode = try #require(VoiceKeyMode(configuredShortcut: ctrlJ))
+        let cmdDMode = try #require(VoiceKeyMode(configuredShortcut: cmdD))
+        settings.voiceKeyMode = ctrlJMode
+        settings.voiceTapModeEnabled = true
+        settings.setApplicationFocusMode(.off, for: AppIntegrationEntry.catalogID(for: .workBuddy))
+        var workBuddyVoice = settings.nativeVoiceConfiguration(for: .workBuddy)
+        workBuddyVoice.isEnabled = true
+        workBuddyVoice.gestureMode = .hold
+        settings.setNativeVoiceConfiguration(workBuddyVoice, for: .workBuddy)
+
+        var foreground: (bundleIdentifier: String?, pid: pid_t)? = ("com.apple.TextEdit", 101)
+        model.applicationIntegrationController = ApplicationIntegrationController(
+            settings: settings,
+            notifications: NotificationCenter(),
+            frontmost: { foreground }
+        )
+        model.voiceInputDestinationCoordinator = makeReadyVoiceDestinationCoordinator()
+
+        var scheduled: [(id: UUID, action: () -> Void, cancelled: Bool)] = []
+        let schedule: OperationScheduler = { _, action in
+            let id = UUID()
+            scheduled.append((id, action, false))
+            return ScheduledOperation.mainQueueCancellation {
+                if let idx = scheduled.firstIndex(where: { $0.id == id }) {
+                    scheduled[idx].cancelled = true
+                }
+            }
+        }
+        func runAllActive() {
+            while let idx = scheduled.firstIndex(where: { !$0.cancelled }) {
+                let entry = scheduled.remove(at: idx)
+                entry.action()
+            }
+        }
+
+        let sharedHeld = HeldVoiceShortcut()
+        var keyEvents: [(CGKeyCode, Bool)] = []
+        let poster: KeyboardInjector.KeyStatePoster = { code, down, _ in
+            keyEvents.append((code, down))
+            return true
+        }
+        let tapTrigger = VoiceTapTrigger(
+            selectedMode: { [weak model] in
+                model?.voiceTapSession.activeTarget?.voiceKeyMode
+                    ?? model?.voiceSession.activeVoiceTarget?.voiceKeyMode
+                    ?? ctrlJMode
+            },
+            setKey: { mode, down in
+                KeyboardInjector.setVoiceKeyPressed(
+                    mode,
+                    isPressed: down,
+                    accessibilityTrusted: { true },
+                    secureInputEnabled: { false },
+                    shortcutSession: sharedHeld,
+                    shortcutOwner: .tap,
+                    shortcutKeyStatePoster: poster,
+                    shortcutHardwareFlags: { [] }
+                )
+            }
+        )
+        var drainCompletions: [() -> Void] = []
+        model.voiceTapSession = VoiceTapSessionController(
+            startDelay: 0.01,
+            tapDuration: 0.12,
+            schedule: schedule,
+            destinationReadiness: { _ in .immediate },
+            setTriggerPressed: { tapTrigger.setPressed($0) },
+            enqueueAudio: { _ in },
+            drainAudio: { _, done in drainCompletions.append(done) },
+            onFailure: { _ in },
+            onIdle: { [weak model] in
+                tapTrigger.reset()
+                guard let model else { return }
+                let otherOwns = model.voiceSession.isActive
+                    || model.voiceKeyLatch.isHeld
+                    || model.voiceKeyActivationInProgress
+                    || model.voiceSession.pendingKeyRelease != nil
+                if !otherOwns {
+                    model.voiceSession.clearActiveVoiceTarget()
+                }
+            }
+        )
+        model.voiceTapSession.setEnabled(true)
+        model.voiceKeyStateSetter = { mode, down in
+            KeyboardInjector.setVoiceKeyPressed(
+                mode,
+                isPressed: down,
+                accessibilityTrusted: { true },
+                secureInputEnabled: { false },
+                shortcutSession: sharedHeld,
+                shortcutOwner: .hold,
+                shortcutKeyStatePoster: poster,
+                shortcutHardwareFlags: { [] }
+            )
+        }
+
+        // Start & stop TextEdit global Toggle so it is in .draining (stop tap not yet sent).
+        let textEditTarget = model.resolveVoiceTargetForCurrentFrontmost()
+        model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: textEditTarget)
+        #expect(model.voiceTapSession.startVoice(target: textEditTarget))
+        runAllActive()
+        model.voiceSession.end()
+        #expect(model.voiceTapSession.stopVoice())
+        #expect(model.voiceTapSession.requiresCleanupBeforeMapping)
+
+        // Immediately switch to WorkBuddy Hold while global Toggle is still draining.
+        foreground = ("com.tencent.workbuddy.mac", 303)
+        let workBuddyTarget = model.resolveVoiceTargetForCurrentFrontmost()
+        #expect(workBuddyTarget.voiceKeyMode == cmdDMode)
+        model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: workBuddyTarget)
+        keyEvents.removeAll()
+        var holdActivated: Bool?
+        #expect(model.updateVoiceKeyState(streaming: true, forceSoftware: true, completion: { holdActivated = $0 }))
+        #expect(holdActivated == nil)
+        #expect(keyEvents.isEmpty)
+
+        // Finish draining & stop tap pulse; Ctrl+J finishes BEFORE Cmd+D is pressed.
+        drainCompletions.removeFirst()()
+        runAllActive()
+        #expect(holdActivated == true)
+        let jEvents = keyEvents.filter { $0.0 == 38 }.map(\.1)
+        let dEvents = keyEvents.filter { $0.0 == 2 }.map(\.1)
+        #expect(jEvents == [true, false])
+        #expect(dEvents == [true])
+        if let lastJ = keyEvents.lastIndex(where: { $0.0 == 38 }),
+           let firstD = keyEvents.firstIndex(where: { $0.0 == 2 }) {
+            #expect(lastJ < firstD)
+        }
+
+        model.voiceSession.end()
+        #expect(model.updateVoiceKeyState(streaming: false, forceSoftware: true))
+        #expect(keyEvents.filter { $0.0 == 2 }.map(\.1) == [true, false])
+    }
+
+    @Test func queuedGlobalVoiceSessionCancelsWithoutFocusingAfterAppSwitch() throws {
+        let (model, settings) = makeModel()
+        let ctrlJ = CustomKeyboardShortcut(keyCode: 38, modifierFlags: [.control], keyLabel: "J")
+        settings.voiceKeyMode = try #require(VoiceKeyMode(configuredShortcut: ctrlJ))
+        settings.voiceTapModeEnabled = true
+        settings.setApplicationFocusMode(.off, for: AppIntegrationEntry.catalogID(for: .antigravity))
+        settings.setApplicationFocusMode(.builtIn, for: AppIntegrationEntry.catalogID(for: .workBuddy))
+        var antiVoice = settings.nativeVoiceConfiguration(for: .antigravity)
+        antiVoice.isEnabled = true
+        antiVoice.gestureMode = .toggle
+        settings.setNativeVoiceConfiguration(antiVoice, for: .antigravity)
+
+        var foreground: (bundleIdentifier: String?, pid: pid_t)? = ("com.google.antigravity", 101)
+        var focusCalls: [ApplicationIntegration] = []
+        model.applicationIntegrationController = ApplicationIntegrationController(
+            settings: settings,
+            notifications: NotificationCenter(),
+            frontmost: { foreground },
+            focus: { integration, _, done in
+                focusCalls.append(integration)
+                done(.focused)
+                return ScheduledOperation.mainQueueCancellation {}
+            }
+        )
+        model.applicationIntegrationController.start()
+        model.voiceInputDestinationCoordinator = makeReadyVoiceDestinationCoordinator()
+
+        var scheduled: [() -> Void] = []
+        let schedule: OperationScheduler = { _, action in
+            scheduled.append(action)
+            return ScheduledOperation.mainQueueCancellation {}
+        }
+        func flushScheduled() {
+            while !scheduled.isEmpty {
+                scheduled.removeFirst()()
+            }
+        }
+        var triggerEvents: [(VoiceKeyMode, Bool)] = []
+        model.voiceTapTrigger = VoiceTapTrigger(
+            selectedMode: { [weak model] in
+                model?.voiceTapSession.activeTarget?.voiceKeyMode
+                    ?? model?.voiceSession.activeVoiceTarget?.voiceKeyMode
+                    ?? .suggestedShortcut
+            },
+            setKey: { mode, down in
+                triggerEvents.append((mode, down))
+                return true
+            }
+        )
+        var drainCompletions: [() -> Void] = []
+        let tapSession = VoiceTapSessionController(
+            startDelay: 0.01,
+            tapDuration: 0.01,
+            schedule: schedule,
+            destinationReadiness: { [weak model] completion in
+                guard let model else { return .immediate }
+                let pinned = (model.voiceTapSession.activeTarget ?? model.voiceSession.activeVoiceTarget)?
+                    .pinnedApplicationTarget
+                return model.prepareIntegratedVoiceInputDestination(
+                    includeInputSourceSwitch: false,
+                    expectedTarget: pinned,
+                    completion: completion
+                )
+            },
+            setTriggerPressed: { [trigger = model.voiceTapTrigger] in trigger.setPressed($0) },
+            enqueueAudio: { _ in },
+            drainAudio: { _, done in drainCompletions.append(done) },
+            onFailure: { _ in },
+            onIdle: { [trigger = model.voiceTapTrigger] in trigger.reset() }
+        )
+        model.voiceTapSession = tapSession
+        tapSession.setEnabled(true)
+
+        // 1st: Antigravity Toggle enters draining.
+        let antiTarget = model.resolveVoiceTargetForCurrentFrontmost()
+        #expect(tapSession.startVoice(target: antiTarget))
+        flushScheduled()
+        #expect(tapSession.stopVoice())
+
+        // 2nd: TextEdit global Toggle queued (starts and stops), then user switches to WorkBuddy.
+        foreground = ("com.apple.TextEdit", 202)
+        let textEditGlobalTarget = model.resolveVoiceTargetForCurrentFrontmost()
+        #expect(textEditGlobalTarget.pinnedApplicationTarget == .init(bundleIdentifier: "com.apple.TextEdit", pid: 202))
+        #expect(tapSession.startVoice(target: textEditGlobalTarget))
+        #expect(tapSession.stopVoice())
+        foreground = ("com.tencent.workbuddy.mac", 303)
+
+        triggerEvents.removeAll()
+        drainCompletions.removeFirst()()
+        flushScheduled()
+
+        #expect(focusCalls.isEmpty)
+        #expect(triggerEvents.count == 2) // Only Antigravity's stop pulse.
+        #expect(triggerEvents[0].0 == antiTarget.voiceKeyMode)
+        #expect(model.applicationIntegrationStatus == .cancelled(.targetChanged))
+    }
+
+    @Test func prepareForVoiceInputUsesSingleFrontmostSnapshot() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.setApplicationFocusMode(.builtIn, for: AppIntegrationEntry.catalogID(for: .chatGPT))
+        settings.setApplicationFocusMode(.builtIn, for: AppIntegrationEntry.catalogID(for: .workBuddy))
+
+        var reads = 0
+        var readsBeforeFocus = 0
+        var focusedPIDs: [pid_t] = []
+        let controller = ApplicationIntegrationController(
+            settings: settings,
+            notifications: NotificationCenter(),
+            frontmost: {
+                reads += 1
+                return reads == 1
+                    ? ("com.openai.codex", 202)
+                    : ("com.tencent.workbuddy.mac", 303)
+            },
+            focus: { _, pid, done in
+                readsBeforeFocus = reads
+                focusedPIDs.append(pid)
+                done(.focused)
+                return ScheduledOperation.mainQueueCancellation {}
+            }
+        )
+        controller.start()
+
+        let wait = controller.prepareForVoiceInput(
+            expectedTarget: .init(bundleIdentifier: "com.openai.codex", pid: 202),
+            completion: { _ in }
+        )
+        if case .waiting = wait {
+        } else {
+            Issue.record("Expected .waiting from single frontmost snapshot")
+        }
+        #expect(readsBeforeFocus == 1)
+        #expect(focusedPIDs == [202])
     }
 }

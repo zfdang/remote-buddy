@@ -320,6 +320,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var longRecordingCloseTimer: DispatchSourceTimer?
     let rc003VoiceExtension: RC003VoiceExtensionController
     let smartToggle = G9N9NSmartToggleController()
+    weak var interruptedHandsFreeBridge: BluetoothRemoteBridge?
     var scheduleSmartToggle: OperationScheduler = ScheduledOperation.mainQueue
     var voiceSilenceNoticeTracker = VoiceSilenceNoticeTracker()
     lazy var voiceSilenceNoticeController = VoiceSilenceNoticeController()

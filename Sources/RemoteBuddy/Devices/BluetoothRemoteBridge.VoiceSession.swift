@@ -20,6 +20,13 @@ extension BluetoothRemoteBridge {
             AppLogger.shared.write("ATVV MIC_OPEN host_request_rejected")
             return false
         }
+        if !prefersCaptureModeMicrophoneOpen,
+           settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: deviceIdentifier) {
+            // Remembered from an earlier connection: open in Capture mode straight away so
+            // the first hands-free reopen after a relaunch has no 1 s silent fallback gap.
+            prefersCaptureModeMicrophoneOpen = true
+            AppLogger.shared.write("ATVV MIC_OPEN capture_mode_restored")
+        }
         let useCaptureMode = prefersCaptureModeMicrophoneOpen
         let submission = submitControlWrite(ATVVProtocol.microphoneOpen(
             version: capabilities.version,
@@ -609,6 +616,7 @@ extension BluetoothRemoteBridge {
             if answersHostOpen {
                 if hostMicrophoneOpenUsedCaptureMode, !prefersCaptureModeMicrophoneOpen {
                     prefersCaptureModeMicrophoneOpen = true
+                    settings.setPrefersCaptureModeMicrophoneOpen(true, forBluetoothIdentifier: deviceIdentifier)
                     AppLogger.shared.write("ATVV MIC_OPEN capture_mode_preferred")
                 }
                 clearHostMicrophoneOpenRequest()
@@ -631,6 +639,36 @@ extension BluetoothRemoteBridge {
                 return
             }
             cancelledMicrophoneOpenAt = nil
+            if streaming,
+               hostOpenedStream,
+               prefersCaptureModeMicrophoneOpen,
+               delegate?.bluetoothBridgeIsHandsFreeToggleVoice(self) == true {
+                sessionID = receivedSessionID
+                if let explicitSessionID { activeStreamSessionID = explicitSessionID }
+                AppLogger.shared.write(
+                    "ATVV STREAM_START capture_continuation session=\(receivedSessionID)"
+                )
+                return
+            }
+            if !streaming,
+               !answersHostOpen,
+               incomingInteraction == 0x03,
+               hostMicrophoneOpenSentAt == nil,
+               lastVoiceStopReason == .remoteNotification,
+               G9N9NSmartToggleState.isShortTapStopEcho(
+                   lastStopAt: lastVoiceStopAt,
+                   now: nowUptime()
+               ),
+               delegate?.bluetoothBridgeShouldStopToggleVoiceOnRemoteAudioStart(
+                   self,
+                   interaction: incomingInteraction,
+                   incomingSessionID: explicitSessionID
+               ) == true {
+                AppLogger.shared.write(
+                    "ATVV STREAM_START ignored reason=short_tap_stop_echo session=\(receivedSessionID)"
+                )
+                return
+            }
             if delegate?.bluetoothBridgeShouldStopToggleVoiceOnRemoteAudioStart(
                 self,
                 interaction: answersHostOpen ? 0x00 : incomingInteraction,

@@ -43,6 +43,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonBindings: [String: ButtonAction]
     var buttonShortcuts: [String: CustomKeyboardShortcut]
     var buttonShortcutDeliveryModes: [String: ShortcutDeliveryMode]?
+    var buttonSecondaryShortcuts: [String: CustomKeyboardShortcut]?
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
@@ -53,6 +54,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonBindings
         case buttonShortcuts
         case buttonShortcutDeliveryModes
+        case buttonSecondaryShortcuts
         case buttonApplicationProfileIDs
         case buttonURLs
         case buttonPhraseTexts
@@ -68,6 +70,10 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonShortcutDeliveryModes = try container.decodeIfPresent(
             [String: ShortcutDeliveryMode].self,
             forKey: .buttonShortcutDeliveryModes
+        )
+        buttonSecondaryShortcuts = try container.decodeIfPresent(
+            [String: CustomKeyboardShortcut].self,
+            forKey: .buttonSecondaryShortcuts
         )
         buttonApplicationProfileIDs = try container.decodeIfPresent(
             [String: UUID].self,
@@ -90,6 +96,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonBindings: [RemoteButton: ButtonAction],
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],
         buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] = [:],
+        buttonSecondaryShortcuts: [RemoteButton: CustomKeyboardShortcut] = [:],
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
@@ -110,6 +117,13 @@ struct RemoteDeviceMappings: Codable, Equatable {
             }
         )
         self.buttonShortcutDeliveryModes = encodedDeliveryModes.isEmpty ? nil : encodedDeliveryModes
+        let encodedSecondaryShortcuts: [String: CustomKeyboardShortcut] = Dictionary(
+            uniqueKeysWithValues: buttonSecondaryShortcuts.compactMap { button, shortcut in
+                guard buttonBindings[button] == .customShortcutSequence else { return nil }
+                return (button.rawValue, shortcut)
+            }
+        )
+        self.buttonSecondaryShortcuts = encodedSecondaryShortcuts.isEmpty ? nil : encodedSecondaryShortcuts
         let applicationProfileIDs = Dictionary(
             uniqueKeysWithValues: buttonApplicationProfileIDs.map { ($0.key.rawValue, $0.value) }
         )
@@ -149,6 +163,13 @@ struct RemoteDeviceMappings: Codable, Equatable {
         Dictionary(uniqueKeysWithValues: (buttonShortcutDeliveryModes ?? [:]).compactMap { key, value in
             guard value == .hidCompatible, buttonBindings[key] == .customShortcut,
                   buttonShortcuts[key]?.supportsHIDCompatibleDelivery == true else { return nil }
+            return RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonSecondaryShortcuts: [RemoteButton: CustomKeyboardShortcut] {
+        Dictionary(uniqueKeysWithValues: (buttonSecondaryShortcuts ?? [:]).compactMap { key, value in
+            guard buttonBindings[key] == .customShortcutSequence else { return nil }
             return RemoteButton(rawValue: key).map { ($0, value) }
         })
     }
@@ -210,6 +231,9 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
     var compatibleHIDBinding: RemoteHIDBinding?
     var hidInputMode: RemoteHIDInputMode?
     var voiceButtonMode: RemoteVoiceButtonMode?
+    /// Learned ATVV answer: this remote only answers a Capture-mode `MIC_OPEN`, so
+    /// hosts skip the unanswered Playback-mode attempt and its 1 s fallback delay.
+    var prefersCaptureModeMicrophoneOpen: Bool?
     var seededDefaultApplicationProfiles: [String]?
     var mappings: RemoteDeviceMappings
 
@@ -226,6 +250,23 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
             : .holdToTalk
     }
 
+    /// Buttons whose base mapping differs from the device defaults on any trigger. Seeded
+    /// per-application presets must leave these alone, or the user's own button silently
+    /// stops working inside those apps.
+    func userCustomizedButtons(deviceDefaults: RemoteDeviceMappings) -> Set<RemoteButton> {
+        var customized = Set<RemoteButton>()
+        for (button, action) in mappings.parsedButtonBindings
+        where deviceDefaults.parsedButtonBindings[button] != action {
+            customized.insert(button)
+        }
+        for (button, triggers) in mappings.parsedSecondaryButtonBindings {
+            let actions = triggers.mapValues(\.action)
+            let defaultActions = (deviceDefaults.parsedSecondaryButtonBindings[button] ?? [:]).mapValues(\.action)
+            if actions != defaultActions { customized.insert(button) }
+        }
+        return customized
+    }
+
     enum CodingKeys: String, CodingKey {
         case id
         case model
@@ -238,6 +279,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         case compatibleHIDBinding
         case hidInputMode
         case voiceButtonMode
+        case prefersCaptureModeMicrophoneOpen
         case seededDefaultApplicationProfiles
         case mappings
     }
@@ -259,6 +301,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         gainDB: Double? = nil,
         hidInputMode: RemoteHIDInputMode? = nil,
         voiceButtonMode: RemoteVoiceButtonMode? = nil,
+        prefersCaptureModeMicrophoneOpen: Bool? = nil,
         seededDefaultApplicationProfiles: [String]? = nil,
         mappings: RemoteDeviceMappings
     ) {
@@ -273,6 +316,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.compatibleHIDBinding = compatibleHIDBinding
         self.hidInputMode = hidInputMode
         self.voiceButtonMode = voiceButtonMode
+        self.prefersCaptureModeMicrophoneOpen = prefersCaptureModeMicrophoneOpen
         self.seededDefaultApplicationProfiles = seededDefaultApplicationProfiles?.isEmpty == true
             ? nil
             : seededDefaultApplicationProfiles
@@ -299,6 +343,10 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         ) ?? legacyContainer.decodeIfPresent(
             RemoteVoiceButtonMode.self,
             forKey: .g9n9nVoiceButtonMode
+        )
+        self.prefersCaptureModeMicrophoneOpen = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .prefersCaptureModeMicrophoneOpen
         )
         let decodedSeeded = try container.decodeIfPresent(
             [String].self,

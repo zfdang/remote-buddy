@@ -9,6 +9,8 @@ final class G9N9NSmartToggleController {
     var deadlineTimer: ScheduledOperation?
     var silenceNoticeTimer: DispatchSourceTimer?
     var suppressNextTapStopOnClose = false
+    /// Owner and uptime of the hands-free session most recently ended by a remote stop.
+    var lastHandsFreeStop: (bridgeID: UUID, at: TimeInterval)?
 
     var isActive: Bool { state.isActive }
     var isAwaitingReopen: Bool { state.isAwaitingReopen }

@@ -410,6 +410,7 @@ extension BridgeAppModel {
     /// remote microphone without emitting a host stop tap, so the user can realign Remote Buddy
     /// with a toggle-mode voice tool when the two sides fall out of phase.
     func resetVoiceState() {
+        interruptedHandsFreeBridge = nil
         let wasActive = isStreaming ||
             voiceSession.isActive ||
             voiceSession.activeDeviceIdentifier != nil ||

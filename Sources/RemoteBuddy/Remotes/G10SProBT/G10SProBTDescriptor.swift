@@ -52,11 +52,11 @@ enum G10SProBTDescriptor {
         return ConnectionDeviceUsageGuide(
             badgeKey: "connection.device_guide.badge.g10s_toggle",
             badgeSymbol: "waveform",
-            badgeTint: .cyan,
+            badgeTint: .indigo,
             items: [
                 ConnectionDeviceUsageItem(
                     symbol: "waveform",
-                    tint: .cyan,
+                    tint: .indigo,
                     titleKey: "connection.device_guide.g10s.voice.title",
                     titleArguments: [minuteText],
                     detailKey: "connection.device_guide.g10s.voice.detail",
@@ -70,7 +70,7 @@ enum G10SProBTDescriptor {
                 ),
                 ConnectionDeviceUsageItem(
                     symbol: "cursorarrow.motionlines",
-                    tint: .indigo,
+                    tint: .purple,
                     titleKey: "connection.device_guide.g10s.airmouse.title",
                     detailKey: "connection.device_guide.g10s.airmouse.detail"
                 ),
@@ -89,7 +89,6 @@ enum G10SProBTDescriptor {
         setupIconSystemName: "antenna.radiowaves.left.and.right",
         batteryVisibility: .always,
         mappingLayout: mappingLayout,
-        mappingPageSubtitleKey: "button_mapping.g10s.subtitle",
         mappingCanvasHeaderNoteKey: "g10s.remote.airmouse_note",
         customizableButtons: buttons,
         singleClickOnlyButtons: [.back, .home, .menu],

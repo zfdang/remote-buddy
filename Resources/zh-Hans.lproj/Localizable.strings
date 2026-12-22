@@ -1284,7 +1284,6 @@
 "remote.button.full.delete" = "删除键";
 "remote.device.model.g10s_pro_bt" = "G10S Pro BT";
 "remote.catalog.g10sProBT.title" = "G10S Pro BT 飞鼠语音遥控器";
-"button_mapping.g10s.subtitle" = "点击正面任意按键即可自定义；语音键按一下松开开始说话，再按一下结束（飞鼠移动与飞鼠开关保持系统原生行为）";
 "g10s.remote.airmouse_note" = "返回（短按）与主页（长按）共用同一实体键；菜单键长按会本地切换背光。飞鼠开关在硬件层面切换确认键为鼠标左键，保持原生行为。";
 "onboarding.control_source.g10s_pro_bt.title" = "G10S Pro BT 飞鼠语音遥控器";
 "onboarding.control_source.g10s_pro_bt.detail" = "正面按键支持自定义；语音键按一下松开开始说话，再按一下结束；陀螺仪飞鼠保持原生。";

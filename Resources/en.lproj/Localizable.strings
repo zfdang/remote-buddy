@@ -1282,7 +1282,6 @@
 "remote.button.full.delete" = "Delete";
 "remote.device.model.g10s_pro_bt" = "G10S Pro BT";
 "remote.catalog.g10sProBT.title" = "G10S Pro BT Air Mouse Remote";
-"button_mapping.g10s.subtitle" = "Click any front-panel button to customize; press and release Voice to start talking, then press again to stop (air mouse movement and cursor toggle stay native)";
 "g10s.remote.airmouse_note" = "Back (short press) and Home (long press) share one physical key; long-press Menu toggles the backlight locally. The Air Mouse toggle button switches OK to left-click and stays native.";
 "onboarding.control_source.g10s_pro_bt.title" = "G10S Pro BT Air Mouse Remote";
 "onboarding.control_source.g10s_pro_bt.detail" = "Front-panel buttons customizable; tap Voice to start speaking and tap again to stop. Gyro air mouse stays native.";

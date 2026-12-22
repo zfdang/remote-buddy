@@ -398,6 +398,8 @@ extension BridgeAppModel {
             allowedLocationIDs: allowedLocationIDs,
             targets: targets,
             compatibleHIDIdentities: settings.compatibleHIDIdentities(for: .allSupported),
+            // Re-enumerate already connected devices when the wizard changes the shared-ID policy.
+            sharedHIDSetupFamily: settings.sharedHIDSetupFamily,
             monitoringPermissions: permissions.monitoringPermissions
         )
         if canReuseRunningHIDMonitors(for: desiredConfiguration, forceRestart: forceRestart) {

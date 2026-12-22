@@ -576,18 +576,10 @@ extension HIDRemoteMonitor {
         return result
     }
 
-    nonisolated static func productNameMatchesFamily(
-        _ family: RemoteProtocolFamily,
-        productName: String?
-    ) -> Bool {
-        switch family {
-        case .t1Remote:
-            return T1RemoteProtocol.isCandidateName(productName)
-        case .g10sProBT:
-            return G10SProBTProtocol.isCandidateName(productName)
-        case .xiaomi, .googleATVV:
-            return true
-        }
+    nonisolated static func sharedHIDProductFamily(_ name: String?) -> RemoteProtocolFamily? {
+        if G10SProBTProtocol.isCandidateName(name) { return .g10sProBT }
+        if T1RemoteProtocol.isCandidateName(name) { return .t1Remote }
+        return nil
     }
 
     nonisolated static func matchesProtocolFamily(
@@ -595,6 +587,7 @@ extension HIDRemoteMonitor {
         identity: RemoteHIDIdentity,
         fingerprint: String,
         productName: String? = nil,
+        setupFamily: RemoteProtocolFamily? = nil,
         profiles: [RemoteDeviceProfile]
     ) -> Bool {
         let profilesForFingerprint = profiles.filter { $0.hidFingerprint == fingerprint }
@@ -612,7 +605,21 @@ extension HIDRemoteMonitor {
         guard RemoteCatalog.standardHIDIdentities(for: [family]).contains(identity) else {
             return false
         }
-        return productNameMatchesFamily(family, productName: productName)
+        guard identity == .t1Remote else { return true }
+        if let namedFamily = sharedHIDProductFamily(productName) { return namedFamily == family }
+
+        // Only an explicit setup choice may disambiguate an unnamed 620A:0407.
+        // Never override a known product or guess between pending BLE profiles.
+        guard setupFamily == family,
+              !ForeignVoiceRemoteProduct.isExcludedFromT1CloneFallback(productName),
+              !XiaomiVoiceRemoteNameMatcher.matches(productName)
+        else { return false }
+        let pending = profiles.filter {
+            $0.bluetoothIdentifier != nil && $0.hidFingerprint == nil &&
+                RemoteCatalog.descriptor(for: $0.model).standardHIDIdentity == identity
+        }
+        return pending.isEmpty || (pending.count == 1 &&
+            RemoteCatalog.descriptor(for: pending[0].model).protocolFamily == family)
     }
 
     func resolvedReportFamily(
@@ -682,6 +689,7 @@ extension HIDRemoteMonitor {
             identity: identity,
             fingerprint: fingerprint,
             productName: resolved.productName,
+            setupFamily: settings.sharedHIDSetupFamily,
             profiles: settings.remoteDeviceProfiles
         )
     }
@@ -700,6 +708,7 @@ extension HIDRemoteMonitor {
             identity: identity,
             fingerprint: fingerprint,
             productName: resolved.productName,
+            setupFamily: settings.sharedHIDSetupFamily,
             profiles: settings.remoteDeviceProfiles
         )
     }

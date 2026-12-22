@@ -58,6 +58,65 @@ struct G10SProBTProtocolTests {
         ))
     }
 
+    @Test @MainActor func sharedIdentityUsesExplicitSetupOnlyForAmbiguousNames() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        func matches(_ family: RemoteProtocolFamily, _ name: String?) -> Bool {
+            HIDRemoteMonitor.matchesProtocolFamily(
+                family, identity: .t1Remote, fingerprint: "new-hid", productName: name,
+                setupFamily: settings.sharedHIDSetupFamily, profiles: settings.remoteDeviceProfiles
+            )
+        }
+        settings.setOnboardingControlSource(.t1Remote)
+        settings.setOnboardingStep(.remoteAvailability)
+        #expect(!matches(.t1Remote, nil))
+        settings.setOnboardingStep(.remote)
+        #expect(matches(.t1Remote, "T1 Air Mouse"))
+        #expect(!matches(.t1Remote, "G10_REMOTE"))
+        #expect(matches(.g10sProBT, "G10_REMOTE"))
+        #expect(!matches(.t1Remote, "Chromecast"))
+        #expect(!matches(.t1Remote, "Remote G10"))
+        settings.setOnboardingControlSource(.g10sProBT)
+        settings.setOnboardingStep(.controls)
+        #expect(matches(.g10sProBT, nil))
+        #expect(!matches(.g10sProBT, "T1-Remote"))
+        #expect(matches(.t1Remote, "T1-Remote"))
+        #expect(!matches(.t1Remote, nil))
+        settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
+        #expect(!matches(.g10sProBT, nil))
+    }
+
+    @Test @MainActor func unnamedVariantBindsOnlyToAnUnambiguousBLEProfileDuringSetup() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let t1 = settings.registerBluetoothRemote(identifier: UUID(), model: .t1Remote)
+        settings.setOnboardingControlSource(.t1Remote)
+        settings.setOnboardingStep(.controls)
+        func acceptsVariant() -> Bool {
+            HIDRemoteMonitor.matchesProtocolFamily(
+                .t1Remote, identity: .t1Remote, fingerprint: "variant",
+                setupFamily: settings.sharedHIDSetupFamily, profiles: settings.remoteDeviceProfiles
+            )
+        }
+        #expect(acceptsVariant())
+        let other = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        #expect(!acceptsVariant())
+        settings.bindHIDFingerprint("other", to: other)
+        #expect(acceptsVariant())
+        #expect(settings.registerHIDRemote(fingerprint: "variant", model: .t1Remote) == t1)
+        settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
+        #expect(acceptsVariant())
+    }
+
+    @Test @MainActor func missingBLENameDoesNotBindAConflictingSharedIdentity() {
+        let candidate = RemoteHIDCandidate(binding: .init(identity: .t1Remote, fingerprint: "g10"), name: "G10_REMOTE")
+        for model in [RemoteModel.t1Remote, .g10sProBT] {
+            let match = BridgeAppModel.resolveHIDCandidate(
+                forModel: model, identity: .t1Remote, expectedName: nil,
+                availableCandidates: [candidate], boundFingerprints: []
+            )
+            #expect(match == (model == .g10sProBT ? candidate : nil))
+        }
+    }
+
     @Test func decodesAllIssue512ButtonsAndIgnoresAirMouse() {
         // Report 1 keyboard samples from Issue #512.
         #expect(G10SProBTProtocol.usages(reportID: 1, data: Data([0x01, 0, 0, 0x28, 0, 0, 0, 0, 0])) == [RemoteButton.ok.hidUsage])

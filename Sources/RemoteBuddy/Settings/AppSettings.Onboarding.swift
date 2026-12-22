@@ -19,6 +19,15 @@ private struct OnboardingReturnConfiguration: Codable {
 }
 
 extension AppSettings {
+    var sharedHIDSetupFamily: RemoteProtocolFamily? {
+        guard !isOnboardingComplete, onboardingStep == .remote || onboardingStep == .controls else { return nil }
+        switch onboardingControlSource {
+        case .t1Remote: return .t1Remote
+        case .g10sProBT: return .g10sProBT
+        default: return nil
+        }
+    }
+
     private static let onboardingReturnConfigurationKey = "onboarding.returnConfiguration"
 
     private var onboardingReturnConfiguration: OnboardingReturnConfiguration? {

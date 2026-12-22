@@ -379,6 +379,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         let allowedLocationIDs: Set<UInt32>?
         let targets: [HIDMonitorTargetConfiguration]
         let compatibleHIDIdentities: [RemoteHIDIdentity]
+        let sharedHIDSetupFamily: RemoteProtocolFamily?
         let monitoringPermissions: HIDMonitoringPermissions
     }
 

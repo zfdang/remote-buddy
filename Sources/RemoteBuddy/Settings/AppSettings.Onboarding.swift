@@ -12,6 +12,7 @@ private struct OnboardingReturnConfiguration: Codable {
     let voiceKeyMode: VoiceKeyMode
     let tapModeEnabled: Bool
     let selectedRemoteProfileID: UUID?
+    let preservedSelectedRemoteProfileID: String?
     let initialRemoteProfileIDs: [UUID]
     let initialRemoteHIDInputModes: [UUID: RemoteHIDInputMode]?
     let bypassInputSourceSwitching: Bool?
@@ -55,6 +56,7 @@ extension AppSettings {
             voiceKeyMode: voiceKeyMode,
             tapModeEnabled: voiceTapModeEnabled,
             selectedRemoteProfileID: selectedRemoteProfileID,
+            preservedSelectedRemoteProfileID: preservedSelectedRemoteProfileID,
             initialRemoteProfileIDs: remoteDeviceProfiles.map(\.id) +
                 preservedUnknownRemoteProfileObjects.compactMap { UUID(uuidString: $0.id) },
             initialRemoteHIDInputModes: Dictionary(
@@ -114,15 +116,27 @@ extension AppSettings {
         if let savedBypass = configuration.bypassInputSourceSwitching {
             bypassInputSourceSwitching = savedBypass
         }
-        if let profileID = configuration.selectedRemoteProfileID {
-            selectRemoteProfile(profileID)
-        }
+        restoreOnboardingSelection(configuration)
         synchronizeOnboardingRemoteWithSelectedProfile()
         completedOnboardingDestination = configuration.returnSection ?? onboardingPurpose.completionDestination
         onboardingPurpose = .initialSetup
         onboardingStep = configuration.step
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
         onboardingCompletedVersion = configuration.completedVersion
+    }
+
+    private func restoreOnboardingSelection(_ configuration: OnboardingReturnConfiguration) {
+        // The live selection can be a fallback for a model this version cannot load.
+        let savedID = configuration.preservedSelectedRemoteProfileID ?? configuration.selectedRemoteProfileID?.uuidString
+        if let savedID, preservedUnknownRemoteProfileObjects.contains(where: { $0.id == savedID.lowercased() }) {
+            withPreservedSelectedProfilePersistence {
+                if let fallback = configuration.selectedRemoteProfileID { selectRemoteProfile(fallback) }
+            }
+            preservedSelectedRemoteProfileID = savedID
+            defaults.set(savedID, forKey: Keys.selectedRemoteProfileID)
+        } else if let savedID, let id = UUID(uuidString: savedID) {
+            selectRemoteProfile(id)
+        }
     }
 
     func setOnboardingStep(_ step: OnboardingStep) {

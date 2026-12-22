@@ -47,9 +47,27 @@ struct PreservedRemoteProfileTests {
 
         let restored = try upgrade()
         #expect(restored.remoteDeviceProfiles.map(\.id) == [original.id])
+        #expect(restored.selectedRemoteProfileID == original.id)
         #expect(restored.profileID(forBluetoothIdentifier: first) == original.id)
         #expect(restored.profileID(forHIDFingerprint: "first") == original.id)
         #expect(restored.remoteDeviceProfiles.first?.compatibleHIDBinding == original.compatibleHIDBinding)
+    }
+
+    @Test(arguments: [false, true])
+    func cancellingSetupRestoresBothFallbackAndPersistedSelection(addCandidate: Bool) throws {
+        let original = futureProfile(first, fingerprint: "first")
+        let fallback = RemoteDeviceProfile(model: .rc003, mappings: AppSettings.defaultMappings(for: .rc003))
+        let settings = try downgrade([original, fallback])
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        if addCandidate {
+            settings.selectRemoteProfile(settings.registerBluetoothRemote(identifier: second, model: .t1Remote))
+        }
+        let session = addCandidate ? AppSettings(defaults: defaults) : settings
+        session.dismissOnboarding()
+        #expect(session.selectedRemoteProfileID == fallback.id)
+        #expect(session.preservedSelectedRemoteProfileID == original.id.uuidString)
+        let restored = try upgrade()
+        #expect(restored.selectedRemoteProfileID == original.id)
     }
 
     @Test func upgradingDuringSetupKeepsPreviouslyHiddenProfilesOnCancel() throws {

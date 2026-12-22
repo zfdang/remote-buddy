@@ -311,7 +311,7 @@ struct AppNativeVoiceTests {
         #expect(model.voiceSession.activeVoiceTarget == nil)
     }
 
-    @Test func audioOnlyModeSkipsShortcutsAndCleansUpOnStop() {
+    @Test func nativeVoiceWithoutShortcutIsInactiveAndFallsBackToGlobalTool() {
         let (model, settings) = makeModel()
         let entryID = AppIntegrationEntry.catalogID(for: .workBuddy)
         settings.setApplicationFocusMode(.off, for: entryID)
@@ -324,52 +324,13 @@ struct AppNativeVoiceTests {
             notifications: NotificationCenter(),
             frontmost: { ("com.tencent.workbuddy.mac", 707) }
         )
-        model.voiceToolAvailabilityChecker = { _ in
-            Issue.record("Audio-only mode must not check third-party voice tool availability")
-            return .notInstalled
-        }
 
-        let target = model.resolveVoiceTargetForCurrentFrontmost()
-        #expect(target.usesAudioOnly == true)
-        #expect(target.usesTapMode == false)
-        #expect(target.usesHoldMode == false)
-        #expect(BridgeAppModel.canStartBluetoothVoice(
-            mode: .function,
-            voiceTapModeEnabled: false,
-            isVoiceKeyNeutralized: false,
-            hasHardwareVoiceKey: false,
-            accessibilityGranted: false,
-            audioOnly: true
-        ) == true)
-        #expect(BridgeAppModel.canStartBluetoothVoice(
-            mode: .function,
-            voiceTapModeEnabled: false,
-            isVoiceKeyNeutralized: false,
-            hasHardwareVoiceKey: true,
-            accessibilityGranted: true,
-            audioOnly: true
-        ) == false)
-
-        var emittedKeys: [(VoiceKeyMode, Bool)] = []
-        model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: target)
-        var activated = false
-        let accepted = model.updateVoiceKeyState(
-            streaming: true,
-            forceSoftware: true,
-            keySetter: { mode, pressed in
-                emittedKeys.append((mode, pressed))
-                return true
-            },
-            completion: { activated = $0 }
-        )
-        #expect(accepted == true)
-        #expect(activated == true)
-        #expect(emittedKeys.isEmpty)
-
-        model.voiceSession.end()
-        model.finishBluetoothVoicePlayback(deviceIdentifier: UUID(), handledByTapMode: false)
-        #expect(model.voiceSession.activeVoiceTarget == nil)
-        #expect(emittedKeys.isEmpty)
+        let entry = settings.applicationIntegrationEntry(id: entryID)
+        #expect(entry?.isNativeVoiceActive == false)
+        #expect(settings.activeNativeVoiceIntegration(for: "com.tencent.workbuddy.mac") == nil)
+        #expect(settings.hasAnyEnabledNativeVoiceIntegration == false)
+        #expect(settings.hasAnyEnabledNativeVoiceToggleIntegration == false)
+        #expect(model.resolveVoiceTargetForCurrentFrontmost() == .globalVoiceTool(mode: .function, tapModeEnabled: false))
     }
 
     @Test func appNativeHoldModeHoldsAndReleasesAppShortcutWithoutVoiceToolCheck() {

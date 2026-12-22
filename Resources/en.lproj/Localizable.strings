@@ -1125,10 +1125,7 @@
 "application_integration.voice_mode.description_off" = "Uses your global voice tool when off. Turn on to trigger this app’s built-in voice mode directly.";
 "application_integration.voice_mode.mic_hint" = "Set the microphone to Remote Buddy Mic in this app or System Settings.";
 "application_integration.voice_mode.shortcut_label" = "Trigger Shortcut";
-"application_integration.voice_mode.shortcut_audio_only" = "Audio Only (No Shortcut)";
 "application_integration.voice_mode.change_shortcut" = "Change Shortcut";
-"application_integration.voice_mode.set_shortcut" = "Set Shortcut";
-"application_integration.voice_mode.use_audio_only" = "Audio Only";
 "application_integration.voice_mode.reset_default" = "Reset Default";
 "application_integration.voice_mode.gesture.toggle" = "Toggle";
 "application_integration.voice_mode.gesture.hold" = "Hold";

@@ -1127,10 +1127,7 @@
 "application_integration.voice_mode.description_off" = "关闭时沿用全局语音工具；开启后将直接触发此应用的内置语音模式。";
 "application_integration.voice_mode.mic_hint" = "请在该应用或系统设置中将麦克风设为 Remote Buddy Mic。";
 "application_integration.voice_mode.shortcut_label" = "触发快捷键";
-"application_integration.voice_mode.shortcut_audio_only" = "仅传音频（不发快捷键）";
 "application_integration.voice_mode.change_shortcut" = "修改快捷键";
-"application_integration.voice_mode.set_shortcut" = "设置快捷键";
-"application_integration.voice_mode.use_audio_only" = "仅传音频";
 "application_integration.voice_mode.reset_default" = "恢复默认";
 "application_integration.voice_mode.gesture.toggle" = "点按切换";
 "application_integration.voice_mode.gesture.hold" = "按住说话";

@@ -19,8 +19,6 @@ struct AppNativeVoicePreset: Equatable, Sendable {
 
 struct AppNativeVoiceConfiguration: Codable, Equatable, Sendable {
     var isEnabled: Bool
-    /// When `nil` while `isEnabled` is `true`, audio streams directly to `Remote Buddy Mic`
-    /// without emitting any keyboard shortcut.
     var shortcut: CustomKeyboardShortcut?
     var gestureMode: AppNativeVoiceGestureMode
 
@@ -38,16 +36,16 @@ struct AppNativeVoiceConfiguration: Codable, Equatable, Sendable {
         shortcut.flatMap { VoiceKeyMode(configuredShortcut: $0) }
     }
 
+    var isActive: Bool {
+        isEnabled && voiceKeyMode != nil
+    }
+
     var usesToggleShortcut: Bool {
-        isEnabled && voiceKeyMode != nil && gestureMode == .toggle
+        isActive && gestureMode == .toggle
     }
 
     var usesHoldShortcut: Bool {
-        isEnabled && voiceKeyMode != nil && gestureMode == .hold
-    }
-
-    var usesAudioOnly: Bool {
-        isEnabled && voiceKeyMode == nil
+        isActive && gestureMode == .hold
     }
 
     static func defaultFor(preset: AppNativeVoicePreset?) -> Self {
@@ -76,7 +74,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
         integrationName: String,
         bundleIdentifier: String,
         pid: pid_t,
-        keyMode: VoiceKeyMode?,
+        keyMode: VoiceKeyMode,
         gestureMode: AppNativeVoiceGestureMode
     )
 
@@ -89,8 +87,8 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
         switch self {
         case let .globalVoiceTool(_, tapModeEnabled):
             return tapModeEnabled
-        case let .appNativeVoice(_, _, _, keyMode, gestureMode):
-            return keyMode != nil && gestureMode == .toggle
+        case let .appNativeVoice(_, _, _, _, gestureMode):
+            return gestureMode == .toggle
         }
     }
 
@@ -98,21 +96,12 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
         switch self {
         case let .globalVoiceTool(_, tapModeEnabled):
             return !tapModeEnabled
-        case let .appNativeVoice(_, _, _, keyMode, gestureMode):
-            return keyMode != nil && gestureMode == .hold
+        case let .appNativeVoice(_, _, _, _, gestureMode):
+            return gestureMode == .hold
         }
     }
 
-    var usesAudioOnly: Bool {
-        switch self {
-        case .globalVoiceTool:
-            return false
-        case let .appNativeVoice(_, _, _, keyMode, _):
-            return keyMode == nil
-        }
-    }
-
-    var voiceKeyMode: VoiceKeyMode? {
+    var voiceKeyMode: VoiceKeyMode {
         switch self {
         case let .globalVoiceTool(mode, _):
             return mode
@@ -138,8 +127,7 @@ enum ResolvedVoiceTarget: Equatable, Sendable {
         case let .globalVoiceTool(mode, tapModeEnabled):
             return "global(mode=\(mode.rawValue),tap=\(tapModeEnabled))"
         case let .appNativeVoice(_, bundleIdentifier, _, keyMode, gestureMode):
-            let trigger = keyMode?.rawValue ?? "audio_only"
-            return "app_native(bundle=\(bundleIdentifier),trigger=\(trigger),gesture=\(gestureMode.rawValue))"
+            return "app_native(bundle=\(bundleIdentifier),trigger=\(keyMode.rawValue),gesture=\(gestureMode.rawValue))"
         }
     }
 }

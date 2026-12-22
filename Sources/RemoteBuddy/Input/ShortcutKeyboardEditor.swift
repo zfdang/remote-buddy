@@ -139,6 +139,8 @@ struct KeyboardShortcutEditor: View {
     /// When the drafted shortcut resolves to this mode, show a note explaining
     /// that the mapped button will switch back to the base voice key.
     let baseVoiceMode: VoiceKeyMode?
+    let titleOverride: String?
+    let subtitleOverride: String?
     let onSelect: (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void
     let onCancel: () -> Void
     @EnvironmentObject private var localization: LocalizationStore
@@ -151,6 +153,8 @@ struct KeyboardShortcutEditor: View {
     init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
          baseVoiceMode: VoiceKeyMode? = nil,
          deliveryMode: ShortcutDeliveryMode = .standard,
+         titleOverride: String? = nil,
+         subtitleOverride: String? = nil,
          onSelect: @escaping (CustomKeyboardShortcut, ShortcutDeliveryMode) -> Void,
          onCancel: @escaping () -> Void) {
         let selection = ShortcutKeyboardSelection(shortcut: shortcut)
@@ -158,12 +162,16 @@ struct KeyboardShortcutEditor: View {
         _useHIDCompatibleMode = State(initialValue: purpose == .mapping && deliveryMode == .hidCompatible)
         self.purpose = purpose
         self.baseVoiceMode = baseVoiceMode
+        self.titleOverride = titleOverride
+        self.subtitleOverride = subtitleOverride
         self.onSelect = onSelect
         self.onCancel = onCancel
     }
 
     init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
          baseVoiceMode: VoiceKeyMode? = nil,
+         titleOverride: String? = nil,
+         subtitleOverride: String? = nil,
          onSelect: @escaping (CustomKeyboardShortcut) -> Void,
          onCancel: @escaping () -> Void) {
         self.init(
@@ -171,6 +179,8 @@ struct KeyboardShortcutEditor: View {
             purpose: purpose,
             baseVoiceMode: baseVoiceMode,
             deliveryMode: .standard,
+            titleOverride: titleOverride,
+            subtitleOverride: subtitleOverride,
             onSelect: { shortcut, _ in onSelect(shortcut) },
             onCancel: onCancel
         )
@@ -182,9 +192,10 @@ struct KeyboardShortcutEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(localization.text(purpose == .voice ? "voice.keyboard.title" : "shortcut.keyboard.title")).font(.title3.bold())
-            Text(localization.text(purpose == .voice ? "voice.keyboard.help" : "shortcut.keyboard.help"))
+            Text(titleOverride ?? localization.text(purpose == .voice ? "voice.keyboard.title" : "shortcut.keyboard.title")).font(.title3.bold())
+            Text(subtitleOverride ?? localization.text(purpose == .voice ? "voice.keyboard.help" : "shortcut.keyboard.help"))
                 .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
                 let name = selection.displayName(using: localization)
                 Text(name.isEmpty ? localization.text("voice.keyboard.choose_keys") : name)

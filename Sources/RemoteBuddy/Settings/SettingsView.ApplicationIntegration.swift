@@ -138,6 +138,7 @@ private struct NativeVoiceShortcutEditorRequest: Identifiable {
     let entryID: String
     let displayName: String
     let currentShortcut: CustomKeyboardShortcut?
+    let enableOnSave: Bool
 
     var id: String { entryID }
 }
@@ -280,38 +281,33 @@ private struct ApplicationIntegrationsContentView: View {
             cancelAllCustomIntegrationTests()
         }
         .sheet(item: $editingShortcutRequest) { request in
-            VStack(alignment: .leading, spacing: 12) {
-                Text(String(
+            KeyboardShortcutEditor(
+                shortcut: request.currentShortcut,
+                purpose: .voice,
+                titleOverride: String(
                     format: localization.text("application_integration.voice_mode.sheet_title"),
                     locale: localization.locale,
                     request.displayName
-                ))
-                .font(.headline)
-                Text(localization.text("application_integration.voice_mode.sheet_subtitle"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                KeyboardShortcutEditor(
-                    shortcut: request.currentShortcut,
-                    purpose: .voice,
-                    onSelect: { shortcut in
-                        if let current = settings.applicationIntegrationEntry(
-                            id: request.entryID,
-                            using: { localization.text($0) }
-                        ) {
-                            var updated = current.nativeVoice
-                            updated.shortcut = shortcut
-                            settings.setApplicationNativeVoice(updated, for: request.entryID)
+                ),
+                subtitleOverride: localization.text("application_integration.voice_mode.sheet_subtitle"),
+                onSelect: { shortcut in
+                    if let current = settings.applicationIntegrationEntry(
+                        id: request.entryID,
+                        using: { localization.text($0) }
+                    ) {
+                        var updated = current.nativeVoice
+                        updated.shortcut = shortcut
+                        if request.enableOnSave {
+                            updated.isEnabled = true
                         }
-                        editingShortcutRequest = nil
-                    },
-                    onCancel: {
-                        editingShortcutRequest = nil
+                        settings.setApplicationNativeVoice(updated, for: request.entryID)
                     }
-                )
-            }
-            .padding(20)
-            .frame(minWidth: 680)
+                    editingShortcutRequest = nil
+                },
+                onCancel: {
+                    editingShortcutRequest = nil
+                }
+            )
         }
         .confirmationDialog(
             localization.text("application_integration.custom.delete_confirm.title"),
@@ -559,7 +555,8 @@ private struct ApplicationIntegrationsContentView: View {
     private func nativeVoiceSection(for entry: AppIntegrationEntry) -> some View {
         let config = entry.nativeVoice
         let preset = entry.defaultNativeVoicePreset
-        let showsShortcutControls = config.isEnabled || preset != nil || config.shortcut != nil
+        let effectiveShortcut = config.shortcut
+        let showsShortcutControls = effectiveShortcut != nil || preset != nil
         let differsFromPreset = preset.map {
             config.shortcut != $0.shortcut || config.gestureMode != $0.gestureMode
         } ?? false
@@ -569,7 +566,7 @@ private struct ApplicationIntegrationsContentView: View {
                 .font(.subheadline.weight(.semibold))
 
             Text(localization.text(
-                config.isEnabled
+                entry.isNativeVoiceActive
                     ? "application_integration.voice_mode.mic_hint"
                     : "application_integration.voice_mode.description_off"
             ))
@@ -577,13 +574,13 @@ private struct ApplicationIntegrationsContentView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
-            if showsShortcutControls {
+            if showsShortcutControls, let shortcut = effectiveShortcut {
                 HStack(alignment: .center, spacing: 8) {
                     Text(localization.text("application_integration.voice_mode.shortcut_label"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    Text(shortcutSummaryText(for: config.shortcut))
+                    Text(shortcut.detailedDisplayName(using: localization, showsModifierSymbols: true))
                         .font(.caption.monospaced().weight(.medium))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -592,47 +589,35 @@ private struct ApplicationIntegrationsContentView: View {
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                         )
 
-                    Button(
-                        config.shortcut == nil
-                            ? localization.text("application_integration.voice_mode.set_shortcut")
-                            : localization.text("application_integration.voice_mode.change_shortcut")
-                    ) {
+                    Button(localization.text("application_integration.voice_mode.change_shortcut")) {
                         editingShortcutRequest = NativeVoiceShortcutEditorRequest(
                             entryID: entry.id,
                             displayName: entry.displayName,
-                            currentShortcut: config.shortcut
+                            currentShortcut: shortcut,
+                            enableOnSave: false
                         )
                     }
                     .compatibilityButtonStyle(.standard)
 
-                    if config.shortcut != nil {
-                        Picker(
-                            localization.text("application_integration.voice_mode.shortcut_label"),
-                            selection: Binding(
-                                get: { config.gestureMode },
-                                set: { nextGesture in
-                                    var updated = config
-                                    updated.gestureMode = nextGesture
-                                    settings.setApplicationNativeVoice(updated, for: entry.id)
-                                }
-                            )
-                        ) {
-                            Text(localization.text("application_integration.voice_mode.gesture.toggle"))
-                                .tag(AppNativeVoiceGestureMode.toggle)
-                            Text(localization.text("application_integration.voice_mode.gesture.hold"))
-                                .tag(AppNativeVoiceGestureMode.hold)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(maxWidth: 160)
-
-                        Button(localization.text("application_integration.voice_mode.use_audio_only")) {
-                            var updated = config
-                            updated.shortcut = nil
-                            settings.setApplicationNativeVoice(updated, for: entry.id)
-                        }
-                        .compatibilityButtonStyle(.standard)
+                    Picker(
+                        localization.text("application_integration.voice_mode.shortcut_label"),
+                        selection: Binding(
+                            get: { config.gestureMode },
+                            set: { nextGesture in
+                                var updated = config
+                                updated.gestureMode = nextGesture
+                                settings.setApplicationNativeVoice(updated, for: entry.id)
+                            }
+                        )
+                    ) {
+                        Text(localization.text("application_integration.voice_mode.gesture.toggle"))
+                            .tag(AppNativeVoiceGestureMode.toggle)
+                        Text(localization.text("application_integration.voice_mode.gesture.hold"))
+                            .tag(AppNativeVoiceGestureMode.hold)
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 160)
 
                     if let preset, differsFromPreset {
                         Button(localization.text("application_integration.voice_mode.reset_default")) {
@@ -655,8 +640,17 @@ private struct ApplicationIntegrationsContentView: View {
                 Toggle(
                     localization.text("application_integration.voice_mode.toggle_label"),
                     isOn: Binding(
-                        get: { config.isEnabled },
+                        get: { entry.isNativeVoiceActive },
                         set: { enabled in
+                            if enabled, config.voiceKeyMode == nil {
+                                editingShortcutRequest = NativeVoiceShortcutEditorRequest(
+                                    entryID: entry.id,
+                                    displayName: entry.displayName,
+                                    currentShortcut: preset?.shortcut,
+                                    enableOnSave: true
+                                )
+                                return
+                            }
                             var updated = config
                             updated.isEnabled = enabled
                             settings.setApplicationNativeVoice(updated, for: entry.id)
@@ -670,13 +664,6 @@ private struct ApplicationIntegrationsContentView: View {
                 )
             }
         }
-    }
-
-    private func shortcutSummaryText(for shortcut: CustomKeyboardShortcut?) -> String {
-        guard let shortcut else {
-            return localization.text("application_integration.voice_mode.shortcut_audio_only")
-        }
-        return shortcut.detailedDisplayName(using: localization, showsModifierSymbols: true)
     }
 
     private func targetKindBadge(_ target: CustomIntegrationInputTarget?) -> some View {

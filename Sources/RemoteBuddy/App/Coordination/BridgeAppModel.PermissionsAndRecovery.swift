@@ -64,11 +64,9 @@ extension BridgeAppModel {
         hasHardwareVoiceKey: Bool = true,
         accessibilityGranted: Bool = false,
         requiresOrderedFn: Bool = false,
-        nativeVoiceMappingIsValid: Bool = true,
-        audioOnly: Bool = false
+        nativeVoiceMappingIsValid: Bool = true
     ) -> Bool {
         guard nativeVoiceMappingIsValid else { return false }
-        if audioOnly { return !hasHardwareVoiceKey || isVoiceKeyNeutralized }
         if !hasHardwareVoiceKey { return accessibilityGranted }
         if requiresOrderedFn { return accessibilityGranted && isVoiceKeyNeutralized }
         return (mode == .function && !voiceTapModeEnabled) || isVoiceKeyNeutralized

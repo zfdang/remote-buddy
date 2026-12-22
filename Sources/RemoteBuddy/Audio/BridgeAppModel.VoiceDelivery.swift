@@ -173,10 +173,6 @@ extension BridgeAppModel {
             completion(false)
             return false
         }
-        if streaming, activeTarget?.usesAudioOnly == true {
-            completion(true)
-            return true
-        }
         // Tap conversion owns the full shortcut transaction; do not also hold its keys.
         if streaming, (activeTarget?.usesTapMode ?? settings.effectiveVoiceTapModeEnabled) {
             completion(true)

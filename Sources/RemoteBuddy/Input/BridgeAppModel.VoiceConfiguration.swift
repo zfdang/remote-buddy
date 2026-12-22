@@ -9,12 +9,13 @@ extension BridgeAppModel {
     func resolveVoiceTargetForCurrentFrontmost() -> ResolvedVoiceTarget {
         if let frontmost = applicationIntegrationController.currentVoiceInputTarget(),
            let bundleID = frontmost.bundleIdentifier,
-           let active = settings.activeNativeVoiceIntegration(for: bundleID) {
+           let active = settings.activeNativeVoiceIntegration(for: bundleID),
+           let keyMode = active.config.voiceKeyMode {
             return .appNativeVoice(
                 integrationName: active.name,
                 bundleIdentifier: active.bundleIdentifier,
                 pid: frontmost.pid,
-                keyMode: active.config.voiceKeyMode,
+                keyMode: keyMode,
                 gestureMode: active.config.gestureMode
             )
         }

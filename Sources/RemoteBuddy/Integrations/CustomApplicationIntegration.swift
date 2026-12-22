@@ -193,7 +193,7 @@ struct CustomApplicationIntegration: Codable, Equatable, Identifiable, Sendable 
     }
 
     var isNativeVoiceActive: Bool {
-        nativeVoice.isEnabled
+        nativeVoice.isActive
     }
 
     var isActive: Bool {
@@ -238,7 +238,7 @@ struct AppIntegrationEntry: Identifiable, Equatable, Sendable {
     }
 
     var isNativeVoiceActive: Bool {
-        nativeVoice.isEnabled
+        nativeVoice.isActive
     }
 
     var isActive: Bool {
@@ -499,9 +499,7 @@ extension AppSettings {
     }
 
     var hasAnyEnabledNativeVoiceShortcutIntegration: Bool {
-        applicationIntegrationEntries().contains {
-            $0.nativeVoice.isEnabled && $0.nativeVoice.voiceKeyMode != nil
-        }
+        applicationIntegrationEntries().contains { $0.nativeVoice.isActive }
     }
 
     var hasAnyEnabledApplicationIntegration: Bool {
@@ -534,7 +532,7 @@ extension AppSettings {
     ) -> (name: String, bundleIdentifier: String, config: AppNativeVoiceConfiguration)? {
         guard let bundleIdentifier, !bundleIdentifier.isEmpty,
               let entry = applicationIntegrationEntry(matching: bundleIdentifier),
-              entry.nativeVoice.isEnabled
+              entry.nativeVoice.isActive
         else { return nil }
         return (entry.catalogIntegration?.title ?? entry.displayName, bundleIdentifier, entry.nativeVoice)
     }

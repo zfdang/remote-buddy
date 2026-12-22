@@ -143,8 +143,7 @@ extension BridgeAppModel {
                 expectedPowerKeySuppression: expectedPowerKeySuppression,
                 expectedVoiceKeyNeutralization: neutralizeVoiceKey,
                 requiresT1VoiceKeySuppression: true
-            ),
-            audioOnly: activeTarget.usesAudioOnly
+            )
         ) else {
             _ = bridge.requestMicrophoneClose()
             cancelPendingBluetoothVoiceStart(for: identifier)

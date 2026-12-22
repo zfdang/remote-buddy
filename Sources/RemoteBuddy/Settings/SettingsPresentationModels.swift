@@ -379,9 +379,8 @@ struct SettingsDiagnosticSnapshot: Equatable {
                     if entry.isFocusActive {
                         parts.append("focus=\(entry.focusMode.rawValue)")
                     }
-                    if entry.isNativeVoiceActive {
-                        let trigger = entry.nativeVoice.voiceKeyMode?.rawValue ?? "audio_only"
-                        parts.append("voice=\(entry.nativeVoice.gestureMode.rawValue):\(trigger)")
+                    if entry.isNativeVoiceActive, let keyMode = entry.nativeVoice.voiceKeyMode {
+                        parts.append("voice=\(entry.nativeVoice.gestureMode.rawValue):\(keyMode.rawValue)")
                     }
                     let base = entry.catalogIntegration?.rawValue ?? "custom:\(entry.bundleIdentifier)"
                     if parts == ["focus=builtIn"] {

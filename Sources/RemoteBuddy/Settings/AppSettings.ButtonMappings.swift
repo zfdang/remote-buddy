@@ -5,26 +5,40 @@ extension AppSettings {
     @discardableResult
     func removeRemoteProfile(_ profileID: UUID) -> Bool {
         guard remoteDeviceProfiles.contains(where: { $0.id == profileID }) else { return false }
+        let normalizedRemovalID = profileID.uuidString.lowercased()
+        preservedUnknownRemoteProfileObjects.removeAll { $0.id == normalizedRemovalID }
+        if preservedSelectedRemoteProfileID?.lowercased() == normalizedRemovalID {
+            preservedSelectedRemoteProfileID = nil
+        }
+        let keepPreservedSelection = preservedSelectedRemoteProfileID.map { saved in
+            preservedUnknownRemoteProfileObjects.contains { $0.id == saved.lowercased() }
+        } ?? false
         if selectedRemoteProfileID == profileID {
-            if let replacement = remoteDeviceProfiles.first(where: { $0.id != profileID }) {
-                selectRemoteProfile(replacement.id)
-            } else {
-                selectedRemoteProfileID = nil
-                withLoadingRemoteProfile {
-                    gainDB = 10
-                    buttonBindings = Self.defaultBindings
-                    buttonShortcuts = [:]
-                    buttonShortcutDeliveryModes = [:]
-                    buttonApplicationProfileIDs = [:]
-                    buttonURLs = [:]
-                    buttonPhraseTexts = [:]
-                    secondaryButtonBindings = [:]
-                    applicationButtonProfiles = [:]
+            let fallback: () -> Void = {
+                if let replacement = self.remoteDeviceProfiles.first(where: { $0.id != profileID }) {
+                    self.selectRemoteProfile(replacement.id)
+                } else {
+                    self.selectedRemoteProfileID = nil
+                    self.withLoadingRemoteProfile {
+                        self.gainDB = 10
+                        self.buttonBindings = Self.defaultBindings
+                        self.buttonShortcuts = [:]
+                        self.buttonShortcutDeliveryModes = [:]
+                        self.buttonApplicationProfileIDs = [:]
+                        self.buttonURLs = [:]
+                        self.buttonPhraseTexts = [:]
+                        self.secondaryButtonBindings = [:]
+                        self.applicationButtonProfiles = [:]
+                    }
+                    self.saveButtonMappings()
                 }
-                saveButtonMappings()
+            }
+            if keepPreservedSelection {
+                withPreservedSelectedProfilePersistence(fallback)
+            } else {
+                fallback()
             }
         }
-        preservedUnknownRemoteProfileObjects.removeAll { $0.id == profileID.uuidString.lowercased() }
         remoteDeviceProfiles.removeAll { $0.id == profileID }
         if isOnboardingComplete {
             synchronizeOnboardingRemoteWithSelectedProfile()
@@ -519,8 +533,14 @@ extension AppSettings {
     }
 
     func selectRemoteProfile(_ profileID: UUID) {
-        guard profileID != selectedRemoteProfileID,
-              let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
+        if profileID == selectedRemoteProfileID {
+            if preservedSelectedRemoteProfileID != nil && !suppressSelectedProfilePersistence {
+                preservedSelectedRemoteProfileID = nil
+                defaults.set(profileID.uuidString, forKey: Keys.selectedRemoteProfileID)
+            }
+            return
+        }
+        guard let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return }
         let nextGain = profile.gainDB ?? (selectedRemoteProfileID == nil ? gainDB : 10)
         saveSelectedRemoteGain()

@@ -4,8 +4,9 @@ import Foundation
 struct PreservedUnknownRemoteProfile {
     let id: String
     let model: String
-    let originalIndex: Int
-    let rawObject: [String: Any]
+    var bluetoothIdentifier: String?
+    var hidFingerprint: String?
+    var rawObject: [String: Any]
 }
 
 extension AppSettings {
@@ -39,14 +40,15 @@ extension AppSettings {
     static func decodeRemoteDeviceProfiles(
         from defaults: UserDefaults,
         corrupted: inout [String]
-    ) -> (profiles: [RemoteDeviceProfile], preserved: [PreservedUnknownRemoteProfile]) {
+    ) -> (profiles: [RemoteDeviceProfile], preserved: [PreservedUnknownRemoteProfile], idOrder: [String]) {
         guard let data = defaults.data(forKey: Keys.remoteDeviceProfiles) else {
-            return ([], [])
+            return ([], [], [])
         }
         let decoder = JSONDecoder()
         let initialError: Error
         do {
-            return (try decoder.decode([RemoteDeviceProfile].self, from: data), [])
+            let decoded = try decoder.decode([RemoteDeviceProfile].self, from: data)
+            return (decoded, [], decoded.map { $0.id.uuidString.lowercased() })
         } catch {
             initialError = error
         }
@@ -57,27 +59,39 @@ extension AppSettings {
                 "SETTINGS decode_failed category=\(diagnosticSettingCategory(Keys.remoteDeviceProfiles)) " +
                 "bytes=\(data.count) reason=\(diagnosticDecodeReason(initialError))"
             )
-            return ([], [])
+            return ([], [], [])
         }
         var decodedProfiles: [RemoteDeviceProfile] = []
         var candidatePreserved: [PreservedUnknownRemoteProfile] = []
+        var rawOrder: [String] = []
         var droppedCount = 0
-        for (index, element) in rawArray.enumerated() {
+        for element in rawArray {
             if JSONSerialization.isValidJSONObject(element),
                let elementData = try? JSONSerialization.data(withJSONObject: element),
                let profile = try? decoder.decode(RemoteDeviceProfile.self, from: elementData) {
                 decodedProfiles.append(profile)
+                rawOrder.append(profile.id.uuidString.lowercased())
             } else if let dict = element as? [String: Any],
-                      let rawID = dict["id"] as? String, !rawID.isEmpty,
-                      let rawModel = dict["model"] as? String, !rawModel.isEmpty {
+                      let rawID = dict["id"] as? String,
+                      let parsedID = UUID(uuidString: rawID),
+                      let rawModel = dict["model"] as? String,
+                      !rawModel.isEmpty,
+                      RemoteModel(rawValue: rawModel) == nil {
+                let normalizedID = parsedID.uuidString.lowercased()
+                let bleID = (dict["bluetoothIdentifier"] as? String)
+                    .flatMap(UUID.init(uuidString:))?
+                    .uuidString.lowercased()
+                let hidFP = (dict["hidFingerprint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 candidatePreserved.append(
                     PreservedUnknownRemoteProfile(
-                        id: rawID.lowercased(),
+                        id: normalizedID,
                         model: rawModel,
-                        originalIndex: index,
+                        bluetoothIdentifier: bleID,
+                        hidFingerprint: hidFP,
                         rawObject: dict
                     )
                 )
+                rawOrder.append(normalizedID)
             } else {
                 droppedCount += 1
             }
@@ -99,8 +113,11 @@ extension AppSettings {
                 "SETTINGS decode_failed category=\(diagnosticSettingCategory(Keys.remoteDeviceProfiles)) " +
                 "bytes=\(data.count) reason=\(diagnosticDecodeReason(initialError))"
             )
-            return ([], [])
+            return ([], [], [])
         }
+        let survivingIDs = knownIDs.union(seenPreservedIDs)
+        var seenOrderIDs = Set<String>()
+        let idOrder = rawOrder.filter { survivingIDs.contains($0) && seenOrderIDs.insert($0).inserted }
         if !preserved.isEmpty || droppedCount > 0 {
             let models = Set(preserved.map(\.model)).sorted()
             let modelsField = models.isEmpty ? "none" : models.joined(separator: ",")
@@ -110,7 +127,7 @@ extension AppSettings {
                 "reason=\(diagnosticDecodeReason(initialError)) models=\(modelsField)"
             )
         }
-        return (decodedProfiles, preserved)
+        return (decodedProfiles, preserved, idOrder)
     }
 
     func saveRemoteDeviceProfiles() {
@@ -121,20 +138,93 @@ extension AppSettings {
         if !preservedUnknownRemoteProfileObjects.isEmpty {
             let knownIDs = Set(remoteDeviceProfiles.map { $0.id.uuidString.lowercased() })
             preservedUnknownRemoteProfileObjects.removeAll { knownIDs.contains($0.id) }
+            detachConflictingPreservedIdentities()
         }
         if preservedUnknownRemoteProfileObjects.isEmpty {
+            preservedRemoteProfileIDOrder = remoteDeviceProfiles.map { $0.id.uuidString.lowercased() }
             encodeAndSave(remoteDeviceProfiles, forKey: Keys.remoteDeviceProfiles)
             return
         }
         persistEncodedJSON(forKey: Keys.remoteDeviceProfiles) {
             let encodedKnown = try JSONEncoder().encode(remoteDeviceProfiles)
-            guard var combined = try JSONSerialization.jsonObject(with: encodedKnown) as? [Any] else {
+            guard let knownObjects = try JSONSerialization.jsonObject(with: encodedKnown) as? [[String: Any]] else {
                 throw CocoaError(.coderReadCorrupt)
             }
-            for entry in preservedUnknownRemoteProfileObjects.sorted(by: { $0.originalIndex < $1.originalIndex }) {
-                combined.insert(entry.rawObject, at: min(entry.originalIndex, combined.count))
+            var knownOrder: [String] = []
+            var knownByID: [String: [String: Any]] = [:]
+            for object in knownObjects {
+                if let rawID = object["id"] as? String {
+                    let normalizedID = rawID.lowercased()
+                    knownOrder.append(normalizedID)
+                    knownByID[normalizedID] = object
+                }
             }
+            var preservedByID = Dictionary(
+                uniqueKeysWithValues: preservedUnknownRemoteProfileObjects.map { ($0.id, $0) }
+            )
+            var combined: [[String: Any]] = []
+            var nextOrder: [String] = []
+            for id in preservedRemoteProfileIDOrder {
+                if let obj = knownByID.removeValue(forKey: id) {
+                    combined.append(obj)
+                    nextOrder.append(id)
+                } else if let entry = preservedByID.removeValue(forKey: id) {
+                    combined.append(entry.rawObject)
+                    nextOrder.append(id)
+                }
+            }
+            for id in knownOrder {
+                if let obj = knownByID.removeValue(forKey: id) {
+                    combined.append(obj)
+                    nextOrder.append(id)
+                }
+            }
+            for entry in preservedUnknownRemoteProfileObjects {
+                if let remaining = preservedByID.removeValue(forKey: entry.id) {
+                    combined.append(remaining.rawObject)
+                    nextOrder.append(remaining.id)
+                }
+            }
+            preservedRemoteProfileIDOrder = nextOrder
             return try JSONSerialization.data(withJSONObject: combined)
+        }
+    }
+
+    private func detachConflictingPreservedIdentities() {
+        let knownBluetoothIDs = Set(
+            remoteDeviceProfiles.compactMap { $0.bluetoothIdentifier?.uuidString.lowercased() }
+        )
+        let knownHIDFingerprints = Set(
+            remoteDeviceProfiles.compactMap { $0.hidFingerprint }.filter { !$0.isEmpty } +
+            remoteDeviceProfiles.compactMap { $0.compatibleHIDBinding?.fingerprint }.filter { !$0.isEmpty }
+        )
+        guard !knownBluetoothIDs.isEmpty || !knownHIDFingerprints.isEmpty else { return }
+        for index in preservedUnknownRemoteProfileObjects.indices {
+            var detached = false
+            if let bleID = preservedUnknownRemoteProfileObjects[index].bluetoothIdentifier,
+               knownBluetoothIDs.contains(bleID) {
+                preservedUnknownRemoteProfileObjects[index].bluetoothIdentifier = nil
+                preservedUnknownRemoteProfileObjects[index].rawObject.removeValue(forKey: "bluetoothIdentifier")
+                detached = true
+            }
+            if let fp = preservedUnknownRemoteProfileObjects[index].hidFingerprint,
+               knownHIDFingerprints.contains(fp) {
+                preservedUnknownRemoteProfileObjects[index].hidFingerprint = nil
+                preservedUnknownRemoteProfileObjects[index].rawObject.removeValue(forKey: "hidFingerprint")
+                detached = true
+            }
+            if let compat = preservedUnknownRemoteProfileObjects[index].rawObject["compatibleHIDBinding"] as? [String: Any],
+               let compatFP = compat["fingerprint"] as? String,
+               knownHIDFingerprints.contains(compatFP) {
+                preservedUnknownRemoteProfileObjects[index].rawObject.removeValue(forKey: "compatibleHIDBinding")
+                detached = true
+            }
+            if detached {
+                let entry = preservedUnknownRemoteProfileObjects[index]
+                AppLogger.shared.write(
+                    "SETTINGS detached_preserved_remote_identity id=\(entry.id) model=\(entry.model)"
+                )
+            }
         }
     }
 

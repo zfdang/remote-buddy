@@ -1063,7 +1063,6 @@
 "application_integration.enable_all" = "Enable All Focus";
 "application_integration.disable_all" = "Disable All";
 "application_integration.chatGPT.detail" = "The message box in the current conversation.";
-"application_integration.codex.detail" = "The message box in the current conversation.";
 "application_integration.antigravity.detail" = "The Agent conversation input in the current window.";
 "application_integration.weChat.detail" = "The message box in the current conversation. Open a conversation first.";
 "application_integration.claude.detail" = "The input in the current chat or project. Open the relevant page first.";

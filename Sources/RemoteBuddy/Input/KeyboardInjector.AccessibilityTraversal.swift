@@ -54,6 +54,7 @@ extension KeyboardInjector {
             frame: windowFrame, context: "", ancestorRoles: [], selectedContext: false)]
         var visitedElements: [CFHashCode: [AXUIElement]] = [CFHash(window): [window]]
         var budget = AccessibilityTraversalBudget(maximumNodes: maximumAccessibilityTraversalCount)
+        let hasRemainingTime = budget.timeRemainingChecker
         var candidates: [(element: AXUIElement, snapshot: AccessibilityTextCandidate)] = []
         var scannedNodes = 0
         var truncated = false
@@ -69,7 +70,7 @@ extension KeyboardInjector {
                     + (integration == nil ? [kAXRoleDescriptionAttribute] : [])
                 : []) +
                 (isEditor ? [] : accessibilityChildAttributes)
-            let attributes = accessibilityScanAttributes(current.element, keys: keys, hasTimeRemaining: { budget.hasTimeRemaining })
+            let attributes = accessibilityScanAttributes(current.element, keys: keys, hasTimeRemaining: hasRemainingTime)
             let ownContext = contextKeys.compactMap { attributes[$0] as? String }
                 .filter { !$0.isEmpty }.joined(separator: " ")
             let combinedContext = [current.context, ownContext].filter { !$0.isEmpty }.joined(separator: " ")
@@ -99,7 +100,6 @@ extension KeyboardInjector {
                     if visitedElements[hash]?.contains(where: { CFEqual($0, child) }) == true { continue }
                     var role = ""
                     var frame: CGRect?
-                    let hasRemainingTime = { budget.hasTimeRemaining }
                     guard let priority = accessibilityChildPriority(role: {
                         let metadata = accessibilityScanAttributes(child,
                             keys: [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute],

@@ -335,7 +335,7 @@ extension ApplicationIntegrationTests {
                         if key == "AXEditable" { return explicit }
                         return nil
                     }, valueIsSettable: { settable })
-                #expect(KeyboardInjector.shouldPreserveIntegratedInput(snapshot, integration: .codex) == (explicit ?? settable))
+                #expect(KeyboardInjector.shouldPreserveIntegratedInput(snapshot, integration: .chatGPT) == (explicit ?? settable))
             }
         }
     }
@@ -410,10 +410,9 @@ extension ApplicationIntegrationTests {
             integration: .chatGPT, windowFrame: window) != nil)
         #expect(KeyboardInjector.integratedComposerScore(candidate("Do anything"),
             integration: .chatGPT, windowFrame: window) != nil)
-        #expect(ApplicationIntegration.chatGPT.bundleIdentifier == "com.openai.chat")
-        #expect(ApplicationIntegration.codex.bundleIdentifier == "com.openai.codex")
+        #expect(ApplicationIntegration.chatGPT.bundleIdentifier == "com.openai.codex")
         #expect(ApplicationIntegration.matching("com.google.antigravity-ide") == nil)
-        #expect(ApplicationIntegration.matching("com.openai.codex") == .codex)
+        #expect(ApplicationIntegration.matching("com.openai.codex") == .chatGPT)
         #expect(ApplicationIntegration.matching("com.openai.chat") == .chatGPT)
         #expect(ApplicationIntegration.matching("com.nousresearch.hermes") == .hermes)
         #expect(KeyboardInjector.integratedComposerScore(candidate("", description: "消息"),
@@ -721,10 +720,40 @@ extension ApplicationIntegrationTests {
             }
             localization.select(.simplifiedChinese)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.weChat, .antigravity, .chatGPT, .claude, .codex, .deepSeek, .hermes, .workBuddy])
+                [.weChat, .antigravity, .chatGPT, .claude, .deepSeek, .hermes, .workBuddy])
             localization.select(.english)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.antigravity, .chatGPT, .claude, .codex, .deepSeek, .hermes, .weChat, .workBuddy])
+                [.antigravity, .chatGPT, .claude, .deepSeek, .hermes, .weChat, .workBuddy])
         }
+    }
+
+    @Test func accessibilityChildPriorityTimeRemainingCheckerAvoidsExclusivityConflict() {
+        var now: TimeInterval = 10
+        var budget = AccessibilityTraversalBudget(maximumNodes: 4, maximumDuration: 1, uptime: { now })
+        let hasRemainingTime = budget.timeRemainingChecker
+        let windowFrame = CGRect(x: 0, y: 0, width: 1000, height: 800)
+
+        let priority = KeyboardInjector.accessibilityChildPriority(
+            role: {
+                #expect(hasRemainingTime())
+                return "AXTextArea"
+            },
+            frame: { CGRect(x: 200, y: 600, width: 600, height: 120) },
+            windowFrame: windowFrame,
+            budget: &budget
+        )
+        #expect(priority != nil)
+
+        now = 12
+        let expiredPriority = KeyboardInjector.accessibilityChildPriority(
+            role: {
+                #expect(!hasRemainingTime())
+                return "AXTextArea"
+            },
+            frame: { nil },
+            windowFrame: windowFrame,
+            budget: &budget
+        )
+        #expect(expiredPriority == nil)
     }
 }

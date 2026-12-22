@@ -147,7 +147,6 @@ enum AppIntegrationCatalog {
     static let all: [AppIntegrationDefinition] = [
         WeChatIntegration.definition,
         AntigravityIntegration.definition,
-        CodexIntegration.definition,
         ChatGptIntegration.definition,
         ClaudeIntegration.definition,
         DeepSeekIntegration.definition,

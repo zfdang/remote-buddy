@@ -17,9 +17,12 @@ struct AppNativeVoiceTests {
         return (model, settings)
     }
 
-    @Test func catalogPresetsAndBundleSplitBetweenChatGPTAndCodex() {
-        #expect(ApplicationIntegration.matching("com.openai.codex") == .codex)
+    @Test func catalogPresetsAndUnifiedChatGPTCodexBundleMatching() {
+        #expect(ApplicationIntegration.matching("com.openai.codex") == .chatGPT)
         #expect(ApplicationIntegration.matching("com.openai.chat") == .chatGPT)
+        let chatGPTDef = AppIntegrationCatalog.definition(for: ApplicationIntegration.chatGPT)
+        #expect(chatGPTDef.foregroundBundleIdentifiers == ["com.openai.codex", "com.openai.chat"])
+        #expect(chatGPTDef.launchBundleIdentifiers == ["com.openai.codex", "com.openai.chat"])
 
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let antigravity = settings.nativeVoiceConfiguration(for: .antigravity)
@@ -28,11 +31,11 @@ struct AppNativeVoiceTests {
         #expect(antigravity.shortcut?.modifierFlags == [.control])
         #expect(antigravity.gestureMode == .toggle)
 
-        let codex = settings.nativeVoiceConfiguration(for: .codex)
-        #expect(!codex.isEnabled)
-        #expect(codex.shortcut?.keyCode == 2)
-        #expect(codex.shortcut?.modifierFlags == [.command, .shift])
-        #expect(codex.gestureMode == .toggle)
+        let chatGPT = settings.nativeVoiceConfiguration(for: .chatGPT)
+        #expect(!chatGPT.isEnabled)
+        #expect(chatGPT.shortcut?.keyCode == 2)
+        #expect(chatGPT.shortcut?.modifierFlags == [.command, .shift])
+        #expect(chatGPT.gestureMode == .toggle)
 
         let workBuddy = settings.nativeVoiceConfiguration(for: .workBuddy)
         #expect(!workBuddy.isEnabled)
@@ -174,20 +177,20 @@ struct AppNativeVoiceTests {
             return .notInstalled
         }
 
-        var codexVoice = settings.nativeVoiceConfiguration(for: .codex)
-        codexVoice.isEnabled = true
-        settings.setNativeVoiceConfiguration(codexVoice, for: .codex)
+        var chatGPTVoice = settings.nativeVoiceConfiguration(for: .chatGPT)
+        chatGPTVoice.isEnabled = true
+        settings.setNativeVoiceConfiguration(chatGPTVoice, for: .chatGPT)
 
-        // Codex with built-in focus ON: focuses Codex composer, skips IME switching.
-        let codexTarget = model.resolveVoiceTargetForCurrentFrontmost()
-        model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: codexTarget)
+        // ChatGPT (running as com.openai.codex) with built-in focus ON: focuses composer, skips IME switching.
+        let chatGPTTarget = model.resolveVoiceTargetForCurrentFrontmost()
+        model.voiceSession.begin(deviceIdentifier: UUID(), voiceTarget: chatGPTTarget)
         var readyResult: VoiceInputDestinationWaitResult?
-        let codexWait = model.prepareIntegratedVoiceInputDestination(includeInputSourceSwitch: false) {
+        let chatGPTWait = model.prepareIntegratedVoiceInputDestination(includeInputSourceSwitch: false) {
             readyResult = $0
         }
-        #expect(focusCalls == [.codex])
+        #expect(focusCalls == [.chatGPT])
         #expect(inputSourcePrepared == false)
-        if case .immediate = codexWait {
+        if case .immediate = chatGPTWait {
             #expect(readyResult == nil || readyResult == .ready)
         } else {
             #expect(readyResult == .ready)

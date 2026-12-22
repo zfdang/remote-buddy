@@ -21,7 +21,6 @@ struct ApplicationIntegrationTests {
             #expect(afterSingleDisable.applicationIntegrationEntries().filter(\.isActive).count == allCount - 1)
             #expect(!afterSingleDisable.isApplicationIntegrationEnabled(.weChat))
             #expect(afterSingleDisable.isApplicationIntegrationEnabled(.chatGPT))
-            #expect(afterSingleDisable.isApplicationIntegrationEnabled(.codex))
             #expect(afterSingleDisable.isApplicationIntegrationEnabled(.deepSeek))
 
             settings.setAllApplicationIntegrations(enabled: false)
@@ -61,14 +60,14 @@ struct ApplicationIntegrationTests {
             notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
             #expect(calls.isEmpty)
             _ = controller.prepareForVoiceInput { _ in }
-            #expect(calls == [.codex])
-            settings.setApplicationIntegration(.codex, enabled: false)
+            #expect(calls == [.chatGPT])
+            settings.setApplicationIntegration(.chatGPT, enabled: false)
             _ = controller.prepareForVoiceInput { _ in }
             current = ("com.apple.TextEdit", 42)
             _ = controller.prepareForVoiceInput { _ in }
             current = nil
             _ = controller.prepareForVoiceInput { _ in }
-            #expect(calls == [.codex])
+            #expect(calls == [.chatGPT])
         }
     }
 

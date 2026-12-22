@@ -1065,7 +1065,6 @@
 "application_integration.enable_all" = "全部开启聚焦";
 "application_integration.disable_all" = "全部关闭";
 "application_integration.chatGPT.detail" = "当前对话的消息输入框。";
-"application_integration.codex.detail" = "当前对话的消息输入框。";
 "application_integration.antigravity.detail" = "当前窗口的 Agent 对话输入框。";
 "application_integration.weChat.detail" = "当前会话的消息输入框。请先打开一个会话。";
 "application_integration.claude.detail" = "当前聊天或项目的输入框。请先打开对应页面。";

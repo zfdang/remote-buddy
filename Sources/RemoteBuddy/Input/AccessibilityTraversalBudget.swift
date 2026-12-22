@@ -17,6 +17,14 @@ struct AccessibilityTraversalBudget {
 
     var hasTimeRemaining: Bool { uptime() < deadline }
 
+    /// Non-mutating snapshot of the deadline check, safe to invoke from closures
+    /// while an `inout` call holds exclusive access to the budget struct.
+    var timeRemainingChecker: () -> Bool {
+        let deadline = self.deadline
+        let uptime = self.uptime
+        return { uptime() < deadline }
+    }
+
     mutating func admitNode() -> Bool {
         guard visitedNodes < maximumNodes, hasTimeRemaining else { return false }
         visitedNodes += 1

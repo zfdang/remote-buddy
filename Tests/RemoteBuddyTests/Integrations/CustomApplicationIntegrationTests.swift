@@ -420,14 +420,12 @@ struct CustomApplicationIntegrationTests {
         #expect(Set(names.prefix(2)) == ["微信", "飞书"])
         #expect(names.contains("Slack"))
         #expect(names.filter { $0 == "ChatGPT" }.count == 1)
-        #expect(names.filter { $0 == "Codex" }.count == 1)
         #expect(names.filter { $0 == "微信" }.count == 1)
 
         #expect(Array(names.dropFirst(2)) == [
             "Antigravity",
             "ChatGPT",
             "Claude",
-            "Codex",
             "DeepSeek Harness",
             "Hermes",
             "Slack",

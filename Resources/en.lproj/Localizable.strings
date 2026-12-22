@@ -1058,7 +1058,7 @@
 // Foreground application integration at voice start
 "application_integration.title" = "App Integrations";
 "application_integration.faq_link" = "App Integrations FAQ ↗";
-"application_integration.introduction" = "Configure automatic input focus and optional app-native voice mode per app. When native voice mode is on, Remote Buddy triggers that app’s own voice shortcut directly instead of your global voice tool.";
+"application_integration.introduction" = "Configure automatic input focus and optional app-native voice mode per app. When native voice mode is on, Remote Buddy triggers that app’s own voice shortcut directly, bypassing your global input method or input tool.";
 "application_integration.supported" = "Supported apps";
 "application_integration.enable_all" = "Enable All Focus";
 "application_integration.disable_all" = "Disable All";

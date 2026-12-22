@@ -1060,7 +1060,7 @@
 // Foreground application integration at voice start
 "application_integration.title" = "应用集成";
 "application_integration.faq_link" = "应用集成 (FAQ) ↗";
-"application_integration.introduction" = "为每个应用统一配置自动聚焦输入框，以及可选的应用原生语音模式（启用后直接触发该应用内置的语音快捷键，跳过全局语音工具）。";
+"application_integration.introduction" = "为每个应用统一配置自动聚焦输入框，以及可选的应用原生语音模式（启用后直接触发该应用内置的语音快捷键，跳过全局输入法或者输入工具）。";
 "application_integration.supported" = "支持的应用";
 "application_integration.enable_all" = "全部开启聚焦";
 "application_integration.disable_all" = "全部关闭";

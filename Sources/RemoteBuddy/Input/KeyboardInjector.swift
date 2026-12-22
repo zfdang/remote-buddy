@@ -136,6 +136,7 @@ enum KeyboardInjector {
         keyStatePoster: @escaping KeyStatePoster = postVoiceKeyState,
         secureInputEnabled: () -> Bool = SecureInputMonitor.isEnabled,
         shortcutSession: HeldVoiceShortcut = .shared,
+        shortcutOwner: VoiceShortcutOwner? = nil,
         shortcutKeyStatePoster: @escaping KeyStatePoster = postVoiceShortcutState,
         shortcutHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForVoiceShortcut
     ) -> Bool {
@@ -147,7 +148,7 @@ enum KeyboardInjector {
             _ = clearPhantomHIDModifiersIfNeeded()
         }
         if case let .shortcut(shortcut) = mode {
-            return shortcutSession.setPressed(isPressed, shortcut: shortcut, post: shortcutKeyStatePoster,
+            return shortcutSession.setPressed(isPressed, shortcut: shortcut, owner: shortcutOwner, post: shortcutKeyStatePoster,
                 hardwareFlags: shortcutHardwareFlags)
         }
         let flags = isPressed ? mode.eventFlags : []

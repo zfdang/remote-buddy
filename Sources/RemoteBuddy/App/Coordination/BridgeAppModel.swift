@@ -310,6 +310,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var voiceKeyActivationInProgress = false
     var voiceKeyActivationGeneration: UInt64 = 0
     var pendingVoiceKeyActivationCompletion: ((Bool) -> Void)?
+    var pendingVoiceKeyTapReleaseWait: ScheduledOperation?
     var pendingVoiceToolMappingRefresh = false
     var pendingTemporaryVoiceShortcut: (state: VoiceShortcutState, resetGeneration: UInt64, completion: (Bool) -> Void)?
     weak var longRecordingBridge: BluetoothRemoteBridge?

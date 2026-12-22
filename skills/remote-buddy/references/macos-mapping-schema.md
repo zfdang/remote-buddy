@@ -76,7 +76,12 @@ mdls -name kMDItemCFBundleIdentifier -r "/Applications/<AppName>.app"
 - `remoteDeviceProfiles`：`[{id, model, mappings, gainDB, ...}]`，按 `selectedRemoteProfileID` 选中设备
 - `buttonMappings`：仅在没有选中设备时使用（一般直接改选中 profile 下的 `mappings`）
 - `customApplicationProfiles`：`[{id, displayName, bundleIdentifier, applicationPath, focusStrategy}]`
-- `disabledApplicationIntegrations`：字符串数组，存在即表示对应应用集成被禁用（`weChat`、`antigravity`、`chatGPT`、`claude`、`deepSeek`、`workBuddy`、`hermes`）
+- `catalogApplicationIntegrations`：对象字典，键为内置目录应用标识（`weChat`、`antigravity`、`chatGPT`、`claude`、`deepSeek`、`workBuddy`、`hermes`；`chatGPT` 同时匹配 `com.openai.codex` 与 `com.openai.chat`），值为 `{focusMode, customFocusTarget?, nativeVoice}`。未写入某应用条目时使用默认值（聚焦默认 `builtIn` 开启，原生语音默认关闭；其中 `antigravity` 预填 `⌃M`、`chatGPT` 预填 `⇧⌘D`、`workBuddy` 预填 `⌘D`）。
+- `customApplicationIntegrations`：用户手动添加的应用集成数组，每项为 `{id, displayName, bundleIdentifier, applicationPath, focusMode, target?, nativeVoice}`。新增条目默认 `focusMode` 为 `custom`（待录制目标，`target` 为 `null` 时运行时不执行聚焦），`nativeVoice.isEnabled` 默认 `false`。
+  - `focusMode`：`"off"` / `"builtIn"` / `"custom"`（用户手动添加的应用仅允许 `"off"` 或 `"custom"`，`"builtIn"` 会归一化为 `"off"`）。
+  - `customFocusTarget` / `target`：`CustomIntegrationInputTarget` 编码（`accessibility` 或 `windowCoordinate`），与 `nativeVoice` 相互独立。
+  - `nativeVoice`：`{isEnabled, shortcut?, gestureMode}`，其中 `gestureMode` 为 `"toggle"` / `"hold"`，`shortcut` 为 `{keyCode, modifierFlagsRawValue, keyLabel}`；`isEnabled` 为 `true` 且存在合法 `shortcut` 时才生效。
+  - 聚焦与原生语音彼此独立：关闭聚焦不会关闭原生语音，开启“全部开启聚焦”也不会自动开启原生语音。
 
 ## 五、`mappings` 字段结构
 

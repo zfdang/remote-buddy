@@ -137,13 +137,13 @@ final class ApplicationIntegrationController {
         completion: @escaping (VoiceInputDestinationWaitResult) -> Void
     ) -> VoiceInputDestinationWait {
         cancelPending()
-        guard started else { return .immediate }
         if let expectedTarget, !isCurrentVoiceInputTarget(expectedTarget) {
             let bundle = expectedTarget.bundleIdentifier ?? "unknown"
             AppLogger.shared.write("APP INTEGRATION cancelled bundle=\(bundle) reason=\(VoiceInputDestinationCancellation.targetChanged.rawValue)")
             onStateChange(.cancelled(.targetChanged))
             return .cancelled(.targetChanged)
         }
+        guard started else { return .immediate }
         guard let target = currentVoiceInputTarget(),
               let integrationTarget = settings.activeApplicationIntegrationTarget(for: target.bundleIdentifier)
         else { return .immediate }

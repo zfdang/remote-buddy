@@ -60,9 +60,10 @@ final class VoiceTapSessionController {
     private var generation: UInt64 = 0
     private var preRoll: [Int16] = []
     private var remoteEnded = false
-    private var pendingVoice: PendingVoice?
+    private var pendingVoices: [PendingVoice] = []
     private var scheduledTasks: [ScheduledOperation] = []
     private var triggerIsPressed = false
+    private var triggerReleaseCompletions: [(UUID, (Bool) -> Void)] = []
     /// Once the first start tap is sent, the rest of the start sequence must follow.
     private var startSequenceBegan = false
     private var shuttingDown = false
@@ -89,7 +90,24 @@ final class VoiceTapSessionController {
 
     /// Key-release recovery alone must not keep the audio device running.
     var hasPendingAudioSession: Bool {
-        phase != .idle || pendingVoice != nil
+        phase != .idle || !pendingVoices.isEmpty
+    }
+
+    var isTriggerPressed: Bool {
+        triggerIsPressed
+    }
+
+    @discardableResult
+    func whenTriggerReleased(_ completion: @escaping (Bool) -> Void) -> ScheduledOperation {
+        guard triggerIsPressed else {
+            completion(!releaseRecoveryBlocked)
+            return ScheduledOperation.mainQueueCancellation {}
+        }
+        let token = UUID()
+        triggerReleaseCompletions.append((token, completion))
+        return ScheduledOperation.mainQueueCancellation { [weak self] in
+            self?.triggerReleaseCompletions.removeAll { $0.0 == token }
+        }
     }
 
     var requiresCleanupBeforeMapping: Bool {
@@ -139,7 +157,10 @@ final class VoiceTapSessionController {
     deinit {
         scheduledTasks.forEach { $0.cancel() }
         keyReleaseRetryTask?.cancel()
-        if triggerIsPressed { _ = setTriggerPressed(false) }
+        if triggerIsPressed {
+            _ = setTriggerPressed(false)
+            flushTriggerReleaseCompletions(success: true)
+        }
     }
 
     func setEnabled(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
@@ -199,9 +220,10 @@ final class VoiceTapSessionController {
         case .idle, .active: queuesNextVoice = false
         }
         if queuesNextVoice {
-            // The previous session owns its remaining key edges. Start this
-            // press only after its stop pulse has been successfully released.
-            if pendingVoice == nil { pendingVoice = PendingVoice(target: target) }
+            // Each queued press owns its own target, pre-roll audio, and ended state.
+            // Ignore duplicate starts while the tail queued press is still open.
+            if pendingVoices.last?.ended == false { return true }
+            pendingVoices.append(PendingVoice(target: target))
             return true
         }
         guard !triggerIsPressed else {
@@ -220,10 +242,12 @@ final class VoiceTapSessionController {
     @discardableResult
     func receive(_ samples: [Int16], isPreRoll: Bool = false) -> Bool {
         guard !samples.isEmpty else {
-            return phase != .idle || pendingVoice != nil || suppressAudioUntilRemoteStop
+            return phase != .idle || !pendingVoices.isEmpty || suppressAudioUntilRemoteStop
         }
-        if pendingVoice != nil {
-            appendPreRoll(samples, toPendingVoice: true)
+        if !pendingVoices.isEmpty {
+            if pendingVoices.last?.ended == false {
+                appendPreRoll(samples, toPendingVoice: true)
+            }
             return true
         }
         switch phase {
@@ -243,8 +267,8 @@ final class VoiceTapSessionController {
     @discardableResult
     func stopVoice() -> Bool {
         suppressAudioUntilRemoteStop = false
-        if pendingVoice != nil {
-            pendingVoice?.ended = true
+        if !pendingVoices.isEmpty {
+            pendingVoices[pendingVoices.count - 1].ended = true
             return true
         }
         switch phase {
@@ -282,7 +306,7 @@ final class VoiceTapSessionController {
     @discardableResult
     func cancelVoiceWithoutStopTap() -> Bool {
         suppressAudioUntilRemoteStop = false
-        pendingVoice = nil
+        pendingVoices.removeAll()
         switch phase {
         case .idle:
             let hadPressedTrigger = triggerIsPressed
@@ -307,7 +331,7 @@ final class VoiceTapSessionController {
         isSuspended = true
         shuttingDown = true
         suppressAudioUntilRemoteStop = false
-        pendingVoice = nil
+        pendingVoices.removeAll()
         let needsStopTap: Bool
         switch phase {
         case .active, .draining: needsStopTap = true
@@ -356,6 +380,7 @@ final class VoiceTapSessionController {
         generation &+= 1
         let sessionGeneration = generation
         phase = .starting(sessionGeneration)
+        suppressAudioUntilRemoteStop = false
         activeTarget = preloaded?.target ?? target
         preRoll = preloaded?.samples ?? []
         remoteEnded = preloaded?.ended ?? false
@@ -398,6 +423,10 @@ final class VoiceTapSessionController {
         resetSessionState()
         suppressAudioUntilRemoteStop = shouldSuppressAudioUntilRemoteStop
         runIdleCompletions()
+        if isEnabled, !isSuspended, !shuttingDown, !shouldSuppressAudioUntilRemoteStop, !pendingVoices.isEmpty {
+            let next = pendingVoices.removeFirst()
+            beginSession(preloaded: next)
+        }
     }
 
     private func beginStartTap(generation sessionGeneration: UInt64) {
@@ -557,7 +586,7 @@ final class VoiceTapSessionController {
         if let completion {
             idleCompletions.append(completion)
         }
-        pendingVoice = nil
+        pendingVoices.removeAll()
         suppressAudioUntilRemoteStop = suppressUntilRemoteStop
         switch phase {
         case .idle:
@@ -584,17 +613,17 @@ final class VoiceTapSessionController {
     private func finishSession() {
         resetSessionState()
         runIdleCompletions()
-        guard isEnabled, !isSuspended, let pendingVoice else {
-            self.pendingVoice = nil
+        guard isEnabled, !isSuspended, !pendingVoices.isEmpty else {
+            pendingVoices.removeAll()
             return
         }
-        self.pendingVoice = nil
-        beginSession(preloaded: pendingVoice)
+        let next = pendingVoices.removeFirst()
+        beginSession(preloaded: next)
     }
 
     private func fail(_ failure: VoiceTapFailure) {
         isEnabled = false
-        pendingVoice = nil
+        pendingVoices.removeAll()
         generation &+= 1
         cancelScheduledTasks()
         releaseTriggerIfNeeded()
@@ -634,12 +663,14 @@ final class VoiceTapSessionController {
             nextKeyReleaseRetryDelay = 1
             failedKeyReleaseAttempts = 0
             releaseRecoveryBlocked = false
+            flushTriggerReleaseCompletions(success: true)
         } else if keyReleaseRetryTask == nil {
             failedKeyReleaseAttempts += 1
             if failedKeyReleaseAttempts >= maximumKeyReleaseAttempts {
                 releaseRecoveryBlocked = true
                 logger("VOICE TAP cleanup blocked reason=key_release_failed attempts=\(failedKeyReleaseAttempts)")
                 onFailure(.stopTapFailed)
+                flushTriggerReleaseCompletions(success: false)
                 finishCleanupCompletions(success: false)
                 return false
             }
@@ -673,9 +704,12 @@ final class VoiceTapSessionController {
 
     private func appendPreRoll(_ samples: [Int16], toPendingVoice: Bool) {
         if toPendingVoice {
-            pendingVoice?.samples.append(contentsOf: samples)
-            if let count = pendingVoice?.samples.count, count > maximumPreRollSampleCount {
-                pendingVoice?.samples.removeFirst(count - maximumPreRollSampleCount)
+            guard !pendingVoices.isEmpty else { return }
+            let lastIndex = pendingVoices.count - 1
+            pendingVoices[lastIndex].samples.append(contentsOf: samples)
+            let count = pendingVoices[lastIndex].samples.count
+            if count > maximumPreRollSampleCount {
+                pendingVoices[lastIndex].samples.removeFirst(count - maximumPreRollSampleCount)
             }
             return
         }
@@ -683,6 +717,13 @@ final class VoiceTapSessionController {
         if preRoll.count > maximumPreRollSampleCount {
             preRoll.removeFirst(preRoll.count - maximumPreRollSampleCount)
         }
+    }
+
+    private func flushTriggerReleaseCompletions(success: Bool) {
+        guard !triggerReleaseCompletions.isEmpty else { return }
+        let completions = triggerReleaseCompletions
+        triggerReleaseCompletions.removeAll()
+        completions.forEach { $0.1(success) }
     }
 
     private func runIdleCompletions() {

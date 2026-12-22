@@ -1,6 +1,11 @@
 import CoreGraphics
 import Foundation
 
+enum VoiceShortcutOwner: Hashable, Sendable {
+    case hold
+    case tap
+}
+
 /// Holds a complete chord between the remote's voice-session edges.
 /// Only modifiers acquired by this session are released.
 final class HeldVoiceShortcut: @unchecked Sendable {
@@ -12,6 +17,7 @@ final class HeldVoiceShortcut: @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var held: [HeldKey] = []
     private var shortcut: CustomKeyboardShortcut?
+    private var owner: VoiceShortcutOwner?
     private var ownedModifierFlags: CGEventFlags = []
     private var unconfirmedReleasedModifiers: CGEventFlags = []
     private var unconfirmedReleasedAtUptime: TimeInterval?
@@ -29,6 +35,7 @@ final class HeldVoiceShortcut: @unchecked Sendable {
 
     func setPressed(
         _ pressed: Bool, shortcut requested: CustomKeyboardShortcut,
+        owner: VoiceShortcutOwner? = nil,
         post: @escaping KeyboardInjector.KeyStatePoster,
         hardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForVoiceShortcut,
         schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue,
@@ -37,8 +44,18 @@ final class HeldVoiceShortcut: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         self.uptime = uptime
-        if !pressed { return release() }
-        if shortcut == requested { return true }
+        if !pressed {
+            if let activeShortcut = shortcut {
+                if activeShortcut != requested {
+                    return true
+                }
+                if let owner, let activeOwner = self.owner, activeOwner != owner {
+                    return true
+                }
+            }
+            return release()
+        }
+        if shortcut == requested && self.owner == owner { return true }
         guard release(), VoiceKeyMode.supportsShortcut(requested) else { return false }
         self.post = post
         readHardware = hardwareFlags
@@ -62,6 +79,7 @@ final class HeldVoiceShortcut: @unchecked Sendable {
             return false
         }
         shortcut = requested
+        self.owner = owner
         return true
     }
 
@@ -109,6 +127,7 @@ final class HeldVoiceShortcut: @unchecked Sendable {
             }
         }
         shortcut = nil
+        owner = nil
         if held.isEmpty {
             if !ownedModifierFlags.isEmpty {
                 let currentObserved = KeyboardHardwareModifierPolicy.mappedActionFlags(readHardware?() ?? [])
@@ -140,7 +159,7 @@ final class VoiceTapTrigger {
     private var sessionMode: VoiceKeyMode?
 
     init(selectedMode: @escaping () -> VoiceKeyMode,
-         setKey: @escaping (VoiceKeyMode, Bool) -> Bool = { KeyboardInjector.setVoiceKeyPressed($0, isPressed: $1) }) {
+         setKey: @escaping (VoiceKeyMode, Bool) -> Bool = { KeyboardInjector.setVoiceKeyPressed($0, isPressed: $1, shortcutOwner: .tap) }) {
         self.selectedMode = selectedMode
         self.setKey = setKey
     }

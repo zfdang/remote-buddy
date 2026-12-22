@@ -46,6 +46,7 @@ extension BridgeAppModel {
                     startTarget = activeTarget.pinnedApplicationTarget
                     return self.prepareIntegratedVoiceInputDestination(
                         includeInputSourceSwitch: false,
+                        expectedTarget: activeTarget.pinnedApplicationTarget,
                         completion: completion,
                         onTarget: { target in
                             if startTarget == nil { startTarget = target }
@@ -144,12 +145,17 @@ extension BridgeAppModel {
     /// Cancelling the returned wait is silent because the Fn session owns stop.
     func prepareIntegratedVoiceInputDestination(
         includeInputSourceSwitch: Bool = true,
+        expectedTarget: ApplicationIntegrationController.VoiceInputTarget? = nil,
         completion: @escaping (VoiceInputDestinationWaitResult) -> Void,
         schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue,
         onTarget: @escaping (ApplicationIntegrationController.VoiceInputTarget) -> Void = { _ in }
     ) -> VoiceInputDestinationWait {
         clearApplicationIntegrationStatus()
-        let initialIntegrationTarget = applicationIntegrationController.currentVoiceInputTarget()
+        if let expectedTarget, !applicationIntegrationController.isCurrentVoiceInputTarget(expectedTarget) {
+            recordApplicationIntegrationStatus(.cancelled(.targetChanged))
+            return .cancelled(.targetChanged)
+        }
+        let initialIntegrationTarget = expectedTarget ?? applicationIntegrationController.currentVoiceInputTarget()
         if let initialIntegrationTarget {
             if applicationIntegrationController.isEnabledVoiceInputTarget(initialIntegrationTarget) {
                 recordApplicationIntegrationStatus(.waiting)

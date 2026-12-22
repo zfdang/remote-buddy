@@ -158,7 +158,7 @@ extension BridgeAppModel {
         completion: @escaping (Bool) -> Void = { _ in }
     ) -> Bool {
         let resolvedKeySetter = keySetter ?? voiceKeyStateSetter ?? {
-            KeyboardInjector.setVoiceKeyPressed($0, isPressed: $1)
+            KeyboardInjector.setVoiceKeyPressed($0, isPressed: $1, shortcutOwner: .hold)
         }
         guard !streaming || (!audio.suspensionState.isSuspended && voiceKeyReleaseRetry == nil) else {
             completion(false)
@@ -209,8 +209,10 @@ extension BridgeAppModel {
             voiceSession.commandAudio.begin(maximumSampleCount:
                 settings.hasAnyEnabledApplicationIntegration ? VoicePlaybackQueueCapacity.maximumPreRollSamples : nil)
             var immediateResult: Bool?
-            let initialIntegrationTarget = applicationIntegrationController.currentVoiceInputTarget()
+            let initialIntegrationTarget = activeTarget?.pinnedApplicationTarget
+                ?? applicationIntegrationController.currentVoiceInputTarget()
             if let initialIntegrationTarget,
+               applicationIntegrationController.isCurrentVoiceInputTarget(initialIntegrationTarget),
                applicationIntegrationController.isEnabledVoiceInputTarget(initialIntegrationTarget) {
                 recordApplicationIntegrationStatus(.waiting)
             }
@@ -219,6 +221,8 @@ extension BridgeAppModel {
                 guard let self else { completion(false); return }
                 guard self.voiceKeyActivationGeneration == generation,
                       self.voiceKeyActivationInProgress else { immediateResult = false; return }
+                self.pendingVoiceKeyTapReleaseWait?.cancel()
+                self.pendingVoiceKeyTapReleaseWait = nil
                 self.voiceKeyActivationInProgress = false
                 let finish = self.pendingVoiceKeyActivationCompletion
                 self.pendingVoiceKeyActivationCompletion = nil
@@ -268,7 +272,7 @@ extension BridgeAppModel {
                 switch self.applicationIntegrationController.prepareForVoiceInput(
                     expectedTarget: initialIntegrationTarget,
                     resyncFocusedComposer: switchedInputSource,
-                    onTarget: { integrationTarget = $0 },
+                    onTarget: { if integrationTarget == nil { integrationTarget = $0 } },
                     completion: finishFocus
                 ) {
                 case .immediate: finishFocus(.ready)
@@ -276,10 +280,30 @@ extension BridgeAppModel {
                 case .waiting: break
                 }
             }
-            if isAppNative {
-                prepareDestinationFocus(true)
+            let beginActivation: () -> Void = { [weak self] in
+                guard let self else { completion(false); return }
+                guard self.voiceKeyActivationGeneration == generation,
+                      self.voiceKeyActivationInProgress else { immediateResult = false; return }
+                if isAppNative {
+                    prepareDestinationFocus(true)
+                } else {
+                    self.preferredInputSourceMonitor.beginVoiceSession(completion: prepareDestinationFocus)
+                }
+            }
+            if voiceTapSession.isTriggerPressed {
+                pendingVoiceKeyTapReleaseWait = voiceTapSession.whenTriggerReleased { [weak self] released in
+                    guard let self else { completion(false); return }
+                    guard self.voiceKeyActivationGeneration == generation,
+                          self.voiceKeyActivationInProgress else { return }
+                    self.pendingVoiceKeyTapReleaseWait = nil
+                    guard released else {
+                        activationCompleted(false)
+                        return
+                    }
+                    beginActivation()
+                }
             } else {
-                preferredInputSourceMonitor.beginVoiceSession(completion: prepareDestinationFocus)
+                beginActivation()
             }
             // An asynchronous start is accepted; the caller continues only at completion.
             return immediateResult ?? true
@@ -312,6 +336,8 @@ extension BridgeAppModel {
             completeApplicationIntegrationVoiceTrigger(started: false)
         }
         voiceKeyActivationGeneration &+= 1
+        pendingVoiceKeyTapReleaseWait?.cancel()
+        pendingVoiceKeyTapReleaseWait = nil
         voiceKeyActivationInProgress = false
         let completion = pendingVoiceKeyActivationCompletion
         pendingVoiceKeyActivationCompletion = nil

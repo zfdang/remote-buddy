@@ -106,10 +106,20 @@ extension SettingsView {
             if let headerNoteKey = settings.selectedRemoteProfile.flatMap({
                 RemoteCatalog.descriptor(for: $0.model).mappingCanvasHeaderNoteKey
             }) {
-                Text(localization.text(headerNoteKey))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    Text(localization.text(headerNoteKey))
+                        .foregroundStyle(.primary)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 14, weight: .medium))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             }
             RemoteMappingCanvas(
                 selectedButton: $selectedRemoteButton,

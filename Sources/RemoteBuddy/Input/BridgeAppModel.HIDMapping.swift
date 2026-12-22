@@ -1154,6 +1154,9 @@ extension BridgeAppModel {
         monitor.onT1VoiceHoldChanged = { _, isPressed in
             AppLogger.shared.write("HID T1 voice_hold changed pressed=\(isPressed) mode=toggle")
         }
+        monitor.onButtonPressProcessed = { [weak self] resolvedProfileID, button in
+            self?.stopG9N9NHandsFreeOnHIDButton(profileID: resolvedProfileID, button: button)
+        }
         return monitor
     }
 }

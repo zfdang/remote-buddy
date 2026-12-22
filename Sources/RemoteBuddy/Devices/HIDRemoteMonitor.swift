@@ -303,6 +303,7 @@ final class HIDRemoteMonitor {
     var onInternalAction: ((UUID?, ButtonAction) -> Void)?
     var onT1VoiceHoldChanged: ((UUID?, Bool) -> Void)?
     var onNativeGoogleIOHIDVerified: ((UUID?) -> Void)?
+    var onButtonPressProcessed: ((UUID?, RemoteButton) -> Void)?
     var onboardingWindowIsActive: () -> Bool = { true }
 
     init(

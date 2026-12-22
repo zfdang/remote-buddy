@@ -211,6 +211,45 @@ extension BridgeAppModel {
         AppLogger.shared.write("RC003 EXTENSION finished reason=\(reason)")
     }
 
+    /// Immediately ends an active G9N9N Capture hands-free session when another HID button on
+    /// the same remote is pressed. On G9N9N A3/26.5 firmware, any non-voice button stops audio
+    /// DMA immediately without sending `00 02`; stopping here closes the dictation session right
+    /// away instead of waiting for the 2-second audio-stall error banner.
+    func stopG9N9NHandsFreeOnHIDButton(
+        profileID: UUID?,
+        button: RemoteButton
+    ) {
+        let identifier: UUID
+        let phaseName: String
+        switch smartToggle.phase {
+        case let .handsFreeActive(bridgeID):
+            identifier = bridgeID
+            phaseName = "hands_free"
+        case let .awaitingReopen(bridgeID):
+            identifier = bridgeID
+            phaseName = "awaiting_reopen"
+        default:
+            return
+        }
+        guard let bridge = smartToggle.bridge,
+              bridge.deviceIdentifier == identifier,
+              bridge.prefersCaptureModeMicrophoneOpen
+        else { return }
+        if let profileID,
+           let bridgeProfileID = remoteProfileID(for: bridge),
+           bridgeProfileID != profileID {
+            return
+        }
+        AppLogger.shared.write(
+            "G9N9N SMART_TOGGLE stop_on_hid_button button=\(button.rawValue) phase=\(phaseName)"
+        )
+        if bridge.streaming {
+            bridge.stopStreamForHIDButtonInterruption()
+        } else {
+            abortG9N9NSmartToggleSession(reason: "hid_button_interrupted", requestClose: true)
+        }
+    }
+
     func enterG9N9NSmartToggleAwaitingReopen(
         bridge: BluetoothRemoteBridge,
         identifier: UUID

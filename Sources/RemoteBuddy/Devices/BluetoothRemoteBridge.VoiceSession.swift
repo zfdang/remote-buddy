@@ -247,6 +247,16 @@ extension BluetoothRemoteBridge {
         audioStallWatchdog = nil
     }
 
+    /// Immediately ends an active Capture-mode voice stream when another HID button on G9N9N
+    /// interrupts remote audio DMA, so the host dictation session stops cleanly right away
+    /// instead of waiting for the 2-second audio-stall error banner.
+    func stopStreamForHIDButtonInterruption() {
+        _ = requestMicrophoneClose()
+        if streaming {
+            stopStreaming(reason: .localStop)
+        }
+    }
+
     func scheduleMicrophoneCloseWatchdog(for session: UInt8) {
         guard microphoneCloseWatchdog == nil else { return }
         let generation = currentGeneration()
@@ -746,6 +756,14 @@ extension BluetoothRemoteBridge {
                 lastStopAt = stoppedAt
                 AppLogger.shared.write("ATVV STREAM_STOP short_tap_stop_echo_finished session=\(sessionID)")
                 delegate?.bluetoothBridgeDidFinishShortTapStopEcho(self)
+                return
+            }
+            if !streaming,
+               hostMicrophoneOpenSentAt != nil,
+               !localMicrophoneCloseRequested {
+                AppLogger.shared.write(
+                    "ATVV STREAM_STOP ignored_while_host_open_pending session=\(sessionID)"
+                )
                 return
             }
             let stopReason: BluetoothVoiceStopReason = (bytes.count > 1 && bytes[1] == 0x00)

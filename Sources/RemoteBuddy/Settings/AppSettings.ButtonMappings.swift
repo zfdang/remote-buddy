@@ -4,7 +4,7 @@ import Foundation
 extension AppSettings {
     @discardableResult
     func removeRemoteProfile(_ profileID: UUID) -> Bool {
-        guard let profile = remoteDeviceProfiles.first(where: { $0.id == profileID }) else { return false }
+        guard remoteDeviceProfiles.contains(where: { $0.id == profileID }) else { return false }
         if selectedRemoteProfileID == profileID {
             if let replacement = remoteDeviceProfiles.first(where: { $0.id != profileID }) {
                 selectRemoteProfile(replacement.id)

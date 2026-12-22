@@ -796,7 +796,7 @@
 "common_phrases.key.power" = "Power";
 "common_phrases.key.input" = "Input";
 "common_phrases.key.star" = "Star";
-"common_phrases.key.play_pause" = "Play / Pause";
+"common_phrases.key.delete" = "Delete";
 "common_phrases.key.page_up" = "Page Up";
 "common_phrases.key.page_down" = "Page Down";
 "common_phrases.unassigned" = "Unassigned";

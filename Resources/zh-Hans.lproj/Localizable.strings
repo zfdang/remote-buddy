@@ -793,7 +793,7 @@
 "common_phrases.key.power" = "电源";
 "common_phrases.key.input" = "信源";
 "common_phrases.key.star" = "星号";
-"common_phrases.key.play_pause" = "播放 / 暂停";
+"common_phrases.key.delete" = "删除";
 "common_phrases.key.page_up" = "向上翻页";
 "common_phrases.key.page_down" = "向下翻页";
 "common_phrases.unassigned" = "未分配";

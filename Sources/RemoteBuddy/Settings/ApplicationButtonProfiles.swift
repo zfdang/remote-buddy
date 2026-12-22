@@ -331,6 +331,11 @@ extension AppSettings {
         trigger: ButtonTrigger
     ) -> Bool {
         if trigger != .singleClick,
+           let model = selectedRemoteProfile?.model,
+           !RemoteCatalog.descriptor(for: model).supportedTriggers(for: button).contains(trigger) {
+            return false
+        }
+        if trigger != .singleClick,
            applicationScopedAction(bundleID: bundleID, button: button, trigger: .singleClick).action == .directPassthrough {
             return false
         }

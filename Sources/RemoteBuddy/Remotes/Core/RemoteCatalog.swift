@@ -77,7 +77,9 @@ enum RemoteCatalog {
         for (button, action) in descriptor.defaultButtonBindingOverrides {
             bindings[button] = action
         }
-        var secondary = AppSettings.defaultSecondaryBindings.filter { buttons.contains($0.key) }
+        var secondary = AppSettings.defaultSecondaryBindings.filter {
+            buttons.contains($0.key) && !descriptor.singleClickOnlyButtons.contains($0.key)
+        }
         for (button, triggers) in descriptor.defaultSecondaryBindingOverrides {
             secondary[button] = triggers
         }

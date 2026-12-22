@@ -72,6 +72,7 @@ struct RemoteDescriptor: Sendable {
     let mappingPageSubtitleKey: String?
     let mappingCanvasHeaderNoteKey: String?
     let customizableButtons: [RemoteButton]
+    let singleClickOnlyButtons: Set<RemoteButton>
     let onboardingTestButtons: [RemoteButton]?
     let defaultButtonBindingOverrides: [RemoteButton: ButtonAction]
     let defaultSecondaryBindingOverrides: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]]
@@ -109,6 +110,7 @@ struct RemoteDescriptor: Sendable {
         mappingPageSubtitleKey: String? = nil,
         mappingCanvasHeaderNoteKey: String? = nil,
         customizableButtons: [RemoteButton] = [],
+        singleClickOnlyButtons: Set<RemoteButton> = [],
         onboardingTestButtons: [RemoteButton]? = nil,
         defaultButtonBindingOverrides: [RemoteButton: ButtonAction] = [:],
         defaultSecondaryBindingOverrides: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]] = [:],
@@ -145,6 +147,7 @@ struct RemoteDescriptor: Sendable {
         self.mappingPageSubtitleKey = mappingPageSubtitleKey
         self.mappingCanvasHeaderNoteKey = mappingCanvasHeaderNoteKey
         self.customizableButtons = customizableButtons
+        self.singleClickOnlyButtons = singleClickOnlyButtons
         self.onboardingTestButtons = onboardingTestButtons
         self.defaultButtonBindingOverrides = defaultButtonBindingOverrides
         self.defaultSecondaryBindingOverrides = defaultSecondaryBindingOverrides
@@ -164,5 +167,9 @@ struct RemoteDescriptor: Sendable {
         self.supportsBluetoothLogKeyRecovery = supportsBluetoothLogKeyRecovery
         self.allowsHIDIdentityFallbackWithoutNameMatch = allowsHIDIdentityFallbackWithoutNameMatch
         self.showsManualCompatibleHIDPicker = showsManualCompatibleHIDPicker
+    }
+
+    func supportedTriggers(for button: RemoteButton) -> [ButtonTrigger] {
+        singleClickOnlyButtons.contains(button) ? [.singleClick] : ButtonTrigger.allCases
     }
 }

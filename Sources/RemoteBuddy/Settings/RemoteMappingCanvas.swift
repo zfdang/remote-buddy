@@ -107,7 +107,7 @@ struct RemoteMappingCanvas: View {
 
     private func hasAnyOverride(for button: RemoteButton) -> Bool {
         guard let isOverridden else { return false }
-        return ButtonTrigger.allCases.contains { isOverridden(button, $0) }
+        return RemoteCatalog.descriptor(for: remoteModel).supportedTriggers(for: button).contains { isOverridden(button, $0) }
     }
 
     private func connectionLines(metrics: Metrics) -> some View {
@@ -154,24 +154,31 @@ struct RemoteMappingCanvas: View {
         path.move(to: start)
         path.addCurve(to: arrowTip, control1: controls.start, control2: controls.end)
 
+        let idleColor = colorScheme == .dark
+            ? Color(red: 0.36, green: 0.78, blue: 0.94).opacity(0.75)
+            : Color(red: 0.14, green: 0.62, blue: 0.80).opacity(0.84)
         let color = highlighted
-            ? Color.orange.opacity(selected ? 1.0 : 0.85)
-            : (selected ? Color.accentColor : Color.secondary.opacity(0.42))
+            ? Color.orange.opacity(selected ? 1.0 : 0.9)
+            : (selected ? Color.accentColor : idleColor)
         context.stroke(
             path,
             with: .color(color),
             style: StrokeStyle(
-                lineWidth: selected ? 1.6 : (highlighted ? 1.5 : 1.0),
+                lineWidth: selected ? 1.8 : (highlighted ? 1.6 : 1.3),
                 lineCap: .round,
                 lineJoin: .round
             )
         )
-        if showsAnchor {
-            context.fill(
-                Path(ellipseIn: CGRect(x: start.x - 4, y: start.y - 4, width: 8, height: 8)),
-                with: .color(Color.orange)
-            )
-        }
+        let anchorRadius: CGFloat = showsAnchor ? 4 : 2.5
+        context.fill(
+            Path(ellipseIn: CGRect(
+                x: start.x - anchorRadius,
+                y: start.y - anchorRadius,
+                width: anchorRadius * 2,
+                height: anchorRadius * 2
+            )),
+            with: .color(showsAnchor ? Color.orange : color)
+        )
 
         let direction: CGFloat = side == .left ? -1 : 1
         var arrow = Path()
@@ -207,7 +214,7 @@ struct RemoteMappingCanvas: View {
             }
 
             HStack(spacing: 4) {
-                ForEach(ButtonTrigger.allCases) { trigger in
+                ForEach(RemoteCatalog.descriptor(for: remoteModel).supportedTriggers(for: button)) { trigger in
                     let overridden = isOverridden?(button, trigger) ?? false
                     Button {
                         selectedButton = button

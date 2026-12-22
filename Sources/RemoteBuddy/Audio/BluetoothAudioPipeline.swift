@@ -138,6 +138,7 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         sampleRate: Double = 16_000,
         frameFormat: ATVVFrameFormat? = nil,
         gainDB: Double,
+        removeDC: Bool = false,
         onDecoded: @escaping @MainActor @Sendable ([Int16]) -> Void
     ) -> Bool {
         guard !data.isEmpty else { return true }
@@ -153,7 +154,8 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
                 frameSize: frameSize,
                 sampleRate: sampleRate,
                 frameFormat: frameFormat,
-                gainDB: gainDB
+                gainDB: gainDB,
+                removeDC: removeDC
             )
             if batches.isEmpty {
                 lock.withLock {

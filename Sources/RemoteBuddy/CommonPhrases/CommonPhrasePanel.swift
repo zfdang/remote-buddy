@@ -248,7 +248,8 @@ struct CommonPhrasePanelView: View {
         let height: CGFloat = switch rows.count {
         case 1: 476
         case 2: 566
-        default: 656
+        case 3: 656
+        default: 656 + CGFloat(rows.count - 3) * 90
         }
         return CGSize(width: 348, height: height)
     }

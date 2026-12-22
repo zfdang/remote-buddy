@@ -159,7 +159,7 @@ extension AppSettings {
         for button: RemoteButton, trigger: ButtonTrigger, singleClick: ButtonAction?
     ) -> ConfiguredButtonAction {
         guard trigger == .longPress, singleClick != .openURL, singleClick != .textSnippet,
-              [.up, .down, .left, .right, .power, .volumeUp, .volumeDown].contains(button)
+              [.up, .down, .left, .right, .power, .volumeUp, .volumeDown, .delete].contains(button)
         else { return .disabled }
         return ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)
     }
@@ -483,6 +483,13 @@ extension AppSettings {
         profileID: UUID?,
         applicationScope: ApplicationOverrideScope = .live
     ) -> ConfiguredButtonAction {
+        let targetModel = (profileID.flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }
+            ?? selectedRemoteProfile)?.model
+        if trigger != .singleClick,
+           let targetModel,
+           !RemoteCatalog.descriptor(for: targetModel).supportedTriggers(for: button).contains(trigger) {
+            return .disabled
+        }
         if trigger != .singleClick,
            configuredBaseAction(
                for: button,

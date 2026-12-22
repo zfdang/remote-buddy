@@ -198,14 +198,20 @@ final class IMAADPCMDecoder {
 final class PCMPostprocessor {
     private var previous: Int?
     private var preceding: Int?
+    private var dcPrevInput: Double = 0
+    private var dcPrevOutput: Double = 0
 
     func reset() {
         previous = nil
         preceding = nil
+        dcPrevInput = 0
+        dcPrevOutput = 0
     }
 
     // Causal binomial FIR, with one-sample delay. History crosses BLE frame boundaries.
-    func process(_ input: [Int16], gainDB: Double) -> [Int16] {
+    // Optional 1st-order DC blocker (R=0.99, ~26 Hz at 16 kHz) removes sustained ADPCM
+    // predictor drift on remotes that emit startup DC spikes without AUDIO_SYNC (e.g. G10S Pro BT).
+    func process(_ input: [Int16], gainDB: Double, removeDC: Bool = false) -> [Int16] {
         let finiteGainDB = gainDB.isFinite ? gainDB : 0
         let gain = pow(10.0, min(24.0, max(-24.0, finiteGainDB)) / 20.0)
         return input.map { sample in
@@ -215,7 +221,17 @@ final class PCMPostprocessor {
             let filtered = (beforeLast + 2 * last + value) >> 2
             preceding = last
             previous = value
-            let scaled = Int((Double(filtered) * gain).rounded())
+            let conditioned: Double
+            if removeDC {
+                let x = Double(filtered)
+                let y = x - dcPrevInput + 0.99 * dcPrevOutput
+                dcPrevInput = x
+                dcPrevOutput = y
+                conditioned = y
+            } else {
+                conditioned = Double(filtered)
+            }
+            let scaled = Int((conditioned * gain).rounded())
             return Int16(min(32_767, max(-32_768, scaled)))
         }
     }
@@ -302,12 +318,13 @@ final class ATVVAudioDecoder {
         frameSize: Int,
         sampleRate: Double = 16_000,
         frameFormat: ATVVFrameFormat? = nil,
-        gainDB: Double
+        gainDB: Double,
+        removeDC: Bool = false
     ) -> [[Int16]] {
         let resolvedFormat = frameFormat
             ?? (frameSize == ATVVProtocol.inBandHeaderFrameSize ? .inBandSixByteHeader : .rawADPCM)
         return accumulator.append(data, frameSize: frameSize).compactMap { frame in
-            decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB)
+            decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
         }
     }
 
@@ -315,19 +332,21 @@ final class ATVVAudioDecoder {
         frameSize: Int,
         sampleRate: Double = 16_000,
         frameFormat: ATVVFrameFormat? = nil,
-        gainDB: Double
+        gainDB: Double,
+        removeDC: Bool = false
     ) -> [Int16]? {
         guard let frame = accumulator.flush(frameSize: frameSize) else { return nil }
         let resolvedFormat = frameFormat
             ?? (frameSize == ATVVProtocol.inBandHeaderFrameSize ? .inBandSixByteHeader : .rawADPCM)
-        return decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB)
+        return decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
     }
 
     private func decodeFrame(
         _ frame: Data,
         format: ATVVFrameFormat,
         sampleRate: Double,
-        gainDB: Double
+        gainDB: Double,
+        removeDC: Bool
     ) -> [Int16]? {
         let rawPCM: [Int16]
         switch format {
@@ -350,7 +369,7 @@ final class ATVVAudioDecoder {
         decodedFrameIndex &+= 1
         hasDecodedFrame = true
         let pcm = sampleRate == 8_000 ? upsample8kTo16k(rawPCM) : rawPCM
-        return postprocessor.process(pcm, gainDB: gainDB)
+        return postprocessor.process(pcm, gainDB: gainDB, removeDC: removeDC)
     }
 
     private func upsample8kTo16k(_ samples: [Int16]) -> [Int16] {

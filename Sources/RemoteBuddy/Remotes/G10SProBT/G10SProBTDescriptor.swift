@@ -41,9 +41,10 @@ enum G10SProBTDescriptor {
     ]
 
     static let commonPhraseExtraRows: [[RemoteButton?]] = [
-        [.mute, .home],
-        [.playPause, .menu],
-        [.pageUp, .pageDown],
+        [nil, .menu],
+        [.pageUp, .volumeUp],
+        [.pageDown, .volumeDown],
+        [.delete, .mute],
     ]
 
     static func usageGuide(voiceAutoStopDuration: VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide {
@@ -91,12 +92,18 @@ enum G10SProBTDescriptor {
         mappingPageSubtitleKey: "button_mapping.g10s.subtitle",
         mappingCanvasHeaderNoteKey: "g10s.remote.airmouse_note",
         customizableButtons: buttons,
+        singleClickOnlyButtons: [.back, .home, .menu],
         onboardingTestButtons: buttons,
         defaultButtonBindingOverrides: [
+            .power: .disabled,
             .playPause: .playPause,
             .pageUp: .scrollUp,
             .pageDown: .scrollDown,
             .delete: .deleteBackward,
+        ],
+        defaultSecondaryBindingOverrides: [
+            .power: [.longPress: .disabled],
+            .delete: [.longPress: ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)],
         ],
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: RemotePairingGuideSpec(

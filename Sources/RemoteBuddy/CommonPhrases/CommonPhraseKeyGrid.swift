@@ -22,6 +22,10 @@ enum CommonPhraseKeyGlyph: Equatable {
         case .volumeUp: .symbol("speaker.plus")
         case .volumeDown: .symbol("speaker.minus")
         case .power: .symbol("power")
+        case .playPause: .symbol("playpause")
+        case .pageUp: .symbol("chevron.up.2")
+        case .pageDown: .symbol("chevron.down.2")
+        case .delete: .symbol("delete.left")
         case .input: .input
         case .star: .symbol("star")
         default: .symbol("circle")

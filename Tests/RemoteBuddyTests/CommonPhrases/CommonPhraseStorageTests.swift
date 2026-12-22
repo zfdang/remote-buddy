@@ -284,11 +284,11 @@ struct CommonPhraseStorageTests {
 
     @Test func archiveValidatesDeviceKeysAndRejectsNonPhraseKeys() throws {
         var archive = bundled
-        for key in ["home", "mute", "menu", "tv", "volume_up", "volume_down", "youtube", "netflix", "power", "input", "play_pause", "page_up", "page_down"] {
+        for key in ["home", "mute", "menu", "tv", "volume_up", "volume_down", "youtube", "netflix", "power", "input", "page_up", "page_down", "delete"] {
             archive.bindings[key] = "builtin-one"
         }
         try archive.validate()
-        for invalidKey in ["back", "delete"] {
+        for invalidKey in ["back", "play_pause"] {
             var bad = archive
             bad.bindings[invalidKey] = "builtin-one"
             #expect(throws: CommonPhraseStore.StoreError.self) { try bad.validate() }
@@ -307,7 +307,7 @@ struct CommonPhraseStorageTests {
         #expect(CommonPhraseStore.extraButtonRows(for: .t1Remote)
             == [[.mute, .home], [nil, .menu]])
         #expect(CommonPhraseStore.extraButtonRows(for: .g10sProBT)
-            == [[.mute, .home], [.playPause, .menu], [.pageUp, .pageDown]])
+            == [[nil, .menu], [.pageUp, .volumeUp], [.pageDown, .volumeDown], [.delete, .mute]])
         #expect(CommonPhraseStore.buttons(for: .chromecastVoiceRemote)
             == [.ok, .left, .up, .right, .down, .home, .mute, .youtube, .netflix, .power, .input])
         #expect(CommonPhraseStore.buttons(for: .googleStreamerVoiceRemote)

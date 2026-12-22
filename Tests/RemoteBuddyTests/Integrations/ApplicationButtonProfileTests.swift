@@ -1087,6 +1087,56 @@ struct ApplicationButtonProfileTests {
         #expect(afterUnknownDelete.applicationButtonProfiles(for: unknown)[chrome] == nil)
     }
 
+    /// Browser presets turn the direction pad into scrolling. A user who remapped those
+    /// buttons to app launchers must keep them inside the browser too, so seeding skips
+    /// every button whose base mapping (any trigger) differs from the device default.
+    @Test func browserPresetsDoNotOverrideButtonsTheUserRemapped() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let chrome = GoogleRemoteShared.defaultChromeBundleID
+        let deviceDefaults = AppSettings.defaultMappings(for: .chromecastVoiceRemote)
+
+        var bindings = deviceDefaults.parsedButtonBindings
+        bindings[.up] = .openCodex
+        bindings[.left] = .openCustomApplication
+        bindings[.right] = .openCustomApplication
+        bindings[.power] = .lockScreen
+        var secondaries = deviceDefaults.parsedSecondaryButtonBindings
+        secondaries[.youtube] = [.doubleClick: ConfiguredButtonAction(
+            action: .customShortcut,
+            shortcut: CustomKeyboardShortcut(keyCode: 8, modifierFlags: .command, keyLabel: "C")
+        )]
+        let profile = RemoteDeviceProfile(
+            model: .chromecastVoiceRemote,
+            bluetoothIdentifier: UUID(),
+            mappings: RemoteDeviceMappings(
+                buttonBindings: bindings,
+                buttonShortcuts: [:],
+                secondaryButtonBindings: secondaries
+            )
+        )
+        #expect(profile.userCustomizedButtons(deviceDefaults: deviceDefaults)
+            == [.up, .left, .right, .power, .youtube])
+
+        var seeded = profile
+        #expect(AppSettings.seedDefaultApplicationProfilesIfNeeded(in: &seeded))
+        let chromeProfile = try #require(seeded.mappings.parsedApplicationButtonProfiles[chrome])
+        for button in [RemoteButton.up, .left, .right, .power, .youtube] {
+            #expect(chromeProfile.action(for: button, trigger: .singleClick) == nil, "\(button) must stay the user's")
+        }
+        #expect(chromeProfile.action(for: .down, trigger: .singleClick)?.action == .scrollDown)
+        #expect(chromeProfile.action(for: .netflix, trigger: .singleClick)?.action == .nextTab)
+        // Untouched remotes still receive the complete preset.
+        let pristine = RemoteDeviceProfile(
+            model: .chromecastVoiceRemote,
+            bluetoothIdentifier: UUID(),
+            mappings: deviceDefaults
+        )
+        #expect(pristine.userCustomizedButtons(deviceDefaults: deviceDefaults).isEmpty)
+        #expect(GoogleRemoteShared.defaultChromeApplicationProfile
+            .excludingButtons([]) == GoogleRemoteShared.defaultChromeApplicationProfile)
+    }
+
     @Test func unseizedChromecastPreservesNativePassthroughFallbackWithoutFilterInNonBrowserApps() throws {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete

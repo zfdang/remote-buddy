@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -57,12 +58,59 @@ extension KeyboardInjector {
         application: PresetApplication,
         completion: @escaping @Sendable (pid_t?, Error?) -> Void
     ) {
+        openApplication(at: url, completion: completion)
+    }
+
+    /// Opens (or re-activates) an application. Activation requested by a background app is
+    /// cooperative on current macOS and can be declined, which leaves an already running
+    /// target behind on its display; `ensureFrontmost` covers that case.
+    static func openApplication(
+        at url: URL,
+        completion: @escaping @Sendable (pid_t?, Error?) -> Void
+    ) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         configuration.createsNewApplicationInstance = false
         NSWorkspace.shared.openApplication(at: url, configuration: configuration) { runningApplication, error in
             completion(runningApplication?.processIdentifier, error)
+            guard error == nil, let pid = runningApplication?.processIdentifier else { return }
+            ensureFrontmost(pid: pid)
         }
+    }
+
+    static func ensureFrontmost(
+        pid: pid_t,
+        delay: TimeInterval = 0.2,
+        isFrontmost: (@Sendable () -> Bool)? = nil,
+        requestFrontmost: @escaping @Sendable (pid_t) -> Bool = { Self.requestFrontmostViaAccessibility(pid: $0) },
+        schedule: @escaping @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void = { delay, work in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
+    ) {
+        let targetIsFrontmost: @Sendable () -> Bool = isFrontmost ?? {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        }
+        schedule(delay) {
+            guard !targetIsFrontmost() else { return }
+            _ = requestFrontmost(pid)
+        }
+    }
+
+    /// Accessibility frontmost requests are carried out by the target app itself, so the
+    /// system honours them even when it would decline Remote Buddy's own activation request.
+    static func requestFrontmostViaAccessibility(pid: pid_t) -> Bool {
+        guard AXIsProcessTrusted() else {
+            AppLogger.shared.write("APP ACTION frontmost_fallback skipped reason=accessibility")
+            return false
+        }
+        let element = AXUIElementCreateApplication(pid)
+        let result = AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        if result != .success {
+            AppLogger.shared.write("APP ACTION frontmost_fallback failed ax_error=\(result.rawValue)")
+            return false
+        }
+        AppLogger.shared.write("APP ACTION frontmost_fallback ax=accepted")
+        return true
     }
 
     @discardableResult
@@ -113,11 +161,6 @@ extension KeyboardInjector {
         application: CustomApplicationProfile,
         completion: @escaping @Sendable (pid_t?, Error?) -> Void
     ) {
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        configuration.createsNewApplicationInstance = false
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { runningApplication, error in
-            completion(runningApplication?.processIdentifier, error)
-        }
+        openApplication(at: url, completion: completion)
     }
 }

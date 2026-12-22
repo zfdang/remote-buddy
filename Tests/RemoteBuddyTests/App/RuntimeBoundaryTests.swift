@@ -737,6 +737,7 @@ struct RuntimeBoundaryTests {
 
         let reboundID = settings.registerBluetoothRemote(identifier: bleID, model: .g10sProBT)
         settings.bindHIDFingerprint(fingerprint, to: reboundID)
+        settings.selectRemoteProfile(reboundID)
         settings.setAction(.commandPaste, for: .ok)
 
         // Simulate upgrading to a build that now recognizes the future model.
@@ -752,6 +753,8 @@ struct RuntimeBoundaryTests {
         #expect(upgraded.remoteDeviceProfiles.filter { $0.hidFingerprint == fingerprint }.count == 1)
         #expect(upgraded.profileID(forBluetoothIdentifier: bleID) == reboundID)
         #expect(upgraded.profileID(forHIDFingerprint: fingerprint) == reboundID)
+        let rebound = try #require(upgraded.remoteDeviceProfiles.first { $0.id == reboundID })
+        #expect(rebound.mappings.parsedButtonBindings[.ok] == .commandPaste)
         let preserved = try #require(upgraded.remoteDeviceProfiles.first { $0.id == futureID })
         #expect(preserved.customName == "My Future Remote")
         #expect(preserved.mappings.parsedButtonBindings[.ok] == .commandCopy)

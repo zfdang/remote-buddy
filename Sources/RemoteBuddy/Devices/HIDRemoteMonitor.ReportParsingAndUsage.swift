@@ -305,7 +305,7 @@ extension HIDRemoteMonitor {
             let targetProfileID = resolvedProfileID ?? profileID
             let reportingModel = targetProfileID.flatMap { id in
                 settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model
-            } ?? .t1Remote
+            } ?? reportedModel
             let suppressConfiguredAction = OnboardingControlValidationPolicy.suppressConfiguredActions(
                 at: settings.onboardingStep,
                 source: settings.onboardingControlSource,

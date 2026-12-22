@@ -26,11 +26,8 @@ struct RemoteRemovalTests {
         #expect(restored.selectedRemoteProfileID == second)
         #expect(restored.gainDB(for: second) == 17)
         #expect(restored.configuredAction(for: .ok, trigger: .singleClick, profileID: second).action == .commandCopy)
-        #expect(restored.forgottenBluetoothIdentifiers == [firstIdentifier])
-        #expect(restored.forgottenHIDFingerprints == ["first-hid"])
         SettingsPageBehavior.beginDeviceSetup(settings: restored)
-        #expect(restored.forgottenBluetoothIdentifiers == [firstIdentifier])
-        #expect(restored.forgottenHIDFingerprints == ["first-hid"])
+        #expect(restored.remoteDeviceProfiles.map(\.id) == [second])
     }
 
     @Test func removingLastDeviceDoesNotInheritItsMappingsOnNextAddition() throws {
@@ -63,28 +60,10 @@ struct RemoteRemovalTests {
         #expect(model.connections.bridges[firstID] == nil)
         #expect(model.connections.bridges[secondID] === secondBridge)
         #expect(settings.remoteDeviceProfiles.map(\.id) == [second])
-        #expect(settings.forgottenBluetoothIdentifiers.contains(firstID))
         let discovery = BluetoothRemoteBridge(settings: settings, delegate: model,
-            excludedIdentifiers: { settings.excludedForgottenBluetoothIdentifiers() })
-        #expect(!discovery.acceptsCandidateIdentifier(firstID))
-        #expect(discovery.acceptsCandidateIdentifier(secondID))
-
-        // Opening add-device setup keeps forgotten devices excluded until the matching remote step begins.
-        settings.completeOnboarding()
-        SettingsPageBehavior.beginDeviceSetup(settings: settings)
-        #expect(!discovery.acceptsCandidateIdentifier(firstID))
-
-        // Unrelated setup source (.t1Remote) still rejects forgotten .rc003.
-        settings.setOnboardingControlSource(.t1Remote)
-        settings.setOnboardingStep(.remote)
-        #expect(!discovery.acceptsCandidateIdentifier(firstID))
-
-        // Matching setup source (.xiaomiRemote) allows discovery only while actively connecting/testing,
-        // and cancelling restores exclusion.
-        settings.setOnboardingControlSource(.xiaomiRemote)
+            excludedIdentifiers: { Set(model.connections.bridges.keys) })
         #expect(discovery.acceptsCandidateIdentifier(firstID))
-        model.dismissOnboardingSetup()
-        #expect(!discovery.acceptsCandidateIdentifier(firstID))
+        #expect(!discovery.acceptsCandidateIdentifier(secondID))
         model.connections.stopAll()
     }
 
@@ -107,21 +86,11 @@ struct RemoteRemovalTests {
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         #expect(model.removeRemoteDevice(xiaomiProfile))
         #expect(model.removeRemoteDevice(t1Profile))
-        #expect(settings.forgottenBluetoothIdentifiers == [xiaomiID, t1ID])
-        #expect(settings.forgottenHIDFingerprints == ["xiaomi-fp", "t1-fp"])
 
-        // 1. Entering add-device does not release either forgotten remote; entering T1 Step 2
-        // still blocks deleted Xiaomi, transiently permits T1, and rolls T1 back on dismiss.
+        // 1. Entering T1 Step 2 and dismissing removes the transient T1 profile added during setup.
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
-        #expect(!settings.allowsSetupCandidate(bluetoothIdentifier: t1ID, model: .t1Remote))
-        #expect(!settings.allowsSetupCandidate(hidFingerprint: "t1-fp", model: .t1Remote))
-
         settings.setOnboardingControlSource(.t1Remote)
         settings.setOnboardingStep(.remote)
-        #expect(!settings.allowsSetupCandidate(bluetoothIdentifier: xiaomiID, model: .rc003))
-        #expect(!settings.allowsSetupCandidate(hidFingerprint: "xiaomi-fp", model: .rc003))
-        #expect(settings.allowsSetupCandidate(bluetoothIdentifier: t1ID, model: .t1Remote))
-        #expect(settings.allowsSetupCandidate(hidFingerprint: "t1-fp", model: .t1Remote))
 
         let transientT1Profile = settings.registerBluetoothRemote(identifier: t1ID, model: .t1Remote)
         let transientBridge = BluetoothRemoteBridge(settings: settings, delegate: model, targetIdentifier: t1ID)
@@ -131,10 +100,8 @@ struct RemoteRemovalTests {
         model.dismissOnboardingSetup()
         #expect(settings.remoteDeviceProfiles.map(\.id) == [existingProfile])
         #expect(model.connections.bridges[t1ID] == nil)
-        #expect(settings.forgottenBluetoothIdentifiers == [xiaomiID, t1ID])
-        #expect(settings.forgottenHIDFingerprints == ["xiaomi-fp", "t1-fp"])
 
-        // 2. Actually completing T1 setup unforgets ONLY T1 while leaving deleted Xiaomi forgotten.
+        // 2. Completing T1 setup retains only the existing and confirmed T1 profiles.
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
         settings.setOnboardingControlSource(.t1Remote)
         settings.setOnboardingStep(.remote)
@@ -144,8 +111,6 @@ struct RemoteRemovalTests {
         settings.completeOnboarding()
 
         #expect(Set(settings.remoteDeviceProfiles.map(\.id)) == [existingProfile, confirmedT1])
-        #expect(settings.forgottenBluetoothIdentifiers == [xiaomiID])
-        #expect(settings.forgottenHIDFingerprints == ["xiaomi-fp"])
         model.connections.stopAll()
     }
 
@@ -170,7 +135,6 @@ struct RemoteRemovalTests {
         let reloaded = AppSettings(defaults: defaults)
         #expect(reloaded.remoteDeviceProfiles.map(\.id) == [existing])
         #expect(reloaded.selectedRemoteProfileID == existing)
-        #expect(!reloaded.forgottenBluetoothIdentifiers.contains(t1))
         #expect(model.connections.bridges[t1] == nil)
 
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
@@ -199,8 +163,6 @@ struct RemoteRemovalTests {
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         #expect(model.removeRemoteDevice(firstInitial))
         #expect(model.removeRemoteDevice(secondInitial))
-        #expect(settings.forgottenBluetoothIdentifiers == [firstID, secondID])
-        #expect(settings.forgottenHIDFingerprints == ["xiaomi-1", "xiaomi-2"])
 
         SettingsPageBehavior.beginDeviceSetup(settings: settings)
         settings.setOnboardingControlSource(.xiaomiRemote)
@@ -220,47 +182,6 @@ struct RemoteRemovalTests {
         #expect(settings.remoteDeviceProfiles.map(\.id) == [secondTransient])
         #expect(model.connections.bridges[firstID] == nil)
         #expect(model.connections.bridges[secondID] != nil)
-        #expect(settings.forgottenBluetoothIdentifiers == [firstID])
-        #expect(settings.forgottenHIDFingerprints == ["xiaomi-1"])
-        model.connections.stopAll()
-    }
-
-    @Test func selectedSetupRemoteRemainsAdmittedAcrossRemainingWizardSteps() throws {
-        let defaults = EphemeralUserDefaults()
-
-        let settings = AppSettings(defaults: defaults)
-        let selectedID = UUID()
-        let unselectedID = UUID()
-
-        let selectedInitial = settings.registerBluetoothRemote(identifier: selectedID, model: .rc003)
-        let unselectedInitial = settings.registerBluetoothRemote(identifier: unselectedID, model: .rc003)
-        #expect(settings.bindCompatibleHID(.init(identity: .xiaomi, fingerprint: "xiaomi-selected"), to: selectedInitial))
-        #expect(settings.bindCompatibleHID(.init(identity: .xiaomi, fingerprint: "xiaomi-unselected"), to: unselectedInitial))
-        settings.completeOnboarding()
-
-        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
-        #expect(model.removeRemoteDevice(selectedInitial))
-        #expect(model.removeRemoteDevice(unselectedInitial))
-
-        settings.restartOnboarding()
-        settings.setOnboardingControlSource(.xiaomiRemote)
-        settings.setOnboardingStep(.remote)
-
-        let selectedTransient = settings.registerBluetoothRemote(identifier: selectedID, model: .rc003)
-        #expect(settings.bindCompatibleHID(.init(identity: .xiaomi, fingerprint: "xiaomi-selected"), to: selectedTransient))
-        settings.selectRemoteProfile(selectedTransient)
-
-        for step in [OnboardingStep.controls, .voiceTrigger, .voiceTool, .voiceTest, .complete] {
-            settings.setOnboardingStep(step)
-            #expect(settings.allowsSetupCandidate(bluetoothIdentifier: selectedID, model: .rc003))
-            #expect(settings.allowsSetupCandidate(hidFingerprint: "xiaomi-selected", model: .rc003))
-            #expect(!settings.excludedForgottenBluetoothIdentifiers().contains(selectedID))
-            #expect(!settings.excludedForgottenHIDFingerprints().contains("xiaomi-selected"))
-
-            let allowsUnselected = (step == .controls)
-            #expect(settings.allowsSetupCandidate(bluetoothIdentifier: unselectedID, model: .rc003) == allowsUnselected)
-            #expect(settings.excludedForgottenBluetoothIdentifiers().contains(unselectedID) == !allowsUnselected)
-        }
         model.connections.stopAll()
     }
 
@@ -299,7 +220,6 @@ struct RemoteRemovalTests {
         #expect(!model.voiceSession.isActive)
         #expect(model.voiceSession.activeDeviceIdentifier == nil)
         #expect(model.voiceSession.pendingStart.identifier == nil)
-        #expect(settings.forgottenBluetoothIdentifiers == [transientID])
         model.connections.stopAll()
     }
 }

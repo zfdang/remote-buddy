@@ -94,7 +94,6 @@ extension BridgeAppModel {
     @discardableResult
     func bindCompatibleRemote(_ candidate: RemoteHIDCandidate, profileID: UUID, manually: Bool) -> Bool {
         guard let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-              settings.allowsSetupCandidate(hidFingerprint: candidate.id, model: profile.model),
               let identifier = profile.bluetoothIdentifier,
               let bridge = connections.bridges[identifier], case .ready = bridge.state else { return false }
         let descriptor = RemoteCatalog.descriptor(for: profile.model)

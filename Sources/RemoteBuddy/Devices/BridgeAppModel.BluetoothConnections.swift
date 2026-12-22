@@ -69,7 +69,7 @@ extension BridgeAppModel {
             },
             excludedIdentifiers: { [weak self] in
                 guard let self else { return [] }
-                return Set(self.connections.bridges.keys).union(self.settings.excludedForgottenBluetoothIdentifiers())
+                return Set(self.connections.bridges.keys)
             }
         )
         observeRemoteHIDIdentity(bridge)
@@ -91,10 +91,6 @@ extension BridgeAppModel {
             )
             return nil
         }
-        guard settings.allowsSetupCandidate(
-            bluetoothIdentifier: identifier,
-            model: bridge.identifiedModel
-        ) else { return nil }
         guard bridge.bindVerifiedIdentity(identifier) else {
             diagnosticLog(
                 "REMOTE PROFILE phase=completed result=rejected reason=identity_mismatch"
@@ -183,7 +179,7 @@ extension BridgeAppModel {
         if discardingSetupCandidate {
             cancelVoiceActivityForRemoval(of: profile)
         }
-        guard settings.removeRemoteProfile(profileID, rememberAsForgotten: !discardingSetupCandidate) else { return false }
+        guard settings.removeRemoteProfile(profileID) else { return false }
         if let identifier = profile.bluetoothIdentifier {
             if let bridge = connections.bridges.removeValue(forKey: identifier) {
                 bridge.stop()

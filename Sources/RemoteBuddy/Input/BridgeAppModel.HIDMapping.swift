@@ -72,7 +72,8 @@ extension BridgeAppModel {
                 forceRestart: forceRestartMonitors,
                 permissionSnapshot: permissionSnapshot
             )
-            if settings.selectedRemoteProfile?.model.isT1Remote == true {
+            if settings.selectedRemoteProfile?.model.isT1Remote == true ||
+                settings.selectedRemoteProfile?.model.isG10SProBT == true {
                 completeHIDMappingRecoveryIfNeeded()
                 if voiceFunctionMapper.lastApplyFailedVerification {
                     scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
@@ -397,7 +398,6 @@ extension BridgeAppModel {
             allowedLocationIDs: allowedLocationIDs,
             targets: targets,
             compatibleHIDIdentities: settings.compatibleHIDIdentities(for: .allSupported),
-            excludedDiscoveryFingerprints: settings.excludedForgottenHIDFingerprints(),
             monitoringPermissions: permissions.monitoringPermissions
         )
         if canReuseRunningHIDMonitors(for: desiredConfiguration, forceRestart: forceRestart) {
@@ -895,7 +895,7 @@ extension BridgeAppModel {
             targetFingerprint: nil,
             excludedFingerprints: { [weak self] in
                 guard let self else { return [] }
-                return Set(self.hidMonitors.keys).union(self.settings.excludedForgottenHIDFingerprints())
+                return Set(self.hidMonitors.keys)
             }
         )
         discoveryHIDMonitor = monitor
@@ -956,10 +956,6 @@ extension BridgeAppModel {
         fingerprint: String,
         registerIfMissing: Bool
     ) -> UUID? {
-        guard settings.allowsSetupCandidate(
-            hidFingerprint: fingerprint,
-            model: monitor.reportedModel
-        ) else { return nil }
         let existingProfileID = profileID ?? settings.profileID(forHIDFingerprint: fingerprint)
         guard let resolvedProfileID = existingProfileID
             ?? (registerIfMissing

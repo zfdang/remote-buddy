@@ -356,4 +356,22 @@ struct G10SProBTProtocolTests {
             .siriRemote,
         ])
     }
+
+    @Test @MainActor func removingMisregisteredT1ProfileAllowsImmediateG10SProBTRegistrationAndBinding() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let sharedBluetoothID = UUID()
+
+        let t1ProfileID = settings.registerBluetoothRemote(identifier: sharedBluetoothID, model: .t1Remote)
+        settings.bindHIDFingerprint("fp-shared", to: t1ProfileID)
+        #expect(settings.removeRemoteProfile(t1ProfileID))
+        #expect(settings.remoteDeviceProfiles.isEmpty)
+        #expect(settings.profileID(forBluetoothIdentifier: sharedBluetoothID) == nil)
+        #expect(settings.profileID(forHIDFingerprint: "fp-shared") == nil)
+
+        let g10ProfileID = settings.registerBluetoothRemote(identifier: sharedBluetoothID, model: .g10sProBT)
+        #expect(settings.bindCompatibleHID(.init(identity: .g10sProBT, fingerprint: "fp-shared"), to: g10ProfileID))
+        #expect(settings.profileID(forHIDFingerprint: "fp-shared") == g10ProfileID)
+        #expect(settings.remoteDeviceProfiles.first(where: { $0.id == g10ProfileID })?.model == .g10sProBT)
+    }
 }

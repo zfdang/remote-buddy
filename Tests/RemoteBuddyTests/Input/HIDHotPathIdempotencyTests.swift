@@ -748,22 +748,6 @@ struct HIDHotPathIdempotencyTests {
         // Verifying mismatched identity fails cleanly.
         #expect(!bridge.bindVerifiedIdentity(UUID()))
 
-        // Forgotten Bluetooth identifiers are ignored without persisting.
-        let forgottenID = UUID()
-        let forgottenProfileID = harness.settings.registerBluetoothRemote(identifier: forgottenID, model: .rc001)
-        #expect(harness.settings.removeRemoteProfile(forgottenProfileID))
-        #expect(harness.settings.forgottenBluetoothIdentifiers.contains(forgottenID))
-        let forgottenBridge = BluetoothRemoteBridge(
-            settings: harness.settings,
-            delegate: model,
-            targetIdentifier: forgottenID,
-            scheduleReconnect: { _, _ in }
-        )
-        defer { forgottenBridge.stop() }
-        var forgottenMessages: [String] = []
-        #expect(model.registerBluetoothBridgeIfNeeded(forgottenBridge) { forgottenMessages.append($0) } == nil)
-        #expect(forgottenMessages.isEmpty)
-
         // New registration persists and logs created=true.
         var messages: [String] = []
         let profileID = try #require(

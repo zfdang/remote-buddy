@@ -61,17 +61,9 @@ extension AppSettings {
     }
 
     func uncommittedOnboardingRemoteProfileIDs() -> [UUID] {
-        if let configuration = onboardingReturnConfiguration {
-            let initialIDs = Set(configuration.initialRemoteProfileIDs)
-            return remoteDeviceProfiles.map(\.id).filter { !initialIDs.contains($0) }
-        }
-        let forgottenBluetooth = forgottenBluetoothIdentifiers
-        let forgottenHID = forgottenHIDFingerprints
-        return remoteDeviceProfiles.compactMap { profile in
-            let matchesForgottenBluetooth = profile.bluetoothIdentifier.map { forgottenBluetooth.contains($0) } ?? false
-            let matchesForgottenHID = profile.hidFingerprint.map { forgottenHID.contains($0) } ?? false
-            return (matchesForgottenBluetooth || matchesForgottenHID) ? profile.id : nil
-        }
+        guard let configuration = onboardingReturnConfiguration else { return [] }
+        let initialIDs = Set(configuration.initialRemoteProfileIDs)
+        return remoteDeviceProfiles.map(\.id).filter { !initialIDs.contains($0) }
     }
 
     func confirmedTransientOnboardingProfile() -> RemoteDeviceProfile? {
@@ -92,7 +84,7 @@ extension AppSettings {
         guard canDismissOnboarding, let configuration = onboardingReturnConfiguration else { return }
         resetVoiceShortcutToPrimary()
         for profileID in uncommittedOnboardingRemoteProfileIDs() {
-            _ = removeRemoteProfile(profileID, rememberAsForgotten: false)
+            _ = removeRemoteProfile(profileID)
         }
         if let initialModes = configuration.initialRemoteHIDInputModes {
             for index in remoteDeviceProfiles.indices
@@ -337,11 +329,9 @@ extension AppSettings {
     }
 
     private func finalizeTransientOnboardingRemotes() {
-        let confirmedProfiles = confirmedTransientOnboardingProfile().map { [$0] } ?? []
         for profileID in unconfirmedTransientRemoteProfileIDs() {
-            _ = removeRemoteProfile(profileID, rememberAsForgotten: false)
+            _ = removeRemoteProfile(profileID)
         }
-        unforgetRemotes(confirmedProfiles)
     }
 
     func restartOnboarding() {

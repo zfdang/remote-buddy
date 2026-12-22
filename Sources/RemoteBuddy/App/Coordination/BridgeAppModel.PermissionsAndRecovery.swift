@@ -243,13 +243,7 @@ extension BridgeAppModel {
             synchronizeBluetoothDiscovery()
             return
         }
-        if settings.allowsForgottenRemoteDuringActiveControlSetup,
-           let discovery = connections.discoveryBridge {
-            connections.discoveryBridge = nil
-            discovery.stop()
-            connections.states.removeValue(forKey: ObjectIdentifier(discovery))
-            startBluetoothDiscoveryIfNeeded()
-        } else if connections.discoveryBridge == nil {
+        if connections.discoveryBridge == nil {
             startBluetoothDiscoveryIfNeeded()
         } else {
             connections.discoveryBridge?.reconnectNow()

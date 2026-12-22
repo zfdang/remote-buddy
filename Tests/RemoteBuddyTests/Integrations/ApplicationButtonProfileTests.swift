@@ -127,8 +127,8 @@ struct ApplicationButtonProfileTests {
             == reloaded.configuredAction(for: .back, trigger: .singleClick))
 
         // Removing the non-selected or last remote resets cleanly without leaking profiles.
-        #expect(reloaded.removeRemoteProfile(g9n9nID, rememberAsForgotten: false))
-        #expect(reloaded.removeRemoteProfile(xiaomiID, rememberAsForgotten: false))
+        #expect(reloaded.removeRemoteProfile(g9n9nID))
+        #expect(reloaded.removeRemoteProfile(xiaomiID))
         #expect(reloaded.applicationButtonProfiles.isEmpty)
     }
 

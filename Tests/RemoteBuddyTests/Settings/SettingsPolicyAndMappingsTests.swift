@@ -6,47 +6,6 @@ import Testing
 @Suite("Settings pure-logic policies and mappings")
 @MainActor
 struct SettingsPolicyAndMappingsTests {
-    @Test func forgottenRemoteExclusionAndUnforgetLifecycle() {
-        let settings = AppSettings(defaults: EphemeralUserDefaults())
-        let btID = UUID()
-        let profileID = settings.registerBluetoothRemote(identifier: btID, model: .rc003)
-        settings.bindHIDFingerprint("hid-rc003-1", to: profileID)
-        settings.completeOnboarding()
-
-        #expect(settings.removeRemoteProfile(profileID, rememberAsForgotten: true))
-        #expect(settings.forgottenBluetoothIdentifiers.contains(btID))
-        #expect(settings.forgottenHIDFingerprints.contains("hid-rc003-1"))
-        #expect(settings.excludedForgottenBluetoothIdentifiers().contains(btID))
-        #expect(settings.excludedForgottenHIDFingerprints().contains("hid-rc003-1"))
-        #expect(!settings.allowsSetupCandidate(bluetoothIdentifier: btID, model: .rc003))
-        #expect(!settings.allowsSetupCandidate(hidFingerprint: "hid-rc003-1", model: .rc003))
-
-        // During active Xiaomi setup, a forgotten RC003 candidate is re-allowed for discovery.
-        settings.onboardingCompletedVersion = 0
-        settings.setOnboardingControlSource(.xiaomiRemote)
-        settings.setOnboardingStep(.remote)
-        #expect(settings.allowsSetupCandidate(bluetoothIdentifier: btID, model: .rc003))
-        #expect(settings.allowsSetupCandidate(hidFingerprint: "hid-rc003-1", model: .rc003))
-        #expect(!settings.excludedForgottenBluetoothIdentifiers().contains(btID))
-        #expect(!settings.excludedForgottenHIDFingerprints().contains("hid-rc003-1"))
-
-        // Switching to Chromecast setup keeps the forgotten Xiaomi remote excluded.
-        settings.setOnboardingControlSource(.chromecastRemote)
-        #expect(!settings.allowsSetupCandidate(bluetoothIdentifier: btID, model: .rc003))
-        #expect(settings.excludedForgottenBluetoothIdentifiers().contains(btID))
-
-        // Unforgetting clears both Bluetooth and HID exclusion entries.
-        let restored = RemoteDeviceProfile(
-            model: .rc003,
-            bluetoothIdentifier: btID,
-            hidFingerprint: "hid-rc003-1",
-            mappings: AppSettings.defaultMappings(for: .rc003)
-        )
-        settings.unforgetRemotes([restored])
-        #expect(!settings.forgottenBluetoothIdentifiers.contains(btID))
-        #expect(!settings.forgottenHIDFingerprints.contains("hid-rc003-1"))
-    }
-
     @Test func directPassthroughDisablesSecondaryTriggersAndRejectsUnsupportedButtons() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)

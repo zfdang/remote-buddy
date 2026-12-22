@@ -777,7 +777,6 @@ struct RuntimePermissionDiagnosticsTests {
             allowedLocationIDs: nil,
             targets: [],
             compatibleHIDIdentities: [],
-            excludedDiscoveryFingerprints: [],
             monitoringPermissions: granted.monitoringPermissions
         )
         model.started = true

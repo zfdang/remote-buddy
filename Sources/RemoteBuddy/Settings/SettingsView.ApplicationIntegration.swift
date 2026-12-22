@@ -563,14 +563,12 @@ private struct ApplicationIntegrationsContentView: View {
             Text(localization.text("application_integration.voice_mode.section_title"))
                 .font(.subheadline.weight(.semibold))
 
-            Text(localization.text(
-                entry.isNativeVoiceActive
-                    ? "application_integration.voice_mode.mic_hint"
-                    : "application_integration.voice_mode.description_off"
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            if entry.isNativeVoiceActive {
+                Text(localization.text("application_integration.voice_mode.mic_hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if showsShortcutControls, let shortcut = effectiveShortcut {
                 HStack(alignment: .center, spacing: 8) {

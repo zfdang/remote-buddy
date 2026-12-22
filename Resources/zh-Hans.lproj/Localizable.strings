@@ -1124,7 +1124,6 @@
 "application_integration.focus.detail.off" = "已关闭自动聚焦；按语音键时直接触发语音输入。";
 "application_integration.voice_mode.section_title" = "语音模式集成";
 "application_integration.voice_mode.toggle_label" = "启用应用原生语音模式";
-"application_integration.voice_mode.description_off" = "关闭时沿用全局语音工具；开启后将直接触发此应用的内置语音模式。";
 "application_integration.voice_mode.mic_hint" = "请在该应用或系统设置中将麦克风设为 Remote Buddy Mic。";
 "application_integration.voice_mode.shortcut_label" = "触发快捷键";
 "application_integration.voice_mode.change_shortcut" = "修改快捷键";

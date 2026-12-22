@@ -33,6 +33,32 @@ struct G10SProBTVoiceTests {
         }
     }
 
+    @Test func controlBeforeHIDDoesNotCloseTheNewStream() {
+        let fixture = Fixture()
+        defer { fixture.bridge.stop() }
+        fixture.bridge.simulateControlPacketForTesting(Data([4, 3, 2, 5]))
+        fixture.clock.advance(to: 30)
+        fixture.bridge.handleHIDVoiceSearchFallback()
+        fixture.clock.advance(to: 200)
+        #expect(fixture.commands.isEmpty)
+        #expect(fixture.bridge.streaming)
+        fixture.bridge.handleHIDVoiceSearchFallback()
+        fixture.clock.advance(to: 350)
+        #expect(fixture.commands == [Data([0x0D, 5])])
+    }
+
+    @Test func audioBeforeControlDoesNotCountAsTwoPresses() {
+        let fixture = Fixture()
+        defer { fixture.bridge.stop() }
+        fixture.bridge.handleHIDVoiceSearchFallback()
+        fixture.bridge.handleAudio(Data(repeating: 0, count: 128))
+        fixture.clock.advance(to: 20)
+        fixture.bridge.simulateControlPacketForTesting(Data([4, 3, 2, 5]))
+        fixture.clock.advance(to: 200)
+        #expect(fixture.commands.isEmpty)
+        #expect(fixture.bridge.activeStreamSessionID == 5)
+    }
+
     @Test func voiceSearchRequiresMatchingProfileAndFingerprint() {
         let fixture = Fixture()
         defer { fixture.bridge.stop() }
@@ -48,8 +74,10 @@ struct G10SProBTVoiceTests {
         press(nil, "unbound")
         press(hidOnly, "other")
         press(fixture.profileID, "other")
-        #expect(fixture.bridge.g10VoiceSearchFallbackWorkItem == nil)
+        fixture.clock.advance(to: 150)
+        #expect(fixture.commands.isEmpty)
         press(fixture.profileID, "bound")
-        #expect(fixture.bridge.g10VoiceSearchFallbackWorkItem != nil)
+        fixture.clock.advance(to: 300)
+        #expect(fixture.commands == [Data([0x0C, 0])])
     }
 }

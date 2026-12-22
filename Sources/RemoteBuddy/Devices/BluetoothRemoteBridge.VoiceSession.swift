@@ -35,13 +35,38 @@ extension BluetoothRemoteBridge {
         microphoneOpened = true
         hostMicrophoneOpenSentAt = nowUptime()
         hostMicrophoneOpenUsedCaptureMode = useCaptureMode
-        if useCaptureMode {
+        if candidateFamily == .g10sProBT {
+            scheduleG10MicrophoneOpenTimeout(generation: generation)
+        } else if useCaptureMode {
             cancelMicrophoneOpenFallback()
         } else {
             scheduleCaptureModeMicrophoneOpenFallback()
         }
         AppLogger.shared.write("ATVV MIC_OPEN host_request mode=\(useCaptureMode ? "capture" : "playback")")
         return true
+    }
+
+    // A successful BLE write does not guarantee that the remote started its microphone.
+    private func scheduleG10MicrophoneOpenTimeout(generation: UInt64) {
+        cancelMicrophoneOpenFallback()
+        let sentAt = hostMicrophoneOpenSentAt
+        microphoneOpenFallback = scheduleMicrophoneClose(ATVVProtocol.hostOpenAnswerWindow) { [weak self] in
+            guard let self, self.currentGeneration() == generation,
+                  self.hostMicrophoneOpenSentAt == sentAt else { return }
+            self.expireG10MicrophoneOpenIfNeeded()
+        }
+    }
+
+    private func expireG10MicrophoneOpenIfNeeded() {
+        guard candidateFamily == .g10sProBT, microphoneOpened, !streaming, !microphoneClosePending,
+              let sentAt = hostMicrophoneOpenSentAt,
+              nowUptime() >= sentAt + ATVVProtocol.hostOpenAnswerWindow else { return }
+        // Close the host request, not the previous physical session. The normal close path
+        // suppresses late audio and retries failed writes.
+        sessionID = ATVVProtocol.hostOpenedStreamID
+        _ = requestMicrophoneClose()
+        clearHostMicrophoneOpenRequest()
+        AppLogger.shared.write("ATVV MIC_OPEN timeout reason=g10_no_audio")
     }
 
     /// Resends `MIC_OPEN` in Capture mode when the Playback-mode request got no `AUDIO_START`.
@@ -1040,6 +1065,7 @@ extension BluetoothRemoteBridge {
                   self.capabilitiesConfirmed
             else { return }
             self.g10VoiceSearchFallback = nil
+            self.expireG10MicrophoneOpenIfNeeded()
             if self.streaming {
                 let closed = self.requestMicrophoneClose()
                 AppLogger.shared.write("ATVV MIC_CLOSE requested reason=g10_hid_search_fallback written=\(closed)")

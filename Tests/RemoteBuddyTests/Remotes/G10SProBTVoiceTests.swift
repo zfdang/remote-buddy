@@ -33,6 +33,41 @@ struct G10SProBTVoiceTests {
         }
     }
 
+    @Test func unansweredOpenTimesOutRejectsLateAudioAndAllowsRetry() {
+        let fixture = Fixture()
+        defer { fixture.bridge.stop() }
+        fixture.bridge.handleHIDVoiceSearchFallback()
+        fixture.clock.advance(to: 150)
+        #expect(fixture.bridge.isMicrophoneOpen)
+        fixture.clock.advance(to: 1_700)
+        #expect(!fixture.bridge.isMicrophoneOpen)
+        #expect(fixture.bridge.hostMicrophoneOpenSentAt == nil)
+        #expect(fixture.commands == [Data([0x0C, 0]), Data([0x0D, 0])])
+        fixture.bridge.simulateControlPacketForTesting(Data([4, 3, 2, 6]))
+        fixture.bridge.handleAudio(Data(repeating: 0, count: 128))
+        #expect(!fixture.bridge.streaming)
+        fixture.bridge.handleHIDVoiceSearchFallback()
+        fixture.clock.advance(to: 1_900)
+        #expect(fixture.commands.last == Data([0x0C, 0]))
+        #expect(fixture.bridge.isMicrophoneOpen)
+    }
+
+    @Test func firstAudioOrControlCancelsOpenTimeout() {
+        for implicitStart in [false, true] {
+            let fixture = Fixture()
+            defer { fixture.bridge.stop() }
+            #expect(fixture.bridge.requestMicrophoneOpen())
+            if implicitStart {
+                fixture.bridge.handleAudio(Data(repeating: 0, count: 128))
+            } else {
+                fixture.bridge.simulateControlPacketForTesting(Data([4, 3, 2, 6]))
+            }
+            fixture.clock.advance(to: 2_000)
+            #expect(fixture.bridge.streaming)
+            #expect(fixture.commands == [Data([0x0C, 0])])
+        }
+    }
+
     @Test func controlBeforeHIDDoesNotCloseTheNewStream() {
         let fixture = Fixture()
         defer { fixture.bridge.stop() }

@@ -220,6 +220,7 @@ extension BridgeAppModel {
             voiceSession.bluetoothVoiceTraceModel = model
             voiceSession.bluetoothVoiceDecodedBatchCount = 0
             voiceSession.bluetoothVoiceDecodedSampleCount = 0
+            voiceSession.bluetoothVoiceHasNonZeroSample = false
             resetCurrentVoiceSampleReceipt()
             voiceSession.bluetoothVoiceEnqueueFailureCount = 0
             voiceSession.bluetoothVoiceTraceRoute = "none"
@@ -248,6 +249,10 @@ extension BridgeAppModel {
                     smartToggle.cancelSegmentTimers()
                     scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
                     startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+                }
+                if voiceTapSession.isEnabled, voiceTapSession.phase == .idle {
+                    _ = voiceTapSession.startVoice()
+                    beginVoiceSessionIfNeeded()
                 }
                 AppLogger.shared.write(
                     "G9N9N SMART_TOGGLE reopened trace=\(voiceSession.activeBluetoothVoiceTraceID ?? 0)"
@@ -343,13 +348,13 @@ extension BridgeAppModel {
     }
 
     private var hasReceivedAudioInCurrentBluetoothPress: Bool {
-        voiceSession.bluetoothVoiceDecodedSampleCount > 0 ||
-            voiceSession.pendingStart.audio.bufferedSampleCount > 0 ||
-            voiceSession.commandAudio.bufferedSampleCount > 0
+        voiceSession.bluetoothVoiceHasNonZeroSample
     }
 
     private func supportsDelayedZeroAudioShortTap(for bridge: BluetoothRemoteBridge) -> Bool {
-        bridge.deviceInformation.hidVersion == 0x011B
+        bridge.deviceInformation.hidVersion == 0x011B ||
+            bridge.prefersCaptureModeMicrophoneOpen ||
+            settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: bridge.deviceIdentifier)
     }
 
 
@@ -454,6 +459,11 @@ extension BridgeAppModel {
             switch smartToggle.phase {
             case .handsFreeActive, .closing: wasHandsFree = true
             default: wasHandsFree = false
+            }
+            if case .handsFreeActive = smartToggle.phase,
+               stop.reason == .disconnected,
+               bridge.prefersCaptureModeMicrophoneOpen {
+                interruptedHandsFreeBridge = bridge
             }
             if wasHandsFree, stop.reason == .remoteNotification {
                 smartToggle.lastHandsFreeStop = (identifier, stop.at)
@@ -571,6 +581,12 @@ extension BridgeAppModel {
 
     func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {
         guard let identifier = bridge.deviceIdentifier else { return }
+        if (identifier == voiceSession.pendingStart.identifier ||
+            identifier == voiceSession.activeDeviceIdentifier),
+           !voiceSession.bluetoothVoiceHasNonZeroSample,
+           samples.contains(where: { $0 != 0 }) {
+            voiceSession.bluetoothVoiceHasNonZeroSample = true
+        }
         if identifier == voiceSession.pendingStart.identifier {
             let appendResult = voiceSession.pendingStart.appendPreservingOrder(samples)
             if appendResult.accepted {

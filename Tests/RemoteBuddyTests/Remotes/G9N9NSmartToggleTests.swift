@@ -1719,4 +1719,96 @@ struct G9N9NSmartToggleTests {
         #expect(raceModel.isStreaming)
         #expect(raceKeyEdges() == [true, false])
     }
+
+    /// Regression for 2026-12-22 15:04:45: on A3 / 26.5 (Capture mode), a quick tap can
+    /// stream ~1.28 s of exact all-zero digital silence before emitting `00 02`. Because no
+    /// non-zero microphone audio was received, it must reopen hands-free rather than stop as hold.
+    @Test func captureModeDelayedAllZeroShortTapReopensHandsFree() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+        let identifier = try #require(bridge.deviceIdentifier)
+        bridge.deviceInformation.hidVersion = 0x0110
+        bridge.prefersCaptureModeMicrophoneOpen = true
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x7D]))
+        await flushAudio()
+        model.bluetoothBridge(bridge, didDecode: Array(repeating: Int16(0), count: 480))
+        clock.advance(to: 2_278)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+
+        #expect(model.smartToggle.isAwaitingReopen)
+        clock.advance(to: 2_398)
+        #expect(writtenCommands() == [Data([0x0C, 0x01])])
+        clock.advance(to: 2_680)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x7E]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: identifier))
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true])
+    }
+
+    /// Regression for 2026-12-22 14:57:51: real BLE disconnect delivers `didStopVoice(.disconnected)`
+    /// BEFORE `didChange(.reconnecting)`. Hands-free must still record the interrupted bridge and
+    /// resume both Capture mic open and a fresh tap-mode start pulse after reconnect.
+    @Test func realOrderDisconnectDuringHandsFreeResumesCaptureAndTapModeAfterReconnect() async throws {
+        let fixture = try makeSmartToggleFixture(
+            voiceButtonMode: .smartToggle,
+            tapModeEnabled: true
+        )
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+        let identifier = try #require(bridge.deviceIdentifier)
+        bridge.prefersCaptureModeMicrophoneOpen = true
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x74]))
+        await flushAudio()
+        clock.advance(to: 1_200)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_320)
+        clock.advance(to: 1_600)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x75]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: identifier))
+        #expect(keyEdges() == [true, false])
+
+        // Real CoreBluetooth disconnect order: resetSession(.disconnected) runs BEFORE didChange(.reconnecting).
+        clock.advance(to: 5_000)
+        bridge.resetSession(reason: .disconnected)
+        await flushAudio()
+        model.bluetoothBridge(bridge, didChange: .reconnecting)
+        clock.advance(to: 5_400)
+        #expect(!model.smartToggle.isActive)
+        #expect(keyEdges() == [true, false, true, false])
+
+        // Reconnect succeeds -> sends 0C 01 and emits a fresh start tap when remote reopens.
+        bridge.lifecycle = .ready(2)
+        bridge.capabilities = ATVVCapabilities(
+            version: 0x0100, codecs: 2, interaction: 3,
+            frameSize: 240, selectedCodec: 2, sampleRate: 16_000
+        )
+        bridge.capabilitiesConfirmed = true
+        clock.advance(to: 9_000)
+        model.bluetoothBridge(bridge, didChange: .ready("Chromecast Remote"))
+        #expect(model.smartToggle.isAwaitingReopen)
+        #expect(writtenCommands().last == Data([0x0C, 0x01]))
+
+        clock.advance(to: 9_280)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x76]))
+        await flushAudio()
+        clock.advance(to: 9_600)
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: identifier))
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true, false, true, false, true, false])
+    }
 }

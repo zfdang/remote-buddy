@@ -23,6 +23,7 @@ final class VoiceSessionRuntime {
     var bluetoothVoiceTraceModel: RemoteModel = .unknown
     var bluetoothVoiceDecodedBatchCount = 0
     var bluetoothVoiceDecodedSampleCount = 0
+    var bluetoothVoiceHasNonZeroSample = false
     var bluetoothVoiceEnqueueFailureCount = 0
     var bluetoothVoiceTraceRoute = "none"
     var bluetoothVoiceTailDiagnostics = BluetoothVoiceTailDiagnostics()
@@ -36,6 +37,7 @@ final class VoiceSessionRuntime {
         loggedBluetoothVoiceAudioDeviceIdentifier = nil
         bluetoothVoiceDecodedBatchCount = 0
         bluetoothVoiceDecodedSampleCount = 0
+        bluetoothVoiceHasNonZeroSample = false
         isActive = true
     }
 

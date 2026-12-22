@@ -256,24 +256,21 @@ final class ATVVAudioDecoder {
         frameNumber: UInt16? = nil,
         ignoreContiguousZeroSync: Bool = false
     ) -> Bool {
+        let delay = accumulator.pending.isEmpty ? 0 : 1
         if ignoreContiguousZeroSync, let frameNumber, frameNumber != 0 || sawNonZeroSyncFrame {
             sawNonZeroSyncFrame = true
             let delta = Int(Int16(bitPattern: frameNumber &- decodedFrameIndex))
-            if delta < 0 && delta >= -16 {
-                // Stale AudioSync for an already-decoded frame; discard instead of corrupting a later frame.
-                return false
-            }
-            if delta >= 0 && delta <= 16 {
-                if hasDecodedFrame && predictor == 0 && stepIndex == 0 {
+            if predictor == 0 && stepIndex == 0 {
+                if delta < 0 && (delta >= -16 || hasDecodedFrame) {
+                    // Stale zero AudioSync for an already-decoded frame; discard instead of resetting decoder state.
+                    return false
+                }
+                if delta >= 0 && delta <= 16 && hasDecodedFrame {
                     ignoredContiguousZeroSyncCount += 1
                     return false
                 }
-                pendingSync = (predictor, stepIndex)
-                framesBeforeSync = delta
-                return true
             }
             if delta > 16 {
-                let delay = accumulator.pending.isEmpty ? 0 : 1
                 pendingSync = (predictor, stepIndex)
                 framesBeforeSync = delay
                 decodedFrameIndex = frameNumber &- UInt16(delay)
@@ -282,7 +279,7 @@ final class ATVVAudioDecoder {
         }
 
         pendingSync = (predictor, stepIndex)
-        framesBeforeSync = accumulator.pending.isEmpty ? 0 : 1
+        framesBeforeSync = delay
         return true
     }
 

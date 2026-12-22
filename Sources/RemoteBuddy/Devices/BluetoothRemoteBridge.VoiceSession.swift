@@ -937,6 +937,7 @@ extension BluetoothRemoteBridge {
             sampleRate: capabilities.sampleRate,
             frameFormat: capabilities.frameFormat,
             gainDB: gain,
+            removeDC: candidateFamily == .g10sProBT,
             onDecoded: { [weak self] samples in
                 guard let self else { return }
                 self.delegate?.bluetoothBridge(self, didDecode: samples)

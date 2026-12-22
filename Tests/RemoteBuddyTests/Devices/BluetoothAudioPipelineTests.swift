@@ -43,6 +43,33 @@ struct BluetoothAudioPipelineTests {
         #expect(!pipeline.hasPendingVoiceWork)
     }
 
+    @Test func partialTailUsesSameDCFilterAndHistoryAsFullFrames() {
+        let queue = DispatchQueue(label: "test.audio.dc-tail")
+        let deliveries = AudioDeliveries()
+        let pipeline = BluetoothAudioPipeline(queue: queue, deliver: { deliveries.enqueue($0) })
+        let bytes = Data(repeating: 0, count: 128 + 32)
+        for removeDC in [true, false] {
+            var frames: [[Int16]] = []
+            #expect(pipeline.beginStream {})
+            pipeline.synchronize(predictor: 16_000, stepIndex: 0)
+            #expect(pipeline.append(bytes, frameSize: 128, gainDB: 0, removeDC: removeDC) {
+                frames.append($0)
+            })
+            pipeline.endStream(frameSize: 128, gainDB: 0, removeDC: removeDC,
+                               onDecoded: { frames.append($0) }, onStop: {})
+            queue.sync {}
+            deliveries.run()
+
+            let reference = ATVVAudioDecoder()
+            reference.beginStream()
+            reference.synchronize(predictor: 16_000, stepIndex: 0)
+            let continuous = reference.append(bytes, frameSize: bytes.count, frameFormat: .rawADPCM,
+                                              gainDB: 0, removeDC: removeDC)
+            #expect(frames.map(\.count) == [256, 64])
+            #expect(frames.flatMap { $0 } == continuous.first)
+        }
+    }
+
     @Test func normalStopDrainsPriorFramesBeforeNextStart() {
         let queue = DispatchQueue(label: "test.audio.order")
         let deliveries = AudioDeliveries()

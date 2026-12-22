@@ -445,6 +445,7 @@ extension HIDRemoteMonitor {
                     fingerprint: fingerprint
                 ) else {
                     t1Adapter?.resetReportState()
+                    g10sAdapter?.resetReportState()
                     clearT1PassthroughTracking()
                     diagnosticLogger("HID REPORT rejected reason=device_activation_failed path=\(path.logName)")
                     return
@@ -573,25 +574,43 @@ extension HIDRemoteMonitor {
         return result
     }
 
+    nonisolated static func productNameMatchesFamily(
+        _ family: RemoteProtocolFamily,
+        productName: String?
+    ) -> Bool {
+        switch family {
+        case .t1Remote:
+            return T1RemoteProtocol.isCandidateName(productName)
+        case .g10sProBT:
+            return G10SProBTProtocol.isCandidateName(productName)
+        case .xiaomi, .googleATVV:
+            return true
+        }
+    }
+
     nonisolated static func matchesProtocolFamily(
         _ family: RemoteProtocolFamily,
         identity: RemoteHIDIdentity,
         fingerprint: String,
+        productName: String? = nil,
         profiles: [RemoteDeviceProfile]
     ) -> Bool {
-        let matching = profiles.filter {
-            RemoteCatalog.descriptor(for: $0.model).protocolFamily == family &&
-                $0.hidFingerprint == fingerprint
+        let profilesForFingerprint = profiles.filter { $0.hidFingerprint == fingerprint }
+        if !profilesForFingerprint.isEmpty {
+            return profilesForFingerprint.contains { profile in
+                guard RemoteCatalog.descriptor(for: profile.model).protocolFamily == family else {
+                    return false
+                }
+                return (profile.compatibleHIDBinding?.identity == identity &&
+                    profile.compatibleHIDBinding?.fingerprint == fingerprint) ||
+                    (profile.compatibleHIDBinding == nil &&
+                        RemoteCatalog.descriptor(for: profile.model).standardHIDIdentity == identity)
+            }
         }
-        if RemoteCatalog.standardHIDIdentities(for: [family]).contains(identity), matching.isEmpty {
-            return true
+        guard RemoteCatalog.standardHIDIdentities(for: [family]).contains(identity) else {
+            return false
         }
-        return matching.contains { profile in
-            (profile.compatibleHIDBinding?.identity == identity &&
-             profile.compatibleHIDBinding?.fingerprint == fingerprint) ||
-                (profile.compatibleHIDBinding == nil &&
-                 RemoteCatalog.descriptor(for: profile.model).standardHIDIdentity == identity)
-        }
+        return productNameMatchesFamily(family, productName: productName)
     }
 
     func resolvedReportFamily(
@@ -602,10 +621,14 @@ extension HIDRemoteMonitor {
             return (.googleATVV, metadata.identity?.googleRemoteModel)
         }
         guard !isGoogleCandidateIdentity(device, metadata: metadata) else { return nil }
+        if enabledFamilies.contains(.g10sProBT), isG10SProBTDevice(device, metadata: metadata) {
+            return (.g10sProBT, nil)
+        }
         if enabledFamilies.contains(.t1Remote), isT1Device(device, metadata: metadata) {
             return (.t1Remote, nil)
         }
-        guard !isT1CandidateIdentity(device, metadata: metadata) else { return nil }
+        guard !isT1CandidateIdentity(device, metadata: metadata),
+              !isG10SProBTCandidateIdentity(device, metadata: metadata) else { return nil }
         return (.xiaomi, nil)
     }
 
@@ -618,7 +641,8 @@ extension HIDRemoteMonitor {
             fingerprint: Self.fingerprint(for: device),
             identity: RemoteHIDIdentity.read(from: device),
             locationID: Self.locationID(for: device),
-            reportDescriptor: IOHIDDeviceGetProperty(device, kIOHIDReportDescriptorKey as CFString) as? Data
+            reportDescriptor: IOHIDDeviceGetProperty(device, kIOHIDReportDescriptorKey as CFString) as? Data,
+            productName: RemoteHIDIdentity.readProductName(from: device)
         )
         cachedDeviceMetadata[key] = resolved
         return resolved
@@ -637,6 +661,25 @@ extension HIDRemoteMonitor {
             .googleATVV,
             identity: identity,
             fingerprint: fingerprint,
+            productName: resolved.productName,
+            profiles: settings.remoteDeviceProfiles
+        )
+    }
+
+    func isG10SProBTCandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+        guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
+        return identity == .g10sProBT || settings.compatibleHIDIdentities(for: [.g10sProBT]).contains(identity)
+    }
+
+    func isG10SProBTDevice(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+        let resolved = metadata ?? self.metadata(for: device)
+        guard let fingerprint = resolved.fingerprint,
+              let identity = resolved.identity else { return false }
+        return Self.matchesProtocolFamily(
+            .g10sProBT,
+            identity: identity,
+            fingerprint: fingerprint,
+            productName: resolved.productName,
             profiles: settings.remoteDeviceProfiles
         )
     }
@@ -654,6 +697,7 @@ extension HIDRemoteMonitor {
             .t1Remote,
             identity: identity,
             fingerprint: fingerprint,
+            productName: resolved.productName,
             profiles: settings.remoteDeviceProfiles
         )
     }

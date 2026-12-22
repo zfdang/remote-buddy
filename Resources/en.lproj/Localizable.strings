@@ -796,6 +796,9 @@
 "common_phrases.key.power" = "Power";
 "common_phrases.key.input" = "Input";
 "common_phrases.key.star" = "Star";
+"common_phrases.key.play_pause" = "Play / Pause";
+"common_phrases.key.page_up" = "Page Up";
+"common_phrases.key.page_down" = "Page Down";
 "common_phrases.unassigned" = "Unassigned";
 "common_phrases.add" = "Add";
 "common_phrases.import" = "Import Backup";
@@ -1269,6 +1272,36 @@
 "connection.device_guide.t1.voice.detail" = "Press and release Voice to speak hands-free, then press once more to stop. Automatic keepalive caps sessions at ~%1$@ minutes to avoid battery drain (configurable in General).";
 "connection.device_guide.t1.hold_compat.title" = "Works with hold-to-talk voice tools";
 "connection.device_guide.t1.hold_compat.detail" = "Remote Buddy holds your tool’s voice shortcut while streaming and releases on stop, so no continuous physical hold is required.";
+
+/* G10S Pro BT */
+"remote.button.short.page_up" = "PgUp";
+"remote.button.short.page_down" = "PgDn";
+"remote.button.short.delete" = "DEL";
+"remote.button.full.page_up" = "Page Up";
+"remote.button.full.page_down" = "Page Down";
+"remote.button.full.delete" = "Delete";
+"remote.device.model.g10s_pro_bt" = "G10S Pro BT";
+"remote.catalog.g10sProBT.title" = "G10S Pro BT Air Mouse Remote";
+"button_mapping.g10s.subtitle" = "Click any front-panel button to customize; press and release Voice to start talking, then press again to stop (air mouse movement and cursor toggle stay native)";
+"g10s.remote.airmouse_note" = "Back (short press) and Home (long press) share one physical key; long-press Menu toggles the backlight locally. The Air Mouse toggle button switches OK to left-click and stays native.";
+"onboarding.control_source.g10s_pro_bt.title" = "G10S Pro BT Air Mouse Remote";
+"onboarding.control_source.g10s_pro_bt.detail" = "Front-panel buttons customizable; tap Voice to start speaking and tap again to stop. Gyro air mouse stays native.";
+"onboarding.remote.g10s_pairing.title" = "Pair a G10S Pro BT (G10_REMOTE)";
+"onboarding.remote.g10s_pairing.first" = "Open System Settings → Bluetooth and keep the remote near your Mac.";
+"onboarding.remote.g10s_pairing.second" = "Hold OK + Back together until the indicator flashes to enter Bluetooth pairing mode.";
+"onboarding.remote.g10s_pairing.third" = "Connect “G10_REMOTE” in System Settings, then press OK or an arrow key.";
+"onboarding.controls.g10s.detail" = "Press three different customizable buttons on the G10S Pro BT, such as Back, Menu, Volume, Mute, or Play/Pause.";
+"onboarding.voice_prompt.g10s.tap" = "Press and release the G10S Pro BT voice button to start speaking, then press it once more to stop (tap conversion enabled).";
+"onboarding.voice_prompt.g10s.hold" = "Press and release the G10S Pro BT voice button to start speaking, then press it once more to stop (Remote Buddy holds the voice shortcut for you while speaking).";
+"g10s.remote.unconfirmed_identity" = "The Bluetooth PnP identity could not be confirmed as a compatible G10S Pro BT.";
+"g10s.remote.microphone_refused" = "The G10S Pro BT remote refused to open its microphone. Pair it again in Bluetooth settings and retry.";
+"connection.device_guide.badge.g10s_toggle" = "Tap Hands-Free";
+"connection.device_guide.g10s.voice.title" = "Press once to start, press again to stop (~%1$@ min cap)";
+"connection.device_guide.g10s.voice.detail" = "Press and release Voice to speak hands-free, then press once more to stop. Automatic keepalive caps sessions at ~%1$@ minutes to avoid battery drain (configurable in General).";
+"connection.device_guide.g10s.shared_keys.title" = "Hardware shared keys & backlight";
+"connection.device_guide.g10s.shared_keys.detail" = "Short-press Home/Back sends Back and long-press sends Home; long-press Menu toggles the hardware backlight locally without sending a key event.";
+"connection.device_guide.g10s.airmouse.title" = "Native air mouse & media suppression";
+"connection.device_guide.g10s.airmouse.detail" = "The Air Mouse toggle button switches OK to left-click locally and stays native. Volume, Mute, and Play/Pause are intercepted while Remote Buddy is running.";
 "connection.device_guide.g9n9n.led.title" = "Bottom white LED indicates active voice streaming";
 "connection.device_guide.g9n9n.led.detail" = "Whenever the remote microphone is open and transmitting audio in either mode, the white LED near the bottom stays lit and turns off when stopped.";
 "connection.device_guide.g9n9n.limit.title" = "Both modes exceed 60s (~%1$@ min safety limit)";

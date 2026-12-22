@@ -793,6 +793,9 @@
 "common_phrases.key.power" = "电源";
 "common_phrases.key.input" = "信源";
 "common_phrases.key.star" = "星号";
+"common_phrases.key.play_pause" = "播放 / 暂停";
+"common_phrases.key.page_up" = "向上翻页";
+"common_phrases.key.page_down" = "向下翻页";
 "common_phrases.unassigned" = "未分配";
 "common_phrases.add" = "新增";
 "common_phrases.import" = "导入备份";
@@ -1271,6 +1274,36 @@
 "connection.device_guide.t1.voice.detail" = "轻按语音键并松手即可免提说话，再按一次语音键停止；系统会在后台自动保活收音，最长约 %1$@ 分钟自动停麦以防忘记关麦耗电（可在「通用」中设置）。";
 "connection.device_guide.t1.hold_compat.title" = "自动兼容按住说话类语音工具";
 "connection.device_guide.t1.hold_compat.detail" = "收音期间遥控搭子会全程替你按住语音工具快捷键并在停麦时松开，无需持续按住遥控器。";
+
+/* G10S Pro BT */
+"remote.button.short.page_up" = "上翻";
+"remote.button.short.page_down" = "下翻";
+"remote.button.short.delete" = "删除";
+"remote.button.full.page_up" = "向上翻页键";
+"remote.button.full.page_down" = "向下翻页键";
+"remote.button.full.delete" = "删除键";
+"remote.device.model.g10s_pro_bt" = "G10S Pro BT";
+"remote.catalog.g10sProBT.title" = "G10S Pro BT 飞鼠语音遥控器";
+"button_mapping.g10s.subtitle" = "点击正面任意按键即可自定义；语音键按一下松开开始说话，再按一下结束（飞鼠移动与飞鼠开关保持系统原生行为）";
+"g10s.remote.airmouse_note" = "返回（短按）与主页（长按）共用同一实体键；菜单键长按会本地切换背光。飞鼠开关在硬件层面切换确认键为鼠标左键，保持原生行为。";
+"onboarding.control_source.g10s_pro_bt.title" = "G10S Pro BT 飞鼠语音遥控器";
+"onboarding.control_source.g10s_pro_bt.detail" = "正面按键支持自定义；语音键按一下松开开始说话，再按一下结束；陀螺仪飞鼠保持原生。";
+"onboarding.remote.g10s_pairing.title" = "配对 G10S Pro BT（G10_REMOTE）";
+"onboarding.remote.g10s_pairing.first" = "打开「系统设置 → 蓝牙」，将遥控器靠近 Mac。";
+"onboarding.remote.g10s_pairing.second" = "同时长按确认（OK）+ 返回键，直到指示灯闪烁进入蓝牙配对状态。";
+"onboarding.remote.g10s_pairing.third" = "在蓝牙列表中连接「G10_REMOTE」，连接后短按确认键或方向键测试。";
+"onboarding.controls.g10s.detail" = "在 G10S Pro BT 正面连续按下三个不同的可映射按键，例如返回、菜单、音量、静音或播放/暂停键。";
+"onboarding.voice_prompt.g10s.tap" = "按一下 G10S Pro BT 语音键并松开开始说话，说完后再按一下结束（已自动开启点按转换）。";
+"onboarding.voice_prompt.g10s.hold" = "按一下 G10S Pro BT 语音键并松开开始说话，说完后再按一下结束（期间遥控搭子会全程替你按住语音键）。";
+"g10s.remote.unconfirmed_identity" = "无法确认蓝牙 PnP 标识为兼容的 G10S Pro BT 遥控器。";
+"g10s.remote.microphone_refused" = "G10S Pro BT 遥控器拒绝开启麦克风。请在系统蓝牙设置中重新配对后重试。";
+"connection.device_guide.badge.g10s_toggle" = "点按免提收音";
+"connection.device_guide.g10s.voice.title" = "按一下开始、再按一次停止（约 %1$@ 分钟安全上限）";
+"connection.device_guide.g10s.voice.detail" = "轻按语音键并松手即可免提说话，再按一次语音键停止；系统会在后台自动保活收音，最长约 %1$@ 分钟自动停麦以防忘记关麦耗电（可在「通用」中设置）。";
+"connection.device_guide.g10s.shared_keys.title" = "硬件共用键与背光";
+"connection.device_guide.g10s.shared_keys.detail" = "主页/返回共用同一物理键（短按发送返回、长按发送主页）；菜单键长按仅在硬件侧切换背光，不上报键码。";
+"connection.device_guide.g10s.airmouse.title" = "原生飞鼠与媒体键拦截";
+"connection.device_guide.g10s.airmouse.detail" = "飞鼠开关键在硬件侧切换确认键为鼠标左键并保持原生行为。运行遥控搭子期间，音量、静音和播放/暂停键会被接管拦截。";
 "connection.device_guide.g9n9n.led.title" = "底部白灯常亮表示正在传输语音";
 "connection.device_guide.g9n9n.led.detail" = "无论智能切换还是长按说话，只要遥控器麦克风正在开启传输语音，底部白色指示灯就会亮起，停止后熄灭。";
 "connection.device_guide.g9n9n.limit.title" = "两种模式均突破 60 秒（单次上限约 %1$@ 分钟）";

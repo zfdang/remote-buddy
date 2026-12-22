@@ -161,6 +161,7 @@ enum OnboardingScreenshotRenderer {
         if requestedPurpose != .initialSetup {
             let previewModel: RemoteModel = switch controlSource {
             case .t1Remote: .t1Remote
+            case .g10sProBT: .g10sProBT
             case .chromecastRemote: .chromecastVoiceRemote
             case .googleStreamerRemote: .googleStreamerVoiceRemote
             case .siriRemote: .appleSiriRemoteA2854

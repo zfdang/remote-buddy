@@ -292,6 +292,7 @@ extension BluetoothRemoteBridge {
         cancelAudioStallWatchdog()
         cancelMicrophoneCloseWatchdog()
         cancelStreamStopWatchdog()
+        cancelG10VoiceSearchFallback()
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
         microphoneKeepaliveCount = 0
@@ -310,6 +311,7 @@ extension BluetoothRemoteBridge {
         cancelAudioStallWatchdog()
         cancelMicrophoneCloseWatchdog()
         cancelStreamStopWatchdog()
+        cancelG10VoiceSearchFallback()
         microphoneClosePending = false
         microphoneCloseSessionID = nil
         microphoneKeepalive?.cancel()
@@ -518,6 +520,10 @@ extension BluetoothRemoteBridge {
                 rejectUnsupportedAudio(LocalizedMessage("google.remote.unsupported_protocol"))
                 return
             }
+            if candidateFamily == .g10sProBT && !g10Readiness.acceptCapabilities(parsed) {
+                rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_16khz_codec"))
+                return
+            }
             if candidateFamily == .t1Remote && !t1Readiness.acceptCapabilities(parsed) {
                 rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_16khz_codec"))
                 return
@@ -538,9 +544,11 @@ extension BluetoothRemoteBridge {
             finishInitializationIfReady(generation: generation)
         case 0x08:
             guard lifecycle.acceptsProtocolData(generation: generation) else { return }
+            cancelG10VoiceSearchFallback()
             let toggleStopRequested = delegate?.bluetoothBridgeShouldCloseStreamingOnRemoteOpenRequest(self) ?? false
+            let isToggleFamily = candidateFamily == .t1Remote || candidateFamily == .g10sProBT
             if ATVVSessionGate.shouldCloseStreamingOnRemoteOpenRequest(
-                isT1Candidate: candidateFamily == .t1Remote,
+                isT1Candidate: isToggleFamily,
                 isStreaming: streaming,
                 allowsToggleStop: toggleStopRequested
             ) {
@@ -553,7 +561,9 @@ extension BluetoothRemoteBridge {
                     delegate?.bluetoothBridgeDidRequestStopToggleVoice(self)
                 }
                 if requestMicrophoneClose() {
-                    let reason = candidateFamily == .t1Remote ? "t1_second_press" : "toggle_second_press"
+                    let reason = candidateFamily == .g10sProBT
+                        ? "g10_second_press"
+                        : (candidateFamily == .t1Remote ? "t1_second_press" : "toggle_second_press")
                     AppLogger.shared.write("ATVV MIC_CLOSE requested reason=\(reason)")
                 } else {
                     AppLogger.shared.write("ATVV MIC_OPEN toggle_close_already_pending")
@@ -566,6 +576,7 @@ extension BluetoothRemoteBridge {
             }
             AppLogger.shared.write("ATVV MIC_OPEN remote_request")
         case 0x04:
+            cancelG10VoiceSearchFallback()
             if candidateFamily == .googleATVV && (bytes.count < 4 || (bytes[2] != 0x01 && bytes[2] != 0x02)) {
                 _ = requestMicrophoneClose()
                 stopStreaming(reason: .unsupportedCodec)
@@ -631,6 +642,17 @@ extension BluetoothRemoteBridge {
                 return
             }
             cancelledMicrophoneOpenAt = nil
+            if candidateFamily == .g10sProBT, streaming, !answersHostOpen {
+                sessionID = receivedSessionID
+                hostOpenedStream = false
+                if let explicitSessionID { activeStreamSessionID = explicitSessionID }
+                let didClose = requestMicrophoneClose()
+                AppLogger.shared.write(
+                    "ATVV MIC_CLOSE requested reason=g10_second_press " +
+                        "session=\(receivedSessionID) written=\(didClose)"
+                )
+                return
+            }
             if delegate?.bluetoothBridgeShouldStopToggleVoiceOnRemoteAudioStart(
                 self,
                 interaction: answersHostOpen ? 0x00 : incomingInteraction,
@@ -728,9 +750,11 @@ extension BluetoothRemoteBridge {
             }
             handleRemoteStreamStop(reason: .remoteMicrophoneRefused)
             state = .failed(
-                candidateFamily == .t1Remote
-                    ? LocalizedMessage("t1.remote.microphone_refused")
-                    : LocalizedMessage("google.remote.microphone_refused")
+                candidateFamily == .g10sProBT
+                    ? LocalizedMessage("g10s.remote.microphone_refused")
+                    : candidateFamily == .t1Remote
+                        ? LocalizedMessage("t1.remote.microphone_refused")
+                        : LocalizedMessage("google.remote.microphone_refused")
             )
             scheduleReconnect(bypassCachedTarget: true)
         case 0x0A:
@@ -762,10 +786,15 @@ extension BluetoothRemoteBridge {
             googleReady: googleReadiness.isReady,
             isT1Candidate: candidateFamily == .t1Remote,
             t1Ready: t1Readiness.isReady,
+            isG10SCandidate: candidateFamily == .g10sProBT,
+            g10sReady: g10Readiness.isReady,
             modelFormatResolved: modelFormatResolved
         ),
         lifecycle == .awaitingCapabilities(generation), let peripheral else { return }
-        if candidateFamily == .t1Remote && t1Readiness.isReady && identifiedModel == nil {
+        if candidateFamily == .g10sProBT && g10Readiness.isReady && identifiedModel == nil {
+            identifiedModel = .g10sProBT
+            delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .g10sProBT)
+        } else if candidateFamily == .t1Remote && t1Readiness.isReady && identifiedModel == nil {
             identifiedModel = .t1Remote
             delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .t1Remote)
         }
@@ -780,6 +809,7 @@ extension BluetoothRemoteBridge {
         let fallbackName = switch candidateFamily {
         case .googleATVV: identifiedModel == .googleStreamerVoiceRemote ? "GY3LE" : "G9N9N"
         case .t1Remote: "T1-Remote"
+        case .g10sProBT: "G10_REMOTE"
         case .xiaomi: "MI RC"
         }
         state = .ready(peripheral.name ?? fallbackName)
@@ -889,6 +919,7 @@ extension BluetoothRemoteBridge {
     }
 
     func handleRemoteStreamStop(reason: BluetoothVoiceStopReason) {
+        cancelG10VoiceSearchFallback()
         recordStreamStop(reason: reason)
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
@@ -924,7 +955,9 @@ extension BluetoothRemoteBridge {
         cancelledMicrophoneOpenAt = nil
         if !streaming {
             let receivedAt = nowUptime()
-            let cooldown = ATVVSessionGate.audioAfterStopCooldown(isT1Candidate: candidateFamily == .t1Remote)
+            let cooldown = ATVVSessionGate.audioAfterStopCooldown(
+                isT1Candidate: candidateFamily == .t1Remote || candidateFamily == .g10sProBT
+            )
             if let lastStopAt, ATVVSessionGate.shouldIgnoreAudioAfterStop(
                 stoppedAt: lastStopAt,
                 now: receivedAt,
@@ -961,6 +994,39 @@ extension BluetoothRemoteBridge {
             _ = requestMicrophoneClose()
             stopStreaming(reason: .decodeBacklog)
         }
+    }
+
+    func cancelG10VoiceSearchFallback() {
+        g10VoiceSearchFallbackWorkItem?.cancel()
+        g10VoiceSearchFallbackWorkItem = nil
+    }
+
+    /// G10S Pro BT may emit only Consumer AC Search (0x0221) on the first voice press before
+    /// the host opens ATVV once. If no `0x04`/`0x08` arrives within 120 ms, open (or close if
+    /// already streaming) from the host side so the first press works seamlessly.
+    func handleHIDVoiceSearchFallback(delay: TimeInterval = 0.12) {
+        guard candidateFamily == .g10sProBT,
+              lifecycle.isReady,
+              capabilitiesConfirmed
+        else { return }
+        cancelG10VoiceSearchFallback()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  self.candidateFamily == .g10sProBT,
+                  self.lifecycle.isReady,
+                  self.capabilitiesConfirmed
+            else { return }
+            self.g10VoiceSearchFallbackWorkItem = nil
+            if self.streaming {
+                let closed = self.requestMicrophoneClose()
+                AppLogger.shared.write("ATVV MIC_CLOSE requested reason=g10_hid_search_fallback written=\(closed)")
+            } else if !self.microphoneOpened, !self.microphoneClosePending {
+                let opened = self.requestMicrophoneOpen()
+                AppLogger.shared.write("ATVV MIC_OPEN requested reason=g10_hid_search_fallback written=\(opened)")
+            }
+        }
+        g10VoiceSearchFallbackWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     func rejectUnsupportedAudio(_ message: LocalizedMessage) {

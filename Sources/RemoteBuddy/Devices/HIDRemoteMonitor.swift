@@ -180,6 +180,21 @@ final class HIDRemoteMonitor {
         let identity: RemoteHIDIdentity?
         let locationID: UInt32?
         let reportDescriptor: Data?
+        let productName: String?
+
+        init(
+            fingerprint: String?,
+            identity: RemoteHIDIdentity?,
+            locationID: UInt32?,
+            reportDescriptor: Data?,
+            productName: String? = nil
+        ) {
+            self.fingerprint = fingerprint
+            self.identity = identity
+            self.locationID = locationID
+            self.reportDescriptor = reportDescriptor
+            self.productName = productName
+        }
     }
 
     let settings: AppSettings
@@ -187,6 +202,9 @@ final class HIDRemoteMonitor {
     let protocolAdapters: [RemoteProtocolFamily: any RemoteHIDProtocolAdapter] = RemoteCatalog.makeHIDAdapters()
     var t1Adapter: T1RemoteHIDAdapter? {
         protocolAdapters[.t1Remote] as? T1RemoteHIDAdapter
+    }
+    var g10sAdapter: G10SProBTHIDAdapter? {
+        protocolAdapters[.g10sProBT] as? G10SProBTHIDAdapter
     }
     var currentReportFamily: RemoteProtocolFamily = .xiaomi
     var currentReportGoogleModel: RemoteModel?
@@ -215,6 +233,8 @@ final class HIDRemoteMonitor {
             return currentReportGoogleModel ?? .chromecastVoiceRemote
         case .t1Remote:
             return .t1Remote
+        case .g10sProBT:
+            return .g10sProBT
         case .xiaomi:
             return .unknown
         }
@@ -302,6 +322,7 @@ final class HIDRemoteMonitor {
     var isMonitoring: Bool { manager != nil }
     var onInternalAction: ((UUID?, ButtonAction) -> Void)?
     var onT1VoiceHoldChanged: ((UUID?, Bool) -> Void)?
+    var onG10VoiceSearchPressed: ((UUID?) -> Void)?
     var onNativeGoogleIOHIDVerified: ((UUID?) -> Void)?
     var onboardingWindowIsActive: () -> Bool = { true }
 
@@ -423,6 +444,10 @@ final class HIDRemoteMonitor {
         self.frontmostBundleIdentifier = frontmostBundleIdentifier
         self.diagnosticLogger = diagnosticLogger
         self.karabinerElementsInstalled = karabinerElementsInstalled
+        self.g10sAdapter?.onVoiceSearchPressed = { [weak self] in
+            guard let self else { return }
+            self.onG10VoiceSearchPressed?(self.profileID)
+        }
     }
 
     func assignProfileID(_ profileID: UUID) {

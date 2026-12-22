@@ -715,6 +715,7 @@ extension HIDRemoteMonitor {
         hidActiveUsages.remove(usage)
         gattPendingGestureButtons.remove(button)
         t1Adapter?.removeActiveUsage(usage)
+        g10sAdapter?.removeActiveUsage(usage)
         _ = onRuntimeButton?(profileID, button, .release)
         emitActiveButtons()
     }

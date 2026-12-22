@@ -380,7 +380,8 @@ extension OnboardingView {
         if failure == .voiceAudioDeliveryFailed, voiceTestChecks.audioDelivery == .interrupted {
             return "onboarding.voice_test.audio_interrupted"
         }
-        if failure == .voiceSessionNotEnded, settings.onboardingControlSource == .t1Remote {
+        if failure == .voiceSessionNotEnded,
+           settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
             return "onboarding.recovery.voice.session_not_ended.t1_title"
         }
         return "onboarding.recovery.\(failure.rawValue).title"
@@ -479,7 +480,7 @@ extension OnboardingView {
 
     private func recoveryVoiceGestureInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
         let loc = overrideLocalization ?? localization
-        if settings.onboardingControlSource == .t1Remote {
+        if settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
             return loc.text("onboarding.recovery.voice.gesture.t1")
         }
         switch effectivePreferredGesture {
@@ -492,7 +493,7 @@ extension OnboardingView {
 
     func recoveryVoiceFinishInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
         let loc = overrideLocalization ?? localization
-        if settings.onboardingControlSource == .t1Remote {
+        if settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
             return loc.text("onboarding.recovery.voice.finish.toggle")
         }
         switch effectivePreferredGesture {
@@ -505,7 +506,7 @@ extension OnboardingView {
 
     static func remoteNotFoundRecoveryDetailKey(for source: OnboardingControlSource) -> String {
         switch source {
-        case .xiaomiRemote, .t1Remote, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
             return "onboarding.recovery.remote.not_found.physical_detail"
         case .unselected:
             return "onboarding.recovery.remote.not_found.detail"

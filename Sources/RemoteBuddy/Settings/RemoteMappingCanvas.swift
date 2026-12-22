@@ -341,6 +341,9 @@ struct RemoteMappingCanvas: View {
         case .menu: return "line.3.horizontal"
         case .tv: return "tv"
         case .playPause: return "playpause.fill"
+        case .pageUp: return "chevron.up.square"
+        case .pageDown: return "chevron.down.square"
+        case .delete: return "delete.left"
         case .mute: return "speaker.slash"
         // 这三颗键只属于 Chromecast 遥控器，由它自己的画布渲染；小米画布的卡片集合是
         // `RemoteButton.xiaomiCases`，不会出现它们，这里只是满足枚举穷尽性。

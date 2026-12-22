@@ -23,6 +23,10 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
     case input
     /// Google TV Streamer Voice Remote (GY3LE) 右下角可自定义星号键（★）。
     case star
+    /// G10S Pro BT 翻页与删除键。
+    case pageUp = "page_up"
+    case pageDown = "page_down"
+    case delete = "delete"
 
     /// Buttons physically present on the Xiaomi RC001/RC003 layout.
     /// Siri Remote has its own private page and does not use this list.
@@ -162,6 +166,10 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .netflix: return 0x1003
         case .input: return 0x1004
         case .star: return 0x1005
+        // Reserved values: decoded by the G10S Pro BT adapter, never by Xiaomi discovery.
+        case .pageUp: return 0x1006
+        case .pageDown: return 0x1007
+        case .delete: return 0x1008
         }
     }
 
@@ -186,6 +194,9 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .netflix: return "NETFLIX"
         case .input: return localization.text("remote.button.short.input")
         case .star: return localization.text("remote.button.short.star")
+        case .pageUp: return localization.text("remote.button.short.page_up")
+        case .pageDown: return localization.text("remote.button.short.page_down")
+        case .delete: return localization.text("remote.button.short.delete")
         }
     }
 
@@ -210,11 +221,14 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .netflix: return localization.text("remote.button.full.netflix")
         case .input: return localization.text("remote.button.full.input")
         case .star: return localization.text("remote.button.full.star")
+        case .pageUp: return localization.text("remote.button.full.page_up")
+        case .pageDown: return localization.text("remote.button.full.page_down")
+        case .delete: return localization.text("remote.button.full.delete")
         }
     }
 
     static let usageMap = Dictionary(
-        uniqueKeysWithValues: (xiaomiCases + [.mute, .youtube, .netflix, .input, .star]).map { ($0.hidUsage, $0) }
+        uniqueKeysWithValues: (xiaomiCases + [.playPause, .mute, .youtube, .netflix, .input, .star, .pageUp, .pageDown, .delete]).map { ($0.hidUsage, $0) }
     )
 
     static func buttons(for usages: Set<UInt16>) -> Set<RemoteButton> {
@@ -244,6 +258,9 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         // Chromecast / Google TV 的专有键在专属 HID 报告中读取，
         // 系统侧不会产生需要抑制的默认全局快捷键，因此无需拦截原生事件。
         case .youtube, .netflix, .input, .star: return nil
+        case .pageUp: return .keyboard(keyCode: 116)
+        case .pageDown: return .keyboard(keyCode: 121)
+        case .delete: return .keyboard(keyCode: 51)
         }
     }
 

@@ -11,6 +11,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     case googleStreamerVoiceRemote = "google_streamer_voice_remote"
     /// T1-Remote air-mouse & mini-keyboard ATVV remote.
     case t1Remote = "t1_remote"
+    /// G10S Pro BT air-mouse ATVV remote (`G10_REMOTE`, shares VID/PID 620A:0407 with T1-Remote).
+    case g10sProBT = "g10s_pro_bt"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -54,10 +56,14 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         RemoteCatalog.descriptor(for: self).protocolFamily == .t1Remote
     }
 
+    var isG10SProBT: Bool {
+        RemoteCatalog.descriptor(for: self).protocolFamily == .g10sProBT
+    }
+
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
         let family = RemoteCatalog.descriptor(for: self).protocolFamily
-        return family == .googleATVV || family == .t1Remote
+        return family == .googleATVV || family == .t1Remote || family == .g10sProBT
     }
 
     /// 按 DIS 型号串识别型号。规则集中在 `RemoteCatalog`。

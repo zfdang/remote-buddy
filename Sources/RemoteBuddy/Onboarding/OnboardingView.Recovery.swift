@@ -120,7 +120,7 @@ extension OnboardingView {
         switch settings.onboardingControlSource {
         case .siriRemote:
             prepareSelectedControlConnection()
-        case .xiaomiRemote, .t1Remote, .chromecastRemote, .googleStreamerRemote, .unselected:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .unselected:
             prepareSelectedControlConnection()
         }
     }

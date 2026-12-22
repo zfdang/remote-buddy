@@ -7,6 +7,7 @@ enum RemoteCatalog {
         ChromecastG9N9NDescriptor.descriptor,
         GoogleStreamerGY3LEDescriptor.descriptor,
         T1RemoteDescriptor.descriptor,
+        G10SProBTDescriptor.descriptor,
         SiriRemoteDescriptor.a2854,
         SiriRemoteDescriptor.a2540,
         UnknownRemoteDescriptor.descriptor,
@@ -19,6 +20,7 @@ enum RemoteCatalog {
     private static let descriptorsBySetupDevice: [RemoteSetupDevice: RemoteDescriptor] = [
         .chromecastG9N9N: ChromecastG9N9NDescriptor.descriptor,
         .t1Remote: T1RemoteDescriptor.descriptor,
+        .g10sProBT: G10SProBTDescriptor.descriptor,
         .xiaomi: XiaomiRemoteDescriptor.rc003,
         .googleStreamerGY3LE: GoogleStreamerGY3LEDescriptor.descriptor,
         .siriRemote: SiriRemoteDescriptor.a2854,
@@ -27,6 +29,7 @@ enum RemoteCatalog {
     private static let descriptorsByControlSource: [OnboardingControlSource: RemoteDescriptor] = [
         .xiaomiRemote: XiaomiRemoteDescriptor.rc003,
         .t1Remote: T1RemoteDescriptor.descriptor,
+        .g10sProBT: G10SProBTDescriptor.descriptor,
         .siriRemote: SiriRemoteDescriptor.a2854,
         .chromecastRemote: ChromecastG9N9NDescriptor.descriptor,
         .googleStreamerRemote: GoogleStreamerGY3LEDescriptor.descriptor,
@@ -143,6 +146,11 @@ enum RemoteCatalog {
             matchesCandidateName: { G9N9NProtocol.isCandidateName($0) }
         ),
         RemoteBluetoothAdmissionRule(
+            family: .g10sProBT,
+            defaultRecognizedName: "G10_REMOTE",
+            matchesCandidateName: { G10SProBTProtocol.isCandidateName($0) }
+        ),
+        RemoteBluetoothAdmissionRule(
             family: .t1Remote,
             defaultRecognizedName: "T1-Remote",
             matchesCandidateName: { T1RemoteProtocol.isCandidateName($0) }
@@ -175,6 +183,7 @@ enum RemoteCatalog {
             .xiaomi: XiaomiHIDAdapter(),
             .googleATVV: GoogleATVVHIDAdapter(),
             .t1Remote: T1RemoteHIDAdapter(),
+            .g10sProBT: G10SProBTHIDAdapter(),
         ]
     }
 

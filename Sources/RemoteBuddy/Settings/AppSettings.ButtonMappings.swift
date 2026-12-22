@@ -1161,5 +1161,8 @@ extension AppSettings {
         .tv: .playPause,
         .playPause: .playPause,
         .mute: .volumeMute,
+        .pageUp: .scrollUp,
+        .pageDown: .scrollDown,
+        .delete: .deleteBackward,
     ]
 }

@@ -9,6 +9,7 @@ struct RemoteHIDIdentity: Codable, Hashable, Sendable {
     static let chromecast = Self(vendorID: 0x18D1, productID: 0x9450)
     static let googleStreamer = Self(vendorID: 0x18D1, productID: 0x9451)
     static let t1Remote = Self(vendorID: T1RemoteProtocol.vendorID, productID: T1RemoteProtocol.productID)
+    static let g10sProBT = Self(vendorID: G10SProBTProtocol.vendorID, productID: G10SProBTProtocol.productID)
     var isGoogleRemote: Bool { googleRemoteModel != nil }
     var googleRemoteModel: RemoteModel? {
         RemoteCatalog.allDescriptors.first {
@@ -98,6 +99,10 @@ struct RemoteHIDIdentity: Codable, Hashable, Sendable {
               (1...65535).contains(vendor.intValue), (0...65535).contains(product.intValue)
         else { return nil }
         return Self(vendorID: UInt16(vendor.intValue), productID: UInt16(product.intValue))
+    }
+
+    static func readProductName(from device: IOHIDDevice) -> String? {
+        trimmedProperty(device, key: kIOHIDProductKey)
     }
 
     static func readVersionNumber(from device: IOHIDDevice) -> UInt16? {

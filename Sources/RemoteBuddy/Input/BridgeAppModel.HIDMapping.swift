@@ -1090,11 +1090,13 @@ extension BridgeAppModel {
             }
             let resolvedProfileID: UUID
             if let fingerprint {
+                let allowRegister = self.shouldDiscoverNewBluetoothRemotes ||
+                    (!self.settings.isOnboardingComplete && monitor.currentReportFamily == .xiaomi)
                 guard let resolved = self.resolveProfileIDForMonitor(
                     monitor,
                     profileID: profileID,
                     fingerprint: fingerprint,
-                    registerIfMissing: true
+                    registerIfMissing: allowRegister
                 ) else { return nil }
                 resolvedProfileID = resolved
             } else {
@@ -1127,16 +1129,16 @@ extension BridgeAppModel {
         }
         monitor.onPassthroughButtonObserved = { [weak self, weak monitor] profileID, fingerprint, button in
             guard let self, let monitor else { return profileID }
-            let inT1ControlOnboarding = !self.settings.isOnboardingComplete &&
+            let inT1OrG10ControlOnboarding = !self.settings.isOnboardingComplete &&
                 (self.settings.onboardingStep == .remote || self.settings.onboardingStep == .controls) &&
-                self.settings.onboardingControlSource == .t1Remote
+                (self.settings.onboardingControlSource == .t1Remote || self.settings.onboardingControlSource == .g10sProBT)
             guard let resolvedProfileID = self.resolveProfileIDForMonitor(
                 monitor,
                 profileID: profileID,
                 fingerprint: fingerprint,
-                registerIfMissing: inT1ControlOnboarding
+                registerIfMissing: inT1OrG10ControlOnboarding
             ) else { return nil }
-            if inT1ControlOnboarding {
+            if inT1OrG10ControlOnboarding {
                 self.scheduleRemoteWakeRecovery(profileID: resolvedProfileID, reason: "hid_button")
                 self.selectRemoteProfile(resolvedProfileID)
                 self.remoteInput.lastRemoteButtonPress = button
@@ -1153,6 +1155,19 @@ extension BridgeAppModel {
         }
         monitor.onT1VoiceHoldChanged = { _, isPressed in
             AppLogger.shared.write("HID T1 voice_hold changed pressed=\(isPressed) mode=toggle")
+        }
+        monitor.onG10VoiceSearchPressed = { [weak self] profileID in
+            guard let self else { return }
+            let targetBridge: BluetoothRemoteBridge?
+            if let profileID,
+               let btID = self.settings.remoteDeviceProfiles.first(where: { $0.id == profileID })?.bluetoothIdentifier {
+                targetBridge = self.connections.bridges[btID]
+            } else {
+                targetBridge = self.connections.bridges.values.first(where: {
+                    $0.identifiedModel?.isG10SProBT == true && $0.lifecycle.isReady
+                }) ?? self.connections.discoveryBridge
+            }
+            targetBridge?.handleHIDVoiceSearchFallback()
         }
         return monitor
     }

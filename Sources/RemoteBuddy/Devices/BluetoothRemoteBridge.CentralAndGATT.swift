@@ -709,6 +709,11 @@ extension BluetoothRemoteBridge {
                     "BLE PNP G9N9N read_failed " + AppLogger.errorFields(error)
                 )
                 failInitialization(LocalizedMessage("google.remote.unconfirmed_identity"))
+            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .g10sProBT {
+                AppLogger.shared.write(
+                    "BLE PNP G10S read_failed " + AppLogger.errorFields(error)
+                )
+                failInitialization(LocalizedMessage("g10s.remote.unconfirmed_identity"))
             } else if characteristic.uuid == pnpIDUUID, candidateFamily == .t1Remote {
                 AppLogger.shared.write(
                     "BLE PNP T1 read_failed " + AppLogger.errorFields(error)
@@ -741,8 +746,37 @@ extension BluetoothRemoteBridge {
                     return
                 }
                 notifyGoogleModelIfResolved(generation: generation)
+            } else if enabledFamilies.contains(.g10sProBT),
+                      candidateFamily == .g10sProBT ||
+                          (reportedHIDIdentity == .g10sProBT && G10SProBTProtocol.isCandidateName(peripheral.name)) {
+                let cachedProfile = settings.remoteDeviceProfiles.first {
+                    $0.bluetoothIdentifier == peripheral.identifier
+                }
+                guard let identity = reportedHIDIdentity else {
+                    AppLogger.shared.write("BLE PNP G10S identity_rejected")
+                    failInitialization(LocalizedMessage("g10s.remote.unconfirmed_identity"))
+                    return
+                }
+                let allowCustomG10Identity = G10SProBTReadiness.shouldAllowCustomIdentity(
+                    isTargetedPeripheral: targetIdentifier == peripheral.identifier,
+                    savedModelIsG10SProBT: cachedProfile?.model.isG10SProBT == true,
+                    savedCustomIdentity: cachedProfile?.compatibleHIDBinding?.identity,
+                    reportedIdentity: identity
+                )
+                guard g10Readiness.acceptIdentity(identity, allowCustomIdentity: allowCustomG10Identity) else {
+                    AppLogger.shared.write("BLE PNP G10S identity_rejected")
+                    failInitialization(LocalizedMessage("g10s.remote.unconfirmed_identity"))
+                    return
+                }
+                candidateFamily = .g10sProBT
+                identifiedModel = .g10sProBT
+                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .g10sProBT)
+                finishInitializationIfReady(generation: generation)
             } else if enabledFamilies.contains(.t1Remote),
-                      candidateFamily == .t1Remote || reportedHIDIdentity == .t1Remote {
+                      candidateFamily == .t1Remote ||
+                          (reportedHIDIdentity == .t1Remote &&
+                              candidateFamily != .g10sProBT &&
+                              !G10SProBTProtocol.isCandidateName(peripheral.name)) {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
                     $0.bluetoothIdentifier == peripheral.identifier
                 }
@@ -833,6 +867,14 @@ extension BluetoothRemoteBridge {
             if let identifiedCatalogModel,
                RemoteCatalog.descriptor(for: identifiedCatalogModel).protocolFamily == .xiaomi {
                 candidateFamily = .xiaomi
+            }
+            if candidateFamily == .g10sProBT {
+                AppLogger.shared.write(
+                    "BLE MODEL G10S observed modelNumber=\(normalizedModelNumber)"
+                )
+                modelFormatResolved = true
+                finishInitializationIfReady(generation: generation)
+                return
             }
             if candidateFamily == .t1Remote {
                 AppLogger.shared.write(

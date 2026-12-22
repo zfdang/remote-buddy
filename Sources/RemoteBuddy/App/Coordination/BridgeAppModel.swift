@@ -179,6 +179,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             return connectedRemoteProfileIDs.contains { id in
                 settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isT1Remote == true
             }
+        case .g10sProBT:
+            return connectedRemoteProfileIDs.contains { id in
+                settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isG10SProBT == true
+            }
         case .siriRemote:
             return false
         case .chromecastRemote:
@@ -206,6 +210,9 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             }
             if profile?.model.isT1Remote == true {
                 return .t1Remote
+            }
+            if profile?.model.isG10SProBT == true {
+                return .g10sProBT
             }
             return .xiaomiRemote
         }

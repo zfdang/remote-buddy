@@ -44,3 +44,5 @@ swift scripts/generate-remote-layout-reference.swift Resources/BuddyRemoteIllust
 The app uses the supplied real photograph in `Resources/ChromecastG9N9NPhoto.png`, with its background removed and small “Remote Buddy / 遥控搭子” text on the lower body. The website uses the supplied handheld and side-by-side photographs. It has no SVG source. Button connector anchors follow the photograph.
 
 `Resources/GoogleStreamerGY3LEIllustration.png` (`460 × 1380`) is likewise processed from `assets/gy3le.jpg` with a transparent background and centered “Remote Buddy / 遥控搭子” text along the remote body; `GY3LEMappingLayout` button connector anchors follow this processed PNG rather than `GoogleStreamerGY3LEIllustration.svg`.
+
+`Resources/G10SProBTIllustration.png` (`290 × 872`) is processed from `assets/g10s-pro-bt.jpg` with a transparent background and centered “Remote Buddy / 遥控搭子” text on the lower chin; `G10SProBTDescriptor.mappingLayout` anchors follow this processed PNG.

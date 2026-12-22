@@ -94,7 +94,8 @@ extension BridgeAppModel {
         let currentPermissionSnapshot = self.currentPermissionSnapshot()
         let expectedPowerKeySuppression = currentPermissionSnapshot.canMonitor
         let neutralizeVoiceKey = shouldNeutralizeNativeVoiceKey
-        let requiresT1VoiceKeySuppression = bridge.identifiedModel?.isT1Remote == true
+        let requiresT1VoiceKeySuppression = bridge.identifiedModel?.isT1Remote == true ||
+            bridge.identifiedModel?.isG10SProBT == true
         let hasHardwareVoiceKey = RemoteCatalog
             .descriptor(for: bridge.identifiedModel ?? .unknown)
             .hasHardwareVoiceKey

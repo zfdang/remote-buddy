@@ -110,6 +110,8 @@ final class BluetoothRemoteBridge: NSObject {
     var candidateFamily: RemoteProtocolFamily = .xiaomi
     var googleReadiness = G9N9NReadiness()
     var t1Readiness = T1RemoteReadiness()
+    var g10Readiness = G10SProBTReadiness()
+    var g10VoiceSearchFallbackWorkItem: DispatchWorkItem?
     var maxMicrophoneKeepaliveExtensions: Int {
         settings.voiceAutoStopDuration.maxKeepaliveExtensions
     }
@@ -364,6 +366,32 @@ final class BluetoothRemoteBridge: NSObject {
         _ = t1Readiness.acceptCapabilities(Self.defaultCapabilities)
         _ = t1Readiness.acceptIdentity(.t1Remote)
         identifiedModel = .t1Remote
+        lifecycle = .ready(generationCounter)
+        state = .ready(deviceName)
+    }
+
+    func simulateG10SReadyStateForTesting(
+        deviceName: String = "G10_REMOTE",
+        nowUptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        self.nowUptime = nowUptime
+        shouldRun = true
+        generationCounter &+= 1
+        candidateFamily = .g10sProBT
+        let caps = ATVVCapabilities(
+            version: 0x0100,
+            codecs: 0x02,
+            interaction: 0x03,
+            frameSize: 128,
+            selectedCodec: 0x02,
+            sampleRate: 16_000
+        )
+        capabilities = caps
+        capabilitiesConfirmed = true
+        modelFormatResolved = true
+        _ = g10Readiness.acceptCapabilities(caps)
+        _ = g10Readiness.acceptIdentity(.g10sProBT)
+        identifiedModel = .g10sProBT
         lifecycle = .ready(generationCounter)
         state = .ready(deviceName)
     }

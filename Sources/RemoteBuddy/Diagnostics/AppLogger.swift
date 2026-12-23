@@ -395,6 +395,17 @@ final class AppLogger: @unchecked Sendable {
         return defaults.bool(forKey: diagnosticLoggingEnabledKey)
     }
 
+    private static let utcTimestampFormatter = OSAllocatedUnfairLock<ISO8601DateFormatter>(initialState: {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }())
+
+    static func utcTimestamp(_ date: Date) -> String {
+        utcTimestampFormatter.withLock { $0.string(from: date) }
+    }
+
     static func deviceName(_ rawName: String?) -> String {
         guard let name = rawName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
             return "unknown"

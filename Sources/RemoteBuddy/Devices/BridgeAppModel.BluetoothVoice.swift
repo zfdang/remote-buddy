@@ -479,6 +479,9 @@ extension BridgeAppModel {
                 "session=\(stop.sessionID) stop_reason=\(stop.reason?.rawValue ?? "unknown") " +
                 "duration_ms=\(durationMilliseconds) batches=\(voiceSession.bluetoothVoiceDecodedBatchCount) " +
                 "samples=\(voiceSession.bluetoothVoiceDecodedSampleCount) " +
+                "audio_packets=\(stop.audioPacketCount) audio_bytes=\(stop.audioByteCount) " +
+                "max_audio_gap_ms=\(stop.maxAudioGapMilliseconds.map(String.init) ?? "none") " +
+                "max_audio_gap_at=\(stop.maxAudioGapAt.map(AppLogger.utcTimestamp) ?? "none") " +
                 "enqueue_failures=\(voiceSession.bluetoothVoiceEnqueueFailureCount) " +
                 "route=\(voiceSession.bluetoothVoiceTraceRoute) pending_buffers=\(pendingBuffers) " +
                 "flush=\(shouldFlushAudio) audio_ready=\(audio.output.isReadyForVoicePlayback) " +

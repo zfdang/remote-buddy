@@ -24,17 +24,54 @@ enum BluetoothVoiceStopReason: String {
     case audioStallTimeout = "audio_stall_timeout"
 }
 
+struct BluetoothAudioNotificationDiagnostics: Equatable, Sendable {
+    private(set) var packetCount = 0
+    private(set) var byteCount = 0
+    private(set) var maxGapMilliseconds: Int?
+    private(set) var maxGapAt: Date?
+    private var lastPacketUptime: TimeInterval?
+
+    mutating func reset() {
+        packetCount = 0
+        byteCount = 0
+        maxGapMilliseconds = nil
+        maxGapAt = nil
+        lastPacketUptime = nil
+    }
+
+    mutating func recordPacket(byteCount: Int, at uptime: TimeInterval, date: Date) {
+        packetCount += 1
+        self.byteCount += byteCount
+        if let previousUptime = lastPacketUptime {
+            let gapMilliseconds = max(0, Int(((uptime - previousUptime) * 1_000).rounded()))
+            if maxGapMilliseconds.map({ gapMilliseconds > $0 }) ?? true {
+                maxGapMilliseconds = gapMilliseconds
+                maxGapAt = date
+            }
+        }
+        lastPacketUptime = uptime
+    }
+}
+
 /// A queued decoder callback can arrive after the next transport session starts.
 struct BluetoothVoiceStop: Sendable {
     let reason: BluetoothVoiceStopReason?
     let at: TimeInterval
     let sessionID: UInt8
     let localCloseRequested: Bool
+    let audioPacketCount: Int
+    let audioByteCount: Int
+    let maxAudioGapMilliseconds: Int?
+    let maxAudioGapAt: Date?
 
     @MainActor init(_ bridge: BluetoothRemoteBridge) {
         reason = bridge.lastVoiceStopReason
         at = bridge.lastVoiceStopAt ?? bridge.nowUptime()
         sessionID = bridge.activeStreamSessionID ?? bridge.sessionID
         localCloseRequested = bridge.localMicrophoneCloseRequested
+        audioPacketCount = bridge.streamAudioDiagnostics.packetCount
+        audioByteCount = bridge.streamAudioDiagnostics.byteCount
+        maxAudioGapMilliseconds = bridge.streamAudioDiagnostics.maxGapMilliseconds
+        maxAudioGapAt = bridge.streamAudioDiagnostics.maxGapAt
     }
 }

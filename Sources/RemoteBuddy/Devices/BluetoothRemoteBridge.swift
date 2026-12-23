@@ -251,7 +251,7 @@ final class BluetoothRemoteBridge: NSObject {
     var audioStallTimeout: TimeInterval? = defaultAudioStallTimeout
     var audioStallWatchdog: ScheduledOperation?
     var audioStallWatchdogToken: UUID?
-    var streamAudioPacketCount = 0
+    var streamAudioDiagnostics = BluetoothAudioNotificationDiagnostics()
     var microphoneCloseWatchdog: ScheduledOperation?
     let scheduleMicrophoneClose: OperationScheduler
     var microphoneCloseWatchdogToken: UUID?
@@ -271,6 +271,7 @@ final class BluetoothRemoteBridge: NSObject {
     var lastVoiceStopAt: TimeInterval?
     var lastVoiceStartIsPhysicalPress = false
     var nowUptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    var nowDate: () -> Date = Date.init
 #if DEBUG
     var testingControlWriteHandler: ((Data) -> Bool)?
 #endif

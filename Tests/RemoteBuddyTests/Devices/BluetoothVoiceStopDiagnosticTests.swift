@@ -224,4 +224,67 @@ struct BluetoothVoiceStopDiagnosticTests {
         #expect(bridge.streaming)
         #expect(bridge.lastVoiceStartIsPhysicalPress)
     }
+
+    @Test func recordsAudioNotificationCountsAndMaxGapTimestampOnDisconnectAndStop() async throws {
+        let delegate = Delegate()
+        let clock = ControlledTestScheduler()
+        let queue = DispatchQueue(label: "voice-stop-audio-gap")
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate,
+            targetIdentifier: UUID(),
+            enabledFamilies: .allSupported,
+            audioPipeline: BluetoothAudioPipeline(queue: queue),
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        defer { bridge.stop() }
+        let baseDate = Date(timeIntervalSince1970: 1_797_954_180.000) // 2026-12-22T15:43:00.000Z
+        bridge.simulateChromecastReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+        bridge.nowDate = { baseDate.addingTimeInterval(Double(clock.now) / 1_000) }
+        func flush() async {
+            await withCheckedContinuation { continuation in
+                queue.async { DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x05]))
+        await flush()
+
+        clock.advance(to: 50)
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x11, count: 20))
+        clock.advance(to: 80) // +30ms
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x22, count: 20))
+        clock.advance(to: 1_520) // +1440ms (max gap)
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x33, count: 40))
+        clock.advance(to: 1_550) // +30ms
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x44, count: 20))
+
+        bridge.resetSession(reason: .disconnected)
+        await flush()
+
+        let firstStop = try #require(delegate.stops.first)
+        #expect(firstStop.reason == .disconnected)
+        #expect(firstStop.audioPacketCount == 4)
+        #expect(firstStop.audioByteCount == 100)
+        #expect(firstStop.maxAudioGapMilliseconds == 1_440)
+        #expect(firstStop.maxAudioGapAt.map(AppLogger.utcTimestamp) == "2026-12-22T15:43:01.520Z")
+
+        // Next session starts with fresh counters and reports nil max gap when < 2 packets arrive.
+        clock.advance(to: 2_000)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x06]))
+        await flush()
+        clock.advance(to: 2_020)
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x55, count: 16))
+        bridge.suspendVoiceTransferState()
+        await flush()
+
+        #expect(delegate.stops.count == 2)
+        let secondStop = delegate.stops[1]
+        #expect(secondStop.reason == .systemSuspended)
+        #expect(secondStop.sessionID == 6)
+        #expect(secondStop.audioPacketCount == 1)
+        #expect(secondStop.audioByteCount == 16)
+        #expect(secondStop.maxAudioGapMilliseconds == nil)
+        #expect(secondStop.maxAudioGapAt == nil)
+    }
 }

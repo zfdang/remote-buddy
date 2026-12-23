@@ -535,6 +535,7 @@ extension BluetoothRemoteBridge {
         batteryStatusNeedsPolling = false
         hasObservedBatteryLevel = false
         lastObservedBatteryLevel = nil
+        lastObservedBatteryRawData = nil
         hasObservedPowerState = false
         lastObservedPowerState = nil
         subscribedUUIDs.removeAll()

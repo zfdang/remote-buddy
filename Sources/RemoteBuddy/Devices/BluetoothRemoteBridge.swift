@@ -152,6 +152,7 @@ final class BluetoothRemoteBridge: NSObject {
     var batteryPollingActive = false
     var hasObservedBatteryLevel = false
     var lastObservedBatteryLevel: Int?
+    var lastObservedBatteryRawData: Data?
     var hasObservedPowerState = false
     var lastObservedPowerState: RemotePowerState?
     var subscribedUUIDs = Set<CBUUID>()

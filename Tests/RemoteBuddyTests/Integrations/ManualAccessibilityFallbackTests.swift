@@ -24,6 +24,14 @@ struct ManualAccessibilityFallbackTests {
             fallbackPreviouslyUnsupported: true
         ))
         #expect(KeyboardInjector.shouldLogManualAccessibility(
+            result: .apiDisabled, attempt: 0, alreadyLoggedSuccess: false,
+            fallbackPreviouslyUnsupported: true
+        ))
+        #expect(KeyboardInjector.shouldLogManualAccessibility(
+            result: .cannotComplete, attempt: 0, alreadyLoggedSuccess: false,
+            fallbackPreviouslyUnsupported: true
+        ))
+        #expect(KeyboardInjector.shouldLogManualAccessibility(
             result: .success, attempt: 0, alreadyLoggedSuccess: false,
             fallbackPreviouslyUnsupported: true
         ))

@@ -54,7 +54,7 @@ extension KeyboardInjector {
         alreadyLoggedSuccess: Bool,
         fallbackPreviouslyUnsupported: Bool = false
     ) -> Bool {
-        if result != .success && fallbackPreviouslyUnsupported { return false }
+        if result == .attributeUnsupported && fallbackPreviouslyUnsupported { return false }
         if attempt == 0 { return true }
         return result == .success && !alreadyLoggedSuccess
     }

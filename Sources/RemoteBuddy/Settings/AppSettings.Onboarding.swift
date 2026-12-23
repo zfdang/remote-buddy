@@ -156,8 +156,9 @@ extension AppSettings {
         voiceResult: FirstUseVoiceAttemptResult? = nil,
         at date: Date = Date()
     ) {
-        if kind == .entered || firstUseStepStartedAt == nil {
+        if kind == .entered || firstUseStepStartedAt == nil || firstUseStepStartedStep != step {
             firstUseStepStartedAt = date
+            firstUseStepStartedStep = step
         }
         let stepStartedAt = firstUseStepStartedAt ?? date
         let event = FirstUseEvent(
@@ -376,6 +377,7 @@ extension AppSettings {
         onboardingStep = .permissions
         onboardingCompletedVersion = 0
         firstUseStepStartedAt = nil
+        firstUseStepStartedStep = nil
         defaults.removeObject(forKey: Keys.firstUseLastSignature)
     }
 

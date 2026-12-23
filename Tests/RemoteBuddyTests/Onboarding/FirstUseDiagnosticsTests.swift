@@ -41,4 +41,15 @@ struct FirstUseDiagnosticsTests {
 
         #expect(settings.firstUseEvents.last?.elapsedMilliseconds == 0)
     }
+
+    @Test func recordingEventForDifferentStepResetsTheStepClock() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+
+        settings.recordFirstUseEvent(.entered, step: .permissions, at: start)
+        settings.recordFirstUseEvent(.passed, step: .voiceTest, at: start.addingTimeInterval(30))
+
+        #expect(settings.firstUseEvents.last?.elapsedMilliseconds == 0)
+    }
 }

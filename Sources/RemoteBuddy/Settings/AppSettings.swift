@@ -84,6 +84,7 @@ final class AppSettings: ObservableObject {
     /// Onboarding step timing belongs to the running process only. Persisting it caused
     /// `elapsed_ms` to include hours of app downtime after a restart.
     var firstUseStepStartedAt: Date?
+    var firstUseStepStartedStep: OnboardingStep?
     /// Bundle identifier of the frontmost application; injectable for tests.
     var frontmostApplicationBundleIdentifier: () -> String? = {
         ApplicationButtonProfiles.currentFrontmostBundleIdentifier()

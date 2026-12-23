@@ -12,12 +12,15 @@ def generate(text):
     buttons = {'OK': 'ok', '左': 'left', '上': 'up', '右': 'right', '下': 'down',
                '主页': 'home', '静音': 'mute', '菜单': 'menu', 'TV': 'tv',
                '音量+': 'volume_up', '音量-': 'volume_down',
-               'YouTube': 'youtube', 'Netflix': 'netflix', '电源': 'power', '信源': 'input'}
+               'YouTube': 'youtube', 'Netflix': 'netflix', '电源': 'power', '信源': 'input',
+               '收藏': 'star', '向上翻页': 'page_up', '向下翻页': 'page_down', '删除': 'delete'}
     base = ('ok', 'left', 'up', 'right', 'down')
     device_groups = (
         base + ('home', 'menu', 'tv', 'volume_up', 'volume_down'),
         base + ('home', 'mute', 'youtube', 'netflix', 'power', 'input'),
+        base + ('mute', 'home', 'youtube', 'netflix', 'power', 'star'),
         base + ('mute', 'home', 'menu'),
+        base + ('menu', 'page_up', 'volume_up', 'page_down', 'volume_down', 'delete', 'mute'),
     )
     for line in text.splitlines():
         if line.startswith('## '):

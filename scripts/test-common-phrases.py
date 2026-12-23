@@ -17,10 +17,10 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual(result['entries'][3]['text'], '解释清楚一点')
     def test_device_keys_have_defaults(self):
         result = module.generate(source)
-        self.assertEqual(len(result['bindings']), 15)
+        self.assertEqual(len(result['bindings']), 19)
         self.assertEqual(result['bindings']['home'], 'builtin-006')
         self.assertEqual(result['bindings']['mute'], 'builtin-007')
-        self.assertEqual(result['bindings']['volume_up'], 'builtin-007')
+        self.assertEqual(result['bindings']['volume_up'], 'builtin-012')
         self.assertEqual(result['bindings']['menu'], 'builtin-008')
         self.assertEqual(result['bindings']['youtube'], 'builtin-008')
         self.assertEqual(result['bindings']['volume_down'], 'builtin-009')
@@ -28,10 +28,14 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual(result['bindings']['tv'], 'builtin-010')
         self.assertEqual(result['bindings']['power'], 'builtin-011')
         self.assertEqual(result['bindings']['input'], 'builtin-010')
+        self.assertEqual(result['bindings']['star'], 'builtin-010')
+        self.assertEqual(result['bindings']['page_up'], 'builtin-006')
+        self.assertEqual(result['bindings']['page_down'], 'builtin-010')
+        self.assertEqual(result['bindings']['delete'], 'builtin-011')
         self.assertNotIn('back', result['bindings'])
     def test_swift_store_buttons_match_generator_bindings(self):
         store_swift = (root / 'Sources/RemoteBuddy/CommonPhrases/CommonPhraseStore.swift').read_text()
-        case_to_raw = {'volumeUp': 'volume_up', 'volumeDown': 'volume_down'}
+        case_to_raw = {'volumeUp': 'volume_up', 'volumeDown': 'volume_down', 'pageUp': 'page_up', 'pageDown': 'page_down'}
         import re
         def extract_buttons(text, name):
             match = re.search(rf'static let {name}\b[^=]*=\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])', text, re.S)
@@ -40,8 +44,10 @@ class PhraseTests(unittest.TestCase):
             return [case_to_raw.get(token, token) for token in tokens if token != 'nil']
         descriptor_paths = [
             root / 'Sources/RemoteBuddy/Remotes/Google/ChromecastG9N9NDescriptor.swift',
+            root / 'Sources/RemoteBuddy/Remotes/Google/GoogleStreamerGY3LEDescriptor.swift',
             root / 'Sources/RemoteBuddy/Remotes/Xiaomi/XiaomiRemoteDescriptor.swift',
             root / 'Sources/RemoteBuddy/Remotes/T1Remote/T1RemoteDescriptor.swift',
+            root / 'Sources/RemoteBuddy/Remotes/G10SProBT/G10SProBTDescriptor.swift',
         ]
         base = set(extract_buttons(store_swift, 'baseButtons'))
         swift_groups = [

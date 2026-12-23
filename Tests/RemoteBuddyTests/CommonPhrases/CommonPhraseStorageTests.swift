@@ -263,6 +263,52 @@ struct CommonPhraseStorageTests {
         #expect(reloaded.phrase(for: .power) == nil)
     }
 
+    @Test func reopeningSavedArchiveWithLegacy15KeysBackfillsG10SAndStarDefaultsWithoutClobberingUserBindings() throws {
+        let defaults = EphemeralUserDefaults()
+        let entries = [
+            phrase("builtin-001"),
+            phrase("builtin-006", text: "检查一下有没有问题"),
+            phrase("builtin-007", text: "简短一点"),
+            phrase("builtin-010", text: "还有其他方案吗？"),
+            phrase("builtin-011", text: "不对，再检查一下"),
+            phrase("builtin-012", text: "思路可以，我补充一点："),
+        ]
+        let legacyKeys = [
+            "ok", "left", "up", "right", "down",
+            "home", "mute", "volume_up", "menu", "youtube",
+            "volume_down", "netflix", "tv", "power", "input",
+        ]
+        let builtIn = CommonPhraseArchive(
+            entries: entries,
+            bindings: [
+                "ok": "builtin-001",
+                "volume_up": "builtin-012",
+                "star": "builtin-010",
+                "page_up": "builtin-006",
+                "page_down": "builtin-010",
+                "delete": "builtin-011",
+            ],
+            builtInIDs: entries.map(\.id),
+            builtInBindingKeys: legacyKeys + ["star", "page_up", "page_down", "delete"]
+        )
+        let savedBeforeUpgrade = CommonPhraseArchive(
+            entries: entries,
+            bindings: ["ok": "builtin-001", "volume_up": "builtin-007"],
+            builtInIDs: entries.map(\.id),
+            builtInBindingKeys: legacyKeys
+        )
+        defaults.set(try JSONEncoder().encode(savedBeforeUpgrade), forKey: "commonPhrases.archive.v2")
+        let data = try JSONEncoder().encode(builtIn)
+
+        let upgraded = CommonPhraseStore(defaults: defaults, builtInData: data)
+        #expect(upgraded.phrase(for: .ok)?.id == "builtin-001")
+        #expect(upgraded.phrase(for: .volumeUp)?.id == "builtin-007")
+        #expect(upgraded.phrase(for: .star)?.id == "builtin-010")
+        #expect(upgraded.phrase(for: .pageUp)?.id == "builtin-006")
+        #expect(upgraded.phrase(for: .pageDown)?.id == "builtin-010")
+        #expect(upgraded.phrase(for: .delete)?.id == "builtin-011")
+    }
+
     @Test func switchingRemoteModelClearsUnsupportedEditorSelection() {
         #expect(CommonPhraseSettingsView.reconciledSelection(.youtube, for: .chromecastVoiceRemote) == .youtube)
         #expect(CommonPhraseSettingsView.reconciledSelection(.power, for: .chromecastVoiceRemote) == .power)

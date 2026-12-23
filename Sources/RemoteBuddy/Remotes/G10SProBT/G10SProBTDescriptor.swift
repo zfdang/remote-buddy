@@ -94,7 +94,8 @@ enum G10SProBTDescriptor {
         singleClickOnlyButtons: [.back, .home, .menu],
         onboardingTestButtons: buttons,
         defaultButtonBindingOverrides: [
-            .power: .disabled,
+            .power: .commandClose,
+            .menu: .openCommonPhrases,
             .playPause: .playPause,
             .pageUp: .scrollUp,
             .pageDown: .scrollDown,

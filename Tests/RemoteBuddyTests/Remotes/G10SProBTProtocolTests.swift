@@ -498,9 +498,12 @@ struct G10SProBTProtocolTests {
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
         settings.selectRemoteProfile(profileID)
 
-        // Power is disabled by default (both single-click and long-press).
-        #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: profileID).action == .disabled)
+        // Power defaults to Command+W (single-click) with long-press disabled.
+        #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: profileID).action == .commandClose)
         #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: profileID).action == .disabled)
+
+        // Menu defaults to opening Common Phrases on single-click.
+        #expect(settings.configuredAction(for: .menu, trigger: .singleClick, profileID: profileID).action == .openCommonPhrases)
 
         // Dedicated Delete button sends deleteBackward and repeats while held.
         #expect(settings.configuredAction(for: .delete, trigger: .singleClick, profileID: profileID).action == .deleteBackward)

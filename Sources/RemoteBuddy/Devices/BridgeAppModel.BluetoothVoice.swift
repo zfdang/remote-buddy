@@ -727,7 +727,7 @@ extension BridgeAppModel {
             return
         }
         if let level {
-            remoteBatteryLevels[profileID] = min(100, max(0, level))
+            remoteBatteryLevels[profileID] = level
         } else {
             remoteBatteryLevels.removeValue(forKey: profileID)
         }

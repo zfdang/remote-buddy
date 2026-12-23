@@ -156,7 +156,10 @@ extension AppSettings {
         voiceResult: FirstUseVoiceAttemptResult? = nil,
         at date: Date = Date()
     ) {
-        let stepStartedAt = defaults.object(forKey: Keys.firstUseStepStartedAt) as? Date ?? date
+        if kind == .entered || firstUseStepStartedAt == nil {
+            firstUseStepStartedAt = date
+        }
+        let stepStartedAt = firstUseStepStartedAt ?? date
         let event = FirstUseEvent(
             timestamp: date,
             kind: kind,
@@ -179,9 +182,6 @@ extension AppSettings {
             defaults.set(data, forKey: Keys.firstUseEvents)
         }
         defaults.set(event.deduplicationSignature, forKey: Keys.firstUseLastSignature)
-        if kind == .entered {
-            defaults.set(date, forKey: Keys.firstUseStepStartedAt)
-        }
 
         AppLogger.shared.write(event.runtimeLogMessage)
     }
@@ -375,7 +375,7 @@ extension AppSettings {
         onboardingPreferredGesture = nil
         onboardingStep = .permissions
         onboardingCompletedVersion = 0
-        defaults.removeObject(forKey: Keys.firstUseStepStartedAt)
+        firstUseStepStartedAt = nil
         defaults.removeObject(forKey: Keys.firstUseLastSignature)
     }
 

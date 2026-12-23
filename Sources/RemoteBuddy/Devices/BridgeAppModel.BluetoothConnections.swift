@@ -131,7 +131,7 @@ extension BridgeAppModel {
         let hadPower = pendingRemotePowerStates[identifier] != nil
         let hadModel = pendingRemoteModels[identifier] != nil
         if let level = pendingRemoteBatteryLevels.removeValue(forKey: identifier) {
-            remoteBatteryLevels[profileID] = min(100, max(0, level))
+            remoteBatteryLevels[profileID] = level
         }
         if let powerState = pendingRemotePowerStates.removeValue(forKey: identifier) {
             remotePowerStates[profileID] = powerState

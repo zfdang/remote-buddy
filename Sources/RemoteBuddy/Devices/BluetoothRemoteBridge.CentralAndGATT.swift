@@ -822,11 +822,17 @@ extension BluetoothRemoteBridge {
             return
         }
         if characteristic.uuid == batteryLevelUUID {
-            let level = data.first.map(Int.init)
+            let level = BluetoothBatteryLevelPolicy.decodePercentage(data)
+            let diagnostic = BluetoothBatteryLevelPolicy.diagnosticDescription(data)
+            if level == nil {
+                AppLogger.shared.write("BLE BATTERY level=invalid \(diagnostic)")
+            }
             guard !hasObservedBatteryLevel || lastObservedBatteryLevel != level else { return }
             hasObservedBatteryLevel = true
             lastObservedBatteryLevel = level
-            AppLogger.shared.write("BLE BATTERY level=\(level.map(String.init) ?? "unknown")")
+            if let level {
+                AppLogger.shared.write("BLE BATTERY level=\(level) \(diagnostic)")
+            }
             delegate?.bluetoothBridge(self, didUpdateBatteryLevel: level)
             return
         }

@@ -7,6 +7,15 @@ import os
 
 extension KeyboardInjector {
     private static let manualAccessibilityLoggedProcesses = OSAllocatedUnfairLock<Set<pid_t>>(initialState: [])
+    private static let manualAccessibilityUnsupportedFallbackBundles = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+
+    /// `AXEnhancedUserInterface` is Electron-specific; apps such as Sublime Text 4 answer
+    /// `notImplemented`, so repeating it on every voice trigger adds AX round trips and
+    /// repeated failure logs without changing the outcome.
+    static func manualAccessibilityFallbackIsUnsupported(_ result: AXError) -> Bool {
+        result == .notImplemented || result == .attributeUnsupported
+    }
+
     static func manualAccessibilityResultName(_ result: AXError) -> String {
         switch result {
         case .success: return "success"
@@ -42,8 +51,10 @@ extension KeyboardInjector {
     static func shouldLogManualAccessibility(
         result: AXError,
         attempt: Int,
-        alreadyLoggedSuccess: Bool
+        alreadyLoggedSuccess: Bool,
+        fallbackPreviouslyUnsupported: Bool = false
     ) -> Bool {
+        if result != .success && fallbackPreviouslyUnsupported { return false }
         if attempt == 0 { return true }
         return result == .success && !alreadyLoggedSuccess
     }
@@ -56,6 +67,9 @@ extension KeyboardInjector {
     ) -> Bool {
         guard !AXSelfTargetPolicy.isOwnProcess(processIdentifier) else { return false }
         AccessibilityMessaging.prepareQueries()
+        let canCacheBundle = !bundleIdentifier.isEmpty && bundleIdentifier != "unknown"
+        let fallbackPreviouslyUnsupported = canCacheBundle &&
+            manualAccessibilityUnsupportedFallbackBundles.withLock { $0.contains(bundleIdentifier) }
         let applicationElement = AXUIElementCreateApplication(processIdentifier)
         let primary = AXUIElementSetAttributeValue(
             applicationElement,
@@ -63,12 +77,21 @@ extension KeyboardInjector {
             kCFBooleanTrue
         )
         var fallback: AXError?
-        if primary == .attributeUnsupported {
+        if primary == .attributeUnsupported && !fallbackPreviouslyUnsupported {
             fallback = AXUIElementSetAttributeValue(
                 applicationElement,
                 enhancedUserInterfaceAttribute as CFString,
                 kCFBooleanTrue
             )
+            if let fallback, canCacheBundle,
+               manualAccessibilityFallbackIsUnsupported(fallback) {
+                manualAccessibilityUnsupportedFallbackBundles.withLock { bundles in
+                    if bundles.count >= 64 {
+                        bundles.removeAll()
+                    }
+                    bundles.insert(bundleIdentifier)
+                }
+            }
         }
         let result = manualAccessibilityEffectiveResult(primary: primary, fallback: fallback)
 
@@ -77,7 +100,8 @@ extension KeyboardInjector {
             let shouldLog = shouldLogManualAccessibility(
                 result: result,
                 attempt: attempt,
-                alreadyLoggedSuccess: alreadyLoggedSuccess
+                alreadyLoggedSuccess: alreadyLoggedSuccess,
+                fallbackPreviouslyUnsupported: fallbackPreviouslyUnsupported
             )
             if result == .success {
                 if loggedProcesses.count >= 64 {

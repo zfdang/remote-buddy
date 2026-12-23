@@ -1,6 +1,24 @@
 import CoreBluetooth
 import Foundation
 
+enum BluetoothBatteryLevelPolicy {
+    /// The BLE Battery Level characteristic (0x2A19) carries one percentage byte.
+    /// Some remotes report 0 followed by values above 100 on connect; those are not
+    /// valid percentages and must not be clamped into a fake 0%/100% display.
+    static func decodePercentage(_ data: Data) -> Int? {
+        guard data.count == 1, let raw = data.first else { return nil }
+        let value = Int(raw)
+        return (1...100).contains(value) ? value : nil
+    }
+
+    /// Keeps the raw byte and payload length in the log so non-standard battery
+    /// encodings remain diagnosable without exposing audio or button content.
+    static func diagnosticDescription(_ data: Data) -> String {
+        let raw = data.first.map { String(format: "0x%02X", $0) } ?? "none"
+        return "raw=\(raw) bytes=\(data.count)"
+    }
+}
+
 enum BluetoothBatteryPollingPolicy {
     static let interval: TimeInterval = 30 * 60
 

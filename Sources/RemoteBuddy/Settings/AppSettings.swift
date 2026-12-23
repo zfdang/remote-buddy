@@ -75,13 +75,15 @@ final class AppSettings: ObservableObject {
         static let onboardingStagedVoiceBinding = "onboarding.stagedVoiceBinding"
         static let onboardingVoiceTrigger = "onboarding.voiceTrigger"
         static let firstUseEvents = "onboarding.diagnostics.events"
-        static let firstUseStepStartedAt = "onboarding.diagnostics.stepStartedAt"
         static let firstUseLastSignature = "onboarding.diagnostics.lastSignature"
         static let persistenceFailureNoticeDismissed = "persistenceFailureNoticeDismissed"
         static let nextGeneralTipIndex = "generalTips.nextIndex"
     }
 
     let defaults: UserDefaults
+    /// Onboarding step timing belongs to the running process only. Persisting it caused
+    /// `elapsed_ms` to include hours of app downtime after a restart.
+    var firstUseStepStartedAt: Date?
     /// Bundle identifier of the frontmost application; injectable for tests.
     var frontmostApplicationBundleIdentifier: () -> String? = {
         ApplicationButtonProfiles.currentFrontmostBundleIdentifier()

@@ -475,17 +475,20 @@ extension BridgeAppModel {
             at: ProcessInfo.processInfo.systemUptime
         )
         AppLogger.shared.write(
-            "ATVV STREAM summary trace=\(traceID) model=\(voiceSession.bluetoothVoiceTraceModel.rawValue) " +
-                "session=\(stop.sessionID) stop_reason=\(stop.reason?.rawValue ?? "unknown") " +
-                "duration_ms=\(durationMilliseconds) batches=\(voiceSession.bluetoothVoiceDecodedBatchCount) " +
-                "samples=\(voiceSession.bluetoothVoiceDecodedSampleCount) " +
-                "audio_packets=\(stop.audioPacketCount) audio_bytes=\(stop.audioByteCount) " +
-                "max_audio_gap_ms=\(stop.maxAudioGapMilliseconds.map(String.init) ?? "none") " +
-                "max_audio_gap_at=\(stop.maxAudioGapAt.map(AppLogger.utcTimestamp) ?? "none") " +
-                "enqueue_failures=\(voiceSession.bluetoothVoiceEnqueueFailureCount) " +
-                "route=\(voiceSession.bluetoothVoiceTraceRoute) pending_buffers=\(pendingBuffers) " +
-                "flush=\(shouldFlushAudio) audio_ready=\(audio.output.isReadyForVoicePlayback) " +
-                "audio_state={\(audio.output.diagnosticState())}"
+            Self.atvvStreamSummaryLog(
+                traceID: traceID,
+                model: voiceSession.bluetoothVoiceTraceModel,
+                stop: stop,
+                durationMilliseconds: durationMilliseconds,
+                batches: voiceSession.bluetoothVoiceDecodedBatchCount,
+                samples: voiceSession.bluetoothVoiceDecodedSampleCount,
+                enqueueFailures: voiceSession.bluetoothVoiceEnqueueFailureCount,
+                route: voiceSession.bluetoothVoiceTraceRoute,
+                pendingBuffers: pendingBuffers,
+                flush: shouldFlushAudio,
+                audioReady: audio.output.isReadyForVoicePlayback,
+                audioState: audio.output.diagnosticState()
+            )
         )
         AppLogger.shared.write(
             "ATVV STREAM tail trace=\(traceID) model=\(voiceSession.bluetoothVoiceTraceModel.rawValue) " +
@@ -512,6 +515,33 @@ extension BridgeAppModel {
         if stoppedByAudioStallTimeout {
             presentVoiceAudioStallStopNotice(timeoutSeconds: stallTimeoutSeconds)
         }
+    }
+
+    static func atvvStreamSummaryLog(
+        traceID: UInt64,
+        model: RemoteModel,
+        stop: BluetoothVoiceStop,
+        durationMilliseconds: Int,
+        batches: Int,
+        samples: Int,
+        enqueueFailures: Int,
+        route: String,
+        pendingBuffers: Int,
+        flush: Bool,
+        audioReady: Bool,
+        audioState: String
+    ) -> String {
+        "ATVV STREAM summary trace=\(traceID) model=\(model.rawValue) " +
+            "session=\(stop.sessionID) stop_reason=\(stop.reason?.rawValue ?? "unknown") " +
+            "duration_ms=\(durationMilliseconds) batches=\(batches) " +
+            "samples=\(samples) " +
+            "audio_packets=\(stop.audioPacketCount) audio_bytes=\(stop.audioByteCount) " +
+            "max_audio_gap_ms=\(stop.maxAudioGapMilliseconds.map(String.init) ?? "none") " +
+            "max_audio_gap_at=\(stop.maxAudioGapAt.map(AppLogger.utcTimestamp) ?? "none") " +
+            "enqueue_failures=\(enqueueFailures) " +
+            "route=\(route) pending_buffers=\(pendingBuffers) " +
+            "flush=\(flush) audio_ready=\(audioReady) " +
+            "audio_state={\(audioState)}"
     }
 
     /// Capture has ended, but a held dictation key must outlive all queued PCM.

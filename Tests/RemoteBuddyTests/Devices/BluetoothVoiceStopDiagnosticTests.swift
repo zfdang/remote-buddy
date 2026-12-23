@@ -268,6 +268,23 @@ struct BluetoothVoiceStopDiagnosticTests {
         #expect(firstStop.audioByteCount == 100)
         #expect(firstStop.maxAudioGapMilliseconds == 1_440)
         #expect(firstStop.maxAudioGapAt.map(AppLogger.utcTimestamp) == "2026-12-22T15:43:01.520Z")
+        let firstSummary = BridgeAppModel.atvvStreamSummaryLog(
+            traceID: 4,
+            model: .chromecastVoiceRemote,
+            stop: firstStop,
+            durationMilliseconds: 4_337,
+            batches: 63,
+            samples: 30_720,
+            enqueueFailures: 0,
+            route: "virtual_audio",
+            pendingBuffers: 5,
+            flush: false,
+            audioReady: true,
+            audioState: "ok"
+        )
+        #expect(firstSummary.contains(
+            "audio_packets=4 audio_bytes=100 max_audio_gap_ms=1440 max_audio_gap_at=2026-12-22T15:43:01.520Z"
+        ))
 
         // Next session starts with fresh counters and reports nil max gap when < 2 packets arrive.
         clock.advance(to: 2_000)
@@ -286,5 +303,22 @@ struct BluetoothVoiceStopDiagnosticTests {
         #expect(secondStop.audioByteCount == 16)
         #expect(secondStop.maxAudioGapMilliseconds == nil)
         #expect(secondStop.maxAudioGapAt == nil)
+        let secondSummary = BridgeAppModel.atvvStreamSummaryLog(
+            traceID: 5,
+            model: .chromecastVoiceRemote,
+            stop: secondStop,
+            durationMilliseconds: 20,
+            batches: 0,
+            samples: 0,
+            enqueueFailures: 0,
+            route: "none",
+            pendingBuffers: 0,
+            flush: false,
+            audioReady: true,
+            audioState: "ok"
+        )
+        #expect(secondSummary.contains(
+            "audio_packets=1 audio_bytes=16 max_audio_gap_ms=none max_audio_gap_at=none"
+        ))
     }
 }

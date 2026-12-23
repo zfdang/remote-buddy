@@ -28,6 +28,8 @@ struct BluetoothAudioNotificationDiagnostics: Equatable, Sendable {
     private(set) var packetCount = 0
     private(set) var byteCount = 0
     private(set) var maxGapMilliseconds: Int?
+    /// UTC arrival timestamp of the trailing packet that ended the maximum inter-packet gap
+    /// (the gap spans `[maxGapAt - maxGapMilliseconds, maxGapAt]`).
     private(set) var maxGapAt: Date?
     private var lastPacketUptime: TimeInterval?
 
@@ -62,6 +64,7 @@ struct BluetoothVoiceStop: Sendable {
     let audioPacketCount: Int
     let audioByteCount: Int
     let maxAudioGapMilliseconds: Int?
+    /// UTC arrival timestamp of the packet that ended the maximum inter-packet gap.
     let maxAudioGapAt: Date?
 
     @MainActor init(_ bridge: BluetoothRemoteBridge) {

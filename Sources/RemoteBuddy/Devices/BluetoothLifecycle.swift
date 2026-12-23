@@ -259,6 +259,15 @@ enum BluetoothLifecyclePhase: Equatable {
         return false
     }
 
+    var isActivelyConnectingOrReady: Bool {
+        switch self {
+        case .connecting, .discovering, .awaitingCapabilities, .ready:
+            return true
+        case .stopped, .scanning, .disconnecting, .waitingReconnect, .waitingBluetoothPower:
+            return false
+        }
+    }
+
     func acceptsDidConnect(generation: UInt64) -> Bool {
         self == .connecting(generation)
     }

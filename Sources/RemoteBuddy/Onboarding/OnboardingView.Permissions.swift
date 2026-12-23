@@ -176,7 +176,7 @@ extension OnboardingView {
         if bluetoothAuthorization == .notDetermined {
             BluetoothPermissionPrompt.request()
         }
-        model.reconnect()
+        model.reconnect(trigger: .passiveRecovery)
         if bluetoothAuthorization == .denied || bluetoothAuthorization == .restricted {
             openBluetoothPrivacySettings()
         }

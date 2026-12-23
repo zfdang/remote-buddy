@@ -189,6 +189,9 @@ final class BluetoothRemoteBridge: NSObject {
     var currentAttemptUsesCachedTarget = false
     var generationCounter: UInt64 = 0
     var lifecycle: BluetoothLifecyclePhase = .stopped
+    var isActivelyConnectingOrReady: Bool {
+        lifecycle.isActivelyConnectingOrReady
+    }
     var shouldRun = false
     var systemSuspension = BluetoothSystemSuspensionState()
     var capabilities = BluetoothRemoteBridge.defaultCapabilities

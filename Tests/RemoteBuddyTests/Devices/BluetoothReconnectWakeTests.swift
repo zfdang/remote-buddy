@@ -408,4 +408,166 @@ struct BluetoothReconnectWakeTests {
         bridge.recoverAfterRemoteActivity(reason: "hid")
         #expect(bridge.cachedTargetPauseReason == nil)
     }
+
+    @Test @MainActor func onboardingRecoveryDoesNotResetSleepingConfiguredRemoteOrInterruptDiscoveryHandshake() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let g9n9nID = UUID()
+        _ = settings.registerBluetoothRemote(identifier: g9n9nID, model: .chromecastVoiceRemote)
+        settings.onboardingCompletedVersion = 0
+        settings.onboardingStep = .remote
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.started = true
+        defer { model.started = false }
+
+        var g9n9nSchedules = 0
+        let g9n9nBridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            targetIdentifier: g9n9nID,
+            enabledFamilies: [.googleATVV],
+            scheduleReconnect: { _, _ in g9n9nSchedules += 1 }
+        )
+        defer { g9n9nBridge.stop() }
+        g9n9nBridge.shouldRun = true
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            g9n9nBridge.currentAttemptUsesCachedTarget = true
+            g9n9nBridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+        }
+        #expect(g9n9nBridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(g9n9nBridge.reconnectPolicy.canWaitForWake)
+        model.connections.bridges[g9n9nID] = g9n9nBridge
+        let g9n9nGenerationBefore = g9n9nBridge.generationCounter
+        let g9n9nSchedulesBefore = g9n9nSchedules
+
+        var discoverySchedules = 0
+        let discoveryBridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            enabledFamilies: .allSupported,
+            scheduleReconnect: { _, _ in discoverySchedules += 1 }
+        )
+        defer { discoveryBridge.stop() }
+        discoveryBridge.shouldRun = true
+        discoveryBridge.lifecycle = .awaitingCapabilities(2)
+        model.connections.discoveryBridge = discoveryBridge
+
+        // Active handshake must not be interrupted by onboarding recovery or foreground refresh.
+        model.recoverOnboardingRemoteConnection()
+        model.refreshRemoteDiscovery()
+        #expect(discoveryBridge.lifecycle == .awaitingCapabilities(2))
+        #expect(discoverySchedules == 0)
+        #expect(g9n9nBridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(g9n9nBridge.reconnectPolicy.canWaitForWake)
+        #expect(g9n9nBridge.generationCounter == g9n9nGenerationBefore)
+        #expect(g9n9nSchedules == g9n9nSchedulesBefore)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: g9n9nBridge.state,
+            cachedTargetPauseReason: g9n9nBridge.cachedTargetPauseReason
+        ) == .waitingForWake)
+
+        // When discovery is scanning (idle), onboarding recovery triggers passive recovery on discovery only.
+        discoveryBridge.lifecycle = .scanning(2)
+        model.recoverOnboardingRemoteConnection()
+        #expect(discoverySchedules == 1)
+        #expect(discoveryBridge.reconnectPolicy.canWaitForWake)
+        #expect(g9n9nBridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(g9n9nBridge.reconnectPolicy.canWaitForWake)
+        #expect(g9n9nBridge.generationCounter == g9n9nGenerationBefore)
+        #expect(g9n9nSchedules == g9n9nSchedulesBefore)
+    }
+
+    @Test @MainActor func passiveReconnectAfterPermissionGrantPreservesWaitingForWake() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let g9n9nID = UUID()
+        _ = settings.registerBluetoothRemote(identifier: g9n9nID, model: .chromecastVoiceRemote)
+        settings.selectedRemoteProfileID = nil
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.started = true
+        defer { model.started = false }
+
+        var schedules = 0
+        let bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            targetIdentifier: g9n9nID,
+            enabledFamilies: [.googleATVV],
+            scheduleReconnect: { _, _ in schedules += 1 }
+        )
+        defer { bridge.stop() }
+        bridge.shouldRun = true
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            bridge.currentAttemptUsesCachedTarget = true
+            bridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+        }
+        #expect(bridge.cachedTargetPauseReason == .automaticTimeouts)
+        model.connections.bridges[g9n9nID] = bridge
+
+        model.reconnect(trigger: .passiveRecovery)
+        #expect(schedules > 0)
+        #expect(bridge.reconnectPolicy.canWaitForWake)
+
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            bridge.currentAttemptUsesCachedTarget = true
+            bridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+        }
+        #expect(bridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(RemoteConnectionDisplayState.resolve(
+            bridgeState: bridge.state,
+            cachedTargetPauseReason: bridge.cachedTargetPauseReason
+        ) == .waitingForWake)
+    }
+
+    @Test @MainActor func perProfileReconnectOnlyTargetsRequestedProfile() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let g9n9nID = UUID()
+        let g10ID = UUID()
+        _ = settings.registerBluetoothRemote(identifier: g9n9nID, model: .chromecastVoiceRemote)
+        let g10ProfileID = settings.registerBluetoothRemote(identifier: g10ID, model: .g10sProBT)
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.started = true
+        defer { model.started = false }
+
+        var g9n9nSchedules = 0
+        let g9n9nBridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            targetIdentifier: g9n9nID,
+            enabledFamilies: [.googleATVV],
+            scheduleReconnect: { _, _ in g9n9nSchedules += 1 }
+        )
+        defer { g9n9nBridge.stop() }
+        g9n9nBridge.shouldRun = true
+        for _ in 0 ..< BluetoothReconnectPolicy.maximumCachedTargetFailures {
+            g9n9nBridge.currentAttemptUsesCachedTarget = true
+            g9n9nBridge.scheduleReconnect(bypassCachedTarget: true, connectionTimedOut: true)
+        }
+        let g9n9nGenerationBefore = g9n9nBridge.generationCounter
+        let g9n9nSchedulesBefore = g9n9nSchedules
+
+        var g10Schedules = 0
+        let g10Bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            targetIdentifier: g10ID,
+            enabledFamilies: [.g10sProBT],
+            scheduleReconnect: { _, _ in g10Schedules += 1 }
+        )
+        defer { g10Bridge.stop() }
+        g10Bridge.shouldRun = true
+        g10Bridge.lifecycle = .scanning(1)
+
+        model.connections.bridges[g9n9nID] = g9n9nBridge
+        model.connections.bridges[g10ID] = g10Bridge
+
+        model.reconnect(profileID: g10ProfileID)
+        #expect(g10Schedules == 1)
+        #expect(!g10Bridge.reconnectPolicy.canWaitForWake)
+        #expect(g9n9nSchedules == g9n9nSchedulesBefore)
+        #expect(g9n9nBridge.generationCounter == g9n9nGenerationBefore)
+        #expect(g9n9nBridge.cachedTargetPauseReason == .automaticTimeouts)
+        #expect(g9n9nBridge.reconnectPolicy.canWaitForWake)
+    }
 }

@@ -331,7 +331,7 @@ extension SettingsView {
                 if SettingsPageBehavior.showsReconnectAction(for: profile) {
                     Button(localization.text("connection.action.reconnect")) {
                         model.selectRemoteProfile(profile.id)
-                        model.reconnect()
+                        model.reconnect(profileID: profile.id)
                     }
                     .compatibilityButtonStyle(.prominent)
                     .disabled(model.isStreaming)
@@ -504,7 +504,7 @@ extension SettingsView {
                     isDisabled: model.isStreaming
                 ) {
                     model.selectRemoteProfile(profile.id)
-                    model.reconnect()
+                    model.reconnect(profileID: profile.id)
                 }
             }
             ConnectionSubtleDestructiveButton(

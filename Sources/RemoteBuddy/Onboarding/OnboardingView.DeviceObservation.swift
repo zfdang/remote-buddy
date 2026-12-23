@@ -51,7 +51,7 @@ extension OnboardingView {
             recoveryRequested: requestedRemoteConnectionRecovery
         ) else { return }
         requestedRemoteConnectionRecovery = true
-        model.reconnect()
+        model.recoverOnboardingRemoteConnection()
     }
 
     func recordRemoteVoiceButtonPress() {

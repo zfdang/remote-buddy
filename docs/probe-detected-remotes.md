@@ -2,7 +2,7 @@
 
 本文件按**用户报告**登记通过「检测新遥控器」向导采集到的遥控器信息。每条记录直接链接到对应的 issue，可从结论回到原始 probe 日志与讨论。数据来自 probe 报告的 `Device Summary` 与 `[BLE_IDENTITY]` 段，未提交 probe 报告的型号不进入本表。
 
-型号结论与接入方式见 [G9N9N 批次对照表](g9n9n-compatibility.md#一实测版本总览)；本表只负责「哪份报告、看到什么、结论是什么」的对应关系。
+型号结论与接入方式见 [G9N9N 批次对照表](g9n9n-compatibility.md#一实测版本总览)，小米 `RC001/RC003` 见 [支持设备清单](../devices/supported-devices.md)；本表只负责「哪份报告、看到什么、结论是什么」的对应关系。
 
 ## 有完整 probe 报告
 
@@ -12,6 +12,7 @@
 | [#374 — Google TV Remote（ZTKA-IR57）](https://github.com/zfdang/remote-buddy/issues/374) | 2026-12-06T10:34:06Z / build 1118 / macOS 26.6.2 arm64 | 广播名 `Google TV Remote`，`2A24=ZTKA-IR57`，固件 `V3.4.2.1`，硬件 `PVT`，软件 `V1.04`，`2A50=18D1:9451 version=0x0105` | Report ID `2` 紧凑 2 字节码 `01`–`0D`，音量走 Report ID `1` 6 字节；14 键全覆盖 | 8 kHz IMA-ADPCM / 134 字节帧（含 6 字节帧头）；三种语音模式均成功 | `ZTKA-IR57`（`FW V3.4.2.1`），已按 G9N9N 协议路径适配（[PR #376](https://github.com/zfdang/remote-buddy/pull/376)，`BTLEServer` 日志 + 8 kHz ATVV），真机验收中 |
 | [windows#118 — Chromecast Remote（A3 / 26.0）](https://github.com/zfdang/remote-buddy-windows/issues/118) | 2026-12-08T15:28:44Z / Windows `v26-12-08.351` / Windows 11 26100 x64 | 广播名 `Chromecast Remote`（韩国产），`Google Inc.`，`2A24=A3`，固件 `26.0`，硬件 `CR PVT/MP`，`2A50=18D1:9450 version=0x0110` | 实测 `主页` 键经 ETW `attr=0x0046` 上报 1 字节 `0A` / `00`；其余按键待测 | ATVV v1.0 `frame_size=240` / 16 kHz；跳过 `0x08` 直接发送 `04 03 02 <sid> -> 00 02`（短按 `tap_mode` 松手即停）；`hold_mode` 正常（124 包 / 3703 ms）；`host_open` 正常（129 包 / 3843 ms） | G9N9N `A3 / 26.0`，已双端适配直接 `AudioStart (0x04)` 智能切换（[PR #402](https://github.com/zfdang/remote-buddy/pull/402)），全键与真机验收中 |
 | [#492 — Chromecast Remote（A0 / 26.6-GLOBAL）](https://github.com/zfdang/remote-buddy/issues/492) | 2026-12-19 / `v26-12-19.1194` / macOS 27.3 arm64 | 广播名 `Chromecast Remote`，`Google Inc.`，`2A24=A0`，固件 `26.6`，硬件 `PVT/MP`，软件 `26.6-GLOBAL`，`2A50=18D1:9450 version=0x0110` | 12 键均由 `BTLEServer` 日志捕获，Report ID `1` 实发 1B 短包（声明 3B） | ATVV v1.0 16 kHz / 160B；`hold` 102 包/3120 ms（~32.37 包/秒）、`host_open (0C 00)` 71 包/2176 ms（~32.17 包/秒），`0A 02` 帧号按 ~50 帧/秒递增，独立 CoreBluetooth 客户端可复现 | `A0 / 26.6-GLOBAL`：1B 短包 + macOS `15ms` 间隔下丢约 1/3 音频帧，人声断续（不推荐） |
+| [#524 — 小米蓝牙遥控器2Pro RC003](https://github.com/zfdang/remote-buddy/issues/524) | 2026-12-23T10:17:14Z / `v26-12-23.1209` (build 1209) / macOS 15.8.4 arm64 | 广播名 `小米蓝牙语音遥控器`，`2A29=MIOM`，`2A24=RC003`，固件 `2671`，硬件 `V2.0`，软件 `A.7.0.6`，`2A50=2717:32B8 version=0x00A4`，电池 `60%` | `captured=12`，`not_present=1`（`mute`），`no_response=0`，`extra=1`（`TV键`）；Report ID `1` 7 字节 `01 00 00 <usage> 00 00 00`；`back` 与 `TV键` 无 macOS 键事件，其余 10 键均捕获到 macOS 键事件 | ATVV v1.0，codec `0x02`，interaction `0x03`，`frame_size=120` / 16 kHz；`tap=stops_immediately_on_release`（3 包/150 ms，松手即 `00 02`）、`hold=supported`（259 包/3931 ms）、`host_open=control_only_no_audio`（`0C 00` 仅回 `04 00 02 00`，无音频包） | `RC003 / 2717:32B8 / FW 2671`：已支持机型完整 probe 台账；`tap` 仅 150 ms 不可作持续语音输入，`hold` 正常，`host_open` 不出音频，与「仅长按」结论一致 |
 
 ## 已知无音频流 / 缺键样本
 

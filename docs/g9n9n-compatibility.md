@@ -36,7 +36,7 @@
 - **`A0 / 26.6-GLOBAL` macOS 下 ATVV 掉帧至 ~32 帧/秒**：[#492](https://github.com/zfdang/remote-buddy/issues/492) 在 macOS 27.3（Apple Silicon）上提交了完整 Probe 及退出 Remote Buddy 后的独立 CoreBluetooth 对照实验。该固件普通键为 Report ID `1` 1B 短包（需 `BTLEServer` 日志恢复）；ATVV 协商为 16 kHz / 160B 帧，同步帧 `0A 02` 的大端 16 位帧号按正常 ~50 帧/秒递增（900 ms 增长 47 帧），但在 `ci=12 (LEHID-15ms)` 下主机实收间隔中位数死锁在 ~30.05 ms（长按 102 包 / 3120 ms ≈ 32.37 包/秒，主机 `0C 00` 开麦 71 包 / 2176 ms ≈ 32.17 包/秒），约 1/3 帧丢失导致人声断续失真，不推荐新购。
 - **`A0 / 26.7-GLOBAL` 拒绝主机主动开麦**：[windows#169](https://github.com/zfdang/remote-buddy-windows/issues/169) 在 Windows 11 Build `26300` 上提交的完整 Probe 显示，该固件物理按住语音正常（直发 `04 03 02 <sid>`，16 kHz / 160B 帧，65 包音频），但 4 轮主机主动 `MIC_OPEN` 测试（覆盖 `0C 00`、`0C 00 02`、`0C 03`、`0C 01`）全部收到 `0C 0F FF`（`MIC_OPEN_ERROR`）且无音频，不支持点按免提，不推荐新购。
 - **`0x011B` 延迟停止与 60 秒上限**：[#280](https://github.com/zfdang/remote-buddy/issues/280) 实测快速短按时硬件在松手后 1.28–1.30s 才上报停止且期间无音频样本，当前按 1.0–1.5s 零音频窗口识别短按并触发 `MIC_OPEN` 免提；连续录音约 60.6s 静默断流且无 `AUDIO_STOP`（`MIC_EXTEND` 仍无效），应用不做特殊续传，断流后由全型号通用的 4 秒无音频包看门狗自动发送 `MIC_CLOSE` 结束会话。
-- **`18D1:9451` 型号识别边界**：代码按 `2A24` 型号字符串分派——`ZTKA-IR57` 走 G9N9N 路径（用于 [#374](https://github.com/zfdang/remote-buddy/issues/374) 的 `FW V3.4.2.1` 罕见 G9N9N 外观批次），其余值或读取失败走 `google_streamer_voice_remote`（日志 `BLE MODEL fallback=google_streamer_voice_remote`）。其他外观的非标准/仿制样本记录单独存放在 [Probe 检测台账](probe-detected-remotes.md)，不再列于 G9N9N 兼容表。
+- **`18D1:9451` 型号识别边界**：代码按 `2A24` 型号字符串分派——`ZTKA-IR57` 走 G9N9N 路径（用于 [#374](https://github.com/zfdang/remote-buddy/issues/374) 的 `FW V3.4.2.1` 罕见 G9N9N 外观批次），其余值或读取失败走 `google_streamer_voice_remote`（日志 `BLE MODEL fallback=google_streamer_voice_remote`）。其他外观的非标准/仿制样本不在本表收录范围，相关公开调研见 [GY3LE 公开资料与适配证据](gy3le-public-research.md)。
 
 ---
 

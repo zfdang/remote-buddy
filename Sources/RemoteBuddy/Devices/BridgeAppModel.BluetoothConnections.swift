@@ -11,22 +11,27 @@ extension BridgeAppModel {
         return connections.bridges[identifier]
     }
 
+    func startBluetoothBridgeIfNeeded(for identifier: UUID, userInitiated: Bool = false) {
+        guard connections.bridges[identifier] == nil else { return }
+        let bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: self,
+            targetIdentifier: identifier,
+            enabledFamilies: .allSupported
+        )
+        observeRemoteHIDIdentity(bridge)
+        connections.bridges[identifier] = bridge
+        bridge.setSystemSuspended(
+            audio.suspensionState.isSuspended,
+            reason: "bridge_start"
+        )
+        bridge.start(userInitiated: userInitiated)
+    }
+
     func startBluetoothConnections(userInitiated: Bool = false) {
         let identifiers = Set(settings.remoteDeviceProfiles.compactMap(\.bluetoothIdentifier))
-        for identifier in identifiers where connections.bridges[identifier] == nil {
-            let bridge = BluetoothRemoteBridge(
-                settings: settings,
-                delegate: self,
-                targetIdentifier: identifier,
-                enabledFamilies: .allSupported
-            )
-            observeRemoteHIDIdentity(bridge)
-            connections.bridges[identifier] = bridge
-            bridge.setSystemSuspended(
-                audio.suspensionState.isSuspended,
-                reason: "bridge_start"
-            )
-            bridge.start(userInitiated: userInitiated)
+        for identifier in identifiers {
+            startBluetoothBridgeIfNeeded(for: identifier, userInitiated: userInitiated)
         }
         synchronizeBluetoothDiscovery()
     }

@@ -517,6 +517,18 @@ struct BluetoothReconnectWakeTests {
             bridgeState: bridge.state,
             cachedTargetPauseReason: bridge.cachedTargetPauseReason
         ) == .waitingForWake)
+
+        // An actively handshaking bridge must not be interrupted by .passiveRecovery,
+        // while explicit .manual reconnect still forces a fresh attempt.
+        bridge.lifecycle = .awaitingCapabilities(2)
+        let schedulesDuringHandshake = schedules
+        model.reconnect(trigger: .passiveRecovery)
+        #expect(bridge.lifecycle == .awaitingCapabilities(2))
+        #expect(schedules == schedulesDuringHandshake)
+
+        model.reconnect(trigger: .manual)
+        #expect(schedules == schedulesDuringHandshake + 1)
+        #expect(!bridge.reconnectPolicy.canWaitForWake)
     }
 
     @Test @MainActor func perProfileReconnectOnlyTargetsRequestedProfile() {
@@ -569,5 +581,20 @@ struct BluetoothReconnectWakeTests {
         #expect(g9n9nBridge.generationCounter == g9n9nGenerationBefore)
         #expect(g9n9nBridge.cachedTargetPauseReason == .automaticTimeouts)
         #expect(g9n9nBridge.reconnectPolicy.canWaitForWake)
+
+        // Missing bridge branch starts only the requested profile once with userInitiated: true,
+        // without creating or disturbing other bridges (suspended here to avoid a real CBCentralManager).
+        let missingID = UUID()
+        let missingProfileID = settings.registerBluetoothRemote(identifier: missingID, model: .rc003)
+        model.audio.suspensionState.apply(.systemWillSleep)
+        model.reconnect(profileID: missingProfileID)
+        let createdBridge = model.connections.bridges[missingID]
+        #expect(createdBridge != nil)
+        #expect(createdBridge?.shouldRun == true)
+        #expect(createdBridge?.reconnectPolicy.canWaitForWake == false)
+        #expect(createdBridge?.generationCounter == 0)
+        #expect(g9n9nSchedules == g9n9nSchedulesBefore)
+        #expect(g9n9nBridge.generationCounter == g9n9nGenerationBefore)
+        createdBridge?.stop()
     }
 }

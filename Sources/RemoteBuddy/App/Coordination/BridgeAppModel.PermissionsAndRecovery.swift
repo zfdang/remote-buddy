@@ -158,11 +158,21 @@ extension BridgeAppModel {
             startBluetoothConnections(userInitiated: trigger == .manual)
             return
         }
+        let skipsActiveHandshake = trigger == .passiveRecovery
         if let selectedBluetoothBridge {
-            selectedBluetoothBridge.reconnectNow(trigger: trigger)
+            if !skipsActiveHandshake || !selectedBluetoothBridge.isActivelyConnectingOrReady {
+                selectedBluetoothBridge.reconnectNow(trigger: trigger)
+            }
         } else {
-            connections.bridges.values.forEach { $0.reconnectNow(trigger: trigger) }
-            connections.discoveryBridge?.reconnectNow(trigger: trigger)
+            for bridge in connections.bridges.values {
+                if !skipsActiveHandshake || !bridge.isActivelyConnectingOrReady {
+                    bridge.reconnectNow(trigger: trigger)
+                }
+            }
+            if let discoveryBridge = connections.discoveryBridge,
+               !skipsActiveHandshake || !discoveryBridge.isActivelyConnectingOrReady {
+                discoveryBridge.reconnectNow(trigger: trigger)
+            }
         }
     }
 
@@ -174,8 +184,7 @@ extension BridgeAppModel {
         if let bridge = connections.bridges[identifier] {
             bridge.reconnectNow(trigger: .manual)
         } else {
-            startBluetoothConnections(userInitiated: false)
-            connections.bridges[identifier]?.reconnectNow(trigger: .manual)
+            startBluetoothBridgeIfNeeded(for: identifier, userInitiated: true)
         }
     }
 

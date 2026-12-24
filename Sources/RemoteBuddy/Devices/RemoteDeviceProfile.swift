@@ -226,6 +226,23 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
             : .holdToTalk
     }
 
+    /// Buttons whose base mapping differs from the device defaults on any trigger. Seeded
+    /// per-application presets must leave these alone, or the user's own button silently
+    /// stops working inside those apps.
+    func userCustomizedButtons(deviceDefaults: RemoteDeviceMappings) -> Set<RemoteButton> {
+        var customized = Set<RemoteButton>()
+        for (button, action) in mappings.parsedButtonBindings
+        where deviceDefaults.parsedButtonBindings[button] != action {
+            customized.insert(button)
+        }
+        for (button, triggers) in mappings.parsedSecondaryButtonBindings {
+            let actions = triggers.mapValues(\.action)
+            let defaultActions = (deviceDefaults.parsedSecondaryButtonBindings[button] ?? [:]).mapValues(\.action)
+            if actions != defaultActions { customized.insert(button) }
+        }
+        return customized
+    }
+
     enum CodingKeys: String, CodingKey {
         case id
         case model

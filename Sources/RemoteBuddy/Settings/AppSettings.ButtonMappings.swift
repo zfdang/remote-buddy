@@ -974,6 +974,9 @@ extension AppSettings {
     static func seedDefaultApplicationProfilesIfNeeded(in profile: inout RemoteDeviceProfile) -> Bool {
         let defaults = defaultApplicationButtonProfiles(for: profile.model)
         guard !defaults.isEmpty else { return false }
+        let customizedButtons = profile.userCustomizedButtons(
+            deviceDefaults: defaultMappings(for: profile.model)
+        )
 
         var seeded = Set(profile.seededDefaultApplicationProfiles ?? [])
         var appProfiles = profile.mappings.parsedApplicationButtonProfiles
@@ -982,7 +985,7 @@ extension AppSettings {
         for (bundleID, defaultProfile) in defaults where !seeded.contains(bundleID) {
             seeded.insert(bundleID)
             if appProfiles[bundleID] == nil {
-                appProfiles[bundleID] = defaultProfile
+                appProfiles[bundleID] = defaultProfile.excludingButtons(customizedButtons)
             }
             changed = true
         }

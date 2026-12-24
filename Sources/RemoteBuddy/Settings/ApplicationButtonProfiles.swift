@@ -54,6 +54,17 @@ struct ApplicationButtonProfile: Codable, Equatable {
         triggers[trigger.rawValue] = action
         buttons[button.rawValue] = triggers.isEmpty ? nil : triggers
     }
+
+    /// The same profile without `excluded` buttons, for seeding presets that must not
+    /// take over buttons the user has remapped on the remote itself.
+    func excludingButtons(_ excluded: Set<RemoteButton>) -> ApplicationButtonProfile {
+        guard !excluded.isEmpty else { return self }
+        var copy = self
+        copy.buttons = buttons.filter { key, _ in
+            RemoteButton(rawValue: key).map { !excluded.contains($0) } ?? true
+        }
+        return copy
+    }
 }
 
 enum ApplicationButtonProfiles {

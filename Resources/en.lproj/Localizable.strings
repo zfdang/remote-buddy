@@ -150,6 +150,11 @@
 "button_mapping.direct_passthrough.active_note.with_key" = "This button is configured for Direct Passthrough (%@, key code %d). Press sends key down and release sends key up immediately. Double-click and long-press gestures are bypassed.";
 "action.scroll_up" = "Scroll Up";
 "action.scroll_down" = "Scroll Down";
+"action.left_option" = "Left Option";
+"action.right_option" = "Right Option";
+"action.left_command" = "Left Command";
+"action.right_command" = "Right Command";
+"action.fn_key" = "Fn";
 "action.delete_backspace" = "Backspace";
 "action.command_delete" = "Delete Line";
 "action.command_copy" = "Copy";
@@ -1220,6 +1225,14 @@
 "shortcut.keyboard.hid_mode.unsupported_help" = "Available only for key combinations that include a modifier key (Ctrl, Option, Shift, or Command).";
 "shortcut.keyboard.hid_mode.faq_link" = "Learn more (FAQ) ↗";
 "shortcut.keyboard.hid_mode.badge" = "HID";
+"basic_modifier.hold_duration.title" = "Key Hold Duration";
+"basic_modifier.hold_duration.default_badge" = "%d ms (Default)";
+"basic_modifier.hold_duration.value_badge" = "%d ms";
+"basic_modifier.hold_duration.custom" = "Custom";
+"basic_modifier.hold_duration.apply" = "Apply";
+"basic_modifier.hold_duration.reset" = "Reset";
+"basic_modifier.hold_duration.range_hint" = "Enter a duration between 0 and 1000 ms.";
+"basic_modifier.hold_duration.help" = "Holds the modifier key for this duration before releasing (default 90 ms) for apps such as Doubao IME that require a minimum key press duration. Set to 0 ms to release immediately.";
 "voice.keyboard.caps_unsupported" = "Caps Lock cannot be used as a voice shortcut. Choose another key.";
 "shortcut.standalone_modifier.left_control_short" = "Left Ctrl";
 "shortcut.standalone_modifier.right_control_short" = "Right Ctrl";

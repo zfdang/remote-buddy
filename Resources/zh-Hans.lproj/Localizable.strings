@@ -150,6 +150,11 @@
 "button_mapping.direct_passthrough.active_note.with_key" = "当前按键已设置为「按键直通」（%@，key code %d），按下时立即发送按键、松开时立即结束，不支持双击与长按手势。";
 "action.scroll_up" = "向上滚动";
 "action.scroll_down" = "向下滚动";
+"action.left_option" = "左 Option";
+"action.right_option" = "右 Option";
+"action.left_command" = "左 Command";
+"action.right_command" = "右 Command";
+"action.fn_key" = "Fn";
 "action.delete_backspace" = "退格";
 "action.command_delete" = "删除整行";
 "action.command_copy" = "复制";
@@ -1222,6 +1227,14 @@
 "shortcut.keyboard.hid_mode.unsupported_help" = "仅带修饰键的组合快捷键（如 Ctrl/Option/Shift/Command + 字母）支持 HID 兼容模式。";
 "shortcut.keyboard.hid_mode.faq_link" = "说明 (FAQ) ↗";
 "shortcut.keyboard.hid_mode.badge" = "HID 兼容";
+"basic_modifier.hold_duration.title" = "按下保持时长";
+"basic_modifier.hold_duration.default_badge" = "%d ms（默认）";
+"basic_modifier.hold_duration.value_badge" = "%d ms";
+"basic_modifier.hold_duration.custom" = "自定义";
+"basic_modifier.hold_duration.apply" = "应用";
+"basic_modifier.hold_duration.reset" = "恢复默认";
+"basic_modifier.hold_duration.range_hint" = "请输入 0–1000 之间的毫秒数。";
+"basic_modifier.hold_duration.help" = "在按下与松开修饰键之间保持此时长（默认 90 ms），用于兼容豆包输入法等对单修饰键按下时长有要求的应用。设为 0 ms 则立即松开。";
 "voice.keyboard.caps_unsupported" = "语音快捷键不支持 Caps Lock，请选择其他按键。";
 "shortcut.standalone_modifier.left_control_short" = "左 Ctrl";
 "shortcut.standalone_modifier.right_control_short" = "右 Ctrl";

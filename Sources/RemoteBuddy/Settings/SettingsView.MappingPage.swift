@@ -69,6 +69,12 @@ extension SettingsView {
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
 
+    func setMappingModifierHoldDurationMs(_ durationMs: Int?, for button: RemoteButton, trigger: ButtonTrigger) {
+        var configured = mappingConfiguration(for: button, trigger: trigger)
+        configured.modifierHoldDurationMs = durationMs
+        saveMappingBinding(configured, button: button, trigger: trigger)
+    }
+
     private var isSelectedChromecastBluetoothLogRecovery: Bool {
         guard let profile = settings.selectedRemoteProfile else { return false }
         return RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery &&

@@ -43,6 +43,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonBindings: [String: ButtonAction]
     var buttonShortcuts: [String: CustomKeyboardShortcut]
     var buttonShortcutDeliveryModes: [String: ShortcutDeliveryMode]?
+    var buttonModifierHoldDurationsMs: [String: Int]?
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
@@ -53,6 +54,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonBindings
         case buttonShortcuts
         case buttonShortcutDeliveryModes
+        case buttonModifierHoldDurationsMs
         case buttonApplicationProfileIDs
         case buttonURLs
         case buttonPhraseTexts
@@ -68,6 +70,10 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonShortcutDeliveryModes = try container.decodeIfPresent(
             [String: ShortcutDeliveryMode].self,
             forKey: .buttonShortcutDeliveryModes
+        )
+        buttonModifierHoldDurationsMs = try container.decodeIfPresent(
+            [String: Int].self,
+            forKey: .buttonModifierHoldDurationsMs
         )
         buttonApplicationProfileIDs = try container.decodeIfPresent(
             [String: UUID].self,
@@ -90,6 +96,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonBindings: [RemoteButton: ButtonAction],
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],
         buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] = [:],
+        buttonModifierHoldDurationsMs: [RemoteButton: Int] = [:],
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
@@ -110,6 +117,14 @@ struct RemoteDeviceMappings: Codable, Equatable {
             }
         )
         self.buttonShortcutDeliveryModes = encodedDeliveryModes.isEmpty ? nil : encodedDeliveryModes
+        let encodedModifierHoldDurations: [String: Int] = Dictionary(
+            uniqueKeysWithValues: buttonModifierHoldDurationsMs.compactMap { button, duration in
+                guard buttonBindings[button]?.isStandaloneBasicModifier == true,
+                      let normalized = BasicModifierHoldPolicy.normalizedStored(duration) else { return nil }
+                return (button.rawValue, normalized)
+            }
+        )
+        self.buttonModifierHoldDurationsMs = encodedModifierHoldDurations.isEmpty ? nil : encodedModifierHoldDurations
         let applicationProfileIDs = Dictionary(
             uniqueKeysWithValues: buttonApplicationProfileIDs.map { ($0.key.rawValue, $0.value) }
         )
@@ -150,6 +165,14 @@ struct RemoteDeviceMappings: Codable, Equatable {
             guard value == .hidCompatible, buttonBindings[key] == .customShortcut,
                   buttonShortcuts[key]?.supportsHIDCompatibleDelivery == true else { return nil }
             return RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonModifierHoldDurationsMs: [RemoteButton: Int] {
+        Dictionary(uniqueKeysWithValues: (buttonModifierHoldDurationsMs ?? [:]).compactMap { key, value in
+            guard buttonBindings[key]?.isStandaloneBasicModifier == true,
+                  let normalized = BasicModifierHoldPolicy.normalizedStored(value) else { return nil }
+            return RemoteButton(rawValue: key).map { ($0, normalized) }
         })
     }
 

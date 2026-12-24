@@ -236,6 +236,7 @@ extension AppSettings {
             buttonBindings: buttonBindings,
             buttonShortcuts: buttonShortcuts,
             buttonShortcutDeliveryModes: buttonShortcutDeliveryModes,
+            buttonModifierHoldDurationsMs: buttonModifierHoldDurationsMs,
             buttonApplicationProfileIDs: buttonApplicationProfileIDs,
             buttonURLs: buttonURLs,
             buttonPhraseTexts: buttonPhraseTexts,

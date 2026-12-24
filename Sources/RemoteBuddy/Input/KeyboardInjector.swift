@@ -164,6 +164,7 @@ enum KeyboardInjector {
         _ action: ButtonAction,
         shortcut: CustomKeyboardShortcut? = nil,
         shortcutDeliveryMode: ShortcutDeliveryMode = .standard,
+        modifierHoldDurationMs: Int? = nil,
         applicationProfile: CustomApplicationProfile? = nil,
         applicationURL: (String) -> URL? = defaultPresetApplicationURL,
         applicationOpener: ApplicationOpener = { openApplication(at: $0, application: $1, completion: $2) },
@@ -185,11 +186,13 @@ enum KeyboardInjector {
         shortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post,
         hidShortcutSession: HIDCompatibleShortcutSession = .shared,
         hidShortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.postHID,
+        hidShortcutHoldScheduler: @escaping OperationScheduler = ScheduledOperation.mainQueue,
         shortcutHardwareFlags rawShortcutFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction
     ) -> Bool {
         guard action != .disabled else { return true }
-        let usesHIDDelivery = action == .customShortcut && shortcutDeliveryMode == .hidCompatible
-            && shortcut?.supportsHIDCompatibleDelivery == true
+        let usesHIDDelivery = (action == .customShortcut && shortcutDeliveryMode == .hidCompatible
+            && shortcut?.supportsHIDCompatibleDelivery == true)
+            || action.isStandaloneBasicModifier
         // HID-to-HID preemption is serialized and logged inside the session.
         if !usesHIDDelivery {
             hidShortcutSession.flushPendingReleaseIfNeeded()
@@ -315,6 +318,15 @@ enum KeyboardInjector {
             scrollPoster(scrollLineCount)
         case .scrollDown:
             scrollPoster(-scrollLineCount)
+        case .leftOption, .rightOption, .leftCommand, .rightCommand, .fnKey:
+            guard let modifierKeyCode = action.standaloneBasicModifierKeyCode else { return false }
+            return hidShortcutSession.sendStandaloneModifier(
+                keyCode: modifierKeyCode,
+                hardwareFlags: rawShortcutFlags,
+                eventPoster: hidShortcutEventPoster,
+                holdDuration: BasicModifierHoldPolicy.effectiveDurationSeconds(modifierHoldDurationMs),
+                holdScheduler: hidShortcutHoldScheduler
+            )
         case .deleteBackward:
             keyPoster(51, [])
         case .missionControl:

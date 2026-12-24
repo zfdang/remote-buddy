@@ -24,6 +24,7 @@ extension AppSettings {
                         self.buttonBindings = Self.defaultBindings
                         self.buttonShortcuts = [:]
                         self.buttonShortcutDeliveryModes = [:]
+                        self.buttonModifierHoldDurationsMs = [:]
                         self.buttonApplicationProfileIDs = [:]
                         self.buttonURLs = [:]
                         self.buttonPhraseTexts = [:]
@@ -69,6 +70,9 @@ extension AppSettings {
             if action != .customShortcut {
                 buttonShortcutDeliveryModes.removeValue(forKey: button)
             }
+            if !action.isStandaloneBasicModifier {
+                buttonModifierHoldDurationsMs.removeValue(forKey: button)
+            }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
@@ -104,6 +108,17 @@ extension AppSettings {
               let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return shortcutDeliveryMode(for: button) }
         return profile.mappings.parsedButtonShortcutDeliveryModes[button] ?? .standard
+    }
+
+    func modifierHoldDurationMs(for button: RemoteButton) -> Int? {
+        buttonModifierHoldDurationsMs[button]
+    }
+
+    func modifierHoldDurationMs(for button: RemoteButton, profileID: UUID?) -> Int? {
+        guard let profileID, profileID != selectedRemoteProfileID,
+              let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
+        else { return modifierHoldDurationMs(for: button) }
+        return profile.mappings.parsedButtonModifierHoldDurationsMs[button]
     }
 
     func applicationProfileID(for button: RemoteButton) -> UUID? {
@@ -368,6 +383,7 @@ extension AppSettings {
                         buttonBindings: mappings.parsedButtonBindings,
                         buttonShortcuts: mappings.parsedButtonShortcuts,
                         buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
+                        buttonModifierHoldDurationsMs: mappings.parsedButtonModifierHoldDurationsMs,
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: mappings.parsedButtonURLs,
                         buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
@@ -452,6 +468,7 @@ extension AppSettings {
                     action: bindings[button] ?? .disabled,
                     shortcut: shortcuts[button],
                     shortcutDeliveryMode: profile.mappings.parsedButtonShortcutDeliveryModes[button],
+                    modifierHoldDurationMs: profile.mappings.parsedButtonModifierHoldDurationsMs[button],
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
                     urlString: profile.mappings.parsedButtonURLs[button],
                     phraseText: profile.mappings.parsedButtonPhraseTexts[button]
@@ -470,6 +487,7 @@ extension AppSettings {
                 action: buttonBindings[button] ?? .disabled,
                 shortcut: buttonShortcuts[button],
                 shortcutDeliveryMode: buttonShortcutDeliveryModes[button],
+                modifierHoldDurationMs: buttonModifierHoldDurationsMs[button],
                 applicationProfileID: applicationProfileID(for: button),
                 urlString: urlString(for: button),
                 phraseText: phraseText(for: button)
@@ -552,6 +570,7 @@ extension AppSettings {
             }
             buttonShortcuts = profile.mappings.parsedButtonShortcuts
             buttonShortcutDeliveryModes = profile.mappings.parsedButtonShortcutDeliveryModes
+            buttonModifierHoldDurationsMs = profile.mappings.parsedButtonModifierHoldDurationsMs
             buttonApplicationProfileIDs = profile.mappings.parsedButtonApplicationProfileIDs
             buttonURLs = profile.mappings.parsedButtonURLs
             buttonPhraseTexts = profile.mappings.parsedButtonPhraseTexts
@@ -891,6 +910,7 @@ extension AppSettings {
         var bindings = secondaryButtonBindings[button] ?? [:]
         let shortcut = bindings[trigger]?.shortcut
         let shortcutDeliveryMode = action == .customShortcut ? bindings[trigger]?.shortcutDeliveryMode : nil
+        let modifierHoldDurationMs = action.isStandaloneBasicModifier ? bindings[trigger]?.modifierHoldDurationMs : nil
         let applicationProfileID = bindings[trigger]?.applicationProfileID
         let urlString = bindings[trigger]?.urlString
         let phraseText = action == .textSnippet ? bindings[trigger]?.phraseText : nil
@@ -898,6 +918,7 @@ extension AppSettings {
             action: action,
             shortcut: shortcut,
             shortcutDeliveryMode: shortcutDeliveryMode,
+            modifierHoldDurationMs: modifierHoldDurationMs,
             applicationProfileID: applicationProfileID,
             urlString: urlString,
             phraseText: phraseText
@@ -947,6 +968,7 @@ extension AppSettings {
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]
             buttonShortcutDeliveryModes = [:]
+            buttonModifierHoldDurationsMs = [:]
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
             buttonPhraseTexts = [:]
@@ -994,6 +1016,7 @@ extension AppSettings {
             buttonBindings: mappings.parsedButtonBindings,
             buttonShortcuts: mappings.parsedButtonShortcuts,
             buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
+            buttonModifierHoldDurationsMs: mappings.parsedButtonModifierHoldDurationsMs,
             buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,

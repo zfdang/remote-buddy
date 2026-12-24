@@ -214,6 +214,7 @@ extension BridgeAppModel {
                 configured.action,
                 shortcut: configured.shortcut,
                 shortcutDeliveryMode: configured.effectiveShortcutDeliveryMode,
+                modifierHoldDurationMs: configured.effectiveModifierHoldDurationMs,
                 applicationProfile: applicationProfile,
                 applicationURL: presetApplicationURL,
                 applicationOpener: presetApplicationOpener,

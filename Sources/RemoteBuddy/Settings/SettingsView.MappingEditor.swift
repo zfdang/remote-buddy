@@ -265,6 +265,145 @@ private struct InlineURLEditor: View {
     }
 }
 
+/// Hold-duration editor for standalone modifier keys under Basic Keys.
+/// Owns its text draft locally so edits cannot leak across remotes, app scopes,
+/// buttons, or triggers.
+private struct InlineBasicModifierHoldEditor: View {
+    @EnvironmentObject private var localization: LocalizationStore
+
+    let configured: ConfiguredButtonAction
+    let setHoldDurationMs: (Int?) -> Void
+
+    @State private var customDurationDraft: String
+
+    init(
+        configured: ConfiguredButtonAction,
+        setHoldDurationMs: @escaping (Int?) -> Void
+    ) {
+        self.configured = configured
+        self.setHoldDurationMs = setHoldDurationMs
+        _customDurationDraft = State(initialValue: "\(configured.effectiveModifierHoldDurationMs)")
+    }
+
+    private var parsedCustomDuration: Int? {
+        let trimmed = customDurationDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let value = Int(trimmed),
+              (BasicModifierHoldPolicy.minimumDurationMs...BasicModifierHoldPolicy.maximumDurationMs).contains(value)
+        else { return nil }
+        return value
+    }
+
+    var body: some View {
+        let effectiveMs = configured.effectiveModifierHoldDurationMs
+        let isDefault = effectiveMs == BasicModifierHoldPolicy.defaultDurationMs
+        let trimmedDraft = customDurationDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let showsInvalidHint = !trimmedDraft.isEmpty && parsedCustomDuration == nil
+        let badgeText = String(
+            format: localization.text(
+                isDefault ? "basic_modifier.hold_duration.default_badge" : "basic_modifier.hold_duration.value_badge"
+            ),
+            locale: localization.locale,
+            effectiveMs
+        )
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(localization.text("basic_modifier.hold_duration.title"))
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer(minLength: 8)
+                Text(badgeText)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.accentColor.opacity(0.14), in: Capsule())
+            }
+
+            HStack(spacing: 8) {
+                ForEach(BasicModifierHoldPolicy.presetDurationsMs, id: \.self) { preset in
+                    let isSelected = effectiveMs == preset
+                    Button {
+                        customDurationDraft = "\(preset)"
+                        setHoldDurationMs(preset)
+                    } label: {
+                        Text("\(preset) ms")
+                            .font(.system(size: 12, weight: isSelected ? .semibold : .regular, design: .rounded))
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .frame(minHeight: 30)
+                            .modifier(MappingActionTileSurface(isSelected: isSelected))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("button-mapping.modifier-hold.preset.\(preset)")
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text(localization.text("basic_modifier.hold_duration.custom"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+
+                TextField("90", text: $customDurationDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, design: .rounded))
+                    .frame(width: 76)
+                    .accessibilityIdentifier("button-mapping.modifier-hold.custom-field")
+                    .onSubmit {
+                        if let parsed = parsedCustomDuration {
+                            setHoldDurationMs(parsed)
+                        }
+                    }
+
+                Text("ms")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+
+                Button(localization.text("basic_modifier.hold_duration.apply")) {
+                    if let parsed = parsedCustomDuration {
+                        setHoldDurationMs(parsed)
+                    }
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(parsedCustomDuration == nil || parsedCustomDuration == effectiveMs)
+
+                Spacer(minLength: 8)
+
+                Button(localization.text("basic_modifier.hold_duration.reset")) {
+                    customDurationDraft = "\(BasicModifierHoldPolicy.defaultDurationMs)"
+                    setHoldDurationMs(nil)
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(isDefault)
+            }
+
+            if showsInvalidHint {
+                Label(
+                    localization.text("basic_modifier.hold_duration.range_hint"),
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(localization.text("basic_modifier.hold_duration.help"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        .onChange(of: configured.effectiveModifierHoldDurationMs) { _, newValue in
+            let formatted = "\(newValue)"
+            if customDurationDraft != formatted {
+                customDurationDraft = formatted
+            }
+        }
+    }
+}
+
 private struct CustomApplicationProfileTile: View {
     @EnvironmentObject private var localization: LocalizationStore
 
@@ -532,6 +671,14 @@ extension SettingsView {
                             }
                         }
                     )
+
+                    if currentCategory == .basicKeys, configured.action.isStandaloneBasicModifier {
+                        inlineBasicModifierHoldEditor(
+                            button: button,
+                            trigger: trigger,
+                            configured: configured
+                        )
+                    }
 
                     if currentCategory == .applications, configured.action == .openCustomApplication {
                         customApplicationEditor(
@@ -873,6 +1020,23 @@ extension SettingsView {
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    @ViewBuilder
+    private func inlineBasicModifierHoldEditor(
+        button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction
+    ) -> some View {
+        InlineBasicModifierHoldEditor(
+            configured: configured,
+            setHoldDurationMs: { setMappingModifierHoldDurationMs($0, for: button, trigger: trigger) }
+        )
+        .id(
+            "\(settings.selectedRemoteProfileID?.uuidString ?? "none")|" +
+            "\(editingApplicationBundleID ?? "none")|" +
+            "\(button.rawValue)|\(trigger.rawValue)"
+        )
     }
 
     @ViewBuilder

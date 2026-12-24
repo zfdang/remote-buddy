@@ -24,10 +24,36 @@ enum ShortcutDeliveryMode: String, Codable, Equatable, Hashable, Sendable {
     case hidCompatible = "hid_compatible"
 }
 
+enum BasicModifierHoldPolicy {
+    static let defaultDurationMs = 90
+    static let minimumDurationMs = 0
+    static let maximumDurationMs = 1_000
+    static let presetDurationsMs: [Int] = [0, 50, 90, 120, 150, 200]
+
+    static func clamped(_ ms: Int) -> Int {
+        min(maximumDurationMs, max(minimumDurationMs, ms))
+    }
+
+    static func normalizedStored(_ ms: Int?) -> Int? {
+        guard let ms else { return nil }
+        let clampedValue = clamped(ms)
+        return clampedValue == defaultDurationMs ? nil : clampedValue
+    }
+
+    static func effectiveDurationMs(_ ms: Int?) -> Int {
+        ms.map(clamped) ?? defaultDurationMs
+    }
+
+    static func effectiveDurationSeconds(_ ms: Int?) -> TimeInterval {
+        TimeInterval(effectiveDurationMs(ms)) / 1_000.0
+    }
+}
+
 struct ConfiguredButtonAction: Codable, Equatable {
     var action: ButtonAction
     var shortcut: CustomKeyboardShortcut?
     var shortcutDeliveryMode: ShortcutDeliveryMode?
+    var modifierHoldDurationMs: Int?
     var applicationProfileID: UUID?
     var urlString: String?
     var phraseText: String?
@@ -36,6 +62,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         case action
         case shortcut
         case shortcutDeliveryMode
+        case modifierHoldDurationMs
         case applicationProfileID
         case urlString
         case phraseText
@@ -50,10 +77,20 @@ struct ConfiguredButtonAction: Codable, Equatable {
         storedShortcutDeliveryMode ?? .standard
     }
 
+    var storedModifierHoldDurationMs: Int? {
+        guard action.isStandaloneBasicModifier else { return nil }
+        return BasicModifierHoldPolicy.normalizedStored(modifierHoldDurationMs)
+    }
+
+    var effectiveModifierHoldDurationMs: Int {
+        BasicModifierHoldPolicy.effectiveDurationMs(storedModifierHoldDurationMs)
+    }
+
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
         shortcutDeliveryMode: ShortcutDeliveryMode? = nil,
+        modifierHoldDurationMs: Int? = nil,
         applicationProfileID: UUID? = nil,
         urlString: String? = nil,
         phraseText: String? = nil
@@ -61,10 +98,12 @@ struct ConfiguredButtonAction: Codable, Equatable {
         self.action = action
         self.shortcut = shortcut
         self.shortcutDeliveryMode = shortcutDeliveryMode
+        self.modifierHoldDurationMs = modifierHoldDurationMs
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
         self.phraseText = phraseText
         self.shortcutDeliveryMode = storedShortcutDeliveryMode
+        self.modifierHoldDurationMs = storedModifierHoldDurationMs
     }
 
     private init(
@@ -75,6 +114,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
             action: action,
             shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
             shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
+            modifierHoldDurationMs: values.decodeIfPresent(Int.self, forKey: .modifierHoldDurationMs),
             applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
             urlString: values.decodeIfPresent(String.self, forKey: .urlString),
             phraseText: values.decodeIfPresent(String.self, forKey: .phraseText)
@@ -96,6 +136,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
             action: action,
             shortcut: normalizedShortcut,
             shortcutDeliveryMode: storedShortcutDeliveryMode,
+            modifierHoldDurationMs: storedModifierHoldDurationMs,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil
@@ -311,6 +352,12 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case arrowRight
     case scrollUp
     case scrollDown
+    // Basic keys: standalone modifier keys
+    case leftOption
+    case rightOption
+    case leftCommand
+    case rightCommand
+    case fnKey
     // System & Media: macOS desktop & system navigation
     case appSwitcher
     case missionControl
@@ -405,6 +452,11 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .directPassthrough: return localization.text("action.direct_passthrough")
         case .scrollUp: return localization.text("action.scroll_up")
         case .scrollDown: return localization.text("action.scroll_down")
+        case .leftOption: return localization.text("action.left_option")
+        case .rightOption: return localization.text("action.right_option")
+        case .leftCommand: return localization.text("action.left_command")
+        case .rightCommand: return localization.text("action.right_command")
+        case .fnKey: return localization.text("action.fn_key")
         case .appSwitcher: return localization.text("action.app_switcher")
         case .missionControl: return localization.text("action.mission_control")
         case .showDesktop: return localization.text("action.show_desktop")
@@ -485,6 +537,9 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .arrowDown: return "↓"
         case .arrowLeft: return "←"
         case .arrowRight: return "→"
+        case .leftOption, .rightOption: return "⌥"
+        case .leftCommand, .rightCommand: return "⌘"
+        case .fnKey: return "fn"
         case .appSwitcher: return "⌘Tab"
         case .missionControl: return "⌃↑"
         case .showDesktop: return "fn F11"
@@ -545,7 +600,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
              .deleteBackward, .commandDelete, .commandCopy, .commandPaste, .commandCut,
              .commandSelectAll, .commandUndo, .commandRedo, .commandFind, .commandSave,
              .commandRefresh, .nextTab, .commandMinimize, .commandClose, .commandQuit, .arrowUp, .arrowDown, .arrowLeft, .arrowRight,
-             .scrollUp, .scrollDown:
+             .scrollUp, .scrollDown, .leftOption, .rightOption, .leftCommand, .rightCommand, .fnKey:
             return .basicKeys
         case .appSwitcher, .missionControl, .showDesktop, .notificationCenter, .spotlight,
              .spaceLeft, .spaceRight, .lockScreen, .screenshot, .contextMenu,
@@ -569,6 +624,21 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
 
     var usesShortcutConfiguration: Bool {
         self == .customShortcut || self == .toggleTemporaryVoiceShortcut
+    }
+
+    var standaloneBasicModifierKeyCode: CGKeyCode? {
+        switch self {
+        case .leftOption: return 58
+        case .rightOption: return 61
+        case .leftCommand: return 55
+        case .rightCommand: return 54
+        case .fnKey: return 63
+        default: return nil
+        }
+    }
+
+    var isStandaloneBasicModifier: Bool {
+        standaloneBasicModifierKeyCode != nil
     }
 
     static func pickerActions(

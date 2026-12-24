@@ -14,7 +14,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         let generation: UInt64
         let operationID: String
         let startedAt: TimeInterval
-        let keyCode: CGKeyCode
+        let keyCode: CGKeyCode?
         let attemptedModifiers: [ShortcutEventSequence.SelectedModifier]
         let ownedFlags: CGEventFlags
         let source: CGEventSource
@@ -65,6 +65,64 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         logger: @escaping (String) -> Void = { AppLogger.shared.write($0) }
     ) -> Bool {
+        dispatch(
+            keyCode: keyCode,
+            modifiers: requested,
+            hardwareFlags: rawHardwareFlags,
+            eventPoster: eventPoster,
+            holdDuration: holdDuration,
+            holdScheduler: holdScheduler,
+            recoveryScheduler: recoveryScheduler,
+            uptime: uptime,
+            logger: logger
+        )
+    }
+
+    @discardableResult
+    func sendStandaloneModifier(
+        keyCode: CGKeyCode,
+        hardwareFlags rawHardwareFlags: @escaping () -> CGEventFlags,
+        eventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.postHID,
+        holdDuration: TimeInterval = HIDCompatibleShortcutSession.defaultHoldDuration,
+        holdScheduler: @escaping OperationScheduler = ScheduledOperation.mainQueue,
+        recoveryScheduler: @escaping OperationScheduler = ScheduledOperation.mainQueue,
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        logger: @escaping (String) -> Void = { AppLogger.shared.write($0) }
+    ) -> Bool {
+        let requested = ShortcutEventSequence.modifierFlags(for: keyCode)
+        guard !requested.isEmpty else {
+            let operationID = UUID().uuidString
+            logger(
+                "HID SHORTCUT SEQUENCE operation_id=\(operationID) phase=completed result=failed " +
+                    "reason=unsupported_modifier key_code=\(keyCode) submitted_events=0 " +
+                    "cleanup_failed=false elapsed_ms=0 user_visible_result=unknown"
+            )
+            return false
+        }
+        return dispatch(
+            keyCode: nil,
+            modifiers: requested,
+            hardwareFlags: rawHardwareFlags,
+            eventPoster: eventPoster,
+            holdDuration: holdDuration,
+            holdScheduler: holdScheduler,
+            recoveryScheduler: recoveryScheduler,
+            uptime: uptime,
+            logger: logger
+        )
+    }
+
+    private func dispatch(
+        keyCode: CGKeyCode?,
+        modifiers requested: CGEventFlags,
+        hardwareFlags rawHardwareFlags: @escaping () -> CGEventFlags,
+        eventPoster: @escaping (CGEvent) -> Bool,
+        holdDuration: TimeInterval,
+        holdScheduler: @escaping OperationScheduler,
+        recoveryScheduler: @escaping OperationScheduler,
+        uptime: @escaping () -> TimeInterval,
+        logger: @escaping (String) -> Void
+    ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
 
@@ -77,8 +135,9 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         let startedAt = uptime()
         let prefix = "HID SHORTCUT SEQUENCE operation_id=\(operationID)"
         let selectedModifiers = ShortcutEventSequence.selectedModifiers(for: requested)
+        let standaloneSuffix = keyCode == nil ? " standalone_modifier=true" : ""
         logger(
-            "\(prefix) phase=requested modifier_count=\(selectedModifiers.count) " +
+            "\(prefix) phase=requested\(standaloneSuffix) modifier_count=\(selectedModifiers.count) " +
                 "side_specific=\(selectedModifiers.contains { $0.sideSpecific }) " +
                 "hold_ms=\(Int((max(0, holdDuration) * 1_000).rounded())) tap=hid"
         )
@@ -103,6 +162,13 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
                 return !physicalAtStart.contains(modifier.deviceBit)
             }
             return !physicalAtStart.contains(modifier.flag)
+        }
+        if keyCode == nil && owned.isEmpty {
+            logger(
+                "\(prefix) phase=completed result=submitted reason=already_held " +
+                    "submitted_events=0 cleanup_failed=false elapsed_ms=0 user_visible_result=unknown"
+            )
+            return true
         }
         let ownedFlags = owned.reduce(into: CGEventFlags()) { flags, modifier in
             flags.formUnion(modifier.flag)
@@ -151,7 +217,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         }
 
         var attemptedKeyDown = false
-        if failureReason == nil {
+        if failureReason == nil, let keyCode {
             attemptedKeyDown = true
             if !emitPress(keyCode, modifier: false) {
                 failureReason = "key_down_failed"
@@ -245,7 +311,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
         let cleanupFailed = releaseEventsLocked(
             operationID: pending.operationID,
             keyCode: pending.keyCode,
-            includeKeyUp: true,
+            includeKeyUp: pending.keyCode != nil,
             attemptedModifiers: pending.attemptedModifiers,
             ownedFlags: pending.ownedFlags,
             source: pending.source,
@@ -277,7 +343,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
 
     private func releaseEventsLocked(
         operationID: String,
-        keyCode: CGKeyCode,
+        keyCode: CGKeyCode?,
         includeKeyUp: Bool,
         attemptedModifiers: [ShortcutEventSequence.SelectedModifier],
         ownedFlags: CGEventFlags,
@@ -318,7 +384,7 @@ final class HIDCompatibleShortcutSession: @unchecked Sendable {
             return accepted
         }
 
-        if includeKeyUp {
+        if includeKeyUp, let keyCode {
             if !emitRelease(keyCode, modifier: false) {
                 if !emitRelease(keyCode, modifier: false) {
                     cleanupFailed = true

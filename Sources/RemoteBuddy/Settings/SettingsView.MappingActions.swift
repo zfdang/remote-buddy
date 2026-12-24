@@ -81,6 +81,9 @@ extension SettingsView {
             return DirectPhrasePolicy.summaryLabel(for: configured.phraseText)
                 ?? localization.text("text_snippet.not_configured")
         }
+        if detailed, configured.action.isStandaloneBasicModifier {
+            return "\(configured.action.detailedDisplayName(using: localization)) · \(configured.effectiveModifierHoldDurationMs) ms"
+        }
         if detailed {
             return configured.action.detailedDisplayName(using: localization)
         }

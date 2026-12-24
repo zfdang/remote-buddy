@@ -436,6 +436,7 @@ final class HIDRemoteMonitor {
             KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
+                modifierHoldDurationMs: configured.effectiveModifierHoldDurationMs,
                 applicationProfile: settings.customApplicationProfile(
                     id: configured.applicationProfileID
                 ),

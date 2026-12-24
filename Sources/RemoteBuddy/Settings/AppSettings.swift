@@ -127,6 +127,7 @@ final class AppSettings: ObservableObject {
                     var parsedBindings = mappings.parsedButtonBindings
                     var parsedShortcuts = mappings.parsedButtonShortcuts
                     var parsedDeliveryModes = mappings.parsedButtonShortcutDeliveryModes
+                    var parsedModifierHoldDurations = mappings.parsedButtonModifierHoldDurationsMs
                     var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                     var parsedURLs = mappings.parsedButtonURLs
                     var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
@@ -139,6 +140,7 @@ final class AppSettings: ObservableObject {
                             parsedShortcuts.removeValue(forKey: button)
                         }
                         parsedDeliveryModes[button] = configured.storedShortcutDeliveryMode
+                        parsedModifierHoldDurations[button] = configured.storedModifierHoldDurationMs
                         if let appID = configured.applicationProfileID {
                             parsedAppIDs[button] = appID
                         } else {
@@ -159,6 +161,7 @@ final class AppSettings: ObservableObject {
                         var secondary = parsedSecondary[button] ?? [:]
                         var stored = configured
                         stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
+                        stored.modifierHoldDurationMs = configured.storedModifierHoldDurationMs
                         stored.phraseText = configured.action == .textSnippet
                             ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                             : nil
@@ -169,6 +172,7 @@ final class AppSettings: ObservableObject {
                         buttonBindings: parsedBindings,
                         buttonShortcuts: parsedShortcuts,
                         buttonShortcutDeliveryModes: parsedDeliveryModes,
+                        buttonModifierHoldDurationsMs: parsedModifierHoldDurations,
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: parsedURLs,
                         buttonPhraseTexts: parsedPhraseTexts,
@@ -185,6 +189,7 @@ final class AppSettings: ObservableObject {
                         buttonShortcuts.removeValue(forKey: button)
                     }
                     buttonShortcutDeliveryModes[button] = configured.storedShortcutDeliveryMode
+                    buttonModifierHoldDurationsMs[button] = configured.storedModifierHoldDurationMs
                     if let appID = configured.applicationProfileID {
                         buttonApplicationProfileIDs[button] = appID
                     } else {
@@ -205,6 +210,7 @@ final class AppSettings: ObservableObject {
                     var secondary = secondaryButtonBindings[button] ?? [:]
                     var stored = configured
                     stored.shortcutDeliveryMode = configured.storedShortcutDeliveryMode
+                    stored.modifierHoldDurationMs = configured.storedModifierHoldDurationMs
                     stored.phraseText = configured.action == .textSnippet
                         ? DirectPhrasePolicy.normalizedInput(configured.phraseText)
                         : nil
@@ -226,6 +232,10 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] {
         didSet { if oldValue != buttonShortcutDeliveryModes { mappingDidChange() } }
+    }
+
+    @Published var buttonModifierHoldDurationsMs: [RemoteButton: Int] {
+        didSet { if oldValue != buttonModifierHoldDurationsMs { mappingDidChange() } }
     }
 
     @Published var buttonApplicationProfileIDs: [RemoteButton: UUID] {
@@ -609,6 +619,7 @@ final class AppSettings: ObservableObject {
         buttonBindings = Self.defaultBindings.merging(mappings?.parsedButtonBindings ?? [:]) { _, saved in saved }
         buttonShortcuts = mappings?.parsedButtonShortcuts ?? [:]
         buttonShortcutDeliveryModes = mappings?.parsedButtonShortcutDeliveryModes ?? [:]
+        buttonModifierHoldDurationsMs = mappings?.parsedButtonModifierHoldDurationsMs ?? [:]
         buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
         buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
@@ -738,6 +749,7 @@ final class AppSettings: ObservableObject {
                 }
                 buttonShortcuts = selected.mappings.parsedButtonShortcuts
                 buttonShortcutDeliveryModes = selected.mappings.parsedButtonShortcutDeliveryModes
+                buttonModifierHoldDurationsMs = selected.mappings.parsedButtonModifierHoldDurationsMs
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts

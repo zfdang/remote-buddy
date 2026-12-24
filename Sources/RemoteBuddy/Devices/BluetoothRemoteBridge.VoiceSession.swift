@@ -858,7 +858,7 @@ extension BluetoothRemoteBridge {
         guard candidateFamily != .xiaomi, streaming, !microphoneClosePending,
               streamStopWatchdog == nil,
               let generation = currentGeneration() else { return }
-        microphoneKeepalive = scheduleMicrophoneClose(TimeInterval(VoiceAutoStopDuration.keepaliveIntervalSeconds)) { [weak self] in
+        microphoneKeepalive = scheduleMicrophoneClose(TimeInterval(VoiceAutoStopDuration.effectiveKeepaliveIntervalSeconds)) { [weak self] in
             guard let self, self.streaming, !self.microphoneClosePending,
                   self.streamStopWatchdog == nil,
                   self.currentGeneration() == generation else { return }

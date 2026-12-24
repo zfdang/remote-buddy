@@ -12,12 +12,19 @@ enum VoiceAutoStopDuration: Int, CaseIterable, Codable, Identifiable {
 
     static let keepaliveIntervalSeconds = 10
 
+    /// Read from UserDefaults so users can override without recompiling.
+    /// Clamped to [5, 60] to stay safe across all firmware variants.
+    static var effectiveKeepaliveIntervalSeconds: Int {
+        let stored = UserDefaults.standard.object(forKey: "voiceKeepaliveIntervalSeconds") as? Int
+        return min(max(stored ?? keepaliveIntervalSeconds, 5), 60)
+    }
+
     var id: Int { rawValue }
     var minutes: Int { rawValue }
     var timeInterval: TimeInterval { TimeInterval(rawValue * 60) }
 
     var maxKeepaliveExtensions: Int {
-        (rawValue * 60) / Self.keepaliveIntervalSeconds
+        (rawValue * 60) / Self.effectiveKeepaliveIntervalSeconds
     }
 
     var titleKey: String {

@@ -350,6 +350,7 @@
           <li><strong>Custom Actions:</strong>
             <ul>
               <li><strong>Custom Shortcut:</strong> Record any custom keystroke or multi-modifier keyboard shortcut used by your editor or workflow.</li>
+              <li><strong>Custom Shortcut Sequence (1 → 2):</strong> Chain two shortcuts into a single trigger with an adjustable delay between Step 1 and Step 2 (for example, opening a palette or switching modes first, then sending a follow-up command).</li>
               <li><strong>Open URL / URL Scheme:</strong> Enter any web link (<code>https://...</code>) or app URL scheme such as Apple Shortcuts (<code>shortcuts://run-shortcut?name=MyShortcut</code>) to launch websites or trigger multi-step workflows safely. The editor includes a shortcut-name field: enter a name and click <strong>Generate from Shortcut Name</strong> to insert a properly URL-encoded link; Chinese text, spaces, and special characters need no manual encoding.</li>
               <li><strong>Temporarily Switch Voice Shortcut:</strong> Use a regular remote button to switch between the original and alternate shortcuts. The voice button sends whichever shortcut is selected. See the <a class="text-link" href="#temporary-voice-shortcut">setup steps and examples</a>.</li>
             </ul>
@@ -361,6 +362,7 @@
           <li><strong>Launch a favorite app with one button:</strong> Map the <code>YouTube</code> or <code>NETFLIX</code> key's single press to <strong>Open an App</strong> (or <strong>Open Custom App</strong> for <code>Cursor</code> or <code>WeChat</code>) so one tap brings it forward ready for voice input.</li>
           <li><strong>Open a web app or run an Apple Shortcut combo:</strong> Assign a spare key or double press to <strong>Open URL / URL Scheme</strong>: use <code>https://chatgpt.com</code> to jump straight to a site, or <code>shortcuts://run-shortcut?name=WorkMode</code> to execute a multi-step Apple Shortcut workflow.</li>
           <li><strong>Layer custom shortcuts onto Long Press:</strong> Keep single press intuitive (like OK = Return, Long Press = Send; on the T1 Remote, OK stays native, so use another mappable key), and map another key's long press to a <strong>Custom Shortcut</strong> such as <code>⇧⌘P</code> or <code>⌘Space</code> to double your shortcuts without cluttering single taps.</li>
+          <li><strong>Run a two-step combo with Custom Shortcut Sequence:</strong> Set Step 1 to open a command palette or switch context, wait a configurable delay (tens to hundreds of milliseconds), and automatically send Step 2 in one button press.</li>
         </ol>
       </div>
     </details>
@@ -455,8 +457,8 @@
       <div class="troubleshooting-body">
         <p><strong>Each app provides two independent settings:</strong></p>
         <ul>
-          <li><strong>Focus Settings (ON by default for all apps):</strong> Automatically focuses the conversation input box when the app is frontmost (preserving your selection if a text field is already focused). Built-in support covers <strong>WeChat, Antigravity, ChatGPT, Claude, DeepSeek, Hermes, and WorkBuddy</strong> (switchable between Built-in Focus, Custom Focus, and Off), and you can add any other Mac app with <strong>Add App</strong>.</li>
-          <li><strong>Voice Mode Integration (OFF by default for all apps):</strong> For apps with built-in voice modes (such as AI and coding tools), turning this on lets the remote voice button <strong>directly trigger the app's native voice shortcut</strong> and stream audio through <code>Remote Buddy Mic</code>, bypassing your global input method or input tool. When off, Remote Buddy uses your global input method or input tool.</li>
+          <li><strong>Focus Settings (ON by default for all apps):</strong> Automatically focuses the conversation input box when the app is frontmost (preserving your selection if a text field is already focused). Built-in support covers <strong>WeChat, Antigravity, ChatGPT, Claude, DeepSeek, Hermes, and WorkBuddy</strong> on macOS, and <strong>WeChat, Antigravity, ChatGPT, Claude, DeepSeek, and WorkBuddy</strong> on Windows (switchable between Built-in Focus, Custom Focus, and Off). You can add any other app with <strong>Add App</strong> on both platforms.</li>
+          <li><strong>Voice Mode Integration (OFF by default for all apps):</strong> For apps with built-in voice modes (such as AI and coding tools), turning this on lets the remote voice button <strong>directly trigger the app's native voice shortcut</strong> and stream audio through <code>Remote Buddy Mic</code> on macOS (or <code>CABLE Output</code> on Windows), bypassing your global input method or input tool. When off, Remote Buddy uses your global input method or input tool.</li>
         </ul>
       </div>
     </details>
@@ -467,30 +469,31 @@
         <p><strong>When to use it:</strong> For AI and coding apps with built-in voice input or dictation modes, enabling Voice Mode Integration sends that app's voice shortcut directly whenever it is frontmost, bypassing your global input method or input tool.</p>
         <p><strong>Apps with pre-filled default shortcuts (just toggle on to use):</strong></p>
         <ul>
-          <li><strong>Antigravity:</strong> <code>⌃M</code> (Toggle)</li>
-          <li><strong>ChatGPT / Codex:</strong> <code>⇧⌘D</code> (Toggle, supports both <code>com.openai.chat</code> and <code>com.openai.codex</code>)</li>
-          <li><strong>WorkBuddy:</strong> <code>⌘D</code> (Toggle)</li>
+          <li><strong>Antigravity:</strong> <code>⌃M</code> on macOS / <code>Ctrl+M</code> on Windows (Toggle)</li>
+          <li><strong>ChatGPT / Codex:</strong> <code>⇧⌘D</code> on macOS / <code>Ctrl+Shift+D</code> on Windows (Toggle; macOS supports both <code>com.openai.chat</code> and <code>com.openai.codex</code>)</li>
+          <li><strong>WorkBuddy:</strong> <code>⌘D</code> on macOS / <code>Ctrl+D</code> on Windows (Toggle)</li>
         </ul>
         <p>If you changed the shortcut inside the app, click <strong>Change Shortcut</strong> on its card to update it, and switch between Toggle and Hold modes anytime.</p>
         <p><strong>Other apps:</strong> For apps without a pre-filled shortcut, turning on <strong>Enable App Native Voice Mode</strong> opens the shortcut editor so you can select that app's voice shortcut and save it.</p>
         <p><strong>Good to know:</strong></p>
         <ul>
-          <li>Select <code>Remote Buddy Mic</code> as the microphone inside the app or in macOS System Settings &gt; Sound &gt; Input.</li>
+          <li>Select <code>Remote Buddy Mic</code> (macOS) or <code>CABLE Output (VB-Audio Virtual Cable)</code> (Windows) as the microphone inside the app or in system sound input settings.</li>
           <li>Focus Settings and Voice Mode Integration are independent: clicking <strong>Enable All Focus</strong> only enables focus settings and does not turn on native voice switches.</li>
         </ul>
       </div>
     </details>
 
     <details class="troubleshooting-card" id="custom-integrations">
-      <summary><span class="troubleshooting-question">How do I customize the focus target or add a new Mac app?</span></summary>
+      <summary><span class="troubleshooting-question">How do I customize the focus target or add a new custom app?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Using Custom Focus for a built-in app:</strong> Select <strong>Custom</strong> in <strong>Focus Settings</strong> on that app's card and click <strong>Record Input Box</strong>. Switching back to Built-in later preserves your recorded custom target.</p>
-        <p><strong>Adding a new Mac app and recording its input box:</strong></p>
+        <p><strong>Adding a new app and recording its input box (macOS):</strong></p>
         <ol>
           <li>Open <strong>App Integrations</strong> and click <strong>Add App</strong> in the top-right toolbar to choose any Mac application (such as Slack, Feishu, or Notes). Newly added apps default to <strong>Custom Focus (unrecorded)</strong> with Voice Mode Integration off.</li>
           <li>Click <strong>Record Input Box</strong> on the card. When the app opens, a non-activating floating HUD appears at the top of the screen. Click the text box you want to use for voice input in that app, verify the detected control in the HUD, and click <strong>Save Input</strong> (press <code>Esc</code> or click Cancel at any time to abort).</li>
           <li>Use <strong>Test Focus</strong> on the card to verify focusing, or click <strong>Re-record</strong> later if the app's UI changes.</li>
         </ol>
+        <p><strong>Windows support:</strong> Click <strong>Add App</strong> in <strong>App Integrations</strong> to add any desktop executable (<code>.exe</code>) or Store/MSIX app. <strong>Record Input Box</strong> detects Windows UI Automation (UIA) text controls and falls back to window-relative coordinates for custom-drawn UIs.</p>
         <p><strong>Self-Drawn UIs Without Standard AX Inputs:</strong> If the app does not expose standard Accessibility text fields, clicking the target area during recording switches the HUD to <strong>Position Fallback</strong> mode, which saves a window-relative click location (checked against the frontmost window before clicking). Re-record if the window layout changes significantly.</p>
         <p><strong>Chrome / Edge web apps (PWAs):</strong> Standalone windows created via “Install page as app” have their own bundle ID (typically <code>com.google.Chrome.app.*</code> or <code>com.microsoft.edgemac.app.*</code>), which differs from the native desktop client. Click <strong>Add App</strong>, choose the PWA, and record its input box.</p>
         <p><strong>Privacy &amp; Safety Boundaries:</strong> Recording and focusing read only public control metadata (role, labels, and relative geometry) and never inspect message or field contents. Password fields and Secure Input contexts are blocked from recording and focusing.</p>
@@ -538,7 +541,7 @@
       <div class="troubleshooting-body">
         <p>While the app can launch under a standard user account, running Remote Buddy <strong>as Administrator</strong> enables full functionality and avoids UAC friction for four specific technical reasons:</p>
         <ol>
-          <li><strong>Complete remote button capture (BthPort ETW):</strong> On Windows, most ordinary buttons on <strong>Google Chromecast (G9N9N)</strong>, as well as Back, Volume+, and Volume- on <strong>Xiaomi Remote 2 Pro (RC003)</strong>, are not exposed completely through standard Raw Input and must be decoded via Windows kernel Bluetooth tracing (BthPort ETW). Running as Administrator lets ETW run natively inside the main process without spawning separate UAC helper prompts.</li>
+          <li><strong>Driver-host exclusive button interception (Frida Gadget + G9N9N 0x011B BthPort recovery):</strong> When run as Administrator on Windows, Remote Buddy automatically injects <strong>Frida Gadget</strong> (<code>RemoteBuddyHidTap.dll</code>) into the Bluetooth HID host process (<code>WUDFHost.exe</code>) to exclusively intercept supported remote buttons before Windows sees them, preventing unwanted native actions such as volume or Home (while retaining BthPort ETW recovery for compatible G9N9N <code>0x011B</code> remotes). Without Administrator rights or when injection is unavailable, the app falls back to passive listening.</li>
           <li><strong>Doubao Input Method USB/IP virtual keyboard:</strong> Doubao's Hold-to-Talk ignores synthetic <code>SendInput</code> events flagged with <code>LLKHF_INJECTED</code>. When Doubao is selected, Remote Buddy uses the Microsoft-signed <code>usbip-win2</code> host controller and HIDMaestro virtual keyboard so key events appear as hardware input: this driver path requires Administrator privileges.</li>
           <li><strong>Windows UIPI (User Interface Privilege Isolation):</strong> Standard user apps are blocked by Windows from sending shortcuts or pasting phrases into administrator windows (such as an Admin PowerShell/CMD terminal, Task Manager, or administrator tools). Running Remote Buddy as Administrator lets it type into administrator apps too.</li>
           <li><strong>Driver installation &amp; Bluetooth adapter recovery:</strong> Installing VB-CABLE or using the wizard's <strong>Restart Bluetooth Adapter</strong> recovery button requires Administrator rights.</li>
@@ -562,14 +565,14 @@
     </details>
 
     <details class="troubleshooting-card" id="windows-troubleshooting">
-      <summary><span class="troubleshooting-question">Windows Troubleshooting &amp; Key Differences (Additive Mapping, Paired but No Response, SmartScreen)</span></summary>
+      <summary><span class="troubleshooting-question">Windows Troubleshooting &amp; Key Differences (Interception Fallback, Paired but No Response, SmartScreen)</span></summary>
       <div class="troubleshooting-body">
         <ul>
           <li><strong>Why do native remote actions (like system volume or Home) sometimes still happen alongside custom mappings?</strong><br>
-          Windows Raw Input is a passive sink and cannot selectively block a specific remote's native keys without using a global low-level hook that lacks per-device handles (which would block your physical keyboard keys too). Therefore, ordinary keys on Windows use <strong>Additive Mapping</strong>: your custom shortcut or snippet fires while native OS actions (such as volume adjustments) may also take effect.</li>
+          When running as Administrator with <code>WUDFHost</code> Frida Gadget interception connected, supported remote buttons are intercepted exclusively so native OS actions do not fire. If native actions still leak through, the app is usually <strong>not running as Administrator</strong> or <strong>Frida injection is not active</strong>, causing it to fall back to passive Raw Input <strong>Additive Mapping</strong>. Open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) to check Frida injection status, restart as Administrator, or reconnect.</li>
           <li><strong>My remote shows Paired/Connected in Windows Bluetooth settings, but voice or buttons don't respond:</strong><br>
           1) Make sure you clicked <strong>Connect</strong> inside Remote Buddy's setup wizard or Devices page to establish the ATVV voice connection;<br>
-          2) If voice works on G9N9N (or Xiaomi RC003 Back / Vol+ / Vol− don't respond), open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) and check that Remote Buddy is running as Administrator and the <strong>ETW button capture service</strong> is active;<br>
+          2) If voice works but regular buttons don't respond, open <strong>Permissions &amp; Driver</strong> (<code>权限与驱动</code>) and check that Remote Buddy is running as Administrator and <strong>Frida injection</strong> shows connected (and for compatible G9N9N <code>0x011B</code> remotes, confirm BthPort recovery is healthy);<br>
           3) If the Bluetooth stack gets stuck or key events appear truncated, click <strong>Restart Bluetooth Adapter</strong> in the wizard (or disable and re-enable your Bluetooth adapter in Windows Device Manager) and reconnect.</li>
           <li><strong>Why does Windows SmartScreen show an unrecognized app warning on first launch?</strong><br>
           Because Remote Buddy is a free GPL-3.0-only open-source project without a paid commercial Authenticode signing certificate, Windows Defender SmartScreen may display an "unrecognized app" prompt. As long as you downloaded from <code>remote.zfdang.com</code> or <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases">zfdang/remote-buddy-windows</a>, click <strong>More info &gt; Run anyway</strong>.</li>

@@ -6,7 +6,7 @@ import Testing
 struct GeneralAppTipsTests {
     @Test @MainActor func tipsCatalogHasUniqueIDsAndNonEmptyLocalization() {
         let tips = GeneralAppTip.all
-        #expect(tips.count == 19)
+        #expect(tips.count == 21)
         #expect(Set(tips.map(\.id)).count == tips.count)
 
         let settings = AppSettings(defaults: EphemeralUserDefaults())

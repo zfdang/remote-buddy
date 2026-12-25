@@ -1,6 +1,6 @@
 # Windows 安装、权限与环境配置
 
-Windows 10/11 使用同源开源项目 **[Remote Buddy for Windows](https://github.com/zfdang/remote-buddy-windows)**（基于 .NET 10 LTS C# / WPF + VB-CABLE 构建的**自包含单文件绿色版**，支持 ATVV 协议与 G9N9N / 小米遥控器等设备按键映射）。
+Windows 10/11 使用同源开源项目 **[Remote Buddy for Windows](https://github.com/zfdang/remote-buddy-windows)**（基于 .NET 10 LTS C# / WPF + VB-CABLE 构建的**自包含单文件绿色版**，支持 ATVV 协议与 G9N9N / 小米 RC003 / G10S Pro BT 等设备按键映射）。
 
 ## 一、环境检查与安装
 
@@ -24,13 +24,13 @@ Get-PnpDevice -Class AudioEndpoint -Status OK 2>$null |
 1. **下载并完整解压 Remote Buddy for Windows**：
    - 前往 [官网下载页](https://remote.zfdang.com/downloads/index.html#platform-windows) 或 [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) 下载最新 `Remote_Buddy_Windows_*_x64.zip`。
    - **完整解压**到固定目录（例如 `D:\Tools\RemoteBuddy`）；如果打算启用管理员权限开机自启，建议放到仅管理员可写的受控目录（如 `C:\Program Files\RemoteBuddy`）。
-2. **运行 `RemoteBuddy.App.exe`（按场景决定是否以管理员身份运行）**：
+2. **以管理员身份运行 `RemoteBuddy.App.exe`**：
    - 首次运行若触发 Windows Defender SmartScreen，点击「更多信息 → 仍要运行」继续。
-   - **建议以管理员身份运行的场景**（不限于）：
-     - 需要 **BthPort ETW** 捕获（Chromecast G9N9N 普通键，以及小米 RC003 的返回、音量 ± 键）；
+   - **需要管理员身份的原因**（普通用户模式下无法保证完整功能）：
+     - 自动将 **Frida Gadget**（`RemoteBuddyHidTap.dll`）注入蓝牙 HID 宿主进程 `WUDFHost.exe`，按遥控器 MAC 就地清零 HOGP 报告并独占拦截普通按键（不影响 PC 物理键盘）；
      - 使用 **豆包输入法 / 客户端** 或 **腾讯 Chatterfly**（它们会忽略 `SendInput`，必须管理员身份运行由 App 自动准备签名 USB/IP 驱动并激活虚拟键盘）；
-     - 需要跨越 **UIPI** 权限隔离向管理员终端或提权窗口注入快捷键；
-     - 在向导内安装驱动或重启异常的蓝牙适配器。
+     - 跨越 **UIPI** 权限隔离向管理员终端或提权窗口注入快捷键；
+     - 在向导内安装驱动、配置免 UAC 管理员开机自启或重启异常的蓝牙适配器。
 3. **在应用内安装 VB-CABLE 虚拟麦克风并重启 Windows**：
    - 在首次设置向导第 2 步或主界面「权限与驱动」中点击**「安装 VB-CABLE」**（应用会优先从官网镜像下载固定校验的 `VBCABLE_Driver_Pack46.zip`，并支持 VB-Audio 官网回退），在安装器中选择 `Install Driver` 后**重启电脑**。
    - 若安装后系统扬声器无声，点击任务栏音量图标，将 Windows 默认**播放输出设备**从 `CABLE Input` 切回你的物理扬声器或耳机。
@@ -50,7 +50,7 @@ Windows 无需像 macOS 那样逐项授予 TCC 辅助功能/输入监控权限�
 ### 权限与拦截排障
 
 1. **蓝牙已配对但不能语音 / 普通键无响应**：
-   - 仅在 Windows 系统蓝牙里完成配对不够，必须在 Remote Buddy 向导或「遥控器连接」页点击**「连接」**建立 ATVV 服务；若 G9N9N 普通键或 RC003 返回/音量键无响应，请确认以管理员权限运行以便启用 BthPort ETW。
+   - 仅在 Windows 系统蓝牙里完成配对不够，必须在 Remote Buddy 向导或「遥控器连接」页点击**「连接」**建立 ATVV 服务；若语音正常但普通键无响应（或原系统按键动作仍同时触发），请打开「权限与驱动」确认已以管理员身份运行且 **Frida 注入状态为「已连接」**。
 2. **UAC / UIPI 提权隔离问题（管理员窗口无响应）**：
    - 如果当前前台窗口是以「管理员身份」运行的（例如管理员终端/任务管理器），普通权限运行的 Remote Buddy 发送 `SendInput` 会被 UIPI 拦截，需以管理员身份运行 Remote Buddy。
 3. **输入法音频源**：

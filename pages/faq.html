@@ -41,7 +41,7 @@
   <section class="troubleshooting" id="installation" aria-labelledby="cat-installation-title">
     <h2 class="section-title" id="cat-installation-title">1. 程序安装与升级</h2>
     <p>遥控搭子提供两个独立版本。使用 Mac 请前往 <a class="text-link" href="downloads/index.html#platform-macos">macOS 下载</a>，使用 Windows 请前往 <a class="text-link" href="downloads/index.html#platform-windows">Windows 下载</a>。</p>
-    <p>macOS 版可在「关于」中点击「检查更新」，或从下载页安装最新版。Windows 的安装与配置见<a class="text-link" href="#windows-guide">第 7 章</a>。</p>
+    <p>macOS 版和 Windows 版均可在「关于」页面检查更新并查看多版本更新内容，或从下载页安装最新版。Windows 的安装与配置见<a class="text-link" href="#windows-guide">第 7 章</a>。</p>
 
     <details class="troubleshooting-card" id="macos-gatekeeper">
       <summary><span class="troubleshooting-question">下载 macOS 安装包（.pkg）后提示“无法打开……无法验证开发者”或“包含恶意软件”怎么办？</span></summary>
@@ -64,8 +64,8 @@
         <ol>
           <li><strong>技术栈与架构：</strong>macOS 版使用原生 Swift / AppKit 开发，针对 CoreAudio 与 IOHID 系统深度优化；Windows 版采用原生 <strong>C# / .NET 10 LTS (WPF)</strong> 构建，自包含单文件绿色免安装发布（无需预装 .NET 运行库）。</li>
           <li><strong>麦克风驱动：</strong>macOS 版内嵌了自主研发的 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，随安装包一站式装好；Windows 版因内核驱动强制签名机制，<strong>需配合微软 WHQL 认证的第三方虚拟声卡 <a class="text-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE Driver</a></strong>（软件向导内置一键下载与安装入口，会优先从官网镜像下载并支持 VB-Audio 官网回退）。</li>
-          <li><strong>按键与型号支持：</strong>两个版本均完整实现 ATVV 语音协议状态机与首尾音防护时序。已验证 <strong>Google Chromecast 遥控器（G9N9N）</strong>、<strong>小米蓝牙语音遥控器 2 / 2 Pro</strong> 与 <strong>T1 飞鼠遥控器</strong>，支持单击、长按、双击触发快捷键、媒体控制或常用文本。</li>
-          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端（支持通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（Remote Buddy 预设为 <code>Ctrl + Alt + V</code>，单击切换）等全局语音工具。</li>
+          <li><strong>按键与型号支持：</strong>两个版本均完整实现 ATVV 语音协议状态机与首尾音防护时序。Windows 版已实机验证 <strong>Google Chromecast 遥控器（G9N9N）</strong>、<strong>小米蓝牙语音遥控器 2 Pro（RC003）</strong> 与 <strong>G10S Pro BT（<code>G10_REMOTE</code>）</strong>（RC001、T1、GY3LE 已包含代码路径，待真机验收）；以管理员身份运行时通过 <code>WUDFHost.exe</code> + Frida Gadget 独占拦截普通按键，支持单击、长按、双击触发快捷键、媒体控制或常用文本。</li>
+          <li><strong>输入法适配：</strong>支持微信输入法（默认 <code>Ctrl + F5</code>）、豆包输入法 / 客户端与腾讯 Chatterfly（均通过签名 USB/IP 虚拟键盘驱动触发长按说话）、Windows 自带语音听写（<code>Win + H</code>）以及 Typeless（Remote Buddy 预设为 <code>Ctrl + Alt + V</code>，单击切换）等全局语音工具。</li>
         </ol>
         <p>如果你使用 Windows，可前往 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a>或 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases/latest">Windows Releases</a>获取安装文件。</p>
       </div>
@@ -541,10 +541,10 @@
       <div class="troubleshooting-body">
         <p>虽然不提权也能启动应用主界面，但在 Windows 下强烈建议始终以<strong>管理员身份（Administrator）</strong>运行 Remote Buddy，核心原因有四点：</p>
         <ol>
-          <li><strong>驱动层独占拦截遥控器按键（Frida Gadget + G9N9N 0x011B BthPort 恢复）：</strong>在 Windows 上，以管理员身份运行时 Remote Buddy 会自动将 <strong>Frida Gadget</strong>（<code>RemoteBuddyHidTap.dll</code>）注入蓝牙 HID 宿主进程 <code>WUDFHost.exe</code>，在进入系统前独占拦截已支持的遥控器按键，防止音量、主页等系统原生动作误触发（针对部分 G9N9N <code>0x011B</code> 兼容款，同时保留 BthPort ETW 恢复链路）。若以普通权限运行或注入不可用，则会退回被动监听模式。</li>
-          <li><strong>支持豆包输入法的 USB/IP 虚拟键盘驱动：</strong>豆包输入法的「长按模式」会忽略带有 <code>LLKHF_INJECTED</code> 标志的软件模拟按键（普通 <code>SendInput</code> 无法唤起）。当你在向导中选择豆包时，Remote Buddy 会通过微软签名的 <code>usbip-win2</code> 与 HIDMaestro 创建硬件级 USB/IP 虚拟键盘来发送语音快捷键，该虚拟键盘通道需要管理员权限。</li>
+          <li><strong>驱动层独占拦截遥控器按键（WUDFHost + Frida Gadget）：</strong>在 Windows 上，以管理员身份运行时 Remote Buddy 会自动将 <strong>Frida Gadget</strong>（<code>RemoteBuddyHidTap.dll</code>）注入蓝牙 HID 宿主进程 <code>WUDFHost.exe</code>，按遥控器 MAC 就地清零 HOGP 报告并仅上报给应用处理，从而防止音量、主页、电源等系统原生动作误触发，同时完全不影响 PC 物理键盘。</li>
+          <li><strong>支持豆包与腾讯 Chatterfly 的 USB/IP 虚拟键盘驱动：</strong>豆包和腾讯 Chatterfly 会忽略带有 <code>LLKHF_INJECTED</code> 标志的软件模拟按键（普通 <code>SendInput</code> 无法唤起）。选择这两个工具时，Remote Buddy 会通过微软签名的 <code>usbip-win2</code> 与 HIDMaestro 创建硬件级 USB/IP 虚拟键盘来发送语音快捷键，该虚拟键盘通道需要管理员权限。</li>
           <li><strong>避免 Windows UIPI 权限隔离导致热键失效：</strong>根据 Windows 安全架构，普通权限进程无法向“以管理员身份运行”的前台窗口（例如管理员终端/PowerShell、任务管理器或部分提权软件）发送模拟快捷键或粘贴常用语；以管理员身份运行 Remote Buddy 后即可在这些高权限窗口正常语音输入。</li>
-          <li><strong>驱动安装与蓝牙适配器一键恢复：</strong>在 Windows 软件内安装 <code>VB-CABLE</code> 驱动，或当遥控器连接异常时使用向导中的「重启蓝牙适配器」恢复功能，均需管理员权限。</li>
+          <li><strong>驱动安装、开机自启与蓝牙适配器恢复：</strong>在 Windows 软件内安装 <code>VB-CABLE</code> 驱动、通过任务计划程序配置免 UAC 管理员开机自启，或当遥控器连接异常时使用向导中的「重启蓝牙适配器」恢复功能，均需管理员权限。</li>
         </ol>
         <p><strong>如何一劳永逸地默认以管理员身份启动？</strong><br>
         右键点击 <code>RemoteBuddy.App.exe</code> → <strong>属性 → 兼容性 → 勾选「以管理员身份运行此程序」</strong>并确定；如果已经以普通权限打开，也可在软件左侧<strong>「权限与驱动」</strong>页面点击<strong>「以管理员身份重启本程序」</strong>。</p>
@@ -558,6 +558,7 @@
         <ul>
           <li><strong>微信输入法（WeType）：</strong>打开微信输入法设置 →「语音输入」页，勾选<strong>「快捷键全局生效」</strong>并选择<strong>「按住说话」</strong>（默认快捷键推荐 <code>Ctrl + F5</code>）。在 Remote Buddy 中同样保持「按住说话」。</li>
           <li><strong>豆包输入法 / 客户端：</strong>打开豆包设置 →「语音输入」页，将「全局唤起语音」设为<strong>「持续模式」</strong>，确保豆包「长按模式」快捷键与 Remote Buddy <strong>完全一致（区分左右修饰键）</strong>（例如默认的右 Alt <code>RAlt</code>，或左 <code>Ctrl + Shift + D</code>）。请<strong>以管理员身份运行</strong> Remote Buddy 并选择「按住说话」，首次使用会自动准备已签名的 USB/IP 虚拟键盘驱动。</li>
+          <li><strong>腾讯 Chatterfly：</strong>打开 Chatterfly → 设置 → 语音设置，开启「快捷键全局可用」并保持快捷键一致（默认左 <code>Ctrl + Shift + V</code>，按住说话）。由于 Chatterfly 会忽略 <code>SendInput</code> 模拟按键，请<strong>以管理员身份运行</strong> Remote Buddy，由应用自动准备并激活 USB/IP 虚拟键盘。</li>
           <li><strong>Windows 语音听写（Win + H）：</strong>Windows 10/11 原生内置，无需安装第三方软件。将 Windows 系统默认输入麦克风设为 <code>CABLE Output (VB-Audio Virtual Cable)</code>，向导中选择「Windows 语音听写」（快捷键 <code>Win + H</code>，单击切换开始与停止）。</li>
           <li><strong>Typeless 及其他支持全局快捷键的语音工具：</strong>Typeless 的听写快捷键按一次开始，再按一次结束，Windows 默认用右 Alt。Remote Buddy 的 Typeless 预设采用「单击切换」和 <code>Ctrl + Alt + V</code>。请让两边的热键一致，再用遥控器验证转写。其他工具也请在向导录入对应的全局快捷键。</li>
         </ul>
@@ -569,11 +570,11 @@
       <div class="troubleshooting-body">
         <ul>
           <li><strong>为什么修改普通键映射后，系统原本的动作（如调音量、主页键）有时仍会同时触发？</strong><br>
-          以管理员身份运行且 <code>WUDFHost</code> Frida Gadget 独占拦截处于正常连接状态时，已支持的遥控器按键会被拦截，不会继续触发系统原生动作。如果出现原动作同时生效，通常是<strong>未以管理员身份运行</strong>或<strong>Frida 注入未就绪/需要重连</strong>，此时软件会自动回退到被动 Raw Input <strong>附加映射（Additive Mapping）</strong>模式：打开<strong>「权限与驱动」</strong>检查「Frida 注入」状态，以管理员重启或重试连接即可恢复独占拦截。</li>
+          以管理员身份运行且 <code>WUDFHost</code> Frida Gadget 独占拦截处于正常连接状态时，已支持的遥控器按键会被就地清零拦截，不会继续触发系统原生动作。如果出现原动作同时生效，通常是<strong>未以管理员身份运行</strong>或<strong>Frida 注入未就绪/需要重连</strong>，此时软件会退回到被动 Raw Input <strong>附加映射（Additive Mapping）</strong>模式：打开<strong>「权限与驱动」</strong>检查「Frida 注入」状态，以管理员重启或重试连接即可恢复独占拦截。</li>
           <li><strong>Windows 蓝牙已经显示“已配对/已连接”，但软件里没声音或普通键不响应怎么办？</strong><br>
           1) 请先确认已在 Remote Buddy 向导或「设备」页面手动点击该遥控器的<strong>「连接」</strong>按钮建立 ATVV 音频会话；<br>
-          2) 若语音正常但普通键无反应，打开主界面<strong>「权限与驱动」</strong>，确认已处于<strong>管理员权限</strong>且 <strong>Frida 注入状态为「已连接」</strong>（若为 G9N9N <code>0x011B</code> 兼容款，同时确认 BthPort 恢复服务正常）；若异常可重试连接、重启程序或按提示重启蓝牙宿主；<br>
-          3) 若蓝牙连接卡死或出现报文截断警告，可直接使用向导中的<strong>「重启蓝牙适配器」</strong>按钮（或在设备管理器中禁用再启用蓝牙适配器）后重新连接。</li>
+          2) 若语音正常但普通键无反应，打开主界面<strong>「权限与驱动」</strong>，确认已处于<strong>管理员权限</strong>且 <strong>Frida 注入状态为「已连接」</strong>；若异常可重试连接、重启程序或按提示重启蓝牙宿主进程；<br>
+          3) 若蓝牙连接卡死或出现报文异常，可直接使用向导中的<strong>「重启蓝牙适配器」</strong>按钮（或在设备管理器中禁用再启用蓝牙适配器）后重新连接。</li>
           <li><strong>首次运行提示“Windows 已保护你的电脑”（SmartScreen 警告）安全吗？</strong><br>
           本项目为 GPL-3.0-only 开源免费软件，发布包暂未购买商业代码签名证书，因此初次下载解压运行可能触发 Windows Defender SmartScreen 提示。只要你确认包体来自官网镜像（<code>remote.zfdang.com</code>）或官方仓库 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases">zfdang/remote-buddy-windows</a>，即可放心点击「更多信息 → 仍要运行」。</li>
         </ul>

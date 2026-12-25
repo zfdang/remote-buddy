@@ -25,6 +25,7 @@ Check the printed model or Bluetooth name. Use the [device photos](https://remot
 | Remote | Hold together until the light flashes | Voice test |
 |---|---|---|
 | Chromecast G9N9N | Back + Home | Follow the mode shown in the app. In Smart Toggle, tap to start and tap again to stop, or hold to speak and release to stop. Firmware behavior varies. |
+| G10S Pro BT (`G10_REMOTE`) | OK + Back | Pair over Bluetooth. Tap to start and again to stop. The 2.4 GHz receiver will not work for this setup. |
 | Xiaomi 2 / 2 Pro (RC001 / RC003) | Home + Menu | Hold to speak and release to finish. Split longer dictation into shorter takes. |
 | T1 air mouse keyboard | Home + Back | Pair over Bluetooth. Tap to start and again to stop. The 2.4 GHz receiver will not work for this setup. |
 
@@ -38,5 +39,5 @@ RC001 and T1 still await hardware verification on Windows. For other models, che
 ## Buttons and mappings
 
 - If only voice works on a Mac with G9N9N, check the button input method in Remote Connection → Hardware Info. Standard HID needs no profile. Bluetooth log recovery is off by default. Only if a configured G9N9N needs it and the user opts in, guide them to manually enable the feature and manually install the Bluetooth logging profile in System Settings → General → Device Management. If they decline, skip it and explain that some buttons may remain unavailable.
-- If Windows misses ordinary G9N9N buttons or RC003 Back and volume buttons, explain that recovering them needs administrator privileges. Let the user decide whether to restart the app as administrator.
+- If ordinary buttons on Windows do not respond or still trigger native OS actions, explain that exclusive `WUDFHost` Frida Gadget button interception requires administrator privileges. Let the user decide whether to restart as administrator and check Frida injection status under Permissions & Driver.
 - Ask which app and action the user wants. In Button Mapping, configure a single click on one supported button and test in the target app before adding double clicks, holds or per-app rules. Preserve repeat behavior and avoid double clicks on arrows. Keep T1 arrows, OK, rear keyboard and mouse controls native. See the [FAQ](https://remote.zfdang.com/faq_en.html) for more help.

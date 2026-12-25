@@ -81,11 +81,11 @@
           <tr>
             <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
             <td><code>A3</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer 日志 / Windows ETW（已测 <code>home</code>）</span></td>
+            <td><span class="device-status is-supported">BTLEServer 日志 / Windows Frida Hook（早期抓包已测 <code>home</code>）</span></td>
             <td>支持</td>
             <td>支持</td>
             <td>待测</td>
-            <td>ETW <code>attr=0x0046</code> 实测 <code>home</code> 1B (<code>0A</code>/<code>00</code>)；16 kHz / 240B 帧；短按跳过 <code>0x08</code> 直接发 <code>04 03 02 &lt;sid&gt; → 00 02</code>。</td>
+            <td>早期抓包 <code>attr=0x0046</code> 实测 <code>home</code> 1B (<code>0A</code>/<code>00</code>)；16 kHz / 240B 帧；短按跳过 <code>0x08</code> 直接发 <code>04 03 02 &lt;sid&gt; → 00 02</code>。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/118">windows#118</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/402">PR #402</a></td>
           </tr>
           <tr>
@@ -121,7 +121,7 @@
           <tr>
             <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
             <td><code>A0</code> / <code>26.7</code> / <code>26.7-GLOBAL</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">Windows ETW（1B 短包，<code>attr=0x0046</code>）</span></td>
+            <td><span class="device-status is-supported">Windows Frida Hook（历史抓包 1B 短包，<code>attr=0x0046</code>）</span></td>
             <td>支持（probe）</td>
             <td><span class="device-status is-planned">不支持</span></td>
             <td>待测</td>
@@ -135,7 +135,7 @@
             <td>支持</td>
             <td>支持</td>
             <td><strong>~60.6s</strong>（<code>MIC_EXTEND</code> 无效，断流 4s 后自动 <code>MIC_CLOSE</code> 收尾）</td>
-            <td>Report ID <code>2</code> 声明 3B、实发 2B 小端 16-bit (<code>42 00</code>/<code>00 00</code>) 全被丢弃；首包 <code>351–364ms</code>，短按延迟 <code>1.28–1.30s</code> 停流；约 60.6s 静默断流无 <code>AUDIO_STOP</code>，由全型号通用 4 秒无音频包看门狗自动发送 <code>MIC_CLOSE</code> 结束会话；Windows Raw Input 下 <code>home</code> 触发 <code>VK_BROWSER_HOME (0xAC)</code>。</td>
+            <td>Report ID <code>2</code> 声明 3B、实发 2B 小端 16-bit (<code>42 00</code>/<code>00 00</code>) 全被丢弃；首包 <code>351–364ms</code>，短按延迟 <code>1.28–1.30s</code> 停流；约 60.6s 静默断流无 <code>AUDIO_STOP</code>，由全型号通用 4 秒无音频包看门狗自动发送 <code>MIC_CLOSE</code> 结束会话；Windows 未拦截回退 Raw Input 时 <code>home</code> 会触发 <code>VK_BROWSER_HOME (0xAC)</code>。</td>
             <td><a class="text-link" href="https://github.com/brightac/remote-buddy/issues/7">brightac#7</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/377">#377</a></td>
           </tr>
           <tr>

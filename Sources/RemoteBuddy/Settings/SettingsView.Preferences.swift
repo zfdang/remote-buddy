@@ -229,6 +229,10 @@ extension SettingsView {
 
             if case let .available(update) = updateInformation.state {
                 HStack {
+                    Link(destination: update.changelogURL) {
+                        Text(localization.text("about.version.view_full_changelog"))
+                            .font(.system(size: 12))
+                    }
                     Spacer()
                     Button(action: { installAvailableUpdate(update) }) {
                         Text(String(

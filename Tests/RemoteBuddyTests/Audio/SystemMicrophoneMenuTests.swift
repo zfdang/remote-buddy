@@ -183,7 +183,6 @@ struct SystemMicrophoneMenuTests {
             localization: localization,
             target: target,
             delegate: target,
-            includesCheckForUpdates: true,
             canRestoreClipboard: false,
             supportItem: NSMenuItem(title: "Help & Support", action: nil, keyEquivalent: ""),
             versionItem: NSMenuItem(title: "Version 1.0", action: nil, keyEquivalent: "")
@@ -192,6 +191,7 @@ struct SystemMicrophoneMenuTests {
         #expect(built.menu.delegate === target)
         #expect(built.systemMicrophoneSubmenu.delegate === target)
         let titles = built.menu.items.map(\.title)
+        #expect(!titles.contains(localization.text("menu.check_for_updates")))
         let reconnectIndex = try #require(titles.firstIndex(of: localization.text("connection.action.reconnect")))
         #expect(built.menu.items[reconnectIndex + 1].title == localization.text("menu.reset_voice_state"))
         let settingsIndex = try #require(titles.firstIndex(of: localization.text("menu.open_settings")))

@@ -463,7 +463,9 @@
 "about.version.information_unavailable" = "暂时无法获取更新信息";
 "about.version.information_unavailable_description" = "可以稍后重新检查；已安装版本不受影响。";
 "about.version.release_notes_title" = "%1$@ 更新内容";
+"about.version.release_notes_count" = "包含 %1$d 个版本的更新";
 "about.version.release_notes_unavailable" = "此版本暂未提供可展示的更新内容。";
+"about.version.view_full_changelog" = "查看完整更新日志 ↗";
 "about.version.receive_update_notifications" = "接收更新通知";
 "about.version.check_updates" = "检查更新";
 "about.support.github" = "GitHub";

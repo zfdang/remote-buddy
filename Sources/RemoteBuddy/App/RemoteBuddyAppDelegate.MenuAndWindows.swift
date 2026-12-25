@@ -78,7 +78,6 @@ extension RemoteBuddyAppDelegate {
             localization: localization,
             target: self,
             delegate: self,
-            includesCheckForUpdates: updateFeedSelection.validatedStableFeedURL != nil,
             canRestoreClipboard: CommonPhraseClipboardPaste.shared.canRestoreClipboard,
             supportItem: supportMenuItem(),
             versionItem: versionMenuItem()
@@ -95,7 +94,6 @@ extension RemoteBuddyAppDelegate {
         localization: LocalizationStore,
         target: AnyObject?,
         delegate: NSMenuDelegate?,
-        includesCheckForUpdates: Bool,
         canRestoreClipboard: Bool,
         supportItem: NSMenuItem,
         versionItem: NSMenuItem
@@ -135,13 +133,6 @@ extension RemoteBuddyAppDelegate {
         menu.addItem(microphoneItem)
 
         menu.addItem(.separator())
-        if includesCheckForUpdates {
-            menu.addItem(makeMenuItem(
-                title: localization.text("menu.check_for_updates"),
-                action: #selector(checkForUpdates),
-                target: target
-            ))
-        }
         menu.addItem(supportItem)
         menu.addItem(makeMenuItem(
             title: localization.text("menu.about"),

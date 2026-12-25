@@ -519,4 +519,103 @@ struct ReleaseNotesAssetTests {
         store.reset()
         #expect(store.state == .idle)
     }
+
+    @Test func releaseTagParsingSupportsThreeAndFourDigitSuffixes() {
+        let older = UpdateVersion.parseTag("v26-12-25.999")
+        let newer = UpdateVersion.parseTag("v26.12.25.1000")
+        #expect(older?.canonical == "v26-12-25.999")
+        #expect(newer?.canonical == "v26-12-25.1000")
+        #expect(older != nil && newer != nil && older! < newer!)
+        #expect(UpdateVersion.parseTag("v1.0.0") == nil)
+        #expect(UpdateVersion.parseTag("v26-13-01.001") == nil)
+    }
+
+    @Test func manifestAggregatesMultiVersionSectionsAndPrefersTopLevelNotes() throws {
+        let fullLatest = "- [修复] full latest fix " + String(repeating: "x", count: 120)
+        let json = """
+        {
+          "tag": "v26-12-25.1221",
+          "publishedAt": "2026-12-25T11:05:37Z",
+          "releasesUrl": "https://evil.example/zfdang/remote-buddy/releases/tag/v26-12-25.1221",
+          "notes": "\(fullLatest)",
+          "recentReleases": [
+            { "tag": "bad-tag", "notes": "- ignored" },
+            { "tag": "v26-12-25.1221", "publishedAt": "2026-12-25T10:00:00Z", "notes": "- [修复] truncated…" },
+            { "tag": "v26-12-25.1219", "publishedAt": "2026-12-25T05:04:02Z", "notes": "- [新增] middle feat ([abc1234](https://github.com/zfdang/remote-buddy/commit/abc1234))" },
+            { "tag": "v26-12-25.1215", "publishedAt": "2026-12-25T04:00:00Z", "notes": "- [修复] already installed" }
+          ]
+        }
+        """
+        let manifest = try UpdateReleaseNotes.parseManifest(data: Data(json.utf8))
+        #expect(manifest.releasesURL == nil)
+        #expect(manifest.recentReleases.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219", "v26-12-25.1215"])
+
+        let info = UpdateReleaseNotes.buildInformation(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            fallbackDescription: "- [修复] fallback",
+            manifest: manifest,
+            installedVersion: "v26-12-25.1215"
+        )
+        #expect(info.releaseNoteSections.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219"])
+        #expect(info.releaseNoteSections[0].publishedAt == manifest.publishedAt)
+        #expect(info.releaseNoteSections[0].notes.first?.contains(String(repeating: "x", count: 120)) == true)
+        #expect(info.releaseNoteSections[1].notes == ["[新增] middle feat (abc1234)"])
+        #expect(info.changelogURL.absoluteString == "https://github.com/zfdang/remote-buddy/compare/v26-12-25.1215...v26-12-25.1221")
+    }
+
+    @MainActor @Test func storeEnrichesAvailableUpdateFromManifestAndIgnoresMismatchedTag() async throws {
+        let json = """
+        {
+          "tag": "v26-12-25.1221",
+          "publishedAt": "2026-12-25T11:05:37Z",
+          "notes": "- [修复] latest fix (1111111)",
+          "recentReleases": [
+            { "tag": "v26-12-25.1221", "publishedAt": "2026-12-25T11:05:37Z", "notes": "- [修复] latest fix (1111111)" },
+            { "tag": "v26-12-25.1219", "publishedAt": "2026-12-25T05:04:02Z", "notes": "- [新增] earlier feat (2222222)" }
+          ]
+        }
+        """
+        let manifest = try UpdateReleaseNotes.parseManifest(data: Data(json.utf8))
+        let store = UpdateInformationStore(
+            userDefaults: EphemeralUserDefaults(),
+            installedVersionProvider: { "v26-12-25.1215" },
+            fetchManifest: { manifest }
+        )
+        store.setAvailable(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            fallbackDescription: "- [修复] feed summary"
+        )
+        // Wait for async manifest enrichment task to finish.
+        for _ in 0..<20 {
+            if case .available(let current) = store.state, current.releaseNoteSections.count == 2 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        guard case .available(let enriched) = store.state else {
+            Issue.record("Expected enriched available update")
+            return
+        }
+        #expect(enriched.releaseNoteSections.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219"])
+
+        let mismatched = UpdateInformationStore(
+            userDefaults: EphemeralUserDefaults(),
+            installedVersionProvider: { "v26-12-25.1215" },
+            fetchManifest: { manifest }
+        )
+        mismatched.setAvailable(
+            displayVersion: "v26-12-26.1225",
+            buildVersion: "1225",
+            fallbackDescription: "- [修复] newer feed summary"
+        )
+        try await Task.sleep(nanoseconds: 20_000_000)
+        guard case .available(let fallbackOnly) = mismatched.state else {
+            Issue.record("Expected fallback available update")
+            return
+        }
+        #expect(fallbackOnly.releaseNoteSections.count == 1)
+        #expect(fallbackOnly.releaseNotes == ["[修复] newer feed summary"])
+    }
 }

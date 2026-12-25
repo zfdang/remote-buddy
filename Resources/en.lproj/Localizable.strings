@@ -463,7 +463,9 @@
 "about.version.information_unavailable" = "Update Information Unavailable";
 "about.version.information_unavailable_description" = "Check again later. Your installed version is unaffected.";
 "about.version.release_notes_title" = "What’s New in %1$@";
+"about.version.release_notes_count" = "Includes %1$d releases";
 "about.version.release_notes_unavailable" = "Release notes are not available for this version.";
+"about.version.view_full_changelog" = "View Full Changelog ↗";
 "about.version.receive_update_notifications" = "Receive update notifications";
 "about.version.check_updates" = "Check for Updates";
 "about.support.github" = "GitHub";

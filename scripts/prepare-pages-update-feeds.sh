@@ -4,7 +4,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/candidate"
-gh release view --json tagName,assets,publishedAt > "$work/release.json"
+gh release view --json tagName,assets,publishedAt,body > "$work/release.json"
+recent_args=()
+if gh api "repos/${GH_REPO:-zfdang/remote-buddy}/releases?per_page=20" > "$work/recent-releases.json" 2>/dev/null; then
+    recent_args=(--recent-releases-file "$work/recent-releases.json")
+fi
 tag="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tagName"])' "$work/release.json")"
 uninstaller_asset="$(python3 -c '
 import json, sys
@@ -22,7 +26,7 @@ finalize_candidate() {
     done
     shopt -u nullglob
     python3 "$root/scripts/verify-pages-update-feeds.py" \
-        --write-manifest "$work/candidate" "$work/release.json" >/dev/null || return 1
+        --write-manifest ${recent_args[@]+"${recent_args[@]}"} "$work/candidate" "$work/release.json" >/dev/null || return 1
     python3 "$root/scripts/verify-pages-update-feeds.py" \
         --verify-mirror "$work/candidate" "$work/release.json"
 }

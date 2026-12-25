@@ -519,4 +519,60 @@ shutil.copy2(pathlib.Path(os.environ['FIXTURE_LIVE'])/filename,args[args.index('
         resolved = rebuild.resolve_version('v99-10-12.043', pkg_path=pkg_path)
         self.assertEqual(resolved, '1043')
 
+    def test_normalize_release_notes_and_recent_releases(self):
+        body = (
+            r"- [修复] render \<input\> & \[value\] ([abc1234](https://github.com/zfdang/remote-buddy/commit/abc1234))"
+            "\n"
+            "* feat: something by @zfdang in https://github.com/zfdang/remote-buddy/pull/535\n\n"
+            "[查看完整变化](https://github.com/zfdang/remote-buddy/compare/v26-10-11.042...v26-10-12.043)\n"
+        )
+        self.assertEqual(
+            feeds.normalize_release_notes(body),
+            "- [修复] render <input> & [value] (abc1234)\n- feat: something (#535)",
+        )
+        self.assertIsNone(feeds.normalize_release_notes("## What's Changed\n**Full Changelog**: https://example.invalid\n"))
+        truncated = feeds.normalize_release_notes("- " + ("a" * 50), max_chars=20)
+        self.assertLessEqual(len(truncated), 20)
+        self.assertTrue(truncated.endswith("…"))
+
+        recent = feeds.normalize_recent_releases([
+            {"tag_name": self.tag, "draft": False, "prerelease": False, "published_at": "2026-10-12T00:00:00Z", "body": "- [修复] latest"},
+            {"tag_name": "v26-10-12.042", "draft": True, "prerelease": False, "body": "- draft"},
+            {"tag_name": "v26-10-12.041", "draft": False, "prerelease": True, "body": "- pre"},
+            {"tag_name": "bad-tag", "draft": False, "prerelease": False, "body": "- bad"},
+            {"tag_name": "v26-10-11.040", "draft": False, "prerelease": False, "published_at": "2026-10-11T00:00:00Z", "body": "- [新增] earlier"},
+        ])
+        self.assertEqual([r["tag"] for r in recent], [self.tag, "v26-10-11.040"])
+
+    def test_write_latest_manifest_includes_notes_appcast_fallback_and_recent_releases(self):
+        release_with_body = {
+            **self.release,
+            "publishedAt": "2026-10-12T00:00:00Z",
+            "body": "- [修复] release body note ([1111111](https://github.com/zfdang/remote-buddy/commit/1111111))",
+        }
+        recent_raw = [
+            {
+                "tag_name": "v26-10-11.040",
+                "draft": False,
+                "prerelease": False,
+                "published_at": "2026-10-11T00:00:00Z",
+                "body": "- [新增] previous release note (2222222)",
+            }
+        ]
+        manifest_path = feeds.write_latest_manifest(self.root, release_with_body, recent_releases=recent_raw)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["notes"], "- [修复] release body note (1111111)")
+        self.assertEqual([r["tag"] for r in manifest["recentReleases"]], [self.tag, "v26-10-11.040"])
+
+        # Fallback to appcast <description> when release body is absent
+        appcast_path = self.root / "appcast-arm64.xml"
+        tree = ET.parse(appcast_path)
+        tree.find("channel/item/description").text = "- [改进] from appcast feed (3333333)"
+        tree.write(appcast_path, encoding="utf-8", xml_declaration=True)
+        fallback_path = feeds.write_latest_manifest(self.root, self.release)
+        fallback_manifest = json.loads(fallback_path.read_text(encoding="utf-8"))
+        self.assertEqual(fallback_manifest["notes"], "- [改进] from appcast feed (3333333)")
+        self.assertEqual([r["tag"] for r in fallback_manifest["recentReleases"]], [self.tag])
+
+
 if __name__ == '__main__': unittest.main()

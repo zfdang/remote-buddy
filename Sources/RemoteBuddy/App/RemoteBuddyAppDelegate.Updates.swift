@@ -64,16 +64,6 @@ extension RemoteBuddyAppDelegate {
         updateFeedSelection.feedURLString
     }
 
-    @objc func checkForUpdates() {
-        if updater.sessionInProgress {
-            updateUserDriver.showUpdateInFocus()
-            return
-        }
-        packageFallbackCoordinator.resetForManualCheck()
-        updateUserDriver.clearFallbackState()
-        performUpdateCheck(.userInitiated)
-    }
-
     func installAvailableUpdate(_ update: AvailableUpdateInformation) {
         if updater.sessionInProgress {
             updateUserDriver.showUpdateInFocus()

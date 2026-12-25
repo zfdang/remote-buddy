@@ -16,6 +16,119 @@ SPARKLE = 'http://www.andymatuschak.org/xml-namespaces/sparkle'
 PAGES_DOWNLOADS_BASE = 'https://remote.zfdang.com/downloads'
 GITHUB_RELEASE_BASE = 'https://github.com/zfdang/remote-buddy/releases/download'
 MAX_PAGES_FILE_BYTES = 25 * 1024 * 1024
+MAX_RECENT_RELEASES = 10
+MAX_RELEASE_NOTES_CHARS = 4000
+MAX_RECENT_ENTRY_NOTES_CHARS = 2000
+MACOS_TAG_RE = re.compile(r'^v[0-9]+-[0-9]+-[0-9]+\.[0-9]{3,4}$')
+STANDALONE_COMPARE_LINK_RE = re.compile(r'^\[查看完整变化\]\(https?://[^)\s]+\)$')
+GITHUB_PR_SUFFIX_RE = re.compile(
+    r' by @[^\s]+ in https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)',
+    re.IGNORECASE,
+)
+MARKDOWN_LINK_RE = re.compile(r'\[([^\]]+)\]\(https?://[^)\s]+\)')
+MARKDOWN_ESCAPE_RE = re.compile(r'\\([\\`\*_\[\]<>])')
+
+
+def normalize_release_notes(body, max_chars=MAX_RELEASE_NOTES_CHARS):
+    """Clean GitHub Release markdown into compact, safe plain text for updater UIs."""
+    if not body or not isinstance(body, str) or max_chars <= 0:
+        return None
+
+    normalized = body.replace('\r\n', '\n').replace('\r', '\n')
+    cleaned = []
+    previous_blank = True
+
+    for raw_line in normalized.split('\n'):
+        filtered = ''.join(
+            ch for ch in raw_line if ch == '\t' or (ord(ch) >= 32 and ord(ch) != 127)
+        )
+        trimmed = filtered.strip()
+        if not trimmed:
+            if not previous_blank:
+                cleaned.append('')
+                previous_blank = True
+            continue
+
+        lowered = trimmed.lower()
+        if (
+            lowered == "## what's changed"
+            or lowered.startswith('**full changelog**:')
+            or STANDALONE_COMPARE_LINK_RE.fullmatch(trimmed)
+        ):
+            continue
+
+        line = filtered.rstrip()
+        if trimmed.startswith('* '):
+            idx = line.find('*')
+            if idx >= 0:
+                line = line[:idx] + '-' + line[idx + 1:]
+
+        line = GITHUB_PR_SUFFIX_RE.sub(r' (#\1)', line)
+        line = MARKDOWN_LINK_RE.sub(r'\1', line)
+        line = MARKDOWN_ESCAPE_RE.sub(r'\1', line)
+        line = line.rstrip()
+        if not line:
+            continue
+
+        cleaned.append(line)
+        previous_blank = False
+
+    while cleaned and not cleaned[-1]:
+        cleaned.pop()
+
+    result = '\n'.join(cleaned).strip()
+    if not result:
+        return None
+    if len(result) > max_chars:
+        result = result[:max(1, max_chars - 1)].rstrip() + '…'
+    return result
+
+
+def read_appcast_description(directory):
+    """Fallback to the staged Sparkle appcast description when release JSON omits body."""
+    for filename in ('appcast-arm64.xml', 'appcast-intel.xml'):
+        path = Path(directory) / filename
+        if not path.is_file():
+            continue
+        try:
+            text = ET.parse(path).findtext('channel/item/description')
+            normalized = normalize_release_notes(text)
+            if normalized:
+                return normalized
+        except (ET.ParseError, OSError):
+            continue
+    return None
+
+
+def normalize_recent_releases(raw_releases, limit=MAX_RECENT_RELEASES):
+    """Filter and normalize recent stable macOS releases for multi-version changelogs."""
+    if not isinstance(raw_releases, list):
+        return []
+    entries = []
+    seen_tags = set()
+    for item in raw_releases:
+        if not isinstance(item, dict):
+            continue
+        if item.get('draft') or item.get('prerelease'):
+            continue
+        tag = (item.get('tag_name') or item.get('tagName') or '').strip()
+        if not MACOS_TAG_RE.fullmatch(tag):
+            continue
+        tag_key = tag.lower()
+        if tag_key in seen_tags:
+            continue
+        notes = normalize_release_notes(item.get('body') or item.get('notes'), MAX_RECENT_ENTRY_NOTES_CHARS)
+        if not notes:
+            continue
+        seen_tags.add(tag_key)
+        entry = {'tag': tag, 'notes': notes}
+        published_at = item.get('published_at') or item.get('publishedAt')
+        if isinstance(published_at, str) and published_at.strip():
+            entry['publishedAt'] = published_at.strip()
+        entries.append(entry)
+        if len(entries) >= limit:
+            break
+    return entries
 
 
 def _release_packages(release):
@@ -29,7 +142,7 @@ def _release_packages(release):
     return tag, assets, installers, (uninstaller_name if uninstaller_name in assets else None)
 
 
-def write_latest_manifest(directory, release):
+def write_latest_manifest(directory, release, recent_releases=None):
     """Write downloads/latest.json from verified release metadata and staged files."""
     tag, assets, installers, uninstaller_name = _release_packages(release)
     downloads_dir = directory / 'downloads'
@@ -49,6 +162,22 @@ def write_latest_manifest(directory, release):
     }
     if release.get('publishedAt'):
         manifest['publishedAt'] = release['publishedAt']
+    notes = normalize_release_notes(release.get('body')) or read_appcast_description(directory)
+    if notes:
+        manifest['notes'] = notes
+    normalized_recent = normalize_recent_releases(recent_releases) if recent_releases else []
+    if notes and not any(item.get('tag', '').lower() == tag.lower() for item in normalized_recent):
+        current_entry = {
+            'tag': tag,
+            'notes': normalize_release_notes(release.get('body'), MAX_RECENT_ENTRY_NOTES_CHARS)
+            or normalize_release_notes(notes, MAX_RECENT_ENTRY_NOTES_CHARS)
+            or notes,
+        }
+        if release.get('publishedAt'):
+            current_entry['publishedAt'] = release['publishedAt']
+        normalized_recent = [current_entry, *normalized_recent][:MAX_RECENT_RELEASES]
+    if normalized_recent:
+        manifest['recentReleases'] = normalized_recent
     manifest_path = downloads_dir / 'latest.json'
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     return manifest_path
@@ -246,13 +375,20 @@ def main():
     parser.add_argument('--require-packages', action='store_true')
     parser.add_argument('--published-assets', action='store_true')
     parser.add_argument('--write-manifest', action='store_true')
+    parser.add_argument('--recent-releases-file', type=Path)
     parser.add_argument('--rewrite-github-enclosures', action='store_true')
     args = parser.parse_args()
     release = json.loads(args.release_json.read_text(encoding='utf-8'))
+    recent_releases = None
+    if args.recent_releases_file and args.recent_releases_file.is_file():
+        try:
+            recent_releases = json.loads(args.recent_releases_file.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f'Warning: Ignoring unreadable recent releases file ({exc}).', file=sys.stderr)
     if args.rewrite_github_enclosures:
         rewrite_github_release_enclosures(args.directory, release)
     if args.write_manifest:
-        write_latest_manifest(args.directory, release)
+        write_latest_manifest(args.directory, release, recent_releases=recent_releases)
         return
     if args.published_assets:
         verify_published_assets(args.directory, release)

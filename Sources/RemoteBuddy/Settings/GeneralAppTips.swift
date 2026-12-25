@@ -18,6 +18,12 @@ struct GeneralAppTip: Identifiable, Equatable {
             faqItem: .appIntegrationsOverview
         ),
         GeneralAppTip(
+            id: "app_native_voice_mode",
+            titleKey: "settings.general.tips.app_native_voice_mode.title",
+            summaryKey: "settings.general.tips.app_native_voice_mode.summary",
+            faqItem: .appNativeVoiceMode
+        ),
+        GeneralAppTip(
             id: "per_app_mapping",
             titleKey: "settings.general.tips.per_app_mapping.title",
             summaryKey: "settings.general.tips.per_app_mapping.summary",
@@ -33,6 +39,12 @@ struct GeneralAppTip: Identifiable, Equatable {
             id: "multi_gesture",
             titleKey: "settings.general.tips.multi_gesture.title",
             summaryKey: "settings.general.tips.multi_gesture.summary",
+            faqItem: .buttonMappingActions
+        ),
+        GeneralAppTip(
+            id: "custom_shortcut_sequence",
+            titleKey: "settings.general.tips.custom_shortcut_sequence.title",
+            summaryKey: "settings.general.tips.custom_shortcut_sequence.summary",
             faqItem: .buttonMappingActions
         ),
         GeneralAppTip(

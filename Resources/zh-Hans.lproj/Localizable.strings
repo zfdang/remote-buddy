@@ -1504,12 +1504,16 @@
 "settings.general.tips.learn_more" = "了解详情";
 "settings.general.tips.app_integrations.title" = "自动聚焦输入框，支持自定义应用集成";
 "settings.general.tips.app_integrations.summary" = "开启「应用集成」后，在聊天或 AI 窗口翻看历史丢焦时，按下语音键会自动定位到输入框；还可添加任意 Mac 应用并录制目标输入框。";
+"settings.general.tips.app_native_voice_mode.title" = "直接触发应用自带的语音模式";
+"settings.general.tips.app_native_voice_mode.summary" = "在「应用集成」中为 Antigravity、ChatGPT / Codex、WorkBuddy 等应用开启「语音模式集成」，前台按语音键将直接调用应用内置语音，跳过全局输入法。";
 "settings.general.tips.per_app_mapping.title" = "根据前台应用自动切换按键映射";
 "settings.general.tips.per_app_mapping.summary" = "在「按键映射」中为浏览器、播放器、编辑器等应用单独定制按键；切到该应用窗口时自动生效，切出后立即恢复默认映射。";
 "settings.general.tips.common_phrases.title" = "一键输入常用 Prompt 与常用语面板";
 "settings.general.tips.common_phrases.summary" = "将高频 Prompt、邮箱、地址或长命令收进常用语浮动面板，或用「直接输入短语」绑定到按键，按一下即刻写入当前光标位置。";
 "settings.general.tips.multi_gesture.title" = "一颗按键支持单击、双击、长按三种动作";
 "settings.general.tips.multi_gesture.summary" = "每颗可映射按键都可独立配置单击、双击和长按动作，例如单击回车、长按发送、双击切应用或唤起快捷操作，让单颗键发挥多倍效率。";
+"settings.general.tips.custom_shortcut_sequence.title" = "用「连续快捷键」一键完成两步操作";
+"settings.general.tips.custom_shortcut_sequence.summary" = "在「按键映射 → 自定义 → 连续快捷键」中编排两组快捷键及间隔时间，按一下即可先唤起面板或切换模式，再自动发送第二步快捷键。";
 "settings.general.tips.hold_tap_translation.title" = "遥控器点按免提，输入法仍可设为长按";
 "settings.general.tips.hold_tap_translation.summary" = "遥控器手势（含 G9N9N 智能长按／点按）与输入法触发模式相互独立，遥控搭子会自动转换，短说顺手、长说不累手。";
 "settings.general.tips.auto_mic_switching.title" = "键盘和遥控器交替使用不同麦克风";

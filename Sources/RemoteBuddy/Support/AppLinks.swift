@@ -50,6 +50,7 @@ enum AppLinks {
         case commonPhrases = "common-phrases"
         case shortcutHIDMode = "shortcut-hid-mode"
         case appIntegrationsOverview = "app-integrations-overview"
+        case appNativeVoiceMode = "app-native-voice-mode"
         case customIntegrations = "custom-integrations"
     }
 

@@ -349,7 +349,8 @@
           <li><strong>常用语：</strong>可将某个键设为唤起常用语浮动面板，快速插入邮箱、地址或长提示词；也可选择<strong>「直接输入短语」</strong>，把固定文本直接配到该键，按下后立即写入当前光标，无需先弹出面板。</li>
           <li><strong>自定义动作：</strong>
             <ul>
-              <li><strong>自定义快捷键：</strong>录制 Mac 上的任意单个按键或组合键（例如编辑器命令、录屏、全局触发键）。</li>
+              <li><strong>自定义快捷键：</strong>录制系统上的任意单个按键或组合键（例如编辑器命令、录屏、全局触发键）。</li>
+              <li><strong>连续快捷键（1 → 2）：</strong>把两组自定义快捷键编排成一个动作，按一下即可按顺序先发送第 1 组、等待可调节间隔后再发送第 2 组（如先唤起面板或切换模式，再执行目标命令）。</li>
               <li><strong>打开网址 / URL Scheme：</strong>填写网页链接（如 <code>https://...</code>）或应用协议（如苹果原生<strong>「快捷指令」</strong>的 <code>shortcuts://run-shortcut?name=名称</code>），一键打开页面或执行多步快捷指令组合动作。编辑器提供“快捷指令名称”输入框，填写名称后点击<strong>「根据快捷指令名字生成」</strong>会自动完成 URL 编码，中文、空格和特殊字符无需手写。</li>
               <li><strong>临时切换语音键快捷键：</strong>让普通键在原热键和备用热键之间切换。每次按语音键时使用当前选中的热键。查看<a class="text-link" href="#temporary-voice-shortcut">设置步骤和使用示例</a>。</li>
             </ul>
@@ -361,6 +362,7 @@
           <li><strong>单键秒开常用程序并直接开聊：</strong>把遥控器上的 <code>YouTube</code> 或 <code>Netflix</code> 键单击设为<strong>「打开具体 APP」</strong>（或「打开自定义 APP」选择 <code>Cursor</code> / <code>微信</code>），点一下切过去就能直接按语音键说话。</li>
           <li><strong>单键打开网页或联动「快捷指令」做组合动作：</strong>把空闲键（例如 <code>信源键</code> 或 <code>返回键</code> 双击）设为<strong>「打开网址 / URL Scheme」</strong>：填入 <code>https://chatgpt.com</code> 即可一键打开网页版；或填入 <code>shortcuts://run-shortcut?name=工作模式</code>，按一下就能运行你编排好的多步「快捷指令」组合动作。</li>
           <li><strong>用“长按”扩展自定义快捷键：</strong>例如保留 <code>确定键</code> 单击为回车、长按为发送（T1 的 OK 键保留原生输入，可改用其他可映射按键）；再把 <code>静音键</code> 长按设为<strong>「自定义快捷键」</strong>（如 <code>⌘Space</code> 或编辑器命令面板 <code>⇧⌘P</code>），让一颗按键同时承担多种高频操作。</li>
+          <li><strong>用“连续快捷键”串起两步组合操作：</strong>例如先把第 1 步设为唤起搜索/命令面板（或切换标签页），间隔几十到几百毫秒后再在第 2 步发送对应快捷键，一次按键即可连贯完成两步操作。</li>
         </ol>
       </div>
     </details>
@@ -455,8 +457,8 @@
       <div class="troubleshooting-body">
         <p><strong>每个应用包含两项可独立配置的设置：</strong></p>
         <ul>
-          <li><strong>聚焦设置（默认全部开启）：</strong>当应用处于当前前台窗口时，按下语音键自动将光标定位到对话输入框（如果光标已在输入框内则保留当前选择）。内置支持 <strong>微信、Antigravity、ChatGPT、Claude、DeepSeek、Hermes、WorkBuddy</strong>，可在「内置聚焦 / 自定义聚焦 / 关闭」间自由切换；也可通过<strong>「+ 添加应用」</strong>添加任意 Mac 应用。</li>
-          <li><strong>语音模式集成（默认全部关闭）：</strong>对于自带语音模式的应用（如 AI 与编程工具），开启后按遥控器语音键会<strong>直接触发该应用内置的语音快捷键</strong>，并通过 <code>Remote Buddy Mic</code> 传输语音流，跳过全局输入法或者输入工具；关闭时沿用全局输入法或者输入工具。</li>
+          <li><strong>聚焦设置（默认全部开启）：</strong>当应用处于当前前台窗口时，按下语音键自动将光标定位到对话输入框（如果光标已在输入框内则保留当前选择）。macOS 内置支持 <strong>微信、Antigravity、ChatGPT、Claude、DeepSeek、Hermes、WorkBuddy</strong>，Windows 内置支持 <strong>微信、Antigravity、ChatGPT、Claude、DeepSeek、WorkBuddy</strong>，可在「内置聚焦 / 自定义聚焦 / 关闭」间自由切换；两端也均可通过<strong>「+ 添加应用」</strong>添加任意其他应用。</li>
+          <li><strong>语音模式集成（默认全部关闭）：</strong>对于自带语音模式的应用（如 AI 与编程工具），开启后按遥控器语音键会<strong>直接触发该应用内置的语音快捷键</strong>，并通过 macOS 的 <code>Remote Buddy Mic</code>（Windows 为 <code>CABLE Output</code>）传输语音流，跳过全局输入法或者输入工具；关闭时沿用全局输入法或者输入工具。</li>
         </ul>
       </div>
     </details>
@@ -467,30 +469,31 @@
         <p><strong>适用场景：</strong>对于自带语音输入或对话模式的 AI 客户端与编程工具，开启「语音模式集成」后，当该应用位于前台时，按遥控器语音键会直接向该应用发送对应的语音快捷键，跳过全局输入法或者输入工具。</p>
         <p><strong>已预填默认快捷键的应用（打开开关即可直接使用）：</strong></p>
         <ul>
-          <li><strong>Antigravity：</strong><code>⌃M</code>（点按切换）</li>
-          <li><strong>ChatGPT / Codex：</strong><code>⇧⌘D</code>（点按切换，同时适配 <code>com.openai.chat</code> 与 <code>com.openai.codex</code>）</li>
-          <li><strong>WorkBuddy：</strong><code>⌘D</code>（点按切换）</li>
+          <li><strong>Antigravity：</strong>macOS <code>⌃M</code> / Windows <code>Ctrl+M</code>（点按切换）</li>
+          <li><strong>ChatGPT / Codex：</strong>macOS <code>⇧⌘D</code> / Windows <code>Ctrl+Shift+D</code>（点按切换；macOS 同时适配 <code>com.openai.chat</code> 与 <code>com.openai.codex</code>）</li>
+          <li><strong>WorkBuddy：</strong>macOS <code>⌘D</code> / Windows <code>Ctrl+D</code>（点按切换）</li>
         </ul>
         <p>如果你在应用内修改过默认快捷键，点击卡片上的<strong>「修改快捷键」</strong>同步更新即可；也可以在「点按切换」和「按住说话」模式之间切换。</p>
         <p><strong>其他应用如何配置：</strong>对于未预填快捷键的应用，打开<strong>「启用应用原生语音模式」</strong>开关，在弹出的快捷键编辑器中设置该应用对应的语音快捷键并保存即可。</p>
         <p><strong>使用提示：</strong></p>
         <ul>
-          <li>请在该应用内或系统「声音 → 输入」中将麦克风设置为 <code>Remote Buddy Mic</code>。</li>
+          <li>请在该应用内或系统「声音 → 输入」中将麦克风设置为 <code>Remote Buddy Mic</code>（macOS）或 <code>CABLE Output (VB-Audio Virtual Cable)</code>（Windows）。</li>
           <li>「聚焦设置」与「语音模式集成」相互独立；点击页面顶部的<strong>「全部开启聚焦」</strong>仅开启各应用的聚焦设置，不会开启语音模式集成。</li>
         </ul>
       </div>
     </details>
 
     <details class="troubleshooting-card" id="custom-integrations">
-      <summary><span class="troubleshooting-question">如何自定义聚焦输入框，或添加新的 Mac 应用？</span></summary>
+      <summary><span class="troubleshooting-question">如何自定义聚焦输入框，或添加新的自定义应用？</span></summary>
       <div class="troubleshooting-body">
         <p><strong>为内置应用切换自定义聚焦：</strong>直接在对应应用卡片的<strong>「聚焦设置」</strong>中选择<strong>「自定义聚焦」</strong>，然后点击<strong>「录制输入框」</strong>即可。之后切回「内置聚焦」时，已录制的自定义目标仍会保留。</p>
-        <p><strong>添加新的 Mac 应用并录制输入框：</strong></p>
+        <p><strong>添加新应用并录制输入框（macOS）：</strong></p>
         <ol>
           <li>打开<strong>「应用集成」</strong>页面，点击右上角的<strong>「+ 添加应用」</strong>，选择任意需要支持的 Mac 应用（如飞书、Slack、备忘录等）。新添加的应用默认为<strong>「自定义聚焦（待录制）」</strong>，「语音模式集成」默认关闭。</li>
           <li>点击卡片上的<strong>「录制输入框」</strong>。应用启动或切到最前时，屏幕顶部会出现非抢焦点的悬浮提示浮窗；请在目标应用中<strong>点击要用于语音输入的输入框</strong>，浮窗实时识别到标准 Accessibility 输入框后点击<strong>「确认保存」</strong>即可（按 <code>Esc</code> 或点取消可随时退出）。</li>
           <li>保存后可回到卡片点击<strong>「测试聚焦」</strong>验证效果；若目标页面改版或位置变化，随时可点击<strong>「重新录制」</strong>。</li>
         </ol>
+        <p><strong>Windows 版支持：</strong>同样可在「应用集成」中点击<strong>「+ 添加应用」</strong>添加任意桌面程序（<code>.exe</code>）或商店/MSIX 应用。点击<strong>「录制输入框」</strong>后会通过 Windows UI Automation（UIA）识别输入框控件；若目标为自绘界面，也可回退为窗口相对坐标点击。</p>
         <p><strong>遇到自绘界面（读不到标准 AX 输入框）怎么办：</strong>在录制期间点击目标输入区域后，若应用未暴露标准文本控件，悬浮浮窗会提示切换为<strong>「位置回退」</strong>（记录窗口相对位置并在点击前校验当前最前窗口归属）。如果窗口布局有较大变化，重新录制一次即可。</p>
         <p><strong>Chrome / Edge 安装的网页应用（PWA）：</strong>通过浏览器“将网页安装为应用”生成的独立窗口（Bundle ID 通常形如 <code>com.google.Chrome.app.*</code> 或 <code>com.microsoft.edgemac.app.*</code>）与官方桌面客户端属于不同应用。直接点击<strong>「+ 添加应用」</strong>选中该网页应用并录制输入框即可。</p>
         <p><strong>安全与隐私边界：</strong>录制与自动聚焦仅读取控件的角色、标签和窗口相对位置等公开元数据，不读取聊天或输入框正文；遇到密码框或系统安全输入状态时会自动拦截，不允许录制或聚焦。</p>
@@ -538,7 +541,7 @@
       <div class="troubleshooting-body">
         <p>虽然不提权也能启动应用主界面，但在 Windows 下强烈建议始终以<strong>管理员身份（Administrator）</strong>运行 Remote Buddy，核心原因有四点：</p>
         <ol>
-          <li><strong>完整捕获遥控器普通按键（BthPort ETW 内核跟踪）：</strong>在 Windows 上，<strong>Google Chromecast (G9N9N)</strong> 的多数普通按键以及 <strong>小米遥控器 2 Pro (RC003)</strong> 的返回、音量加、音量减键，系统不会完整交付给普通权限的 Raw Input 监听，需要依赖 Windows 内核蓝牙事件跟踪（BthPort ETW）补取。以管理员身份运行时，ETW 服务可在进程内原生直接运行，无需反复弹出 UAC 提权工作进程确认。</li>
+          <li><strong>驱动层独占拦截遥控器按键（Frida Gadget + G9N9N 0x011B BthPort 恢复）：</strong>在 Windows 上，以管理员身份运行时 Remote Buddy 会自动将 <strong>Frida Gadget</strong>（<code>RemoteBuddyHidTap.dll</code>）注入蓝牙 HID 宿主进程 <code>WUDFHost.exe</code>，在进入系统前独占拦截已支持的遥控器按键，防止音量、主页等系统原生动作误触发（针对部分 G9N9N <code>0x011B</code> 兼容款，同时保留 BthPort ETW 恢复链路）。若以普通权限运行或注入不可用，则会退回被动监听模式。</li>
           <li><strong>支持豆包输入法的 USB/IP 虚拟键盘驱动：</strong>豆包输入法的「长按模式」会忽略带有 <code>LLKHF_INJECTED</code> 标志的软件模拟按键（普通 <code>SendInput</code> 无法唤起）。当你在向导中选择豆包时，Remote Buddy 会通过微软签名的 <code>usbip-win2</code> 与 HIDMaestro 创建硬件级 USB/IP 虚拟键盘来发送语音快捷键，该虚拟键盘通道需要管理员权限。</li>
           <li><strong>避免 Windows UIPI 权限隔离导致热键失效：</strong>根据 Windows 安全架构，普通权限进程无法向“以管理员身份运行”的前台窗口（例如管理员终端/PowerShell、任务管理器或部分提权软件）发送模拟快捷键或粘贴常用语；以管理员身份运行 Remote Buddy 后即可在这些高权限窗口正常语音输入。</li>
           <li><strong>驱动安装与蓝牙适配器一键恢复：</strong>在 Windows 软件内安装 <code>VB-CABLE</code> 驱动，或当遥控器连接异常时使用向导中的「重启蓝牙适配器」恢复功能，均需管理员权限。</li>
@@ -562,14 +565,14 @@
     </details>
 
     <details class="troubleshooting-card" id="windows-troubleshooting">
-      <summary><span class="troubleshooting-question">Windows 版常见注意事项与排障（按键附加映射、已配对却无反应、SmartScreen 提示）</span></summary>
+      <summary><span class="troubleshooting-question">Windows 版常见注意事项与排障（按键拦截回退、已配对却无反应、SmartScreen 提示）</span></summary>
       <div class="troubleshooting-body">
         <ul>
           <li><strong>为什么修改普通键映射后，系统原本的动作（如调音量、主页键）有时仍会同时触发？</strong><br>
-          这是 Windows Raw Input 与低级钩子的系统机制限制：Raw Input 是被动监听接口，无法单独“吞掉”遥控器原始按键而不误伤物理键盘。因此 Windows 版普通键默认采用<strong>附加映射（Additive Mapping）</strong>：触发你设置的快捷键或常用语的同时，部分系统原生动作（例如音量调节）仍可能发生。</li>
+          以管理员身份运行且 <code>WUDFHost</code> Frida Gadget 独占拦截处于正常连接状态时，已支持的遥控器按键会被拦截，不会继续触发系统原生动作。如果出现原动作同时生效，通常是<strong>未以管理员身份运行</strong>或<strong>Frida 注入未就绪/需要重连</strong>，此时软件会自动回退到被动 Raw Input <strong>附加映射（Additive Mapping）</strong>模式：打开<strong>「权限与驱动」</strong>检查「Frida 注入」状态，以管理员重启或重试连接即可恢复独占拦截。</li>
           <li><strong>Windows 蓝牙已经显示“已配对/已连接”，但软件里没声音或普通键不响应怎么办？</strong><br>
           1) 请先确认已在 Remote Buddy 向导或「设备」页面手动点击该遥控器的<strong>「连接」</strong>按钮建立 ATVV 音频会话；<br>
-          2) 若语音正常但 G9N9N 普通键或小米 RC003 返回/音量键无反应，打开主界面<strong>「权限与驱动」</strong>，确认已处于<strong>管理员权限</strong>且<strong>「ETW 底层按键捕获服务」</strong>正在运行；若异常可点击「重试启动捕获」或以管理员重启程序；<br>
+          2) 若语音正常但普通键无反应，打开主界面<strong>「权限与驱动」</strong>，确认已处于<strong>管理员权限</strong>且 <strong>Frida 注入状态为「已连接」</strong>（若为 G9N9N <code>0x011B</code> 兼容款，同时确认 BthPort 恢复服务正常）；若异常可重试连接、重启程序或按提示重启蓝牙宿主；<br>
           3) 若蓝牙连接卡死或出现报文截断警告，可直接使用向导中的<strong>「重启蓝牙适配器」</strong>按钮（或在设备管理器中禁用再启用蓝牙适配器）后重新连接。</li>
           <li><strong>首次运行提示“Windows 已保护你的电脑”（SmartScreen 警告）安全吗？</strong><br>
           本项目为 GPL-3.0-only 开源免费软件，发布包暂未购买商业代码签名证书，因此初次下载解压运行可能触发 Windows Defender SmartScreen 提示。只要你确认包体来自官网镜像（<code>remote.zfdang.com</code>）或官方仓库 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/releases">zfdang/remote-buddy-windows</a>，即可放心点击「更多信息 → 仍要运行」。</li>

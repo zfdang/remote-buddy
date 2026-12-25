@@ -1858,4 +1858,55 @@ extension BluetoothLifecycleTests {
             #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }
+
+    @Test @MainActor func disconnectingOrRemovingSelectedRemoteWithExclusiveAccessClearsWarningWhileOtherStaysReady() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let g10sID = UUID()
+            _ = settings.registerBluetoothRemote(identifier: googleID, model: .chromecastVoiceRemote)
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+            model.refreshBluetoothPresentation()
+
+            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            // Selected G10S disconnects while Chromecast stays ready -> warning must clear.
+            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+
+            // Selected G10S reconnects, hits exclusive_access again, then is removed -> warning must clear.
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+            model.refreshBluetoothPresentation()
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            #expect(model.removeRemoteDevice(g10sProfileID))
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+        }
+    }
 }

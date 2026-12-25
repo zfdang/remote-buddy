@@ -939,6 +939,7 @@ extension BridgeAppModel {
             currentState: state
         )
         connections.states[bridgeObjectID] = state
+        var disconnectedProfileID: UUID?
         if case .ready = state {
             _ = registerBluetoothBridgeIfNeeded(bridge)
             learnSelectedRemoteHIDIdentity(bridge)
@@ -972,6 +973,7 @@ extension BridgeAppModel {
                     )
                 }
                 if let profileID = settings.profileID(forBluetoothIdentifier: identifier) {
+                    disconnectedProfileID = profileID
                     remoteBatteryLevels.removeValue(forKey: profileID)
                     remotePowerStates.removeValue(forKey: profileID)
                     hidStatusByProfileID.removeValue(forKey: profileID)
@@ -1009,6 +1011,9 @@ extension BridgeAppModel {
             }
         }
         refreshBluetoothPresentation()
+        if let disconnectedProfileID, disconnectedProfileID == settings.selectedRemoteProfileID {
+            syncSelectedHIDStatusForCurrentProfile()
+        }
         refreshVoiceKeyCompatibilityWarning()
         if case .ready = state { refreshRemoteDeviceNames(reason: .connection) }
         if isConnected {

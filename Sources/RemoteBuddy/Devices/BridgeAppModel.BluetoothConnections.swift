@@ -159,22 +159,33 @@ extension BridgeAppModel {
         return settings.profileID(forBluetoothIdentifier: identifier)
     }
 
+    func syncSelectedHIDStatusForCurrentProfile() {
+        if let selectedProfileID = settings.selectedRemoteProfileID,
+           let profileStatus = hidStatusByProfileID[selectedProfileID] {
+            hidStatus = profileStatus
+            return
+        }
+        guard hidStatus.key == "button_mapping.error.exclusive_access" ||
+                hidStatus.key == "button_mapping.error.exclusive_access.karabiner"
+        else { return }
+        if let selectedProfileID = settings.selectedRemoteProfileID {
+            hidStatus = LocalizedMessage(
+                isRemoteConnected(selectedProfileID)
+                    ? "button_mapping.status.connected"
+                    : "button_mapping.status.disabled"
+            )
+        } else {
+            hidStatus = LocalizedMessage("button_mapping.status.disabled")
+        }
+    }
+
     func selectRemoteProfile(_ profileID: UUID) {
         // Clicking the current fallback explicitly makes it the saved selection.
         let changed = profileID != settings.selectedRemoteProfileID
         settings.selectRemoteProfile(profileID)
         guard changed else { return }
         refreshBluetoothPresentation()
-        if let profileStatus = hidStatusByProfileID[profileID] {
-            hidStatus = profileStatus
-        } else if hidStatus.key == "button_mapping.error.exclusive_access" ||
-                    hidStatus.key == "button_mapping.error.exclusive_access.karabiner" {
-            hidStatus = LocalizedMessage(
-                isRemoteConnected(profileID)
-                    ? "button_mapping.status.connected"
-                    : "button_mapping.status.disabled"
-            )
-        }
+        syncSelectedHIDStatusForCurrentProfile()
         refreshVoiceKeyCompatibilityWarning()
         if !settings.isOnboardingComplete {
             synchronizeBTLEServerLogSource()
@@ -248,6 +259,7 @@ extension BridgeAppModel {
         hidStatusByProfileID.removeValue(forKey: profileID)
         vendorGATTButtonObservedProfileIDs.remove(profileID)
         refreshBluetoothPresentation()
+        syncSelectedHIDStatusForCurrentProfile()
         refreshVoiceKeyCompatibilityWarning()
         synchronizeBTLEServerLogSource()
         AppLogger.shared.write("REMOTE PROFILE phase=completed result=removed")

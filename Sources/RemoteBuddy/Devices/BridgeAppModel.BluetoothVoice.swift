@@ -1008,6 +1008,7 @@ extension BridgeAppModel {
             }
         }
         refreshBluetoothPresentation()
+        refreshVoiceKeyCompatibilityWarning()
         if case .ready = state { refreshRemoteDeviceNames(reason: .connection) }
         if isConnected {
             if !audio.suspensionState.isSuspended { voiceTapSession.resume() }

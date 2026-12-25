@@ -1269,6 +1269,64 @@ extension BluetoothLifecycleTests {
 
             #expect(model.hidStatus.key == "button_mapping.error.exclusive_access")
             #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            // Disconnecting the last ready non-Siri bridge clears the warning immediately.
+            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
+            #expect(model.readyBluetoothBridges.isEmpty)
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+        }
+    }
+
+    @Test @MainActor func exhaustedVerificationRetryResetsWhenNativeBridgeReconnects() throws {
+        var shouldFailVerification = true
+        var t1Mappings: [HIDUsageMapping] = []
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 701,
+                        locationID: 61,
+                        hasVirtualNamePrefix: false,
+                        family: .t1Remote,
+                        readMappings: { shouldFailVerification ? [] : t1Mappings },
+                        setMappings: { t1Mappings = $0; return true }
+                    ),
+                ]
+            }
+        ) { model, settings, scheduled, runNextScheduled in
+            let g10sID = UUID()
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            // Exhaust all verification-failure retries.
+            for _ in 0 ..< HIDMappingRecoveryPolicy.retryDelays.count {
+                runNextScheduled()
+            }
+            #expect(model.hidVerificationRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+            #expect(scheduled().isEmpty)
+
+            // Bridge disconnects and reconnects without a new IOHID onDeviceConnected callback -> fresh retry budget.
+            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+            #expect(model.hidVerificationRecoveryAttempt == 1)
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+
+            shouldFailVerification = false
+            runNextScheduled()
+            #expect(!model.voiceFunctionMapper.lastApplyFailedVerification)
+            #expect(model.hidVerificationRecoveryAttempt == 0)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
         }
     }
 

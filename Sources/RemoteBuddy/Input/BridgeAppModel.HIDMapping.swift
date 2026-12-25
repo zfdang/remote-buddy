@@ -282,14 +282,17 @@ extension BridgeAppModel {
         return model.hidMappingFamily
     }
 
-    /// Grants a fresh retry budget after a previous missing-service recovery exhausted,
-    /// e.g. when a new native remote becomes ready or a late HID candidate arrives.
+    /// Grants a fresh retry budget after a previous missing-service or verification-failure
+    /// recovery exhausted, e.g. when a native remote becomes ready or a late HID candidate arrives.
     func resetExhaustedMissingHIDMappingRecoveryIfNeeded() {
-        guard hidMappingRecoveryWorkItem == nil,
-              hidMappingRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count
-        else { return }
-        hidMappingRecoveryAttempt = 0
-        hidMappingRecoveryExhaustedLogged = false
+        guard hidMappingRecoveryWorkItem == nil else { return }
+        if hidMappingRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count {
+            hidMappingRecoveryAttempt = 0
+            hidMappingRecoveryExhaustedLogged = false
+        }
+        if hidVerificationRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count {
+            hidVerificationRecoveryAttempt = 0
+        }
     }
 
     func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
@@ -1033,6 +1036,7 @@ extension BridgeAppModel {
             if let applyMappings {
                 applyMappings()
             } else {
+                resetExhaustedMissingHIDMappingRecoveryIfNeeded()
                 applyHIDSettings()
             }
         } else if applyMappings == nil, hasMissingNativeHIDMappingServices {
@@ -1136,9 +1140,11 @@ extension BridgeAppModel {
             let isReadyBridgeMonitor = monitor.profileID.map { profileID in
                 self.readyBluetoothBridges.contains { self.remoteProfileID(for: $0) == profileID }
             } ?? false
+            let isExclusiveAccessError = value.key == "button_mapping.error.exclusive_access" ||
+                value.key == "button_mapping.error.exclusive_access.karabiner"
             if monitor.profileID == self.settings.selectedRemoteProfileID ||
                 monitor.profileID == nil ||
-                (siriSelected && isReadyBridgeMonitor) {
+                (isReadyBridgeMonitor && (siriSelected || isExclusiveAccessError)) {
                 self.hidStatus = value
                 self.refreshVoiceKeyCompatibilityWarning()
                 self.refreshRuntimePermissionDiagnosis(trigger: "hid_status")

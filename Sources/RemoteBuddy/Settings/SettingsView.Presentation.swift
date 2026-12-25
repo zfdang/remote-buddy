@@ -35,7 +35,7 @@ extension SettingsView {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case let .available(update):
-            HStack(alignment: .firstBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(String(
                     format: localization.text("about.version.release_notes_title"),
                     locale: localization.locale,

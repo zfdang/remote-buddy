@@ -118,7 +118,7 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
 {
     let model = BridgeAppModel()
     let updateInformation = UpdateInformationStore(
-        fetchManifest: UpdateInformationStore.fetchOfficialManifest
+        fetchManifest: { await UpdateInformationStore.fetchOfficialManifest() }
     )
     lazy var localization = LocalizationStore(settings: model.settings)
     let termination = ApplicationTerminationCoordinator()

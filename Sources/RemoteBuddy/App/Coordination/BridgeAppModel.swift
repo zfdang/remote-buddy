@@ -52,6 +52,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         set { devicePresentation.connectionStatus = newValue }
     }
     @Published var hidStatus = LocalizedMessage("button_mapping.status.disabled")
+    var hidStatusByProfileID: [UUID: LocalizedMessage] = [:]
     @Published var hidFilterFailureState: HIDFilterFailureState = .none
     @Published var runtimePermissionIssue: RuntimePermissionIssue?
     @Published var runtimePermissionIssueUpdatedAt: Date?

@@ -154,13 +154,22 @@ extension BridgeAppModel {
                             "VOICE KEY mode_fallback reason=voice_mapping_failed " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
-                    } else {
-                        let reason = (canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && configuredATVVRemote)
-                            ? "atvv_remote_configured"
-                            : "voice_start_mapping_failed"
+                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && configuredATVVRemote {
+                        powerKeySuppressed = applyVoiceFunctionMapping(
+                            neutralizeVoiceKey: false,
+                            suppressPowerKey: shouldSuppressPowerKey
+                        )
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                         AppLogger.shared.write(
-                            "VOICE KEY mode_preserved reason=\(reason) " +
+                            "VOICE KEY mode_preserved reason=atvv_remote_configured " +
+                                "mode=\(requestedVoiceKeyMode.rawValue) " +
+                                "hardware_fallback=\(voiceFunctionMapper.isApplied) " +
+                                "power_suppressed=\(powerKeySuppressed)"
+                        )
+                    } else {
+                        voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
+                        AppLogger.shared.write(
+                            "VOICE KEY mode_preserved reason=voice_start_mapping_failed " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
                     }
@@ -268,7 +277,7 @@ extension BridgeAppModel {
     /// Tracked per `RemoteHIDMappingFamily` rather than per-device count because one physical
     /// remote can publish multiple `IOHIDEventService` entries without exposing a CoreBluetooth UUID.
     var missingNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
-        readyNativeHIDMappingFamilies.subtracting(voiceFunctionMapper.matchedFamilies)
+        readyNativeHIDMappingFamilies.subtracting(voiceFunctionMapper.appliedFamilies)
     }
 
     var hasMissingNativeHIDMappingServices: Bool {
@@ -599,6 +608,7 @@ extension BridgeAppModel {
         btleLogMonitors.removeAll()
         vendorGATTMonitors.removeAll()
         discoveryHIDMonitor = nil
+        hidStatusByProfileID.removeAll()
         remoteInput.activeRemoteButtons = []
         remoteInput.lastObservedRemoteButtonReport = nil
         synchronizeBTLEServerLogSource()
@@ -1133,6 +1143,9 @@ extension BridgeAppModel {
         }
         monitor.onStatus = { [weak self, weak monitor] value in
             guard let self, let monitor else { return }
+            if let profileID = monitor.profileID {
+                self.hidStatusByProfileID[profileID] = value
+            }
             let siriSelected = self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
             if siriSelected && self.readyBluetoothBridges.isEmpty {
                 return
@@ -1140,12 +1153,12 @@ extension BridgeAppModel {
             let isReadyBridgeMonitor = monitor.profileID.map { profileID in
                 self.readyBluetoothBridges.contains { self.remoteProfileID(for: $0) == profileID }
             } ?? false
-            let isExclusiveAccessError = value.key == "button_mapping.error.exclusive_access" ||
-                value.key == "button_mapping.error.exclusive_access.karabiner"
-            if monitor.profileID == self.settings.selectedRemoteProfileID ||
-                monitor.profileID == nil ||
-                (isReadyBridgeMonitor && (siriSelected || isExclusiveAccessError)) {
+            let isSelectedOrDiscovery = monitor.profileID == self.settings.selectedRemoteProfileID ||
+                monitor.profileID == nil
+            if isSelectedOrDiscovery || (siriSelected && isReadyBridgeMonitor) {
                 self.hidStatus = value
+            }
+            if isSelectedOrDiscovery || isReadyBridgeMonitor {
                 self.refreshVoiceKeyCompatibilityWarning()
                 self.refreshRuntimePermissionDiagnosis(trigger: "hid_status")
             }

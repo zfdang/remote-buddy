@@ -19,8 +19,78 @@ import urllib.request
 DEFAULT_WINDOWS_REPO = "zfdang/remote-buddy-windows"
 DEFAULT_LIVE_BASE_URL = "https://remote.zfdang.com/downloads"
 MAX_WINDOWS_PACKAGE_BYTES = 100 * 1024 * 1024
+MAX_RECENT_RELEASES = 10
+MAX_RELEASE_NOTES_CHARS = 4000
+MAX_RECENT_ENTRY_NOTES_CHARS = 2000
 ASSET_NAME_RE = re.compile(r"^Remote_Buddy_Windows_.*_x64\.zip$")
 SHA256_DIGEST_RE = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
+WINDOWS_TAG_RE = re.compile(r"^v[0-9]+-[0-9]+-[0-9]+\.[0-9]+$")
+STANDALONE_COMPARE_LINK_RE = re.compile(r"^\[查看完整变化\]\(https?://[^)\s]+\)$")
+GITHUB_PR_SUFFIX_RE = re.compile(
+    r" by @[^\s]+ in https://github\.com/[^/\s]+/[^/\s]+/pull/(\d+)",
+    re.IGNORECASE,
+)
+MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)\s]+\)")
+MARKDOWN_ESCAPE_RE = re.compile(r"\\([\\`\*_\[\]<>])")
+
+
+def normalize_release_notes(
+    body: str | None,
+    max_chars: int = MAX_RELEASE_NOTES_CHARS,
+) -> str | None:
+    """Clean GitHub Release markdown into compact, safe plain text for the updater UI."""
+    if not body or not isinstance(body, str) or max_chars <= 0:
+        return None
+
+    normalized = body.replace("\r\n", "\n").replace("\r", "\n")
+    cleaned: list[str] = []
+    previous_blank = True
+
+    for raw_line in normalized.split("\n"):
+        filtered = "".join(
+            ch for ch in raw_line if ch == "\t" or (ord(ch) >= 32 and ord(ch) != 127)
+        )
+        trimmed = filtered.strip()
+        if not trimmed:
+            if not previous_blank:
+                cleaned.append("")
+                previous_blank = True
+            continue
+
+        lowered = trimmed.lower()
+        if (
+            lowered.startswith("remote buddy for windows automated release ")
+            or lowered == "## what's changed"
+            or lowered.startswith("**full changelog**:")
+            or STANDALONE_COMPARE_LINK_RE.fullmatch(trimmed)
+        ):
+            continue
+
+        line = filtered.rstrip()
+        if trimmed.startswith("* "):
+            idx = line.find("*")
+            if idx >= 0:
+                line = line[:idx] + "-" + line[idx + 1 :]
+
+        line = GITHUB_PR_SUFFIX_RE.sub(r" (#\1)", line)
+        line = MARKDOWN_LINK_RE.sub(r"\1", line)
+        line = MARKDOWN_ESCAPE_RE.sub(r"\1", line)
+        line = line.rstrip()
+        if not line:
+            continue
+
+        cleaned.append(line)
+        previous_blank = False
+
+    while cleaned and not cleaned[-1]:
+        cleaned.pop()
+
+    result = "\n".join(cleaned).strip()
+    if not result:
+        return None
+    if len(result) > max_chars:
+        result = result[: max(1, max_chars - 1)].rstrip() + "…"
+    return result
 
 
 def _validate_safe_basename(name: str) -> None:
@@ -114,10 +184,12 @@ def build_manifest(
     size: int,
     digest: str,
     repo: str = DEFAULT_WINDOWS_REPO,
+    notes: str | None = None,
+    recent_releases: list[dict] | None = None,
 ) -> dict:
     """Build pages/downloads/windows-latest.json manifest payload."""
     _validate_safe_basename(asset_name)
-    return {
+    manifest: dict = {
         "tag": tag,
         "releasesUrl": f"https://github.com/{repo}/releases/tag/{tag}",
         "packages": {
@@ -128,17 +200,23 @@ def build_manifest(
             }
         },
     }
+    if notes:
+        manifest["notes"] = notes
+    if recent_releases:
+        manifest["recentReleases"] = recent_releases
+    return manifest
 
 
 def fetch_release_metadata(repo: str, tag: str = "") -> dict:
     """Use a tagged release to independently verify a previous live mirror."""
-    if tag and not re.fullmatch(r"v[0-9]+-[0-9]+-[0-9]+\.[0-9]+", tag):
+    if tag and not WINDOWS_TAG_RE.fullmatch(tag):
         raise ValueError("Unexpected Windows release tag")
     try:
         proc = subprocess.run(
-            ["gh", "release", "view", *([tag] if tag else []), "--repo", repo, "--json", "tagName,assets,publishedAt"],
+            ["gh", "release", "view", *([tag] if tag else []), "--repo", repo, "--json", "tagName,assets,publishedAt,body"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             timeout=60,
         )
@@ -178,8 +256,79 @@ def fetch_release_metadata(repo: str, tag: str = "") -> dict:
         return {
             "tagName": raw.get("tag_name") or raw.get("tagName"),
             "publishedAt": raw.get("published_at"),
+            "body": raw.get("body"),
             "assets": normalized_assets,
         }
+
+
+def fetch_recent_releases(
+    repo: str,
+    limit: int = MAX_RECENT_RELEASES,
+) -> list[dict]:
+    """Fetch recent stable release summaries for multi-version update notes."""
+    try:
+        raw_releases: list | None = None
+        try:
+            proc = subprocess.run(
+                ["gh", "api", f"repos/{repo}/releases?per_page=20"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+                timeout=60,
+            )
+            parsed = json.loads(proc.stdout)
+            if isinstance(parsed, list):
+                raw_releases = parsed
+        except (FileNotFoundError, subprocess.SubprocessError, json.JSONDecodeError):
+            api_url = f"https://api.github.com/repos/{repo}/releases?per_page=20"
+            headers = {
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "remote-buddy-pages",
+            }
+            token = os.environ.get("GH_TOKEN", "").strip()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            req = urllib.request.Request(api_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                parsed = json.loads(resp.read().decode("utf-8"))
+            if isinstance(parsed, list):
+                raw_releases = parsed
+
+        if not raw_releases:
+            return []
+
+        entries: list[dict] = []
+        seen_tags: set[str] = set()
+        for item in raw_releases:
+            if not isinstance(item, dict):
+                continue
+            if item.get("draft") or item.get("prerelease"):
+                continue
+            tag = (item.get("tag_name") or item.get("tagName") or "").strip()
+            if not WINDOWS_TAG_RE.fullmatch(tag):
+                continue
+            tag_key = tag.lower()
+            if tag_key in seen_tags:
+                continue
+            notes = normalize_release_notes(item.get("body"), MAX_RECENT_ENTRY_NOTES_CHARS)
+            if not notes:
+                continue
+            seen_tags.add(tag_key)
+            entry: dict = {"tag": tag, "notes": notes}
+            published_at = item.get("published_at") or item.get("publishedAt")
+            if isinstance(published_at, str) and published_at.strip():
+                entry["publishedAt"] = published_at.strip()
+            entries.append(entry)
+            if len(entries) >= limit:
+                break
+        return entries
+    except Exception as err:
+        print(
+            f"Warning: Could not fetch recent Windows releases for changelog ({err}).",
+            file=sys.stderr,
+        )
+        return []
 
 
 def download_url_to_file(
@@ -286,7 +435,15 @@ def stage_from_live_mirror(
     zip_path = dest_dir / name
     download_url_to_file(f"{base}/{name}", zip_path, max_bytes=MAX_WINDOWS_PACKAGE_BYTES)
     actual_size = verify_downloaded_asset(zip_path, trusted_asset)
-    normalized = build_manifest(tag, name, actual_size, trusted_asset["digest"], repo=repo)
+    notes = normalize_release_notes(release.get("body"))
+    normalized = build_manifest(
+        tag,
+        name,
+        actual_size,
+        trusted_asset["digest"],
+        repo=repo,
+        notes=notes,
+    )
     normalized["publishedAt"] = release.get("publishedAt")
     return normalized, zip_path
 
@@ -326,7 +483,30 @@ def prepare_windows_downloads(
             tag, asset = select_windows_asset(release)
             zip_path = download_release_asset(repo, tag, asset, work / "github")
             actual_size = verify_downloaded_asset(zip_path, asset)
-            manifest = build_manifest(tag, asset["name"], actual_size, asset["digest"], repo=repo)
+            notes = normalize_release_notes(release.get("body"))
+            recent_releases = fetch_recent_releases(repo)
+            if notes and not any(
+                entry.get("tag", "").lower() == tag.lower() for entry in recent_releases
+            ):
+                current_entry: dict = {
+                    "tag": tag,
+                    "notes": normalize_release_notes(
+                        release.get("body"), MAX_RECENT_ENTRY_NOTES_CHARS
+                    )
+                    or notes,
+                }
+                if release.get("publishedAt"):
+                    current_entry["publishedAt"] = release.get("publishedAt")
+                recent_releases = [current_entry, *recent_releases][:MAX_RECENT_RELEASES]
+            manifest = build_manifest(
+                tag,
+                asset["name"],
+                actual_size,
+                asset["digest"],
+                repo=repo,
+                notes=notes,
+                recent_releases=recent_releases,
+            )
             manifest["publishedAt"] = release.get("publishedAt")
             publish_to_pages(pages_dir, manifest, zip_path)
             print(

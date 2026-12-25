@@ -158,6 +158,96 @@ class WindowsDownloadsTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 win.prepare_windows_downloads(self.root / "pages3", strict=True)
 
+    def test_normalize_release_notes_handles_structured_legacy_and_truncation(self):
+        structured = (
+            r"- [修复] render \<input\> & \[value\] ([abc1234](https://github.com/zfdang/remote-buddy-windows/commit/abc1234))"
+            "\n\n"
+            "[查看完整变化](https://github.com/zfdang/remote-buddy-windows/compare/v26-12-25.531...v26-12-25.538)\n"
+        )
+        self.assertEqual(
+            win.normalize_release_notes(structured),
+            "- [修复] render <input> & [value] (abc1234)",
+        )
+
+        legacy = (
+            "Remote Buddy for Windows automated release v26-12-25.538.\n\n"
+            "## What's Changed\n"
+            "* fix(app): prevent stall by @zfdang in https://github.com/zfdang/remote-buddy-windows/pull/217\n\n"
+            "**Full Changelog**: https://github.com/zfdang/remote-buddy-windows/compare/v26-12-25.531...v26-12-25.538\n"
+        )
+        self.assertEqual(
+            win.normalize_release_notes(legacy),
+            "- fix(app): prevent stall (#217)",
+        )
+
+        self.assertIsNone(
+            win.normalize_release_notes(
+                "Remote Buddy for Windows automated release v26-12-25.538.\n## What's Changed\n"
+            )
+        )
+        truncated = win.normalize_release_notes("- " + ("a" * 50), max_chars=20)
+        self.assertIsNotNone(truncated)
+        self.assertLessEqual(len(truncated), 20)
+        self.assertTrue(truncated.endswith("…"))
+
+    def test_build_manifest_omits_empty_notes_and_includes_populated_entries(self):
+        base = win.build_manifest(self.tag, "Remote_Buddy_Windows_v26-11-23.110_x64.zip", 10, self.digest)
+        self.assertNotIn("notes", base)
+        self.assertNotIn("recentReleases", base)
+
+        recent = [{"tag": self.tag, "publishedAt": "2026-11-24T14:00:00Z", "notes": "- [新增] test"}]
+        with_notes = win.build_manifest(
+            self.tag,
+            "Remote_Buddy_Windows_v26-11-23.110_x64.zip",
+            10,
+            self.digest,
+            notes="- [新增] test",
+            recent_releases=recent,
+        )
+        self.assertEqual(with_notes["notes"], "- [新增] test")
+        self.assertEqual(with_notes["recentReleases"], recent)
+
+    def test_fetch_recent_releases_filters_invalid_entries_and_degrades_gracefully(self):
+        payload = json.dumps([
+            {"tag_name": "v26-12-25.538", "draft": False, "prerelease": False, "published_at": "2026-12-25T11:05:37Z", "body": "- [修复] latest"},
+            {"tag_name": "v26-12-25.537", "draft": True, "prerelease": False, "body": "- draft"},
+            {"tag_name": "v26-12-25.536", "draft": False, "prerelease": True, "body": "- pre"},
+            {"tag_name": "bad-tag", "draft": False, "prerelease": False, "body": "- bad"},
+            {"tag_name": "v26-12-25.531", "draft": False, "prerelease": False, "published_at": "2026-12-25T05:04:02Z", "body": "- [新增] earlier"},
+        ])
+        mock_proc = mock.Mock(stdout=payload)
+        with mock.patch.object(win.subprocess, "run", return_value=mock_proc):
+            recent = win.fetch_recent_releases(win.DEFAULT_WINDOWS_REPO)
+        self.assertEqual([r["tag"] for r in recent], ["v26-12-25.538", "v26-12-25.531"])
+
+        with mock.patch.object(win.subprocess, "run", side_effect=OSError("gh missing")), \
+             mock.patch.object(win.urllib.request, "urlopen", side_effect=OSError("offline")):
+            self.assertEqual(win.fetch_recent_releases(win.DEFAULT_WINDOWS_REPO), [])
+
+    def test_prepare_windows_downloads_writes_notes_and_recent_releases(self):
+        pages_dir = self.root / "pages-notes"
+        staged_zip = self.root / self.release["assets"][1]["name"]
+        staged_zip.write_bytes(self.payload)
+        release_with_body = {
+            **self.release,
+            "body": "- [修复] latest change ([1111111](https://github.com/zfdang/remote-buddy-windows/commit/1111111))",
+        }
+        recent_payload = [
+            {
+                "tag": "v26-11-22.109",
+                "publishedAt": "2026-11-22T10:00:00Z",
+                "notes": "- [新增] previous change (2222222)",
+            }
+        ]
+        with mock.patch.object(win, "fetch_release_metadata", return_value=release_with_body), \
+             mock.patch.object(win, "download_release_asset", return_value=staged_zip), \
+             mock.patch.object(win, "fetch_recent_releases", return_value=recent_payload):
+            self.assertTrue(win.prepare_windows_downloads(pages_dir, strict=True))
+
+        written = json.loads((pages_dir / "downloads" / "windows-latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["notes"], "- [修复] latest change (1111111)")
+        self.assertEqual([r["tag"] for r in written["recentReleases"]], [self.tag, "v26-11-22.109"])
+
 
 if __name__ == "__main__":
     unittest.main()

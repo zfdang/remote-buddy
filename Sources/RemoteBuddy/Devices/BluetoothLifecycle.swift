@@ -687,6 +687,18 @@ enum ATVVCommandSubmission: Equatable {
 enum ATVVSessionGate {
     static let cancelledOpenSuppressionInterval: TimeInterval = 2
     static let preReadyTruncatedStreamIgnoreWindow: TimeInterval = 2
+    /// G9N9N emits paired `0x08` within a few ms of `04 03 02`; 150 ms absorbs BLE jitter
+    /// while staying below a human re-press interval.
+    static let toggleAudioStartPairedOpenSuppressionInterval: TimeInterval = 0.15
+
+    static func shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+        audioStartAt: TimeInterval?,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) -> Bool {
+        guard let audioStartAt else { return false }
+        let elapsed = now - audioStartAt
+        return elapsed >= 0 && elapsed < toggleAudioStartPairedOpenSuppressionInterval
+    }
 
     static func shouldIgnoreTruncatedPreReadyStream(
         ignoredAt: TimeInterval?,

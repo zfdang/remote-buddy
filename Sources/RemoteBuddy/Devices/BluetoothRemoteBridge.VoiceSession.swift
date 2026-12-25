@@ -163,8 +163,8 @@ extension BluetoothRemoteBridge {
     }
 
     @discardableResult
-    func requestMicrophoneClose() -> Bool {
-        guard microphoneOpened || streaming || microphoneClosePending else { return true }
+    func requestMicrophoneClose(forceWrite: Bool = false) -> Bool {
+        guard forceWrite || microphoneOpened || streaming || microphoneClosePending else { return true }
         localMicrophoneCloseRequested = true
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
@@ -341,6 +341,7 @@ extension BluetoothRemoteBridge {
         hostOpenedStream = false
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
+        lastToggleSecondPressAudioStartAt = nil
         audioDecoder.reset()
         if hadVoiceStartNotified {
             voiceStartNotified = false
@@ -392,6 +393,7 @@ extension BluetoothRemoteBridge {
         hostOpenedStream = false
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
+        lastToggleSecondPressAudioStartAt = nil
         sessionID = 0
         activeStreamSessionID = nil
         streamAudioDiagnostics.reset()
@@ -625,14 +627,25 @@ extension BluetoothRemoteBridge {
                     }
                     delegate?.bluetoothBridgeDidRequestStopToggleVoice(self)
                 }
-                if requestMicrophoneClose() {
-                    let reason = candidateFamily == .g10sProBT
-                        ? "g10_second_press"
-                        : (candidateFamily == .t1Remote ? "t1_second_press" : "toggle_second_press")
-                    AppLogger.shared.write("ATVV MIC_CLOSE requested reason=\(reason)")
+                let reason = candidateFamily == .g10sProBT
+                    ? "g10_second_press"
+                    : (candidateFamily == .t1Remote ? "t1_second_press" : "toggle_second_press")
+                if microphoneOpened || streaming || microphoneClosePending {
+                    if requestMicrophoneClose() {
+                        AppLogger.shared.write("ATVV MIC_CLOSE requested reason=\(reason)")
+                    } else {
+                        AppLogger.shared.write("ATVV MIC_OPEN toggle_close_already_pending")
+                    }
                 } else {
-                    AppLogger.shared.write("ATVV MIC_OPEN toggle_close_already_pending")
+                    AppLogger.shared.write("ATVV MIC_CLOSE skipped reason=\(reason) state=idle")
                 }
+                return
+            }
+            if ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+                audioStartAt: lastToggleSecondPressAudioStartAt,
+                now: nowUptime()
+            ) {
+                AppLogger.shared.write("ATVV MIC_OPEN ignored_after_toggle_audio_start")
                 return
             }
             guard requestMicrophoneOpen() else {
@@ -750,11 +763,14 @@ extension BluetoothRemoteBridge {
                 )
                 return
             }
+            let isCaptureModeRemote = prefersCaptureModeMicrophoneOpen ||
+                settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: deviceIdentifier)
             if !streaming,
                !answersHostOpen,
                incomingInteraction == 0x03,
                hostMicrophoneOpenSentAt == nil,
                lastVoiceStopReason == .remoteNotification,
+               isCaptureModeRemote,
                G9N9NSmartToggleState.isShortTapStopEcho(
                    lastStopAt: lastVoiceStopAt,
                    now: nowUptime()
@@ -789,6 +805,9 @@ extension BluetoothRemoteBridge {
                 hostOpenedStream = answersHostOpen
                 if let explicitSessionID { activeStreamSessionID = explicitSessionID }
                 delegate?.bluetoothBridgeDidRequestStopToggleVoice(self)
+                if !streaming {
+                    lastToggleSecondPressAudioStartAt = nowUptime()
+                }
                 if !streaming && hostMicrophoneOpenSentAt != nil {
                     // MIC_OPEN is still in flight; writing MIC_CLOSE now triggers a 0x0C refusal
                     // on G9N9N firmware. Keep hostMicrophoneOpenSentAt intact so the delayed
@@ -802,7 +821,7 @@ extension BluetoothRemoteBridge {
                     )
                     return
                 }
-                let didClose = requestMicrophoneClose()
+                let didClose = requestMicrophoneClose(forceWrite: !streaming)
                 if !streaming {
                     cancelledMicrophoneOpenAt = nowUptime()
                 }
@@ -868,7 +887,16 @@ extension BluetoothRemoteBridge {
             let stopReason: BluetoothVoiceStopReason = (bytes.count > 1 && bytes[1] == 0x00)
                 ? .localStop
                 : .remoteNotification
+            let completesCancelledPreStreamClose = !streaming &&
+                stopReason == .localStop &&
+                hostMicrophoneOpenSentAt == nil &&
+                localMicrophoneCloseRequested
             handleRemoteStreamStop(reason: stopReason)
+            if completesCancelledPreStreamClose {
+                cancelledMicrophoneOpenAt = nil
+                lastToggleSecondPressAudioStartAt = nil
+                lastStopAt = nowUptime()
+            }
         case 0x0C:
             guard candidateFamily != .xiaomi, lifecycle.acceptsProtocolData(generation: generation) else { return }
             let isBenignCloseRace = localMicrophoneCloseRequested ||
@@ -992,6 +1020,7 @@ extension BluetoothRemoteBridge {
         clearHostMicrophoneOpenRequest()
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
+        lastToggleSecondPressAudioStartAt = nil
         lastVoiceStopReason = nil
         streamStopRecorded = false
         localMicrophoneCloseRequested = false

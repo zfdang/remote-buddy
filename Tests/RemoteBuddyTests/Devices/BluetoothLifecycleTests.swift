@@ -1000,6 +1000,38 @@ struct BluetoothLifecycleTests {
         ))
     }
 
+    @Test func pairedOpenRequestAfterToggleAudioStartUsesExpectedWindow() {
+        let startAt: TimeInterval = 0
+        #expect(!ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: nil,
+            now: startAt
+        ))
+        #expect(!ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt - 0.001
+        ))
+        #expect(ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt
+        ))
+        #expect(ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt + 0.005
+        ))
+        #expect(ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt + 0.149
+        ))
+        #expect(!ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt + ATVVSessionGate.toggleAudioStartPairedOpenSuppressionInterval
+        ))
+        #expect(!ATVVSessionGate.shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+            audioStartAt: startAt,
+            now: startAt + 0.2
+        ))
+    }
+
     @Test func nameMatcherAcceptsApprovedCandidateNames() {
         #expect(XiaomiVoiceRemoteNameMatcher.matches("MI RC"))
         #expect(XiaomiVoiceRemoteNameMatcher.matches("mi rc"))

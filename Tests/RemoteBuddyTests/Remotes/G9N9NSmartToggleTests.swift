@@ -860,6 +860,7 @@ struct G9N9NSmartToggleTests {
         // Hardware sends 0x04 first and 0x08 a few ms later: MIC_CLOSE must only be written once.
         clock.advance(to: 4_000)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x02]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt == nil)
         clock.advance(to: 4_020)
         bridge.simulateControlPacketForTesting(Data([0x08]))
         #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x02])])
@@ -2556,6 +2557,157 @@ struct G9N9NSmartToggleTests {
         await flushO()
         #expect(oBridge.streaming)
         #expect(oCommands() == [Data([0x0C, 0x00])])
+    }
+
+    @Test func playbackModeFastSecondPressIsNotIgnoredAsEchoAndCaptureAbortClearsEchoFlag() async throws {
+        // 1. Playback-mode remote (prefersCaptureModeMicrophoneOpen == false):
+        //    04 03 02 arriving 89 ms after short-tap 00 02 is a real second press, not an echo.
+        let playbackFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (pModel, pBridge, pClock, flushP, _, _, pKeyEdges) = playbackFixture
+        defer {
+            pModel.started = false
+            pBridge.stop()
+        }
+
+        pBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x53]))
+        await flushP()
+        pClock.advance(to: 1_210)
+        pBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushP()
+        #expect(pModel.smartToggle.isAwaitingReopen)
+
+        pClock.advance(to: 1_299)
+        pBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x54]))
+        await flushP()
+        #expect(!pBridge.awaitingShortTapEchoStop)
+        #expect(!pModel.smartToggle.isActive)
+        #expect(pKeyEdges() == [true, false])
+
+        // 2. Capture-mode remote: aborting smart-toggle while awaitingShortTapEchoStop is set
+        //    must clear the flag so a later 00 02 is not swallowed.
+        let captureFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (cModel, cBridge, cClock, flushC, _, _, _) = captureFixture
+        defer {
+            cModel.started = false
+            cBridge.stop()
+        }
+        cBridge.prefersCaptureModeMicrophoneOpen = true
+
+        cBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x38]))
+        await flushC()
+        cClock.advance(to: 1_050)
+        cBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushC()
+        cClock.advance(to: 1_070)
+        cBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x39]))
+        await flushC()
+        #expect(cBridge.awaitingShortTapEchoStop)
+
+        cModel.abortG9N9NSmartToggleSession(reason: "test_abort", requestClose: false)
+        #expect(!cBridge.awaitingShortTapEchoStop)
+    }
+
+    /// Regression for 2026-12-25 14:13:24 (A0 / 26.2 Playback mode):
+    /// a second physical press (`04 03 02 54` + paired `0x08`) arriving 89 ms after short-tap
+    /// `00 02` must write `MIC_CLOSE` (`0D 54`) immediately, suppress the paired `0x08`, block
+    /// late audio past the 300 ms stop cooldown, and re-allow fresh presses after `00 00`.
+    @Test func playbackModeSecondPressBeforeReopenClosesRemoteSessionAndSuppressesPairedOpen() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        // 1. Short tap: 04 03 02 53 + 08 -> 210 ms -> 00 02 (enters awaitingReopen, no MIC_OPEN yet).
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x53]))
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        await flushAudio()
+        clock.advance(to: 1_210)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        #expect(model.smartToggle.isAwaitingReopen)
+        #expect(writtenCommands().isEmpty)
+
+        // 2. 89 ms later: second physical press 04 03 02 54, followed 1 ms later by paired 0x08.
+        clock.advance(to: 1_299)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x54]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt != nil)
+        clock.advance(to: 1_300)
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        await flushAudio()
+        #expect(!model.smartToggle.isActive)
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false])
+        #expect(writtenCommands() == [Data([0x0D, 0x54])])
+
+        // 3. Audio packets arriving 250–350 ms later (past 300 ms stop cooldown before 00 00)
+        //    must stay suppressed instead of triggering implicit_audio_race.
+        clock.advance(to: 1_550)
+        bridge.handleAudio(Data(repeating: 0x55, count: 160))
+        clock.advance(to: 1_650)
+        bridge.handleAudio(Data(repeating: 0x55, count: 160))
+        await flushAudio()
+        #expect(!bridge.streaming)
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false])
+
+        // 4. Remote confirms close with 00 00: straggler at +50 ms is dropped by stop cooldown,
+        //    while a fresh press at +400 ms (still inside 2 s) starts cleanly.
+        clock.advance(to: 1_700)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt == nil)
+        await flushAudio()
+        clock.advance(to: 1_750)
+        bridge.handleAudio(Data(repeating: 0x55, count: 160))
+        await flushAudio()
+        #expect(!bridge.streaming)
+        #expect(!model.isStreaming)
+
+        clock.advance(to: 2_100)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x55]))
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        await flushAudio()
+        clock.advance(to: 2_300)
+        #expect(bridge.streaming)
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true, false, true])
+    }
+
+    @Test func secondPressAudioStartWhileMicOpenInFlightSuppressesPairedOpenRequest() async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x5F]))
+        await flushAudio()
+        clock.advance(to: 1_250)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_370)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+        #expect(model.smartToggle.isAwaitingReopen)
+
+        // Second press 04 03 02 60 arrives while 0C 00 is in flight, followed 1 ms later by paired 0x08.
+        clock.advance(to: 1_535)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x60]))
+        clock.advance(to: 1_536)
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        await flushAudio()
+        #expect(!model.smartToggle.isActive)
+        #expect(!model.isStreaming)
+        #expect(keyEdges() == [true, false])
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // Delayed 04 00 02 00 closes cleanly with MIC_CLOSE(0x00).
+        clock.advance(to: 1_620)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(!model.isStreaming)
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x00])])
     }
 
     @Test func simulateReadyAfterStopSurvivesQueuedEngineTeardown() {

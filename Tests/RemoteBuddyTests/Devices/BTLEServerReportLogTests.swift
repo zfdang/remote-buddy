@@ -919,7 +919,8 @@ struct BTLEServerReportLogTests {
                 process.executableURL = URL(fileURLWithPath: "/bin/cat")
                 process.standardInput = inputPipe
                 return process
-            }
+            },
+            callbackQueue: DispatchQueue(label: "RemoteBuddy.BTLEServerReportLogTests.oversizedLine")
         )
         defer {
             try? inputPipe.fileHandleForWriting.close()

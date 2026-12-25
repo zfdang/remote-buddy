@@ -59,27 +59,15 @@ extension BridgeAppModel {
         }
         pendingHIDServiceMappingRefresh = false
         requestNextHIDPermissionIfNeeded()
-        if settings.selectedRemoteProfile?.model.isATVVRemote == true {
-            // ATVV remotes have no native Fn, while Xiaomi/T1 HID services still need
-            // their global UserKeyMapping policy while this card is selected.
-            let atvvPowerKeySuppressed = applyVoiceFunctionMapping(
-                neutralizeVoiceKey: shouldNeutralizeNativeVoiceKey,
-                suppressPowerKey: shouldSuppressPowerKey
-            )
-            voiceTapSession.setEnabled(needsTapController && accessibilityGranted)
-            startHIDMonitors(
-                powerKeySuppressed: atvvPowerKeySuppressed,
-                forceRestart: forceRestartMonitors,
-                permissionSnapshot: permissionSnapshot
-            )
-            completeHIDMappingRecoveryIfNeeded()
-            if voiceFunctionMapper.lastApplyFailedVerification {
-                scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
-            } else if hasMissingNativeHIDMappingServices {
-                scheduleHIDMappingRecoveryIfNeeded()
-            }
-            refreshVoiceKeyCompatibilityWarning()
-            return
+
+        let readyATVVRemote = hasReadyATVVRemote
+        let configuredATVVRemote = hasConfiguredATVVRemote
+        let canEnableTapWithoutHardwareVoiceNeutralization =
+            readyATVVRemote || (configuredATVVRemote && !hasReadyHardwareVoiceKeyRemote && !hasConfiguredHardwareVoiceKeyRemote)
+        let hasActiveHardwareVoiceKeyTarget: () -> Bool = {
+            self.hasReadyHardwareVoiceKeyRemote
+                || self.voiceFunctionMapper.matchedFamilies.contains(.xiaomi)
+                || (!configuredATVVRemote && (self.hasConfiguredHardwareVoiceKeyRemote || self.settings.remoteDeviceProfiles.isEmpty))
         }
 
         let canFallbackVoiceKeyMode = Self.canFallbackVoiceKeyMode(
@@ -93,9 +81,10 @@ extension BridgeAppModel {
                 suppressPowerKey: shouldSuppressPowerKey
             )
             voiceTapSession.setEnabled(
-                needsTapController && accessibilityGranted && voiceFunctionMapper.isVoiceKeyNeutralized
+                needsTapController && accessibilityGranted &&
+                    (voiceFunctionMapper.isVoiceKeyNeutralized || canEnableTapWithoutHardwareVoiceNeutralization)
             )
-            if !voiceFunctionMapper.isVoiceKeyNeutralized {
+            if !voiceFunctionMapper.isVoiceKeyNeutralized, hasActiveHardwareVoiceKeyTarget() {
                 voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                 AppLogger.shared.write("VOICE KEY ordered_fn waiting reason=native_key_not_neutralized")
             }
@@ -106,6 +95,8 @@ extension BridgeAppModel {
             )
             if voiceFunctionMapper.isVoiceKeyNeutralized {
                 voiceTapSession.setEnabled(true)
+            } else if !hasActiveHardwareVoiceKeyTarget() {
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
             } else if !canFallbackVoiceKeyMode, isStreaming {
                 AppLogger.shared.write(
                     "VOICE TAP mode_preserved reason=voice_active_mapping_failed"
@@ -117,13 +108,13 @@ extension BridgeAppModel {
             } else if HIDMappingRecoveryPolicy.shouldPreserveTapPreferenceAfterMappingFailure(
                 hasMatchingServices: voiceFunctionMapper.hasMatchingServices
             ) {
-                voiceTapSession.setEnabled(false)
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
                 AppLogger.shared.write(
                     "VOICE TAP mode_pending_mapping reason=no_matching_service"
                 )
                 scheduleHIDMappingRecoveryIfNeeded()
             } else {
-                voiceTapSession.setEnabled(false)
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
                 powerKeySuppressed = applyVoiceFunctionMapping(
                     neutralizeVoiceKey: false,
                     suppressPowerKey: shouldSuppressPowerKey
@@ -142,7 +133,7 @@ extension BridgeAppModel {
                 neutralizeVoiceKey: true,
                 suppressPowerKey: shouldSuppressPowerKey
             )
-            if !voiceFunctionMapper.isVoiceKeyNeutralized {
+            if !voiceFunctionMapper.isVoiceKeyNeutralized, hasActiveHardwareVoiceKeyTarget() {
                 if voiceFunctionMapper.hasMatchingServices {
                     if isStreaming {
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
@@ -150,7 +141,7 @@ extension BridgeAppModel {
                             "VOICE KEY mode_preserved reason=voice_active_mapping_failed " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
-                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger {
+                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && !configuredATVVRemote {
                         settings.voiceKeyMode = .function
                         powerKeySuppressed = applyVoiceFunctionMapping(
                             neutralizeVoiceKey: false,
@@ -161,9 +152,10 @@ extension BridgeAppModel {
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
                     } else {
+                        let reason = configuredATVVRemote ? "atvv_remote_configured" : "voice_start_mapping_failed"
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                         AppLogger.shared.write(
-                            "VOICE KEY mode_preserved reason=voice_start_mapping_failed " +
+                            "VOICE KEY mode_preserved reason=\(reason) " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
                     }
@@ -182,7 +174,7 @@ extension BridgeAppModel {
                             "mode=\(requestedVoiceKeyMode.rawValue)"
                     )
                 }
-            } else if !accessibilityGranted {
+            } else if voiceFunctionMapper.isVoiceKeyNeutralized, !accessibilityGranted {
                 voiceShortcutStatus = LocalizedMessage(
                     "connection.voice_key_mode.command_permission"
                 )
@@ -217,19 +209,54 @@ extension BridgeAppModel {
         refreshVoiceKeyCompatibilityWarning()
     }
 
-    var readyNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
-        var families = Set<RemoteHIDMappingFamily>()
+    var readyBluetoothBridges: [BluetoothRemoteBridge] {
         var candidateBridges = Array(connections.bridges.values)
         if let discoveryBridge = connections.discoveryBridge {
             candidateBridges.append(discoveryBridge)
         }
-        for bridge in candidateBridges {
-            guard case .ready = connections.states[ObjectIdentifier(bridge)] else { continue }
-            if let family = nativeHIDMappingFamily(for: bridge) {
-                families.insert(family)
+        return candidateBridges.filter { bridge in
+            if case .ready = connections.states[ObjectIdentifier(bridge)] {
+                return true
             }
+            return false
         }
-        return families
+    }
+
+    private func resolvedModel(for bridge: BluetoothRemoteBridge) -> RemoteModel? {
+        if let identifiedModel = bridge.identifiedModel, identifiedModel != .unknown {
+            return identifiedModel
+        }
+        if let profileID = remoteProfileID(for: bridge),
+           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
+           profile.model != .unknown {
+            return profile.model
+        }
+        return nil
+    }
+
+    var hasReadyATVVRemote: Bool {
+        readyBluetoothBridges.contains { resolvedModel(for: $0)?.isATVVRemote == true }
+    }
+
+    private var hasConfiguredATVVRemote: Bool {
+        settings.remoteDeviceProfiles.contains { $0.model.isATVVRemote }
+    }
+
+    private var hasReadyHardwareVoiceKeyRemote: Bool {
+        readyBluetoothBridges.contains { bridge in
+            let model = resolvedModel(for: bridge) ?? .unknown
+            return RemoteCatalog.descriptor(for: model).hasHardwareVoiceKey
+        }
+    }
+
+    private var hasConfiguredHardwareVoiceKeyRemote: Bool {
+        settings.remoteDeviceProfiles.contains {
+            RemoteCatalog.descriptor(for: $0.model).hasHardwareVoiceKey
+        }
+    }
+
+    var readyNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
+        Set(readyBluetoothBridges.compactMap(nativeHIDMappingFamily(for:)))
     }
 
     /// Ready native-mapping families currently absent from `IOHIDEventSystem`.
@@ -244,15 +271,10 @@ extension BridgeAppModel {
     }
 
     func nativeHIDMappingFamily(for bridge: BluetoothRemoteBridge) -> RemoteHIDMappingFamily? {
-        if let identifiedModel = bridge.identifiedModel, identifiedModel != .unknown {
-            return identifiedModel.hidMappingFamily
+        guard let model = resolvedModel(for: bridge) else {
+            return .xiaomi
         }
-        if let profileID = remoteProfileID(for: bridge),
-           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-           profile.model != .unknown {
-            return profile.model.hidMappingFamily
-        }
-        return .xiaomi
+        return model.hidMappingFamily
     }
 
     /// Grants a fresh retry budget after a previous missing-service recovery exhausted,

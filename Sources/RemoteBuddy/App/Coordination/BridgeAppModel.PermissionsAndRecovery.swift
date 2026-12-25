@@ -224,7 +224,8 @@ extension BridgeAppModel {
     func refreshVoiceKeyCompatibilityWarning() {
         let warning = Self.voiceKeyCompatibilityWarning(
             remoteConnected: isConnected,
-            isAppleSiriRemote: settings.selectedRemoteProfile?.model.isAppleSiriRemote == true,
+            isAppleSiriRemote: settings.selectedRemoteProfile?.model.isAppleSiriRemote == true &&
+                readyBluetoothBridges.isEmpty,
             hidStatusKey: hidStatus.key,
             voiceShortcutStatusKey: voiceShortcutStatus.key,
             karabinerRunning: HIDRemoteMonitor.isKarabinerElementsRunning()

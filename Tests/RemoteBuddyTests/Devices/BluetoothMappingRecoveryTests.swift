@@ -1133,4 +1133,136 @@ extension BluetoothLifecycleTests {
         #expect(mapper.matchedFamilies.isEmpty)
         #expect(mapper.matchedServiceCount == 0)
     }
+
+    @Test @MainActor func readyATVVRemoteKeepsVoiceTapEnabledWhenOfflineXiaomiIsSelected() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let xiaomiID = UUID()
+            let googleID = UUID()
+            let xiaomiProfileID = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            _ = settings.registerBluetoothRemote(identifier: googleID, model: .chromecastVoiceRemote)
+            settings.selectRemoteProfile(xiaomiProfileID)
+            settings.onboardingVoiceTool = .typeless
+            settings.voiceTapModeEnabled = true
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            model.applyHIDSettings()
+
+            #expect(model.hasReadyATVVRemote)
+            #expect(model.voiceTapSession.isEnabled)
+        }
+    }
+
+    @Test @MainActor func atvvSelectedStillFallsBackXiaomiPowerSuppressionWithoutClobberingTapOrShortcut() throws {
+        var xiaomiValidMappings: [HIDUsageMapping] = []
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 301,
+                        locationID: 21,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { xiaomiValidMappings },
+                        setMappings: { xiaomiValidMappings = $0; return true }
+                    ),
+                    RemoteHIDMappingService(
+                        registryID: nil,
+                        locationID: 22,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { [] },
+                        setMappings: { _ in true }
+                    ),
+                ]
+            }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let xiaomiID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            _ = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            settings.selectRemoteProfile(googleProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+
+            // Tap mode: Chromecast tap stays enabled while valid Xiaomi service falls back to Power suppression.
+            settings.onboardingVoiceTool = .typeless
+            settings.voiceTapModeEnabled = true
+            model.applyHIDSettings()
+
+            #expect(model.voiceTapSession.isEnabled)
+            #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
+            #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
+            #expect(xiaomiValidMappings.contains(RemoteHIDKeyMappingPolicy.suppressedRemotePowerKey))
+
+            // Non-tap custom shortcut: Xiaomi neutralization failure must not clobber global shortcut while Chromecast is configured.
+            settings.voiceTapModeEnabled = false
+            settings.onboardingVoiceTool = .unselected
+            settings.voiceKeyMode = .rightCommand
+            model.applyHIDSettings()
+
+            #expect(settings.voiceKeyMode == .rightCommand)
+            #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
+        }
+    }
+
+    @Test @MainActor func siriSelectedDoesNotSuppressCompatibilityWarningWhenNonSiriBridgeIsReady() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let siriProfileID = try #require(
+                settings.registerHIDRemote(fingerprint: "siri-test", model: .appleSiriRemoteA2854)
+            )
+            let g10sID = UUID()
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(siriProfileID)
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+
+            model.isConnected = true
+            model.hidStatus = LocalizedMessage("button_mapping.error.exclusive_access")
+            model.refreshVoiceKeyCompatibilityWarning()
+
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+        }
+    }
 }

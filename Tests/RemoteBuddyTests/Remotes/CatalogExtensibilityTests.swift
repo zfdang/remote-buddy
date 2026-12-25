@@ -51,10 +51,15 @@ struct CatalogExtensibilityTests {
         }
 
         for device in RemoteSetupDevice.allCases {
-            let descriptor = RemoteCatalog.descriptor(for: device)
-            #expect(descriptor.setupDevice == device)
-            if let setupImage = descriptor.setupIllustrationResource {
-                #expect(bundle.url(forResource: setupImage, withExtension: "png") != nil)
+            if let descriptor = RemoteCatalog.descriptor(for: device) {
+                #expect(descriptor.setupDevice == device)
+                if let setupImage = descriptor.setupIllustrationResource {
+                    #expect(bundle.url(forResource: setupImage, withExtension: "png") != nil)
+                }
+            } else {
+                #expect(!device.canStartSetup)
+                #expect(!device.illustrationResource.isEmpty)
+                #expect(bundle.url(forResource: device.illustrationResource, withExtension: "png") != nil)
             }
         }
 

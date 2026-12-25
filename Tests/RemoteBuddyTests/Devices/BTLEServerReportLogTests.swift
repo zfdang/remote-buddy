@@ -1087,7 +1087,6 @@ struct BTLEServerReportLogTests {
         #expect(GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
         #expect(!RemoteCatalog.descriptor(for: .rc003).supportsBluetoothLogKeyRecovery)
         #expect(!T1RemoteDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
-        #expect(!RemoteCatalog.descriptor(for: .appleSiriRemoteA2854).supportsBluetoothLogKeyRecovery)
 
         let gy3leProfile = RemoteDeviceProfile(
             model: .googleStreamerVoiceRemote,

@@ -117,12 +117,7 @@ extension OnboardingView {
     }
 
     private func restartSelectedControlConnection() {
-        switch settings.onboardingControlSource {
-        case .siriRemote:
-            prepareSelectedControlConnection()
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .unselected:
-            prepareSelectedControlConnection()
-        }
+        prepareSelectedControlConnection()
     }
 
     private func resetVoiceTestForRetry() {

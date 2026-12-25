@@ -3,8 +3,6 @@ import Foundation
 enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     case rc001
     case rc003
-    case appleSiriRemoteA2854 = "apple_siri_remote_a2854"
-    case appleSiriRemoteA2540 = "apple_siri_remote_a2540"
     /// Google Chromecast Voice Remote G9N9N, handled by the public ATVV/HID adapters.
     case chromecastVoiceRemote = "chromecast_voice_remote"
     /// Google TV Streamer Voice Remote GY3LE.
@@ -31,10 +29,6 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
 
     var localizationKey: String {
         RemoteCatalog.descriptor(for: self).localizationKey
-    }
-
-    var isAppleSiriRemote: Bool {
-        RemoteCatalog.descriptor(for: self).controlSource == .siriRemote
     }
 
     /// Google Chromecast G9N9N layout and Consumer Control report family.
@@ -74,8 +68,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
             return .xiaomi
         case .t1Remote, .g10sProBT:
             return .t1Remote
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote,
-             .appleSiriRemoteA2854, .appleSiriRemoteA2540:
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
             return nil
         }
     }

@@ -296,10 +296,10 @@ extension BridgeAppModel {
         return UUID(uuidString: String(source.dropFirst(4)))
     }
 
-    /// The panel source a voice-key press may close: any non-Siri remote's
+    /// The panel source a voice-key press may close: a remote's
     /// own panel, and never while long recording owns the microphone.
     static func commonPhraseVoiceKeySource(profile: RemoteDeviceProfile?, longRecordingRequested: Bool) -> String? {
-        guard !longRecordingRequested, let profile, !profile.model.isAppleSiriRemote else { return nil }
+        guard !longRecordingRequested, let profile else { return nil }
         return commonPhraseHIDSource(profile.id)
     }
 

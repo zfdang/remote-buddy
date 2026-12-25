@@ -13,7 +13,7 @@ enum RemoteSetupDevice: String, CaseIterable, Identifiable {
 
     /// Only devices with an available adapter can enter connection setup.
     var onboardingSource: OnboardingControlSource? {
-        let descriptor = RemoteCatalog.descriptor(for: self)
+        guard let descriptor = RemoteCatalog.descriptor(for: self) else { return nil }
         return descriptor.canStartSetup ? descriptor.controlSource : nil
     }
 
@@ -25,15 +25,17 @@ enum RemoteSetupDevice: String, CaseIterable, Identifiable {
 
     /// Bundled device artwork: G9N9N uses the supplied real photograph.
     var illustrationResource: String {
-        RemoteCatalog.descriptor(for: self).setupIllustrationResource ?? ""
+        if self == .siriRemote { return "SiriRemoteA2854Illustration" }
+        return RemoteCatalog.descriptor(for: self)?.setupIllustrationResource ?? ""
     }
 
     var icon: String {
-        RemoteCatalog.descriptor(for: self).setupIconSystemName
+        if self == .siriRemote { return "appletvremote.gen4.fill" }
+        return RemoteCatalog.descriptor(for: self)?.setupIconSystemName ?? "antenna.radiowaves.left.and.right"
     }
 
     /// Google manufacturer model numbers, not player models or seller compatibility labels.
     var googleHardwareModelNumber: String? {
-        RemoteCatalog.descriptor(for: self).googleHardwareModelNumber
+        RemoteCatalog.descriptor(for: self)?.googleHardwareModelNumber
     }
 }

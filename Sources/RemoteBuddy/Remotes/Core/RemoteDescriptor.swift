@@ -52,7 +52,6 @@ struct RemotePairingGuideSpec: Equatable, Sendable {
 enum RemoteBatteryVisibility: Equatable, Sendable {
     case always
     case whenLevelKnown
-    case whenLevelKnownOrCharging
 }
 
 struct RemoteDescriptor: Sendable {

@@ -14,7 +14,7 @@ enum OnboardingControlValidationPolicy {
             return source.matches(reportingModel)
         }
         switch source {
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             return true
         case .unselected:
             return false
@@ -49,7 +49,7 @@ enum OnboardingSecureInputPolicy {
     ) -> Bool {
         guard step == .remote || step == .controls else { return false }
         switch source {
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             return true
         case .unselected:
             return false
@@ -206,7 +206,6 @@ struct OnboardingVoicePairingPlan: Equatable {
 /// 物理遥控器的图片必须跟随用户选择的来源，不能把一张小米图片当成所有硬件的占位图。
 enum OnboardingRemotePhotoKind: Equatable {
     case bundled(resourceName: String)
-    case siriRemote
     case chromecastRemote
     case placeholder
 

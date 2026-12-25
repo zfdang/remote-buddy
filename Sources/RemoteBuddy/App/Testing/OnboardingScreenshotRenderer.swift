@@ -164,7 +164,6 @@ enum OnboardingScreenshotRenderer {
             case .g10sProBT: .g10sProBT
             case .chromecastRemote: .chromecastVoiceRemote
             case .googleStreamerRemote: .googleStreamerVoiceRemote
-            case .siriRemote: .appleSiriRemoteA2854
             case .xiaomiRemote, .unselected: .rc003
             }
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: previewModel)

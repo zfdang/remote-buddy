@@ -501,8 +501,6 @@ enum RemoteBatteryPresentationPolicy {
             return true
         case .whenLevelKnown:
             return level != nil
-        case .whenLevelKnownOrCharging:
-            return level != nil || powerState == .charging || powerState == .externalPower
         }
     }
 }

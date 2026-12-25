@@ -70,7 +70,6 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
     case xiaomiRemote = "xiaomi_remote"
     case t1Remote = "t1_remote"
     case g10sProBT = "g10s_pro_bt"
-    case siriRemote = "siri_remote"
     case chromecastRemote = "chromecast_remote"
     case googleStreamerRemote = "google_streamer_remote"
 
@@ -84,7 +83,7 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .unselected:
             return []
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             // From the input-tool / macOS Fn output perspective, Remote Buddy holds the configured
             // voice key continuously until audio stops (even though T1's physical voice button
             // operates as press-and-release to start / second-press to stop).
@@ -97,7 +96,7 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
         case .unselected:
             return false
         case .xiaomiRemote:
-            return !model.isAppleSiriRemote && !model.isATVVRemote
+            return !model.isATVVRemote
         default:
             return RemoteCatalog.descriptor(for: model).controlSource == self
         }

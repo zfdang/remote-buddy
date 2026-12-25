@@ -1093,8 +1093,6 @@ extension BluetoothLifecycleTests {
         #expect(RemoteModel.g10sProBT.hidMappingFamily == .t1Remote)
         #expect(RemoteModel.chromecastVoiceRemote.hidMappingFamily == nil)
         #expect(RemoteModel.googleStreamerVoiceRemote.hidMappingFamily == nil)
-        #expect(RemoteModel.appleSiriRemoteA2854.hidMappingFamily == nil)
-        #expect(RemoteModel.appleSiriRemoteA2540.hidMappingFamily == nil)
     }
 
     @Test func refreshAppliedMappingsValidityUpdatesMatchedFamiliesOnEarlyReturn() {
@@ -1234,46 +1232,6 @@ extension BluetoothLifecycleTests {
 
             #expect(settings.voiceKeyMode == .rightCommand)
             #expect(model.voiceFunctionMapper.lastApplyFailedVerification)
-        }
-    }
-
-    @Test @MainActor func siriSelectedDoesNotSuppressCompatibilityWarningWhenNonSiriBridgeIsReady() throws {
-        try withMultiRemoteMappingRecoveryModel(
-            serviceProvider: { [] }
-        ) { model, settings, _, _ in
-            let siriProfileID = try #require(
-                settings.registerHIDRemote(fingerprint: "siri-test", model: .appleSiriRemoteA2854)
-            )
-            let g10sID = UUID()
-            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
-            settings.selectRemoteProfile(siriProfileID)
-
-            let g10sBridge = BluetoothRemoteBridge(
-                settings: settings,
-                delegate: model,
-                targetIdentifier: g10sID
-            )
-            g10sBridge.identifiedModel = .g10sProBT
-            model.connections.bridges[g10sID] = g10sBridge
-            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
-            model.isConnected = true
-
-            // While no non-Siri bridge is ready, Siri selection still suppresses monitor status updates.
-            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
-            #expect(model.voiceKeyCompatibilityWarning == nil)
-
-            // Once the G10S bridge is ready, its monitor status callback propagates into the warning.
-            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
-            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
-            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
-
-            #expect(model.hidStatus.key == "button_mapping.error.exclusive_access")
-            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
-
-            // Disconnecting the last ready non-Siri bridge clears the warning immediately.
-            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
-            #expect(model.readyBluetoothBridges.isEmpty)
-            #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }
 
@@ -1811,50 +1769,6 @@ extension BluetoothLifecycleTests {
 
             // Once Xiaomi recovers, stale selected hidStatus must not keep the warning stuck.
             xiaomiMonitor.onStatus?(LocalizedMessage("button_mapping.status.connected"))
-            #expect(model.voiceKeyCompatibilityWarning == nil)
-        }
-    }
-
-    @Test @MainActor func disconnectingG10SWhileChromecastStaysReadyUnderSiriSelectionClearsWarning() throws {
-        try withMultiRemoteMappingRecoveryModel(
-            serviceProvider: { [] }
-        ) { model, settings, _, _ in
-            let siriProfileID = try #require(
-                settings.registerHIDRemote(fingerprint: "siri-multi-test", model: .appleSiriRemoteA2854)
-            )
-            let googleID = UUID()
-            let g10sID = UUID()
-            _ = settings.registerBluetoothRemote(identifier: googleID, model: .chromecastVoiceRemote)
-            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
-            settings.selectRemoteProfile(siriProfileID)
-
-            let googleBridge = BluetoothRemoteBridge(
-                settings: settings,
-                delegate: model,
-                targetIdentifier: googleID
-            )
-            googleBridge.identifiedModel = .chromecastVoiceRemote
-            model.connections.bridges[googleID] = googleBridge
-            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
-            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
-
-            let g10sBridge = BluetoothRemoteBridge(
-                settings: settings,
-                delegate: model,
-                targetIdentifier: g10sID
-            )
-            g10sBridge.identifiedModel = .g10sProBT
-            model.connections.bridges[g10sID] = g10sBridge
-            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
-            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
-            model.refreshBluetoothPresentation()
-
-            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
-            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
-            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
-
-            // G10S disconnects while Chromecast remains ready -> warning clears immediately.
-            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
             #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }

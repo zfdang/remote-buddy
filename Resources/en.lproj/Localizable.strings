@@ -263,8 +263,6 @@
 "remote.device.model.rc001" = "Xiaomi Remote 2";
 "remote.device.model.rc003" = "Xiaomi Remote 2 Pro";
 "remote.device.model.unrecognized" = "Unrecognized Remote";
-"remote.device.model.apple_siri_remote_a2854" = "Apple Remote (7th Generation)";
-"remote.device.model.apple_siri_remote_a2540" = "Apple Remote (6th Generation)";
 "remote.device.model.chromecast_voice_remote" = "G9N9N";
 "remote.device.model.google_streamer_voice_remote" = "GY3LE";
 "remote.device.model.t1_remote" = "T1-Remote";
@@ -569,8 +567,6 @@
 "onboarding.control_source.xiaomi_remote.detail" = "Hold the physical voice button and release it to stop.";
 "onboarding.control_source.t1_remote.title" = "T1-Remote Air Mouse & Keyboard";
 "onboarding.control_source.t1_remote.detail" = "Physical voice button: press and release to start speaking, then press again to stop. Back QWERTY keyboard types directly.";
-"onboarding.control_source.siri_remote.title" = "Apple Remote (6th / 7th Generation)";
-"onboarding.control_source.siri_remote.detail" = "Use the physical voice button: hold to speak and release to stop.";
 "onboarding.control_source.chromecast_remote.title" = "Chromecast Voice Remote";
 "onboarding.control_source.chromecast_remote.detail" = "Choose hold-to-talk or tap once to start and again to stop.";
 "onboarding.control_source.google_streamer_remote.title" = "Google TV Streamer Voice Remote (GY3LE)";
@@ -585,10 +581,6 @@
 "onboarding.remote.first_pairing.title" = "Connect the remote for the first time";
 "onboarding.remote.first_pairing.wake" = "Hold TV for about 2 seconds until the white light at the bottom starts flashing.";
 "onboarding.remote.first_pairing.pair" = "Then hold Home + Menu together to enter Bluetooth pairing mode.";
-"onboarding.remote.siri_pairing.title" = "Connect the Apple Remote for the first time";
-"onboarding.remote.siri_pairing.first" = "Open System Settings → Bluetooth and keep the Apple Remote near your Mac.";
-"onboarding.remote.siri_pairing.second" = "Hold Back and Volume Up together for about 5 seconds, then connect when the remote appears.";
-"onboarding.remote.siri_pairing.third" = "Its Bluetooth name may not say “Apple Remote.” After resetting it, look for the newly appearing device instead of relying on the name.";
 "onboarding.remote.chromecast_pairing.title" = "Pair a Google remote (G9N9N)";
 "onboarding.remote.google_streamer_pairing.title" = "Pair a Google remote (GY3LE)";
 "onboarding.remote.chromecast_pairing.first" = "Open System Settings → Bluetooth and keep the remote near your Mac.";
@@ -636,7 +628,6 @@
 "onboarding.controls.title" = "Try your everyday control buttons";
 "onboarding.controls.detail" = "Press three different control buttons to try navigation, OK, Back, Home, or volume control.";
 "onboarding.controls.xiaomi.detail" = "Press three different control buttons on the Xiaomi remote, such as an arrow, OK, Back, Home, or volume.";
-"onboarding.controls.siri.detail" = "Press three different control buttons on the Apple Remote, such as an arrow, center, Back, TV, Play, or volume.";
 "onboarding.controls.chromecast.detail" = "Press three different control buttons on Chromecast Voice Remote, such as an arrow, OK, Back, Home, Mute, or volume.";
 "onboarding.controls.google_streamer.detail" = "Press three different regular buttons on your Google TV Streamer remote, such as the D-pad, OK, Back, Home, Mute, Volume, or Star.";
 "onboarding.controls.t1.detail" = "Press three different customizable buttons on the front of T1-Remote, such as Back, Home, Menu, Mute, Volume, or Power.";
@@ -944,7 +935,6 @@
 
 "common_phrases.key.ok" = "OK";
 
-"button_mapping.unsupported_device" = "Button mapping is not supported for this remote yet. Choose a Xiaomi, T1-Remote, G9N9N, or GY3LE remote instead.";
 
 "voice_button.status.cleanup_failed" = "Could not release the voice shortcut. Restore Accessibility permission and try again.";
 

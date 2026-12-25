@@ -102,6 +102,9 @@ extension BridgeAppModel {
                     "VOICE TAP mode_preserved reason=voice_active_mapping_failed"
                 )
             } else if !canFallbackVoiceKeyMode {
+                if canEnableTapWithoutHardwareVoiceNeutralization {
+                    voiceTapSession.setEnabled(true)
+                }
                 AppLogger.shared.write(
                     "VOICE TAP mode_preserved reason=voice_start_mapping_failed"
                 )
@@ -152,7 +155,9 @@ extension BridgeAppModel {
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
                     } else {
-                        let reason = configuredATVVRemote ? "atvv_remote_configured" : "voice_start_mapping_failed"
+                        let reason = (canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && configuredATVVRemote)
+                            ? "atvv_remote_configured"
+                            : "voice_start_mapping_failed"
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                         AppLogger.shared.write(
                             "VOICE KEY mode_preserved reason=\(reason) " +
@@ -174,7 +179,7 @@ extension BridgeAppModel {
                             "mode=\(requestedVoiceKeyMode.rawValue)"
                     )
                 }
-            } else if voiceFunctionMapper.isVoiceKeyNeutralized, !accessibilityGranted {
+            } else if !accessibilityGranted {
                 voiceShortcutStatus = LocalizedMessage(
                     "connection.voice_key_mode.command_permission"
                 )
@@ -1124,10 +1129,16 @@ extension BridgeAppModel {
         }
         monitor.onStatus = { [weak self, weak monitor] value in
             guard let self, let monitor else { return }
-            if self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true {
+            let siriSelected = self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
+            if siriSelected && self.readyBluetoothBridges.isEmpty {
                 return
             }
-            if monitor.profileID == self.settings.selectedRemoteProfileID || monitor.profileID == nil {
+            let isReadyBridgeMonitor = monitor.profileID.map { profileID in
+                self.readyBluetoothBridges.contains { self.remoteProfileID(for: $0) == profileID }
+            } ?? false
+            if monitor.profileID == self.settings.selectedRemoteProfileID ||
+                monitor.profileID == nil ||
+                (siriSelected && isReadyBridgeMonitor) {
                 self.hidStatus = value
                 self.refreshVoiceKeyCompatibilityWarning()
                 self.refreshRuntimePermissionDiagnosis(trigger: "hid_status")

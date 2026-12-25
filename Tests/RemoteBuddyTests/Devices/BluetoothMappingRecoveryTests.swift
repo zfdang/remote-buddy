@@ -1245,7 +1245,7 @@ extension BluetoothLifecycleTests {
                 settings.registerHIDRemote(fingerprint: "siri-test", model: .appleSiriRemoteA2854)
             )
             let g10sID = UUID()
-            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
             settings.selectRemoteProfile(siriProfileID)
 
             let g10sBridge = BluetoothRemoteBridge(
@@ -1255,14 +1255,110 @@ extension BluetoothLifecycleTests {
             )
             g10sBridge.identifiedModel = .g10sProBT
             model.connections.bridges[g10sID] = g10sBridge
+            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
+            model.isConnected = true
+
+            // While no non-Siri bridge is ready, Siri selection still suppresses monitor status updates.
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+
+            // Once the G10S bridge is ready, its monitor status callback propagates into the warning.
             g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
             model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
 
-            model.isConnected = true
-            model.hidStatus = LocalizedMessage("button_mapping.error.exclusive_access")
-            model.refreshVoiceKeyCompatibilityWarning()
-
+            #expect(model.hidStatus.key == "button_mapping.error.exclusive_access")
             #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+        }
+    }
+
+    @Test @MainActor func t1OnlyRemoteReportsCommandPermissionWhenAccessibilityMissingBeforeServicesArrive() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let g10sProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.selectRemoteProfile(g10sProfileID)
+        settings.voiceTapModeEnabled = false
+        settings.onboardingVoiceTool = .unselected
+        settings.voiceKeyMode = .rightCommand
+
+        let mapper = RemoteHIDKeyMapper(
+            serviceProvider: { [] },
+            recoveryDefaults: defaults,
+            bootID: "g10s-missing-accessibility"
+        )
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            voiceFunctionMapper: mapper,
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
+            }
+        )
+        model.preferredInputSourceMonitor = PreferredInputSourceMonitor(
+            voiceTool: { .unselected },
+            installMonitor: { _ in NSObject() },
+            removeMonitor: { _ in }
+        )
+        model.started = true
+        defer {
+            model.stopHIDMonitors()
+            model.preferredInputSourceMonitor.stop()
+            model.cancelHIDMappingRecovery(reason: "test_cleanup")
+            model.started = false
+        }
+
+        model.applyHIDSettings()
+
+        #expect(model.voiceShortcutStatus.key == "connection.voice_key_mode.command_permission")
+    }
+
+    @Test @MainActor func voiceStartReapplyEnablesATVVTapEvenWhenXiaomiNeutralizationFails() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: nil,
+                        locationID: 22,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { [] },
+                        setMappings: { _ in true }
+                    ),
+                ]
+            }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let xiaomiID = UUID()
+            _ = settings.registerBluetoothRemote(identifier: googleID, model: .chromecastVoiceRemote)
+            let xiaomiProfileID = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            settings.selectRemoteProfile(xiaomiProfileID)
+            settings.onboardingVoiceTool = .typeless
+            settings.voiceTapModeEnabled = true
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+
+            model.voiceTapSession.setEnabled(false)
+            model.applyHIDSettings(allowVoiceKeyModeFallback: false)
+
+            #expect(model.voiceTapSession.isEnabled)
         }
     }
 }

@@ -16,6 +16,31 @@ struct G9N9NSmartToggleState: Equatable {
     static let reopenSettleDelay: TimeInterval = 0.12
     static let reopenTimeout: TimeInterval = 5
     static let maximumHandsFreeDuration: TimeInterval = VoiceAutoStopDuration.fiveMinutes.timeInterval
+    /// A3 / 26.5 firmware echoes a zero-length `AUDIO_START` + `AUDIO_STOP` pair right
+    /// after the stop that ends a hands-free session. A start inside this window is that
+    /// echo, not a new press, and must not reopen the mic or start another tap.
+    static let handsFreeStopEchoWindow: TimeInterval = 0.3
+    /// A3 / 26.5 firmware can also echo a zero-length `AUDIO_START` + `AUDIO_STOP` pair
+    /// 0–33 ms after the initial short-tap release, before host `MIC_OPEN` is sent. Treating
+    /// that echo as a second press aborts the session before hands-free even begins.
+    static let shortTapStopEchoWindow: TimeInterval = reopenSettleDelay
+    /// Safety fallback when an ignored short-tap echo/bounce does not emit a trailing `00 02`.
+    static let shortTapEchoStopFallbackDelay: TimeInterval = 0.25
+    /// If a Capture-mode hands-free stream stops within this window with no `capture_continuation`
+    /// (e.g. a trailing `00 02` from a late button bounce), transparently reopen once.
+    static let prematureCaptureStopRecoveryWindow: TimeInterval = 0.25
+
+    static func isHandsFreeStopEcho(lastStopAt: TimeInterval?, now: TimeInterval) -> Bool {
+        guard let lastStopAt else { return false }
+        let elapsed = now - lastStopAt
+        return elapsed >= 0 && elapsed < handsFreeStopEchoWindow
+    }
+
+    static func isShortTapStopEcho(lastStopAt: TimeInterval?, now: TimeInterval) -> Bool {
+        guard let lastStopAt else { return false }
+        let elapsed = now - lastStopAt
+        return elapsed >= 0 && elapsed < shortTapStopEchoWindow
+    }
 
     static func remainingReopenSettleDelay(
         lastStreamStopAt: TimeInterval?,

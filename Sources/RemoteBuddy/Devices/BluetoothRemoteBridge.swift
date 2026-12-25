@@ -56,6 +56,10 @@ protocol BluetoothRemoteBridgeDelegate: AnyObject {
         incomingSessionID: UInt8?
     ) -> Bool
     func bluetoothBridgeIsClosingToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
+    func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridge(
         _ bridge: BluetoothRemoteBridge,
@@ -82,6 +86,18 @@ extension BluetoothRemoteBridgeDelegate {
     func bluetoothBridgeIsClosingToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
         false
     }
+
+    func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        false
+    }
+
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        false
+    }
+
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
+
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {}
 
@@ -248,6 +264,9 @@ final class BluetoothRemoteBridge: NSObject {
     var microphoneOpened = false
     var microphoneClosePending = false
     var microphoneCloseSessionID: UInt8?
+    var ignoredPreReadyStreamSessionID: UInt8?
+    var ignoredPreReadyStreamAt: TimeInterval?
+    var ignoredPreReadyStreamCloseSent = false
     static let defaultAudioStallTimeout: TimeInterval = 2
     var audioStallTimeout: TimeInterval? = defaultAudioStallTimeout
     var audioStallWatchdog: ScheduledOperation?
@@ -265,6 +284,14 @@ final class BluetoothRemoteBridge: NSObject {
     var hostOpenedStream = false
     /// Set once this connection answered only the Capture-mode `MIC_OPEN` fallback.
     var prefersCaptureModeMicrophoneOpen = false
+    /// True when `prefersCaptureModeMicrophoneOpen` was restored from persisted settings
+    /// on this connection and has not yet been confirmed by a Capture-mode `AUDIO_START`.
+    var captureModePreferenceRestoredUnconfirmed = false
+    /// Set when a `short_tap_stop_echo` (`04 03 02`) is ignored before host `MIC_OPEN`,
+    /// so reopen waits for its trailing `00 02` instead of sending `MIC_OPEN` mid-bounce.
+    var awaitingShortTapEchoStop = false
+    /// True once a `capture_continuation` `AUDIO_START` arrived during the current Capture stream.
+    var receivedCaptureContinuationInCurrentStream = false
     var sessionID: UInt8 = 0
     var activeStreamSessionID: UInt8?
     var lastStopAt: TimeInterval?

@@ -210,6 +210,9 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
     var compatibleHIDBinding: RemoteHIDBinding?
     var hidInputMode: RemoteHIDInputMode?
     var voiceButtonMode: RemoteVoiceButtonMode?
+    /// Learned ATVV answer: this remote only answers a Capture-mode `MIC_OPEN`, so
+    /// hosts skip the unanswered Playback-mode attempt and its 1 s fallback delay.
+    var prefersCaptureModeMicrophoneOpen: Bool?
     var seededDefaultApplicationProfiles: [String]?
     var mappings: RemoteDeviceMappings
 
@@ -255,6 +258,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         case compatibleHIDBinding
         case hidInputMode
         case voiceButtonMode
+        case prefersCaptureModeMicrophoneOpen
         case seededDefaultApplicationProfiles
         case mappings
     }
@@ -276,6 +280,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         gainDB: Double? = nil,
         hidInputMode: RemoteHIDInputMode? = nil,
         voiceButtonMode: RemoteVoiceButtonMode? = nil,
+        prefersCaptureModeMicrophoneOpen: Bool? = nil,
         seededDefaultApplicationProfiles: [String]? = nil,
         mappings: RemoteDeviceMappings
     ) {
@@ -290,6 +295,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         self.compatibleHIDBinding = compatibleHIDBinding
         self.hidInputMode = hidInputMode
         self.voiceButtonMode = voiceButtonMode
+        self.prefersCaptureModeMicrophoneOpen = prefersCaptureModeMicrophoneOpen
         self.seededDefaultApplicationProfiles = seededDefaultApplicationProfiles?.isEmpty == true
             ? nil
             : seededDefaultApplicationProfiles
@@ -316,6 +322,10 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         ) ?? legacyContainer.decodeIfPresent(
             RemoteVoiceButtonMode.self,
             forKey: .g9n9nVoiceButtonMode
+        )
+        self.prefersCaptureModeMicrophoneOpen = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .prefersCaptureModeMicrophoneOpen
         )
         let decodedSeeded = try container.decodeIfPresent(
             [String].self,

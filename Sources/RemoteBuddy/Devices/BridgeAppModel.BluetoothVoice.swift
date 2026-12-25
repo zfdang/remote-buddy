@@ -14,6 +14,7 @@ extension BridgeAppModel {
     private func cancelPendingBluetoothVoiceStart(for identifier: UUID) {
         guard voiceSession.pendingStart.cancel(ifOwnedBy: identifier) else { return }
         voiceSession.stopRequested = false
+        voiceSession.bluetoothVoiceHasNonZeroSample = false
     }
 
     func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {
@@ -42,6 +43,34 @@ extension BridgeAppModel {
             cancelPendingBluetoothVoiceStart(for: identifier)
             AppLogger.shared.write("ATVV STREAM rejected_busy reason=pending_start")
             return
+        }
+        let isSmartToggleContinuation = smartToggle.isAwaitingReopen &&
+            smartToggle.ownerBridgeID == identifier && smartToggle.bridge === bridge
+        if !isSmartToggleContinuation,
+           let lastHandsFreeStop = smartToggle.lastHandsFreeStop, lastHandsFreeStop.bridgeID == identifier,
+           G9N9NSmartToggleState.isHandsFreeStopEcho(
+            lastStopAt: lastHandsFreeStop.at, now: bridge.lastVoiceStartAt ?? bridge.nowUptime()) {
+            _ = bridge.requestMicrophoneClose()
+            cancelPendingBluetoothVoiceStart(for: identifier)
+            AppLogger.shared.write("ATVV STREAM ignored reason=hands_free_stop_echo")
+            return
+        }
+        let canPreemptSmartToggleOwner: Bool
+        switch smartToggle.phase {
+        case .awaitingReopen, .handsFreeActive, .closing:
+            canPreemptSmartToggleOwner = true
+        case .idle, .physicalPressed:
+            canPreemptSmartToggleOwner = false
+        }
+        if canPreemptSmartToggleOwner,
+           let smartToggleOwner = smartToggle.ownerBridgeID,
+           smartToggleOwner != identifier {
+            // A physical press on another remote takes over the hands-free session: the
+            // owner ends (its stop tap precedes the new start in tap mode) instead of
+            // leaving the new remote silently rejected until the owner is stopped.
+            AppLogger.shared.write("ATVV STREAM preempt reason=smart_toggle_owner owner=\(smartToggleOwner)")
+            cancelPendingBluetoothVoiceStart(for: smartToggleOwner)
+            abortG9N9NSmartToggleSession(reason: "preempted_by_other_remote", requestClose: true)
         }
         let outputReadyAtStart = audio.output.isReadyForVoicePlayback
         if !outputReadyAtStart {
@@ -72,16 +101,6 @@ extension BridgeAppModel {
             rc003VoiceExtension.isActive &&
             rc003VoiceExtension.isAwaitingReopen &&
             rc003VoiceExtension.bridge === bridge
-        let isSmartToggleContinuation = smartToggle.isAwaitingReopen &&
-            smartToggle.ownerBridgeID == identifier &&
-            smartToggle.bridge === bridge
-        if let smartToggleOwner = smartToggle.ownerBridgeID,
-           smartToggleOwner != identifier {
-            _ = bridge.requestMicrophoneClose()
-            cancelPendingBluetoothVoiceStart(for: identifier)
-            AppLogger.shared.write("ATVV STREAM rejected_busy reason=smart_toggle_owner")
-            return
-        }
         if let activeIdentifier = voiceSession.activeDeviceIdentifier,
            activeIdentifier != identifier {
             _ = bridge.requestMicrophoneClose()
@@ -237,9 +256,17 @@ extension BridgeAppModel {
                 )
             } else if isSmartToggleContinuation {
                 if smartToggle.state.enterHandsFreeActive(bridgeID: identifier) != nil {
+                    smartToggle.handsFreeEnteredAt = bridge.nowUptime()
                     smartToggle.cancelSegmentTimers()
                     scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
                     startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+                }
+                if activeTarget.usesTapMode, voiceTapSession.isEnabled, voiceTapSession.phase == .idle {
+                    _ = voiceTapSession.startVoice(target: activeTarget)
+                    beginVoiceSessionIfNeeded()
+                }
+                if activeTarget.usesTapMode {
+                    observeVirtualMicInputClientState()
                 }
                 AppLogger.shared.write(
                     "G9N9N SMART_TOGGLE reopened trace=\(voiceSession.activeBluetoothVoiceTraceID ?? 0)"
@@ -249,6 +276,9 @@ extension BridgeAppModel {
                     _ = voiceTapSession.startVoice(target: activeTarget)
                 }
                 beginVoiceSessionIfNeeded()
+                if activeTarget.usesTapMode, smartToggle.ownerBridgeID == identifier {
+                    observeVirtualMicInputClientState()
+                }
                 if rc003VoiceExtension.isEnabled, !(bridge.identifiedModel?.isATVVRemote == true) {
                     rc003VoiceExtension.isActive = true
                     rc003VoiceExtension.isAwaitingReopen = false
@@ -335,13 +365,13 @@ extension BridgeAppModel {
     }
 
     private var hasReceivedAudioInCurrentBluetoothPress: Bool {
-        voiceSession.bluetoothVoiceDecodedSampleCount > 0 ||
-            voiceSession.pendingStart.audio.bufferedSampleCount > 0 ||
-            voiceSession.commandAudio.bufferedSampleCount > 0
+        voiceSession.bluetoothVoiceHasNonZeroSample
     }
 
     private func supportsDelayedZeroAudioShortTap(for bridge: BluetoothRemoteBridge) -> Bool {
-        bridge.deviceInformation.hidVersion == 0x011B
+        bridge.deviceInformation.hidVersion == 0x011B ||
+            bridge.prefersCaptureModeMicrophoneOpen ||
+            settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: bridge.deviceIdentifier)
     }
 
 
@@ -435,13 +465,48 @@ extension BridgeAppModel {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
+        if case .handsFreeActive(identifier) = smartToggle.phase,
+           bridge.prefersCaptureModeMicrophoneOpen,
+           stop.reason == .remoteNotification,
+           !stop.localCloseRequested,
+           !bridge.receivedCaptureContinuationInCurrentStream,
+           smartToggle.prematureStopRecoveryCount < 1,
+           let enteredAt = smartToggle.handsFreeEnteredAt,
+           stop.at - enteredAt < G9N9NSmartToggleState.prematureCaptureStopRecoveryWindow {
+            smartToggle.prematureStopRecoveryCount += 1
+            AppLogger.shared.write(
+                "G9N9N SMART_TOGGLE premature_capture_stop_recover " +
+                    "elapsed_ms=\(Int(((stop.at - enteredAt) * 1_000).rounded()))"
+            )
+            enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
+            return
+        }
         let stoppedByAudioStallTimeout = stop.reason == .audioStallTimeout
         let stallTimeoutSeconds = max(
             1,
             Int((bridge.audioStallTimeout ?? BluetoothRemoteBridge.defaultAudioStallTimeout).rounded())
         )
-        let suppressStopTap = smartToggle.ownerBridgeID == identifier && smartToggle.suppressNextTapStopOnClose
+        let virtualMicClientAlreadyStopped: Bool
+        if smartToggle.ownerBridgeID == identifier,
+           smartToggle.observedVirtualMicClientActive,
+           let stoppedAt = smartToggle.virtualMicClientStoppedAt,
+           stop.at - stoppedAt >= Self.virtualMicClientStoppedDebounce,
+           isCompanionVirtualMicInputRunning() == false {
+            virtualMicClientAlreadyStopped = true
+        } else {
+            virtualMicClientAlreadyStopped = false
+        }
+        let suppressStopTap = (smartToggle.ownerBridgeID == identifier && smartToggle.suppressNextTapStopOnClose)
+            || virtualMicClientAlreadyStopped
         if smartToggle.ownerBridgeID == identifier {
+            let wasHandsFree: Bool
+            switch smartToggle.phase {
+            case .handsFreeActive, .closing: wasHandsFree = true
+            default: wasHandsFree = false
+            }
+            if wasHandsFree, stop.reason == .remoteNotification {
+                smartToggle.lastHandsFreeStop = (identifier, stop.at)
+            }
             clearG9N9NSmartToggleState(reason: "session_stopped")
         }
         let currentSessionUsesTapMode = voiceSession.activeVoiceTarget?.usesTapMode
@@ -588,6 +653,12 @@ extension BridgeAppModel {
 
     func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {
         guard let identifier = bridge.deviceIdentifier else { return }
+        if (identifier == voiceSession.pendingStart.identifier ||
+            identifier == voiceSession.activeDeviceIdentifier),
+           !voiceSession.bluetoothVoiceHasNonZeroSample,
+           samples.contains(where: { $0 != 0 }) {
+            voiceSession.bluetoothVoiceHasNonZeroSample = true
+        }
         if identifier == voiceSession.pendingStart.identifier {
             let appendResult = voiceSession.pendingStart.appendPreservingOrder(samples)
             if appendResult.accepted {
@@ -967,6 +1038,38 @@ extension BridgeAppModel {
               case .closing(identifier) = smartToggle.phase
         else { return false }
         return true
+    }
+
+    func bluetoothBridgeIsHandsFreeToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        guard let identifier = bridge.deviceIdentifier,
+              case .handsFreeActive(identifier) = smartToggle.phase
+        else { return false }
+        return true
+    }
+
+    func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool {
+        guard let identifier = bridge.deviceIdentifier else { return false }
+        return smartToggle.ownerBridgeID == identifier
+    }
+
+    func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {
+        guard let identifier = bridge.deviceIdentifier,
+              smartToggle.isAwaitingReopen,
+              smartToggle.bridge === bridge,
+              smartToggle.ownerBridgeID == identifier,
+              smartToggle.reopenTimer == nil
+        else { return }
+        enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
+    }
+
+    func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {
+        guard let identifier = bridge.deviceIdentifier,
+              smartToggle.isAwaitingReopen,
+              smartToggle.bridge === bridge,
+              smartToggle.ownerBridgeID == identifier,
+              smartToggle.reopenTimer == nil
+        else { return }
+        enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
     }
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {

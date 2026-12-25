@@ -525,27 +525,98 @@ extension BridgeAppModel {
         let registration: AudioRuntime.Listener = { count, addresses in listener(count, addresses) }
         audio.deviceListener = registration
         audio.preparationQueue.async { [weak self] in
-            let properties = Self.installDeviceObservation(device, queue: queue, listener: registration)
+            let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device)
+            let properties = Self.installDeviceObservation(device, companion: companion, queue: queue, listener: registration)
+            let runningRegistration: (listener: AudioRuntime.Listener, observed: (objectID: AudioObjectID, address: AudioObjectPropertyAddress))?
+            if let companion, companion.id != device.id, let owner = self {
+                runningRegistration = Self.installCompanionInputRunningObservation(
+                    companionID: companion.id,
+                    queue: queue,
+                    owner: owner
+                )
+            } else {
+                runningRegistration = nil
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.audio.observationGeneration == generation else {
                     queue.async {
                         for (id, var address) in properties {
                             _ = AudioObjectRemovePropertyListenerBlock(id, &address, queue, registration)
                         }
+                        if let runningRegistration {
+                            var address = runningRegistration.observed.address
+                            _ = AudioObjectRemovePropertyListenerBlock(
+                                runningRegistration.observed.objectID,
+                                &address,
+                                queue,
+                                runningRegistration.listener
+                            )
+                        }
                     }
                     return
                 }
                 self.audio.observedDeviceProperties = properties
+                self.audio.companionInputRunningListener = runningRegistration?.listener
+                self.audio.observedCompanionInputRunning = runningRegistration?.observed
             }
         }
     }
 
+    func isCompanionVirtualMicInputRunning() -> Bool? {
+        if let companionInputRunningOverride {
+            return companionInputRunningOverride()
+        }
+        if let observedID = audio.observedCompanionInputRunning?.objectID {
+            return CoreAudioDeviceCatalog.isDeviceRunningSomewhere(observedID)
+        }
+        guard let device = audio.output.actualDevice
+            ?? audio.output.selectedDevice
+            ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices),
+              let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device),
+              companion.id != device.id
+        else { return nil }
+        return CoreAudioDeviceCatalog.isDeviceRunningSomewhere(companion.id)
+    }
+
+    nonisolated private static func installCompanionInputRunningObservation(
+        companionID: AudioObjectID,
+        queue: DispatchQueue,
+        owner: BridgeAppModel
+    ) -> (listener: AudioRuntime.Listener, observed: (objectID: AudioObjectID, address: AudioObjectPropertyAddress))? {
+        guard companionID != AudioDeviceID(kAudioObjectUnknown), companionID != 0 else { return nil }
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectHasProperty(companionID, &address) else { return nil }
+        let listener: AudioRuntime.Listener = { [weak owner] _, _ in
+            guard let isRunning = CoreAudioDeviceCatalog.isDeviceRunningSomewhere(companionID) else { return }
+            DispatchQueue.main.async { [weak owner] in
+                owner?.handleVirtualMicInputRunningChanged(isRunning)
+            }
+        }
+        let result = AudioObjectAddPropertyListenerBlock(companionID, &address, queue, listener)
+        guard result == noErr else {
+            AppLogger.shared.write(
+                "AUDIO RECOVERY device_listener_failed selector=\(kAudioDevicePropertyDeviceIsRunningSomewhere) " +
+                    "scope=\(kAudioObjectPropertyScopeGlobal) " +
+                    AppLogger.errorFields(domain: "os_status", code: Int(result))
+            )
+            return nil
+        }
+        return (listener, (objectID: companionID, address: address))
+    }
+
     nonisolated private static func installDeviceObservation(
-        _ device: AudioDeviceInfo, queue: DispatchQueue, listener: @escaping AudioObjectPropertyListenerBlock
+        _ device: AudioDeviceInfo,
+        companion: AudioDeviceInfo?,
+        queue: DispatchQueue,
+        listener: @escaping AudioObjectPropertyListenerBlock
     ) -> [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] {
         var properties: [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] = []
         var observedDeviceIDs = [device.id]
-        if let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device), companion.id != device.id {
+        if let companion, companion.id != device.id {
             observedDeviceIDs.append(companion.id)
         }
         let propertyConfigs: [(AudioObjectPropertySelector, AudioObjectPropertyScope)] = [

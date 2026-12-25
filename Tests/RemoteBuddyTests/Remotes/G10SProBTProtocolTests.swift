@@ -297,13 +297,16 @@ struct G10SProBTProtocolTests {
             }
         }
 
+        let clock = ControlledTestScheduler()
+        clock.advance(to: 1_000)
         var writtenCommands: [Data] = []
         let bridge = BluetoothRemoteBridge(
             settings: settings,
             delegate: spy,
             targetIdentifier: UUID(),
             enabledFamilies: .allSupported,
-            audioPipeline: audioPipeline
+            audioPipeline: audioPipeline,
+            scheduleMicrophoneClose: clock.voiceSchedule
         )
         bridge.audioStallTimeout = nil
         defer { bridge.stop() }
@@ -311,7 +314,7 @@ struct G10SProBTProtocolTests {
             writtenCommands.append(data)
             return true
         }
-        bridge.simulateG10SReadyStateForTesting()
+        bridge.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
 
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x04]))
         await flushAudio()
@@ -325,7 +328,7 @@ struct G10SProBTProtocolTests {
         #expect(writtenCommands == [Data([0x0D, 0x04])])
     }
 
-    @Test @MainActor func hidVoiceSearchFallbackOpensMicOnlyWhenNoATVVControlArrives() async {
+    @Test @MainActor func hidVoiceSearchFallbackOpensMicOnlyWhenNoATVVControlArrives() {
         @MainActor
         final class SpyDelegate: BluetoothRemoteBridgeDelegate {
             var startCount = 0
@@ -342,12 +345,15 @@ struct G10SProBTProtocolTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let spy = SpyDelegate()
+        let clock = ControlledTestScheduler()
+        clock.advance(to: 1_000)
         var writtenCommands: [Data] = []
         let bridge = BluetoothRemoteBridge(
             settings: settings,
             delegate: spy,
             targetIdentifier: UUID(),
-            enabledFamilies: .allSupported
+            enabledFamilies: .allSupported,
+            scheduleMicrophoneClose: clock.voiceSchedule
         )
         bridge.audioStallTimeout = nil
         defer { bridge.stop() }
@@ -355,11 +361,11 @@ struct G10SProBTProtocolTests {
             writtenCommands.append(data)
             return true
         }
-        bridge.simulateG10SReadyStateForTesting()
+        bridge.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
 
         // When no 0x04/0x08 arrives, fallback sends MIC_OPEN (0C 00).
         bridge.handleHIDVoiceSearchFallback(delay: 0.01)
-        try? await Task.sleep(for: .milliseconds(80))
+        clock.advance(to: 1_080)
         #expect(writtenCommands == [Data([0x0C, 0x00])])
 
         // On a fresh ready bridge, arriving 0x04 cancels fallback before it fires.
@@ -368,7 +374,8 @@ struct G10SProBTProtocolTests {
             settings: settings,
             delegate: spy,
             targetIdentifier: UUID(),
-            enabledFamilies: .allSupported
+            enabledFamilies: .allSupported,
+            scheduleMicrophoneClose: clock.voiceSchedule
         )
         bridge2.audioStallTimeout = nil
         defer { bridge2.stop() }
@@ -376,10 +383,10 @@ struct G10SProBTProtocolTests {
             cancelledCommands.append(data)
             return true
         }
-        bridge2.simulateG10SReadyStateForTesting()
+        bridge2.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
         bridge2.handleHIDVoiceSearchFallback(delay: 0.04)
         bridge2.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x05]))
-        try? await Task.sleep(for: .milliseconds(100))
+        clock.advance(to: 1_180)
         #expect(!cancelledCommands.contains(Data([0x0C, 0x00])))
     }
 

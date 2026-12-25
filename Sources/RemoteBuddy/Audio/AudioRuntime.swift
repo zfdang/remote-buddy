@@ -83,6 +83,8 @@ final class AudioRuntime {
     var observationGeneration: UInt64 = 0
     var deviceListener: Listener?
     var observedDeviceProperties: [(objectID: AudioObjectID, address: AudioObjectPropertyAddress)] = []
+    var companionInputRunningListener: Listener?
+    var observedCompanionInputRunning: (objectID: AudioObjectID, address: AudioObjectPropertyAddress)?
     var recoveryWorkItem: DispatchWorkItem?
     var recoveryGeneration: UInt64 = 0
     var recoveryCoalescingState = AudioRecoveryCoalescingState()
@@ -114,14 +116,30 @@ final class AudioRuntime {
 
     func stopObservingVirtualDevice() {
         observationGeneration &+= 1
-        defer { deviceListener = nil }
+        defer {
+            deviceListener = nil
+            companionInputRunningListener = nil
+        }
+        let queue = hardwareListenerQueue
+        if let runningListener = companionInputRunningListener,
+           let observedRunning = observedCompanionInputRunning {
+            queue.async {
+                var address = observedRunning.address
+                _ = AudioObjectRemovePropertyListenerBlock(
+                    observedRunning.objectID,
+                    &address,
+                    queue,
+                    runningListener
+                )
+            }
+        }
+        observedCompanionInputRunning = nil
         guard let listener = deviceListener ?? registeredListener else {
             observedDeviceProperties.removeAll()
             return
         }
         if deviceListener != nil {
             let properties = observedDeviceProperties
-            let queue = hardwareListenerQueue
             queue.async {
                 for (id, var address) in properties {
                     _ = AudioObjectRemovePropertyListenerBlock(id, &address, queue, listener)
@@ -129,7 +147,7 @@ final class AudioRuntime {
             }
         } else {
             for (id, var address) in observedDeviceProperties {
-                _ = devicePropertyListenerRemover(id, &address, hardwareListenerQueue, listener)
+                _ = devicePropertyListenerRemover(id, &address, queue, listener)
             }
         }
         observedDeviceProperties.removeAll()

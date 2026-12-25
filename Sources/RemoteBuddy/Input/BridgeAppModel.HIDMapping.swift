@@ -1168,6 +1168,9 @@ extension BridgeAppModel {
             else { return }
             bridge.handleHIDVoiceSearchFallback()
         }
+        monitor.onButtonPressProcessed = { [weak self] resolvedProfileID, button in
+            self?.stopG9N9NHandsFreeOnHIDButton(profileID: resolvedProfileID, button: button)
+        }
         return monitor
     }
 }

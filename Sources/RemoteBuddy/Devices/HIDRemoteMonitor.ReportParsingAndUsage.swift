@@ -588,6 +588,14 @@ extension HIDRemoteMonitor {
             )
         }
 
+        if let onButtonPressProcessed, let profileID, !pressedButtons.isEmpty {
+            for usage in pressed.sorted() {
+                if let button = RemoteButton.usageMap[usage] {
+                    onButtonPressProcessed(profileID, button)
+                }
+            }
+        }
+
         processReleases(for: released)
     }
 

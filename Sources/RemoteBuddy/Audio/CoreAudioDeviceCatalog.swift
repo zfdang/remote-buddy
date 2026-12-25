@@ -188,6 +188,15 @@ enum CoreAudioDeviceCatalog {
         return deviceInfo(for: inputDeviceID)
     }
 
+    static func isDeviceRunningSomewhere(_ deviceID: AudioDeviceID) -> Bool? {
+        guard deviceID != AudioDeviceID(kAudioObjectUnknown), deviceID != 0 else { return nil }
+        return uint32Property(
+            deviceID,
+            selector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+            scope: kAudioObjectPropertyScopeGlobal
+        ).map { $0 != 0 }
+    }
+
     static func virtualAudioAudibilitySnapshot(
         for device: AudioDeviceInfo?
     ) -> VirtualAudioDeviceAudibilitySnapshot {

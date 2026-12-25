@@ -325,6 +325,7 @@ final class HIDRemoteMonitor {
     var allowsDiscoveryInput: () -> Bool = { true }
     var onG10VoiceSearchPressed: ((UUID?) -> Void)?
     var onNativeGoogleIOHIDVerified: ((UUID?) -> Void)?
+    var onButtonPressProcessed: ((UUID?, RemoteButton) -> Void)?
     var onboardingWindowIsActive: () -> Bool = { true }
 
     init(

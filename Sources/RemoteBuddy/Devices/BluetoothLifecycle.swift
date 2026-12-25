@@ -686,6 +686,15 @@ enum ATVVCommandSubmission: Equatable {
 
 enum ATVVSessionGate {
     static let cancelledOpenSuppressionInterval: TimeInterval = 2
+    static let preReadyTruncatedStreamIgnoreWindow: TimeInterval = 2
+
+    static func shouldIgnoreTruncatedPreReadyStream(
+        ignoredAt: TimeInterval?,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) -> Bool {
+        guard let ignoredAt else { return false }
+        return now - ignoredAt < preReadyTruncatedStreamIgnoreWindow
+    }
 
     static func canTransitionToReady(
         capabilitiesConfirmed: Bool,

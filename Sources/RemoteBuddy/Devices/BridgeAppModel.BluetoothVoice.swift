@@ -824,8 +824,12 @@ extension BridgeAppModel {
         if case .ready = connections.states[ObjectIdentifier(bridge)] {
             if hasMissingNativeHIDMappingServices {
                 scheduleHIDMappingRecoveryIfNeeded()
-            } else if readyNativeHIDMappingFamilies.isEmpty, hidVerificationRecoveryAttempt == 0 {
-                cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
+            } else if hidVerificationRecoveryAttempt == 0 {
+                cancelHIDMappingRecovery(
+                    reason: readyNativeHIDMappingFamilies.isEmpty
+                        ? "no_native_mapping_ready_remote"
+                        : "all_ready_native_families_matched"
+                )
             }
         }
     }
@@ -940,6 +944,9 @@ extension BridgeAppModel {
             learnSelectedRemoteHIDIdentity(bridge)
             if !audio.suspensionState.isSuspended { voiceTapSession.resume() }
             if shouldReapplyHIDSettings {
+                if nativeHIDMappingFamily(for: bridge) != nil {
+                    resetExhaustedMissingHIDMappingRecoveryIfNeeded()
+                }
                 applyHIDSettings()
                 if let identifier = bluetoothIdentifier(for: bridge) {
                     btleServerReportLogSource?.notifyPeripheralReconnected(identifier)
@@ -948,7 +955,7 @@ extension BridgeAppModel {
             }
         } else {
             voiceFunctionMapper.pruneAppliedServices()
-            if readyNativeHIDMappingFamilies.isEmpty, hidVerificationRecoveryAttempt == 0 {
+            if !hasMissingNativeHIDMappingServices, hidVerificationRecoveryAttempt == 0 {
                 cancelHIDMappingRecovery(reason: "bluetooth_not_ready")
             }
             let identifier = bluetoothIdentifier(for: bridge)

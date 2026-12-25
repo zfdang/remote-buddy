@@ -401,6 +401,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
     }
     var hidMappingRecoveryAttempt = 0
+    var hidMappingRecoveryExhaustedLogged = false
     var hidVerificationRecoveryAttempt = 0
     var hidMappingRecoveryGeneration: UInt64 = 0
     lazy var audioHardwareListener = Self.makeAudioHardwareListener(owner: self)

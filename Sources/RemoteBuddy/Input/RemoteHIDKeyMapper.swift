@@ -319,11 +319,11 @@ final class RemoteHIDKeyMapper {
         requiresT1VoiceKeySuppression: Bool = false
     ) -> Bool {
         let services = matchingServices()
+        recordMatchedServices(services)
         guard expectedPowerKeySuppression || expectedVoiceKeyNeutralization ||
                 requiresT1VoiceKeySuppression || services.contains(where: { $0.family == .t1Remote }) else {
             return true
         }
-        recordMatchedServices(services)
         if requiresT1VoiceKeySuppression, !services.contains(where: { $0.family == .t1Remote }) {
             resetAppliedState()
             return false

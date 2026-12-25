@@ -232,6 +232,9 @@ extension BridgeAppModel {
         return families
     }
 
+    /// Ready native-mapping families currently absent from `IOHIDEventSystem`.
+    /// Tracked per `RemoteHIDMappingFamily` rather than per-device count because one physical
+    /// remote can publish multiple `IOHIDEventService` entries without exposing a CoreBluetooth UUID.
     var missingNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
         readyNativeHIDMappingFamilies.subtracting(voiceFunctionMapper.matchedFamilies)
     }
@@ -240,7 +243,7 @@ extension BridgeAppModel {
         !missingNativeHIDMappingFamilies.isEmpty
     }
 
-    private func nativeHIDMappingFamily(for bridge: BluetoothRemoteBridge) -> RemoteHIDMappingFamily? {
+    func nativeHIDMappingFamily(for bridge: BluetoothRemoteBridge) -> RemoteHIDMappingFamily? {
         if let identifiedModel = bridge.identifiedModel, identifiedModel != .unknown {
             return identifiedModel.hidMappingFamily
         }
@@ -252,6 +255,16 @@ extension BridgeAppModel {
         return .xiaomi
     }
 
+    /// Grants a fresh retry budget after a previous missing-service recovery exhausted,
+    /// e.g. when a new native remote becomes ready or a late HID candidate arrives.
+    func resetExhaustedMissingHIDMappingRecoveryIfNeeded() {
+        guard hidMappingRecoveryWorkItem == nil,
+              hidMappingRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count
+        else { return }
+        hidMappingRecoveryAttempt = 0
+        hidMappingRecoveryExhaustedLogged = false
+    }
+
     func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
         guard !audio.suspensionState.suspendsHIDMonitoring else {
             cancelHIDMappingRecovery(reason: "system_suspended")
@@ -260,7 +273,9 @@ extension BridgeAppModel {
         let readyNativeFamilies = readyNativeHIDMappingFamilies
         let missingNativeFamilies = missingNativeHIDMappingFamilies
         if !verificationFailed, readyNativeFamilies.isEmpty {
-            cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
+            if hidVerificationRecoveryAttempt == 0 {
+                cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
+            }
             return
         }
         if verificationFailed {
@@ -282,15 +297,19 @@ extension BridgeAppModel {
                 hasMatchingServices: missingNativeFamilies.isEmpty
             )
         }
+        let missingFamiliesText = missingNativeFamilies.map(\.rawValue).sorted().joined(separator: ",")
         guard let delay else {
             if !verificationFailed,
                started,
                !readyNativeFamilies.isEmpty,
                !missingNativeFamilies.isEmpty,
-               hidMappingRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count {
+               hidMappingRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count,
+               !hidMappingRecoveryExhaustedLogged {
+                hidMappingRecoveryExhaustedLogged = true
                 AppLogger.shared.write(
                     "HID MAPPING RECOVERY exhausted attempts=\(hidMappingRecoveryAttempt) " +
-                        "ready_bridges=\(readyNativeFamilies.count)"
+                        "ready_bridges=\(readyNativeFamilies.count) " +
+                        "missing_families=\(missingFamiliesText)"
                 )
             } else if verificationFailed,
                       started,
@@ -340,10 +359,12 @@ extension BridgeAppModel {
                 self.pendingHIDServiceMappingRefresh = true
                 return
             }
+            let currentMissing = self.missingNativeHIDMappingFamilies.map(\.rawValue).sorted().joined(separator: ",")
             AppLogger.shared.write(
                 "HID MAPPING RECOVERY applying attempt=\(attempt) " +
                     "verification_failed=\(verificationFailed) " +
-                    "ready_bridges=\(self.readyNativeHIDMappingFamilies.count)"
+                    "ready_bridges=\(self.readyNativeHIDMappingFamilies.count) " +
+                    "missing_families=\(currentMissing)"
             )
             self.applyHIDSettings()
             if !verificationFailed, self.hasMissingNativeHIDMappingServices {
@@ -354,7 +375,8 @@ extension BridgeAppModel {
         AppLogger.shared.write(
             "HID MAPPING RECOVERY scheduled attempt=\(attempt) " +
                 "verification_failed=\(verificationFailed) " +
-                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyNativeFamilies.count)"
+                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyNativeFamilies.count) " +
+                "missing_families=\(missingFamiliesText)"
         )
         scheduleHIDMappingRecovery(delay, workItem)
     }
@@ -366,6 +388,7 @@ extension BridgeAppModel {
         if voiceFunctionMapper.lastApplyFailedVerification {
             if hidMappingRecoveryAttempt > 0 {
                 hidMappingRecoveryAttempt = 0
+                hidMappingRecoveryExhaustedLogged = false
                 if hidVerificationRecoveryAttempt == 0, hidMappingRecoveryWorkItem != nil {
                     hidMappingRecoveryGeneration &+= 1
                     hidMappingRecoveryWorkItem?.cancel()
@@ -384,6 +407,7 @@ extension BridgeAppModel {
         hidMappingRecoveryWorkItem?.cancel()
         hidMappingRecoveryWorkItem = nil
         hidMappingRecoveryAttempt = 0
+        hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
         AppLogger.shared.write(
             "HID MAPPING RECOVERY completed attempts=\(attempts) " +
@@ -399,6 +423,7 @@ extension BridgeAppModel {
         hidMappingRecoveryWorkItem?.cancel()
         hidMappingRecoveryWorkItem = nil
         hidMappingRecoveryAttempt = 0
+        hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
         AppLogger.shared.write(
             "HID MAPPING RECOVERY cancelled reason=\(reason) attempts=\(attempts)"
@@ -984,6 +1009,7 @@ extension BridgeAppModel {
                 applyHIDSettings()
             }
         } else if applyMappings == nil, hasMissingNativeHIDMappingServices {
+            resetExhaustedMissingHIDMappingRecoveryIfNeeded()
             scheduleHIDMappingRecoveryIfNeeded()
         }
     }

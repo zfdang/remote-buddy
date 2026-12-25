@@ -324,6 +324,10 @@ final class RemoteHIDKeyMapper {
 
         // Prune vanished service IDs so a reconnecting device cannot reuse stale readiness.
         appliedConfiguration?.serviceRegistryIDs = liveRegistryIDs
+        appliedFamilies = Self.fullyAppliedFamilies(
+            in: services,
+            appliedRegistryIDs: liveRegistryIDs
+        )
         return .upToDate
     }
 
@@ -339,6 +343,16 @@ final class RemoteHIDKeyMapper {
         recordMatchedServices(services)
         guard expectedPowerKeySuppression || expectedVoiceKeyNeutralization ||
                 requiresT1VoiceKeySuppression || services.contains(where: { $0.family == .t1Remote }) else {
+            if services.isEmpty {
+                resetAppliedState()
+            } else if let applied = appliedConfiguration {
+                appliedFamilies = Self.fullyAppliedFamilies(
+                    in: services,
+                    appliedRegistryIDs: applied.serviceRegistryIDs
+                )
+            } else {
+                appliedFamilies = []
+            }
             return true
         }
         if requiresT1VoiceKeySuppression, !services.contains(where: { $0.family == .t1Remote }) {
@@ -369,11 +383,22 @@ final class RemoteHIDKeyMapper {
     func needsReapply(suppressPowerKey: Bool, neutralizeVoiceKey: Bool) -> Bool {
         let services = matchingServices()
         recordMatchedServices(services)
-        return evaluateAppliedServices(
+        switch evaluateAppliedServices(
             services,
             suppressPowerKey: suppressPowerKey,
             neutralizeVoiceKey: neutralizeVoiceKey
-        ) == .needsReapply
+        ) {
+        case .upToDate:
+            return false
+        case .noServices:
+            resetAppliedState()
+            return false
+        case .needsReapply:
+            appliedFamilies = appliedConfiguration.map {
+                Self.fullyAppliedFamilies(in: services, appliedRegistryIDs: $0.serviceRegistryIDs)
+            } ?? []
+            return true
+        }
     }
 
     /// Removes vanished HID services from cached applied state when a Bluetooth bridge leaves `.ready`.

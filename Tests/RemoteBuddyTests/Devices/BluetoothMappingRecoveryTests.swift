@@ -1597,4 +1597,265 @@ extension BluetoothLifecycleTests {
             #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }
+
+    @Test @MainActor func needsReapplyInvalidatesVanishedAppliedFamiliesAndSchedulesRecovery() throws {
+        var xiaomiMappings: [HIDUsageMapping] = []
+        var t1Mappings: [HIDUsageMapping] = []
+        var includeXiaomi = true
+        var includeT1 = true
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                var result: [RemoteHIDMappingService] = []
+                if includeXiaomi {
+                    result.append(
+                        RemoteHIDMappingService(
+                            registryID: 1001,
+                            locationID: 91,
+                            hasVirtualNamePrefix: false,
+                            family: .xiaomi,
+                            readMappings: { xiaomiMappings },
+                            setMappings: { xiaomiMappings = $0; return true }
+                        )
+                    )
+                }
+                if includeT1 {
+                    result.append(
+                        RemoteHIDMappingService(
+                            registryID: 1002,
+                            locationID: 92,
+                            hasVirtualNamePrefix: false,
+                            family: .t1Remote,
+                            readMappings: { t1Mappings },
+                            setMappings: { t1Mappings = $0; return true }
+                        )
+                    )
+                }
+                return result
+            }
+        ) { model, settings, scheduled, _ in
+            let xiaomiID = UUID()
+            let g10sID = UUID()
+            let xiaomiProfileID = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(xiaomiProfileID)
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+
+            model.applyHIDSettings()
+            #expect(model.voiceFunctionMapper.appliedFamilies == [.xiaomi, .t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+
+            // Partial disappearance: T1 service vanishes while Xiaomi stays mapped.
+            includeT1 = false
+            model.pendingHIDServiceMappingRefresh = true
+            model.flushPendingHIDServiceMappingRefreshIfNeeded()
+            #expect(model.voiceFunctionMapper.appliedFamilies == [.xiaomi])
+            #expect(model.missingNativeHIDMappingFamilies == [.t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 1)
+            #expect(scheduled().count == 1)
+
+            // Total disappearance: remaining Xiaomi service also vanishes -> appliedFamilies clears completely.
+            model.cancelHIDMappingRecovery(reason: "reset_for_empty_check")
+            includeXiaomi = false
+            model.pendingHIDServiceMappingRefresh = true
+            model.flushPendingHIDServiceMappingRefreshIfNeeded()
+            #expect(model.voiceFunctionMapper.appliedFamilies.isEmpty)
+            #expect(model.missingNativeHIDMappingFamilies == [.xiaomi, .t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 1)
+        }
+    }
+
+    @Test @MainActor func transientWriteFailureDuringPowerFallbackStillSchedulesVerificationRetry() throws {
+        var xiaomiMappings: [HIDUsageMapping] = []
+        var failNeutralVoiceWrite = true
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 1101,
+                        locationID: 101,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { xiaomiMappings },
+                        setMappings: { desired in
+                            if failNeutralVoiceWrite,
+                               desired.contains(RemoteHIDKeyMappingPolicy.neutralRemoteVoiceKey) {
+                                return false
+                            }
+                            xiaomiMappings = desired
+                            return true
+                        }
+                    ),
+                ]
+            }
+        ) { model, settings, scheduled, runNextScheduled in
+            let googleID = UUID()
+            let xiaomiID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            _ = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            settings.selectRemoteProfile(googleProfileID)
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+
+            // Case 1: Tap mode transient write failure falls back to power suppression yet keeps verification retry armed.
+            settings.onboardingVoiceTool = .typeless
+            settings.voiceTapModeEnabled = true
+            model.applyHIDSettings()
+
+            #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
+            #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
+            #expect(model.hidVerificationRecoveryAttempt == 1)
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(scheduled().count == 1)
+
+            failNeutralVoiceWrite = false
+            runNextScheduled()
+            #expect(model.voiceFunctionMapper.isVoiceKeyNeutralized)
+            #expect(model.hidVerificationRecoveryAttempt == 0)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+
+            // Case 2: Custom shortcut mode with ATVV configured behaves identically on transient write failure.
+            failNeutralVoiceWrite = true
+            xiaomiMappings = []
+            settings.voiceTapModeEnabled = false
+            settings.onboardingVoiceTool = .unselected
+            settings.voiceKeyMode = .rightCommand
+            model.applyHIDSettings()
+
+            #expect(settings.voiceKeyMode == .rightCommand)
+            #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
+            #expect(!model.voiceFunctionMapper.isVoiceKeyNeutralized)
+            #expect(model.hidVerificationRecoveryAttempt == 1)
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+
+            failNeutralVoiceWrite = false
+            runNextScheduled()
+            #expect(model.voiceFunctionMapper.isVoiceKeyNeutralized)
+            #expect(model.hidVerificationRecoveryAttempt == 0)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+        }
+    }
+
+    @Test @MainActor func switchingSelectedCardBeforeExclusiveAccessRecoveryDoesNotLeaveWarningStuck() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let xiaomiID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            let xiaomiProfileID = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            settings.selectRemoteProfile(xiaomiProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+            model.refreshBluetoothPresentation()
+
+            let xiaomiMonitor = model.makeHIDMonitor(profileID: xiaomiProfileID, targetFingerprint: nil)
+            xiaomiMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            // User switches selected card to Chromecast before Xiaomi recovers -> warning remains active for Xiaomi.
+            model.selectRemoteProfile(googleProfileID)
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            // Once Xiaomi recovers, stale selected hidStatus must not keep the warning stuck.
+            xiaomiMonitor.onStatus?(LocalizedMessage("button_mapping.status.connected"))
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+        }
+    }
+
+    @Test @MainActor func disconnectingG10SWhileChromecastStaysReadyUnderSiriSelectionClearsWarning() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let siriProfileID = try #require(
+                settings.registerHIDRemote(fingerprint: "siri-multi-test", model: .appleSiriRemoteA2854)
+            )
+            let googleID = UUID()
+            let g10sID = UUID()
+            _ = settings.registerBluetoothRemote(identifier: googleID, model: .chromecastVoiceRemote)
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(siriProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.connections.states[ObjectIdentifier(g10sBridge)] = g10sBridge.state
+            model.refreshBluetoothPresentation()
+
+            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.exclusive_access"))
+            #expect(model.voiceKeyCompatibilityWarning == .otherInputTool)
+
+            // G10S disconnects while Chromecast remains ready -> warning clears immediately.
+            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
+            #expect(model.voiceKeyCompatibilityWarning == nil)
+        }
+    }
 }

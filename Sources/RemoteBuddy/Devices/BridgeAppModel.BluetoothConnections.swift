@@ -165,6 +165,17 @@ extension BridgeAppModel {
         settings.selectRemoteProfile(profileID)
         guard changed else { return }
         refreshBluetoothPresentation()
+        if let profileStatus = hidStatusByProfileID[profileID] {
+            hidStatus = profileStatus
+        } else if hidStatus.key == "button_mapping.error.exclusive_access" ||
+                    hidStatus.key == "button_mapping.error.exclusive_access.karabiner" {
+            hidStatus = LocalizedMessage(
+                isRemoteConnected(profileID)
+                    ? "button_mapping.status.connected"
+                    : "button_mapping.status.disabled"
+            )
+        }
+        refreshVoiceKeyCompatibilityWarning()
         if !settings.isOnboardingComplete {
             synchronizeBTLEServerLogSource()
         }
@@ -234,8 +245,10 @@ extension BridgeAppModel {
         remoteBatteryLevels.removeValue(forKey: profileID)
         remotePowerStates.removeValue(forKey: profileID)
         remoteSystemDeviceNames.removeValue(forKey: profileID)
+        hidStatusByProfileID.removeValue(forKey: profileID)
         vendorGATTButtonObservedProfileIDs.remove(profileID)
         refreshBluetoothPresentation()
+        refreshVoiceKeyCompatibilityWarning()
         synchronizeBTLEServerLogSource()
         AppLogger.shared.write("REMOTE PROFILE phase=completed result=removed")
         return true

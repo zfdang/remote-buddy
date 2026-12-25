@@ -75,6 +75,7 @@ extension BridgeAppModel {
             allowVoiceKeyModeFallback: allowVoiceKeyModeFallback && !settings.voiceShortcutState.isSecondary
         )
         var powerKeySuppressed: Bool
+        var voiceMappingVerificationFailed = false
         if requiresOrderedVoiceFn {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
@@ -117,6 +118,8 @@ extension BridgeAppModel {
                 )
                 scheduleHIDMappingRecoveryIfNeeded()
             } else {
+                voiceMappingVerificationFailed =
+                    voiceMappingVerificationFailed || voiceFunctionMapper.lastApplyFailedVerification
                 voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
                 powerKeySuppressed = applyVoiceFunctionMapping(
                     neutralizeVoiceKey: false,
@@ -155,6 +158,8 @@ extension BridgeAppModel {
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
                     } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && configuredATVVRemote {
+                        voiceMappingVerificationFailed =
+                            voiceMappingVerificationFailed || voiceFunctionMapper.lastApplyFailedVerification
                         powerKeySuppressed = applyVoiceFunctionMapping(
                             neutralizeVoiceKey: false,
                             suppressPowerKey: shouldSuppressPowerKey
@@ -214,8 +219,9 @@ extension BridgeAppModel {
             forceRestart: forceRestartMonitors,
             permissionSnapshot: permissionSnapshot
         )
-        completeHIDMappingRecoveryIfNeeded()
-        if voiceFunctionMapper.lastApplyFailedVerification {
+        let verificationFailed = voiceFunctionMapper.lastApplyFailedVerification || voiceMappingVerificationFailed
+        completeHIDMappingRecoveryIfNeeded(verificationFailed: verificationFailed)
+        if verificationFailed {
             scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
         } else if hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
@@ -246,6 +252,10 @@ extension BridgeAppModel {
             return profile.model
         }
         return nil
+    }
+
+    var hasReadyNonSiriBluetoothBridge: Bool {
+        readyBluetoothBridges.contains { resolvedModel(for: $0)?.isAppleSiriRemote != true }
     }
 
     var hasReadyATVVRemote: Bool {
@@ -420,11 +430,11 @@ extension BridgeAppModel {
         scheduleHIDMappingRecovery(delay, workItem)
     }
 
-    private func completeHIDMappingRecoveryIfNeeded() {
+    private func completeHIDMappingRecoveryIfNeeded(verificationFailed: Bool) {
         guard voiceFunctionMapper.hasMatchingServices,
               !hasMissingNativeHIDMappingServices
         else { return }
-        if voiceFunctionMapper.lastApplyFailedVerification {
+        if verificationFailed {
             if hidMappingRecoveryAttempt > 0 {
                 hidMappingRecoveryAttempt = 0
                 hidMappingRecoveryExhaustedLogged = false
@@ -1147,7 +1157,7 @@ extension BridgeAppModel {
                 self.hidStatusByProfileID[profileID] = value
             }
             let siriSelected = self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
-            if siriSelected && self.readyBluetoothBridges.isEmpty {
+            if siriSelected && !self.hasReadyNonSiriBluetoothBridge {
                 return
             }
             let isReadyBridgeMonitor = monitor.profileID.map { profileID in

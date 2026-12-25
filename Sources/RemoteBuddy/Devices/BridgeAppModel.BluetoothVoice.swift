@@ -974,6 +974,7 @@ extension BridgeAppModel {
                 if let profileID = settings.profileID(forBluetoothIdentifier: identifier) {
                     remoteBatteryLevels.removeValue(forKey: profileID)
                     remotePowerStates.removeValue(forKey: profileID)
+                    hidStatusByProfileID.removeValue(forKey: profileID)
                     if let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
                        let fingerprint = profile.hidFingerprint {
                         hidMonitors[fingerprint]?.releaseVendorGATTInteractions()

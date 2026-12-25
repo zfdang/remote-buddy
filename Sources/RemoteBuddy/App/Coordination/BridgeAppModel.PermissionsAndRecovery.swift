@@ -240,16 +240,16 @@ extension BridgeAppModel {
     }
 
     func refreshVoiceKeyCompatibilityWarning() {
+        let siriSelected = settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
         let readyProfileIDs = Set(readyBluetoothBridges.compactMap(remoteProfileID(for:)))
         let effectiveHIDStatusKey = Self.effectiveCompatibilityHIDStatusKey(
-            selectedHIDStatusKey: hidStatus.key,
+            selectedHIDStatusKey: siriSelected ? "" : hidStatus.key,
             readyProfileIDs: readyProfileIDs,
             hidStatusByProfileID: hidStatusByProfileID
         )
         let warning = Self.voiceKeyCompatibilityWarning(
             remoteConnected: isConnected,
-            isAppleSiriRemote: settings.selectedRemoteProfile?.model.isAppleSiriRemote == true &&
-                readyBluetoothBridges.isEmpty,
+            isAppleSiriRemote: siriSelected && !hasReadyNonSiriBluetoothBridge,
             hidStatusKey: effectiveHIDStatusKey,
             voiceShortcutStatusKey: voiceShortcutStatus.key,
             karabinerRunning: HIDRemoteMonitor.isKarabinerElementsRunning()

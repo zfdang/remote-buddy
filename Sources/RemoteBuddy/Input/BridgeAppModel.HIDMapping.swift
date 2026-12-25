@@ -59,30 +59,15 @@ extension BridgeAppModel {
         }
         pendingHIDServiceMappingRefresh = false
         requestNextHIDPermissionIfNeeded()
-        if settings.selectedRemoteProfile?.model.isATVVRemote == true {
-            // ATVV remotes have no native Fn, while Xiaomi/T1 HID services still need
-            // their global UserKeyMapping policy while this card is selected.
-            let atvvPowerKeySuppressed = applyVoiceFunctionMapping(
-                neutralizeVoiceKey: shouldNeutralizeNativeVoiceKey,
-                suppressPowerKey: shouldSuppressPowerKey
-            )
-            voiceTapSession.setEnabled(needsTapController && accessibilityGranted)
-            startHIDMonitors(
-                powerKeySuppressed: atvvPowerKeySuppressed,
-                forceRestart: forceRestartMonitors,
-                permissionSnapshot: permissionSnapshot
-            )
-            if settings.selectedRemoteProfile?.model.isT1Remote == true ||
-                settings.selectedRemoteProfile?.model.isG10SProBT == true {
-                completeHIDMappingRecoveryIfNeeded()
-                if voiceFunctionMapper.lastApplyFailedVerification {
-                    scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
-                } else if !voiceFunctionMapper.hasMatchingServices {
-                    scheduleHIDMappingRecoveryIfNeeded()
-                }
-            }
-            refreshVoiceKeyCompatibilityWarning()
-            return
+
+        let readyATVVRemote = hasReadyATVVRemote
+        let configuredATVVRemote = hasConfiguredATVVRemote
+        let canEnableTapWithoutHardwareVoiceNeutralization =
+            readyATVVRemote || (configuredATVVRemote && !hasReadyHardwareVoiceKeyRemote && !hasConfiguredHardwareVoiceKeyRemote)
+        let hasActiveHardwareVoiceKeyTarget: () -> Bool = {
+            self.hasReadyHardwareVoiceKeyRemote
+                || self.voiceFunctionMapper.matchedFamilies.contains(.xiaomi)
+                || (!configuredATVVRemote && (self.hasConfiguredHardwareVoiceKeyRemote || self.settings.remoteDeviceProfiles.isEmpty))
         }
 
         let canFallbackVoiceKeyMode = Self.canFallbackVoiceKeyMode(
@@ -90,15 +75,17 @@ extension BridgeAppModel {
             allowVoiceKeyModeFallback: allowVoiceKeyModeFallback && !settings.voiceShortcutState.isSecondary
         )
         var powerKeySuppressed: Bool
+        var voiceMappingVerificationFailed = false
         if requiresOrderedVoiceFn {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
                 suppressPowerKey: shouldSuppressPowerKey
             )
             voiceTapSession.setEnabled(
-                needsTapController && accessibilityGranted && voiceFunctionMapper.isVoiceKeyNeutralized
+                needsTapController && accessibilityGranted &&
+                    (voiceFunctionMapper.isVoiceKeyNeutralized || canEnableTapWithoutHardwareVoiceNeutralization)
             )
-            if !voiceFunctionMapper.isVoiceKeyNeutralized {
+            if !voiceFunctionMapper.isVoiceKeyNeutralized, hasActiveHardwareVoiceKeyTarget() {
                 voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
                 AppLogger.shared.write("VOICE KEY ordered_fn waiting reason=native_key_not_neutralized")
             }
@@ -109,24 +96,31 @@ extension BridgeAppModel {
             )
             if voiceFunctionMapper.isVoiceKeyNeutralized {
                 voiceTapSession.setEnabled(true)
+            } else if !hasActiveHardwareVoiceKeyTarget() {
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
             } else if !canFallbackVoiceKeyMode, isStreaming {
                 AppLogger.shared.write(
                     "VOICE TAP mode_preserved reason=voice_active_mapping_failed"
                 )
             } else if !canFallbackVoiceKeyMode {
+                if canEnableTapWithoutHardwareVoiceNeutralization {
+                    voiceTapSession.setEnabled(true)
+                }
                 AppLogger.shared.write(
                     "VOICE TAP mode_preserved reason=voice_start_mapping_failed"
                 )
             } else if HIDMappingRecoveryPolicy.shouldPreserveTapPreferenceAfterMappingFailure(
                 hasMatchingServices: voiceFunctionMapper.hasMatchingServices
             ) {
-                voiceTapSession.setEnabled(false)
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
                 AppLogger.shared.write(
                     "VOICE TAP mode_pending_mapping reason=no_matching_service"
                 )
                 scheduleHIDMappingRecoveryIfNeeded()
             } else {
-                voiceTapSession.setEnabled(false)
+                voiceMappingVerificationFailed =
+                    voiceMappingVerificationFailed || voiceFunctionMapper.lastApplyFailedVerification
+                voiceTapSession.setEnabled(canEnableTapWithoutHardwareVoiceNeutralization)
                 powerKeySuppressed = applyVoiceFunctionMapping(
                     neutralizeVoiceKey: false,
                     suppressPowerKey: shouldSuppressPowerKey
@@ -145,7 +139,7 @@ extension BridgeAppModel {
                 neutralizeVoiceKey: true,
                 suppressPowerKey: shouldSuppressPowerKey
             )
-            if !voiceFunctionMapper.isVoiceKeyNeutralized {
+            if !voiceFunctionMapper.isVoiceKeyNeutralized, hasActiveHardwareVoiceKeyTarget() {
                 if voiceFunctionMapper.hasMatchingServices {
                     if isStreaming {
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
@@ -153,7 +147,7 @@ extension BridgeAppModel {
                             "VOICE KEY mode_preserved reason=voice_active_mapping_failed " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
                         )
-                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger {
+                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && !configuredATVVRemote {
                         settings.voiceKeyMode = .function
                         powerKeySuppressed = applyVoiceFunctionMapping(
                             neutralizeVoiceKey: false,
@@ -162,6 +156,20 @@ extension BridgeAppModel {
                         AppLogger.shared.write(
                             "VOICE KEY mode_fallback reason=voice_mapping_failed " +
                                 "mode=\(requestedVoiceKeyMode.rawValue)"
+                        )
+                    } else if canFallbackVoiceKeyMode && !settings.isTestingVoiceTrigger && configuredATVVRemote {
+                        voiceMappingVerificationFailed =
+                            voiceMappingVerificationFailed || voiceFunctionMapper.lastApplyFailedVerification
+                        powerKeySuppressed = applyVoiceFunctionMapping(
+                            neutralizeVoiceKey: false,
+                            suppressPowerKey: shouldSuppressPowerKey
+                        )
+                        voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
+                        AppLogger.shared.write(
+                            "VOICE KEY mode_preserved reason=atvv_remote_configured " +
+                                "mode=\(requestedVoiceKeyMode.rawValue) " +
+                                "hardware_fallback=\(voiceFunctionMapper.isApplied) " +
+                                "power_suppressed=\(powerKeySuppressed)"
                         )
                     } else {
                         voiceShortcutStatus = LocalizedMessage("voice_button.status.waiting")
@@ -211,22 +219,112 @@ extension BridgeAppModel {
             forceRestart: forceRestartMonitors,
             permissionSnapshot: permissionSnapshot
         )
-        completeHIDMappingRecoveryIfNeeded()
-        if voiceFunctionMapper.lastApplyFailedVerification {
+        let verificationFailed = voiceFunctionMapper.lastApplyFailedVerification || voiceMappingVerificationFailed
+        completeHIDMappingRecoveryIfNeeded(verificationFailed: verificationFailed)
+        if verificationFailed {
             scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
-        } else if !voiceFunctionMapper.hasMatchingServices {
+        } else if hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
         }
         refreshVoiceKeyCompatibilityWarning()
     }
 
-    func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
-        if settings.selectedRemoteProfile?.model.isGoogleRemote == true {
-            cancelHIDMappingRecovery(reason: "google_atvv_voice")
-            return
+    var readyBluetoothBridges: [BluetoothRemoteBridge] {
+        var candidateBridges = Array(connections.bridges.values)
+        if let discoveryBridge = connections.discoveryBridge {
+            candidateBridges.append(discoveryBridge)
         }
+        return candidateBridges.filter { bridge in
+            if case .ready = connections.states[ObjectIdentifier(bridge)] {
+                return true
+            }
+            return false
+        }
+    }
+
+    private func resolvedModel(for bridge: BluetoothRemoteBridge) -> RemoteModel? {
+        if let identifiedModel = bridge.identifiedModel, identifiedModel != .unknown {
+            return identifiedModel
+        }
+        if let profileID = remoteProfileID(for: bridge),
+           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
+           profile.model != .unknown {
+            return profile.model
+        }
+        return nil
+    }
+
+    var hasReadyNonSiriBluetoothBridge: Bool {
+        readyBluetoothBridges.contains { resolvedModel(for: $0)?.isAppleSiriRemote != true }
+    }
+
+    var hasReadyATVVRemote: Bool {
+        readyBluetoothBridges.contains { resolvedModel(for: $0)?.isATVVRemote == true }
+    }
+
+    private var hasConfiguredATVVRemote: Bool {
+        settings.remoteDeviceProfiles.contains { $0.model.isATVVRemote }
+    }
+
+    private var hasReadyHardwareVoiceKeyRemote: Bool {
+        readyBluetoothBridges.contains { bridge in
+            let model = resolvedModel(for: bridge) ?? .unknown
+            return RemoteCatalog.descriptor(for: model).hasHardwareVoiceKey
+        }
+    }
+
+    private var hasConfiguredHardwareVoiceKeyRemote: Bool {
+        settings.remoteDeviceProfiles.contains {
+            RemoteCatalog.descriptor(for: $0.model).hasHardwareVoiceKey
+        }
+    }
+
+    var readyNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
+        Set(readyBluetoothBridges.compactMap(nativeHIDMappingFamily(for:)))
+    }
+
+    /// Ready native-mapping families currently absent from `IOHIDEventSystem`.
+    /// Tracked per `RemoteHIDMappingFamily` rather than per-device count because one physical
+    /// remote can publish multiple `IOHIDEventService` entries without exposing a CoreBluetooth UUID.
+    var missingNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
+        readyNativeHIDMappingFamilies.subtracting(voiceFunctionMapper.appliedFamilies)
+    }
+
+    var hasMissingNativeHIDMappingServices: Bool {
+        !missingNativeHIDMappingFamilies.isEmpty
+    }
+
+    func nativeHIDMappingFamily(for bridge: BluetoothRemoteBridge) -> RemoteHIDMappingFamily? {
+        guard let model = resolvedModel(for: bridge) else {
+            return .xiaomi
+        }
+        return model.hidMappingFamily
+    }
+
+    /// Grants a fresh retry budget after a previous missing-service or verification-failure
+    /// recovery exhausted, e.g. when a native remote becomes ready or a late HID candidate arrives.
+    func resetExhaustedMissingHIDMappingRecoveryIfNeeded() {
+        guard hidMappingRecoveryWorkItem == nil else { return }
+        if hidMappingRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count {
+            hidMappingRecoveryAttempt = 0
+            hidMappingRecoveryExhaustedLogged = false
+        }
+        if hidVerificationRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count {
+            hidVerificationRecoveryAttempt = 0
+        }
+    }
+
+    func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
         guard !audio.suspensionState.suspendsHIDMonitoring else {
             cancelHIDMappingRecovery(reason: "system_suspended")
+            return
+        }
+        let readyNativeFamilies = readyNativeHIDMappingFamilies
+        let missingNativeFamilies = missingNativeHIDMappingFamilies
+        if !verificationFailed, readyNativeFamilies.isEmpty {
+            if hidVerificationRecoveryAttempt == 0 {
+                cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
+            }
             return
         }
         if verificationFailed {
@@ -244,19 +342,23 @@ extension BridgeAppModel {
             delay = HIDMappingRecoveryPolicy.retryDelay(
                 forAttempt: hidMappingRecoveryAttempt,
                 started: started,
-                readyBridgeCount: readyBluetoothBridgeCount,
-                hasMatchingServices: voiceFunctionMapper.hasMatchingServices
+                readyBridgeCount: readyNativeFamilies.count,
+                hasMatchingServices: missingNativeFamilies.isEmpty
             )
         }
+        let missingFamiliesText = missingNativeFamilies.map(\.rawValue).sorted().joined(separator: ",")
         guard let delay else {
             if !verificationFailed,
                started,
-               readyBluetoothBridgeCount > 0,
-               !voiceFunctionMapper.hasMatchingServices,
-               hidMappingRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count {
+               !readyNativeFamilies.isEmpty,
+               !missingNativeFamilies.isEmpty,
+               hidMappingRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count,
+               !hidMappingRecoveryExhaustedLogged {
+                hidMappingRecoveryExhaustedLogged = true
                 AppLogger.shared.write(
                     "HID MAPPING RECOVERY exhausted attempts=\(hidMappingRecoveryAttempt) " +
-                        "ready_bridges=\(readyBluetoothBridgeCount)"
+                        "ready_bridges=\(readyNativeFamilies.count) " +
+                        "missing_families=\(missingFamiliesText)"
                 )
             } else if verificationFailed,
                       started,
@@ -295,8 +397,8 @@ extension BridgeAppModel {
                     return
                 }
             } else {
-                guard self.readyBluetoothBridgeCount > 0,
-                      !self.voiceFunctionMapper.hasMatchingServices else {
+                guard !self.readyNativeHIDMappingFamilies.isEmpty,
+                      self.hasMissingNativeHIDMappingServices else {
                     self.cancelHIDMappingRecovery(reason: "conditions_changed")
                     return
                 }
@@ -306,13 +408,15 @@ extension BridgeAppModel {
                 self.pendingHIDServiceMappingRefresh = true
                 return
             }
+            let currentMissing = self.missingNativeHIDMappingFamilies.map(\.rawValue).sorted().joined(separator: ",")
             AppLogger.shared.write(
                 "HID MAPPING RECOVERY applying attempt=\(attempt) " +
                     "verification_failed=\(verificationFailed) " +
-                    "ready_bridges=\(self.readyBluetoothBridgeCount)"
+                    "ready_bridges=\(self.readyNativeHIDMappingFamilies.count) " +
+                    "missing_families=\(currentMissing)"
             )
             self.applyHIDSettings()
-            if !verificationFailed, !self.voiceFunctionMapper.hasMatchingServices {
+            if !verificationFailed, self.hasMissingNativeHIDMappingServices {
                 self.scheduleHIDMappingRecoveryIfNeeded()
             }
         }
@@ -320,16 +424,20 @@ extension BridgeAppModel {
         AppLogger.shared.write(
             "HID MAPPING RECOVERY scheduled attempt=\(attempt) " +
                 "verification_failed=\(verificationFailed) " +
-                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyBluetoothBridgeCount)"
+                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyNativeFamilies.count) " +
+                "missing_families=\(missingFamiliesText)"
         )
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+        scheduleHIDMappingRecovery(delay, workItem)
     }
 
-    private func completeHIDMappingRecoveryIfNeeded() {
-        guard voiceFunctionMapper.hasMatchingServices else { return }
-        if voiceFunctionMapper.lastApplyFailedVerification {
+    private func completeHIDMappingRecoveryIfNeeded(verificationFailed: Bool) {
+        guard voiceFunctionMapper.hasMatchingServices,
+              !hasMissingNativeHIDMappingServices
+        else { return }
+        if verificationFailed {
             if hidMappingRecoveryAttempt > 0 {
                 hidMappingRecoveryAttempt = 0
+                hidMappingRecoveryExhaustedLogged = false
                 if hidVerificationRecoveryAttempt == 0, hidMappingRecoveryWorkItem != nil {
                     hidMappingRecoveryGeneration &+= 1
                     hidMappingRecoveryWorkItem?.cancel()
@@ -348,6 +456,7 @@ extension BridgeAppModel {
         hidMappingRecoveryWorkItem?.cancel()
         hidMappingRecoveryWorkItem = nil
         hidMappingRecoveryAttempt = 0
+        hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
         AppLogger.shared.write(
             "HID MAPPING RECOVERY completed attempts=\(attempts) " +
@@ -363,6 +472,7 @@ extension BridgeAppModel {
         hidMappingRecoveryWorkItem?.cancel()
         hidMappingRecoveryWorkItem = nil
         hidMappingRecoveryAttempt = 0
+        hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
         AppLogger.shared.write(
             "HID MAPPING RECOVERY cancelled reason=\(reason) attempts=\(attempts)"
@@ -508,6 +618,7 @@ extension BridgeAppModel {
         btleLogMonitors.removeAll()
         vendorGATTMonitors.removeAll()
         discoveryHIDMonitor = nil
+        hidStatusByProfileID.removeAll()
         remoteInput.activeRemoteButtons = []
         remoteInput.lastObservedRemoteButtonReport = nil
         synchronizeBTLEServerLogSource()
@@ -945,9 +1056,11 @@ extension BridgeAppModel {
             if let applyMappings {
                 applyMappings()
             } else {
+                resetExhaustedMissingHIDMappingRecoveryIfNeeded()
                 applyHIDSettings()
             }
-        } else if applyMappings == nil, !voiceFunctionMapper.hasMatchingServices {
+        } else if applyMappings == nil, hasMissingNativeHIDMappingServices {
+            resetExhaustedMissingHIDMappingRecoveryIfNeeded()
             scheduleHIDMappingRecoveryIfNeeded()
         }
     }
@@ -1040,11 +1153,22 @@ extension BridgeAppModel {
         }
         monitor.onStatus = { [weak self, weak monitor] value in
             guard let self, let monitor else { return }
-            if self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true {
+            if let profileID = monitor.profileID {
+                self.hidStatusByProfileID[profileID] = value
+            }
+            let siriSelected = self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
+            if siriSelected && !self.hasReadyNonSiriBluetoothBridge {
                 return
             }
-            if monitor.profileID == self.settings.selectedRemoteProfileID || monitor.profileID == nil {
+            let isReadyBridgeMonitor = monitor.profileID.map { profileID in
+                self.readyBluetoothBridges.contains { self.remoteProfileID(for: $0) == profileID }
+            } ?? false
+            let isSelectedOrDiscovery = monitor.profileID == self.settings.selectedRemoteProfileID ||
+                monitor.profileID == nil
+            if isSelectedOrDiscovery || (siriSelected && isReadyBridgeMonitor) {
                 self.hidStatus = value
+            }
+            if isSelectedOrDiscovery || isReadyBridgeMonitor {
                 self.refreshVoiceKeyCompatibilityWarning()
                 self.refreshRuntimePermissionDiagnosis(trigger: "hid_status")
             }

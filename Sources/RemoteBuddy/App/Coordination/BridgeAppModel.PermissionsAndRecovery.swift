@@ -221,11 +221,36 @@ extension BridgeAppModel {
         refreshRuntimePermissionDiagnosis(trigger: "user_recheck")
     }
 
+    nonisolated static func effectiveCompatibilityHIDStatusKey(
+        selectedHIDStatusKey: String,
+        readyProfileIDs: Set<UUID>,
+        hidStatusByProfileID: [UUID: LocalizedMessage]
+    ) -> String {
+        var foundGenericExclusiveAccess = false
+        for profileID in readyProfileIDs {
+            guard let statusKey = hidStatusByProfileID[profileID]?.key else { continue }
+            if statusKey == "button_mapping.error.exclusive_access.karabiner" {
+                return statusKey
+            }
+            if statusKey == "button_mapping.error.exclusive_access" {
+                foundGenericExclusiveAccess = true
+            }
+        }
+        return foundGenericExclusiveAccess ? "button_mapping.error.exclusive_access" : selectedHIDStatusKey
+    }
+
     func refreshVoiceKeyCompatibilityWarning() {
+        let siriSelected = settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
+        let readyProfileIDs = Set(readyBluetoothBridges.compactMap(remoteProfileID(for:)))
+        let effectiveHIDStatusKey = Self.effectiveCompatibilityHIDStatusKey(
+            selectedHIDStatusKey: siriSelected ? "" : hidStatus.key,
+            readyProfileIDs: readyProfileIDs,
+            hidStatusByProfileID: hidStatusByProfileID
+        )
         let warning = Self.voiceKeyCompatibilityWarning(
             remoteConnected: isConnected,
-            isAppleSiriRemote: settings.selectedRemoteProfile?.model.isAppleSiriRemote == true,
-            hidStatusKey: hidStatus.key,
+            isAppleSiriRemote: siriSelected && !hasReadyNonSiriBluetoothBridge,
+            hidStatusKey: effectiveHIDStatusKey,
             voiceShortcutStatusKey: voiceShortcutStatus.key,
             karabinerRunning: HIDRemoteMonitor.isKarabinerElementsRunning()
         )

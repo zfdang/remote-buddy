@@ -52,6 +52,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         set { devicePresentation.connectionStatus = newValue }
     }
     @Published var hidStatus = LocalizedMessage("button_mapping.status.disabled")
+    var hidStatusByProfileID: [UUID: LocalizedMessage] = [:]
     @Published var hidFilterFailureState: HIDFilterFailureState = .none
     @Published var runtimePermissionIssue: RuntimePermissionIssue?
     @Published var runtimePermissionIssueUpdatedAt: Date?
@@ -397,7 +398,11 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var hidFilterRetryWorkItem: DispatchWorkItem?
     var hidFilterRetryToken: UUID?
     var hidMappingRecoveryWorkItem: DispatchWorkItem?
+    var scheduleHIDMappingRecovery: (TimeInterval, DispatchWorkItem) -> Void = { delay, workItem in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
     var hidMappingRecoveryAttempt = 0
+    var hidMappingRecoveryExhaustedLogged = false
     var hidVerificationRecoveryAttempt = 0
     var hidMappingRecoveryGeneration: UInt64 = 0
     lazy var audioHardwareListener = Self.makeAudioHardwareListener(owner: self)

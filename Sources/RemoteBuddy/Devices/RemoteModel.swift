@@ -66,6 +66,20 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         return family == .googleATVV || family == .t1Remote || family == .g10sProBT
     }
 
+    /// The `RemoteHIDKeyMapper` native `UserKeyMapping` family required by this model,
+    /// or `nil` when the remote does not use system-level `UserKeyMapping` overrides.
+    var hidMappingFamily: RemoteHIDMappingFamily? {
+        switch self {
+        case .rc001, .rc003, .unknown:
+            return .xiaomi
+        case .t1Remote, .g10sProBT:
+            return .t1Remote
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote,
+             .appleSiriRemoteA2854, .appleSiriRemoteA2540:
+            return nil
+        }
+    }
+
     /// 按 DIS 型号串识别型号。规则集中在 `RemoteCatalog`。
     static func identified(by modelNumber: String) -> RemoteModel? {
         RemoteCatalog.model(matchingDISModelNumber: modelNumber)

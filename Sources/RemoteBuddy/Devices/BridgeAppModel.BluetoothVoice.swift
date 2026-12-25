@@ -149,7 +149,7 @@ extension BridgeAppModel {
             "reapply=\(reapplyMappings)")
         if reapplyMappings {
             applyHIDSettings(allowVoiceKeyModeFallback: false)
-        } else if !voiceFunctionMapper.hasMatchingServices {
+        } else if hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
         }
         guard Self.canStartBluetoothVoice(
@@ -821,6 +821,17 @@ extension BridgeAppModel {
         settings.updateRemoteProfileModel(profileID, model: model)
         learnSelectedRemoteHIDIdentity(bridge)
         refreshRemoteDeviceNames(reason: .connection)
+        if case .ready = connections.states[ObjectIdentifier(bridge)] {
+            if hasMissingNativeHIDMappingServices {
+                scheduleHIDMappingRecoveryIfNeeded()
+            } else if hidVerificationRecoveryAttempt == 0 {
+                cancelHIDMappingRecovery(
+                    reason: readyNativeHIDMappingFamilies.isEmpty
+                        ? "no_native_mapping_ready_remote"
+                        : "all_ready_native_families_matched"
+                )
+            }
+        }
     }
 
     func bluetoothBridge(
@@ -928,11 +939,15 @@ extension BridgeAppModel {
             currentState: state
         )
         connections.states[bridgeObjectID] = state
+        var disconnectedProfileID: UUID?
         if case .ready = state {
             _ = registerBluetoothBridgeIfNeeded(bridge)
             learnSelectedRemoteHIDIdentity(bridge)
             if !audio.suspensionState.isSuspended { voiceTapSession.resume() }
             if shouldReapplyHIDSettings {
+                if nativeHIDMappingFamily(for: bridge) != nil {
+                    resetExhaustedMissingHIDMappingRecoveryIfNeeded()
+                }
                 applyHIDSettings()
                 if let identifier = bluetoothIdentifier(for: bridge) {
                     btleServerReportLogSource?.notifyPeripheralReconnected(identifier)
@@ -941,7 +956,7 @@ extension BridgeAppModel {
             }
         } else {
             voiceFunctionMapper.pruneAppliedServices()
-            if readyBluetoothBridgeCount == 0 {
+            if !hasMissingNativeHIDMappingServices, hidVerificationRecoveryAttempt == 0 {
                 cancelHIDMappingRecovery(reason: "bluetooth_not_ready")
             }
             let identifier = bluetoothIdentifier(for: bridge)
@@ -958,8 +973,10 @@ extension BridgeAppModel {
                     )
                 }
                 if let profileID = settings.profileID(forBluetoothIdentifier: identifier) {
+                    disconnectedProfileID = profileID
                     remoteBatteryLevels.removeValue(forKey: profileID)
                     remotePowerStates.removeValue(forKey: profileID)
+                    hidStatusByProfileID.removeValue(forKey: profileID)
                     if let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
                        let fingerprint = profile.hidFingerprint {
                         hidMonitors[fingerprint]?.releaseVendorGATTInteractions()
@@ -994,6 +1011,10 @@ extension BridgeAppModel {
             }
         }
         refreshBluetoothPresentation()
+        if let disconnectedProfileID, disconnectedProfileID == settings.selectedRemoteProfileID {
+            syncSelectedHIDStatusForCurrentProfile()
+        }
+        refreshVoiceKeyCompatibilityWarning()
         if case .ready = state { refreshRemoteDeviceNames(reason: .connection) }
         if isConnected {
             if !audio.suspensionState.isSuspended { voiceTapSession.resume() }

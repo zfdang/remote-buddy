@@ -261,10 +261,33 @@ final class RemoteHIDKeyMapper {
     private(set) var powerSuppressedLocationIDs: Set<UInt32>?
     private(set) var isVoiceKeyNeutralized = false
     private(set) var matchedServiceCount = 0
+    private(set) var matchedFamilies: Set<RemoteHIDMappingFamily> = []
+    private(set) var appliedFamilies: Set<RemoteHIDMappingFamily> = []
     private(set) var lastApplyFailedVerification = false
 
     var hasMatchingServices: Bool {
         matchedServiceCount > 0
+    }
+
+    private func recordMatchedServices(_ services: [RemoteHIDMappingService]) {
+        matchedServiceCount = services.count
+        matchedFamilies = Set(services.map(\.family))
+    }
+
+    private static func fullyAppliedFamilies(
+        in services: [RemoteHIDMappingService],
+        appliedRegistryIDs: Set<UInt64>
+    ) -> Set<RemoteHIDMappingFamily> {
+        let matchedCountsByFamily = services.reduce(into: [RemoteHIDMappingFamily: Int]()) {
+            $0[$1.family, default: 0] += 1
+        }
+        let appliedCountsByFamily = services.reduce(into: [RemoteHIDMappingFamily: Int]()) { counts, service in
+            guard let registryID = service.registryID, appliedRegistryIDs.contains(registryID) else { return }
+            counts[service.family, default: 0] += 1
+        }
+        return Set(matchedCountsByFamily.compactMap { family, count in
+            count > 0 && appliedCountsByFamily[family] == count ? family : nil
+        })
     }
 
     private func matchingServices() -> [RemoteHIDMappingService] {
@@ -301,6 +324,10 @@ final class RemoteHIDKeyMapper {
 
         // Prune vanished service IDs so a reconnecting device cannot reuse stale readiness.
         appliedConfiguration?.serviceRegistryIDs = liveRegistryIDs
+        appliedFamilies = Self.fullyAppliedFamilies(
+            in: services,
+            appliedRegistryIDs: liveRegistryIDs
+        )
         return .upToDate
     }
 
@@ -313,11 +340,21 @@ final class RemoteHIDKeyMapper {
         requiresT1VoiceKeySuppression: Bool = false
     ) -> Bool {
         let services = matchingServices()
+        recordMatchedServices(services)
         guard expectedPowerKeySuppression || expectedVoiceKeyNeutralization ||
                 requiresT1VoiceKeySuppression || services.contains(where: { $0.family == .t1Remote }) else {
+            if services.isEmpty {
+                resetAppliedState()
+            } else if let applied = appliedConfiguration {
+                appliedFamilies = Self.fullyAppliedFamilies(
+                    in: services,
+                    appliedRegistryIDs: applied.serviceRegistryIDs
+                )
+            } else {
+                appliedFamilies = []
+            }
             return true
         }
-        matchedServiceCount = services.count
         if requiresT1VoiceKeySuppression, !services.contains(where: { $0.family == .t1Remote }) {
             resetAppliedState()
             return false
@@ -332,6 +369,7 @@ final class RemoteHIDKeyMapper {
             neutralizeVoiceKey: expectedVoiceKeyNeutralization
         ) {
         case .upToDate:
+            appliedFamilies = matchedFamilies
             return true
         case .noServices, .needsReapply:
             // Reset all applied flags (isApplied, power-key suppression, neutralization,
@@ -344,18 +382,29 @@ final class RemoteHIDKeyMapper {
     /// Returns whether currently attached HID services require reapplying key mappings.
     func needsReapply(suppressPowerKey: Bool, neutralizeVoiceKey: Bool) -> Bool {
         let services = matchingServices()
-        matchedServiceCount = services.count
-        return evaluateAppliedServices(
+        recordMatchedServices(services)
+        switch evaluateAppliedServices(
             services,
             suppressPowerKey: suppressPowerKey,
             neutralizeVoiceKey: neutralizeVoiceKey
-        ) == .needsReapply
+        ) {
+        case .upToDate:
+            return false
+        case .noServices:
+            resetAppliedState()
+            return false
+        case .needsReapply:
+            appliedFamilies = appliedConfiguration.map {
+                Self.fullyAppliedFamilies(in: services, appliedRegistryIDs: $0.serviceRegistryIDs)
+            } ?? []
+            return true
+        }
     }
 
     /// Removes vanished HID services from cached applied state when a Bluetooth bridge leaves `.ready`.
     func pruneAppliedServices() {
         let services = matchingServices()
-        matchedServiceCount = services.count
+        recordMatchedServices(services)
         guard !services.isEmpty, var applied = appliedConfiguration else {
             resetAppliedState()
             return
@@ -366,6 +415,10 @@ final class RemoteHIDKeyMapper {
             resetAppliedState()
         } else {
             appliedConfiguration = applied
+            appliedFamilies = Self.fullyAppliedFamilies(
+                in: services,
+                appliedRegistryIDs: applied.serviceRegistryIDs
+            )
             if let suppressedLocations = powerSuppressedLocationIDs {
                 let liveLocations = suppressedLocations.intersection(services.compactMap(\.locationID))
                 powerSuppressedLocationIDs = liveLocations.isEmpty ? nil : liveLocations
@@ -454,10 +507,14 @@ final class RemoteHIDKeyMapper {
         neutralizeVoiceKey: Bool = false
     ) -> Bool {
         lastApplyFailedVerification = false
-        guard bootID != nil else { resetAppliedState(); return false }
+        guard bootID != nil else {
+            recordMatchedServices([])
+            resetAppliedState()
+            return false
+        }
         let services = matchingServices()
         let matchedCount = services.count
-        matchedServiceCount = matchedCount
+        recordMatchedServices(services)
         guard matchedCount > 0 else {
             resetAppliedState()
             AppLogger.shared.write(
@@ -607,6 +664,10 @@ final class RemoteHIDKeyMapper {
         } else {
             appliedConfiguration = nil
         }
+        appliedFamilies = Self.fullyAppliedFamilies(
+            in: services,
+            appliedRegistryIDs: appliedRegistryIDs
+        )
         isApplied = neutralizeVoiceKey ? allTargetsApplied : appliedCount > 0
         isVoiceKeyNeutralized = neutralizeVoiceKey && allTargetsApplied
         if suppressPowerKey, !fullySuppressedLocations.isEmpty {
@@ -716,6 +777,7 @@ final class RemoteHIDKeyMapper {
 
     private func resetAppliedState() {
         appliedConfiguration = nil
+        appliedFamilies = []
         isApplied = false
         isPowerKeySuppressed = false
         powerSuppressedLocationIDs = nil

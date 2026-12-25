@@ -2,13 +2,17 @@ import CoreBluetooth
 import Foundation
 
 enum BluetoothBatteryLevelPolicy {
+    static func clampPercentage(_ value: Int) -> Int {
+        min(max(value, 0), 100)
+    }
+
     /// The BLE Battery Level characteristic (0x2A19) carries one percentage byte.
-    /// Some remotes report 0 followed by values above 100 on connect; those are not
-    /// valid percentages and must not be clamped into a fake 0%/100% display.
+    /// Some remotes report values outside 0...100 (e.g. G10S Pro BT reporting 110–112
+    /// when full); clamp single-byte readings into 0...100 while preserving the raw byte
+    /// in logs via `diagnosticDescription`.
     static func decodePercentage(_ data: Data) -> Int? {
         guard data.count == 1, let raw = data.first else { return nil }
-        let value = Int(raw)
-        return (1...100).contains(value) ? value : nil
+        return clampPercentage(Int(raw))
     }
 
     /// Keeps the raw byte and payload length in the log so non-standard battery

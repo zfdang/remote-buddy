@@ -750,11 +750,14 @@ extension BluetoothRemoteBridge {
                 )
                 return
             }
+            let isCaptureModeRemote = prefersCaptureModeMicrophoneOpen ||
+                settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: deviceIdentifier)
             if !streaming,
                !answersHostOpen,
                incomingInteraction == 0x03,
                hostMicrophoneOpenSentAt == nil,
                lastVoiceStopReason == .remoteNotification,
+               isCaptureModeRemote,
                G9N9NSmartToggleState.isShortTapStopEcho(
                    lastStopAt: lastVoiceStopAt,
                    now: nowUptime()

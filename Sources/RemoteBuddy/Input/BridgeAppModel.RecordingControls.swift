@@ -443,6 +443,7 @@ extension BridgeAppModel {
     ) {
         guard smartToggle.isActive else { return }
         let bridge = smartToggle.bridge
+        bridge?.awaitingShortTapEchoStop = false
         clearG9N9NSmartToggleState(reason: reason)
         if requestClose {
             _ = bridge?.requestMicrophoneClose()

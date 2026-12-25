@@ -2558,6 +2558,54 @@ struct G9N9NSmartToggleTests {
         #expect(oCommands() == [Data([0x0C, 0x00])])
     }
 
+    @Test func playbackModeFastSecondPressIsNotIgnoredAsEchoAndCaptureAbortClearsEchoFlag() async throws {
+        // 1. Playback-mode remote (prefersCaptureModeMicrophoneOpen == false):
+        //    04 03 02 arriving 89 ms after short-tap 00 02 is a real second press, not an echo.
+        let playbackFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (pModel, pBridge, pClock, flushP, _, _, pKeyEdges) = playbackFixture
+        defer {
+            pModel.started = false
+            pBridge.stop()
+        }
+
+        pBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x53]))
+        await flushP()
+        pClock.advance(to: 1_210)
+        pBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushP()
+        #expect(pModel.smartToggle.isAwaitingReopen)
+
+        pClock.advance(to: 1_299)
+        pBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x54]))
+        await flushP()
+        #expect(!pBridge.awaitingShortTapEchoStop)
+        #expect(!pModel.smartToggle.isActive)
+        #expect(pKeyEdges() == [true, false])
+
+        // 2. Capture-mode remote: aborting smart-toggle while awaitingShortTapEchoStop is set
+        //    must clear the flag so a later 00 02 is not swallowed.
+        let captureFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (cModel, cBridge, cClock, flushC, _, _, _) = captureFixture
+        defer {
+            cModel.started = false
+            cBridge.stop()
+        }
+        cBridge.prefersCaptureModeMicrophoneOpen = true
+
+        cBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x38]))
+        await flushC()
+        cClock.advance(to: 1_050)
+        cBridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushC()
+        cClock.advance(to: 1_070)
+        cBridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x39]))
+        await flushC()
+        #expect(cBridge.awaitingShortTapEchoStop)
+
+        cModel.abortG9N9NSmartToggleSession(reason: "test_abort", requestClose: false)
+        #expect(!cBridge.awaitingShortTapEchoStop)
+    }
+
     @Test func simulateReadyAfterStopSurvivesQueuedEngineTeardown() {
         let output = VirtualAudioOutput()
         let device = AudioDeviceInfo(

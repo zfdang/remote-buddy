@@ -612,6 +612,126 @@ struct ActionFeedbackTests {
         #expect(center.presentation?.kind == .failure)
         #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
     }
+
+    @Test @MainActor func shortcutSequenceAsyncFeedbackReportsDelayDisplayNameAndTypedFailures() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.applicationLanguage = .english
+        settings.hideAllActionFeedback = false
+        settings.hideSuccessActionFeedback = false
+        let localization = LocalizationStore(settings: settings)
+
+        let first = StandaloneKeyboardModifier.leftCommand.shortcut
+        let second = StandaloneKeyboardModifier.function.shortcut
+        let immediateAction = ConfiguredButtonAction(
+            action: .customShortcutSequence,
+            shortcut: first,
+            secondaryShortcut: second,
+            secondaryShortcutDelayMs: 0
+        )
+        let delayedAction = ConfiguredButtonAction(
+            action: .customShortcutSequence,
+            shortcut: first,
+            secondaryShortcut: second,
+            secondaryShortcutDelayMs: 50
+        )
+        #expect(!immediateAction.feedbackDisplayName(using: localization).contains("0ms"))
+        #expect(delayedAction.feedbackDisplayName(using: localization).contains("→ 50ms →"))
+
+        let center = ActionFeedbackCenter(now: Date.init, log: { _ in }, pasteboardWriter: { _ in true })
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.actionFeedbackCenter = center
+
+        // Missing step fails synchronously with configurationUnavailable.
+        #expect(!model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .customShortcutSequence, shortcut: first, secondaryShortcut: nil),
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false }
+        ))
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.configuration_unavailable.context"))
+        center.dismiss()
+
+        // Async delayed sequence waits for Step 2 before reporting success.
+        var scheduledBlocks: [() -> Void] = []
+        let startedSuccess = model.performExternalConfiguredAction(
+            delayedAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { _, _, _ in true },
+            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+            sequenceGate: ApplicationFocusRequestGate()
+        )
+        #expect(startedSuccess)
+        #expect(center.presentation == nil)
+        #expect(scheduledBlocks.count == 1)
+        scheduledBlocks.removeFirst()()
+        #expect(center.presentation?.kind == .success)
+        #expect(center.presentation?.title.contains("50ms") == true)
+        center.dismiss()
+
+        // Secure Input appearing during the delay surfaces shortcut_not_delivered.
+        var secureInput = false
+        var trusted = true
+        let startedSecureInput = model.performExternalConfiguredAction(
+            delayedAction,
+            accessibilityTrusted: { trusted },
+            secureInputEnabled: { secureInput },
+            keyStatePoster: { _, _, _ in true },
+            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+            sequenceGate: ApplicationFocusRequestGate()
+        )
+        #expect(startedSecureInput)
+        #expect(center.presentation == nil)
+        secureInput = true
+        scheduledBlocks.removeFirst()()
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.shortcut_not_delivered.context"))
+        center.dismiss()
+
+        // Accessibility revocation during the delay surfaces permission_denied.
+        secureInput = false
+        let startedPermission = model.performExternalConfiguredAction(
+            delayedAction,
+            accessibilityTrusted: { trusted },
+            secureInputEnabled: { secureInput },
+            keyStatePoster: { _, _, _ in true },
+            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+            sequenceGate: ApplicationFocusRequestGate()
+        )
+        #expect(startedPermission)
+        trusted = false
+        scheduledBlocks.removeFirst()()
+        #expect(center.presentation?.kind == .failure)
+        #expect(center.presentation?.context == localization.text("action_feedback.failure.permission_denied.context"))
+        center.dismiss()
+
+        // Retriggering supersedes the pending Step 2 without surfacing a false failure banner.
+        trusted = true
+        let sharedGate = ApplicationFocusRequestGate()
+        let firstRetriggerStarted = model.performExternalConfiguredAction(
+            delayedAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { _, _, _ in true },
+            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+            sequenceGate: sharedGate
+        )
+        let secondRetriggerStarted = model.performExternalConfiguredAction(
+            delayedAction,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyStatePoster: { _, _, _ in true },
+            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+            sequenceGate: sharedGate
+        )
+        #expect(firstRetriggerStarted)
+        #expect(secondRetriggerStarted)
+        #expect(scheduledBlocks.count == 2)
+        scheduledBlocks[0]()
+        #expect(center.presentation == nil)
+        scheduledBlocks[1]()
+        #expect(center.presentation?.kind == .success)
+    }
 }
 
 @Suite("Remote input presentation")

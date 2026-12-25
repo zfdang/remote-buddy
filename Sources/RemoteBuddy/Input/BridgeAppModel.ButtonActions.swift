@@ -27,7 +27,12 @@ extension BridgeAppModel {
         directPhraseInserter: ((
             String,
             @escaping @MainActor @Sendable (String) -> Void
-        ) -> Bool)? = nil
+        ) -> Bool)? = nil,
+        keyStatePoster: @escaping KeyboardInjector.KeyStatePoster = KeyboardInjector.postKeyState,
+        sequenceDelayScheduler: KeyboardInjector.SequenceDelayScheduler = { delay, work in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        },
+        sequenceGate: ApplicationFocusRequestGate? = nil
     ) -> Bool {
         let operationID = UUID().uuidString
         let startedAt = DispatchTime.now().uptimeNanoseconds
@@ -64,7 +69,10 @@ extension BridgeAppModel {
         }
         let isAsyncAppLaunch = sender == nil && canOpenApp
         let isAsyncTextSnippet = sender == nil && configured.action == .textSnippet
-        let isAsyncFeedback = isAsyncAppLaunch || isAsyncTextSnippet
+        let isAsyncShortcutSequence = sender == nil
+            && configured.action == .customShortcutSequence
+            && configured.effectiveSecondaryShortcutDelayMs > 0
+        let isAsyncFeedback = isAsyncAppLaunch || isAsyncTextSnippet || isAsyncShortcutSequence
         let feedbackGate = ActionFeedbackCompletionGate()
         let presentsSuccess = !settings.hideAllActionFeedback
             && !settings.hideSuccessActionFeedback
@@ -147,7 +155,12 @@ extension BridgeAppModel {
                 return false
             }
         }
-        if configured.action == .customShortcut, configured.shortcut == nil {
+        if configured.action == .customShortcut || configured.action == .customShortcutSequence,
+           configured.shortcut == nil {
+            record(.failure(.configurationUnavailable), nil, nil)
+            return false
+        }
+        if configured.action == .customShortcutSequence, configured.secondaryShortcut == nil {
             record(.failure(.configurationUnavailable), nil, nil)
             return false
         }
@@ -178,6 +191,28 @@ extension BridgeAppModel {
                     succeeded ? nil : failureHandlers(),
                     nil
                 )
+            }
+        }
+        let sequenceCompletion: @Sendable (KeyboardInjector.ShortcutSequenceOutcome) -> Void = { outcome in
+            let handle: @MainActor @Sendable () -> Void = {
+                guard isAsyncShortcutSequence else { return }
+                switch outcome {
+                case .succeeded:
+                    record(.success, nil, nil)
+                case .blockedBySecureInput:
+                    record(.failure(.shortcutNotDelivered), failureHandlers(), nil)
+                case .permissionDenied:
+                    record(.failure(.permissionDenied), failureHandlers(), nil)
+                case .superseded:
+                    record(.cancelled, nil, nil)
+                case .failed:
+                    record(.failure(.executionFailed), failureHandlers(), nil)
+                }
+            }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { handle() }
+            } else {
+                DispatchQueue.main.async { handle() }
             }
         }
         let handled: Bool
@@ -213,6 +248,8 @@ extension BridgeAppModel {
             handled = KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
+                secondaryShortcut: configured.secondaryShortcut,
+                secondaryShortcutDelayMs: configured.effectiveSecondaryShortcutDelayMs,
                 shortcutDeliveryMode: configured.effectiveShortcutDeliveryMode,
                 applicationProfile: applicationProfile,
                 applicationURL: presetApplicationURL,
@@ -222,7 +259,11 @@ extension BridgeAppModel {
                 customApplicationOpener: customApplicationOpener,
                 urlString: configured.urlString,
                 accessibilityTrusted: accessibilityTrusted,
-                secureInputEnabled: secureInputEnabled
+                secureInputEnabled: secureInputEnabled,
+                keyStatePoster: keyStatePoster,
+                sequenceCompletion: sequenceCompletion,
+                sequenceDelayScheduler: sequenceDelayScheduler,
+                sequenceGate: sequenceGate
             )
         }
         if !handled {

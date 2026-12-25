@@ -43,6 +43,8 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonBindings: [String: ButtonAction]
     var buttonShortcuts: [String: CustomKeyboardShortcut]
     var buttonShortcutDeliveryModes: [String: ShortcutDeliveryMode]?
+    var buttonSecondaryShortcuts: [String: CustomKeyboardShortcut]?
+    var buttonSecondaryShortcutDelaysMs: [String: Int]?
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
@@ -53,6 +55,8 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonBindings
         case buttonShortcuts
         case buttonShortcutDeliveryModes
+        case buttonSecondaryShortcuts
+        case buttonSecondaryShortcutDelaysMs
         case buttonApplicationProfileIDs
         case buttonURLs
         case buttonPhraseTexts
@@ -68,6 +72,14 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonShortcutDeliveryModes = try container.decodeIfPresent(
             [String: ShortcutDeliveryMode].self,
             forKey: .buttonShortcutDeliveryModes
+        )
+        buttonSecondaryShortcuts = try container.decodeIfPresent(
+            [String: CustomKeyboardShortcut].self,
+            forKey: .buttonSecondaryShortcuts
+        )
+        buttonSecondaryShortcutDelaysMs = try container.decodeIfPresent(
+            [String: Int].self,
+            forKey: .buttonSecondaryShortcutDelaysMs
         )
         buttonApplicationProfileIDs = try container.decodeIfPresent(
             [String: UUID].self,
@@ -90,6 +102,8 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonBindings: [RemoteButton: ButtonAction],
         buttonShortcuts: [RemoteButton: CustomKeyboardShortcut],
         buttonShortcutDeliveryModes: [RemoteButton: ShortcutDeliveryMode] = [:],
+        buttonSecondaryShortcuts: [RemoteButton: CustomKeyboardShortcut] = [:],
+        buttonSecondaryShortcutDelaysMs: [RemoteButton: Int] = [:],
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
@@ -110,6 +124,24 @@ struct RemoteDeviceMappings: Codable, Equatable {
             }
         )
         self.buttonShortcutDeliveryModes = encodedDeliveryModes.isEmpty ? nil : encodedDeliveryModes
+        let encodedSecondaryShortcuts: [String: CustomKeyboardShortcut] = Dictionary(
+            uniqueKeysWithValues: buttonSecondaryShortcuts.compactMap { button, shortcut in
+                guard buttonBindings[button] == .customShortcutSequence else { return nil }
+                return (button.rawValue, shortcut)
+            }
+        )
+        self.buttonSecondaryShortcuts = encodedSecondaryShortcuts.isEmpty ? nil : encodedSecondaryShortcuts
+        let encodedSecondaryShortcutDelaysMs: [String: Int] = Dictionary(
+            uniqueKeysWithValues: buttonSecondaryShortcutDelaysMs.compactMap { button, delayMs in
+                guard let action = buttonBindings[button],
+                      let stored = ShortcutSequenceDelayPolicy.storedValue(delayMs, action: action)
+                else { return nil }
+                return (button.rawValue, stored)
+            }
+        )
+        self.buttonSecondaryShortcutDelaysMs = encodedSecondaryShortcutDelaysMs.isEmpty
+            ? nil
+            : encodedSecondaryShortcutDelaysMs
         let applicationProfileIDs = Dictionary(
             uniqueKeysWithValues: buttonApplicationProfileIDs.map { ($0.key.rawValue, $0.value) }
         )
@@ -150,6 +182,23 @@ struct RemoteDeviceMappings: Codable, Equatable {
             guard value == .hidCompatible, buttonBindings[key] == .customShortcut,
                   buttonShortcuts[key]?.supportsHIDCompatibleDelivery == true else { return nil }
             return RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonSecondaryShortcuts: [RemoteButton: CustomKeyboardShortcut] {
+        Dictionary(uniqueKeysWithValues: (buttonSecondaryShortcuts ?? [:]).compactMap { key, value in
+            guard buttonBindings[key] == .customShortcutSequence else { return nil }
+            return RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonSecondaryShortcutDelaysMs: [RemoteButton: Int] {
+        Dictionary(uniqueKeysWithValues: (buttonSecondaryShortcutDelaysMs ?? [:]).compactMap { key, value in
+            guard let action = buttonBindings[key],
+                  let stored = ShortcutSequenceDelayPolicy.storedValue(value, action: action),
+                  let button = RemoteButton(rawValue: key)
+            else { return nil }
+            return (button, stored)
         })
     }
 

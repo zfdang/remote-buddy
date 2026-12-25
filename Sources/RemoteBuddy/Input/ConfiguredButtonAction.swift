@@ -24,9 +24,29 @@ enum ShortcutDeliveryMode: String, Codable, Equatable, Hashable, Sendable {
     case hidCompatible = "hid_compatible"
 }
 
+enum ShortcutSequenceDelayPolicy {
+    static let defaultDelayMs = 0
+    static let minimumDelayMs = 0
+    static let maximumDelayMs = 5_000
+    static let presetDelaysMs = [0, 5, 20, 50, 100, 200, 500]
+
+    static func clamped(_ raw: Int?) -> Int {
+        guard let raw else { return defaultDelayMs }
+        return min(maximumDelayMs, max(minimumDelayMs, raw))
+    }
+
+    static func storedValue(_ raw: Int?, action: ButtonAction) -> Int? {
+        guard action == .customShortcutSequence else { return nil }
+        let value = clamped(raw)
+        return value > defaultDelayMs ? value : nil
+    }
+}
+
 struct ConfiguredButtonAction: Codable, Equatable {
     var action: ButtonAction
     var shortcut: CustomKeyboardShortcut?
+    var secondaryShortcut: CustomKeyboardShortcut?
+    var secondaryShortcutDelayMs: Int?
     var shortcutDeliveryMode: ShortcutDeliveryMode?
     var applicationProfileID: UUID?
     var urlString: String?
@@ -35,6 +55,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case action
         case shortcut
+        case secondaryShortcut
+        case secondaryShortcutDelayMs
         case shortcutDeliveryMode
         case applicationProfileID
         case urlString
@@ -50,9 +72,19 @@ struct ConfiguredButtonAction: Codable, Equatable {
         storedShortcutDeliveryMode ?? .standard
     }
 
+    var storedSecondaryShortcutDelayMs: Int? {
+        ShortcutSequenceDelayPolicy.storedValue(secondaryShortcutDelayMs, action: action)
+    }
+
+    var effectiveSecondaryShortcutDelayMs: Int {
+        ShortcutSequenceDelayPolicy.clamped(action == .customShortcutSequence ? secondaryShortcutDelayMs : nil)
+    }
+
     init(
         action: ButtonAction,
         shortcut: CustomKeyboardShortcut?,
+        secondaryShortcut: CustomKeyboardShortcut? = nil,
+        secondaryShortcutDelayMs: Int? = nil,
         shortcutDeliveryMode: ShortcutDeliveryMode? = nil,
         applicationProfileID: UUID? = nil,
         urlString: String? = nil,
@@ -60,6 +92,11 @@ struct ConfiguredButtonAction: Codable, Equatable {
     ) {
         self.action = action
         self.shortcut = shortcut
+        self.secondaryShortcut = secondaryShortcut
+        self.secondaryShortcutDelayMs = ShortcutSequenceDelayPolicy.storedValue(
+            secondaryShortcutDelayMs,
+            action: action
+        )
         self.shortcutDeliveryMode = shortcutDeliveryMode
         self.applicationProfileID = applicationProfileID
         self.urlString = urlString
@@ -74,6 +111,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
         try self.init(
             action: action,
             shortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .shortcut),
+            secondaryShortcut: values.decodeIfPresent(CustomKeyboardShortcut.self, forKey: .secondaryShortcut),
+            secondaryShortcutDelayMs: values.decodeIfPresent(Int.self, forKey: .secondaryShortcutDelayMs),
             shortcutDeliveryMode: values.decodeIfPresent(ShortcutDeliveryMode.self, forKey: .shortcutDeliveryMode),
             applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
             urlString: values.decodeIfPresent(String.self, forKey: .urlString),
@@ -92,9 +131,12 @@ struct ConfiguredButtonAction: Codable, Equatable {
     /// stale fields left behind when switching from another action type.
     func normalizedForAction() -> ConfiguredButtonAction {
         let normalizedShortcut = action.usesShortcutConfiguration ? shortcut : nil
+        let normalizedSecondaryShortcut = action == .customShortcutSequence ? secondaryShortcut : nil
         return ConfiguredButtonAction(
             action: action,
             shortcut: normalizedShortcut,
+            secondaryShortcut: normalizedSecondaryShortcut,
+            secondaryShortcutDelayMs: storedSecondaryShortcutDelayMs,
             shortcutDeliveryMode: storedShortcutDeliveryMode,
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
@@ -365,6 +407,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case openCustomApplication
     // Custom & passthrough
     case customShortcut
+    case customShortcutSequence
     case openURL
     case toggleTemporaryVoiceShortcut
     case repeatSingleClick
@@ -425,6 +468,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .brightnessUp: return localization.text("action.brightness_up")
         case .brightnessDown: return localization.text("action.brightness_down")
         case .customShortcut: return localization.text("action.custom_shortcut")
+        case .customShortcutSequence: return localization.text("action.custom_shortcut_sequence")
         case .openURL: return localization.text("action.open_url")
         case .toggleTemporaryVoiceShortcut: return localization.text("action.toggle_temporary_voice_shortcut")
         case .openCustomApplication: return localization.text("action.open_custom_application")
@@ -468,6 +512,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .tab: return "⇥"
         case .deleteBackward: return "⌫"
         case .commandDelete: return "⌘⌫"
+        case .customShortcutSequence: return "1 → 2"
         case .commandCopy: return "⌘C"
         case .commandPaste: return "⌘V"
         case .commandCut: return "⌘X"
@@ -556,7 +601,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
             return .commonPhrases
         case .openCustomApplication:
             return .applications
-        case .customShortcut, .openURL, .toggleTemporaryVoiceShortcut, .repeatSingleClick:
+        case .customShortcut, .customShortcutSequence, .openURL, .toggleTemporaryVoiceShortcut, .repeatSingleClick:
             return .custom
         default:
             preconditionFailure("Unhandled non-preset ButtonAction category: \(self)")
@@ -568,7 +613,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     }
 
     var usesShortcutConfiguration: Bool {
-        self == .customShortcut || self == .toggleTemporaryVoiceShortcut
+        self == .customShortcut || self == .customShortcutSequence || self == .toggleTemporaryVoiceShortcut
     }
 
     static func pickerActions(

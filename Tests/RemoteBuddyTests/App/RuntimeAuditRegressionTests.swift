@@ -248,7 +248,7 @@ struct RuntimeAuditRegressionTests {
             .returnKey, .commandReturn, .shiftReturn, .space, .tab,
             .commandCopy, .commandPaste, .commandCut, .commandSelectAll,
             .commandUndo, .commandRedo, .commandFind, .commandSave,
-            .commandDelete, .deleteBackward, .customShortcut, .textSnippet,
+            .commandDelete, .deleteBackward, .customShortcut, .customShortcutSequence, .textSnippet,
         ]
         for action in ButtonAction.allCases {
             #expect(action.requiresNonSecureInput == blocked.contains(action))

@@ -316,6 +316,8 @@ extension AppSettings {
                 buttonBindings: mappings.parsedButtonBindings,
                 buttonShortcuts: mappings.parsedButtonShortcuts,
                 buttonShortcutDeliveryModes: mappings.parsedButtonShortcutDeliveryModes,
+                buttonSecondaryShortcuts: mappings.parsedButtonSecondaryShortcuts,
+                buttonSecondaryShortcutDelaysMs: mappings.parsedButtonSecondaryShortcutDelaysMs,
                 buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
                 buttonURLs: mappings.parsedButtonURLs,
                 buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
@@ -437,6 +439,8 @@ extension AppSettings {
         let sourceBindings = isSourceSelected ? buttonBindings : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonBindings
         let sourceShortcuts = isSourceSelected ? buttonShortcuts : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonShortcuts
         let sourceDeliveryModes = isSourceSelected ? buttonShortcutDeliveryModes : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonShortcutDeliveryModes
+        let sourceSecondaryShortcuts = isSourceSelected ? buttonSecondaryShortcuts : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonSecondaryShortcuts
+        let sourceSecondaryShortcutDelaysMs = isSourceSelected ? buttonSecondaryShortcutDelaysMs : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonSecondaryShortcutDelaysMs
         let sourceAppIDs = isSourceSelected ? buttonApplicationProfileIDs : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonApplicationProfileIDs
         let sourceURLs = isSourceSelected ? buttonURLs : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonURLs
         let sourcePhraseTexts = isSourceSelected ? buttonPhraseTexts : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonPhraseTexts
@@ -447,6 +451,8 @@ extension AppSettings {
                 buttonBindings = sourceBindings
                 buttonShortcuts = sourceShortcuts
                 buttonShortcutDeliveryModes = sourceDeliveryModes
+                buttonSecondaryShortcuts = sourceSecondaryShortcuts
+                buttonSecondaryShortcutDelaysMs = sourceSecondaryShortcutDelaysMs
                 buttonApplicationProfileIDs = sourceAppIDs
                 buttonURLs = sourceURLs
                 buttonPhraseTexts = sourcePhraseTexts
@@ -457,6 +463,8 @@ extension AppSettings {
                     buttonBindings: sourceBindings,
                     buttonShortcuts: sourceShortcuts,
                     buttonShortcutDeliveryModes: sourceDeliveryModes,
+                    buttonSecondaryShortcuts: sourceSecondaryShortcuts,
+                    buttonSecondaryShortcutDelaysMs: sourceSecondaryShortcutDelaysMs,
                     buttonApplicationProfileIDs: sourceAppIDs,
                     buttonURLs: sourceURLs,
                     buttonPhraseTexts: sourcePhraseTexts,

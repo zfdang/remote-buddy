@@ -265,6 +265,271 @@ private struct InlineURLEditor: View {
     }
 }
 
+/// Inline three-part editor for `customShortcutSequence`: Step 1, clickable inter-step delay,
+/// and Step 2. All editing happens explicitly inside the panel without auto-opening a wizard.
+private struct InlineShortcutSequenceEditor: View {
+    @EnvironmentObject private var localization: LocalizationStore
+
+    let configured: ConfiguredButtonAction
+    let chooseFirst: () -> Void
+    let clearFirst: () -> Void
+    let chooseSecond: () -> Void
+    let clearSecond: () -> Void
+    let setDelayMs: (Int) -> Void
+
+    @State private var isEditingDelay = false
+    @State private var customDelayDraft: String
+
+    init(
+        configured: ConfiguredButtonAction,
+        chooseFirst: @escaping () -> Void,
+        clearFirst: @escaping () -> Void,
+        chooseSecond: @escaping () -> Void,
+        clearSecond: @escaping () -> Void,
+        setDelayMs: @escaping (Int) -> Void
+    ) {
+        self.configured = configured
+        self.chooseFirst = chooseFirst
+        self.clearFirst = clearFirst
+        self.chooseSecond = chooseSecond
+        self.clearSecond = clearSecond
+        self.setDelayMs = setDelayMs
+        _customDelayDraft = State(initialValue: String(configured.effectiveSecondaryShortcutDelayMs))
+    }
+
+    private var effectiveDelayMs: Int {
+        configured.effectiveSecondaryShortcutDelayMs
+    }
+
+    private var parsedValidCustomDelayMs: Int? {
+        let trimmed = customDelayDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let value = Int(trimmed),
+              (ShortcutSequenceDelayPolicy.minimumDelayMs...ShortcutSequenceDelayPolicy.maximumDelayMs).contains(value)
+        else { return nil }
+        return value
+    }
+
+    private var isCustomDelayInvalid: Bool {
+        let trimmed = customDelayDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && parsedValidCustomDelayMs == nil
+    }
+
+    private var delaySummaryText: String {
+        if effectiveDelayMs == 0 {
+            return localization.text("shortcut_sequence.delay.none")
+        }
+        return String(
+            format: localization.text("shortcut_sequence.delay.label"),
+            locale: localization.locale,
+            effectiveDelayMs
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(localization.text("shortcut_sequence.help"))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            stepRow(
+                title: localization.text("shortcut_sequence.first_step"),
+                shortcut: configured.shortcut,
+                stepIdentifier: "first",
+                choose: chooseFirst,
+                clear: clearFirst
+            )
+
+            delayConnector
+
+            if isEditingDelay {
+                inlineDelayPicker
+            }
+
+            stepRow(
+                title: localization.text("shortcut_sequence.second_step"),
+                shortcut: configured.secondaryShortcut,
+                stepIdentifier: "second",
+                choose: chooseSecond,
+                clear: clearSecond
+            )
+
+            if configured.shortcut == nil || configured.secondaryShortcut == nil {
+                Label(
+                    localization.text("shortcut_sequence.incomplete_hint"),
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        .onChange(of: configured.effectiveSecondaryShortcutDelayMs) { _, newValue in
+            let formatted = String(newValue)
+            if customDelayDraft != formatted {
+                customDelayDraft = formatted
+            }
+        }
+    }
+
+    private func stepRow(
+        title: String,
+        shortcut: CustomKeyboardShortcut?,
+        stepIdentifier: String,
+        choose: @escaping () -> Void,
+        clear: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            Button(action: choose) {
+                Text(shortcut?.detailedDisplayName(using: localization, showsModifierSymbols: true)
+                     ?? localization.text("shortcut.editor.not_recorded"))
+                    .font(.headline)
+                    .foregroundStyle(shortcut == nil ? Color.secondary : Color.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button(localization.text("shortcut.keyboard.choose"), action: choose)
+                .compatibilityButtonStyle(.standard)
+                .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).choose")
+            Button(localization.text("common.action.clear"), action: clear)
+                .compatibilityButtonStyle(.standard)
+                .disabled(shortcut == nil)
+                .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).clear")
+        }
+    }
+
+    private var delayConnector: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Button {
+                customDelayDraft = String(effectiveDelayMs)
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    isEditingDelay.toggle()
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 11, weight: .medium))
+                    Text(delaySummaryText)
+                        .font(.system(size: 12, weight: .medium))
+                    Image(systemName: isEditingDelay ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(isEditingDelay || effectiveDelayMs > 0 ? Color.accentColor : Color.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    (isEditingDelay || effectiveDelayMs > 0
+                        ? Color.accentColor.opacity(0.12)
+                        : Color.primary.opacity(0.05)),
+                    in: Capsule()
+                )
+                .overlay {
+                    Capsule()
+                        .stroke(
+                            isEditingDelay ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.18),
+                            lineWidth: 1
+                        )
+                }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.toggle")
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private var inlineDelayPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 56), spacing: 6)],
+                alignment: .leading,
+                spacing: 6
+            ) {
+                ForEach(ShortcutSequenceDelayPolicy.presetDelaysMs, id: \.self) { preset in
+                    let selected = effectiveDelayMs == preset
+                    Button {
+                        applyDelay(preset)
+                    } label: {
+                        Text("\(preset) ms")
+                            .font(.system(size: 11, weight: selected ? .semibold : .medium, design: .rounded))
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(
+                                selected ? Color.accentColor : Color(nsColor: .controlBackgroundColor),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .stroke(selected ? Color.clear : Color.secondary.opacity(0.22), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.preset.\(preset)")
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text(localization.text("shortcut_sequence.delay.custom_label"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                TextField("0", text: $customDelayDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, design: .monospaced))
+                    .frame(width: 72)
+                    .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.custom-field")
+                    .onSubmit {
+                        if let parsed = parsedValidCustomDelayMs {
+                            applyDelay(parsed)
+                        }
+                    }
+                Text("ms")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Button(localization.text("shortcut_sequence.delay.apply")) {
+                    if let parsed = parsedValidCustomDelayMs {
+                        applyDelay(parsed)
+                    }
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(parsedValidCustomDelayMs == nil)
+                .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.apply")
+                Spacer(minLength: 0)
+            }
+
+            if isCustomDelayInvalid {
+                Label(localization.text("shortcut_sequence.delay.range_hint"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(localization.text("shortcut_sequence.delay.range_hint"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func applyDelay(_ delayMs: Int) {
+        let clamped = ShortcutSequenceDelayPolicy.clamped(delayMs)
+        customDelayDraft = String(clamped)
+        setDelayMs(clamped)
+    }
+}
+
 private struct CustomApplicationProfileTile: View {
     @EnvironmentObject private var localization: LocalizationStore
 
@@ -523,8 +788,12 @@ extension SettingsView {
                         selectedAction: configured.action,
                         installedBundleIdentifiers: installedBundleIdentifiers,
                         onSelect: { action in
-                            if action.usesShortcutConfiguration {
+                            if action == .customShortcutSequence {
+                                setMappingAction(action, for: button, trigger: trigger)
+                                shortcutCaptureTarget = nil
+                            } else if action.usesShortcutConfiguration {
                                 shortcutCaptureAction = action
+                                shortcutCaptureSecondaryStep = false
                                 shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
                             } else {
                                 setMappingAction(action, for: button, trigger: trigger)
@@ -549,7 +818,13 @@ extension SettingsView {
                         )
                     }
 
-                    if currentCategory == .custom, configured.action.usesShortcutConfiguration {
+                    if currentCategory == .custom, configured.action == .customShortcutSequence {
+                        inlineShortcutSequenceEditor(
+                            button: button,
+                            trigger: trigger,
+                            configured: configured
+                        )
+                    } else if currentCategory == .custom, configured.action.usesShortcutConfiguration {
                         inlineShortcutEditor(
                             button: button,
                             trigger: trigger,
@@ -586,13 +861,27 @@ extension SettingsView {
             set: { if !$0 { shortcutCaptureTarget = nil } }
         )) {
             let action = shortcutCaptureAction
+            let isSecondaryStep = action == .customShortcutSequence && shortcutCaptureSecondaryStep
+            let editingCurrentAction = configured.action == action
+            let titleOverride: String? = if action == .customShortcutSequence {
+                localization.text(
+                    isSecondaryStep
+                        ? "shortcut_sequence.editor.second_title"
+                        : "shortcut_sequence.editor.first_title"
+                )
+            } else {
+                nil
+            }
             KeyboardShortcutEditor(
-                shortcut: configured.action == action ? configured.shortcut : nil,
+                shortcut: editingCurrentAction ? (isSecondaryStep ? configured.secondaryShortcut : configured.shortcut) : nil,
                 purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
                 baseVoiceMode: action == .toggleTemporaryVoiceShortcut ? settings.voiceKeyMode : nil,
-                deliveryMode: configured.action == action ? configured.effectiveShortcutDeliveryMode : .standard,
+                deliveryMode: editingCurrentAction ? configured.effectiveShortcutDeliveryMode : .standard,
+                titleOverride: titleOverride,
+                allowsHIDCompatibleMode: action != .customShortcutSequence,
                 onSelect: { shortcut, deliveryMode in
-                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode, for: button, trigger: trigger)
+                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode,
+                                       secondaryStep: isSecondaryStep, for: button, trigger: trigger)
                     shortcutCaptureTarget = nil
                 }, onCancel: { shortcutCaptureTarget = nil }
             )
@@ -771,6 +1060,44 @@ extension SettingsView {
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
 
+    }
+
+    /// Two independently recorded shortcuts with an optional inline inter-step delay.
+    @ViewBuilder
+    private func inlineShortcutSequenceEditor(
+        button: RemoteButton,
+        trigger: ButtonTrigger,
+        configured: ConfiguredButtonAction
+    ) -> some View {
+        InlineShortcutSequenceEditor(
+            configured: configured,
+            chooseFirst: {
+                shortcutCaptureAction = .customShortcutSequence
+                shortcutCaptureSecondaryStep = false
+                shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
+            },
+            clearFirst: {
+                setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: false,
+                                   for: button, trigger: trigger)
+            },
+            chooseSecond: {
+                shortcutCaptureAction = .customShortcutSequence
+                shortcutCaptureSecondaryStep = true
+                shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
+            },
+            clearSecond: {
+                setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: true,
+                                   for: button, trigger: trigger)
+            },
+            setDelayMs: {
+                setMappingSecondaryShortcutDelayMs($0, for: button, trigger: trigger)
+            }
+        )
+        .id(
+            "\(settings.selectedRemoteProfileID?.uuidString ?? "none")|" +
+            "\(editingApplicationBundleID ?? "none")|" +
+            "\(button.rawValue)|\(trigger.rawValue)"
+        )
     }
 
     @ViewBuilder

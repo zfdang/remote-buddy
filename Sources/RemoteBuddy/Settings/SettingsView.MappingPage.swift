@@ -31,6 +31,9 @@ extension SettingsView {
 
     func setMappingAction(_ action: ButtonAction, for button: RemoteButton, trigger: ButtonTrigger) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
+        if configured.action == .toggleTemporaryVoiceShortcut && action == .customShortcutSequence {
+            configured.shortcut = nil
+        }
         configured.action = action
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
@@ -39,15 +42,34 @@ extension SettingsView {
         _ shortcut: CustomKeyboardShortcut?,
         action: ButtonAction = .customShortcut,
         deliveryMode: ShortcutDeliveryMode = .standard,
+        secondaryStep: Bool = false,
         for button: RemoteButton, trigger: ButtonTrigger
     ) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.shortcut = shortcut
+        if secondaryStep {
+            configured.secondaryShortcut = shortcut
+        } else {
+            configured.shortcut = shortcut
+        }
         if shortcut != nil { configured.action = action }
         configured.shortcutDeliveryMode =
             (configured.action == .customShortcut && shortcut != nil && deliveryMode == .hidCompatible)
             ? .hidCompatible
             : nil
+        saveMappingBinding(configured, button: button, trigger: trigger)
+    }
+
+    func setMappingSecondaryShortcutDelayMs(
+        _ delayMs: Int,
+        for button: RemoteButton,
+        trigger: ButtonTrigger
+    ) {
+        var configured = mappingConfiguration(for: button, trigger: trigger)
+        configured.action = .customShortcutSequence
+        configured.secondaryShortcutDelayMs = ShortcutSequenceDelayPolicy.storedValue(
+            delayMs,
+            action: .customShortcutSequence
+        )
         saveMappingBinding(configured, button: button, trigger: trigger)
     }
 

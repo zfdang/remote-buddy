@@ -81,11 +81,11 @@
           <tr>
             <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
             <td><code>A3</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer Log / Windows ETW (<code>home</code> tested)</span></td>
+            <td><span class="device-status is-supported">BTLEServer Log / Windows Frida Hook (historical capture tested <code>home</code>)</span></td>
             <td>Supported</td>
             <td>Supported</td>
             <td>Untested</td>
-            <td>Windows ETW <code>attr=0x0046</code> 1B <code>home</code> (<code>0A</code>/<code>00</code>); 16 kHz / 240B frames; tap skips <code>0x08</code> and emits <code>04 03 02 &lt;sid&gt; → 00 02</code> directly.</td>
+            <td>Historical capture <code>attr=0x0046</code> 1B <code>home</code> (<code>0A</code>/<code>00</code>); 16 kHz / 240B frames; tap skips <code>0x08</code> and emits <code>04 03 02 &lt;sid&gt; → 00 02</code> directly.</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/118">windows#118</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/402">PR #402</a></td>
           </tr>
           <tr>
@@ -121,7 +121,7 @@
           <tr>
             <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
             <td><code>A0</code> / <code>26.7</code> / <code>26.7-GLOBAL</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">Windows ETW (1B short reports, <code>attr=0x0046</code>)</span></td>
+            <td><span class="device-status is-supported">Windows Frida Hook (historical capture: 1B short reports, <code>attr=0x0046</code>)</span></td>
             <td>Supported (probe)</td>
             <td><span class="device-status is-planned">Unsupported</span></td>
             <td>Untested</td>
@@ -135,7 +135,7 @@
             <td>Supported</td>
             <td>Supported</td>
             <td><strong>~60.6s</strong> (<code>MIC_EXTEND</code> ignored; 4s audio-stall watchdog closes cleanly)</td>
-            <td>Report ID <code>2</code> declares 3B, sends 2B LE 16-bit (<code>42 00</code>/<code>00 00</code>) dropped by <code>BTLEServer</code>; first audio <code>351–364ms</code>, quick-tap delayed stop <code>1.28–1.30s</code>; silent cutoff at ~60.6s without <code>AUDIO_STOP</code>, cleanly closed by the universal 4s audio-stall watchdog via <code>MIC_CLOSE</code>; Windows Raw Input <code>home</code> also triggers <code>VK_BROWSER_HOME (0xAC)</code>.</td>
+            <td>Report ID <code>2</code> declares 3B, sends 2B LE 16-bit (<code>42 00</code>/<code>00 00</code>) dropped by <code>BTLEServer</code>; first audio <code>351–364ms</code>, quick-tap delayed stop <code>1.28–1.30s</code>; silent cutoff at ~60.6s without <code>AUDIO_STOP</code>, cleanly closed by the universal 4s audio-stall watchdog via <code>MIC_CLOSE</code>; under un-intercepted Windows Raw Input fallback, <code>home</code> triggers <code>VK_BROWSER_HOME (0xAC)</code>.</td>
             <td><a class="text-link" href="https://github.com/brightac/remote-buddy/issues/7">brightac#7</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/377">#377</a></td>
           </tr>
           <tr>

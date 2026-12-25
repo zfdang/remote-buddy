@@ -860,6 +860,7 @@ struct G9N9NSmartToggleTests {
         // Hardware sends 0x04 first and 0x08 a few ms later: MIC_CLOSE must only be written once.
         clock.advance(to: 4_000)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x02]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt == nil)
         clock.advance(to: 4_020)
         bridge.simulateControlPacketForTesting(Data([0x08]))
         #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0D, 0x02])])
@@ -2631,6 +2632,7 @@ struct G9N9NSmartToggleTests {
         // 2. 89 ms later: second physical press 04 03 02 54, followed 1 ms later by paired 0x08.
         clock.advance(to: 1_299)
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x54]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt != nil)
         clock.advance(to: 1_300)
         bridge.simulateControlPacketForTesting(Data([0x08]))
         await flushAudio()
@@ -2654,6 +2656,7 @@ struct G9N9NSmartToggleTests {
         //    while a fresh press at +400 ms (still inside 2 s) starts cleanly.
         clock.advance(to: 1_700)
         bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        #expect(bridge.lastToggleSecondPressAudioStartAt == nil)
         await flushAudio()
         clock.advance(to: 1_750)
         bridge.handleAudio(Data(repeating: 0x55, count: 160))

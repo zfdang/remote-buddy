@@ -341,6 +341,7 @@ extension BluetoothRemoteBridge {
         hostOpenedStream = false
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
+        lastToggleSecondPressAudioStartAt = nil
         audioDecoder.reset()
         if hadVoiceStartNotified {
             voiceStartNotified = false
@@ -804,7 +805,9 @@ extension BluetoothRemoteBridge {
                 hostOpenedStream = answersHostOpen
                 if let explicitSessionID { activeStreamSessionID = explicitSessionID }
                 delegate?.bluetoothBridgeDidRequestStopToggleVoice(self)
-                lastToggleSecondPressAudioStartAt = nowUptime()
+                if !streaming {
+                    lastToggleSecondPressAudioStartAt = nowUptime()
+                }
                 if !streaming && hostMicrophoneOpenSentAt != nil {
                     // MIC_OPEN is still in flight; writing MIC_CLOSE now triggers a 0x0C refusal
                     // on G9N9N firmware. Keep hostMicrophoneOpenSentAt intact so the delayed
@@ -887,11 +890,11 @@ extension BluetoothRemoteBridge {
             let completesCancelledPreStreamClose = !streaming &&
                 stopReason == .localStop &&
                 hostMicrophoneOpenSentAt == nil &&
-                localMicrophoneCloseRequested &&
-                cancelledMicrophoneOpenAt != nil
+                localMicrophoneCloseRequested
             handleRemoteStreamStop(reason: stopReason)
             if completesCancelledPreStreamClose {
                 cancelledMicrophoneOpenAt = nil
+                lastToggleSecondPressAudioStartAt = nil
                 lastStopAt = nowUptime()
             }
         case 0x0C:

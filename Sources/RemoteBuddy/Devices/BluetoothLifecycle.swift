@@ -687,6 +687,16 @@ enum ATVVCommandSubmission: Equatable {
 enum ATVVSessionGate {
     static let cancelledOpenSuppressionInterval: TimeInterval = 2
     static let preReadyTruncatedStreamIgnoreWindow: TimeInterval = 2
+    static let toggleAudioStartPairedOpenSuppressionInterval: TimeInterval = 0.15
+
+    static func shouldIgnorePairedOpenRequestAfterToggleAudioStart(
+        audioStartAt: TimeInterval?,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) -> Bool {
+        guard let audioStartAt else { return false }
+        let elapsed = now - audioStartAt
+        return elapsed >= 0 && elapsed < toggleAudioStartPairedOpenSuppressionInterval
+    }
 
     static func shouldIgnoreTruncatedPreReadyStream(
         ignoredAt: TimeInterval?,

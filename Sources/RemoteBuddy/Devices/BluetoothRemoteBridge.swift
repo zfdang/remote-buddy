@@ -292,6 +292,9 @@ final class BluetoothRemoteBridge: NSObject {
     var awaitingShortTapEchoStop = false
     /// True once a `capture_continuation` `AUDIO_START` arrived during the current Capture stream.
     var receivedCaptureContinuationInCurrentStream = false
+    /// Uptime when a remote `04 03 02` stopped smart-toggle so its paired `0x08`
+    /// arriving milliseconds later does not immediately re-open the microphone.
+    var lastToggleSecondPressAudioStartAt: TimeInterval?
     var sessionID: UInt8 = 0
     var activeStreamSessionID: UInt8?
     var lastStopAt: TimeInterval?

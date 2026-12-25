@@ -121,9 +121,10 @@ extension SettingsView {
         level: Int?,
         powerState: RemotePowerState?
     ) -> some View {
-        HStack(spacing: 4) {
+        let clampedLevel = level.map(BluetoothBatteryLevelPolicy.clampPercentage)
+        return HStack(spacing: 4) {
             ZStack(alignment: .bottomTrailing) {
-                Image(systemName: batterySymbol(for: level))
+                Image(systemName: batterySymbol(for: clampedLevel))
                     .font(.system(size: 13, weight: .medium))
                 if powerState == .charging || powerState == .externalPower {
                     Image(systemName: "bolt.fill")
@@ -137,10 +138,10 @@ extension SettingsView {
             .frame(width: 20)
             .accessibilityHidden(true)
 
-            Text(level.map { "\($0)%" } ?? "—")
-                .help(remoteBatteryHelp(level: level, powerState: powerState))
+            Text(clampedLevel.map { "\($0)%" } ?? "—")
+                .help(remoteBatteryHelp(level: clampedLevel, powerState: powerState))
         }
-        .foregroundStyle(batteryColor(for: level))
+        .foregroundStyle(batteryColor(for: clampedLevel))
     }
 
     private func batterySymbol(for level: Int?) -> String {

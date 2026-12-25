@@ -590,4 +590,299 @@ extension BluetoothLifecycleTests {
         #expect(offlineSetCalls == 1)
         #expect(offlineMappings == [originalOfflineMapping])
     }
+
+    @MainActor
+    private func withMultiRemoteMappingRecoveryModel(
+        serviceProvider: @escaping RemoteHIDKeyMapper.ServiceProvider,
+        body: (
+            _ model: BridgeAppModel,
+            _ settings: AppSettings,
+            _ scheduled: () -> [(delay: TimeInterval, work: DispatchWorkItem)],
+            _ runNextScheduled: () -> Void
+        ) throws -> Void
+    ) throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let mapper = RemoteHIDKeyMapper(
+            serviceProvider: serviceProvider,
+            recoveryDefaults: defaults,
+            bootID: "multi-remote-mapping-recovery"
+        )
+        var tapEnabled = false
+        let suppressor = KeyboardEventSuppressor(
+            permissionsGranted: { true },
+            tapOperations: .init(
+                start: { tapEnabled = true; return true },
+                stop: { tapEnabled = false },
+                isEnabled: { tapEnabled }
+            )
+        )
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            voiceFunctionMapper: mapper,
+            hidEventSuppressor: suppressor,
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+            }
+        )
+        model.preferredInputSourceMonitor = PreferredInputSourceMonitor(
+            voiceTool: { [weak settings] in settings?.onboardingVoiceTool ?? .unselected },
+            installMonitor: { _ in NSObject() },
+            removeMonitor: { _ in }
+        )
+        var scheduledItems: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+        model.scheduleHIDMappingRecovery = { delay, work in
+            scheduledItems.append((delay, work))
+        }
+        model.started = true
+        defer {
+            model.stopHIDMonitors()
+            model.preferredInputSourceMonitor.stop()
+            model.cancelHIDMappingRecovery(reason: "test_cleanup")
+            model.connections.stopAll()
+            model.started = false
+        }
+        try body(
+            model,
+            settings,
+            { scheduledItems },
+            {
+                let item = scheduledItems.removeFirst()
+                item.work.perform()
+            }
+        )
+    }
+
+    @Test @MainActor func g10sReadyWhileGoogleRemoteSelectedRecoversDelayedHIDService() throws {
+        var services: [RemoteHIDMappingService] = []
+        var t1Mappings: [HIDUsageMapping] = []
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { services }
+        ) { model, settings, scheduled, runNextScheduled in
+            let googleID = UUID()
+            let g10sID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(googleProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            #expect(model.readyNativeHIDMappingFamilies == [.t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 1)
+            #expect(scheduled().count == 1)
+            #expect(scheduled().first?.delay == 0.5)
+
+            // Retry 1 fires while G10S HID service is still absent -> advances backoff to 1.0 s.
+            runNextScheduled()
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 2)
+            #expect(scheduled().count == 1)
+            #expect(scheduled().first?.delay == 1.0)
+
+            // Retry 2 sees the delayed G10S HID service -> neutralizes 0x0221/0xAA and completes recovery.
+            services = [
+                RemoteHIDMappingService(
+                    registryID: 0x100199B9B,
+                    locationID: 7,
+                    hasVirtualNamePrefix: false,
+                    family: .t1Remote,
+                    readMappings: { t1Mappings },
+                    setMappings: { t1Mappings = $0; return true }
+                ),
+            ]
+            runNextScheduled()
+
+            #expect(t1Mappings.contains(RemoteHIDKeyMappingPolicy.neutralT1VoiceSearchKey))
+            #expect(t1Mappings.contains(RemoteHIDKeyMappingPolicy.neutralT1VoiceHoldKey))
+            #expect(model.voiceFunctionMapper.matchedFamilies == [.t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+            #expect(model.hidMappingRecoveryAttempt == 0)
+            #expect(scheduled().isEmpty)
+        }
+    }
+
+    @Test @MainActor func googleOnlyReadyRemoteDoesNotScheduleHIDMappingRecoveryWhenG10SOffline() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, scheduled, _ in
+            let googleID = UUID()
+            let g10sID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(googleProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            model.applyHIDSettings()
+            model.scheduleHIDMappingRecoveryIfNeeded()
+
+            #expect(model.readyNativeHIDMappingFamilies.isEmpty)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+            #expect(model.hidMappingRecoveryAttempt == 0)
+            #expect(scheduled().isEmpty)
+        }
+    }
+
+    @Test @MainActor func xiaomiMappedDoesNotShadowMissingG10SHIDServiceRecovery() throws {
+        var xiaomiMappings: [HIDUsageMapping] = []
+        var t1Mappings: [HIDUsageMapping] = []
+        var includeT1Service = false
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                var result = [
+                    RemoteHIDMappingService(
+                        registryID: 201,
+                        locationID: 11,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { xiaomiMappings },
+                        setMappings: { xiaomiMappings = $0; return true }
+                    ),
+                ]
+                if includeT1Service {
+                    result.append(
+                        RemoteHIDMappingService(
+                            registryID: 202,
+                            locationID: 12,
+                            hasVirtualNamePrefix: false,
+                            family: .t1Remote,
+                            readMappings: { t1Mappings },
+                            setMappings: { t1Mappings = $0; return true }
+                        )
+                    )
+                }
+                return result
+            }
+        ) { model, settings, scheduled, runNextScheduled in
+            let xiaomiID = UUID()
+            let g10sID = UUID()
+            let xiaomiProfileID = settings.registerBluetoothRemote(identifier: xiaomiID, model: .rc003)
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(xiaomiProfileID)
+
+            let xiaomiBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: xiaomiID
+            )
+            xiaomiBridge.identifiedModel = .rc003
+            model.connections.bridges[xiaomiID] = xiaomiBridge
+            xiaomiBridge.simulateReadyStateForTesting(deviceName: "小米蓝牙语音遥控器")
+            model.connections.states[ObjectIdentifier(xiaomiBridge)] = xiaomiBridge.state
+
+            model.applyHIDSettings()
+            #expect(model.voiceFunctionMapper.matchedFamilies == [.xiaomi])
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            #expect(model.hasMissingNativeHIDMappingServices)
+            #expect(model.missingNativeHIDMappingFamilies == [.t1Remote])
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 1)
+            #expect(scheduled().first?.delay == 0.5)
+
+            // Xiaomi staying mapped must not reset recovery attempt while T1/G10S is still absent.
+            runNextScheduled()
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 2)
+            #expect(scheduled().first?.delay == 1.0)
+
+            includeT1Service = true
+            runNextScheduled()
+
+            #expect(model.voiceFunctionMapper.matchedFamilies == [.xiaomi, .t1Remote])
+            #expect(t1Mappings.contains(RemoteHIDKeyMappingPolicy.neutralT1VoiceSearchKey))
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+            #expect(model.hidMappingRecoveryAttempt == 0)
+            #expect(scheduled().isEmpty)
+        }
+    }
+
+    @Test @MainActor func disconnectingG10SWhileGoogleRemainsReadyCancelsPendingHIDRecovery() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, scheduled, _ in
+            let googleID = UUID()
+            let g10sID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            _ = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(googleProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            #expect(model.hidMappingRecoveryWorkItem != nil)
+            #expect(model.hidMappingRecoveryAttempt == 1)
+            #expect(scheduled().count == 1)
+
+            model.bluetoothBridge(g10sBridge, didChange: .reconnecting)
+
+            #expect(model.readyNativeHIDMappingFamilies.isEmpty)
+            #expect(model.hidMappingRecoveryWorkItem == nil)
+            #expect(model.hidMappingRecoveryAttempt == 0)
+        }
+    }
 }

@@ -261,10 +261,16 @@ final class RemoteHIDKeyMapper {
     private(set) var powerSuppressedLocationIDs: Set<UInt32>?
     private(set) var isVoiceKeyNeutralized = false
     private(set) var matchedServiceCount = 0
+    private(set) var matchedFamilies: Set<RemoteHIDMappingFamily> = []
     private(set) var lastApplyFailedVerification = false
 
     var hasMatchingServices: Bool {
         matchedServiceCount > 0
+    }
+
+    private func recordMatchedServices(_ services: [RemoteHIDMappingService]) {
+        matchedServiceCount = services.count
+        matchedFamilies = Set(services.map(\.family))
     }
 
     private func matchingServices() -> [RemoteHIDMappingService] {
@@ -317,7 +323,7 @@ final class RemoteHIDKeyMapper {
                 requiresT1VoiceKeySuppression || services.contains(where: { $0.family == .t1Remote }) else {
             return true
         }
-        matchedServiceCount = services.count
+        recordMatchedServices(services)
         if requiresT1VoiceKeySuppression, !services.contains(where: { $0.family == .t1Remote }) {
             resetAppliedState()
             return false
@@ -344,7 +350,7 @@ final class RemoteHIDKeyMapper {
     /// Returns whether currently attached HID services require reapplying key mappings.
     func needsReapply(suppressPowerKey: Bool, neutralizeVoiceKey: Bool) -> Bool {
         let services = matchingServices()
-        matchedServiceCount = services.count
+        recordMatchedServices(services)
         return evaluateAppliedServices(
             services,
             suppressPowerKey: suppressPowerKey,
@@ -355,7 +361,7 @@ final class RemoteHIDKeyMapper {
     /// Removes vanished HID services from cached applied state when a Bluetooth bridge leaves `.ready`.
     func pruneAppliedServices() {
         let services = matchingServices()
-        matchedServiceCount = services.count
+        recordMatchedServices(services)
         guard !services.isEmpty, var applied = appliedConfiguration else {
             resetAppliedState()
             return
@@ -454,10 +460,14 @@ final class RemoteHIDKeyMapper {
         neutralizeVoiceKey: Bool = false
     ) -> Bool {
         lastApplyFailedVerification = false
-        guard bootID != nil else { resetAppliedState(); return false }
+        guard bootID != nil else {
+            recordMatchedServices([])
+            resetAppliedState()
+            return false
+        }
         let services = matchingServices()
         let matchedCount = services.count
-        matchedServiceCount = matchedCount
+        recordMatchedServices(services)
         guard matchedCount > 0 else {
             resetAppliedState()
             AppLogger.shared.write(

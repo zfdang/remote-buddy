@@ -149,7 +149,7 @@ extension BridgeAppModel {
             "reapply=\(reapplyMappings)")
         if reapplyMappings {
             applyHIDSettings(allowVoiceKeyModeFallback: false)
-        } else if !voiceFunctionMapper.hasMatchingServices {
+        } else if hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
         }
         guard Self.canStartBluetoothVoice(
@@ -821,6 +821,13 @@ extension BridgeAppModel {
         settings.updateRemoteProfileModel(profileID, model: model)
         learnSelectedRemoteHIDIdentity(bridge)
         refreshRemoteDeviceNames(reason: .connection)
+        if case .ready = connections.states[ObjectIdentifier(bridge)] {
+            if hasMissingNativeHIDMappingServices {
+                scheduleHIDMappingRecoveryIfNeeded()
+            } else if readyNativeHIDMappingFamilies.isEmpty, hidVerificationRecoveryAttempt == 0 {
+                cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
+            }
+        }
     }
 
     func bluetoothBridge(
@@ -941,7 +948,7 @@ extension BridgeAppModel {
             }
         } else {
             voiceFunctionMapper.pruneAppliedServices()
-            if readyBluetoothBridgeCount == 0 {
+            if readyNativeHIDMappingFamilies.isEmpty, hidVerificationRecoveryAttempt == 0 {
                 cancelHIDMappingRecovery(reason: "bluetooth_not_ready")
             }
             let identifier = bluetoothIdentifier(for: bridge)

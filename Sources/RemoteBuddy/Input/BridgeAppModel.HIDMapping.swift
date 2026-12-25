@@ -72,14 +72,11 @@ extension BridgeAppModel {
                 forceRestart: forceRestartMonitors,
                 permissionSnapshot: permissionSnapshot
             )
-            if settings.selectedRemoteProfile?.model.isT1Remote == true ||
-                settings.selectedRemoteProfile?.model.isG10SProBT == true {
-                completeHIDMappingRecoveryIfNeeded()
-                if voiceFunctionMapper.lastApplyFailedVerification {
-                    scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
-                } else if !voiceFunctionMapper.hasMatchingServices {
-                    scheduleHIDMappingRecoveryIfNeeded()
-                }
+            completeHIDMappingRecoveryIfNeeded()
+            if voiceFunctionMapper.lastApplyFailedVerification {
+                scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
+            } else if hasMissingNativeHIDMappingServices {
+                scheduleHIDMappingRecoveryIfNeeded()
             }
             refreshVoiceKeyCompatibilityWarning()
             return
@@ -214,19 +211,56 @@ extension BridgeAppModel {
         completeHIDMappingRecoveryIfNeeded()
         if voiceFunctionMapper.lastApplyFailedVerification {
             scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
-        } else if !voiceFunctionMapper.hasMatchingServices {
+        } else if hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
         }
         refreshVoiceKeyCompatibilityWarning()
     }
 
-    func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
-        if settings.selectedRemoteProfile?.model.isGoogleRemote == true {
-            cancelHIDMappingRecovery(reason: "google_atvv_voice")
-            return
+    var readyNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
+        var families = Set<RemoteHIDMappingFamily>()
+        var candidateBridges = Array(connections.bridges.values)
+        if let discoveryBridge = connections.discoveryBridge {
+            candidateBridges.append(discoveryBridge)
         }
+        for bridge in candidateBridges {
+            guard case .ready = connections.states[ObjectIdentifier(bridge)] else { continue }
+            if let family = nativeHIDMappingFamily(for: bridge) {
+                families.insert(family)
+            }
+        }
+        return families
+    }
+
+    var missingNativeHIDMappingFamilies: Set<RemoteHIDMappingFamily> {
+        readyNativeHIDMappingFamilies.subtracting(voiceFunctionMapper.matchedFamilies)
+    }
+
+    var hasMissingNativeHIDMappingServices: Bool {
+        !missingNativeHIDMappingFamilies.isEmpty
+    }
+
+    private func nativeHIDMappingFamily(for bridge: BluetoothRemoteBridge) -> RemoteHIDMappingFamily? {
+        if let identifiedModel = bridge.identifiedModel, identifiedModel != .unknown {
+            return identifiedModel.hidMappingFamily
+        }
+        if let profileID = remoteProfileID(for: bridge),
+           let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
+           profile.model != .unknown {
+            return profile.model.hidMappingFamily
+        }
+        return .xiaomi
+    }
+
+    func scheduleHIDMappingRecoveryIfNeeded(verificationFailed: Bool = false) {
         guard !audio.suspensionState.suspendsHIDMonitoring else {
             cancelHIDMappingRecovery(reason: "system_suspended")
+            return
+        }
+        let readyNativeFamilies = readyNativeHIDMappingFamilies
+        let missingNativeFamilies = missingNativeHIDMappingFamilies
+        if !verificationFailed, readyNativeFamilies.isEmpty {
+            cancelHIDMappingRecovery(reason: "no_native_mapping_ready_remote")
             return
         }
         if verificationFailed {
@@ -244,19 +278,19 @@ extension BridgeAppModel {
             delay = HIDMappingRecoveryPolicy.retryDelay(
                 forAttempt: hidMappingRecoveryAttempt,
                 started: started,
-                readyBridgeCount: readyBluetoothBridgeCount,
-                hasMatchingServices: voiceFunctionMapper.hasMatchingServices
+                readyBridgeCount: readyNativeFamilies.count,
+                hasMatchingServices: missingNativeFamilies.isEmpty
             )
         }
         guard let delay else {
             if !verificationFailed,
                started,
-               readyBluetoothBridgeCount > 0,
-               !voiceFunctionMapper.hasMatchingServices,
+               !readyNativeFamilies.isEmpty,
+               !missingNativeFamilies.isEmpty,
                hidMappingRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count {
                 AppLogger.shared.write(
                     "HID MAPPING RECOVERY exhausted attempts=\(hidMappingRecoveryAttempt) " +
-                        "ready_bridges=\(readyBluetoothBridgeCount)"
+                        "ready_bridges=\(readyNativeFamilies.count)"
                 )
             } else if verificationFailed,
                       started,
@@ -295,8 +329,8 @@ extension BridgeAppModel {
                     return
                 }
             } else {
-                guard self.readyBluetoothBridgeCount > 0,
-                      !self.voiceFunctionMapper.hasMatchingServices else {
+                guard !self.readyNativeHIDMappingFamilies.isEmpty,
+                      self.hasMissingNativeHIDMappingServices else {
                     self.cancelHIDMappingRecovery(reason: "conditions_changed")
                     return
                 }
@@ -309,10 +343,10 @@ extension BridgeAppModel {
             AppLogger.shared.write(
                 "HID MAPPING RECOVERY applying attempt=\(attempt) " +
                     "verification_failed=\(verificationFailed) " +
-                    "ready_bridges=\(self.readyBluetoothBridgeCount)"
+                    "ready_bridges=\(self.readyNativeHIDMappingFamilies.count)"
             )
             self.applyHIDSettings()
-            if !verificationFailed, !self.voiceFunctionMapper.hasMatchingServices {
+            if !verificationFailed, self.hasMissingNativeHIDMappingServices {
                 self.scheduleHIDMappingRecoveryIfNeeded()
             }
         }
@@ -320,13 +354,15 @@ extension BridgeAppModel {
         AppLogger.shared.write(
             "HID MAPPING RECOVERY scheduled attempt=\(attempt) " +
                 "verification_failed=\(verificationFailed) " +
-                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyBluetoothBridgeCount)"
+                "delay_ms=\(Int(delay * 1_000)) ready_bridges=\(readyNativeFamilies.count)"
         )
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+        scheduleHIDMappingRecovery(delay, workItem)
     }
 
     private func completeHIDMappingRecoveryIfNeeded() {
-        guard voiceFunctionMapper.hasMatchingServices else { return }
+        guard voiceFunctionMapper.hasMatchingServices,
+              !hasMissingNativeHIDMappingServices
+        else { return }
         if voiceFunctionMapper.lastApplyFailedVerification {
             if hidMappingRecoveryAttempt > 0 {
                 hidMappingRecoveryAttempt = 0
@@ -947,7 +983,7 @@ extension BridgeAppModel {
             } else {
                 applyHIDSettings()
             }
-        } else if applyMappings == nil, !voiceFunctionMapper.hasMatchingServices {
+        } else if applyMappings == nil, hasMissingNativeHIDMappingServices {
             scheduleHIDMappingRecoveryIfNeeded()
         }
     }

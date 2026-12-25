@@ -397,6 +397,9 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var hidFilterRetryWorkItem: DispatchWorkItem?
     var hidFilterRetryToken: UUID?
     var hidMappingRecoveryWorkItem: DispatchWorkItem?
+    var scheduleHIDMappingRecovery: (TimeInterval, DispatchWorkItem) -> Void = { delay, workItem in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
     var hidMappingRecoveryAttempt = 0
     var hidVerificationRecoveryAttempt = 0
     var hidMappingRecoveryGeneration: UInt64 = 0

@@ -484,6 +484,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private let onReport: @Sendable (BTLEServerReportLog.AttributedReport) -> Void
     private let onRedactedReport: @Sendable (BTLEServerReportLog.RedactedObservation) -> Void
     private let diagnosticLogger: @Sendable (String) -> Void
+    private let callbackQueue: DispatchQueue
     private let queue = DispatchQueue(label: "RemoteBuddy.BTLEServerReportLog")
     private let makeProcess: @Sendable () -> Process
     private let maxConsecutiveQuickFailures: Int
@@ -510,10 +511,12 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         maxConsecutiveQuickFailures: Int = 5,
         quickFailureWindow: TimeInterval = 10.0,
         restartDelay: @escaping @Sendable (Int) -> TimeInterval = { min(30.0, Double($0)) },
-        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        callbackQueue: DispatchQueue = .main
     ) {
         self.targetPeripherals = OSAllocatedUnfairLock(initialState: peripherals)
         self.diagnosticLogger = diagnosticLogger
+        self.callbackQueue = callbackQueue
         self.onReport = onReport
         self.onRedactedReport = onRedactedReport
         self.makeProcess = makeProcess
@@ -756,12 +759,12 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
                 case let .report(attributed):
                     restartCount = 0
                     consecutiveQuickFailures = 0
-                    DispatchQueue.main.async { [weak self, onReport] in
+                    callbackQueue.async { [weak self, onReport] in
                         guard let self, self.state.withLock({ $0.id == streamID }) else { return }
                         onReport(attributed)
                     }
                 case let .redacted(observation):
-                    DispatchQueue.main.async { [weak self, onRedactedReport] in
+                    callbackQueue.async { [weak self, onRedactedReport] in
                         guard let self, self.state.withLock({ $0.id == streamID }) else { return }
                         onRedactedReport(observation)
                     }

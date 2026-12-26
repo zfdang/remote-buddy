@@ -297,9 +297,17 @@ extension BluetoothRemoteBridge {
     /// Immediately ends an active voice stream from a local trigger (HID button interruption
     /// or external virtual mic client stop) without waiting for the 2-second audio-stall watchdog.
     func stopStreamLocally() {
+        let hadUnconfirmedImplicitHostOpen = streaming &&
+            awaitingImplicitAudioStartConfirmation &&
+            hostMicrophoneOpenSentAt != nil
         _ = requestMicrophoneClose()
         if streaming {
             stopStreaming(reason: .localStop)
+        }
+        hostOpenedStream = false
+        awaitingImplicitAudioStartConfirmation = false
+        if hadUnconfirmedImplicitHostOpen {
+            cancelledMicrophoneOpenAt = nowUptime()
         }
     }
 
@@ -932,7 +940,6 @@ extension BluetoothRemoteBridge {
                 : .remoteNotification
             let completesCancelledPreStreamClose = !streaming &&
                 stopReason == .localStop &&
-                hostMicrophoneOpenSentAt == nil &&
                 localMicrophoneCloseRequested
             suspendedRejectedStreamActive = false
             handleRemoteStreamStop(reason: stopReason)

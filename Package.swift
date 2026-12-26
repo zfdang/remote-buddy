@@ -14,21 +14,13 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "RemoteBuddy",
-            dependencies: ["AudioExceptionGuard", "ClipboardSnapshotSupport", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["ClipboardSnapshotSupport", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/RemoteBuddy",
             swiftSettings: [.enableUpcomingFeature("StrictConcurrency")]
         ),
         .target(name: "ClipboardSnapshotSupport"),
         .executableTarget(name: "ClipboardSnapshotService", dependencies: ["ClipboardSnapshotSupport"], exclude: ["Info.plist"]),
-        .target(
-            name: "AudioExceptionGuard",
-            path: "Sources/AudioExceptionGuard",
-            publicHeadersPath: "include",
-            cSettings: [.unsafeFlags(["-fobjc-arc", "-fobjc-arc-exceptions"])]
-        ),
-        .target(name: "AudioExceptionFixtures", dependencies: ["AudioExceptionGuard"],
-            path: "Tests/AudioExceptionFixtures", publicHeadersPath: "include"),
-        .testTarget(name: "RemoteBuddyTests", dependencies: ["RemoteBuddy", "AudioExceptionFixtures"], path: "Tests/RemoteBuddyTests"),
+        .testTarget(name: "RemoteBuddyTests", dependencies: ["RemoteBuddy"], path: "Tests/RemoteBuddyTests"),
     ],
     swiftLanguageModes: [.v5]
 )

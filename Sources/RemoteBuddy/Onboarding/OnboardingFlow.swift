@@ -345,7 +345,6 @@ struct OnboardingVoiceTestChecks {
 enum OnboardingAudioSelectionPolicy {
     private static let supportedUIDs = [
         BuddyMicrophoneDevicePolicy.deviceUID,
-        BuddyMicrophoneDevicePolicy.outputDeviceUID,
     ]
 
     static func isSupportedDevice(uid: String, name: String) -> Bool {

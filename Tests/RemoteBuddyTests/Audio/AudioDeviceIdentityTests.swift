@@ -29,34 +29,29 @@ struct AudioDeviceIdentityTests {
         #expect(VirtualAudioDeviceDiagnosticKind.classify(nil) == .unavailable)
         #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "") == .unavailable)
         #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: BuddyMicrophoneDevicePolicy.deviceUID) == .buddyMic)
-        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: BuddyMicrophoneDevicePolicy.outputDeviceUID) == .buddyMic)
+        #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "BuddyMic2ch_2_UID") == .other)
         #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "BlackHole2ch_UID") == .blackHole2ch)
         #expect(VirtualAudioDeviceDiagnosticKind.classify(deviceUID: "unrelated-output") == .other)
     }
 
-    @Test func splitOutputSinkIsPreferredAndLegacyDuplexRemainsFallback() {
-        let legacy = AudioDeviceInfo(id: 10, uid: BuddyMicrophoneDevicePolicy.deviceUID, name: BuddyMicrophoneDevicePolicy.deviceName)
-        let splitOutput = AudioDeviceInfo(id: 20, uid: BuddyMicrophoneDevicePolicy.outputDeviceUID, name: BuddyMicrophoneDevicePolicy.outputDeviceName)
+    @Test func singleInputOnlyMicrophoneIdentityIsRequired() {
+        let mic = AudioDeviceInfo(id: 10, uid: BuddyMicrophoneDevicePolicy.deviceUID, name: BuddyMicrophoneDevicePolicy.deviceName)
+        let retiredOutput = AudioDeviceInfo(id: 20, uid: "BuddyMic2ch_2_UID", name: "Remote Buddy Mic Output")
 
-        // Driver 0.1.3+: output device list contains only the hidden output sink.
-        #expect(BuddyMicrophoneDevicePolicy.device(in: [splitOutput]) == splitOutput)
-        #expect(BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: BuddyMicrophoneDevicePolicy.deviceUID, in: [splitOutput]) == splitOutput)
-        #expect(BuddyMicrophoneDevicePolicy.displayName(for: splitOutput) == BuddyMicrophoneDevicePolicy.deviceName)
-        #expect(BuddyMicrophoneDevicePolicy.status(in: [splitOutput]) == LocalizedMessage("audio.compatibility.device_detected", arguments: [BuddyMicrophoneDevicePolicy.deviceName]))
-        #expect(OnboardingAudioSelectionPolicy.isSupportedDevice(uid: splitOutput.uid, name: splitOutput.name))
+        #expect(BuddyMicrophoneDevicePolicy.device(in: [mic]) == mic)
+        #expect(BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: BuddyMicrophoneDevicePolicy.deviceUID, in: [mic]) == mic)
+        #expect(BuddyMicrophoneDevicePolicy.displayName(for: mic) == BuddyMicrophoneDevicePolicy.deviceName)
+        #expect(BuddyMicrophoneDevicePolicy.status(in: [mic]) == LocalizedMessage("audio.compatibility.device_detected", arguments: [BuddyMicrophoneDevicePolicy.deviceName]))
+        #expect(OnboardingAudioSelectionPolicy.isSupportedDevice(uid: mic.uid, name: mic.name))
         #expect(OnboardingAudioSelectionPolicy.isSupportedDeviceSelected(
             selectedUID: BuddyMicrophoneDevicePolicy.deviceUID,
-            availableSupportedUIDs: [splitOutput.uid]
+            availableSupportedUIDs: [mic.uid]
         ))
 
-        // If both UIDs appear during a transition, prefer the output-only sink.
-        #expect(BuddyMicrophoneDevicePolicy.device(in: [legacy, splitOutput]) == splitOutput)
-        #expect(BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: BuddyMicrophoneDevicePolicy.deviceUID, in: [legacy, splitOutput]) == splitOutput)
-
-        // Legacy driver 0.1.2 fallback.
-        #expect(BuddyMicrophoneDevicePolicy.device(in: [legacy]) == legacy)
-        #expect(BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: BuddyMicrophoneDevicePolicy.deviceUID, in: [legacy]) == legacy)
-        #expect(BuddyMicrophoneDevicePolicy.displayName(for: legacy) == BuddyMicrophoneDevicePolicy.deviceName)
+        // Retired split output sink UID is no longer accepted as the virtual microphone.
+        #expect(BuddyMicrophoneDevicePolicy.device(in: [retiredOutput]) == nil)
+        #expect(!BuddyMicrophoneDevicePolicy.isBuddyMicrophoneUID(retiredOutput.uid))
+        #expect(!OnboardingAudioSelectionPolicy.isSupportedDevice(uid: retiredOutput.uid, name: retiredOutput.name))
     }
 }
 

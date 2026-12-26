@@ -14,12 +14,21 @@ enum CoreAudioDeviceCatalog {
     // fast so a timed-out HAL call cannot occupy the next startup worker.
     private static let repairing = OSAllocatedUnfairLock(initialState: Set<AudioDeviceID>())
 
-    static func outputDevices() -> [AudioDeviceInfo] {
-        devices(scope: kAudioDevicePropertyScopeOutput)
-    }
-
     static func inputDevices() -> [AudioDeviceInfo] {
         devices(scope: kAudioDevicePropertyScopeInput, onlyDefaultCapable: true)
+    }
+
+    static func virtualMicrophoneDevices() -> [AudioDeviceInfo] {
+        var result = inputDevices()
+        if BuddyMicrophoneDevicePolicy.device(in: result) == nil,
+           let buddyID = deviceIDByUID(BuddyMicrophoneDevicePolicy.deviceUID),
+           channelCount(for: buddyID, scope: kAudioDevicePropertyScopeInput) > 0,
+           uint32Property(buddyID, selector: kAudioDevicePropertyDeviceIsAlive, scope: kAudioObjectPropertyScopeGlobal) != 0,
+           let info = deviceInfo(for: buddyID) {
+            result.append(info)
+            result.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        return result
     }
 
     static func defaultInputDevice() -> AudioDeviceInfo? {
@@ -93,16 +102,6 @@ enum CoreAudioDeviceCatalog {
                 )
             }
             guard result == noErr else { return [] }
-        }
-
-        // Hidden devices (kAudioDevicePropertyIsHidden == 1) are omitted from
-        // kAudioHardwarePropertyDevices by CoreAudio, so resolve our hidden
-        // output-only virtual sink explicitly by UID.
-        if scope == kAudioDevicePropertyScopeOutput,
-           !onlyDefaultCapable,
-           let hiddenOutputID = deviceIDByUID(BuddyMicrophoneDevicePolicy.outputDeviceUID),
-           !deviceIDs.contains(hiddenOutputID) {
-            deviceIDs.append(hiddenOutputID)
         }
 
         var seenUIDs = Set<String>()
@@ -181,11 +180,8 @@ enum CoreAudioDeviceCatalog {
     }
 
     static func companionInputDevice(for device: AudioDeviceInfo) -> AudioDeviceInfo? {
-        guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return nil }
-        guard let inputDeviceID = deviceIDByUID(BuddyMicrophoneDevicePolicy.deviceUID),
-              channelCount(for: inputDeviceID, scope: kAudioDevicePropertyScopeInput) > 0
-        else { return nil }
-        return deviceInfo(for: inputDeviceID)
+        guard device.uid == BuddyMicrophoneDevicePolicy.deviceUID else { return nil }
+        return device
     }
 
     static func isDeviceRunningSomewhere(_ deviceID: AudioDeviceID) -> Bool? {
@@ -203,10 +199,12 @@ enum CoreAudioDeviceCatalog {
         guard let device else { return .init() }
         let kind = VirtualAudioDeviceDiagnosticKind.classify(device)
         guard kind == .buddyMic || kind == .blackHole2ch else { return .init() }
-        let inputDeviceID = companionInputDeviceID(for: device)
-        return virtualAudioAudibilitySnapshot(
-            outputDeviceID: device.id,
-            inputDeviceID: inputDeviceID
+        return VirtualAudioDeviceAudibilitySnapshot(
+            output: .init(),
+            input: deviceLevelObservation(
+                for: device.id,
+                scope: kAudioDevicePropertyScopeInput
+            )
         )
     }
 
@@ -218,8 +216,7 @@ enum CoreAudioDeviceCatalog {
             return .init()
         }
 
-        let inputDeviceID = companionInputDeviceID(for: device)
-        let targets: Set<AudioDeviceID> = [device.id, inputDeviceID]
+        let targets: Set<AudioDeviceID> = [device.id]
         guard repairing.withLock({ active in
             guard active.isDisjoint(with: targets) else { return false }
             active.formUnion(targets)
@@ -230,30 +227,17 @@ enum CoreAudioDeviceCatalog {
         defer { repairing.withLock { $0.subtract(targets) } }
         return VirtualAudioAudibilityRepair.run(
             read: {
-                virtualAudioAudibilitySnapshot(
-                    outputDeviceID: device.id,
-                    inputDeviceID: inputDeviceID
-                )
+                virtualAudioAudibilitySnapshot(for: device)
             },
             writeMute: { scope, value in
-                let targetID = scope == kAudioDevicePropertyScopeInput ? inputDeviceID : device.id
-                return setUInt32Property(targetID, selector: kAudioDevicePropertyMute,
-                                               scope: scope, value: value)
+                setUInt32Property(device.id, selector: kAudioDevicePropertyMute,
+                                  scope: scope, value: value)
             },
             writeVolume: { scope, value in
-                let targetID = scope == kAudioDevicePropertyScopeInput ? inputDeviceID : device.id
-                return setFloat32Property(targetID, selector: kAudioDevicePropertyVolumeScalar,
-                                                scope: scope, value: value)
+                setFloat32Property(device.id, selector: kAudioDevicePropertyVolumeScalar,
+                                   scope: scope, value: value)
             }
         )
-    }
-
-    private static func companionInputDeviceID(for device: AudioDeviceInfo) -> AudioDeviceID {
-        guard device.uid == BuddyMicrophoneDevicePolicy.outputDeviceUID else { return device.id }
-        guard let inputDeviceID = deviceIDByUID(BuddyMicrophoneDevicePolicy.deviceUID),
-              channelCount(for: inputDeviceID, scope: kAudioDevicePropertyScopeInput) > 0
-        else { return device.id }
-        return inputDeviceID
     }
 
     private static func deviceIDByUID(_ uid: String) -> AudioDeviceID? {
@@ -322,22 +306,6 @@ enum CoreAudioDeviceCatalog {
         ) == noErr else { return nil }
         // HAL transfers ownership of CFString properties to the caller.
         return value?.takeRetainedValue() as String?
-    }
-
-    private static func virtualAudioAudibilitySnapshot(
-        outputDeviceID: AudioDeviceID,
-        inputDeviceID: AudioDeviceID
-    ) -> VirtualAudioDeviceAudibilitySnapshot {
-        VirtualAudioDeviceAudibilitySnapshot(
-            output: deviceLevelObservation(
-                for: outputDeviceID,
-                scope: kAudioDevicePropertyScopeOutput
-            ),
-            input: deviceLevelObservation(
-                for: inputDeviceID,
-                scope: kAudioDevicePropertyScopeInput
-            )
-        )
     }
 
     private static func deviceLevelObservation(

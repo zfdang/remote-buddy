@@ -9,7 +9,6 @@
 | RemoteBuddy | 主 App、设备会话、设置、权限、音频路由与按键映射 |
 | ClipboardSnapshotSupport | 剪贴板快照共享模型与编解码辅助 |
 | ClipboardSnapshotService | 隔离读取剪贴板快照的辅助可执行目标 |
-| AudioExceptionGuard | 音频异常保护的 Objective-C 边界 |
 | RemoteBuddyTests | 协议、生命周期与产品边界测试 |
 | Sparkle | 第三方 macOS 更新框架 |
 

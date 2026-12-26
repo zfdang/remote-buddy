@@ -140,6 +140,148 @@ struct VoiceDeliveryReadinessTests {
         #expect(terminal(value, final: true) == .audioDeliveryFailed)
     }
 
+    @Test func driverTelemetryPreventsFalseDeliveryWhenSessionInactiveOrNoInputClient() {
+        var value = attempt()
+        value.outputAtObservation.pendingBuffers = 0
+        value.outputAtObservation.pendingSamples = 0
+        value.outputAtObservation.counters.playedSamples = value.receivedSamples
+
+        // Inactive driver session with zero accepted frames must not report delivered.
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 0,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: false,
+            readerActive: false
+        )
+        #expect(value.result == .outputNotReady)
+        #expect(terminal(value, final: true) == .audioDeliveryFailed)
+
+        // Active session with no recording client must report noInputClient instead of delivered.
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 320,
+            sessionActive: true,
+            readerActive: false
+        )
+        #expect(value.result == .noInputClient)
+        #expect(terminal(value, final: true) == .audioDeliveryFailed)
+
+        // Dropped frames with zero accepted frames must fail immediately as playbackInterrupted.
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 320,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(value.result == .playbackInterrupted)
+        #expect(value.result.isConfirmedFailure)
+
+        // Active session with accepted frames reports deliveredToSelectedDevice.
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 22_560,
+            consumedFrames: 22_560,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(value.result == .deliveredToSelectedDevice)
+    }
+
+    @Test func driverTelemetryEvaluatesPerUtteranceDeltasWithinSameSession() {
+        var value = attempt()
+        value.outputAtObservation.pendingBuffers = 0
+        value.outputAtObservation.pendingSamples = 0
+        value.outputAtObservation.counters.playedSamples = value.receivedSamples
+
+        // Utterance 1 succeeded (accepted=16_000), then Utterance 2 had no input client (unheard+=320).
+        value.outputAtStart.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 16_000,
+            consumedFrames: 16_000,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 16_000,
+            consumedFrames: 16_000,
+            droppedFrames: 0,
+            unheardFrames: 320,
+            sessionActive: true,
+            readerActive: false
+        )
+        #expect(value.result == .noInputClient)
+        #expect(terminal(value, final: true) == .audioDeliveryFailed)
+
+        // Utterance 2 dropped all frames while acceptedFrames remained unchanged from Utterance 1.
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 16_000,
+            consumedFrames: 16_000,
+            droppedFrames: 320,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(value.result == .playbackInterrupted)
+        #expect(value.result.isConfirmedFailure)
+
+        // Utterance 1 had unheardFrames, then Utterance 2 succeeded with an active reader.
+        value.outputAtStart.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 3_200,
+            sessionActive: true,
+            readerActive: false
+        )
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 22_560,
+            consumedFrames: 22_560,
+            droppedFrames: 0,
+            unheardFrames: 3_200,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(value.result == .deliveredToSelectedDevice)
+
+        // Session flush resets driver counters below outputAtStart without underflowing.
+        value.outputAtStart.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 16_000,
+            consumedFrames: 16_000,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 7,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 320,
+            sessionActive: true,
+            readerActive: false
+        )
+        #expect(value.result == .noInputClient)
+    }
+
     @Test func completedDeliverySurvivesIdleTeardownUntilTranscriptArrives() {
         var value = attempt()
         value.outputAtObservation.pendingBuffers = 0

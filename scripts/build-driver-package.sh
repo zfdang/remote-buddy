@@ -12,7 +12,7 @@ cp "$root/scripts/driver-package/"{preinstall,postinstall} "$root/scripts/instal
 chmod 755 "$work/scripts/"*
 cp -R "$root/dist/RemoteBuddyMic.driver" "$work/payload/Library/Audio/Plug-Ins/HAL/"
 pkgbuild --root "$work/payload" --identifier com.zfdang.remote-buddy.mic.installer \
-    --version 0.1.6 --scripts "$work/scripts" --install-location / "$work/component.pkg"
+    --version 0.1.7 --scripts "$work/scripts" --install-location / "$work/component.pkg"
 pkgutil --expand "$work/component.pkg" "$work/expanded"
 python3 - "$work/expanded/PackageInfo" <<'PYTHON'
 import sys

@@ -1,14 +1,36 @@
+import CoreAudio
 import Foundation
 import Testing
 @testable import RemoteBuddy
 
-@preconcurrency import AVFoundation
-import Foundation
-import Testing
-@testable import RemoteBuddy
+private final class BlockingMockTransport: BuddyMicrophoneTransport, @unchecked Sendable {
+    let device: AudioDeviceInfo
+    private let gate: DispatchSemaphore
+    private let attempts: LockedIntBox
 
-private enum AudioEngineStartTestError: Error {
-    case expectedFailure
+    init(device: AudioDeviceInfo, gate: DispatchSemaphore, attempts: LockedIntBox) {
+        self.device = device
+        self.gate = gate
+        self.attempts = attempts
+    }
+
+    func availableDevices() -> [AudioDeviceInfo] { [device] }
+    func supportsDirectInjection(deviceID: AudioDeviceID) -> Bool { true }
+    func repairAudibility(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilityRepairResult { .init() }
+    func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot { .init() }
+    func routeDiagnostic() -> String { "default_input={none}" }
+
+    func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+        let attempt = attempts.increment()
+        if attempt <= 2 {
+            _ = gate.wait(timeout: .now() + 5)
+        }
+        return kAudioHardwareUnspecifiedError
+    }
+
+    func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+    func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+    func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
 }
 
 private final class LockedLogBox: @unchecked Sendable {
@@ -136,8 +158,12 @@ struct AudioEngineStartCoordinatorTests {
         #expect(stages.values == ["work finished", "cleanup"])
     }
 
-    @Test func blockedAudioGraphBuildTimesOutBoundedlyAndKeepsQueueMoving() async {
-        guard let device = CoreAudioDeviceCatalog.outputDevices().first else { return }
+    @Test func blockedSessionStartTimesOutBoundedlyAndKeepsQueueMoving() async {
+        let device = AudioDeviceInfo(
+            id: 99,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
         let logs = LockedLogBox()
         let gate = DispatchSemaphore(value: 0)
         defer { for _ in 0..<4 { gate.signal() } }
@@ -146,32 +172,24 @@ struct AudioEngineStartCoordinatorTests {
         let output = VirtualAudioOutput(
             logger: logs.append,
             engineStartCoordinator: AudioEngineStartCoordinator(timeout: 0.05),
-            audioGraphFactory: {
-                let attempt = attempts.increment()
-                if attempt <= 2 {
-                    _ = gate.wait(timeout: .now() + 5)
-                }
-                throw AudioEngineStartTestError.expectedFailure
-            }
+            transport: BlockingMockTransport(device: device, gate: gate, attempts: attempts)
         )
 
         let first = AsyncStream<(Bool, Duration)>.makeStream()
         let startedAt = ContinuousClock.now
         output.configureAsync(deviceUID: device.uid) { ok in
-            // Measure the audio queue's response, excluding delays resuming the test task.
             first.continuation.yield((ok, startedAt.duration(to: .now)))
             first.continuation.finish()
         }
         var firstResults: [Bool] = []
         for await (value, elapsed) in first.stream {
             firstResults.append(value)
-            // Allow for busy CI runners, but fail before the five-second gate opens on its own.
             #expect(elapsed < .seconds(4))
         }
         #expect(firstResults == [false])
         #expect(attempts.current == 2)
         #expect(logs.values.contains {
-            $0.contains("phase=timed_out") && $0.contains("last_stage=build_graph")
+            $0.contains("phase=timed_out") && $0.contains("last_stage=start_session")
         })
 
         let second = AsyncStream<Bool>.makeStream()

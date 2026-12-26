@@ -1,42 +1,13 @@
-@preconcurrency import AVFoundation
-import AudioExceptionGuard
 import CoreAudio
 import Foundation
 import os
-
-enum AudioEngineSafety {
-    enum Failure: Error { case objectiveCException }
-
-    static func start(_ engine: AVAudioEngine) throws {
-        var error: NSError?
-        guard RemoteBuddyTryStartAudioEngine(engine, &error) else {
-            if let error { throw error }
-            throw Failure.objectiveCException
-        }
-    }
-}
-
-enum AudioPlayerNodeSafety {
-    static func play(_ player: AVAudioPlayerNode) -> Bool {
-        RemoteBuddyTryPlayAudioPlayerNode(player)
-    }
-
-    static func schedule(_ player: AVAudioPlayerNode, buffer: AVAudioPCMBuffer,
-                         completion: @escaping @Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void) -> Bool {
-        RemoteBuddyTryScheduleAudioPlayerBuffer(player, buffer, completion)
-    }
-
-    static func reset(_ player: AVAudioPlayerNode) -> Bool {
-        RemoteBuddyTryResetAudioPlayerNode(player)
-    }
-}
 
 enum VirtualAudioDrainOutcome: String, Equatable {
     case normal
     case forced
 }
 
-/// A missing measurement does not veto an otherwise ready engine. Probe off
+/// A missing measurement does not veto an otherwise ready transport. Probe off
 /// the caller's thread and report a change if HAL actually finds a problem.
 final class AudibilityCache: Sendable {
     private struct Probe: Sendable {

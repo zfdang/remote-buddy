@@ -1,5 +1,3 @@
-@preconcurrency import AVFoundation
-import AudioExceptionGuard
 import CoreAudio
 import Foundation
 
@@ -177,23 +175,33 @@ extension VirtualAudioOutput {
     }
 
     private func resetAndRestartPlayer(completion: @escaping @Sendable () -> Void) {
-        let restartPlayer: @Sendable () -> Void = { [weak self] in
+        let restartSession: @Sendable () -> Void = { [weak self] in
             defer { completion() }
-            guard let self,
-                  let player = self.player,
-                  self.engine?.isRunning == true
-            else { return }
-            guard AudioPlayerNodeSafety.reset(player), AudioPlayerNodeSafety.play(player) else {
-                AppLogger.shared.write("AUDIO ERROR player_restart_exception state={\(self.diagnosticState())}")
+            guard let self else { return }
+            self.stopPacerTimerOnEngineQueue()
+            self.queuedChunks.removeAll()
+            self.inFlightChunks.removeAll()
+            self.nextPushDeadlineUptime = 0
+            guard let deviceID = self.activeDeviceID, let sessionToken = self.activeSessionToken else { return }
+            let status = self.transport.flushSession(deviceID: deviceID, sessionToken: sessionToken)
+            if status != noErr {
+                AppLogger.shared.write(
+                    "AUDIO ERROR session_flush_failed " +
+                        AppLogger.errorFields(domain: "os_status", code: Int(status)) +
+                        " state={\(self.diagnosticState())}"
+                )
                 self.stopOnEngineQueue()
                 self.notifyConfigurationChange()
                 return
             }
+            if let telemetry = self.transport.telemetry(deviceID: deviceID) {
+                self.updateOutputState { $0.lastTelemetry = telemetry }
+            }
         }
         if DispatchQueue.getSpecific(key: engineQueueKey) != nil {
-            restartPlayer()
+            restartSession()
         } else {
-            engineQueue.async(execute: restartPlayer)
+            engineQueue.async(execute: restartSession)
         }
     }
 
@@ -234,7 +242,8 @@ extension VirtualAudioOutput {
                 pendingByDeliveryGeneration[deliveryGeneration] = pending
             }
         }
-        if pendingVoiceBufferCount == 0 {
+        let drainedToZero = pendingVoiceBufferCount == 0
+        if drainedToZero {
             pendingStartupLeadSampleCount = 0
             preRollSampleBudget = 0
             drainedContexts = pendingDrainLogContexts
@@ -246,6 +255,12 @@ extension VirtualAudioOutput {
             }
         }
         playbackLock.unlock()
+        if drainedToZero,
+           DispatchQueue.getSpecific(key: engineQueueKey) != nil,
+           let deviceID = activeDeviceID,
+           let telemetry = transport.telemetry(deviceID: deviceID) {
+            updateOutputState { $0.lastTelemetry = telemetry }
+        }
         for context in drainedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK drained \(context) pending_buffers=0")
         }
@@ -325,7 +340,8 @@ extension VirtualAudioOutput {
             audibilityHealthy: audibilityHealthy,
             pendingBuffers: pendingBuffers,
             pendingSamples: pendingSamples,
-            counters: counters
+            counters: counters,
+            driverTelemetry: state.lastTelemetry
         )
     }
 

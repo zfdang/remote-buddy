@@ -27,6 +27,7 @@ struct VirtualAudioOutputDiagnosticSnapshot: Equatable {
     var pendingBuffers = 0
     var pendingSamples = 0
     var counters = VirtualAudioPlaybackCounters()
+    var driverTelemetry: BuddyMicrophoneTelemetry?
 }
 
 enum VoiceAudioDeliveryRoute: String, Equatable {
@@ -40,6 +41,7 @@ enum VoiceAudioDeliveryResult: String, Equatable {
     case receiving
     case noSamples = "no_samples"
     case outputNotReady = "output_not_ready"
+    case noInputClient = "no_input_client"
     case routeMismatch = "route_mismatch"
     case enqueueFailed = "enqueue_failed"
     case playbackInterrupted = "playback_interrupted"
@@ -51,7 +53,7 @@ enum VoiceAudioDeliveryResult: String, Equatable {
         switch self {
         case .enqueueFailed, .playbackInterrupted:
             return true
-        case .unavailable, .receiving, .noSamples, .outputNotReady, .routeMismatch, .playbackPending,
+        case .unavailable, .receiving, .noSamples, .outputNotReady, .noInputClient, .routeMismatch, .playbackPending,
              .playbackIncomplete, .deliveredToSelectedDevice:
             return false
         }
@@ -128,6 +130,31 @@ enum VoiceAudioDeliveryPolicy {
         guard diagnostic.outputAtObservation.pendingSamples == 0 else { return .playbackPending }
         guard diagnostic.playedSamples >= diagnostic.receivedSamples else {
             return .playbackIncomplete
+        }
+        if let telemetry = diagnostic.outputAtObservation.driverTelemetry {
+            if !telemetry.sessionActive && telemetry.acceptedFrames == 0 {
+                return .outputNotReady
+            }
+            let baseline: BuddyMicrophoneTelemetry?
+            if let startTelemetry = diagnostic.outputAtStart.driverTelemetry,
+               startTelemetry.sessionToken != 0,
+               startTelemetry.sessionToken == telemetry.sessionToken,
+               telemetry.acceptedFrames >= startTelemetry.acceptedFrames,
+               telemetry.unheardFrames >= startTelemetry.unheardFrames,
+               telemetry.droppedFrames >= startTelemetry.droppedFrames {
+                baseline = startTelemetry
+            } else {
+                baseline = nil
+            }
+            let acceptedFrames = telemetry.acceptedFrames - (baseline?.acceptedFrames ?? 0)
+            let unheardFrames = telemetry.unheardFrames - (baseline?.unheardFrames ?? 0)
+            let droppedFrames = telemetry.droppedFrames - (baseline?.droppedFrames ?? 0)
+            if acceptedFrames == 0 && unheardFrames > 0 {
+                return .noInputClient
+            }
+            if acceptedFrames == 0 && droppedFrames > 0 {
+                return .playbackInterrupted
+            }
         }
         return .deliveredToSelectedDevice
     }

@@ -596,6 +596,14 @@ final class UpdateInformationStore: ObservableObject {
         }
     }
 
+    func waitForPendingManifestForTesting() async {
+        await manifestTask?.value
+    }
+
+    var hasPendingManifestTaskForTesting: Bool {
+        manifestTask != nil
+    }
+
     func markAvailableUpdateSeen() {
         guard hasUnseenUpdate, let pendingUpdate else { return }
         userDefaults.set(pendingUpdate.identifier, forKey: Self.lastSeenUpdateIdentifierKey)

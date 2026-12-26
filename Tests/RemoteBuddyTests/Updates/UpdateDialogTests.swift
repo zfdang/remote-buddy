@@ -588,12 +588,7 @@ struct ReleaseNotesAssetTests {
             fallbackDescription: "- [修复] feed summary"
         )
         // Wait for async manifest enrichment task to finish.
-        try await waitForTestCondition("manifest enriches available update") {
-            if case .available(let current) = store.state {
-                return current.releaseNoteSections.count == 2
-            }
-            return false
-        }
+        await store.waitForPendingManifestForTesting()
         guard case .available(let enriched) = store.state else {
             Issue.record("Expected enriched available update")
             return
@@ -614,10 +609,8 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1225",
             fallbackDescription: "- [修复] newer feed summary"
         )
-        try await waitForTestCondition("mismatched manifest fetch runs") {
-            mismatchedFetchCompleted
-        }
-        await Task.yield()
+        await mismatched.waitForPendingManifestForTesting()
+        #expect(mismatchedFetchCompleted)
         guard case .available(let fallbackOnly) = mismatched.state else {
             Issue.record("Expected fallback available update")
             return
@@ -661,12 +654,7 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1221",
             fallbackDescription: "- [修复] feed summary"
         )
-        try await waitForTestCondition("initial manifest enrichment") {
-            if case .available(let current) = store.state {
-                return current.releaseNoteSections.count == 2
-            }
-            return false
-        }
+        await store.waitForPendingManifestForTesting()
         #expect(fetcher.count == 1)
 
         var emittedCount = 0
@@ -681,6 +669,7 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1221",
             fallbackDescription: "- [修复] feed summary"
         )
+        #expect(!store.hasPendingManifestTaskForTesting)
         guard case .available(let preserved) = store.state else {
             Issue.record("Expected enriched update state to be preserved")
             return
@@ -697,13 +686,12 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1221",
             fallbackDescription: "- [修复] feed summary"
         )
-        try await waitForTestCondition("refreshed manifest after explicit beginChecking") {
-            guard fetcher.count == 2 else { return false }
-            if case .available(let refreshed) = store.state {
-                return refreshed.releaseNoteSections.count == 2
-            }
-            return false
+        await store.waitForPendingManifestForTesting()
+        guard case .available(let refreshed) = store.state else {
+            Issue.record("Expected refreshed available update")
+            return
         }
+        #expect(refreshed.releaseNoteSections.count == 2)
         #expect(fetcher.count == 2)
 
         // A newer update version must always replace the state and fetch manifest again.
@@ -712,9 +700,7 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1230",
             fallbackDescription: "- [修复] newer build"
         )
-        try await waitForTestCondition("manifest fetch for newer candidate") {
-            fetcher.count == 3
-        }
+        await store.waitForPendingManifestForTesting()
         #expect(fetcher.count == 3)
         guard case .available(let newer) = store.state else {
             Issue.record("Expected newer available update")

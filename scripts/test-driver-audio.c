@@ -507,6 +507,22 @@ static void testSessionTokenOwnership(void) {
     stop(kObjectID_Device);
 }
 
+static void testSmallTailChunkDoesNotShrinkLatencyLimit(void) {
+    start(kObjectID_Device);
+    sessionControl(kBuddyMicSessionControl_Start);
+    // Queue 960 frames (3 x 320) plus a small 32-frame tail chunk (992 total).
+    // With a 160-frame reader at 16 kHz, limit is 160 + 320 + 640 = 1120 frames.
+    // Overwriting writeQuantum with 32 would shrink limit to 832 and drop frames.
+    sendFrames(0, 320);
+    sendFrames(320, 320);
+    sendFrames(640, 320);
+    sendFrames(960, 32);
+    expectFrames(0, 0, 160, 160);
+    assert(gActiveRing->droppedFrames == 0);
+    sessionControl(kBuddyMicSessionControl_Stop);
+    stop(kObjectID_Device);
+}
+
 int main(void) {
     driver = gAudioServerPlugInDriverRef;
     assert(gDevice_SampleRate == 16000.0);
@@ -518,6 +534,7 @@ int main(void) {
     testSharedClock();
     testSessionLifecycleWithoutReader();
     testSessionTokenOwnership();
+    testSmallTailChunkDoesNotShrinkLatencyLimit();
     testReaderBoundary();
     testReaderRestartDuringWrite();
     testSessionRestartDuringRead(16000.0, kRing_Buffer_Frame_Size, 1);

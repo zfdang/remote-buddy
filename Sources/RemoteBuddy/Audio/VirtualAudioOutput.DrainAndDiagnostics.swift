@@ -194,6 +194,9 @@ extension VirtualAudioOutput {
                 self.notifyConfigurationChange()
                 return
             }
+            if let telemetry = self.transport.telemetry(deviceID: deviceID) {
+                self.updateOutputState { $0.lastTelemetry = telemetry }
+            }
         }
         if DispatchQueue.getSpecific(key: engineQueueKey) != nil {
             restartSession()
@@ -239,7 +242,8 @@ extension VirtualAudioOutput {
                 pendingByDeliveryGeneration[deliveryGeneration] = pending
             }
         }
-        if pendingVoiceBufferCount == 0 {
+        let drainedToZero = pendingVoiceBufferCount == 0
+        if drainedToZero {
             pendingStartupLeadSampleCount = 0
             preRollSampleBudget = 0
             drainedContexts = pendingDrainLogContexts
@@ -251,7 +255,7 @@ extension VirtualAudioOutput {
             }
         }
         playbackLock.unlock()
-        if !completedDrainRequests.isEmpty,
+        if drainedToZero,
            DispatchQueue.getSpecific(key: engineQueueKey) != nil,
            let deviceID = activeDeviceID,
            let telemetry = transport.telemetry(deviceID: deviceID) {

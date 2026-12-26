@@ -1159,7 +1159,7 @@ index ce8f297..cfdd760 100644
 +						dst[ch] = s;
 +					}
 +				}
-+				ring->writeQuantum = frames;
++				if(frames > ring->writeQuantum) ring->writeQuantum = frames;
 +				if(count < frames)
 +				{
 +					ring->overflowThrough = end;

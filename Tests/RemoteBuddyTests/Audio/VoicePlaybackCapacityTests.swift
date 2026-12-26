@@ -507,4 +507,72 @@ struct VoicePlaybackCapacityTests {
         output.flushPlayer()
         #expect(output.pendingPlaybackDuration == 0)
     }
+
+    @Test func driverTelemetryRefreshesWhenBuffersDrainWithoutDrainWaiterAndAfterFlush() async {
+        let device = AudioDeviceInfo(
+            id: 42,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        let transport = RecordingMockTransport(device: device)
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: false
+        )
+        let clock = ManualClock()
+        let queue = DispatchQueue(label: "test.audio.output.telemetry-refresh")
+        let output = VirtualAudioOutput(
+            logger: { _ in },
+            uptime: { clock.current() },
+            engineQueue: queue,
+            transport: transport
+        )
+
+        let ready = await withCheckedContinuation { continuation in
+            output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+        }
+        #expect(ready)
+        #expect(output.diagnosticSnapshot().driverTelemetry?.unheardFrames == 0)
+
+        #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 1))
+        queue.sync {}
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 960,
+            sessionActive: true,
+            readerActive: false
+        )
+
+        // Drain completes before any endSessionAfterDraining waiter is attached.
+        clock.advance(by: 0.045)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        clock.advance(by: 0.040)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+
+        #expect(output.pendingPlaybackDuration == 0)
+        #expect(output.diagnosticSnapshot().driverTelemetry?.unheardFrames == 960)
+
+        // Flushing the session resets counters in the driver and refreshes cached telemetry.
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        output.flushPlayer()
+        queue.sync {}
+        #expect(output.diagnosticSnapshot().driverTelemetry?.unheardFrames == 0)
+        #expect(output.diagnosticSnapshot().driverTelemetry?.readerActive == true)
+    }
 }

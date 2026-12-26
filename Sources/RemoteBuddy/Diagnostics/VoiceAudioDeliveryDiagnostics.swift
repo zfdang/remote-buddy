@@ -135,10 +135,24 @@ enum VoiceAudioDeliveryPolicy {
             if !telemetry.sessionActive && telemetry.acceptedFrames == 0 {
                 return .outputNotReady
             }
-            if telemetry.acceptedFrames == 0 && telemetry.unheardFrames > 0 {
+            let baseline: BuddyMicrophoneTelemetry?
+            if let startTelemetry = diagnostic.outputAtStart.driverTelemetry,
+               startTelemetry.sessionToken != 0,
+               startTelemetry.sessionToken == telemetry.sessionToken,
+               telemetry.acceptedFrames >= startTelemetry.acceptedFrames,
+               telemetry.unheardFrames >= startTelemetry.unheardFrames,
+               telemetry.droppedFrames >= startTelemetry.droppedFrames {
+                baseline = startTelemetry
+            } else {
+                baseline = nil
+            }
+            let acceptedFrames = telemetry.acceptedFrames - (baseline?.acceptedFrames ?? 0)
+            let unheardFrames = telemetry.unheardFrames - (baseline?.unheardFrames ?? 0)
+            let droppedFrames = telemetry.droppedFrames - (baseline?.droppedFrames ?? 0)
+            if acceptedFrames == 0 && unheardFrames > 0 {
                 return .noInputClient
             }
-            if telemetry.acceptedFrames == 0 && telemetry.droppedFrames > 0 {
+            if acceptedFrames == 0 && droppedFrames > 0 {
                 return .playbackInterrupted
             }
         }

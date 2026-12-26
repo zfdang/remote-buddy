@@ -368,36 +368,6 @@ struct ShortcutSequenceTests {
         #expect(completionResults.values == [.superseded, .superseded, .superseded])
     }
 
-    @Test func sequenceAbortsPendingSecondStepWhenFrontmostApplicationChanges() {
-        let gate = ApplicationFocusRequestGate()
-        var currentPID: pid_t? = 1001
-        var keyStates: [CGKeyCode] = []
-        var scheduledBlocks: [() -> Void] = []
-        let completionResults = SendableOutcomeRecorder()
-
-        let sent = KeyboardInjector.send(
-            .customShortcutSequence,
-            shortcut: StandaloneKeyboardModifier.leftCommand.shortcut,
-            secondaryShortcut: Self.standaloneFn,
-            secondaryShortcutDelayMs: 500,
-            accessibilityTrusted: { true },
-            secureInputEnabled: { false },
-            keyStatePoster: { code, _, _ in keyStates.append(code); return true },
-            shortcutHardwareFlags: { [] },
-            sequenceCompletion: { completionResults.append($0) },
-            sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
-            sequenceGate: gate,
-            frontmostApplicationPID: { currentPID }
-        )
-        #expect(sent)
-        #expect(keyStates == [55, 55])
-
-        currentPID = 2002
-        scheduledBlocks.removeFirst()()
-        #expect(keyStates == [55, 55])
-        #expect(completionResults.values == [.superseded])
-    }
-
     @Test func sequenceWithPositiveDelayDoesNotScheduleSecondStepWhenFirstFails() {
         var scheduledCount = 0
         let completionResults = SendableOutcomeRecorder()

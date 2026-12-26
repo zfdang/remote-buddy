@@ -1940,14 +1940,71 @@ extension BluetoothLifecycleTests {
             model.refreshBluetoothPresentation()
 
             for globalKey in HIDStatusKeys.globalSystemStatusKeys.sorted() {
-                model.hidStatusByProfileID.removeAll()
-                model.hidStatus = LocalizedMessage(globalKey)
                 let targetProfile = model.settings.selectedRemoteProfileID == firstProfileID
                     ? secondProfileID
                     : firstProfileID
+                // Even when the destination profile has a cached per-profile status, the global
+                // permission/interruption state must take precedence and not be overwritten.
+                model.hidStatusByProfileID = [
+                    targetProfile: LocalizedMessage("button_mapping.status.connected"),
+                ]
+                model.hidStatus = LocalizedMessage(globalKey)
                 model.selectRemoteProfile(targetProfile)
                 #expect(model.hidStatus.key == globalKey)
             }
+        }
+    }
+
+    @Test @MainActor func verificationExhaustedDedupFlagSetsOnceAndResetsOnReconnect() throws {
+        var shouldFailVerification = true
+        var t1Mappings: [HIDUsageMapping] = []
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 1301,
+                        locationID: 121,
+                        hasVirtualNamePrefix: false,
+                        family: .t1Remote,
+                        readMappings: { shouldFailVerification ? [] : t1Mappings },
+                        setMappings: { t1Mappings = $0; return true }
+                    ),
+                ]
+            }
+        ) { model, settings, _, runNextScheduled in
+            let g10sID = UUID()
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
+            for _ in 0 ..< HIDMappingRecoveryPolicy.retryDelays.count {
+                runNextScheduled()
+            }
+            #expect(model.hidVerificationRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count)
+            #expect(model.hidVerificationRecoveryExhaustedLogged)
+
+            // Re-invoking while still exhausted keeps the dedup flag latched.
+            model.scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
+            #expect(model.hidVerificationRecoveryExhaustedLogged)
+
+            // Reconnecting resets both the attempt counter and the dedup flag.
+            model.resetExhaustedMissingHIDMappingRecoveryIfNeeded()
+            #expect(model.hidVerificationRecoveryAttempt == 0)
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
+
+            shouldFailVerification = false
+            model.applyHIDSettings()
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
         }
     }
 

@@ -251,6 +251,15 @@ struct ProductBoundaryTests {
         #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
         #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
 
+        // Boolean values bridge through __NSCFBoolean and must be rejected as .invalid instead of clamping to 5s.
+        defaults.set(true, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
+        defaults.set(false, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
         // Bridge snapshots interval and maxKeepaliveExtensions at startStreaming().
         defaults.set(20, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
         let settings = AppSettings(defaults: defaults)

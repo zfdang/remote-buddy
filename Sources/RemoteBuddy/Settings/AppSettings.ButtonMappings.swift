@@ -84,6 +84,12 @@ extension AppSettings {
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
+            if action == .customShortcutSequence,
+               var secondary = secondaryButtonBindings[button],
+               secondary[.longPress]?.action == .repeatSingleClick {
+                secondary.removeValue(forKey: .longPress)
+                secondaryButtonBindings[button] = secondary.isEmpty ? nil : secondary
+            }
         }
     }
 

@@ -39,12 +39,15 @@ enum VoiceAutoStopDuration: Int, CaseIterable, Codable, Identifiable {
             )
         }
         let parsed: Int?
-        if let intValue = rawObject as? Int {
+        if let number = rawObject as? NSNumber {
+            if CFGetTypeID(number) != CFBooleanGetTypeID(),
+               Double(number.intValue) == number.doubleValue {
+                parsed = number.intValue
+            } else {
+                parsed = nil
+            }
+        } else if let intValue = rawObject as? Int {
             parsed = intValue
-        } else if let number = rawObject as? NSNumber,
-                  CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  Double(number.intValue) == number.doubleValue {
-            parsed = number.intValue
         } else if let stringValue = rawObject as? String,
                   let intValue = Int(stringValue.trimmingCharacters(in: .whitespacesAndNewlines)) {
             parsed = intValue
@@ -221,6 +224,12 @@ final class AppSettings: ObservableObject {
                         } else {
                             parsedPhraseTexts.removeValue(forKey: button)
                         }
+                        if configured.action == .customShortcutSequence,
+                           var secondary = parsedSecondary[button],
+                           secondary[.longPress]?.action == .repeatSingleClick {
+                            secondary.removeValue(forKey: .longPress)
+                            parsedSecondary[button] = secondary.isEmpty ? nil : secondary
+                        }
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
                         var stored = configured
@@ -277,6 +286,12 @@ final class AppSettings: ObservableObject {
                         buttonPhraseTexts[button] = phrase
                     } else {
                         buttonPhraseTexts.removeValue(forKey: button)
+                    }
+                    if configured.action == .customShortcutSequence,
+                       var secondary = secondaryButtonBindings[button],
+                       secondary[.longPress]?.action == .repeatSingleClick {
+                        secondary.removeValue(forKey: .longPress)
+                        secondaryButtonBindings[button] = secondary.isEmpty ? nil : secondary
                     }
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]

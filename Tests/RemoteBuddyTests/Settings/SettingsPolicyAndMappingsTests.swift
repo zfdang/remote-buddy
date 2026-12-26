@@ -290,4 +290,48 @@ struct SettingsPolicyAndMappingsTests {
         #expect(settings.applicationProfileID(for: .left) == nil)
         #expect(settings.urlString(for: .left) == nil)
     }
+
+    @Test func switchingSingleClickToShortcutSequenceClearsStoredLongPressRepeat() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let firstProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let secondProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.selectRemoteProfile(firstProfileID)
+
+        let step1 = CustomKeyboardShortcut(keyCode: 8, modifierFlags: [.command], keyLabel: "C")
+        let step2 = CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.command], keyLabel: "V")
+        let sequence = ConfiguredButtonAction(
+            action: .customShortcutSequence,
+            shortcut: step1,
+            secondaryShortcut: step2,
+            secondaryShortcutDelayMs: 100
+        )
+
+        // setAction clears an explicitly stored .repeatSingleClick on .longPress.
+        settings.setAction(.repeatSingleClick, for: .up, trigger: .longPress)
+        #expect(settings.secondaryButtonBindings[.up]?[.longPress]?.action == .repeatSingleClick)
+        settings.setAction(.customShortcutSequence, for: .up)
+        #expect(settings.secondaryButtonBindings[.up]?[.longPress] == nil)
+        #expect(!settings.allowsHoldRepeat(for: .up))
+
+        // setBaseBinding on selected profile clears .repeatSingleClick but keeps non-repeat .longPress.
+        settings.setAction(.repeatSingleClick, for: .down, trigger: .longPress)
+        settings.setBaseBinding(sequence, for: .down, trigger: .singleClick, profileID: firstProfileID)
+        #expect(settings.secondaryButtonBindings[.down]?[.longPress] == nil)
+        #expect(!settings.allowsHoldRepeat(for: .down))
+
+        settings.setAction(.commandReturn, for: .left, trigger: .longPress)
+        settings.setBaseBinding(sequence, for: .left, trigger: .singleClick, profileID: firstProfileID)
+        #expect(settings.secondaryButtonBindings[.left]?[.longPress]?.action == .commandReturn)
+
+        // setBaseBinding on non-selected profile also clears stored .repeatSingleClick on .longPress.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil),
+            for: .up,
+            trigger: .longPress,
+            profileID: secondProfileID
+        )
+        #expect(settings.allowsHoldRepeat(for: .up, profileID: secondProfileID))
+        settings.setBaseBinding(sequence, for: .up, trigger: .singleClick, profileID: secondProfileID)
+        #expect(!settings.allowsHoldRepeat(for: .up, profileID: secondProfileID))
+    }
 }

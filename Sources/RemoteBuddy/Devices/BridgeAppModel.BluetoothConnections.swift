@@ -160,12 +160,12 @@ extension BridgeAppModel {
     }
 
     func syncSelectedHIDStatusForCurrentProfile() {
+        guard !HIDStatusKeys.globalSystemStatusKeys.contains(hidStatus.key) else {
+            return
+        }
         if let selectedProfileID = settings.selectedRemoteProfileID,
            let profileStatus = hidStatusByProfileID[selectedProfileID] {
             hidStatus = profileStatus
-            return
-        }
-        guard !HIDStatusKeys.globalSystemStatusKeys.contains(hidStatus.key) else {
             return
         }
         if let selectedProfileID = settings.selectedRemoteProfileID {

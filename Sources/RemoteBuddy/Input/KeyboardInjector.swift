@@ -211,10 +211,7 @@ enum KeyboardInjector {
         sequenceDelayScheduler: SequenceDelayScheduler = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         },
-        sequenceGate: ApplicationFocusRequestGate? = nil,
-        frontmostApplicationPID: @escaping () -> pid_t? = {
-            NSWorkspace.shared.frontmostApplication?.processIdentifier
-        }
+        sequenceGate: ApplicationFocusRequestGate? = nil
     ) -> Bool {
         if action != .customShortcutSequence {
             cancelPendingShortcutSequence(gate: sequenceGate)
@@ -409,7 +406,6 @@ enum KeyboardInjector {
             guard let firstShortcut = shortcut, let secondShortcut = secondaryShortcut else { return false }
             let activeGate = sequenceGate ?? shortcutSequenceGate
             let generation = activeGate.begin()
-            let initialFrontmostPID = frontmostApplicationPID()
             let delayMs = ShortcutSequenceDelayPolicy.clamped(secondaryShortcutDelayMs)
             let firstSuccess = sendCustomShortcutStep(
                 firstShortcut,
@@ -451,11 +447,6 @@ enum KeyboardInjector {
             let step2 = SequenceStepClosure {
                 guard activeGate.isCurrent(generation) else {
                     AppLogger.shared.write("SHORTCUT SEQUENCE superseded step=2 delay_ms=\(delayMs)")
-                    sequenceCompletion(.superseded)
-                    return
-                }
-                if let initialFrontmostPID, frontmostApplicationPID() != initialFrontmostPID {
-                    AppLogger.shared.write("SHORTCUT SEQUENCE aborted step=2 reason=frontmost_app_changed delay_ms=\(delayMs)")
                     sequenceCompletion(.superseded)
                     return
                 }

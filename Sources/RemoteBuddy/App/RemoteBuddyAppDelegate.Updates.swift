@@ -7,10 +7,29 @@ extension RemoteBuddyAppDelegate {
     enum UpdateCheckPurpose {
         case information
         case userInitiated
+        case confirmedInstall
 
         var usesInformationTimeout: Bool {
             if case .information = self { return true }
             return false
+        }
+
+        var showsCheckingState: Bool {
+            switch self {
+            case .information, .userInitiated:
+                return true
+            case .confirmedInstall:
+                return false
+            }
+        }
+
+        var triggersInteractiveCheck: Bool {
+            switch self {
+            case .information:
+                return false
+            case .userInitiated, .confirmedInstall:
+                return true
+            }
         }
     }
 
@@ -71,7 +90,7 @@ extension RemoteBuddyAppDelegate {
         }
         packageFallbackCoordinator.resetForManualCheck()
         updateUserDriver.prepareForConfirmedInstall(update)
-        performUpdateCheck(.userInitiated)
+        performUpdateCheck(.confirmedInstall)
     }
 
     func refreshUpdateInformation() {
@@ -80,17 +99,19 @@ extension RemoteBuddyAppDelegate {
 
     func performUpdateCheck(_ purpose: UpdateCheckPurpose) {
         if updater.sessionInProgress {
-            if case .userInitiated = purpose { updateUserDriver.showUpdateInFocus() }
+            if purpose.triggersInteractiveCheck { updateUserDriver.showUpdateInFocus() }
             return
         }
         updateCheckTask?.cancel()
         updateCheckTask = Task { [weak self] in
             guard let self else { return }
             if updater.sessionInProgress {
-                if case .userInitiated = purpose { updateUserDriver.showUpdateInFocus() }
+                if purpose.triggersInteractiveCheck { updateUserDriver.showUpdateInFocus() }
                 return
             }
-            updateInformation.beginChecking(timeoutEnabled: purpose.usesInformationTimeout)
+            if purpose.showsCheckingState {
+                updateInformation.beginChecking(timeoutEnabled: purpose.usesInformationTimeout)
+            }
             guard updateFeedSelection.feedURLString != nil else {
                 updateInformation.setUnavailable()
                 AppLogger.shared.write(
@@ -103,13 +124,13 @@ extension RemoteBuddyAppDelegate {
             )
             guard startUpdaterIfNeeded() else { return }
             if updater.sessionInProgress {
-                if case .userInitiated = purpose { updateUserDriver.showUpdateInFocus() }
+                if purpose.triggersInteractiveCheck { updateUserDriver.showUpdateInFocus() }
                 return
             }
             switch purpose {
             case .information:
                 updater.checkForUpdateInformation()
-            case .userInitiated:
+            case .userInitiated, .confirmedInstall:
                 updater.checkForUpdates()
             }
         }
@@ -211,7 +232,7 @@ extension RemoteBuddyAppDelegate {
     ) {
         if error != nil, packageFallbackCoordinator.consumePendingRetry() {
             DispatchQueue.main.async { [weak self] in
-                self?.performUpdateCheck(.userInitiated)
+                self?.performUpdateCheck(.confirmedInstall)
             }
             return
         }

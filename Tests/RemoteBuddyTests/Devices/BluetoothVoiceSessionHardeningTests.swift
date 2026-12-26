@@ -77,13 +77,18 @@ struct BluetoothVoiceSessionHardeningTests {
         bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x04]))
         #expect(!bridge.streaming)
         #expect(commands == [Data([0x0D, 0x04])])
-        #expect(bridge.cancelledMicrophoneOpenAt != nil)
+        #expect(bridge.suspendedRejectedStreamActive)
 
-        // Subsequent audio during cancellation window must stay suppressed even after resume.
+        // Subsequent audio must stay suppressed after resume even past the 2-second cancelled-open window.
+        clock.advance(to: 2_400)
         bridge.setSystemSuspended(false, reason: "test_resume")
-        clock.advance(to: 50)
         bridge.simulateAudioPacketForTesting(Data(repeating: 0x11, count: 120))
         #expect(!bridge.streaming)
+
+        // A new explicit AUDIO_START after resume clears suppression and starts normally.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x05]))
+        #expect(bridge.streaming)
+        #expect(!bridge.suspendedRejectedStreamActive)
     }
 
     @Test func implicitAudioStartPreservesHostOpenedStreamFlag() {
@@ -110,11 +115,72 @@ struct BluetoothVoiceSessionHardeningTests {
         #expect(bridge.hostMicrophoneOpenSentAt != nil)
 
         // Audio arrives before AUDIO_START; hostOpenedStream must be preserved so MIC_CLOSE uses 0x00.
+        clock.advance(to: 20)
         bridge.simulateAudioPacketForTesting(Data(repeating: 0x01, count: 120))
         #expect(bridge.streaming)
         #expect(bridge.hostOpenedStream)
+        #expect(bridge.awaitingImplicitAudioStartConfirmation)
+
+        // Late AUDIO_START for the same stream fills in sessionID without overwriting hostOpenedStream.
+        clock.advance(to: 40)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x08]))
+        #expect(bridge.sessionID == 8)
+        #expect(bridge.activeStreamSessionID == 8)
+        #expect(bridge.hostOpenedStream)
+        #expect(!bridge.awaitingImplicitAudioStartConfirmation)
+
         #expect(bridge.requestMicrophoneClose())
-        #expect(commands.last == Data([0x0D, ATVVProtocol.hostOpenedStreamID]))
+        #expect(commands == [
+            ATVVProtocol.microphoneOpen(version: bridge.capabilities.version, codec: bridge.capabilities.selectedCodec, mode: .playback),
+            Data([0x0D, ATVVProtocol.hostOpenedStreamID]),
+        ])
+    }
+
+    @Test func closeBeforeLateAudioStartStillHonorsStreamStopWatchdog() async {
+        let clock = ControlledTestScheduler()
+        let delegate = Delegate()
+        let queue = DispatchQueue(label: "voice-hardening-late-close-watchdog")
+        var commands: [Data] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate,
+            targetIdentifier: UUID(),
+            enabledFamilies: .allSupported,
+            audioPipeline: BluetoothAudioPipeline(queue: queue),
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        defer { bridge.stop() }
+        bridge.audioStallTimeout = nil
+        bridge.testingControlWriteHandler = { data in
+            commands.append(data)
+            return true
+        }
+        bridge.simulateChromecastReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+        bridge.sessionID = 7
+
+        #expect(bridge.requestMicrophoneOpen())
+        clock.advance(to: 20)
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x01, count: 120))
+        #expect(bridge.streaming)
+
+        // Close is requested before the late AUDIO_START arrives.
+        clock.advance(to: 30)
+        #expect(bridge.requestMicrophoneClose())
+        #expect(bridge.streamStopWatchdogSessionID == 7)
+
+        // Late AUDIO_START arrives with new sessionID = 8; watchdog session identity must stay synchronized.
+        clock.advance(to: 40)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x08]))
+        #expect(bridge.sessionID == 8)
+        #expect(bridge.streamStopWatchdogSessionID == 8)
+
+        // Remote never replies with STOP; watchdog must still tear down the stream by 7s.
+        clock.advance(to: 7_000)
+        await withCheckedContinuation { continuation in
+            queue.async { DispatchQueue.main.async { continuation.resume() } }
+        }
+        #expect(!bridge.streaming)
+        #expect(delegate.reasons == [.closeUnacknowledged])
     }
 
     @Test func manualResetCancelsPendingG10VoiceSearchFallback() {

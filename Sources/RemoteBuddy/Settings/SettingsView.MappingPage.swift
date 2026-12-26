@@ -207,17 +207,21 @@ extension SettingsView {
                                 .id("mapping-page-top")
                             persistenceFailureBanner
 
-                            mappingApplicationScopeBar
+                            if SettingsPageBehavior.canEditButtonMappings(remoteProfiles: settings.remoteDeviceProfiles) {
+                                mappingApplicationScopeBar
 
-                            hardwareCanvas()
+                                hardwareCanvas()
 
-                            if let target = mappingEditingTarget {
-                                mappingEditorPanel(target)
-                                    .id("mapping-action-editor")
-                            }
+                                if let target = mappingEditingTarget {
+                                    mappingEditorPanel(target)
+                                        .id("mapping-action-editor")
+                                }
 
-                            if editingApplicationBundleID == nil {
-                                mappingResetAllDefaultsSection
+                                if editingApplicationBundleID == nil {
+                                    mappingResetAllDefaultsSection
+                                }
+                            } else {
+                                mappingEmptyDeviceState
                             }
                             Color.clear.frame(height: 1).id("mapping-page-bottom")
                         }
@@ -445,6 +449,25 @@ extension SettingsView {
         } message: {
             Text(localization.text("button_mapping.restore_all.confirm_message"))
         }
+    }
+
+    private var mappingEmptyDeviceState: some View {
+        ContentUnavailableView {
+            Label(localization.text("button_mapping.empty.title"), systemImage: "appletvremote.gen4")
+        } description: {
+            Text(localization.text("button_mapping.empty.detail"))
+        } actions: {
+            Button {
+                SettingsPageBehavior.beginDeviceSetup(settings: settings)
+            } label: {
+                Label(localization.text("connection.action.add_device"), systemImage: "plus")
+            }
+            .compatibilityButtonStyle(.prominent)
+            .controlSize(.large)
+            .disabled(model.isStreaming)
+            .accessibilityIdentifier("button-mapping.empty.add-device")
+        }
+        .frame(maxWidth: .infinity, minHeight: 260)
     }
 
     private var mappingDevicePicker: some View {

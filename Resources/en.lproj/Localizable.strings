@@ -303,6 +303,8 @@
 "audio.action.refresh_devices" = "Refresh Devices";
 "audio.compatibility.open_install_guide" = "Open Driver Installation Guide";
 "button_mapping.page.title" = "Button Mapping";
+"button_mapping.empty.title" = "No remotes added";
+"button_mapping.empty.detail" = "Add a remote before editing button mappings. Once added, you can edit its mappings even while offline.";
 "button_mapping.faq_link" = "Button Mapping FAQ ↗";
 "button_mapping.t1.subtitle" = "Click Back, Home, Menu, Mute, Volume, or Power to customize; press and release Voice to start talking, then press again to stop (OK, arrows, air mouse, and back keyboard keep default system input)";
 "t1.remote.keyboard_airmouse_note" = "Back, Home, Menu, Mute, Volume, and Power support single, double, and long-press mapping. OK, direction keys, air mouse movement, and the back QWERTY keyboard keep default system input (typing and cursor control).";

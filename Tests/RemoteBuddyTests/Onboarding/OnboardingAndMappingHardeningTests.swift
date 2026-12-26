@@ -132,31 +132,41 @@ struct OnboardingAndMappingHardeningTests {
         }
     }
 
-    // MARK: - RB-13: Standalone mapping edits survive first remote registration
+    // MARK: - RB-13: Button mapping editing requires a remote profile and preserves model defaults
 
-    @Test func standaloneMappingEditsCarryOverToFirstRegisteredRemote() throws {
+    @Test func buttonMappingEditingRequiresAtLeastOneRemoteAndNewRemotesKeepModelPresets() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         #expect(settings.remoteDeviceProfiles.isEmpty)
+        #expect(!SettingsPageBehavior.canEditButtonMappings(remoteProfiles: settings.remoteDeviceProfiles))
 
-        settings.setAction(.commandCopy, for: .ok)
-        let customShortcut = CustomKeyboardShortcut(keyCode: 8, modifierFlags: .command, keyLabel: "C")
-        settings.setBaseBinding(
-            ConfiguredButtonAction(action: .customShortcut, shortcut: customShortcut),
-            for: .back,
-            trigger: .doubleClick,
-            profileID: nil
+        // Verify empty-state copy resolves in both languages.
+        let localization = LocalizationStore(settings: settings)
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            localization.select(language)
+            for key in ["button_mapping.empty.title", "button_mapping.empty.detail"] {
+                let text = localization.text(key)
+                #expect(!text.isEmpty && text != key)
+            }
+        }
+
+        // Pre-device standalone edits must not overwrite a newly registered remote's defaults or Safari presets.
+        settings.addApplicationButtonProfile(bundleID: PresetApplication.safari.bundleIdentifier, name: "Safari")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .commandCopy, shortcut: nil),
+            bundleID: PresetApplication.safari.bundleIdentifier,
+            button: .ok,
+            trigger: .singleClick
         )
 
         let firstProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(firstProfileID)
+        #expect(SettingsPageBehavior.canEditButtonMappings(remoteProfiles: settings.remoteDeviceProfiles))
 
-        // Customized standalone bindings are preserved.
-        #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: firstProfileID).action == .commandCopy)
-        #expect(settings.configuredAction(for: .back, trigger: .doubleClick, profileID: firstProfileID).action == .customShortcut)
-        #expect(settings.configuredAction(for: .back, trigger: .doubleClick, profileID: firstProfileID).shortcut == customShortcut)
-        // Model-specific defaults for untouched buttons remain intact.
-        #expect(settings.configuredAction(for: .mute, trigger: .singleClick, profileID: firstProfileID).action == .returnKey)
+        settings.frontmostApplicationBundleIdentifier = { PresetApplication.safari.bundleIdentifier }
+        #expect(settings.configuredAction(for: .up, trigger: .singleClick, profileID: firstProfileID).action == .scrollUp)
+        #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: firstProfileID).action == .commandClose)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .commandReturn)
     }
 
     // MARK: - RB-16: Late transcript recovery policy

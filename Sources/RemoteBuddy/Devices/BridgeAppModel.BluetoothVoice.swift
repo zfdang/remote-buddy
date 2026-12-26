@@ -870,6 +870,8 @@ extension BridgeAppModel {
         let targetMonitor: HIDRemoteMonitor
         if !isDown, let tracked = activeVendorGATTButtonMonitors.removeValue(forKey: buttonKey)?.monitor {
             targetMonitor = tracked
+        } else if isDown, let tracked = activeVendorGATTButtonMonitors[buttonKey]?.monitor {
+            targetMonitor = tracked
         } else {
             if let fingerprint = profile.hidFingerprint, let bound = hidMonitors[fingerprint] {
                 targetMonitor = bound

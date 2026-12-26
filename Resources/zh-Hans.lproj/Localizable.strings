@@ -303,6 +303,8 @@
 "audio.action.refresh_devices" = "刷新音频设备";
 "audio.compatibility.open_install_guide" = "打开驱动安装说明";
 "button_mapping.page.title" = "按键映射";
+"button_mapping.empty.title" = "尚未添加遥控器";
+"button_mapping.empty.detail" = "请先添加遥控器，再编辑按键映射。添加后即使遥控器暂时离线，也可以随时编辑。";
 "button_mapping.faq_link" = "按键映射 (FAQ) ↗";
 "button_mapping.t1.subtitle" = "点击返回、主页、菜单、静音、音量或电源键自定义；语音键按一下松开开始说话，再按一下结束（确认、方向键、飞鼠与背面全键盘保持系统默认输入）";
 "t1.remote.keyboard_airmouse_note" = "返回、主页、菜单、静音、音量与电源键支持单击、双击与长按映射；确认、方向键、空中飞鼠与背面 QWERTY 全键盘保持系统默认输入（直接打字和移动鼠标）。";

@@ -577,6 +577,10 @@ enum SettingsPageBehavior {
         profile.bluetoothIdentifier != nil
     }
 
+    static func canEditButtonMappings(remoteProfiles: [RemoteDeviceProfile]) -> Bool {
+        !remoteProfiles.isEmpty
+    }
+
     static func visibleSection(for requestedSection: SettingsSection) -> SettingsSection {
         requestedSection
     }

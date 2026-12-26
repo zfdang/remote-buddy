@@ -126,6 +126,12 @@ struct HIDRoutingHardeningTests {
         )
         model.hidMonitors["fp-mid-press"] = boundMonitor
 
+        // Duplicate Down while still held must stay routed to the original monitor rather than
+        // overwriting ownership and stranding the original monitor's repeat timer.
+        model.bluetoothBridge(bridge, didReceiveVendorButtonEvent: .input, isDown: true)
+        #expect(boundMonitor.gattActiveUsages.isEmpty)
+        #expect(vendorMonitor?.gattActiveUsages.contains(RemoteButton.input.hidUsage) == true)
+
         // Release must route back to the original vendor monitor so it does not stay stuck.
         model.bluetoothBridge(bridge, didReceiveVendorButtonEvent: .input, isDown: false)
         #expect(vendorMonitor?.gattActiveUsages.contains(RemoteButton.input.hidUsage) == false)

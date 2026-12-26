@@ -200,6 +200,10 @@ struct SystemMicrophoneMenuTests {
         let microphoneItem = built.menu.items[microphoneIndex]
         #expect(microphoneItem.title == localization.text("menu.system_microphone"))
         #expect(microphoneItem.submenu === built.systemMicrophoneSubmenu)
+        let aboutIndex = try #require(titles.firstIndex(of: localization.text("menu.about")))
+        let aboutItem = built.menu.items[aboutIndex]
+        #expect(aboutItem.target === target)
+        #expect(aboutItem.action == #selector(RemoteBuddyAppDelegate.showAboutFromStatusItem))
     }
 
     @Test func systemMicrophoneStringsResolveInBothLanguages() throws {

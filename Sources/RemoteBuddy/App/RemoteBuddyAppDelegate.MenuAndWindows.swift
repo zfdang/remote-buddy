@@ -136,7 +136,7 @@ extension RemoteBuddyAppDelegate {
         menu.addItem(supportItem)
         menu.addItem(makeMenuItem(
             title: localization.text("menu.about"),
-            action: #selector(showAbout),
+            action: #selector(showAboutFromStatusItem),
             target: target
         ))
         menu.addItem(versionItem)
@@ -447,9 +447,12 @@ extension RemoteBuddyAppDelegate {
     }
 
     @objc private func showSettingsFromStatusItem() {
+        showSettingsWindow(targetScreen: currentMouseScreen())
+    }
+
+    private func currentMouseScreen() -> NSScreen? {
         let point = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(point) }
-        showSettingsWindow(targetScreen: screen)
+        return NSScreen.screens.first { $0.frame.contains(point) }
     }
 
     private func showSettingsWindow(targetScreen: NSScreen? = nil) {
@@ -584,20 +587,22 @@ extension RemoteBuddyAppDelegate {
         model.openLogFolder()
     }
 
-    @objc private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        let shortVersion = (Bundle.main.object(forInfoDictionaryKey: "BuddyReleaseVersion") as? String)
-            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
-            ?? localization.text("common.value.unknown")
-        let alert = NSAlert()
-        alert.messageText = localization.text("app.name")
-        alert.informativeText = String(
-            format: localization.text("about.alert.description_with_version"),
-            locale: localization.locale,
-            arguments: [shortVersion]
-        )
-        alert.addButton(withTitle: localization.text("common.action.ok"))
-        alert.runModal()
+    @objc func showAbout() {
+        openAboutSettings()
+    }
+
+    @objc func showAboutFromStatusItem() {
+        openAboutSettings(targetScreen: currentMouseScreen())
+    }
+
+    private func openAboutSettings(targetScreen: NSScreen? = nil) {
+        Self.requestAboutSettingsSection(on: model)
+        showSettingsWindow(targetScreen: targetScreen)
+    }
+
+    static func requestAboutSettingsSection(on model: BridgeAppModel) {
+        guard model.settings.isOnboardingComplete else { return }
+        model.requestedSettingsSection = .about
     }
 
     private func setDockIconVisible(_ isVisible: Bool) {

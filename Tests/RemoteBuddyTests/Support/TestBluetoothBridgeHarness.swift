@@ -66,6 +66,7 @@ func makeChromecastSmartToggleFixture(
     let audioQueue = DispatchQueue(label: "g9n9n.smart.toggle.test.\(UUID().uuidString)")
     let flushAudio: () async -> Void = {
         await flushDispatchQueueToMain(audioQueue)
+        await flushDispatchQueueToMain(model.audio.output.engineQueue)
     }
 
     var commands: [Data] = []

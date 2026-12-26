@@ -72,6 +72,18 @@ struct SettingsWindowLayoutTests {
         #expect(RemoteBuddyAppDelegate.consumeCompletedUpdateVersion(&version) == nil)
     }
 
+    @Test @MainActor func requestAboutSettingsSectionSelectsAboutOnlyWhenOnboardingComplete() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+
+        RemoteBuddyAppDelegate.requestAboutSettingsSection(on: model)
+        #expect(model.requestedSettingsSection == nil)
+
+        settings.completeOnboarding()
+        RemoteBuddyAppDelegate.requestAboutSettingsSection(on: model)
+        #expect(model.requestedSettingsSection == .about)
+    }
+
     @Test @MainActor func releasingSettingsWindowControllerDetachesContentAndDelegate() {
         _ = NSApplication.shared
         let window = NSWindow(

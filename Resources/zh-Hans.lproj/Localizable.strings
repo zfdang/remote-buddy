@@ -391,7 +391,6 @@
 "status_item.state.preparing" = "%@：正在准备语音输入";
 "status_item.state.streaming" = "%@：正在传输语音";
 "status_item.accessibility.show_menu" = "显示菜单";
-"about.alert.description_with_version" = "版本 %1$@\n让遥控器成为你的语音输入助手，轻松说话打字，一键操作常用功能。";
 "common.action.ok" = "好";
 "common.status.copied" = "已复制";
 "settings.section.about" = "关于";

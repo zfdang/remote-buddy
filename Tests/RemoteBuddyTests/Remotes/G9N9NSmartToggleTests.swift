@@ -418,6 +418,61 @@ struct G9N9NSmartToggleTests {
         #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0C, 0x01])])
     }
 
+    /// PR #547 re-review: when Capture Mode audio arrives before the delayed `04 03 02 XX`
+    /// `AUDIO_START` notification (observed at 70 ms, 282 ms, and 1489 ms on A3 / 26.5),
+    /// the delayed `AUDIO_START` must still confirm the implicit stream, stay in hands-free
+    /// without sending `MIC_CLOSE`, and learn/persist `prefersCaptureModeMicrophoneOpen`.
+    @Test(arguments: [70, 282, 1_489])
+    func delayedCaptureModeAnswerAfterImplicitAudioConfirmsAndLearnsPreference(answerDelayMs: Int) async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+        let bridgeID = try #require(bridge.deviceIdentifier)
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x37]))
+        await flushAudio()
+        clock.advance(to: 1_134)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        #expect(model.smartToggle.isAwaitingReopen)
+        #expect(writtenCommands().isEmpty)
+
+        clock.advance(to: 1_254)
+        #expect(writtenCommands() == [Data([0x0C, 0x00])])
+
+        // Capture-mode fallback is sent 1 s after the unanswered playback-mode open.
+        clock.advance(to: 2_254)
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0C, 0x01])])
+
+        // Audio packet arrives before AUDIO_START -> implicit stream start.
+        clock.advance(to: 2_274)
+        bridge.handleAudio(Data(repeating: 0x55, count: 20))
+        await flushAudio()
+        #expect(bridge.streaming)
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridgeID))
+
+        // Delayed 0x03 AUDIO_START arrives at answerDelayMs after 0C 01 (within 1.5 s window).
+        clock.advance(to: 2_254 + UInt64(answerDelayMs))
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x38]))
+        await flushAudio()
+
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridgeID))
+        #expect(model.isStreaming)
+        #expect(keyEdges() == [true])
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0C, 0x01])])
+        #expect(bridge.prefersCaptureModeMicrophoneOpen)
+        #expect(model.settings.prefersCaptureModeMicrophoneOpen(forBluetoothIdentifier: bridgeID))
+        #expect(bridge.hostMicrophoneOpenSentAt == nil)
+        #expect(bridge.sessionID == 0x38)
+
+        // Closing the host-opened stream still addresses stream 0x00, not 0x38.
+        #expect(bridge.requestMicrophoneClose())
+        #expect(writtenCommands() == [Data([0x0C, 0x00]), Data([0x0C, 0x01]), Data([0x0D, 0x00])])
+    }
+
     @Test func playbackModeAnswerCancelsCaptureModeFallback() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, _) = fixture

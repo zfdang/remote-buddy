@@ -235,4 +235,36 @@ struct BluetoothVoiceSessionHardeningTests {
         #expect(model.voiceSession.isActive)
         #expect(model.voiceSession.activeDeviceIdentifier == activeDeviceID)
     }
+
+    @Test func g10sImplicitAudioStartStillClosesOnFastSecondPressPast120ms() {
+        let clock = ControlledTestScheduler()
+        let delegate = Delegate()
+        var commands: [Data] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: delegate,
+            targetIdentifier: UUID(),
+            enabledFamilies: .allSupported,
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        defer { bridge.stop() }
+        bridge.audioStallTimeout = nil
+        bridge.testingControlWriteHandler = { data in
+            commands.append(data)
+            return true
+        }
+        bridge.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+
+        #expect(bridge.requestMicrophoneOpen())
+        clock.advance(to: 20)
+        bridge.simulateAudioPacketForTesting(Data(repeating: 0x01, count: 120))
+        #expect(bridge.streaming)
+        #expect(bridge.awaitingImplicitAudioStartConfirmation)
+
+        // Past G10S's 120ms window (not Capture Mode): a 0x03 AUDIO_START must still be treated
+        // as a second physical press and close the stream rather than confirming implicit start.
+        clock.advance(to: 270)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x09]))
+        #expect(commands.last == Data([0x0D, 0x09]))
+    }
 }

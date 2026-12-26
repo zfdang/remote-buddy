@@ -751,10 +751,12 @@ extension BluetoothRemoteBridge {
             let confirmsImplicitStart = streaming &&
                 awaitingImplicitAudioStartConfirmation &&
                 activeStreamSessionID == nil &&
-                ((hostOpenedStream && incomingInteraction == 0x00) ||
+                (answersHostOpen ||
+                    (hostOpenedStream && incomingInteraction == 0x00) ||
                     lastVoiceStartAt.map { nowUptime() - $0 <= Self.g10VoiceSignalWindow } == true)
             if confirmsImplicitStart {
                 awaitingImplicitAudioStartConfirmation = false
+                clearHostMicrophoneOpenRequest()
                 let previousSessionID = sessionID
                 capabilities = candidate
                 deviceInformation.capabilities = candidate
@@ -1063,7 +1065,13 @@ extension BluetoothRemoteBridge {
         }
         guard !streaming else { return }
         suspendedRejectedStreamActive = false
-        clearHostMicrophoneOpenRequest()
+        if awaitingImplicitAudioStartConfirmation {
+            // Keep host-open mode/timestamp until explicit AUDIO_START confirms the stream
+            // or the stream stops, while cancelling the Playback->Capture fallback timer.
+            cancelMicrophoneOpenFallback()
+        } else {
+            clearHostMicrophoneOpenRequest()
+        }
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
         lastToggleSecondPressAudioStartAt = nil
@@ -1258,6 +1266,7 @@ extension BluetoothRemoteBridge {
             awaitingImplicitAudioStartConfirmation = true
             startStreaming(initiatedByPhysicalPress: microphoneOpened || capabilities.interaction == 0x03)
             if !streaming {
+                clearHostMicrophoneOpenRequest()
                 hostOpenedStream = false
                 awaitingImplicitAudioStartConfirmation = false
                 return

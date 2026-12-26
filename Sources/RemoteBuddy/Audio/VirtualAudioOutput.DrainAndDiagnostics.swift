@@ -183,8 +183,8 @@ extension VirtualAudioOutput {
             self.inFlightChunks.removeAll()
             self.resampler.reset()
             self.nextPushDeadlineUptime = 0
-            guard let deviceID = self.activeDeviceID else { return }
-            let status = self.transport.flushSession(deviceID: deviceID)
+            guard let deviceID = self.activeDeviceID, let sessionToken = self.activeSessionToken else { return }
+            let status = self.transport.flushSession(deviceID: deviceID, sessionToken: sessionToken)
             if status != noErr {
                 AppLogger.shared.write(
                     "AUDIO ERROR session_flush_failed " +
@@ -252,6 +252,12 @@ extension VirtualAudioOutput {
             }
         }
         playbackLock.unlock()
+        if !completedDrainRequests.isEmpty,
+           DispatchQueue.getSpecific(key: engineQueueKey) != nil,
+           let deviceID = activeDeviceID,
+           let telemetry = transport.telemetry(deviceID: deviceID) {
+            updateOutputState { $0.lastTelemetry = telemetry }
+        }
         for context in drainedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK drained \(context) pending_buffers=0")
         }
@@ -331,7 +337,8 @@ extension VirtualAudioOutput {
             audibilityHealthy: audibilityHealthy,
             pendingBuffers: pendingBuffers,
             pendingSamples: pendingSamples,
-            counters: counters
+            counters: counters,
+            driverTelemetry: state.lastTelemetry
         )
     }
 

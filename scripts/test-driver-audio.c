@@ -30,7 +30,10 @@ static uint64_t testHostTime;
 
 static AudioServerPlugInDriverRef driver;
 static _Thread_local Float32 outSamples[512 * kNumber_Of_Channels];
-static _Thread_local int16_t inPCM[512];
+static _Thread_local UInt8 inPCMPacket[sizeof(uint64_t) + 512 * sizeof(int16_t)];
+static _Atomic uint64_t nextTestToken = 1;
+static uint64_t activeTestToken = 0;
+static pid_t activeTestPID = 1001;
 
 static void start(AudioObjectID device) {
     assert(BlackHole_StartIO(driver, device, 1) == noErr);
@@ -40,17 +43,43 @@ static void stop(AudioObjectID device) {
     assert(BlackHole_StopIO(driver, device, 1) == noErr);
 }
 
-static void sessionControl(SInt32 command) {
+static OSStatus sessionControlStatus(uint32_t command, uint64_t token, pid_t pid) {
     AudioObjectPropertyAddress addr = {
         kBuddyMicProperty_SessionControl,
         kAudioObjectPropertyScopeGlobal,
         kAudioObjectPropertyElementMain
     };
-    CFNumberRef num = CFNumberCreate(NULL, kCFNumberSInt32Type, &command);
-    assert(num != NULL);
-    CFPropertyListRef plist = num;
-    assert(BlackHole_SetPropertyData(driver, kObjectID_Device, 0, &addr, 0, NULL, sizeof(plist), &plist) == noErr);
-    CFRelease(num);
+    BuddyMicSessionControlPacket pkt = { command, 0, token };
+    CFDataRef data = CFDataCreate(NULL, (const UInt8*)&pkt, (CFIndex)sizeof(pkt));
+    assert(data != NULL);
+    CFPropertyListRef plist = data;
+    OSStatus status = BlackHole_SetPropertyData(driver, kObjectID_Device, pid, &addr, 0, NULL, sizeof(plist), &plist);
+    CFRelease(data);
+    return status;
+}
+
+static void sessionControl(SInt32 command) {
+    if (command == kBuddyMicSessionControl_Start) {
+        activeTestToken = atomic_fetch_add(&nextTestToken, 1);
+    }
+    assert(sessionControlStatus((uint32_t)command, activeTestToken, activeTestPID) == noErr);
+}
+
+static BuddyMicTelemetryPacket readTelemetry(void) {
+    AudioObjectPropertyAddress addr = {
+        kBuddyMicProperty_Telemetry,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    CFPropertyListRef plist = NULL;
+    UInt32 outSize = 0;
+    assert(BlackHole_GetPropertyData(driver, kObjectID_Device, activeTestPID, &addr, 0, NULL, sizeof(plist), &outSize, &plist) == noErr);
+    assert(plist != NULL && CFGetTypeID(plist) == CFDataGetTypeID());
+    assert(CFDataGetLength((CFDataRef)plist) == (CFIndex)sizeof(BuddyMicTelemetryPacket));
+    BuddyMicTelemetryPacket pkt;
+    memcpy(&pkt, CFDataGetBytePtr((CFDataRef)plist), sizeof(pkt));
+    CFRelease(plist);
+    return pkt;
 }
 
 // Unique 16-bit non-zero samples preserve exact continuity within each test window.
@@ -59,12 +88,14 @@ static int16_t pcmSample(UInt64 frame) {
     return (int16_t)v;
 }
 
-static void sendFrames(UInt64 first, UInt32 count) {
+static OSStatus sendFramesStatus(UInt64 first, UInt32 count, uint64_t token, pid_t pid) {
     assert(count <= 512);
+    memcpy(inPCMPacket, &token, sizeof(token));
+    int16_t* pcm = (int16_t*)(inPCMPacket + sizeof(uint64_t));
     for (UInt32 i = 0; i < count; ++i) {
-        inPCM[i] = pcmSample(first + i);
+        pcm[i] = pcmSample(first + i);
     }
-    CFDataRef data = CFDataCreate(NULL, (const UInt8*)inPCM, (CFIndex)(count * sizeof(int16_t)));
+    CFDataRef data = CFDataCreate(NULL, inPCMPacket, (CFIndex)(sizeof(uint64_t) + count * sizeof(int16_t)));
     assert(data != NULL);
     CFPropertyListRef plist = data;
     AudioObjectPropertyAddress addr = {
@@ -72,8 +103,13 @@ static void sendFrames(UInt64 first, UInt32 count) {
         kAudioObjectPropertyScopeGlobal,
         kAudioObjectPropertyElementMain
     };
-    assert(BlackHole_SetPropertyData(driver, kObjectID_Device, 0, &addr, 0, NULL, sizeof(plist), &plist) == noErr);
+    OSStatus status = BlackHole_SetPropertyData(driver, kObjectID_Device, pid, &addr, 0, NULL, sizeof(plist), &plist);
     CFRelease(data);
+    return status;
+}
+
+static void sendFrames(UInt64 first, UInt32 count) {
+    assert(sendFramesStatus(first, count, activeTestToken, activeTestPID) == noErr);
 }
 
 static void* restartSession(void* context) {
@@ -419,13 +455,56 @@ static void testSharedClock(void) {
 }
 
 static void testSessionLifecycleWithoutReader(void) {
-    // Session can start/push/stop even when no mic reader is running; rings stay allocated until stop.
+    // Pushing with no active session must fail explicitly instead of silently returning noErr.
+    assert(sendFramesStatus(0, 320, 999999, activeTestPID) == kAudioHardwareNotRunningError);
+    // Session can start/push/stop even when no mic reader is running; unheard frames are tracked.
     sessionControl(kBuddyMicSessionControl_Start);
     assert(gRings != NULL && gInject_SessionActive);
     sendFrames(0, 320);
     assert(gActiveRing->written == 0);
+    BuddyMicTelemetryPacket tm = readTelemetry();
+    assert(tm.sessionToken == activeTestToken);
+    assert(tm.acceptedFrames == 0);
+    assert(tm.unheardFrames == 320);
+    assert(tm.flags == 1u); // sessionActive=1, readerActive=0
     sessionControl(kBuddyMicSessionControl_Stop);
     assert(gRings == NULL && !gInject_SessionActive);
+    assert(sendFramesStatus(0, 320, activeTestToken, activeTestPID) == kAudioHardwareNotRunningError);
+}
+
+static void testSessionTokenOwnership(void) {
+    start(kObjectID_Device);
+    uint64_t staleToken = atomic_fetch_add(&nextTestToken, 1);
+    uint64_t newToken = atomic_fetch_add(&nextTestToken, 1);
+    activeTestToken = newToken;
+    assert(sessionControlStatus(kBuddyMicSessionControl_Start, newToken, activeTestPID) == noErr);
+    assert(sendFramesStatus(0, 128, newToken, activeTestPID) == noErr);
+
+    // Late Start with a stale token from the same PID must be rejected without resetting the ring.
+    assert(sessionControlStatus(kBuddyMicSessionControl_Start, staleToken, activeTestPID) == kAudioHardwareIllegalOperationError);
+    // Stale Stop must be a no-op and leave the active session untouched.
+    assert(sessionControlStatus(kBuddyMicSessionControl_Stop, staleToken, activeTestPID) == noErr);
+    // Stale Flush and PushPCM must return kAudioHardwareNotRunningError.
+    assert(sessionControlStatus(kBuddyMicSessionControl_Flush, staleToken, activeTestPID) == kAudioHardwareNotRunningError);
+    assert(sendFramesStatus(500, 64, staleToken, activeTestPID) == kAudioHardwareNotRunningError);
+    assert(gInject_SessionActive && gInject_ActiveSessionToken == newToken);
+
+    BuddyMicTelemetryPacket tm = readTelemetry();
+    assert(tm.sessionToken == newToken && tm.acceptedFrames == 128 && tm.flags == 3u);
+    expectFrames(0, 0, 128, 128);
+    tm = readTelemetry();
+    assert(tm.consumedFrames == 128);
+
+    // Different PID takeover succeeds cleanly (simulating owner restart after crash).
+    pid_t otherPID = activeTestPID + 1;
+    uint64_t otherToken = 1;
+    assert(sessionControlStatus(kBuddyMicSessionControl_Start, otherToken, otherPID) == noErr);
+    assert(sendFramesStatus(200, 64, otherToken, otherPID) == noErr);
+    assert(sendFramesStatus(0, 64, newToken, activeTestPID) == kAudioHardwareNotRunningError);
+    assert(sessionControlStatus(kBuddyMicSessionControl_Stop, otherToken, otherPID) == noErr);
+    // Restore default test PID for subsequent tests.
+    activeTestToken = 0;
+    stop(kObjectID_Device);
 }
 
 int main(void) {
@@ -438,6 +517,7 @@ int main(void) {
     testControlLists();
     testSharedClock();
     testSessionLifecycleWithoutReader();
+    testSessionTokenOwnership();
     testReaderBoundary();
     testReaderRestartDuringWrite();
     testSessionRestartDuringRead(16000.0, kRing_Buffer_Frame_Size, 1);

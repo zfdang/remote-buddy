@@ -320,9 +320,9 @@ static void expect_custom_properties(void) {
 
     UInt32 data_size = 0;
     assert(BlackHole_GetPropertyDataSize(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &list_addr, 0, NULL, &data_size) == kAudioHardwareNoError);
-    assert(data_size == 2 * sizeof(AudioServerPlugInCustomPropertyInfo));
+    assert(data_size == 3 * sizeof(AudioServerPlugInCustomPropertyInfo));
 
-    AudioServerPlugInCustomPropertyInfo infos[2] = {0};
+    AudioServerPlugInCustomPropertyInfo infos[3] = {0};
     UInt32 out_size = 0;
     assert(BlackHole_GetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &list_addr, 0, NULL, sizeof(infos), &out_size, infos) == kAudioHardwareNoError);
     assert(out_size == sizeof(infos));
@@ -332,6 +332,9 @@ static void expect_custom_properties(void) {
     assert(infos[1].mSelector == kBuddyMicProperty_SessionControl);
     assert(infos[1].mPropertyDataType == kAudioServerPlugInCustomPropertyDataTypeCFPropertyList);
     assert(infos[1].mQualifierDataType == kAudioServerPlugInCustomPropertyDataTypeNone);
+    assert(infos[2].mSelector == kBuddyMicProperty_Telemetry);
+    assert(infos[2].mPropertyDataType == kAudioServerPlugInCustomPropertyDataTypeCFPropertyList);
+    assert(infos[2].mQualifierDataType == kAudioServerPlugInCustomPropertyDataTypeNone);
 
     AudioObjectPropertyAddress ctrl_addr = {
         kBuddyMicProperty_SessionControl,
@@ -348,17 +351,30 @@ static void expect_custom_properties(void) {
     SInt32 version = 0;
     assert(CFNumberGetValue((CFNumberRef)version_plist, kCFNumberSInt32Type, &version));
     assert(version == kBuddyMicProtocolVersion);
+    assert(version == 2);
     CFRelease(version_plist);
 
-    SInt32 bad_cmd = 99;
-    CFNumberRef bad_cmd_ref = CFNumberCreate(NULL, kCFNumberSInt32Type, &bad_cmd);
-    CFPropertyListRef bad_plist = bad_cmd_ref;
-    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &ctrl_addr, 0, NULL, sizeof(bad_plist), &bad_plist) == kAudioHardwareIllegalOperationError);
-    CFRelease(bad_cmd_ref);
+    BuddyMicSessionControlPacket bad_pkt = { 99, 0, 1 };
+    CFDataRef bad_pkt_data = CFDataCreate(NULL, (const UInt8*)&bad_pkt, sizeof(bad_pkt));
+    CFPropertyListRef bad_plist = bad_pkt_data;
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &ctrl_addr, 0, NULL, sizeof(bad_plist), &bad_plist) == kAudioHardwareIllegalOperationError);
+    CFRelease(bad_pkt_data);
+
+    BuddyMicSessionControlPacket zero_tok_pkt = { kBuddyMicSessionControl_Start, 0, 0 };
+    CFDataRef zero_tok_data = CFDataCreate(NULL, (const UInt8*)&zero_tok_pkt, sizeof(zero_tok_pkt));
+    CFPropertyListRef zero_tok_plist = zero_tok_data;
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &ctrl_addr, 0, NULL, sizeof(zero_tok_plist), &zero_tok_plist) == kAudioHardwareIllegalOperationError);
+    CFRelease(zero_tok_data);
+
+    BuddyMicSessionControlPacket reserved_pkt = { kBuddyMicSessionControl_Start, 1, 1 };
+    CFDataRef reserved_data = CFDataCreate(NULL, (const UInt8*)&reserved_pkt, sizeof(reserved_pkt));
+    CFPropertyListRef reserved_plist = reserved_data;
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &ctrl_addr, 0, NULL, sizeof(reserved_plist), &reserved_plist) == kAudioHardwareIllegalOperationError);
+    CFRelease(reserved_data);
 
     CFStringRef wrong_type = CFSTR("invalid");
     CFPropertyListRef wrong_plist = wrong_type;
-    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &ctrl_addr, 0, NULL, sizeof(wrong_plist), &wrong_plist) == kAudioHardwareIllegalOperationError);
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &ctrl_addr, 0, NULL, sizeof(wrong_plist), &wrong_plist) == kAudioHardwareIllegalOperationError);
 
     AudioObjectPropertyAddress pcm_addr = {
         kBuddyMicProperty_PushPCM,
@@ -373,22 +389,50 @@ static void expect_custom_properties(void) {
     assert(empty_data != NULL && CFGetTypeID(empty_data) == CFDataGetTypeID() && CFDataGetLength((CFDataRef)empty_data) == 0);
     CFRelease(empty_data);
 
-    // Reject non-CFData, odd byte length, and oversized buffers.
-    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &pcm_addr, 0, NULL, sizeof(wrong_plist), &wrong_plist) == kAudioHardwareIllegalOperationError);
-    UInt8 odd_bytes[3] = {1, 2, 3};
+    // Reject non-CFData, missing token header, zero token, odd payload length, and oversized buffers.
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &pcm_addr, 0, NULL, sizeof(wrong_plist), &wrong_plist) == kAudioHardwareIllegalOperationError);
+    UInt8 short_bytes[4] = {1, 2, 3, 4};
+    CFDataRef short_data = CFDataCreate(NULL, short_bytes, sizeof(short_bytes));
+    CFPropertyListRef short_plist = short_data;
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &pcm_addr, 0, NULL, sizeof(short_plist), &short_plist) == kAudioHardwareBadPropertySizeError);
+    CFRelease(short_data);
+
+    UInt8 zero_pcm_tok[sizeof(uint64_t)] = {0};
+    CFDataRef zero_pcm_tok_data = CFDataCreate(NULL, zero_pcm_tok, sizeof(zero_pcm_tok));
+    CFPropertyListRef zero_pcm_tok_plist = zero_pcm_tok_data;
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &pcm_addr, 0, NULL, sizeof(zero_pcm_tok_plist), &zero_pcm_tok_plist) == kAudioHardwareIllegalOperationError);
+    CFRelease(zero_pcm_tok_data);
+
+    UInt8 odd_bytes[sizeof(uint64_t) + 3] = {1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3};
     CFDataRef odd_data = CFDataCreate(NULL, odd_bytes, sizeof(odd_bytes));
     CFPropertyListRef odd_plist = odd_data;
-    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &pcm_addr, 0, NULL, sizeof(odd_plist), &odd_plist) == kAudioHardwareBadPropertySizeError);
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &pcm_addr, 0, NULL, sizeof(odd_plist), &odd_plist) == kAudioHardwareBadPropertySizeError);
     CFRelease(odd_data);
 
-    size_t oversized_bytes = (size_t)(kRing_Buffer_Frame_Size + 1) * sizeof(int16_t);
+    size_t oversized_bytes = sizeof(uint64_t) + (size_t)(kRing_Buffer_Frame_Size + 1) * sizeof(int16_t);
     UInt8* oversized = calloc(1, oversized_bytes);
     assert(oversized != NULL);
+    uint64_t tok = 1;
+    memcpy(oversized, &tok, sizeof(tok));
     CFDataRef oversized_data = CFDataCreate(NULL, oversized, (CFIndex)oversized_bytes);
     CFPropertyListRef oversized_plist = oversized_data;
-    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &pcm_addr, 0, NULL, sizeof(oversized_plist), &oversized_plist) == kAudioHardwareBadPropertySizeError);
+    assert(BlackHole_SetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 100, &pcm_addr, 0, NULL, sizeof(oversized_plist), &oversized_plist) == kAudioHardwareBadPropertySizeError);
     CFRelease(oversized_data);
     free(oversized);
+
+    // Telemetry property must be present and read-only.
+    AudioObjectPropertyAddress tm_addr = {
+        kBuddyMicProperty_Telemetry,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    assert(BlackHole_HasProperty(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &tm_addr));
+    assert(BlackHole_IsPropertySettable(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &tm_addr, &settable) == kAudioHardwareNoError);
+    assert(!settable);
+    CFPropertyListRef tm_plist = NULL;
+    assert(BlackHole_GetPropertyData(gAudioServerPlugInDriverRef, kObjectID_Device, 0, &tm_addr, 0, NULL, sizeof(tm_plist), &out_size, &tm_plist) == kAudioHardwareNoError);
+    assert(tm_plist != NULL && CFGetTypeID(tm_plist) == CFDataGetTypeID() && CFDataGetLength((CFDataRef)tm_plist) == (CFIndex)sizeof(BuddyMicTelemetryPacket));
+    CFRelease(tm_plist);
 
     // Wrong scope must be rejected.
     AudioObjectPropertyAddress input_scope_addr = {

@@ -11,7 +11,12 @@ private final class RecordingMockTransport: BuddyMicrophoneTransport, @unchecked
     var startCalls = 0
     var stopCalls = 0
     var flushCalls = 0
+    var startTokens: [UInt64] = []
+    var stopTokens: [UInt64] = []
+    var flushTokens: [UInt64] = []
+    var pushTokens: [UInt64] = []
     var pushedChunks: [Data] = []
+    var mockTelemetry: BuddyMicrophoneTelemetry?
 
     init(device: AudioDeviceInfo) {
         self.device = device
@@ -27,35 +32,45 @@ private final class RecordingMockTransport: BuddyMicrophoneTransport, @unchecked
     func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot { .init() }
     func routeDiagnostic() -> String { "default_input={none}" }
 
-    func startSession(deviceID: AudioDeviceID) -> OSStatus {
+    func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
         lock.lock()
         startCalls += 1
+        startTokens.append(sessionToken)
         lock.unlock()
         return noErr
     }
 
-    func stopSession(deviceID: AudioDeviceID) -> OSStatus {
+    func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
         lock.lock()
         stopCalls += 1
+        stopTokens.append(sessionToken)
         lock.unlock()
         return noErr
     }
 
-    func flushSession(deviceID: AudioDeviceID) -> OSStatus {
+    func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
         lock.lock()
         flushCalls += 1
+        flushTokens.append(sessionToken)
         lock.unlock()
         return noErr
     }
 
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, data: Data) -> OSStatus {
+    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
         lock.lock()
         let status = pushStatus
+        pushTokens.append(sessionToken)
         if status == noErr {
             pushedChunks.append(data)
         }
         lock.unlock()
         return status
+    }
+
+    func telemetry(deviceID: AudioDeviceID) -> BuddyMicrophoneTelemetry? {
+        lock.lock()
+        defer { lock.unlock() }
+        return mockTelemetry
     }
 
     var totalPushedSamples: Int {
@@ -96,6 +111,25 @@ private final class ManualFlag: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return flag
+    }
+}
+
+private final class ManualCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    @discardableResult
+    func increment() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        count += 1
+        return count
+    }
+
+    var current: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
     }
 }
 
@@ -319,6 +353,128 @@ struct VoicePlaybackCapacityTests {
         #expect(configChanged.value)
         #expect(!output.isReadyForVoicePlayback)
         #expect(transport.stopCalls == 1)
+    }
+
+    @Test func lateStartMustNotStopNewSession() async {
+        final class LateSuccessTransport: BuddyMicrophoneTransport, @unchecked Sendable {
+            let device: AudioDeviceInfo
+            private let gate: DispatchSemaphore
+            private let attempts = ManualCounter()
+            let stopped = DispatchSemaphore(value: 0)
+
+            init(device: AudioDeviceInfo, gate: DispatchSemaphore) {
+                self.device = device
+                self.gate = gate
+            }
+
+            func availableDevices() -> [AudioDeviceInfo] { [device] }
+            func supportsDirectInjection(deviceID: AudioDeviceID) -> Bool { true }
+            func repairAudibility(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilityRepairResult { .init() }
+            func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot { .init() }
+            func routeDiagnostic() -> String { "default_input={none}" }
+
+            func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+                if attempts.increment() == 1 {
+                    _ = gate.wait(timeout: .now() + 5)
+                }
+                return noErr
+            }
+
+            func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+                stopped.signal()
+                return noErr
+            }
+
+            func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+            func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
+            var attemptCount: Int { attempts.current }
+            func didStop() -> Bool { stopped.wait(timeout: .now() + 0.3) == .success }
+        }
+
+        let device = AudioDeviceInfo(
+            id: 99,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        let gate = DispatchSemaphore(value: 0)
+        let transport = LateSuccessTransport(device: device, gate: gate)
+        let output = VirtualAudioOutput(
+            logger: { _ in },
+            engineStartCoordinator: AudioEngineStartCoordinator(timeout: 0.12),
+            transport: transport
+        )
+        let ok = await withCheckedContinuation { continuation in
+            output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+        }
+        #expect(ok)
+        #expect(transport.attemptCount == 2)
+        gate.signal()
+        #expect(!transport.didStop(), "late cleanup must not stop the accepted retry session")
+        #expect(output.isReadyForVoicePlayback)
+    }
+
+    @Test func lastWriteMustNotDrainImmediatelyAfterStalledHALWrite() async {
+        final class StallingWriteTransport: BuddyMicrophoneTransport, @unchecked Sendable {
+            let device: AudioDeviceInfo
+            let writes = ManualCounter()
+            let clock: ManualClock
+
+            init(device: AudioDeviceInfo, clock: ManualClock) {
+                self.device = device
+                self.clock = clock
+            }
+
+            func availableDevices() -> [AudioDeviceInfo] { [device] }
+            func supportsDirectInjection(deviceID: AudioDeviceID) -> Bool { true }
+            func repairAudibility(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilityRepairResult { .init() }
+            func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot { .init() }
+            func routeDiagnostic() -> String { "default_input={none}" }
+            func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+            func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+            func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+            func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
+                if writes.increment() == 3 {
+                    // Simulate an 80 ms synchronous HAL stall before the final 20 ms block is accepted.
+                    clock.advance(by: 0.080)
+                }
+                return noErr
+            }
+        }
+
+        let device = AudioDeviceInfo(
+            id: 99,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        let clock = ManualClock()
+        let transport = StallingWriteTransport(device: device, clock: clock)
+        let queue = DispatchQueue(label: "test.audio.pacing.stall")
+        let output = VirtualAudioOutput(
+            logger: { _ in },
+            uptime: { clock.current() },
+            engineQueue: queue,
+            transport: transport
+        )
+        let ok = await withCheckedContinuation { continuation in
+            output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+        }
+        #expect(ok)
+        #expect(output.enqueue(samples: Array(repeating: 500, count: 960), deliveryGeneration: 1))
+        queue.sync {}
+        #expect(transport.writes.current == 2)
+        let completions = ManualCounter()
+        output.endSessionAfterDraining(source: "test", maximumDelay: nil) { _ in completions.increment() }
+        clock.advance(by: 0.025)
+        queue.sync {
+            output.pumpPacerOnEngineQueue() // last 20 ms accepted at t+105 ms
+            output.pumpPacerOnEngineQueue() // still at t+105 ms
+        }
+        #expect(transport.writes.current == 3)
+        #expect(output.pendingPlaybackDuration > 0)
+        #expect(completions.current == 0)
+        clock.advance(by: 0.025)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(completions.current == 1)
     }
 
     @Test func pendingPlaybackDurationIncludesStartupLeadWithoutChangingVoiceCounters() {

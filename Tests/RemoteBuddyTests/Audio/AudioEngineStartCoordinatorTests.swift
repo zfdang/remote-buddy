@@ -24,7 +24,7 @@ private final class BlockingMockTransport: BuddyMicrophoneTransport, @unchecked 
     func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot { .init() }
     func routeDiagnostic() -> String { "default_input={none}" }
 
-    func startSession(deviceID: AudioDeviceID) -> OSStatus {
+    func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
         let attempt = attempts.increment()
         if attempt <= 2 {
             _ = gate.wait(timeout: .now() + 5)
@@ -32,9 +32,9 @@ private final class BlockingMockTransport: BuddyMicrophoneTransport, @unchecked 
         return kAudioHardwareUnspecifiedError
     }
 
-    func stopSession(deviceID: AudioDeviceID) -> OSStatus { noErr }
-    func flushSession(deviceID: AudioDeviceID) -> OSStatus { noErr }
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, data: Data) -> OSStatus { noErr }
+    func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+    func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
+    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
 }
 
 private final class LockedLogBox: @unchecked Sendable {

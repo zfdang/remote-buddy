@@ -5,13 +5,24 @@ import Foundation
 enum BuddyMicrophoneCustomProperty {
     static let pushPCM: AudioObjectPropertySelector = 0x7262_706d        // 'rbpm'
     static let sessionControl: AudioObjectPropertySelector = 0x7262_6374 // 'rbct'
-    static let protocolVersion: Int32 = 1
+    static let telemetry: AudioObjectPropertySelector = 0x7262_746d      // 'rbtm'
+    static let protocolVersion: Int32 = 2
 
-    enum SessionCommand: Int32 {
+    enum SessionCommand: UInt32 {
         case stop = 0
         case start = 1
         case flush = 2
     }
+}
+
+struct BuddyMicrophoneTelemetry: Equatable, Sendable {
+    let sessionToken: UInt64
+    let acceptedFrames: UInt64
+    let consumedFrames: UInt64
+    let droppedFrames: UInt64
+    let unheardFrames: UInt64
+    let sessionActive: Bool
+    let readerActive: Bool
 }
 
 /// Exact 3x polyphase FIR resampler (16 kHz mono Int16 -> 48 kHz mono Int16).
@@ -107,13 +118,21 @@ protocol BuddyMicrophoneTransport: Sendable {
     func repairAudibility(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilityRepairResult
     func audibilitySnapshot(for device: AudioDeviceInfo) -> VirtualAudioDeviceAudibilitySnapshot
     func routeDiagnostic() -> String
-    func startSession(deviceID: AudioDeviceID) -> OSStatus
-    func stopSession(deviceID: AudioDeviceID) -> OSStatus
-    func flushSession(deviceID: AudioDeviceID) -> OSStatus
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, data: Data) -> OSStatus
+    func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
+    func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
+    func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
+    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus
+    func telemetry(deviceID: AudioDeviceID) -> BuddyMicrophoneTelemetry?
+}
+
+extension BuddyMicrophoneTransport {
+    func telemetry(deviceID: AudioDeviceID) -> BuddyMicrophoneTelemetry? { nil }
 }
 
 struct CoreAudioBuddyMicrophoneTransport: BuddyMicrophoneTransport {
+    private static let sessionControlPacketSize = 16
+    private static let telemetryPacketSize = 48
+
     func availableDevices() -> [AudioDeviceInfo] {
         CoreAudioDeviceCatalog.virtualMicrophoneDevices()
     }
@@ -130,8 +149,14 @@ struct CoreAudioBuddyMicrophoneTransport: BuddyMicrophoneTransport {
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
+        var telemetryAddr = AudioObjectPropertyAddress(
+            mSelector: BuddyMicrophoneCustomProperty.telemetry,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
         guard AudioObjectHasProperty(deviceID, &pushAddr),
-              AudioObjectHasProperty(deviceID, &ctrlAddr)
+              AudioObjectHasProperty(deviceID, &ctrlAddr),
+              AudioObjectHasProperty(deviceID, &telemetryAddr)
         else { return false }
 
         var rawPlist: Unmanaged<CFPropertyList>?
@@ -156,24 +181,30 @@ struct CoreAudioBuddyMicrophoneTransport: BuddyMicrophoneTransport {
         CoreAudioDeviceCatalog.routeDiagnostic()
     }
 
-    func startSession(deviceID: AudioDeviceID) -> OSStatus {
-        sendSessionCommand(.start, deviceID: deviceID)
+    func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+        sendSessionCommand(.start, deviceID: deviceID, sessionToken: sessionToken)
     }
 
-    func stopSession(deviceID: AudioDeviceID) -> OSStatus {
-        sendSessionCommand(.stop, deviceID: deviceID)
+    func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+        sendSessionCommand(.stop, deviceID: deviceID, sessionToken: sessionToken)
     }
 
-    func flushSession(deviceID: AudioDeviceID) -> OSStatus {
-        sendSessionCommand(.flush, deviceID: deviceID)
+    func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus {
+        sendSessionCommand(.flush, deviceID: deviceID, sessionToken: sessionToken)
     }
 
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, data: Data) -> OSStatus {
+    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
         guard deviceID != AudioDeviceID(kAudioObjectUnknown), deviceID != 0 else {
             return kAudioHardwareBadObjectError
         }
-        guard !data.isEmpty else { return noErr }
-        let cfData = data as CFData
+        guard sessionToken != 0 else {
+            return kAudioHardwareIllegalOperationError
+        }
+        var packet = Data(capacity: MemoryLayout<UInt64>.size + data.count)
+        var tokenLE = sessionToken.littleEndian
+        withUnsafeBytes(of: &tokenLE) { packet.append(contentsOf: $0) }
+        packet.append(data)
+        let cfData = packet as CFData
         var plist: CFPropertyList = cfData
         var address = AudioObjectPropertyAddress(
             mSelector: BuddyMicrophoneCustomProperty.pushPCM,
@@ -192,18 +223,62 @@ struct CoreAudioBuddyMicrophoneTransport: BuddyMicrophoneTransport {
         }
     }
 
+    func telemetry(deviceID: AudioDeviceID) -> BuddyMicrophoneTelemetry? {
+        guard deviceID != AudioDeviceID(kAudioObjectUnknown), deviceID != 0 else { return nil }
+        var address = AudioObjectPropertyAddress(
+            mSelector: BuddyMicrophoneCustomProperty.telemetry,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectHasProperty(deviceID, &address) else { return nil }
+        var rawPlist: Unmanaged<CFPropertyList>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFPropertyList>?>.size)
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &rawPlist) == noErr,
+              let plist = rawPlist?.takeRetainedValue(),
+              CFGetTypeID(plist) == CFDataGetTypeID()
+        else { return nil }
+        let data = plist as! CFData as Data
+        guard data.count == Self.telemetryPacketSize else { return nil }
+        return data.withUnsafeBytes { raw in
+            func readUInt64(_ offset: Int) -> UInt64 {
+                raw.loadUnaligned(fromByteOffset: offset, as: UInt64.self).littleEndian
+            }
+            func readUInt32(_ offset: Int) -> UInt32 {
+                raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self).littleEndian
+            }
+            let flags = readUInt32(40)
+            return BuddyMicrophoneTelemetry(
+                sessionToken: readUInt64(0),
+                acceptedFrames: readUInt64(8),
+                consumedFrames: readUInt64(16),
+                droppedFrames: readUInt64(24),
+                unheardFrames: readUInt64(32),
+                sessionActive: (flags & 1) != 0,
+                readerActive: (flags & 2) != 0
+            )
+        }
+    }
+
     private func sendSessionCommand(
         _ command: BuddyMicrophoneCustomProperty.SessionCommand,
-        deviceID: AudioDeviceID
+        deviceID: AudioDeviceID,
+        sessionToken: UInt64
     ) -> OSStatus {
         guard deviceID != AudioDeviceID(kAudioObjectUnknown), deviceID != 0 else {
             return kAudioHardwareBadObjectError
         }
-        var raw = command.rawValue
-        guard let cfNumber = CFNumberCreate(nil, .sInt32Type, &raw) else {
-            return kAudioHardwareUnspecifiedError
+        guard sessionToken != 0 else {
+            return kAudioHardwareIllegalOperationError
         }
-        var plist: CFPropertyList = cfNumber
+        var packet = Data(capacity: Self.sessionControlPacketSize)
+        var cmdLE = command.rawValue.littleEndian
+        var reservedLE: UInt32 = 0
+        var tokenLE = sessionToken.littleEndian
+        withUnsafeBytes(of: &cmdLE) { packet.append(contentsOf: $0) }
+        withUnsafeBytes(of: &reservedLE) { packet.append(contentsOf: $0) }
+        withUnsafeBytes(of: &tokenLE) { packet.append(contentsOf: $0) }
+        let cfData = packet as CFData
+        var plist: CFPropertyList = cfData
         var address = AudioObjectPropertyAddress(
             mSelector: BuddyMicrophoneCustomProperty.sessionControl,
             mScope: kAudioObjectPropertyScopeGlobal,

@@ -9,6 +9,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         var playerPlaying = false
         var selectedDevice: AudioDeviceInfo?
         var actualDevice: AudioDeviceInfo?
+        var lastTelemetry: BuddyMicrophoneTelemetry?
         var status = LocalizedMessage("audio.output.none_selected")
         var route = "default_input={unknown} default_output={unknown} default_system_output={unknown}"
     }
@@ -29,6 +30,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     private struct BuiltSession {
         let device: AudioDeviceInfo
+        let sessionToken: UInt64
     }
 
     private struct SessionConfigurationFailure: Error {
@@ -40,10 +42,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         private let lock = NSLock()
         private var lastStage: String?
         private var startedDeviceID: AudioDeviceID?
+        private let sessionToken: UInt64
         private let transport: any BuddyMicrophoneTransport
+        private let shouldTearDown: @Sendable (UInt64) -> Bool
 
-        init(transport: any BuddyMicrophoneTransport) {
+        init(
+            sessionToken: UInt64,
+            transport: any BuddyMicrophoneTransport,
+            shouldTearDown: @escaping @Sendable (UInt64) -> Bool
+        ) {
+            self.sessionToken = sessionToken
             self.transport = transport
+            self.shouldTearDown = shouldTearDown
         }
 
         func record(stage: String) {
@@ -69,8 +79,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
             let deviceID = startedDeviceID
             startedDeviceID = nil
             lock.unlock()
-            if let deviceID {
-                _ = transport.stopSession(deviceID: deviceID)
+            if let deviceID, shouldTearDown(sessionToken) {
+                _ = transport.stopSession(deviceID: deviceID, sessionToken: sessionToken)
             }
         }
     }
@@ -103,6 +113,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
     private static let maxChunksPerTick = 2
 
     var activeDeviceID: AudioDeviceID?
+    var activeSessionToken: UInt64?
+    private let sessionTokenLock = NSLock()
+    private var nextSessionToken: UInt64 = 0
+    private var latestSessionToken: UInt64 = 0
     var resampler = BuddyMicrophoneResampler()
     var queuedChunks: [QueuedChunk] = []
     var inFlightChunks: [InFlightChunk] = []
@@ -207,7 +221,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
         queuedChunks.removeAll()
         inFlightChunks.removeAll()
         let deviceID = activeDeviceID
+        let sessionToken = activeSessionToken
         activeDeviceID = nil
+        activeSessionToken = nil
         let transport = self.transport
         let requests = drainRequests
         let contexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
@@ -218,8 +234,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
             for context in contexts {
                 AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
             }
-            if let deviceID {
-                _ = transport.stopSession(deviceID: deviceID)
+            if let deviceID, let sessionToken {
+                _ = transport.stopSession(deviceID: deviceID, sessionToken: sessionToken)
             }
             reporter.complete(requests, outcome: .forced, phase: "completed",
                 result: "forced", reason: "output_stop", pendingBuffers: 0, pendingSamples: 0,
@@ -254,6 +270,22 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     var isConfigurationHealthyForDiagnostics: Bool {
         cachedOutputState.healthy
+    }
+
+    private func allocateSessionToken() -> UInt64 {
+        sessionTokenLock.lock()
+        nextSessionToken &+= 1
+        if nextSessionToken == 0 { nextSessionToken = 1 }
+        let token = nextSessionToken
+        latestSessionToken = token
+        sessionTokenLock.unlock()
+        return token
+    }
+
+    private func isLatestSessionToken(_ token: UInt64) -> Bool {
+        sessionTokenLock.lock()
+        defer { sessionTokenLock.unlock() }
+        return token == latestSessionToken
     }
 
     private func isCurrentConfigurationOperation(_ operationID: UInt64) -> Bool {
@@ -330,7 +362,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 )
                 return false
             }
-            let telemetry = SessionBuildTelemetry(transport: transport)
+            let sessionToken = allocateSessionToken()
+            let telemetry = SessionBuildTelemetry(
+                sessionToken: sessionToken,
+                transport: transport,
+                shouldTearDown: { [weak self] token in
+                    self?.isLatestSessionToken(token) == true
+                }
+            )
             let recordStage: @Sendable (String) -> Void = { stage in
                 telemetry.record(stage: stage)
                 logStage(stage)
@@ -341,6 +380,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 work: { token in
                     try self.buildAndStartSession(
                         deviceUID: deviceUID,
+                        sessionToken: sessionToken,
                         previousState: previousState,
                         elapsedMilliseconds: elapsedMilliseconds,
                         recordStage: recordStage,
@@ -417,10 +457,11 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
 
         let device = built.device
+        let sessionToken = built.sessionToken
         var accepted = false
         defer {
-            if !accepted {
-                _ = transport.stopSession(deviceID: device.id)
+            if !accepted, isLatestSessionToken(sessionToken) {
+                _ = transport.stopSession(deviceID: device.id, sessionToken: sessionToken)
             }
         }
         guard isCurrentConfigurationOperation(operationID) else {
@@ -432,9 +473,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
 
         activeDeviceID = device.id
+        activeSessionToken = sessionToken
         resampler.reset()
         nextPushDeadlineUptime = 0
-        updateOutputState { $0.selectedDevice = device }
+        updateOutputState { $0.selectedDevice = device; $0.lastTelemetry = nil }
         logStage("verify_output")
         refreshOutputStateOnEngineQueue()
         guard isReadyForVoicePlayback else {
@@ -462,6 +504,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     private func buildAndStartSession(
         deviceUID: String,
+        sessionToken: UInt64,
         previousState: String,
         elapsedMilliseconds: @escaping @Sendable () -> Int,
         recordStage: @escaping @Sendable (String) -> Void,
@@ -522,7 +565,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
 
         recordStage("start_session")
-        let startStatus = transport.startSession(deviceID: device.id)
+        let startStatus = transport.startSession(deviceID: device.id, sessionToken: sessionToken)
         guard startStatus == noErr else {
             throw SessionConfigurationFailure(
                 status: LocalizedMessage("audio.output.select_failed", arguments: [String(startStatus)]),
@@ -534,7 +577,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
         telemetry.recordStartedDevice(device.id)
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-        return BuiltSession(device: device)
+        return BuiltSession(device: device, sessionToken: sessionToken)
     }
 
     var isReadyForVoicePlayback: Bool {
@@ -657,7 +700,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     func pumpPacerOnEngineQueue() {
         dispatchPrecondition(condition: .onQueue(engineQueue))
-        let now = uptime()
+        var now = uptime()
 
         var finishedCount = 0
         while finishedCount < inFlightChunks.count && inFlightChunks[finishedCount].completeAtUptime <= now {
@@ -687,7 +730,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
             let isCurrent = chunk.generation == playbackGeneration
             playbackLock.unlock()
             guard isCurrent else { continue }
-            guard let deviceID = activeDeviceID else {
+            guard let deviceID = activeDeviceID, let sessionToken = activeSessionToken else {
                 stopOnEngineQueue()
                 return
             }
@@ -700,7 +743,11 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 pcmData = BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: chunk.leadFrameCount)
                 isLead = true
             }
-            let status = transport.pushPCM48kMonoInt16(deviceID: deviceID, data: pcmData)
+            let status = transport.pushPCM48kMonoInt16(
+                deviceID: deviceID,
+                sessionToken: sessionToken,
+                data: pcmData
+            )
             guard status == noErr else {
                 logger(
                     "AUDIO ERROR direct_push_failed " +
@@ -711,10 +758,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 notifyConfigurationChange()
                 return
             }
+            // Re-sample monotonic clock after the synchronous HAL call so write stalls
+            // cannot make the chunk appear finished before entering the driver.
+            let acceptedAt = uptime()
             let duration = Double(chunk.frameCount) / Self.sourceSampleRate
-            let base = max(now, nextPushDeadlineUptime)
+            let base = max(acceptedAt, nextPushDeadlineUptime)
             let endTime = base + duration
             nextPushDeadlineUptime = endTime
+            now = acceptedAt
             inFlightChunks.append(InFlightChunk(
                 sampleCount: chunk.frameCount,
                 isLead: isLead,
@@ -803,8 +854,15 @@ final class VirtualAudioOutput: @unchecked Sendable {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
         if let deviceID = activeDeviceID {
+            let sessionToken = activeSessionToken
             activeDeviceID = nil
-            _ = transport.stopSession(deviceID: deviceID)
+            activeSessionToken = nil
+            if let sessionToken {
+                if let telemetry = transport.telemetry(deviceID: deviceID) {
+                    updateOutputState { $0.lastTelemetry = telemetry }
+                }
+                _ = transport.stopSession(deviceID: deviceID, sessionToken: sessionToken)
+            }
         }
         updateOutputState {
             $0.selectedDevice = nil
@@ -841,6 +899,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let selected = selectedDevice
         let active = activeDeviceID != nil && activeDeviceID == selected?.id
         let actual = active ? selected : nil
+        let telemetry = active ? activeDeviceID.flatMap { transport.telemetry(deviceID: $0) } : nil
         let audibility = selected.map { transport.audibilitySnapshot(for: $0) } ?? .init()
         if let selected {
             audibilityCache.record(!audibility.requiresAudibilityRepair, for: selected, at: uptime())
@@ -854,6 +913,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         ) && !audibility.requiresAudibilityRepair
         updateOutputState {
             $0.actualDevice = actual
+            $0.lastTelemetry = telemetry
             $0.engineRunning = active
             $0.playerPlaying = active
             $0.ready = healthy
@@ -880,8 +940,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
 #if DEBUG
     func simulateReadyForTesting(device: AudioDeviceInfo, installActiveDevice: Bool = false) {
         if installActiveDevice {
+            let token = allocateSessionToken()
             engineQueue.sync {
                 activeDeviceID = device.id
+                activeSessionToken = token
                 resampler.reset()
                 nextPushDeadlineUptime = 0
             }
@@ -889,6 +951,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         updateOutputState {
             $0.selectedDevice = device
             $0.actualDevice = device
+            $0.lastTelemetry = nil
             $0.engineRunning = true
             $0.playerPlaying = true
             $0.ready = true

@@ -251,7 +251,7 @@ final class HIDRemoteMonitor {
     let directPassthroughKeyStatePoster: KeyboardInjector.PassthroughKeyStatePoster
     let directPassthroughRepeatTiming: () -> DirectPassthroughRepeatTiming?
     let appSwitcherCoordinator: HIDAppSwitcherCoordinator
-    let switcherOwnerToken = UUID()
+    let switcherOwnerToken: UUID
     let frontmostBundleIdentifier: () -> String?
     let diagnosticLogger: (String) -> Void
     let karabinerElementsInstalled: () -> Bool
@@ -367,8 +367,10 @@ final class HIDRemoteMonitor {
         appSwitcherHardwareFlags: @escaping () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForAppSwitcher,
         appSwitcherOwnedKeyStatePoster: KeyboardInjector.AppSwitcherSession.OwnedKeyStatePoster? = nil,
         appSwitcherHUDVisible: (() -> Bool?)? = nil,
-        appSwitcherCoordinator: HIDAppSwitcherCoordinator? = nil
+        appSwitcherCoordinator: HIDAppSwitcherCoordinator? = nil,
+        switcherOwnerToken: UUID = UUID()
     ) {
+        self.switcherOwnerToken = switcherOwnerToken
         self.settings = settings
         self.enabledFamilies = enabledFamilies
         self.profileID = profileID
@@ -443,7 +445,8 @@ final class HIDRemoteMonitor {
                 applicationProfile: settings.customApplicationProfile(
                     id: configured.applicationProfileID
                 ),
-                urlString: configured.urlString
+                urlString: configured.urlString,
+                sequenceOwnerID: switcherOwnerToken
             )
         }
         self.frontmostBundleIdentifier = frontmostBundleIdentifier

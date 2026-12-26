@@ -866,17 +866,25 @@ extension BridgeAppModel {
               let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return }
         vendorGATTButtonObservedProfileIDs.insert(profileID)
+        let buttonKey = VendorGATTButtonKey(profileID: profileID, button: button)
         let targetMonitor: HIDRemoteMonitor
-        if let fingerprint = profile.hidFingerprint, let bound = hidMonitors[fingerprint] {
-            targetMonitor = bound
-        } else if let btleMonitor = btleLogMonitors[profileID] {
-            targetMonitor = btleMonitor
-        } else if let existing = vendorGATTMonitors[profileID] {
-            targetMonitor = existing
+        if !isDown, let tracked = activeVendorGATTButtonMonitors.removeValue(forKey: buttonKey)?.monitor {
+            targetMonitor = tracked
         } else {
-            let monitor = makeHIDMonitor(profileID: profileID, targetFingerprint: nil)
-            vendorGATTMonitors[profileID] = monitor
-            targetMonitor = monitor
+            if let fingerprint = profile.hidFingerprint, let bound = hidMonitors[fingerprint] {
+                targetMonitor = bound
+            } else if let btleMonitor = btleLogMonitors[profileID] {
+                targetMonitor = btleMonitor
+            } else if let existing = vendorGATTMonitors[profileID] {
+                targetMonitor = existing
+            } else {
+                let monitor = makeHIDMonitor(profileID: profileID, targetFingerprint: nil)
+                vendorGATTMonitors[profileID] = monitor
+                targetMonitor = monitor
+            }
+            if isDown {
+                activeVendorGATTButtonMonitors[buttonKey] = WeakHIDMonitorBox(monitor: targetMonitor)
+            }
         }
         targetMonitor.handleVendorGATTButtonEvent(button, isDown: isDown, model: profile.model)
     }
@@ -981,6 +989,7 @@ extension BridgeAppModel {
                        let fingerprint = profile.hidFingerprint {
                         hidMonitors[fingerprint]?.releaseVendorGATTInteractions()
                     }
+                    activeVendorGATTButtonMonitors = activeVendorGATTButtonMonitors.filter { $0.key.profileID != profileID }
                     btleLogMonitors[profileID]?.releaseVendorGATTInteractions()
                     vendorGATTMonitors.removeValue(forKey: profileID)?.stop()
                 }

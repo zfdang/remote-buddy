@@ -615,6 +615,7 @@ extension BridgeAppModel {
         hidMonitors.removeAll()
         btleLogMonitors.removeAll()
         vendorGATTMonitors.removeAll()
+        activeVendorGATTButtonMonitors.removeAll()
         discoveryHIDMonitor = nil
         hidStatusByProfileID.removeAll()
         remoteInput.activeRemoteButtons = []
@@ -1094,6 +1095,7 @@ extension BridgeAppModel {
         excludedFingerprints: @escaping () -> Set<String> = { [] },
         runtimePermissions: (() -> Bool)? = nil
     ) -> HIDRemoteMonitor {
+        let monitorOwnerID = UUID()
         let monitor = HIDRemoteMonitor(
             settings: settings,
             enabledFamilies: .allSupported,
@@ -1103,17 +1105,14 @@ extension BridgeAppModel {
             eventSuppressor: hidEventSuppressor,
             ownsEventSuppressor: false,
             permissionSnapshot: { [weak self] in self?.currentPermissionSnapshot() ?? .current },
-            runtimePermissions: runtimePermissions ?? {
-                HIDPermissionPoll.permissionsGranted(
-                    inputMonitoring: HIDRemoteMonitor.isInputMonitoringGranted,
-                    accessibility: KeyboardInjector.isAccessibilityTrusted,
-                    postEventAccess: KeyboardInjector.isPostEventAccessGranted
-                )
+            runtimePermissions: runtimePermissions ?? { [weak self] in
+                self?.currentPermissionSnapshot().canMonitor ?? false
             },
             actionPerformer: { [weak self] _, _, configured in
-                self?.performExternalConfiguredAction(configured) ?? false
+                self?.performExternalConfiguredAction(configured, sequenceOwnerID: monitorOwnerID) ?? false
             },
-            appSwitcherCoordinator: appSwitcherCoordinator
+            appSwitcherCoordinator: appSwitcherCoordinator,
+            switcherOwnerToken: monitorOwnerID
         )
         monitor.allowsDiscoveryInput = { [weak self, weak monitor] in
             guard let self, let monitor else { return false }

@@ -39,8 +39,11 @@ enum KeyboardInjector {
     private static let shortcutSequenceGate = ApplicationFocusRequestGate()
     private static let transientAppSwitcher = AppSwitcherSession()
 
-    static func cancelPendingShortcutSequence(gate: ApplicationFocusRequestGate? = nil) {
-        _ = (gate ?? shortcutSequenceGate).begin()
+    static func cancelPendingShortcutSequence(
+        gate: ApplicationFocusRequestGate? = nil,
+        ownerID: UUID? = nil
+    ) {
+        _ = (gate ?? shortcutSequenceGate).cancel(ownerID: ownerID)
     }
 
     struct AccessibilityTextCandidate: Equatable {
@@ -211,7 +214,8 @@ enum KeyboardInjector {
         sequenceDelayScheduler: SequenceDelayScheduler = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         },
-        sequenceGate: ApplicationFocusRequestGate? = nil
+        sequenceGate: ApplicationFocusRequestGate? = nil,
+        sequenceOwnerID: UUID? = nil
     ) -> Bool {
         if action != .customShortcutSequence {
             cancelPendingShortcutSequence(gate: sequenceGate)
@@ -405,7 +409,7 @@ enum KeyboardInjector {
             // released before the second one starts.
             guard let firstShortcut = shortcut, let secondShortcut = secondaryShortcut else { return false }
             let activeGate = sequenceGate ?? shortcutSequenceGate
-            let generation = activeGate.begin()
+            let generation = activeGate.begin(ownerID: sequenceOwnerID)
             let delayMs = ShortcutSequenceDelayPolicy.clamped(secondaryShortcutDelayMs)
             let firstSuccess = sendCustomShortcutStep(
                 firstShortcut,
@@ -572,16 +576,34 @@ enum KeyboardInjector {
 }
 
 final class ApplicationFocusRequestGate: Sendable {
-    private let latestRequestID = OSAllocatedUnfairLock(initialState: UInt64(0))
+    private struct State {
+        var latestRequestID: UInt64 = 0
+        var activeOwnerID: UUID?
+    }
 
-    func begin() -> UInt64 {
-        latestRequestID.withLock { current in
-            current &+= 1
-            return current
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func begin(ownerID: UUID? = nil) -> UInt64 {
+        state.withLock { current in
+            current.latestRequestID &+= 1
+            current.activeOwnerID = ownerID
+            return current.latestRequestID
+        }
+    }
+
+    @discardableResult
+    func cancel(ownerID: UUID? = nil) -> Bool {
+        state.withLock { current in
+            if let ownerID, current.activeOwnerID != ownerID {
+                return false
+            }
+            current.latestRequestID &+= 1
+            current.activeOwnerID = nil
+            return true
         }
     }
 
     func isCurrent(_ requestID: UInt64) -> Bool {
-        latestRequestID.withLock { $0 == requestID }
+        state.withLock { $0.latestRequestID == requestID }
     }
 }

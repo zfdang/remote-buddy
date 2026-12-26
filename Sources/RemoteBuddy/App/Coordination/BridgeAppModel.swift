@@ -361,9 +361,19 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
     var onboardingWindowIsActive: () -> Bool
     var hidMonitoringInterrupted = false
+    struct VendorGATTButtonKey: Hashable {
+        let profileID: UUID
+        let button: RemoteButton
+    }
+
+    struct WeakHIDMonitorBox {
+        weak var monitor: HIDRemoteMonitor?
+    }
+
     var hidMonitors: [String: HIDRemoteMonitor] = [:]
     var btleLogMonitors: [UUID: HIDRemoteMonitor] = [:]
     var vendorGATTMonitors: [UUID: HIDRemoteMonitor] = [:]
+    var activeVendorGATTButtonMonitors: [VendorGATTButtonKey: WeakHIDMonitorBox] = [:]
     var discoveryHIDMonitor: HIDRemoteMonitor?
     /// Google readiness derives from the shared public Bluetooth bridges.
     var connectedChromecastProfileIDs = Set<UUID>()

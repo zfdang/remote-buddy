@@ -47,7 +47,7 @@ extension HIDRemoteMonitor {
         frontmostBundleIdentifier: String?,
         enabled: Bool
     ) -> Bool {
-        guard enabled, action != .disabled else { return false }
+        guard enabled, action != .disabled, action != .customShortcutSequence else { return false }
         guard frontmostBundleIdentifier == PresetApplication.remoteBuddy.bundleIdentifier else {
             return true
         }
@@ -131,6 +131,8 @@ extension HIDRemoteMonitor {
                       applicationScope: applicationScope
                   )
             else {
+                self.suppressedUntilReleasedUsages.insert(usage)
+                self.refreshSuppressedUsageExpiry(usage)
                 self.synthesizeReleaseState(for: usage, reason: "frontmost_application_changed")
                 return
             }
@@ -688,7 +690,7 @@ extension HIDRemoteMonitor {
     }
 
     func clearTransientInputState(emitEmptyActiveButtons: Bool) {
-        KeyboardInjector.cancelPendingShortcutSequence()
+        KeyboardInjector.cancelPendingShortcutSequence(ownerID: switcherOwnerToken)
         googleIndexedReportsIncludeID = false
         onInputReset?(profileID)
         appSwitcherCoordinator.cancelForInputReset(owner: switcherOwnerToken)

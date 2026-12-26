@@ -258,7 +258,7 @@ extension BridgeAppModel {
         bridge: BluetoothRemoteBridge,
         identifier: UUID
     ) {
-        cancelG9N9NSmartToggleTimers()
+        stopG9N9NHandsFreeMonitoring()
         smartToggle.bridge = bridge
         voiceSession.isActive = false
         voiceSession.loggedBluetoothVoiceAudioDeviceIdentifier = nil
@@ -333,6 +333,129 @@ extension BridgeAppModel {
         }
     }
 
+    func startG9N9NHandsFreeMonitoring(bridge: BluetoothRemoteBridge) {
+        smartToggle.handsFreeEnteredAt = bridge.nowUptime()
+        smartToggle.cancelSegmentTimers()
+        scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
+        startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+        startVoiceToolRecordingMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+    }
+
+    /// The monitor for the voice tool that is selected now, or `nil` when it is not one we can
+    /// watch. Switching tools replaces it, so one tool is never judged by another's state.
+    func currentVoiceToolRecordingMonitor() -> VoiceToolRecordingMonitor? {
+        let identifier = settings.otherVoiceToolBundleIdentifier
+        if voiceToolRecordingMonitor?.bundleIdentifier != identifier {
+            voiceToolRecordingMonitor?.end()
+            voiceToolRecordingMonitor = identifier.flatMap { makeVoiceToolRecordingMonitor?($0) }
+            AppLogger.shared.write("VOICE TOOL recording_monitor bundle=\(identifier ?? "none")")
+        }
+        return voiceToolRecordingMonitor
+    }
+
+    private func startVoiceToolRecordingMonitoring(sessionGeneration: UInt64) {
+        let usesTapMode = voiceSession.activeVoiceTarget?.usesTapMode
+            ?? settings.effectiveVoiceTapModeEnabled
+        guard usesTapMode, voiceSession.activeVoiceTarget?.isAppNative != true else { return }
+        currentVoiceToolRecordingMonitor()?.begin(isStartTapSent: { [weak self] in
+            self?.voiceTapSession.hasBegunStartTap == true
+        }, onEvent: { [weak self] event in
+            self?.handleVoiceToolRecordingEvent(event, sessionGeneration: sessionGeneration)
+        })
+    }
+
+    /// Ends the round without a stop tap once the voice tool itself is no longer recording,
+    /// whichever microphone it uses.
+    private func handleVoiceToolRecordingEvent(
+        _ event: VoiceToolRecordingMonitor.Event,
+        sessionGeneration: UInt64
+    ) {
+        guard smartToggle.isActive, smartToggle.sessionGeneration == sessionGeneration else { return }
+        AppLogger.shared.write("G9N9N SMART_TOGGLE voice_tool_recording event=\(event.rawValue)")
+        smartToggle.voiceToolIsRecording = event == .started
+        let hasWaitingPress = smartToggle.pressAwaitingVoiceTool != nil
+        switch event {
+        case .started where hasWaitingPress:
+            stopHandsFreeForWaitingPress()
+        case .started, .stopped:
+            handleVirtualMicInputRunningChanged(event == .started)
+        case .neverStarted:
+            guard case let .handsFreeActive(bridgeID) = smartToggle.phase else { return }
+            endHandsFreeAfterVoiceToolStopped(
+                bridgeID: bridgeID,
+                reason: "voice_tool_never_started",
+                restarts: hasWaitingPress
+            )
+        }
+    }
+
+    /// A voice-key press while a watched tool's round is open. Returns `true` when the press is
+    /// handled here instead of simply closing the round.
+    ///
+    /// The press toggles what the tool is really doing. Closing blindly while its start is still
+    /// unconfirmed would swallow a retry, or send a stop tap that opens the tool.
+    func handleVoiceKeyPressForWatchedTool(bridge: BluetoothRemoteBridge, bridgeID: UUID) -> Bool {
+        guard smartToggle.bridge === bridge else { return false }
+        switch smartToggle.phase {
+        case .closing(bridgeID) where smartToggle.isClosingAfterVoiceToolStopped:
+            smartToggle.restartsAfterClose = true
+            AppLogger.shared.write("G9N9N SMART_TOGGLE press_queued reason=closing_after_voice_tool_stopped")
+            return true
+        case .handsFreeActive(bridgeID) where bridge.streaming:
+            if smartToggle.pressAwaitingVoiceTool != nil { return true }
+            switch currentVoiceToolRecordingMonitor()?.pressMeaning() ?? .stop {
+            case .stop:
+                return false
+            case .startAgain:
+                endHandsFreeAfterVoiceToolStopped(
+                    bridgeID: bridgeID,
+                    reason: "press_after_voice_tool_stopped",
+                    restarts: true
+                )
+            case .undecided:
+                AppLogger.shared.write("G9N9N SMART_TOGGLE press_queued reason=voice_tool_start_unconfirmed")
+                // The monitor normally answers within the start timeout. If it cannot, treat the
+                // press as a stop; the remote gives up on an unanswered press after 3 s.
+                smartToggle.pressAwaitingVoiceTool = scheduleSmartToggle(
+                    VoiceToolRecordingMonitor.startTimeout + 0.5
+                ) { [weak self] in
+                    self?.stopHandsFreeForWaitingPress()
+                }
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func stopHandsFreeForWaitingPress() {
+        guard let bridge = smartToggle.bridge, case let .handsFreeActive(bridgeID) = smartToggle.phase else { return }
+        _ = smartToggle.state.enterClosing(bridgeID: bridgeID)
+        cancelG9N9NSmartToggleTimers()
+        _ = bridge.requestMicrophoneClose()
+        AppLogger.shared.write("G9N9N SMART_TOGGLE stopping reason=queued_press")
+    }
+
+    /// The remote has confirmed the close of a round whose tool had stopped, and the user has
+    /// pressed the key since: open the microphone again and start the tool.
+    func restartHandsFreeAfterClose(bridge: BluetoothRemoteBridge, identifier: UUID) {
+        smartToggle.resetVoiceToolState()
+        _ = voiceTapSession.cancelVoiceWithoutStopTap()
+        AppLogger.shared.write("G9N9N SMART_TOGGLE restarting reason=queued_press")
+        enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
+    }
+
+    /// The tool's own process is the better witness; fall back to the virtual microphone.
+    func isVoiceToolReadingMicrophone() -> Bool? {
+        smartToggle.voiceToolIsRecording ?? isCompanionVirtualMicInputRunning()
+    }
+
+    func stopG9N9NHandsFreeMonitoring() {
+        cancelG9N9NSmartToggleTimers()
+        smartToggle.handsFreeEnteredAt = nil
+        voiceSilenceNoticeTracker.endSession()
+    }
+
     func scheduleG9N9NSmartToggleDeadline(sessionGeneration: UInt64) {
         smartToggle.deadlineTimer?.cancel()
         let timeoutSeconds = settings.voiceAutoStopDuration.timeInterval
@@ -346,8 +469,11 @@ extension BridgeAppModel {
             let now = bridge?.nowUptime() ?? ProcessInfo.processInfo.systemUptime
             let usesTapMode = self.voiceSession.activeVoiceTarget?.usesTapMode
                 ?? self.settings.effectiveVoiceTapModeEnabled
-            let suppressStopTap = usesTapMode &&
-                self.voiceSilenceNoticeTracker.isCurrentlySilent(now: now)
+            // Prefer what the tool is really doing; silence on the remote's microphone says
+            // nothing about a tool that records from another one.
+            let toolIsClosed = self.smartToggle.voiceToolIsRecording.map { !$0 }
+                ?? self.voiceSilenceNoticeTracker.isCurrentlySilent(now: now)
+            let suppressStopTap = usesTapMode && toolIsClosed
             if bridge?.streaming == true {
                 self.smartToggle.suppressNextTapStopOnClose = suppressStopTap
                 _ = self.smartToggle.state.enterClosing(bridgeID: bridgeID)
@@ -410,29 +536,35 @@ extension BridgeAppModel {
                   self.smartToggle.observedVirtualMicClientActive
             else { return }
             self.smartToggle.clientStoppedDebounceTimer = nil
-            if self.isCompanionVirtualMicInputRunning() == true {
+            if self.isVoiceToolReadingMicrophone() == true {
                 return
             }
-            self.smartToggle.suppressNextTapStopOnClose = true
-            if let bridge = self.smartToggle.bridge,
-               bridge.deviceIdentifier == bridgeID,
-               bridge.streaming {
-                _ = self.smartToggle.state.enterClosing(bridgeID: bridgeID)
-                self.cancelG9N9NSmartToggleTimers()
-                AppLogger.shared.write(
-                    "G9N9N SMART_TOGGLE stopping reason=virtual_mic_client_stopped suppress_stop_tap=true"
-                )
-                bridge.stopStreamLocally()
+            self.endHandsFreeAfterVoiceToolStopped(bridgeID: bridgeID, reason: "virtual_mic_client_stopped")
+        }
+    }
+
+    private func endHandsFreeAfterVoiceToolStopped(bridgeID: UUID, reason: String, restarts: Bool = false) {
+        let isWatchedTool = smartToggle.voiceToolIsRecording != nil
+        smartToggle.suppressNextTapStopOnClose = true
+        smartToggle.isClosingAfterVoiceToolStopped = isWatchedTool
+        smartToggle.restartsAfterClose = restarts
+        AppLogger.shared.write(
+            "G9N9N SMART_TOGGLE stopping reason=\(reason) suppress_stop_tap=true restarts=\(restarts)"
+        )
+        if let bridge = smartToggle.bridge,
+           bridge.deviceIdentifier == bridgeID,
+           bridge.streaming {
+            _ = smartToggle.state.enterClosing(bridgeID: bridgeID)
+            cancelG9N9NSmartToggleTimers()
+            if isWatchedTool {
+                // Stay in `.closing` until the remote confirms. Its reply arrives about 0.45 s
+                // later and would otherwise end a round that was started in between.
+                _ = bridge.requestMicrophoneClose()
             } else {
-                AppLogger.shared.write(
-                    "G9N9N SMART_TOGGLE stopping reason=virtual_mic_client_stopped suppress_stop_tap=true"
-                )
-                self.abortG9N9NSmartToggleSession(
-                    reason: "virtual_mic_client_stopped",
-                    requestClose: true,
-                    suppressStopTap: true
-                )
+                bridge.stopStreamLocally()
             }
+        } else {
+            abortG9N9NSmartToggleSession(reason: reason, requestClose: true, suppressStopTap: true)
         }
     }
 
@@ -536,6 +668,7 @@ extension BridgeAppModel {
     }
 
     func cancelG9N9NSmartToggleTimers() {
+        voiceToolRecordingMonitor?.end()
         smartToggle.cancelTimers()
     }
 

@@ -1,0 +1,247 @@
+import AppKit
+import Foundation
+import Testing
+@testable import RemoteBuddy
+
+@Suite("Onboarding & Mapping Hardening") @MainActor
+struct OnboardingAndMappingHardeningTests {
+    // MARK: - RB-06: Confirmed transient onboarding remote survives existing-remote activity
+
+    @Test func existingRemoteAutoSelectDuringAddDeviceDoesNotDeleteConfirmedNewRemote() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let existingID = UUID()
+        let existingProfile = settings.registerBluetoothRemote(identifier: existingID, model: .rc003)
+        settings.selectRemoteProfile(existingProfile)
+        settings.completeOnboarding()
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        defer { model.connections.stopAll() }
+
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        settings.setOnboardingControlSource(.t1Remote)
+        settings.setOnboardingStep(.remote)
+
+        let newID = UUID()
+        let newProfile = settings.registerBluetoothRemote(identifier: newID, model: .t1Remote)
+        settings.selectRemoteProfile(newProfile)
+        settings.setOnboardingStep(.complete)
+
+        // Pressing existing remote A before clicking Finish must not steal selection or drop B.
+        model.selectRemoteProfileAutomatically(existingProfile)
+        #expect(settings.selectedRemoteProfileID == newProfile)
+        #expect(settings.confirmedTransientOnboardingProfile()?.id == newProfile)
+
+        model.completeOnboardingSetup()
+        #expect(Set(settings.remoteDeviceProfiles.map(\.id)) == [existingProfile, newProfile])
+    }
+
+    @Test func confirmedCandidateRecordRetainsNewRemoteEvenIfSelectionMovesToExistingRemote() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let existingProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(existingProfile)
+        settings.completeOnboarding()
+
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        settings.setOnboardingControlSource(.t1Remote)
+        settings.setOnboardingStep(.remote)
+
+        let candidateB = settings.registerBluetoothRemote(identifier: UUID(), model: .t1Remote)
+        settings.selectRemoteProfile(candidateB)
+        // Simulate selection moving back to existing A before completing.
+        settings.selectRemoteProfile(existingProfile)
+        #expect(settings.confirmedTransientOnboardingProfile()?.id == candidateB)
+
+        settings.completeOnboarding()
+        #expect(Set(settings.remoteDeviceProfiles.map(\.id)) == [existingProfile, candidateB])
+        #expect(settings.confirmedOnboardingCandidateProfileID == nil)
+    }
+
+    @Test func dismissingOrChangingSourceClearsConfirmedTransientCandidate() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let existingProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(existingProfile)
+        settings.completeOnboarding()
+
+        SettingsPageBehavior.beginDeviceSetup(settings: settings)
+        settings.setOnboardingControlSource(.t1Remote)
+        settings.setOnboardingStep(.remote)
+
+        let candidateB = settings.registerBluetoothRemote(identifier: UUID(), model: .t1Remote)
+        settings.selectRemoteProfile(candidateB)
+        #expect(settings.confirmedOnboardingCandidateProfileID == candidateB)
+
+        // Switching to a different control source clears the incompatible candidate record.
+        settings.setOnboardingControlSource(.xiaomiRemote)
+        #expect(settings.confirmedOnboardingCandidateProfileID == nil)
+
+        settings.dismissOnboarding()
+        #expect(settings.remoteDeviceProfiles.map(\.id) == [existingProfile])
+        #expect(settings.confirmedOnboardingCandidateProfileID == nil)
+    }
+
+    // MARK: - RB-07 & RB-09: Browser Power inheritance & GY3LE Star close-tab preset
+
+    @Test func browserPowerInheritsGlobalMappingAndRespectsExplicitOverride() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let g9n9nID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(g9n9nID)
+
+        for bundleID in [PresetApplication.safari.bundleIdentifier, PresetApplication.chrome.bundleIdentifier] {
+            settings.frontmostApplicationBundleIdentifier = { bundleID }
+            // Initial resolution inherits device defaults (.deleteBackward + .repeatSingleClick).
+            #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .deleteBackward)
+            #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
+            // No redundant explicit override stored on .power.
+            #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .power, trigger: .singleClick) == nil)
+            #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .power, trigger: .longPress) == nil)
+        }
+
+        // Updating global .power propagates to Safari & Chrome.
+        settings.setAction(.commandCopy, for: .power)
+        for bundleID in [PresetApplication.safari.bundleIdentifier, PresetApplication.chrome.bundleIdentifier] {
+            settings.frontmostApplicationBundleIdentifier = { bundleID }
+            #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .commandCopy)
+        }
+
+        // Explicit per-app override still takes precedence in Safari only.
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .commandPaste, shortcut: nil),
+            bundleID: PresetApplication.safari.bundleIdentifier,
+            button: .power,
+            trigger: .singleClick
+        )
+        settings.frontmostApplicationBundleIdentifier = { PresetApplication.safari.bundleIdentifier }
+        #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .commandPaste)
+        settings.frontmostApplicationBundleIdentifier = { PresetApplication.chrome.bundleIdentifier }
+        #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .commandCopy)
+    }
+
+    @Test func gy3leBrowserPresetBindsCloseTabToStarWithoutPhantomInput() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let gy3leID = settings.registerBluetoothRemote(identifier: UUID(), model: .googleStreamerVoiceRemote)
+        settings.selectRemoteProfile(gy3leID)
+
+        for bundleID in [PresetApplication.safari.bundleIdentifier, PresetApplication.chrome.bundleIdentifier] {
+            settings.frontmostApplicationBundleIdentifier = { bundleID }
+            #expect(settings.configuredAction(for: .star, trigger: .singleClick, profileID: gy3leID).action == .playPause)
+            #expect(settings.configuredAction(for: .star, trigger: .longPress, profileID: gy3leID).action == .commandClose)
+            #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .input, trigger: .longPress) == nil)
+        }
+    }
+
+    // MARK: - RB-13: Standalone mapping edits survive first remote registration
+
+    @Test func standaloneMappingEditsCarryOverToFirstRegisteredRemote() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.remoteDeviceProfiles.isEmpty)
+
+        settings.setAction(.commandCopy, for: .ok)
+        let customShortcut = CustomKeyboardShortcut(keyCode: 8, modifierFlags: .command, keyLabel: "C")
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .customShortcut, shortcut: customShortcut),
+            for: .back,
+            trigger: .doubleClick,
+            profileID: nil
+        )
+
+        let firstProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(firstProfileID)
+
+        // Customized standalone bindings are preserved.
+        #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: firstProfileID).action == .commandCopy)
+        #expect(settings.configuredAction(for: .back, trigger: .doubleClick, profileID: firstProfileID).action == .customShortcut)
+        #expect(settings.configuredAction(for: .back, trigger: .doubleClick, profileID: firstProfileID).shortcut == customShortcut)
+        // Model-specific defaults for untouched buttons remain intact.
+        #expect(settings.configuredAction(for: .mute, trigger: .singleClick, profileID: firstProfileID).action == .returnKey)
+    }
+
+    // MARK: - RB-16: Late transcript recovery policy
+
+    @Test func lateTranscriptRecoveryPolicyHandlesOnTimeLateManualRetryAndExpiredCases() {
+        // 1. On-time (2.9s, still awaitingTranscript).
+        #expect(FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .awaitingTranscript,
+            previousResult: .none,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 2.9
+        ))
+
+        // 2. Late transcript (3.1s, already timed out as externalToolNoCommit within 15s window).
+        #expect(FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .failed,
+            previousResult: .externalToolNoCommit,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 3.1
+        ))
+
+        // 3. Manual typing must never recover a failed attempt.
+        #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .failed,
+            previousResult: .externalToolNoCommit,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: true,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 3.1
+        ))
+        #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .failed,
+            previousResult: .manualInput,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 3.1
+        ))
+
+        // 4. Hard failures (noSamples / audioDeliveryFailed) must not recover.
+        #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .failed,
+            previousResult: .audioDeliveryFailed,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 3.1
+        ))
+
+        // 5. Retry already in progress (voiceSessionEnded == false / phase == .recording).
+        #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .recording,
+            previousResult: .none,
+            voiceSessionEnded: false,
+            samplesReceived: false,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: 0.5
+        ))
+
+        // 6. Beyond the bounded recovery window.
+        #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+            phase: .failed,
+            previousResult: .externalToolNoCommit,
+            voiceSessionEnded: true,
+            samplesReceived: true,
+            manualInputObserved: false,
+            transcriptionAppeared: true,
+            audioDeliveryResult: .deliveredToSelectedDevice,
+            elapsedSinceWaitStartSeconds: FirstUseVoiceAttemptPolicy.lateTranscriptRecoveryWindowSeconds + 1
+        ))
+    }
+}

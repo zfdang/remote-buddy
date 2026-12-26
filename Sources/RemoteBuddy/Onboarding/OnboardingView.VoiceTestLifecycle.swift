@@ -252,6 +252,36 @@ extension OnboardingView {
         }
     }
 
+    func handleTranscriptionAppeared(_ appeared: Bool) {
+        guard appeared,
+              voiceSessionEnded,
+              !manualTranscriptInputObserved else { return }
+        refreshVoiceAttemptObservableState(atDeadline: false)
+        if voiceAttempt.phase == .failed {
+            let elapsed = voiceTranscriptWaitStartedAtUptime.map {
+                ProcessInfo.processInfo.systemUptime - $0
+            }
+            guard FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
+                phase: voiceAttempt.phase,
+                previousResult: voiceAttempt.result,
+                voiceSessionEnded: voiceSessionEnded,
+                samplesReceived: voiceSamplesReceived,
+                manualInputObserved: manualTranscriptInputObserved,
+                transcriptionAppeared: appeared,
+                audioDeliveryResult: voiceAttempt.audioDelivery.result,
+                elapsedSinceWaitStartSeconds: elapsed
+            ) else { return }
+            voiceAttempt.phase = .awaitingTranscript
+            finishVoiceAttempt(result: .passed)
+            return
+        }
+        if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice {
+            finishVoiceAttempt(result: .passed)
+        } else {
+            scheduleVoiceCompletionEvaluation(attemptID: voiceAttempt.attemptID)
+        }
+    }
+
     func finishVoiceAttempt(result: FirstUseVoiceAttemptResult) {
         guard voiceAttempt.phase == .awaitingTranscript else { return }
         cancelVoiceTestTasks()

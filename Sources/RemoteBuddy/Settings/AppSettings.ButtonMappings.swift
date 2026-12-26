@@ -5,6 +5,9 @@ extension AppSettings {
     @discardableResult
     func removeRemoteProfile(_ profileID: UUID) -> Bool {
         guard remoteDeviceProfiles.contains(where: { $0.id == profileID }) else { return false }
+        if confirmedOnboardingCandidateProfileID == profileID {
+            confirmedOnboardingCandidateProfileID = nil
+        }
         let normalizedRemovalID = profileID.uuidString.lowercased()
         preservedUnknownRemoteProfileObjects.removeAll { $0.id == normalizedRemovalID }
         if preservedSelectedRemoteProfileID?.lowercased() == normalizedRemovalID {
@@ -563,6 +566,7 @@ extension AppSettings {
 
     func selectRemoteProfile(_ profileID: UUID) {
         if profileID == selectedRemoteProfileID {
+            recordConfirmedOnboardingCandidateIfEligible(profileID)
             if preservedSelectedRemoteProfileID != nil && !suppressSelectedProfilePersistence {
                 preservedSelectedRemoteProfileID = nil
                 defaults.set(profileID.uuidString, forKey: Keys.selectedRemoteProfileID)
@@ -571,6 +575,7 @@ extension AppSettings {
         }
         guard let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return }
+        recordConfirmedOnboardingCandidateIfEligible(profileID)
         let nextGain = profile.gainDB ?? (selectedRemoteProfileID == nil ? gainDB : 10)
         saveSelectedRemoteGain()
         withLoadingRemoteProfile {
@@ -791,10 +796,45 @@ extension AppSettings {
             model: model,
             bluetoothIdentifier: identifier,
             seededDefaultApplicationProfiles: Self.defaultSeededApplicationBundleIDs(for: model),
-            mappings: Self.defaultMappings(for: model)
+            mappings: initialMappingsForNewProfile(model: model)
         )
         remoteDeviceProfiles.append(profile)
         return profile.id
+    }
+
+    private func initialMappingsForNewProfile(model: RemoteModel) -> RemoteDeviceMappings {
+        let defaults = Self.defaultMappings(for: model)
+        guard remoteDeviceProfiles.isEmpty, selectedRemoteProfileID == nil else {
+            return defaults
+        }
+        var mergedBindings = defaults.parsedButtonBindings
+        for (button, action) in buttonBindings where Self.defaultBindings[button] != action {
+            mergedBindings[button] = action
+        }
+        var mergedSecondary = defaults.parsedSecondaryButtonBindings
+        for (button, triggers) in secondaryButtonBindings {
+            for (trigger, configured) in triggers
+            where Self.defaultSecondaryBindings[button]?[trigger] != configured {
+                var buttonTriggers = mergedSecondary[button] ?? [:]
+                buttonTriggers[trigger] = configured
+                mergedSecondary[button] = buttonTriggers
+            }
+        }
+        let mergedAppProfiles = defaults.parsedApplicationButtonProfiles.merging(
+            applicationButtonProfiles
+        ) { _, customized in customized }
+        return RemoteDeviceMappings(
+            buttonBindings: mergedBindings,
+            buttonShortcuts: defaults.parsedButtonShortcuts.merging(buttonShortcuts) { _, customized in customized },
+            buttonShortcutDeliveryModes: defaults.parsedButtonShortcutDeliveryModes.merging(buttonShortcutDeliveryModes) { _, customized in customized },
+            buttonSecondaryShortcuts: defaults.parsedButtonSecondaryShortcuts.merging(buttonSecondaryShortcuts) { _, customized in customized },
+            buttonSecondaryShortcutDelaysMs: defaults.parsedButtonSecondaryShortcutDelaysMs.merging(buttonSecondaryShortcutDelaysMs) { _, customized in customized },
+            buttonApplicationProfileIDs: defaults.parsedButtonApplicationProfileIDs.merging(buttonApplicationProfileIDs) { _, customized in customized },
+            buttonURLs: defaults.parsedButtonURLs.merging(buttonURLs) { _, customized in customized },
+            buttonPhraseTexts: defaults.parsedButtonPhraseTexts.merging(buttonPhraseTexts) { _, customized in customized },
+            secondaryButtonBindings: mergedSecondary,
+            applicationButtonProfiles: mergedAppProfiles
+        )
     }
 
     @discardableResult
@@ -816,7 +856,7 @@ extension AppSettings {
                 model: model,
                 hidFingerprint: fingerprint,
                 seededDefaultApplicationProfiles: Self.defaultSeededApplicationBundleIDs(for: model),
-                mappings: Self.defaultMappings(for: model)
+                mappings: initialMappingsForNewProfile(model: model)
             )
             remoteDeviceProfiles.append(profile)
             return profile.id
@@ -840,7 +880,7 @@ extension AppSettings {
             model: model,
             hidFingerprint: fingerprint,
             seededDefaultApplicationProfiles: Self.defaultSeededApplicationBundleIDs(for: model),
-            mappings: Self.defaultMappings(for: model)
+            mappings: initialMappingsForNewProfile(model: model)
         )
         remoteDeviceProfiles.append(profile)
         return profile.id

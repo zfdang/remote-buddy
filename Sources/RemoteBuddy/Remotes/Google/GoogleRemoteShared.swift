@@ -4,7 +4,10 @@ enum GoogleRemoteShared {
     static let defaultSafariBundleID = PresetApplication.safari.bundleIdentifier
     static let defaultChromeBundleID = PresetApplication.chrome.bundleIdentifier
 
-    static func defaultBrowserApplicationProfile(name: String) -> ApplicationButtonProfile {
+    static func defaultBrowserApplicationProfile(
+        name: String,
+        closeTabButton: RemoteButton? = .input
+    ) -> ApplicationButtonProfile {
         var profile = ApplicationButtonProfile(name: name)
         profile.setAction(
             ConfiguredButtonAction(action: .scrollUp, shortcut: nil),
@@ -36,23 +39,15 @@ enum GoogleRemoteShared {
             for: .netflix,
             trigger: .singleClick
         )
-        // Power keeps the device default: short press deletes, holding repeats.
-        profile.setAction(
-            ConfiguredButtonAction(action: .deleteBackward, shortcut: nil),
-            for: .power,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil),
-            for: .power,
-            trigger: .longPress
-        )
-        // Input keeps the device's play/pause click; holding it closes the tab.
-        profile.setAction(
-            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
-            for: .input,
-            trigger: .longPress
-        )
+        // Close-tab long-press binds to the model's dedicated bottom-right media button
+        // (.input on G9N9N, .star on GY3LE); Power inherits the remote's base binding.
+        if let closeTabButton {
+            profile.setAction(
+                ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+                for: closeTabButton,
+                trigger: .longPress
+            )
+        }
         return profile
     }
 
@@ -64,11 +59,23 @@ enum GoogleRemoteShared {
         defaultBrowserApplicationProfile(name: "Chrome")
     }
 
-    static var defaultApplicationProfiles: [String: ApplicationButtonProfile] {
+    static func defaultApplicationProfiles(
+        closeTabButton: RemoteButton? = .input
+    ) -> [String: ApplicationButtonProfile] {
         [
-            defaultSafariBundleID: defaultSafariApplicationProfile,
-            defaultChromeBundleID: defaultChromeApplicationProfile,
+            defaultSafariBundleID: defaultBrowserApplicationProfile(
+                name: "Safari",
+                closeTabButton: closeTabButton
+            ),
+            defaultChromeBundleID: defaultBrowserApplicationProfile(
+                name: "Chrome",
+                closeTabButton: closeTabButton
+            ),
         ]
+    }
+
+    static var defaultApplicationProfiles: [String: ApplicationButtonProfile] {
+        defaultApplicationProfiles(closeTabButton: .input)
     }
 
     static func usageGuide(

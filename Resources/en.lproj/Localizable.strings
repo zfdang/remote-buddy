@@ -303,6 +303,8 @@
 "audio.action.refresh_devices" = "Refresh Devices";
 "audio.compatibility.open_install_guide" = "Open Driver Installation Guide";
 "button_mapping.page.title" = "Button Mapping";
+"button_mapping.empty.title" = "No remotes added";
+"button_mapping.empty.detail" = "Add a remote before editing button mappings. Once added, you can edit its mappings even while offline.";
 "button_mapping.faq_link" = "Button Mapping FAQ ↗";
 "button_mapping.t1.subtitle" = "Click Back, Home, Menu, Mute, Volume, or Power to customize; press and release Voice to start talking, then press again to stop (OK, arrows, air mouse, and back keyboard keep default system input)";
 "t1.remote.keyboard_airmouse_note" = "Back, Home, Menu, Mute, Volume, and Power support single, double, and long-press mapping. OK, direction keys, air mouse movement, and the back QWERTY keyboard keep default system input (typing and cursor control).";
@@ -559,7 +561,7 @@
 "onboarding.control_source.title" = "Choose Your Remote Model";
 "onboarding.control_source.detail" = "Choose your remote, then click Continue.";
 "onboarding.control_source.missing_model_title" = "Don’t see your remote model?";
-"onboarding.control_source.missing_model_hint" = "Open Settings → About → Detect New Remote to collect and submit a hardware report (Bluetooth and button protocol metadata only, no audio), so we can consider adding support for it in a future release.";
+"onboarding.control_source.missing_model_hint" = "Open Settings → About → Detect New Remote to collect a local hardware report (Bluetooth/HID metadata, raw button reports, and short ~640-byte voice frame samples; no full audio recordings or transcripts), so we can consider adding support for it in a future release.";
 "onboarding.control_source.unselected.title" = "Not selected";
 "onboarding.control_source.unselected.detail" = "Choose a controller.";
 "onboarding.control_source.xiaomi_remote.title" = "Xiaomi Bluetooth Remote 2 / 2 Pro";
@@ -1409,7 +1411,7 @@
 "new_remote_probe.section.heading" = "Collect hardware & protocol info for an unsupported remote";
 "new_remote_probe.section.detail" = "Follow the guided steps to probe Bluetooth GATT services, HID button reports, and voice protocol events, then generate a plain-text log to share in a GitHub Issue.";
 "new_remote_probe.section.action" = "Detect New Remote…";
-"new_remote_probe.section.privacy" = "Records only Bluetooth service metadata, HID key reports, and voice protocol statistics. No audio recordings or speech transcripts are saved.";
+"new_remote_probe.section.privacy" = "Records Bluetooth service metadata, raw HID/BTLE button reports, and voice protocol statistics with short (~640-byte) raw frame samples for codec analysis. No full audio recordings or speech transcripts are saved, and logs stay local unless you choose to share them.";
 "new_remote_probe.wizard.title" = "Detect New Remote";
 "new_remote_probe.wizard.subtitle" = "Follow the steps below to collect remote diagnostics as a plain-text log.";
 "new_remote_probe.step.select_device" = "Select Device";
@@ -1467,14 +1469,14 @@
 "new_remote_probe.voice.result.control_only" = "Control response only, no audio packets";
 "new_remote_probe.voice.result.no_signal" = "No control or audio response";
 "new_remote_probe.action.generate_log" = "Generate Log";
-"new_remote_probe.export.instructions" = "Detection complete. Copy the plain-text log below or save it as a .log file, then paste or attach it to a GitHub Issue.";
+"new_remote_probe.export.instructions" = "Detection complete. Review the local plain-text log (includes device identifiers, raw HID/BTLE button reports, and short ~640-byte voice frame samples), then copy it or save it as a .log file to attach to a GitHub Issue.";
 "new_remote_probe.export.copy_log" = "Copy Log";
 "new_remote_probe.export.save_file" = "Save .log File…";
 "new_remote_probe.export.open_github" = "Open GitHub Issue";
 "new_remote_probe.export.saved_to" = "Saved log to %@";
 "new_remote_probe.btle_log.disclosure" = "Buttons not detected? Enable BTLEServer Bluetooth log capture (optional)";
 "new_remote_probe.btle_log.prompt_detected" = "Unresponsive buttons detected: enable BTLEServer Bluetooth log mode to capture reports dropped by macOS";
-"new_remote_probe.btle_log.detail" = "Some Bluetooth remotes send shortened HID reports that macOS drops before they reach apps. Enable the option below and install the bundled .mobileconfig profile to capture dropped raw button reports from BTLEServer logs during this wizard (stops automatically when closed).";
+"new_remote_probe.btle_log.detail" = "Some Bluetooth remotes send shortened HID reports that macOS drops before they reach apps. Enable the option below and install the bundled .mobileconfig profile to capture dropped raw button reports from BTLEServer logs during this wizard (stops automatically when closed; reports that cannot yet be matched to a peripheral may still be logged as unattributed with raw bytes and candidate UUIDs for debugging).";
 "new_remote_probe.btle_log.toggle" = "Enable BTLEServer Bluetooth log capture";
 "remote.alias.field.title" = "Remote name";
 "remote.alias.edit" = "Edit alias";
@@ -1531,7 +1533,7 @@
 "settings.general.tips.url_scheme_shortcuts.title" = "Run macOS Shortcuts with Auto-Generated URLs";
 "settings.general.tips.url_scheme_shortcuts.summary" = "Enter a Shortcut name in Open URL / URL Scheme and Remote Buddy builds the encoded shortcuts:// link automatically so one press runs multi-step workflows.";
 "settings.general.tips.detect_new_remote.title" = "Help Add Support for a New Remote";
-"settings.general.tips.detect_new_remote.summary" = "Use About → Detect New Remote to export a plain-text Bluetooth & HID protocol report (no audio or transcripts) and submit it on GitHub to help add your device.";
+"settings.general.tips.detect_new_remote.summary" = "Use About → Detect New Remote to export a local plain-text Bluetooth & HID protocol report (includes raw button reports and short ~640-byte voice frame samples; no full recordings or transcripts) and submit it on GitHub to help add your device.";
 
 // Permission drag helper floating card
 "permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";

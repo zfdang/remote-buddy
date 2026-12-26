@@ -194,6 +194,11 @@ extension BridgeAppModel {
 
     func selectRemoteProfileAutomatically(_ profileID: UUID) {
         guard profileID != settings.selectedRemoteProfileID else { return }
+        if !settings.isOnboardingComplete,
+           settings.confirmedTransientOnboardingProfile() != nil,
+           !settings.uncommittedOnboardingRemoteProfileIDs().contains(profileID) {
+            return
+        }
         // During setup the current candidate must survive relaunch. Cancellation
         // restores the selection captured when the wizard started.
         if settings.preservedSelectedRemoteProfileID != nil && settings.isOnboardingComplete {

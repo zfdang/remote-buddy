@@ -214,6 +214,11 @@ extension AppSettings {
             let inherited = applicationInheritedAction(bundleID: bundleID, button: button, trigger: trigger)
                 .normalizedForAction()
             profile.setAction(normalized == inherited ? nil : normalized, for: button, trigger: trigger)
+            if trigger == .singleClick,
+               normalized.action == .customShortcutSequence,
+               profile.action(for: button, trigger: .longPress)?.action == .repeatSingleClick {
+                profile.setAction(nil, for: button, trigger: .longPress)
+            }
             applicationButtonProfiles[bundleID] = profile
             if trigger == .singleClick {
                 pruneRedundantLongPressOverride(bundleID: bundleID, button: button)

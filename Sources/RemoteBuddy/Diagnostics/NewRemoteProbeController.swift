@@ -133,11 +133,20 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private var buttonCaptureStartUptime: TimeInterval = 0
     private var sessionStartUptime: TimeInterval = ProcessInfo.processInfo.systemUptime
 
+    private struct ProbeTargetKey: Equatable {
+        let bleID: UUID?
+        let hidID: String?
+    }
+
+    private var activeProbeTargetKey: ProbeTargetKey?
     private var hidManager: IOHIDManager?
     private var hidContext: NewRemoteProbeHIDContext?
     private var hidOpaqueContext: Unmanaged<NewRemoteProbeHIDContext>?
     private var localKeyEventMonitor: Any?
-    private var btleServerLogReader: NewRemoteProbeBTLEServerReader?
+    private var btleServerLogReader: (any NewRemoteProbeBTLEServerLogReading)?
+    var makeBTLEServerLogReader: (UUID?, @escaping @Sendable (NewRemoteProbeBTLEServerReader.Event) -> Void) -> any NewRemoteProbeBTLEServerLogReading = { targetPeripheral, onEvent in
+        NewRemoteProbeBTLEServerReader(targetPeripheral: targetPeripheral, onEvent: onEvent)
+    }
     private(set) var btleLogCaptureGeneration: UInt64 = 0
     private var btleLogProfileRefreshTask: Task<Void, Never>?
     private var btleLogProfileRefreshGeneration: UInt64 = 0
@@ -380,7 +389,33 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
 
     // MARK: - Step Navigation
 
+    private func resetCaptureStateForNewTarget() {
+        disconnectProbe()
+        btleLogProfileRefreshTask?.cancel()
+        btleLogProfileRefreshTask = nil
+        btleLogProfileRefreshGeneration &+= 1
+        stopBTLELogCapture()
+        stopHIDCapture()
+        stopMacOSKeyMonitor()
+        hidCaptureError = nil
+        buttonRecords = NewRemoteProbeButtonSlot.allCases.map { NewRemoteProbeButtonRecord(slot: $0) }
+        activeButtonID = NewRemoteProbeButtonSlot.ok.rawValue
+        cancelFreeformButtonCapture()
+        tapVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .tapMode)
+        holdVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .holdMode)
+        hostInitiatedVoiceAttempt = NewRemoteProbeVoiceModeAttempt(mode: .hostInitiatedMicOpen)
+        btleLogRedactedObserved = false
+        probeLogLines.removeAll()
+        renderedReportText = ""
+        sessionStartUptime = ProcessInfo.processInfo.systemUptime
+    }
+
     func advanceFromDeviceSelection() {
+        let targetKey = ProbeTargetKey(bleID: selectedBLEID, hidID: selectedHIDID)
+        if let previousKey = activeProbeTargetKey, previousKey != targetKey {
+            resetCaptureStateForNewTarget()
+        }
+        activeProbeTargetKey = targetKey
         step = .probeBluetooth
         startBluetoothProbe()
     }
@@ -393,6 +428,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
         step = .captureStandardButtons
         startHIDCapture()
         startMacOSKeyMonitor()
+        if btleLogCaptureEnabled, btleServerLogReader == nil {
+            startBTLELogCapture()
+        }
         refreshBTLELogProfileStatus()
     }
 
@@ -404,6 +442,9 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
             startHIDCapture()
         }
         startMacOSKeyMonitor()
+        if btleLogCaptureEnabled, btleServerLogReader == nil {
+            startBTLELogCapture()
+        }
     }
 
     func advanceToVoiceCapture() {
@@ -507,7 +548,7 @@ final class NewRemoteProbeController: NSObject, ObservableObject {
     private func startBTLELogCapture() {
         stopBTLELogCapture()
         let captureGeneration = btleLogCaptureGeneration
-        let reader = NewRemoteProbeBTLEServerReader(targetPeripheral: selectedBLEID) { [weak self] event in
+        let reader = makeBTLEServerLogReader(selectedBLEID) { [weak self] event in
             MainActor.assumeIsolated {
                 self?.handleBTLEServerLogEvent(event, generation: captureGeneration)
             }

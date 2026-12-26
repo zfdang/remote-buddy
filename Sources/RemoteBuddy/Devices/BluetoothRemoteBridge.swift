@@ -281,7 +281,14 @@ final class BluetoothRemoteBridge: NSObject {
     var microphoneCloseWatchdogToken: UUID?
     var streamStopWatchdog: ScheduledOperation?
     var streamStopWatchdogToken: UUID?
+    var streamStopWatchdogSessionID: UInt8?
     var cancelledMicrophoneOpenAt: TimeInterval?
+    /// Set when a stream is rejected during system suspension so stale remote audio
+    /// cannot implicitly restart streaming after the 2s cancelled-open window expires.
+    var suspendedRejectedStreamActive = false
+    /// True while an active stream was started implicitly by arriving audio packets
+    /// before its matching `AUDIO_START` notification arrived.
+    var awaitingImplicitAudioStartConfirmation = false
     var microphoneOpenFallback: ScheduledOperation?
     var hostMicrophoneOpenSentAt: TimeInterval?
     var hostMicrophoneOpenUsedCaptureMode = false

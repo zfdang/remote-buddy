@@ -293,15 +293,7 @@ struct OnboardingView: View {
             applyNonTextVoiceConfirmationChange(confirmed)
         }
         .onChange(of: transcriptionAppeared) { _, appeared in
-            guard appeared,
-                  voiceSessionEnded,
-                  !manualTranscriptInputObserved else { return }
-            refreshVoiceAttemptObservableState(atDeadline: false)
-            if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice {
-                finishVoiceAttempt(result: .passed)
-            } else {
-                scheduleVoiceCompletionEvaluation(attemptID: voiceAttempt.attemptID)
-            }
+            handleTranscriptionAppeared(appeared)
         }
         .onChange(of: failureReason) { _, failure in
             recordFailureTransition(failure)

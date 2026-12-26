@@ -167,6 +167,34 @@ enum FirstUseVoiceAttemptPolicy {
         return .externalToolNoCommit
     }
 
+    static let lateTranscriptRecoveryWindowSeconds: TimeInterval = 15
+
+    static func canRecoverLateTranscript(
+        phase: FirstUseVoiceAttemptPhase,
+        previousResult: FirstUseVoiceAttemptResult,
+        voiceSessionEnded: Bool,
+        samplesReceived: Bool,
+        manualInputObserved: Bool,
+        transcriptionAppeared: Bool,
+        audioDeliveryResult: VoiceAudioDeliveryResult,
+        elapsedSinceWaitStartSeconds: TimeInterval?
+    ) -> Bool {
+        guard voiceSessionEnded,
+              samplesReceived,
+              !manualInputObserved,
+              transcriptionAppeared,
+              audioDeliveryResult == .deliveredToSelectedDevice
+        else { return false }
+        if phase == .awaitingTranscript { return true }
+        guard phase == .failed,
+              previousResult == .externalToolNoCommit || previousResult == .inputTargetFocusLost
+        else { return false }
+        if let elapsed = elapsedSinceWaitStartSeconds {
+            return elapsed >= 0 && elapsed <= lateTranscriptRecoveryWindowSeconds
+        }
+        return true
+    }
+
     static func resolvedFailureReason(
         result: FirstUseVoiceAttemptResult,
         runtimePermissionIssue: RuntimePermissionIssue?

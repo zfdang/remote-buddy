@@ -303,6 +303,8 @@
 "audio.action.refresh_devices" = "刷新音频设备";
 "audio.compatibility.open_install_guide" = "打开驱动安装说明";
 "button_mapping.page.title" = "按键映射";
+"button_mapping.empty.title" = "尚未添加遥控器";
+"button_mapping.empty.detail" = "请先添加遥控器，再编辑按键映射。添加后即使遥控器暂时离线，也可以随时编辑。";
 "button_mapping.faq_link" = "按键映射 (FAQ) ↗";
 "button_mapping.t1.subtitle" = "点击返回、主页、菜单、静音、音量或电源键自定义；语音键按一下松开开始说话，再按一下结束（确认、方向键、飞鼠与背面全键盘保持系统默认输入）";
 "t1.remote.keyboard_airmouse_note" = "返回、主页、菜单、静音、音量与电源键支持单击、双击与长按映射；确认、方向键、空中飞鼠与背面 QWERTY 全键盘保持系统默认输入（直接打字和移动鼠标）。";
@@ -558,7 +560,7 @@
 "onboarding.control_source.title" = "选择遥控器型号";
 "onboarding.control_source.detail" = "请选择要使用的遥控器，然后点击「继续」。";
 "onboarding.control_source.missing_model_title" = "没有看到你的遥控器型号？";
-"onboarding.control_source.missing_model_hint" = "可前往「设置 → 关于 → 检测新遥控器」采集并提交硬件信息报告（仅含蓝牙与按键协议元数据，不含音频内容），我们将据此评估并在未来版本中增加支持。";
+"onboarding.control_source.missing_model_hint" = "可前往「设置 → 关于 → 检测新遥控器」在本地采集硬件报告（含蓝牙与 HID 协议元数据、按键原始报文及约 640 字节短语音帧样本，不含完整录音与转写），手动提交后我们将据此评估并在未来版本中增加支持。";
 "onboarding.control_source.unselected.title" = "尚未选择";
 "onboarding.control_source.unselected.detail" = "请选择一个控制设备。";
 "onboarding.control_source.xiaomi_remote.title" = "小米蓝牙遥控器 2 / 2 Pro";
@@ -1411,7 +1413,7 @@
 "new_remote_probe.section.heading" = "采集未支持遥控器的硬件与协议信息";
 "new_remote_probe.section.detail" = "按向导依次探测蓝牙服务、按键报文与语音协议，生成纯文本诊断日志并贴到 GitHub Issue，帮助我们远程适配新遥控器。";
 "new_remote_probe.section.action" = "检测新遥控器…";
-"new_remote_probe.section.privacy" = "仅记录蓝牙服务结构、HID 按键报文与语音协议统计信息，不录制、不保存任何语音内容。";
+"new_remote_probe.section.privacy" = "记录蓝牙服务结构、HID/BTLE 按键原始报文以及语音协议统计与约 640 字节短语音帧样本（用于编码格式分析）。不录制完整音频、不保存语音转写，日志仅保存在本地，需您手动导出分享。";
 "new_remote_probe.wizard.title" = "检测新遥控器";
 "new_remote_probe.wizard.subtitle" = "按步骤采集遥控器信息并生成文本日志，以便我们远程适配。";
 "new_remote_probe.step.select_device" = "选择设备";
@@ -1469,14 +1471,14 @@
 "new_remote_probe.voice.result.control_only" = "仅收到控制响应，未收到音频包";
 "new_remote_probe.voice.result.no_signal" = "未收到控制或音频响应";
 "new_remote_probe.action.generate_log" = "生成文本日志";
-"new_remote_probe.export.instructions" = "检测完成。请复制下方完整文本日志，或保存为 .log 文件后粘贴/上传到 GitHub Issue 中。";
+"new_remote_probe.export.instructions" = "检测完成。请先检查下方本地纯文本日志（含设备标识、HID/BTLE 按键原始报文及约 640 字节语音帧样本），确认无误后复制或保存为 .log 文件并粘贴/上传到 GitHub Issue 中。";
 "new_remote_probe.export.copy_log" = "复制日志";
 "new_remote_probe.export.save_file" = "保存 .log 文件…";
 "new_remote_probe.export.open_github" = "前往 GitHub 提交 Issue";
 "new_remote_probe.export.saved_to" = "已保存日志到 %@";
 "new_remote_probe.btle_log.disclosure" = "按键检测不到？开启 BTLEServer 蓝牙日志辅助捕获（可选）";
 "new_remote_probe.btle_log.prompt_detected" = "检测到有按键无响应：建议开启 BTLEServer 蓝牙日志模式以捕获被 macOS 丢弃的报文";
-"new_remote_probe.btle_log.detail" = "部分蓝牙遥控器的短报文会被 macOS 系统在到达应用前丢弃。开启下方开关并安装内置 .mobileconfig 描述文件后，可从 BTLEServer 日志中直接捕获被丢弃的按键原始报文（仅在检测期间临时读取，关闭向导即停止）。";
+"new_remote_probe.btle_log.detail" = "部分蓝牙遥控器的短报文会被 macOS 系统在到达应用前丢弃。开启下方开关并安装内置 .mobileconfig 描述文件后，可从 BTLEServer 日志中直接捕获被丢弃的按键原始报文（仅在检测期间临时读取，关闭向导即停止；尚未确认归属外设的报文也可能以未归属条目连同原始字节与候选 UUID 记入日志以便排查）。";
 "new_remote_probe.btle_log.toggle" = "启用 BTLEServer 蓝牙日志辅助捕获";
 "remote.alias.field.title" = "遥控器名称";
 "remote.alias.edit" = "编辑别名";
@@ -1533,7 +1535,7 @@
 "settings.general.tips.url_scheme_shortcuts.title" = "一键运行 macOS 快捷指令与 URL Scheme";
 "settings.general.tips.url_scheme_shortcuts.summary" = "在「打开网址 / URL Scheme」中直接填写快捷指令名称，遥控搭子会自动生成并编码 shortcuts:// 链接，无需手写编码即可一键触发多步流程。";
 "settings.general.tips.detect_new_remote.title" = "为暂未支持的遥控器采集硬件信息";
-"settings.general.tips.detect_new_remote.summary" = "在「关于 → 检测新遥控器」中按向导导出纯文本蓝牙与 HID 协议报告（不含音频与转写），提交至 GitHub Issue 即可帮助适配新设备。";
+"settings.general.tips.detect_new_remote.summary" = "在「关于 → 检测新遥控器」中按向导导出本地纯文本蓝牙与 HID 协议报告（含按键原始报文与约 640 字节短语音帧样本，不含完整录音与转写），手动提交至 GitHub Issue 即可帮助适配新设备。";
 
 // 权限拖拽授权浮窗
 "permission.drag_helper.hint.input_monitoring" = "将此卡片拖入「输入监控」列表";

@@ -40,6 +40,7 @@ extension BluetoothRemoteBridge {
         }
         localMicrophoneCloseRequested = false
         cancelledMicrophoneOpenAt = nil
+        suspendedRejectedStreamActive = false
         clearIgnoredPreReadyStreamState()
         microphoneOpened = true
         hostMicrophoneOpenSentAt = nowUptime()
@@ -208,24 +209,29 @@ extension BluetoothRemoteBridge {
     }
 
     func scheduleStreamStopWatchdog(for session: UInt8) {
-        guard streamStopWatchdog == nil else { return }
+        if streamStopWatchdog != nil {
+            guard streamStopWatchdogSessionID != session else { return }
+            cancelStreamStopWatchdog()
+        }
         let generation = currentGeneration()
         let token = UUID()
         streamStopWatchdogToken = token
+        streamStopWatchdogSessionID = session
         streamStopWatchdog = scheduleMicrophoneClose(5) { [weak self] in
             guard let self,
                   self.streaming,
                   self.streamStopWatchdogToken == token,
                   self.currentGeneration() == generation,
-                  self.sessionID == session
+                  self.streamStopWatchdogSessionID == self.sessionID
             else { return }
-            AppLogger.shared.write("ATVV STREAM_STOP timeout reason=close_unacknowledged session=\(session)")
+            AppLogger.shared.write("ATVV STREAM_STOP timeout reason=close_unacknowledged session=\(self.sessionID)")
             self.handleRemoteStreamStop(reason: .closeUnacknowledged)
         }
     }
 
     func cancelStreamStopWatchdog() {
         streamStopWatchdogToken = nil
+        streamStopWatchdogSessionID = nil
         streamStopWatchdog?.cancel()
         streamStopWatchdog = nil
     }
@@ -291,9 +297,17 @@ extension BluetoothRemoteBridge {
     /// Immediately ends an active voice stream from a local trigger (HID button interruption
     /// or external virtual mic client stop) without waiting for the 2-second audio-stall watchdog.
     func stopStreamLocally() {
+        let hadUnconfirmedImplicitHostOpen = streaming &&
+            awaitingImplicitAudioStartConfirmation &&
+            hostMicrophoneOpenSentAt != nil
         _ = requestMicrophoneClose()
         if streaming {
             stopStreaming(reason: .localStop)
+        }
+        hostOpenedStream = false
+        awaitingImplicitAudioStartConfirmation = false
+        if hadUnconfirmedImplicitHostOpen {
+            cancelledMicrophoneOpenAt = nowUptime()
         }
     }
 
@@ -339,6 +353,7 @@ extension BluetoothRemoteBridge {
         microphoneOpened = false
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
+        awaitingImplicitAudioStartConfirmation = false
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
         lastToggleSecondPressAudioStartAt = nil
@@ -393,8 +408,10 @@ extension BluetoothRemoteBridge {
         microphoneOpened = false
         localMicrophoneCloseRequested = false
         cancelledMicrophoneOpenAt = nil
+        suspendedRejectedStreamActive = false
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
+        awaitingImplicitAudioStartConfirmation = false
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
         lastToggleSecondPressAudioStartAt = nil
@@ -457,6 +474,7 @@ extension BluetoothRemoteBridge {
     }
 
     func closeMicrophoneForManualReset() {
+        cancelG10VoiceSearchFallback()
         if microphoneOpened || streaming || microphoneClosePending {
             _ = requestMicrophoneClose()
             return
@@ -738,12 +756,40 @@ extension BluetoothRemoteBridge {
             }
             cancelledMicrophoneOpenAt = nil
             // Initial audio can precede its own AUDIO_START notification.
-            let confirmsImplicitStart = candidateFamily == .g10sProBT && streaming &&
-                activeStreamSessionID == nil && lastVoiceStartAt.map {
-                    nowUptime() - $0 <= Self.g10VoiceSignalWindow
-                } == true
-            if !confirmsImplicitStart { recordG10VoiceSignal(respondingToHostOpen: pendingHostOpen) }
-            if candidateFamily == .g10sProBT, streaming, !answersHostOpen, !confirmsImplicitStart {
+            let confirmsImplicitStart = streaming &&
+                awaitingImplicitAudioStartConfirmation &&
+                activeStreamSessionID == nil &&
+                (answersHostOpen ||
+                    (hostOpenedStream && incomingInteraction == 0x00) ||
+                    lastVoiceStartAt.map { nowUptime() - $0 <= Self.g10VoiceSignalWindow } == true)
+            if confirmsImplicitStart {
+                awaitingImplicitAudioStartConfirmation = false
+                clearHostMicrophoneOpenRequest()
+                let previousSessionID = sessionID
+                capabilities = candidate
+                deviceInformation.capabilities = candidate
+                sessionID = receivedSessionID
+                if let explicitSessionID { activeStreamSessionID = explicitSessionID }
+                if answersHostOpen { hostOpenedStream = true }
+                if streamStopWatchdog != nil {
+                    streamStopWatchdogSessionID = receivedSessionID
+                    if !hostOpenedStream, receivedSessionID != previousSessionID {
+                        _ = submitControlWrite(ATVVProtocol.microphoneClose(
+                            version: capabilities.version,
+                            sessionID: microphoneCommandSessionID
+                        ))
+                    }
+                } else {
+                    scheduleAudioStallWatchdog()
+                }
+                AppLogger.shared.write(
+                    "ATVV STREAM_START confirmed_implicit session=\(receivedSessionID) " +
+                        "host_opened=\(hostOpenedStream) closing=\(streamStopWatchdog != nil)"
+                )
+                return
+            }
+            recordG10VoiceSignal(respondingToHostOpen: pendingHostOpen)
+            if candidateFamily == .g10sProBT, streaming, !answersHostOpen {
                 sessionID = receivedSessionID
                 hostOpenedStream = false
                 if let explicitSessionID { activeStreamSessionID = explicitSessionID }
@@ -847,6 +893,7 @@ extension BluetoothRemoteBridge {
             let initiatedByPhysicalPress = microphoneOpened || incomingInteraction == 0x03
             sessionID = receivedSessionID
             hostOpenedStream = answersHostOpen
+            awaitingImplicitAudioStartConfirmation = false
             if let explicitSessionID { activeStreamSessionID = explicitSessionID }
             startStreaming(initiatedByPhysicalPress: initiatedByPhysicalPress)
             if answersHostOpen {
@@ -893,8 +940,8 @@ extension BluetoothRemoteBridge {
                 : .remoteNotification
             let completesCancelledPreStreamClose = !streaming &&
                 stopReason == .localStop &&
-                hostMicrophoneOpenSentAt == nil &&
                 localMicrophoneCloseRequested
+            suspendedRejectedStreamActive = false
             handleRemoteStreamStop(reason: stopReason)
             if completesCancelledPreStreamClose {
                 cancelledMicrophoneOpenAt = nil
@@ -1019,11 +1066,19 @@ extension BluetoothRemoteBridge {
 
     func startStreaming(initiatedByPhysicalPress: Bool = true) {
         guard !systemSuspension.isSuspended || streaming else {
-            _ = requestMicrophoneClose()
+            _ = requestMicrophoneClose(forceWrite: true)
+            suspendedRejectedStreamActive = true
             return
         }
         guard !streaming else { return }
-        clearHostMicrophoneOpenRequest()
+        suspendedRejectedStreamActive = false
+        if awaitingImplicitAudioStartConfirmation {
+            // Keep host-open mode/timestamp until explicit AUDIO_START confirms the stream
+            // or the stream stops, while cancelling the Playback->Capture fallback timer.
+            cancelMicrophoneOpenFallback()
+        } else {
+            clearHostMicrophoneOpenRequest()
+        }
         awaitingShortTapEchoStop = false
         receivedCaptureContinuationInCurrentStream = false
         lastToggleSecondPressAudioStartAt = nil
@@ -1122,6 +1177,7 @@ extension BluetoothRemoteBridge {
         recordStreamStop(reason: reason)
         clearHostMicrophoneOpenRequest()
         hostOpenedStream = false
+        awaitingImplicitAudioStartConfirmation = false
         microphoneOpened = false
         microphoneClosePending = false
         microphoneCloseSessionID = nil
@@ -1161,6 +1217,10 @@ extension BluetoothRemoteBridge {
         }
         cancelledMicrophoneOpenAt = nil
         if !streaming {
+            if suspendedRejectedStreamActive {
+                AppLogger.shared.write("ATVV AUDIO ignored_suspended_rejected_stream session=\(sessionID)")
+                return
+            }
             let receivedAt = nowUptime()
             if hostMicrophoneOpenSentAt == nil, let ignoredAt = ignoredPreReadyStreamAt {
                 if ATVVSessionGate.shouldIgnoreTruncatedPreReadyStream(
@@ -1205,8 +1265,19 @@ extension BluetoothRemoteBridge {
                 )
                 return
             }
-            recordG10VoiceSignal(respondingToHostOpen: hostMicrophoneOpenSentAt != nil)
+            let respondingToHostOpen = hostMicrophoneOpenSentAt != nil
+            recordG10VoiceSignal(respondingToHostOpen: respondingToHostOpen)
+            if respondingToHostOpen {
+                hostOpenedStream = true
+            }
+            awaitingImplicitAudioStartConfirmation = true
             startStreaming(initiatedByPhysicalPress: microphoneOpened || capabilities.interaction == 0x03)
+            if !streaming {
+                clearHostMicrophoneOpenRequest()
+                hostOpenedStream = false
+                awaitingImplicitAudioStartConfirmation = false
+                return
+            }
             AppLogger.shared.write("ATVV STREAM implicit_audio_race")
         }
         streamAudioDiagnostics.recordPacket(byteCount: data.count, at: nowUptime(), date: nowDate())

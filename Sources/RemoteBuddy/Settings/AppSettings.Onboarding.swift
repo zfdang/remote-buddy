@@ -30,6 +30,18 @@ extension AppSettings {
     }
 
     private static let onboardingReturnConfigurationKey = "onboarding.returnConfiguration"
+    private static let confirmedOnboardingCandidateProfileIDKey = "onboarding.confirmedCandidateProfileID"
+
+    var confirmedOnboardingCandidateProfileID: UUID? {
+        get { defaults.string(forKey: Self.confirmedOnboardingCandidateProfileIDKey).flatMap(UUID.init(uuidString:)) }
+        set {
+            if let newValue {
+                defaults.set(newValue.uuidString, forKey: Self.confirmedOnboardingCandidateProfileIDKey)
+            } else {
+                defaults.removeObject(forKey: Self.confirmedOnboardingCandidateProfileIDKey)
+            }
+        }
+    }
 
     private var onboardingReturnConfiguration: OnboardingReturnConfiguration? {
         guard let data = defaults.data(forKey: Self.onboardingReturnConfigurationKey) else { return nil }
@@ -79,11 +91,28 @@ extension AppSettings {
     }
 
     func confirmedTransientOnboardingProfile() -> RemoteDeviceProfile? {
-        guard let selected = selectedRemoteProfile,
-              onboardingControlSource.matchesConfirmedCandidate(selected.model),
-              uncommittedOnboardingRemoteProfileIDs().contains(selected.id)
-        else { return nil }
-        return selected
+        let uncommittedIDs = Set(uncommittedOnboardingRemoteProfileIDs())
+        if let selected = selectedRemoteProfile,
+           onboardingControlSource.matchesConfirmedCandidate(selected.model),
+           uncommittedIDs.contains(selected.id) {
+            return selected
+        }
+        if let recordedID = confirmedOnboardingCandidateProfileID,
+           uncommittedIDs.contains(recordedID),
+           let recorded = remoteDeviceProfiles.first(where: { $0.id == recordedID }),
+           onboardingControlSource.matchesConfirmedCandidate(recorded.model) {
+            return recorded
+        }
+        return nil
+    }
+
+    func recordConfirmedOnboardingCandidateIfEligible(_ profileID: UUID) {
+        guard !isOnboardingComplete,
+              uncommittedOnboardingRemoteProfileIDs().contains(profileID),
+              let profile = remoteDeviceProfiles.first(where: { $0.id == profileID }),
+              onboardingControlSource.matchesConfirmedCandidate(profile.model)
+        else { return }
+        confirmedOnboardingCandidateProfileID = profileID
     }
 
     func unconfirmedTransientRemoteProfileIDs() -> [UUID] {
@@ -121,6 +150,7 @@ extension AppSettings {
         completedOnboardingDestination = configuration.returnSection ?? onboardingPurpose.completionDestination
         onboardingPurpose = .initialSetup
         onboardingStep = configuration.step
+        confirmedOnboardingCandidateProfileID = nil
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
         onboardingCompletedVersion = configuration.completedVersion
     }
@@ -240,6 +270,11 @@ extension AppSettings {
         onboardingDevice = RemoteSetupDevice.device(for: source)
         guard onboardingControlSource != source else { return }
         onboardingControlSource = source
+        if let recordedID = confirmedOnboardingCandidateProfileID,
+           let profile = remoteDeviceProfiles.first(where: { $0.id == recordedID }),
+           !source.matchesConfirmedCandidate(profile.model) {
+            confirmedOnboardingCandidateProfileID = nil
+        }
         discardOnboardingVoiceTrial()
     }
 
@@ -315,6 +350,7 @@ extension AppSettings {
         completedOnboardingDestination = onboardingReturnConfiguration?.returnSection
             ?? onboardingPurpose.completionDestination
         finalizeTransientOnboardingRemotes()
+        confirmedOnboardingCandidateProfileID = nil
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
         // Only the confirmed candidate may claim a preserved profile's hardware.
         if !preservedUnknownRemoteProfileObjects.isEmpty { saveRemoteDeviceProfiles() }
@@ -347,6 +383,7 @@ extension AppSettings {
             onboardingPreferredGesture = nil
         }
         finalizeTransientOnboardingRemotes()
+        confirmedOnboardingCandidateProfileID = nil
         synchronizeOnboardingRemoteWithSelectedProfile()
         completedOnboardingDestination = .general
         onboardingPurpose = .initialSetup
@@ -364,6 +401,7 @@ extension AppSettings {
     func restartOnboarding() {
         resetVoiceShortcutToPrimary()
         onboardingVoiceTrigger = nil
+        confirmedOnboardingCandidateProfileID = nil
         preserveCompletedOnboarding()
         onboardingPurpose = .initialSetup
         discardOnboardingVoiceTrial()

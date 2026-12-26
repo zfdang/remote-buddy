@@ -32,7 +32,8 @@ extension BridgeAppModel {
         sequenceDelayScheduler: @escaping KeyboardInjector.SequenceDelayScheduler = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         },
-        sequenceGate: ApplicationFocusRequestGate? = nil
+        sequenceGate: ApplicationFocusRequestGate? = nil,
+        sequenceOwnerID: UUID? = nil
     ) -> Bool {
         let operationID = UUID().uuidString
         let startedAt = DispatchTime.now().uptimeNanoseconds
@@ -58,7 +59,8 @@ extension BridgeAppModel {
                 directPhraseInserter: directPhraseInserter,
                 keyStatePoster: keyStatePoster,
                 sequenceDelayScheduler: sequenceDelayScheduler,
-                sequenceGate: sequenceGate
+                sequenceGate: sequenceGate,
+                sequenceOwnerID: sequenceOwnerID
             )
         }
         let canOpenApp = configured.action.presetApplication != nil
@@ -266,7 +268,8 @@ extension BridgeAppModel {
                 keyStatePoster: keyStatePoster,
                 sequenceCompletion: sequenceCompletion,
                 sequenceDelayScheduler: sequenceDelayScheduler,
-                sequenceGate: sequenceGate
+                sequenceGate: sequenceGate,
+                sequenceOwnerID: sequenceOwnerID
             )
         }
         if !handled {
@@ -314,8 +317,9 @@ extension BridgeAppModel {
 
     func cancelPendingCommonPhraseButtonActions() {
         hidMonitors.values.forEach { $0.cancelPendingButtonActions() }
+        btleLogMonitors.values.forEach { $0.cancelPendingButtonActions() }
+        vendorGATTMonitors.values.forEach { $0.cancelPendingButtonActions() }
         discoveryHIDMonitor?.cancelPendingButtonActions()
-
     }
 
     @discardableResult

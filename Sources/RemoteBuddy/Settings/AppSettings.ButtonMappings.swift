@@ -5,6 +5,9 @@ extension AppSettings {
     @discardableResult
     func removeRemoteProfile(_ profileID: UUID) -> Bool {
         guard remoteDeviceProfiles.contains(where: { $0.id == profileID }) else { return false }
+        if confirmedOnboardingCandidateProfileID == profileID {
+            confirmedOnboardingCandidateProfileID = nil
+        }
         let normalizedRemovalID = profileID.uuidString.lowercased()
         preservedUnknownRemoteProfileObjects.removeAll { $0.id == normalizedRemovalID }
         if preservedSelectedRemoteProfileID?.lowercased() == normalizedRemovalID {
@@ -563,6 +566,7 @@ extension AppSettings {
 
     func selectRemoteProfile(_ profileID: UUID) {
         if profileID == selectedRemoteProfileID {
+            recordConfirmedOnboardingCandidateIfEligible(profileID)
             if preservedSelectedRemoteProfileID != nil && !suppressSelectedProfilePersistence {
                 preservedSelectedRemoteProfileID = nil
                 defaults.set(profileID.uuidString, forKey: Keys.selectedRemoteProfileID)
@@ -571,6 +575,7 @@ extension AppSettings {
         }
         guard let profile = remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return }
+        recordConfirmedOnboardingCandidateIfEligible(profileID)
         let nextGain = profile.gainDB ?? (selectedRemoteProfileID == nil ? gainDB : 10)
         saveSelectedRemoteGain()
         withLoadingRemoteProfile {

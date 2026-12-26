@@ -64,7 +64,7 @@ enum GoogleStreamerGY3LEDescriptor {
         defaultSecondaryBindingOverrides: [
             .mute: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
         ],
-        defaultApplicationProfiles: GoogleRemoteShared.defaultApplicationProfiles,
+        defaultApplicationProfiles: GoogleRemoteShared.defaultApplicationProfiles(closeTabButton: .star),
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: RemotePairingGuideSpec(
             titleKey: "onboarding.remote.google_streamer_pairing.title",

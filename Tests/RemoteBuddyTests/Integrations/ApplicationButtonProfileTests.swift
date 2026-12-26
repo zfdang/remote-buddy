@@ -834,8 +834,10 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: g9n9nID).action == .nextTab)
             #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .disabled)
-            #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .commandClose)
-            #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .disabled)
+            #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .deleteBackward)
+            #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
+            #expect(settings.configuredAction(for: .input, trigger: .singleClick, profileID: g9n9nID).action == .playPause)
+            #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: g9n9nID).action == .commandClose)
         }
 
         // Global / other apps keep standard directional arrow keys and media defaults.
@@ -894,13 +896,13 @@ struct ApplicationButtonProfileTests {
         tap(6) // right -> direct passthrough (keyCode 124)
         tap(14) // youtube -> reload
         tap(15) // netflix -> next tab
-        tap(1) // power -> close tab
+        tap(1) // power -> delete
         front = chrome
         tap(5) // left -> direct passthrough in Chrome
         tap(6) // right -> direct passthrough in Chrome
         tap(14) // youtube -> reload in Chrome
         tap(15) // netflix -> next tab in Chrome
-        tap(1) // power -> close tab in Chrome
+        tap(1) // power -> delete in Chrome
         front = notes
         tap(3) // up in Notes
         tap(14) // youtube in Notes
@@ -910,10 +912,10 @@ struct ApplicationButtonProfileTests {
         #expect(performed[1].action == .scrollDown)
         #expect(performed[2].action == .commandRefresh)
         #expect(performed[3].action == .nextTab)
-        #expect(performed[4].action == .commandClose)
+        #expect(performed[4].action == .deleteBackward)
         #expect(performed[5].action == .commandRefresh)
         #expect(performed[6].action == .nextTab)
-        #expect(performed[7].action == .commandClose)
+        #expect(performed[7].action == .deleteBackward)
         #expect(performed[8].action == .arrowUp)
         #expect(performed[9].action == .previousCommandLeft)
 
@@ -965,15 +967,34 @@ struct ApplicationButtonProfileTests {
         try #require(directKeyEvents.count == 4)
         #expect(directKeyEvents[3].code == 123 && !directKeyEvents[3].down)
 
-        // Holding Power in Safari disables hold-repeat and performs close only once without repeating.
+        // Holding Power in Safari repeats delete, matching the device default.
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 1, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
-        #expect(performed.map(\.action) == [.commandClose])
+        #expect(performed.map(\.action) == [.deleteBackward])
         clock.advance(to: clock.now + HIDRemoteTiming.repeatStartMilliseconds + 250)
+        let deleteCount = performed.count
+        #expect(deleteCount >= 2)
+        #expect(performed.allSatisfy { $0.action == .deleteBackward })
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 0, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.count == deleteCount)
+
+        // Holding Input in Safari closes the tab; a short tap keeps the play/pause click.
+        performed.removeAll()
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 17, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.isEmpty)
+        clock.advance(to: clock.now + HIDRemoteTiming.longPressMilliseconds + 50)
         #expect(performed.map(\.action) == [.commandClose])
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
@@ -981,6 +1002,19 @@ struct ApplicationButtonProfileTests {
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         #expect(performed.map(\.action) == [.commandClose])
+
+        performed.removeAll()
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 17, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 0, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.map(\.action) == [.playPause])
     }
 
     @Test func legacyChromecastMigrationSeedsBrowsersOnceAndRespectsUserDeletion() throws {

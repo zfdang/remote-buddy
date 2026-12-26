@@ -18,8 +18,7 @@ extension SettingsView {
         let subtitleHelp = hasAlias ? "\(modelName) · \(systemName)" : systemName
         let showsBattery = RemoteBatteryPresentationPolicy.shouldShowBattery(
             model: profile.model,
-            level: batteryLevel,
-            powerState: powerState
+            level: batteryLevel
         )
         return VStack(alignment: .center, spacing: 6) {
             HStack(alignment: .center, spacing: 4) {

@@ -96,8 +96,8 @@ struct SettingsPolicyAndMappingsTests {
         ))
 
         // Battery visibility respects model descriptor policy.
-        #expect(RemoteBatteryPresentationPolicy.shouldShowBattery(model: .rc003, level: 50, powerState: .onBattery))
-        #expect(!RemoteBatteryPresentationPolicy.shouldShowBattery(model: .chromecastVoiceRemote, level: nil, powerState: .onBattery))
+        #expect(RemoteBatteryPresentationPolicy.shouldShowBattery(model: .rc003, level: 50))
+        #expect(!RemoteBatteryPresentationPolicy.shouldShowBattery(model: .chromecastVoiceRemote, level: nil))
     }
 
     @Test func corruptedFirstUseEventsAreBackedUpAndClearedWithoutCrashing() {

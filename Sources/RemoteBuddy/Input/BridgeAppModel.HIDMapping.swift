@@ -254,10 +254,6 @@ extension BridgeAppModel {
         return nil
     }
 
-    var hasReadyNonSiriBluetoothBridge: Bool {
-        readyBluetoothBridges.contains { resolvedModel(for: $0)?.isAppleSiriRemote != true }
-    }
-
     var hasReadyATVVRemote: Bool {
         readyBluetoothBridges.contains { resolvedModel(for: $0)?.isATVVRemote == true }
     }
@@ -492,10 +488,7 @@ extension BridgeAppModel {
         let permissions = permissionSnapshot ?? currentPermissionSnapshot()
         let allowedLocationIDs: Set<UInt32>? = voiceFunctionMapper.powerSuppressedLocationIDs
         let targets = settings.remoteDeviceProfiles.compactMap { profile -> HIDMonitorTargetConfiguration? in
-            // Siri keeps a separate adapter. Xiaomi and G9N9N share the public HID engine.
-            guard !profile.model.isAppleSiriRemote,
-                  let fingerprint = profile.hidFingerprint
-            else { return nil }
+            guard let fingerprint = profile.hidFingerprint else { return nil }
             return HIDMonitorTargetConfiguration(
                 profileID: profile.id,
                 fingerprint: fingerprint,
@@ -1156,16 +1149,12 @@ extension BridgeAppModel {
             if let profileID = monitor.profileID {
                 self.hidStatusByProfileID[profileID] = value
             }
-            let siriSelected = self.settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
-            if siriSelected && !self.hasReadyNonSiriBluetoothBridge {
-                return
-            }
             let isReadyBridgeMonitor = monitor.profileID.map { profileID in
                 self.readyBluetoothBridges.contains { self.remoteProfileID(for: $0) == profileID }
             } ?? false
             let isSelectedOrDiscovery = monitor.profileID == self.settings.selectedRemoteProfileID ||
                 monitor.profileID == nil
-            if isSelectedOrDiscovery || (siriSelected && isReadyBridgeMonitor) {
+            if isSelectedOrDiscovery {
                 self.hidStatus = value
             }
             if isSelectedOrDiscovery || isReadyBridgeMonitor {

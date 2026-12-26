@@ -362,7 +362,6 @@ struct CommonPhraseStorageTests {
             == [.ok, .left, .up, .right, .down, .volumeUp, .home, .volumeDown, .menu, .tv])
         #expect(CommonPhraseStore.buttons(for: .t1Remote)
             == [.ok, .left, .up, .right, .down, .mute, .home, .menu])
-        #expect(CommonPhraseStore.buttons(for: .appleSiriRemoteA2854) == CommonPhraseStore.baseButtons)
         #expect(CommonPhraseStore.buttons(for: nil) == CommonPhraseStore.baseButtons)
         #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: nil)).height == 376)
         #expect(CommonPhrasePanelView.size(forRows: CommonPhraseStore.extraButtonRows(for: .t1Remote)).height == 566)
@@ -470,12 +469,6 @@ struct CommonPhraseVoiceKeyTests {
         #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: remote, longRecordingRequested: false)
             == BridgeAppModel.commonPhraseHIDSource(remote.id))
         #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: remote, longRecordingRequested: true) == nil)
-    }
-
-    @Test(arguments: [RemoteModel.appleSiriRemoteA2854, .appleSiriRemoteA2540])
-    func siriRemotesDoNotTargetVoiceKeyPanel(model: RemoteModel) throws {
-        let other = try profile(model)
-        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: other, longRecordingRequested: false) == nil)
         #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: nil, longRecordingRequested: false) == nil)
     }
 
@@ -627,7 +620,7 @@ struct CommonPhraseOwnershipTests {
         }
     }
     @Test func powerButtonClosesNonChromecastPanelsAndInsertsOnChromecast() {
-        for model in [RemoteModel.rc001, .rc003, .t1Remote, .appleSiriRemoteA2854, nil] as [RemoteModel?] {
+        for model in [RemoteModel.rc001, .rc003, .t1Remote, nil] as [RemoteModel?] {
             var routing = CommonPhraseRouting()
             routing.open(source: "first", buttons: CommonPhraseStore.buttons(for: model))
             #expect(routing.claims(.power, source: "first"))

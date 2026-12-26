@@ -506,7 +506,7 @@ extension OnboardingView {
 
     static func remoteNotFoundRecoveryDetailKey(for source: OnboardingControlSource) -> String {
         switch source {
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             return "onboarding.recovery.remote.not_found.physical_detail"
         case .unselected:
             return "onboarding.recovery.remote.not_found.detail"

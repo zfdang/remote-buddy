@@ -263,8 +263,6 @@
 "remote.device.model.rc001" = "小米遥控器 2";
 "remote.device.model.rc003" = "小米遥控器 2 Pro";
 "remote.device.model.unrecognized" = "未识别的遥控器";
-"remote.device.model.apple_siri_remote_a2854" = "苹果遥控器第 7 代";
-"remote.device.model.apple_siri_remote_a2540" = "苹果遥控器第 6 代";
 "remote.device.model.chromecast_voice_remote" = "G9N9N";
 "remote.device.model.google_streamer_voice_remote" = "GY3LE";
 "remote.device.model.t1_remote" = "T1-Remote";
@@ -568,8 +566,6 @@
 "onboarding.control_source.xiaomi_remote.detail" = "实体语音键，按住说话、松开结束。";
 "onboarding.control_source.t1_remote.title" = "T1 飞鼠键盘语音遥控器";
 "onboarding.control_source.t1_remote.detail" = "实体语音键（按一下松开开始说话，说完再按一下结束）；背面全键盘可直接打字。";
-"onboarding.control_source.siri_remote.title" = "苹果遥控器第 6 代 / 第 7 代";
-"onboarding.control_source.siri_remote.detail" = "使用实体语音键，按住说话、松开结束。";
 "onboarding.control_source.chromecast_remote.title" = "Chromecast 语音遥控器";
 "onboarding.control_source.chromecast_remote.detail" = "支持按住说话或按一次说话。";
 "onboarding.control_source.google_streamer_remote.title" = "Google TV Streamer 语音遥控器（GY3LE）";
@@ -584,10 +580,6 @@
 "onboarding.remote.first_pairing.title" = "首次连接遥控器";
 "onboarding.remote.first_pairing.wake" = "长按 TV 键约 2 秒，直到遥控器底部白灯开始闪烁。";
 "onboarding.remote.first_pairing.pair" = "同时长按 Home（主页）+ Menu（菜单）键，进入蓝牙配对模式。";
-"onboarding.remote.siri_pairing.title" = "首次连接苹果遥控器";
-"onboarding.remote.siri_pairing.first" = "打开「系统设置 → 蓝牙」，让苹果遥控器靠近 Mac。";
-"onboarding.remote.siri_pairing.second" = "同时按住返回键和音量加键约 5 秒，看到遥控器后完成连接。";
-"onboarding.remote.siri_pairing.third" = "蓝牙名称可能不会显示为「苹果遥控器」。重置后请关注蓝牙列表中新出现的设备，不要只按名称判断。";
 "onboarding.remote.chromecast_pairing.title" = "Google 遥控器配对（G9N9N）";
 "onboarding.remote.google_streamer_pairing.title" = "Google 遥控器配对（GY3LE）";
 "onboarding.remote.chromecast_pairing.first" = "打开「系统设置 → 蓝牙」，将遥控器靠近 Mac。";
@@ -633,7 +625,6 @@
 "onboarding.controls.title" = "试试常用的控制按键";
 "onboarding.controls.detail" = "连续按下三个不同的普通按键，感受方向、确认、返回、主页或音量控制。";
 "onboarding.controls.xiaomi.detail" = "在小米遥控器上连续按下三个不同的普通按键，例如方向、确定、返回、主页或音量。";
-"onboarding.controls.siri.detail" = "在苹果遥控器上连续按下三个不同的普通按键，例如方向、中心、返回、TV、播放或音量。";
 "onboarding.controls.chromecast.detail" = "在 Chromecast 遥控器上连续按下三个不同的普通按键，例如方向、确定、返回、主页、静音或音量。";
 "onboarding.controls.google_streamer.detail" = "在 Google TV Streamer 遥控器上连续按下三个不同的普通按键，例如方向、确定、返回、主页、静音、音量或星号键。";
 "onboarding.controls.t1.detail" = "在 T1 遥控器正面连续按下三个不同的可映射按键，例如返回、主页、菜单、静音、音量或电源键。";
@@ -940,8 +931,6 @@
 "update.dialog.install_later" = "稍后安装";
 
 "common_phrases.key.ok" = "确定";
-
-"button_mapping.unsupported_device" = "此遥控器暂不支持自定义按键。请选择小米、T1、G9N9N 或 GY3LE 遥控器进行设置。";
 
 "onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "在豆包输入法 → 语音输入 → 麦克风中，选「自动检测」，即可交替使用键盘和遥控器输入。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "在微信输入法 → 语音输入 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";

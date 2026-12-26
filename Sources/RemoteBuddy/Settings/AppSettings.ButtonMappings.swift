@@ -690,8 +690,7 @@ extension AppSettings {
 
     var compatibleHIDBindings: [RemoteHIDBinding] {
         remoteDeviceProfiles.compactMap { profile in
-            guard !profile.model.isAppleSiriRemote,
-                  profile.model != .unknown,
+            guard profile.model != .unknown,
                   let binding = profile.compatibleHIDBinding,
                   !binding.identity.isStandard,
                   binding.identity.vendorID != 0,

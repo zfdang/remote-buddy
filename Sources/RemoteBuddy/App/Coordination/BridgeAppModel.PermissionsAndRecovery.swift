@@ -81,12 +81,11 @@ extension BridgeAppModel {
 
     nonisolated static func voiceKeyCompatibilityWarning(
         remoteConnected: Bool,
-        isAppleSiriRemote: Bool,
         hidStatusKey: String,
         voiceShortcutStatusKey: String,
         karabinerRunning: Bool
     ) -> VoiceKeyCompatibilityWarning? {
-        guard remoteConnected, !isAppleSiriRemote else { return nil }
+        guard remoteConnected else { return nil }
 
         let isExclusiveAccess = hidStatusKey == "button_mapping.error.exclusive_access" ||
             hidStatusKey == "button_mapping.error.exclusive_access.karabiner"
@@ -240,16 +239,14 @@ extension BridgeAppModel {
     }
 
     func refreshVoiceKeyCompatibilityWarning() {
-        let siriSelected = settings.selectedRemoteProfile?.model.isAppleSiriRemote == true
         let readyProfileIDs = Set(readyBluetoothBridges.compactMap(remoteProfileID(for:)))
         let effectiveHIDStatusKey = Self.effectiveCompatibilityHIDStatusKey(
-            selectedHIDStatusKey: siriSelected ? "" : hidStatus.key,
+            selectedHIDStatusKey: hidStatus.key,
             readyProfileIDs: readyProfileIDs,
             hidStatusByProfileID: hidStatusByProfileID
         )
         let warning = Self.voiceKeyCompatibilityWarning(
             remoteConnected: isConnected,
-            isAppleSiriRemote: siriSelected && !hasReadyNonSiriBluetoothBridge,
             hidStatusKey: effectiveHIDStatusKey,
             voiceShortcutStatusKey: voiceShortcutStatus.key,
             karabinerRunning: HIDRemoteMonitor.isKarabinerElementsRunning()

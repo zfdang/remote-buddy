@@ -174,7 +174,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
                 guard let model = settings.remoteDeviceProfiles.first(where: {
                     $0.id == profileID
                 })?.model else { return false }
-                return !model.isAppleSiriRemote && !model.isATVVRemote
+                return !model.isATVVRemote
             }
         case .t1Remote:
             return connectedRemoteProfileIDs.contains { id in
@@ -184,8 +184,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             return connectedRemoteProfileIDs.contains { id in
                 settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isG10SProBT == true
             }
-        case .siriRemote:
-            return false
         case .chromecastRemote:
             return connectedRemoteProfileIDs.contains { id in
                 settings.remoteDeviceProfiles.first(where: { $0.id == id })?.model.isChromecastRemote == true

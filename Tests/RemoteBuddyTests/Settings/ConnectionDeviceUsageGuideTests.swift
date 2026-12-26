@@ -63,8 +63,6 @@ struct ConnectionDeviceUsageGuideTests {
         ])
 
         #expect(ConnectionDeviceUsageGuide.make(for: makeProfile(model: .unknown, customName: "Unknown")) == nil)
-        #expect(ConnectionDeviceUsageGuide.make(for: makeProfile(model: .appleSiriRemoteA2854, customName: "Siri")) == nil)
-        #expect(ConnectionDeviceUsageGuide.make(for: makeProfile(model: .appleSiriRemoteA2540, customName: "Siri")) == nil)
     }
 
     @Test @MainActor func allGuideKeysResolveInEnglishAndSimplifiedChinese() throws {

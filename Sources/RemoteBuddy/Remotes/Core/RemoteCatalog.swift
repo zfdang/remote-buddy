@@ -8,8 +8,6 @@ enum RemoteCatalog {
         GoogleStreamerGY3LEDescriptor.descriptor,
         T1RemoteDescriptor.descriptor,
         G10SProBTDescriptor.descriptor,
-        SiriRemoteDescriptor.a2854,
-        SiriRemoteDescriptor.a2540,
         UnknownRemoteDescriptor.descriptor,
     ]
 
@@ -23,14 +21,12 @@ enum RemoteCatalog {
         .g10sProBT: G10SProBTDescriptor.descriptor,
         .xiaomi: XiaomiRemoteDescriptor.rc003,
         .googleStreamerGY3LE: GoogleStreamerGY3LEDescriptor.descriptor,
-        .siriRemote: SiriRemoteDescriptor.a2854,
     ]
 
     private static let descriptorsByControlSource: [OnboardingControlSource: RemoteDescriptor] = [
         .xiaomiRemote: XiaomiRemoteDescriptor.rc003,
         .t1Remote: T1RemoteDescriptor.descriptor,
         .g10sProBT: G10SProBTDescriptor.descriptor,
-        .siriRemote: SiriRemoteDescriptor.a2854,
         .chromecastRemote: ChromecastG9N9NDescriptor.descriptor,
         .googleStreamerRemote: GoogleStreamerGY3LEDescriptor.descriptor,
     ]
@@ -39,8 +35,8 @@ enum RemoteCatalog {
         descriptorsByModel[model] ?? UnknownRemoteDescriptor.descriptor
     }
 
-    static func descriptor(for setupDevice: RemoteSetupDevice) -> RemoteDescriptor {
-        descriptorsBySetupDevice[setupDevice] ?? UnknownRemoteDescriptor.descriptor
+    static func descriptor(for setupDevice: RemoteSetupDevice) -> RemoteDescriptor? {
+        descriptorsBySetupDevice[setupDevice]
     }
 
     static func descriptor(for controlSource: OnboardingControlSource) -> RemoteDescriptor? {
@@ -112,8 +108,6 @@ enum RemoteCatalog {
         switch source {
         case .unselected:
             return .placeholder
-        case .siriRemote:
-            return .siriRemote
         case .xiaomiRemote:
             // Only a Xiaomi profile may refine the image. A previously selected
             // Apple/Chromecast profile must never replace the Xiaomi card artwork.
@@ -131,7 +125,7 @@ enum RemoteCatalog {
         default:
             if let selectedDevice,
                selectedDevice.onboardingSource == source,
-               let resource = descriptor(for: selectedDevice).setupIllustrationResource {
+               let resource = descriptor(for: selectedDevice)?.setupIllustrationResource {
                 return .bundled(resourceName: resource)
             }
             if let resource = descriptor(for: source)?.setupIllustrationResource {

@@ -131,8 +131,6 @@ extension OnboardingView {
             } else {
                 remotePhotoPlaceholder
             }
-        case .siriRemote:
-            remotePhotoPlaceholder
         case .chromecastRemote:
             remotePhotoPlaceholder
         case .placeholder:

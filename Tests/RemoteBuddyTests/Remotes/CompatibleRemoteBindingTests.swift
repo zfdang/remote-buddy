@@ -61,7 +61,6 @@ struct CompatibleRemoteBindingTests {
         #expect(BridgeAppModel.canLearnHIDIdentity(model: .chromecastVoiceRemote, source: .chromecastRemote))
         #expect(!BridgeAppModel.canLearnHIDIdentity(model: .chromecastVoiceRemote, source: .xiaomiRemote))
         #expect(!BridgeAppModel.canLearnHIDIdentity(model: .unknown, source: .xiaomiRemote))
-        #expect(!BridgeAppModel.canLearnHIDIdentity(model: .appleSiriRemoteA2854, source: .siriRemote))
         #expect(!BridgeAppModel.showsManualCompatibleHIDPicker(model: .chromecastVoiceRemote, source: .chromecastRemote))
         #expect(BridgeAppModel.showsManualCompatibleHIDPicker(model: .rc003, source: .xiaomiRemote))
         #expect(BridgeAppModel.showsManualCompatibleHIDPicker(model: .t1Remote, source: .t1Remote))
@@ -378,18 +377,18 @@ struct XiaomiHIDBindingTests {
         #expect(settings.registerHIDRemote(fingerprint: "first-remote") == first)
     }
 
-    @Test func aSingleXiaomiCandidateDoesNotBindAppleOrGoogleProfiles() throws {
+    @Test func aSingleXiaomiCandidateDoesNotBindGoogleOrT1Profiles() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let mappings = RemoteDeviceMappings(buttonBindings: AppSettings.defaultBindings,
             buttonShortcuts: [:], secondaryButtonBindings: [:])
-        let apple = RemoteDeviceProfile(model: .appleSiriRemoteA2854, mappings: mappings)
+        let t1 = RemoteDeviceProfile(model: .t1Remote, mappings: mappings)
         let google = RemoteDeviceProfile(model: .chromecastVoiceRemote, mappings: mappings)
-        settings.remoteDeviceProfiles = [apple, google]
-        settings.selectRemoteProfile(apple.id)
+        settings.remoteDeviceProfiles = [t1, google]
+        settings.selectRemoteProfile(t1.id)
         let xiaomi = try #require(settings.registerHIDRemote(fingerprint: "xiaomi-only"))
-        #expect(xiaomi != apple.id && xiaomi != google.id)
-        #expect(settings.remoteDeviceProfiles.first { $0.id == apple.id }?.hidFingerprint == nil)
+        #expect(xiaomi != t1.id && xiaomi != google.id)
+        #expect(settings.remoteDeviceProfiles.first { $0.id == t1.id }?.hidFingerprint == nil)
         #expect(settings.remoteDeviceProfiles.first { $0.id == google.id }?.hidFingerprint == nil)
     }
 }

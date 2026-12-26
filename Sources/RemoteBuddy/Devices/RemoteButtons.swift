@@ -29,7 +29,6 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
     case delete = "delete"
 
     /// Buttons physically present on the Xiaomi RC001/RC003 layout.
-    /// Siri Remote has its own private page and does not use this list.
     static let xiaomiCases: [RemoteButton] = [
         .power, .up, .left, .ok, .right, .down, .back,
         .volumeUp, .home, .volumeDown, .menu, .tv,
@@ -156,8 +155,7 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .volumeDown: return 0x81
         case .menu: return 0x65
         case .tv: return 0x35
-        // Reserved values: these controls are decoded by the Siri Remote
-        // adapter and are not part of Xiaomi HID discovery.
+        // Reserved values: decoded by non-Xiaomi remote adapters, never by Xiaomi discovery.
         case .playPause: return 0x1000
         case .mute: return 0x1001
         // Reserved values: decoded by the Chromecast adapter's own HID channel

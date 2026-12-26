@@ -140,7 +140,7 @@ extension OnboardingView {
         AppLogger.shared.write("ONBOARDING SECURE_INPUT phase=recovery_requested")
         secureInputWaitStartedAtUptime = ProcessInfo.processInfo.systemUptime
         switch settings.onboardingControlSource {
-        case .xiaomiRemote, .siriRemote:
+        case .xiaomiRemote:
             model.applyHIDSettings()
         case .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             prepareSelectedControlConnection()

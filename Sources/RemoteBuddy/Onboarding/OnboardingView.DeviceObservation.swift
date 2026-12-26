@@ -176,8 +176,6 @@ extension OnboardingView {
         case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             model.refreshRemoteDiscovery()
             model.applyHIDSettings()
-        case .siriRemote:
-            model.applyHIDSettings()
         case .unselected:
             break
         }
@@ -213,7 +211,7 @@ extension OnboardingView {
 
     func selectedControlAcceptsVoice(_ source: RemoteInputSource?) -> Bool {
         switch settings.onboardingControlSource {
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .siriRemote, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
             return source == .bluetoothRemote &&
                 (model.activePhysicalVoiceControlSource.map { $0 == settings.onboardingControlSource }
                     ?? selectedPhysicalRemoteProfileMatchesSource)
@@ -226,13 +224,11 @@ extension OnboardingView {
         guard let model = settings.selectedRemoteProfile?.model else { return false }
         switch settings.onboardingControlSource {
         case .xiaomiRemote:
-            return !model.isAppleSiriRemote && !model.isATVVRemote
+            return !model.isATVVRemote
         case .t1Remote:
             return model.isT1Remote
         case .g10sProBT:
             return model.isG10SProBT
-        case .siriRemote:
-            return model.isAppleSiriRemote
         case .chromecastRemote:
             return model.isChromecastRemote
         case .googleStreamerRemote:

@@ -281,6 +281,7 @@ final class BluetoothRemoteBridge: NSObject {
     var microphoneCloseWatchdogToken: UUID?
     var streamStopWatchdog: ScheduledOperation?
     var streamStopWatchdogToken: UUID?
+    var streamStopWatchdogSessionID: UInt8?
     var cancelledMicrophoneOpenAt: TimeInterval?
     var microphoneOpenFallback: ScheduledOperation?
     var hostMicrophoneOpenSentAt: TimeInterval?

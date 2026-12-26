@@ -985,7 +985,7 @@ extension BridgeAppModel {
                     vendorGATTMonitors.removeValue(forKey: profileID)?.stop()
                 }
             }
-            let smartToggleOwnedByBridge = smartToggle.ownerBridgeID == identifier ||
+            let smartToggleOwnedByBridge = (identifier != nil && smartToggle.ownerBridgeID == identifier) ||
                 smartToggle.bridge === bridge
             let voiceWasActive = smartToggleOwnedByBridge ||
                 BluetoothVoiceDeviceOwnershipPolicy.matches(identifier, active: voiceSession.activeDeviceIdentifier) ||

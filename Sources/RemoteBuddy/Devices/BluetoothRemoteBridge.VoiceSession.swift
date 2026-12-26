@@ -208,10 +208,14 @@ extension BluetoothRemoteBridge {
     }
 
     func scheduleStreamStopWatchdog(for session: UInt8) {
-        guard streamStopWatchdog == nil else { return }
+        if streamStopWatchdog != nil {
+            guard streamStopWatchdogSessionID != session else { return }
+            cancelStreamStopWatchdog()
+        }
         let generation = currentGeneration()
         let token = UUID()
         streamStopWatchdogToken = token
+        streamStopWatchdogSessionID = session
         streamStopWatchdog = scheduleMicrophoneClose(5) { [weak self] in
             guard let self,
                   self.streaming,
@@ -226,6 +230,7 @@ extension BluetoothRemoteBridge {
 
     func cancelStreamStopWatchdog() {
         streamStopWatchdogToken = nil
+        streamStopWatchdogSessionID = nil
         streamStopWatchdog?.cancel()
         streamStopWatchdog = nil
     }
@@ -457,6 +462,7 @@ extension BluetoothRemoteBridge {
     }
 
     func closeMicrophoneForManualReset() {
+        cancelG10VoiceSearchFallback()
         if microphoneOpened || streaming || microphoneClosePending {
             _ = requestMicrophoneClose()
             return
@@ -1019,7 +1025,8 @@ extension BluetoothRemoteBridge {
 
     func startStreaming(initiatedByPhysicalPress: Bool = true) {
         guard !systemSuspension.isSuspended || streaming else {
-            _ = requestMicrophoneClose()
+            _ = requestMicrophoneClose(forceWrite: true)
+            cancelledMicrophoneOpenAt = nowUptime()
             return
         }
         guard !streaming else { return }
@@ -1205,8 +1212,16 @@ extension BluetoothRemoteBridge {
                 )
                 return
             }
-            recordG10VoiceSignal(respondingToHostOpen: hostMicrophoneOpenSentAt != nil)
+            let respondingToHostOpen = hostMicrophoneOpenSentAt != nil
+            recordG10VoiceSignal(respondingToHostOpen: respondingToHostOpen)
+            if respondingToHostOpen {
+                hostOpenedStream = true
+            }
             startStreaming(initiatedByPhysicalPress: microphoneOpened || capabilities.interaction == 0x03)
+            if !streaming {
+                hostOpenedStream = false
+                return
+            }
             AppLogger.shared.write("ATVV STREAM implicit_audio_race")
         }
         streamAudioDiagnostics.recordPacket(byteCount: data.count, at: nowUptime(), date: nowDate())

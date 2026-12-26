@@ -9,7 +9,12 @@ import os
 ///
 /// Unlike the G9N9N production recovery reader, this probe reader does not restrict report
 /// shapes to G9N9N layouts so unknown remotes' 1–16 byte reports can be observed and logged.
-final class NewRemoteProbeBTLEServerReader: @unchecked Sendable {
+protocol NewRemoteProbeBTLEServerLogReading: AnyObject {
+    func start()
+    func stop()
+}
+
+final class NewRemoteProbeBTLEServerReader: NewRemoteProbeBTLEServerLogReading, @unchecked Sendable {
     enum AttributionResult: Equatable, Sendable {
         case attributed(peripheral: UUID, dispatchDeltaMilliseconds: Int)
         case unattributed(reason: String, candidatePeripherals: [UUID], dispatchDeltaMilliseconds: Int?)

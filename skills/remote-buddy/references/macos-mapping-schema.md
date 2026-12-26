@@ -12,7 +12,7 @@ defaults export com.zfdang.remote-buddy - | \
 
 在输出的 JSON 数组中找到 **与 `selectedRemoteProfileID` 相同 `id`** 的 profile，读取：
 
-- `model`：型号标识（`rc001` / `rc003` / `chromecast_voice_remote` / `google_streamer_voice_remote` / `t1_remote`）
+- `model`：型号标识（`rc001` / `rc003` / `chromecast_voice_remote` / `google_streamer_voice_remote` / `t1_remote` / `g10s_pro_bt`）
 - `lastObservedSystemName`：系统看到的设备名（例如「小米蓝牙语音遥控器」）
 
 按 `model` 选择对应设备文档：
@@ -23,6 +23,7 @@ defaults export com.zfdang.remote-buddy - | \
 | `chromecast_voice_remote` | `devices/chromecast-g9n9n.md` |
 | `google_streamer_voice_remote` | 参考 `devices/chromecast-g9n9n.md`（差异：右下角为 `star`，无 `input`） |
 | `t1_remote` | `devices/t1.md` |
+| `g10s_pro_bt` | 暂无独立设备文档（可配置键：`power` / `play_pause` / `up` / `left` / `ok` / `right` / `down` / `back` / `home` / `menu` / `page_up` / `page_down` / `volume_up` / `volume_down` / `delete` / `mute`） |
 | 其它 / 读不到 / 有多台设备 | **先向用户确认**（未知或多台设备不要默认按小米处理） |
 
 如需确认遥控器当前是否在线，可配合 `system_profiler SPBluetoothDataType` 查看蓝牙连接状态。

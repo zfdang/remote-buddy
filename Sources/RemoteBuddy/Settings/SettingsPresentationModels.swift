@@ -493,8 +493,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
 enum RemoteBatteryPresentationPolicy {
     static func shouldShowBattery(
         model: RemoteModel,
-        level: Int?,
-        powerState: RemotePowerState?
+        level: Int?
     ) -> Bool {
         switch RemoteCatalog.descriptor(for: model).batteryVisibility {
         case .always:

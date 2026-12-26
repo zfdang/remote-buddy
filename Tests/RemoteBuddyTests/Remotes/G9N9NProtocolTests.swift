@@ -512,10 +512,10 @@ struct G9N9NBatteryPresentationTests {
     @Test(arguments: [0, 1, 50, 100])
     func displaysActualBatteryReadingsIncludingEmptyBattery(level: Int) {
         #expect(RemoteBatteryPresentationPolicy.shouldShowBattery(
-            model: .chromecastVoiceRemote, level: level, powerState: nil))
+            model: .chromecastVoiceRemote, level: level))
     }
     @Test func absentBatteryReadingDoesNotShowAnInventedPercentage() {
         #expect(!RemoteBatteryPresentationPolicy.shouldShowBattery(
-            model: .chromecastVoiceRemote, level: nil, powerState: nil))
+            model: .chromecastVoiceRemote, level: nil))
     }
 }

@@ -536,14 +536,27 @@ struct BTLEServerReportLogTests {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/sleep")
         child.arguments = ["15"]
-        let started = DispatchSemaphore(value: 0)
-        let source = BTLEServerReportLogSource(peripherals: [], diagnosticLogger: {
-            if $0 == "HID BTLE_LOG started" { started.signal() }
-        }, onReport: { _ in Issue.record("Unexpected report from the fixture process") },
-            makeProcess: { child })
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let source = BTLEServerReportLogSource(
+            peripherals: [],
+            diagnosticLogger: {
+                if $0 == "HID BTLE_LOG started" {
+                    started.withLock { $0 = true }
+                }
+            },
+            onReport: { _ in Issue.record("Unexpected report from the fixture process") },
+            makeProcess: { child },
+            callbackQueue: DispatchQueue(label: "RemoteBuddy.BTLEServerReportLogTests.stopReap")
+        )
         defer { source.stop() }
         source.start()
-        try #require(started.wait(timeout: .now() + 2) == .success)
+        try await waitForAsyncCondition(
+            "BTLE log source started",
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(10)
+        ) {
+            started.withLock { $0 }
+        }
         let output = try #require((child.standardOutput as? Pipe)?.fileHandleForReading)
         source.stop()
         try await waitForAsyncCondition(
@@ -972,7 +985,8 @@ struct BTLEServerReportLogTests {
             restartDelay: { _ in
                 restartDelayCalls.withLock { $0 += 1 }
                 return 0.01
-            }
+            },
+            callbackQueue: DispatchQueue(label: "RemoteBuddy.BTLEServerReportLogTests.circuitBreaker")
         )
         defer { source.stop() }
         source.start()

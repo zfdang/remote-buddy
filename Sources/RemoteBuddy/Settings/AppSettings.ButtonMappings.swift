@@ -75,8 +75,20 @@ extension AppSettings {
                 buttonSecondaryShortcuts.removeValue(forKey: button)
                 buttonSecondaryShortcutDelaysMs.removeValue(forKey: button)
             }
+            if action != .openCustomApplication {
+                buttonApplicationProfileIDs.removeValue(forKey: button)
+            }
+            if action != .openURL {
+                buttonURLs.removeValue(forKey: button)
+            }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
+            }
+            if action == .customShortcutSequence,
+               var secondary = secondaryButtonBindings[button],
+               secondary[.longPress]?.action == .repeatSingleClick {
+                secondary.removeValue(forKey: .longPress)
+                secondaryButtonBindings[button] = secondary.isEmpty ? nil : secondary
             }
         }
     }
@@ -179,7 +191,10 @@ extension AppSettings {
     private func defaultSecondaryAction(
         for button: RemoteButton, trigger: ButtonTrigger, singleClick: ButtonAction?
     ) -> ConfiguredButtonAction {
-        guard trigger == .longPress, singleClick != .openURL, singleClick != .textSnippet,
+        guard trigger == .longPress,
+              singleClick != .openURL,
+              singleClick != .textSnippet,
+              singleClick != .customShortcutSequence,
               [.up, .down, .left, .right, .power, .volumeUp, .volumeDown, .delete, .pageUp, .pageDown].contains(button)
         else { return .disabled }
         return ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)
@@ -929,8 +944,8 @@ extension AppSettings {
         let secondaryShortcut = action == .customShortcutSequence ? bindings[trigger]?.secondaryShortcut : nil
         let secondaryShortcutDelayMs = action == .customShortcutSequence ? bindings[trigger]?.secondaryShortcutDelayMs : nil
         let shortcutDeliveryMode = action == .customShortcut ? bindings[trigger]?.shortcutDeliveryMode : nil
-        let applicationProfileID = bindings[trigger]?.applicationProfileID
-        let urlString = bindings[trigger]?.urlString
+        let applicationProfileID = action == .openCustomApplication ? bindings[trigger]?.applicationProfileID : nil
+        let urlString = action == .openURL ? bindings[trigger]?.urlString : nil
         let phraseText = action == .textSnippet ? bindings[trigger]?.phraseText : nil
         bindings[trigger] = ConfiguredButtonAction(
             action: action,

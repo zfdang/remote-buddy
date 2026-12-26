@@ -318,6 +318,56 @@ struct ShortcutSequenceTests {
         #expect(completionResults.values == [.superseded, .succeeded])
     }
 
+    @Test func sequenceCancelsPendingSecondStepOnOtherActionDisabledOrExplicitCancel() {
+        let gate = ApplicationFocusRequestGate()
+        var keyStates: [CGKeyCode] = []
+        var scheduledBlocks: [() -> Void] = []
+        let completionResults = SendableOutcomeRecorder()
+
+        func triggerSequence() {
+            let sent = KeyboardInjector.send(
+                .customShortcutSequence,
+                shortcut: StandaloneKeyboardModifier.leftCommand.shortcut,
+                secondaryShortcut: Self.standaloneFn,
+                secondaryShortcutDelayMs: 500,
+                accessibilityTrusted: { true },
+                secureInputEnabled: { false },
+                keyStatePoster: { code, _, _ in keyStates.append(code); return true },
+                shortcutHardwareFlags: { [] },
+                sequenceCompletion: { completionResults.append($0) },
+                sequenceDelayScheduler: { _, work in scheduledBlocks.append(work) },
+                sequenceGate: gate
+            )
+            #expect(sent)
+        }
+
+        // Another action cancels pending step 2.
+        triggerSequence()
+        let sentEscape = KeyboardInjector.send(
+            .escape,
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            keyPoster: { _, _ in },
+            sequenceGate: gate
+        )
+        #expect(sentEscape)
+        scheduledBlocks.removeFirst()()
+        #expect(!keyStates.contains(63))
+
+        // Disabled action also cancels pending step 2.
+        triggerSequence()
+        #expect(KeyboardInjector.send(.disabled, sequenceGate: gate))
+        scheduledBlocks.removeFirst()()
+        #expect(!keyStates.contains(63))
+
+        // Explicit cancel hook (used by HID button dispatch / cancelPendingButtonActions) cancels pending step 2.
+        triggerSequence()
+        KeyboardInjector.cancelPendingShortcutSequence(gate: gate)
+        scheduledBlocks.removeFirst()()
+        #expect(!keyStates.contains(63))
+        #expect(completionResults.values == [.superseded, .superseded, .superseded])
+    }
+
     @Test func sequenceWithPositiveDelayDoesNotScheduleSecondStepWhenFirstFails() {
         var scheduledCount = 0
         let completionResults = SendableOutcomeRecorder()

@@ -107,7 +107,19 @@ enum BluetoothStatusKeys {
 enum HIDStatusKeys {
     static let notPermitted = "button_mapping.error.not_permitted"
     static let inputMonitoringRequired = "button_mapping.permission.input_monitoring_required"
+    static let accessibilityRequired = "button_mapping.permission.accessibility_required"
+    static let systemExpired = "button_mapping.permission.system_expired"
     static let interrupted = "button_mapping.status.interrupted"
+
+    /// System-wide permission or monitor-interruption states that apply across all profiles
+    /// and must not be overwritten by per-profile fallback status when switching remotes.
+    static let globalSystemStatusKeys: Set<String> = [
+        notPermitted,
+        inputMonitoringRequired,
+        accessibilityRequired,
+        systemExpired,
+        interrupted,
+    ]
 }
 
 enum HIDFilterFailureState: Equatable {

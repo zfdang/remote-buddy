@@ -163,7 +163,7 @@ final class LocalizedUpdateUserDriver: NSObject, SPUUserDriver, NSWindowDelegate
     }
 
     @objc private func openHistory() {
-        NSWorkspace.shared.open(AppLinks.githubRepository.appendingPathComponent("releases"))
+        NSWorkspace.shared.open(AppLinks.githubReleases)
     }
 
     @objc private func clicked(_ sender: NSButton) { performAction(at: sender.tag) }

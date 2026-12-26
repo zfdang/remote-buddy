@@ -216,6 +216,88 @@ struct ProductBoundaryTests {
         #expect(fallback.voiceAutoStopDuration == .fiveMinutes)
     }
 
+    @Test @MainActor func voiceKeepaliveIntervalResolvesClampsAndSnapshotsPerStream() {
+        let defaults = EphemeralUserDefaults()
+
+        // Default when unset.
+        let unset = VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults)
+        #expect(unset == .init(intervalSeconds: 10, rawStoredValue: nil, status: .defaultValue))
+
+        // Valid Int override.
+        defaults.set(20, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults)
+            == .init(intervalSeconds: 20, rawStoredValue: "20", status: .override))
+
+        // Numeric string override parses cleanly.
+        defaults.set("15", forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults)
+            == .init(intervalSeconds: 15, rawStoredValue: "15", status: .override))
+
+        // Clamped to [5, 25] to stay below the ~30s firmware auto-stop window.
+        defaults.set(60, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults)
+            == .init(intervalSeconds: 25, rawStoredValue: "60", status: .clamped))
+
+        defaults.set(2, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults)
+            == .init(intervalSeconds: 5, rawStoredValue: "2", status: .clamped))
+
+        // Invalid string or non-integer float falls back to 10 with .invalid status.
+        defaults.set("abc", forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
+        defaults.set(12.5, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
+        // Boolean values bridge through __NSCFBoolean and must be rejected as .invalid instead of clamping to 5s.
+        defaults.set(true, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
+        defaults.set(false, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).status == .invalid)
+        #expect(VoiceAutoStopDuration.resolveKeepaliveInterval(from: defaults).intervalSeconds == 10)
+
+        // Bridge snapshots interval and maxKeepaliveExtensions at startStreaming().
+        defaults.set(20, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        let settings = AppSettings(defaults: defaults)
+        settings.voiceAutoStopDuration = .fiveMinutes
+        let clock = ControlledTestScheduler()
+        final class NoopDelegate: BluetoothRemoteBridgeDelegate {
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+        }
+        let delegate = NoopDelegate()
+        let bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: delegate,
+            enabledFamilies: [.googleATVV],
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        bridge.simulateChromecastReadyStateForTesting()
+        bridge.testingControlWriteHandler = { _ in true }
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x01]))
+        #expect(bridge.activeStreamKeepaliveIntervalSeconds == 20)
+        #expect(bridge.activeStreamMaxKeepaliveExtensions == 15)
+
+        // Mutating UserDefaults mid-stream does not shift the active stream's snapshot.
+        defaults.set(5, forKey: VoiceAutoStopDuration.keepaliveIntervalUserDefaultsKey)
+        #expect(bridge.activeStreamKeepaliveIntervalSeconds == 20)
+        #expect(bridge.maxMicrophoneKeepaliveExtensions == 15)
+
+        bridge.simulateLocalStopStreamingForTesting()
+        #expect(bridge.activeStreamKeepaliveIntervalSeconds == nil)
+        #expect(bridge.activeStreamMaxKeepaliveExtensions == nil)
+    }
+
     @Test @MainActor func settingsPersistPreferencesWithoutUsageData() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)

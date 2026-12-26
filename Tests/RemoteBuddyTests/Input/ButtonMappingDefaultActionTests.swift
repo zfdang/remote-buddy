@@ -166,4 +166,16 @@ struct ButtonMappingDefaultActionTests {
             }
         }
     }
+
+    @Test func customShortcutSequenceDisablesDefaultHoldRepeatOnRepeatableButtons() throws {
+        try withSettings { settings in
+            let repeatableButtons: [RemoteButton] = [.up, .down, .left, .right, .power, .volumeUp, .volumeDown]
+            for button in repeatableButtons {
+                settings.setAction(.customShortcutSequence, for: button)
+                #expect(settings.defaultAction(for: button, trigger: .longPress).action == .disabled)
+                #expect(settings.configuredAction(for: button, trigger: .longPress).action == .disabled)
+                #expect(!settings.allowsHoldRepeat(for: button))
+            }
+        }
+    }
 }

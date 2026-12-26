@@ -39,19 +39,29 @@ struct MappingStorageConsistencyTests {
         let background = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         settings.selectRemoteProfile(selected)
         let selectedBefore = settings.configuredAction(for: .right, trigger: trigger)
-        let configured = ConfiguredButtonAction(action: .customShortcut,
-            shortcut: CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.control], keyLabel: "V"),
-            applicationProfileID: UUID())
+        let configured = ConfiguredButtonAction(
+            action: .openCustomApplication,
+            shortcut: nil,
+            applicationProfileID: UUID()
+        )
+        let configuredShortcut = ConfiguredButtonAction(
+            action: .customShortcut,
+            shortcut: CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.control], keyLabel: "V")
+        )
         settings.setBaseBinding(configured, for: .right, trigger: trigger, profileID: background)
+        settings.setBaseBinding(configuredShortcut, for: .left, trigger: trigger, profileID: background)
         #expect(settings.selectedRemoteProfileID == selected)
         #expect(settings.configuredAction(for: .right, trigger: trigger) == selectedBefore)
         #expect(settings.configuredAction(for: .right, trigger: trigger, profileID: background) == configured)
+        #expect(settings.configuredAction(for: .left, trigger: trigger, profileID: background) == configuredShortcut)
         let restored = AppSettings(defaults: values)
         #expect(restored.selectedRemoteProfileID == selected)
         #expect(restored.configuredAction(for: .right, trigger: trigger) == selectedBefore)
         #expect(restored.configuredAction(for: .right, trigger: trigger, profileID: background) == configured)
+        #expect(restored.configuredAction(for: .left, trigger: trigger, profileID: background) == configuredShortcut)
         restored.selectRemoteProfile(background)
         #expect(restored.configuredAction(for: .right, trigger: trigger) == configured)
+        #expect(restored.configuredAction(for: .left, trigger: trigger) == configuredShortcut)
         restored.setBaseBinding(.disabled, for: .right, trigger: trigger, profileID: background)
         let cleared = AppSettings(defaults: values)
         #expect(cleared.configuredAction(for: .right, trigger: trigger) == .disabled)

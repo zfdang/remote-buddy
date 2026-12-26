@@ -11,20 +11,80 @@ enum VoiceAutoStopDuration: Int, CaseIterable, Codable, Identifiable {
     case thirtyMinutes = 30
 
     static let keepaliveIntervalSeconds = 10
+    static let keepaliveIntervalUserDefaultsKey = "voiceKeepaliveIntervalSeconds"
+    static let minimumKeepaliveIntervalSeconds = 5
+    static let maximumKeepaliveIntervalSeconds = 25
+
+    struct ResolvedKeepaliveInterval: Equatable, Sendable {
+        enum Status: String, Equatable, Sendable {
+            case defaultValue = "default"
+            case override
+            case clamped
+            case invalid
+        }
+
+        let intervalSeconds: Int
+        let rawStoredValue: String?
+        let status: Status
+    }
+
+    static func resolveKeepaliveInterval(
+        from defaults: UserDefaults = .standard
+    ) -> ResolvedKeepaliveInterval {
+        guard let rawObject = defaults.object(forKey: keepaliveIntervalUserDefaultsKey) else {
+            return ResolvedKeepaliveInterval(
+                intervalSeconds: keepaliveIntervalSeconds,
+                rawStoredValue: nil,
+                status: .defaultValue
+            )
+        }
+        let parsed: Int?
+        if let number = rawObject as? NSNumber {
+            if CFGetTypeID(number) != CFBooleanGetTypeID(),
+               Double(number.intValue) == number.doubleValue {
+                parsed = number.intValue
+            } else {
+                parsed = nil
+            }
+        } else if let intValue = rawObject as? Int {
+            parsed = intValue
+        } else if let stringValue = rawObject as? String,
+                  let intValue = Int(stringValue.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            parsed = intValue
+        } else {
+            parsed = nil
+        }
+        guard let parsed else {
+            return ResolvedKeepaliveInterval(
+                intervalSeconds: keepaliveIntervalSeconds,
+                rawStoredValue: String(describing: rawObject),
+                status: .invalid
+            )
+        }
+        let clamped = min(max(parsed, minimumKeepaliveIntervalSeconds), maximumKeepaliveIntervalSeconds)
+        return ResolvedKeepaliveInterval(
+            intervalSeconds: clamped,
+            rawStoredValue: String(parsed),
+            status: clamped == parsed ? .override : .clamped
+        )
+    }
 
     /// Read from UserDefaults so users can override without recompiling.
-    /// Clamped to [5, 60] to stay safe across all firmware variants.
+    /// Clamped to [5, 25] to stay below the ~30s firmware auto-stop window.
     static var effectiveKeepaliveIntervalSeconds: Int {
-        let stored = UserDefaults.standard.object(forKey: "voiceKeepaliveIntervalSeconds") as? Int
-        return min(max(stored ?? keepaliveIntervalSeconds, 5), 60)
+        resolveKeepaliveInterval(from: .standard).intervalSeconds
     }
 
     var id: Int { rawValue }
     var minutes: Int { rawValue }
     var timeInterval: TimeInterval { TimeInterval(rawValue * 60) }
 
+    func maxKeepaliveExtensions(intervalSeconds: Int) -> Int {
+        (rawValue * 60) / max(1, intervalSeconds)
+    }
+
     var maxKeepaliveExtensions: Int {
-        (rawValue * 60) / Self.effectiveKeepaliveIntervalSeconds
+        maxKeepaliveExtensions(intervalSeconds: Self.effectiveKeepaliveIntervalSeconds)
     }
 
     var titleKey: String {
@@ -115,6 +175,7 @@ final class AppSettings: ObservableObject {
 
     func setBaseBinding(_ configured: ConfiguredButtonAction, for button: RemoteButton,
                         trigger: ButtonTrigger, profileID: UUID?) {
+        let configured = configured.normalizedForAction()
         AppLogger.shared.write(
             "SETTINGS MAPPING updated button=\(button.rawValue) trigger=\(trigger.rawValue) " +
                 "action=\(configured.action.rawValue) profile_scoped=\(profileID != nil)"
@@ -162,6 +223,12 @@ final class AppSettings: ObservableObject {
                             parsedPhraseTexts[button] = phrase
                         } else {
                             parsedPhraseTexts.removeValue(forKey: button)
+                        }
+                        if configured.action == .customShortcutSequence,
+                           var secondary = parsedSecondary[button],
+                           secondary[.longPress]?.action == .repeatSingleClick {
+                            secondary.removeValue(forKey: .longPress)
+                            parsedSecondary[button] = secondary.isEmpty ? nil : secondary
                         }
                     } else {
                         var secondary = parsedSecondary[button] ?? [:]
@@ -219,6 +286,12 @@ final class AppSettings: ObservableObject {
                         buttonPhraseTexts[button] = phrase
                     } else {
                         buttonPhraseTexts.removeValue(forKey: button)
+                    }
+                    if configured.action == .customShortcutSequence,
+                       var secondary = secondaryButtonBindings[button],
+                       secondary[.longPress]?.action == .repeatSingleClick {
+                        secondary.removeValue(forKey: .longPress)
+                        secondaryButtonBindings[button] = secondary.isEmpty ? nil : secondary
                     }
                 } else {
                     var secondary = secondaryButtonBindings[button] ?? [:]

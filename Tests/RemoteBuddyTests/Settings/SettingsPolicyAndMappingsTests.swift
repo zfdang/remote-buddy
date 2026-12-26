@@ -210,4 +210,128 @@ struct SettingsPolicyAndMappingsTests {
         #expect(SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .mapping, to: .commonPhrases))
         #expect(SettingsPageBehavior.shouldDismissUpdateCompletionToast(transitioningFrom: .general, to: .about))
     }
+
+    @Test func switchingAwayFromCustomAppOrURLClearsStalePayloadsAcrossAllSetters() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(profileID)
+        let customAppID = UUID()
+
+        // Single-click setAction clears stale applicationProfileID and urlString.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(
+                action: .openCustomApplication,
+                shortcut: nil,
+                applicationProfileID: customAppID
+            ),
+            for: .ok,
+            trigger: .singleClick,
+            profileID: profileID
+        )
+        #expect(settings.applicationProfileID(for: .ok) == customAppID)
+        settings.setAction(.returnKey, for: .ok)
+        #expect(settings.applicationProfileID(for: .ok) == nil)
+
+        settings.setBaseBinding(
+            ConfiguredButtonAction(
+                action: .openURL,
+                shortcut: nil,
+                urlString: "https://example.com"
+            ),
+            for: .menu,
+            trigger: .singleClick,
+            profileID: profileID
+        )
+        #expect(settings.urlString(for: .menu) == "https://example.com")
+        settings.setAction(.escape, for: .menu)
+        #expect(settings.urlString(for: .menu) == nil)
+
+        // Secondary trigger setAction clears stale applicationProfileID and urlString.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(
+                action: .openCustomApplication,
+                shortcut: nil,
+                applicationProfileID: customAppID
+            ),
+            for: .ok,
+            trigger: .longPress,
+            profileID: profileID
+        )
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .longPress).applicationProfileID == customAppID)
+        settings.setAction(.commandReturn, for: .ok, trigger: .longPress)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .longPress).applicationProfileID == nil)
+
+        settings.setBaseBinding(
+            ConfiguredButtonAction(
+                action: .openURL,
+                shortcut: nil,
+                urlString: "https://example.org"
+            ),
+            for: .back,
+            trigger: .doubleClick,
+            profileID: profileID
+        )
+        #expect(settings.configuredBaseAction(for: .back, trigger: .doubleClick).urlString == "https://example.org")
+        settings.setAction(.escape, for: .back, trigger: .doubleClick)
+        #expect(settings.configuredBaseAction(for: .back, trigger: .doubleClick).urlString == nil)
+
+        // setBaseBinding itself normalizes away unrelated payload fields even if passed in.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(
+                action: .escape,
+                shortcut: nil,
+                applicationProfileID: customAppID,
+                urlString: "https://stale.example"
+            ),
+            for: .left,
+            trigger: .singleClick,
+            profileID: profileID
+        )
+        #expect(settings.applicationProfileID(for: .left) == nil)
+        #expect(settings.urlString(for: .left) == nil)
+    }
+
+    @Test func switchingSingleClickToShortcutSequenceClearsStoredLongPressRepeat() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let firstProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let secondProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        settings.selectRemoteProfile(firstProfileID)
+
+        let step1 = CustomKeyboardShortcut(keyCode: 8, modifierFlags: [.command], keyLabel: "C")
+        let step2 = CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.command], keyLabel: "V")
+        let sequence = ConfiguredButtonAction(
+            action: .customShortcutSequence,
+            shortcut: step1,
+            secondaryShortcut: step2,
+            secondaryShortcutDelayMs: 100
+        )
+
+        // setAction clears an explicitly stored .repeatSingleClick on .longPress.
+        settings.setAction(.repeatSingleClick, for: .up, trigger: .longPress)
+        #expect(settings.secondaryButtonBindings[.up]?[.longPress]?.action == .repeatSingleClick)
+        settings.setAction(.customShortcutSequence, for: .up)
+        #expect(settings.secondaryButtonBindings[.up]?[.longPress] == nil)
+        #expect(!settings.allowsHoldRepeat(for: .up))
+
+        // setBaseBinding on selected profile clears .repeatSingleClick but keeps non-repeat .longPress.
+        settings.setAction(.repeatSingleClick, for: .down, trigger: .longPress)
+        settings.setBaseBinding(sequence, for: .down, trigger: .singleClick, profileID: firstProfileID)
+        #expect(settings.secondaryButtonBindings[.down]?[.longPress] == nil)
+        #expect(!settings.allowsHoldRepeat(for: .down))
+
+        settings.setAction(.commandReturn, for: .left, trigger: .longPress)
+        settings.setBaseBinding(sequence, for: .left, trigger: .singleClick, profileID: firstProfileID)
+        #expect(settings.secondaryButtonBindings[.left]?[.longPress]?.action == .commandReturn)
+
+        // setBaseBinding on non-selected profile also clears stored .repeatSingleClick on .longPress.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil),
+            for: .up,
+            trigger: .longPress,
+            profileID: secondProfileID
+        )
+        #expect(settings.allowsHoldRepeat(for: .up, profileID: secondProfileID))
+        settings.setBaseBinding(sequence, for: .up, trigger: .singleClick, profileID: secondProfileID)
+        #expect(!settings.allowsHoldRepeat(for: .up, profileID: secondProfileID))
+    }
 }

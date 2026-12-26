@@ -160,14 +160,14 @@ extension BridgeAppModel {
     }
 
     func syncSelectedHIDStatusForCurrentProfile() {
+        guard !HIDStatusKeys.globalSystemStatusKeys.contains(hidStatus.key) else {
+            return
+        }
         if let selectedProfileID = settings.selectedRemoteProfileID,
            let profileStatus = hidStatusByProfileID[selectedProfileID] {
             hidStatus = profileStatus
             return
         }
-        guard hidStatus.key == "button_mapping.error.exclusive_access" ||
-                hidStatus.key == "button_mapping.error.exclusive_access.karabiner"
-        else { return }
         if let selectedProfileID = settings.selectedRemoteProfileID {
             hidStatus = LocalizedMessage(
                 isRemoteConnected(selectedProfileID)

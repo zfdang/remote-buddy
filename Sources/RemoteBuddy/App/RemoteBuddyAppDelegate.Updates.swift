@@ -89,15 +89,17 @@ extension RemoteBuddyAppDelegate {
             return
         }
         packageFallbackCoordinator.resetForManualCheck()
-        updateUserDriver.prepareForConfirmedInstall(update)
-        performUpdateCheck(.confirmedInstall)
+        performUpdateCheck(.confirmedInstall, confirmedUpdate: update)
     }
 
     func refreshUpdateInformation() {
         performUpdateCheck(.information)
     }
 
-    func performUpdateCheck(_ purpose: UpdateCheckPurpose) {
+    func performUpdateCheck(
+        _ purpose: UpdateCheckPurpose,
+        confirmedUpdate: AvailableUpdateInformation? = nil
+    ) {
         if updater.sessionInProgress {
             if purpose.triggersInteractiveCheck { updateUserDriver.showUpdateInFocus() }
             return
@@ -130,7 +132,12 @@ extension RemoteBuddyAppDelegate {
             switch purpose {
             case .information:
                 updater.checkForUpdateInformation()
-            case .userInitiated, .confirmedInstall:
+            case .userInitiated:
+                updater.checkForUpdates()
+            case .confirmedInstall:
+                if let confirmedUpdate {
+                    updateUserDriver.prepareForConfirmedInstall(confirmedUpdate)
+                }
                 updater.checkForUpdates()
             }
         }

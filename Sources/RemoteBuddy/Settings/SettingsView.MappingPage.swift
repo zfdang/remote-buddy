@@ -35,7 +35,7 @@ extension SettingsView {
             configured.shortcut = nil
         }
         configured.action = action
-        saveMappingBinding(configured, button: button, trigger: trigger)
+        saveMappingBinding(configured.normalizedForAction(), button: button, trigger: trigger)
     }
 
     func setMappingShortcut(

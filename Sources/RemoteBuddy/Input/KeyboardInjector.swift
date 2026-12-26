@@ -39,6 +39,10 @@ enum KeyboardInjector {
     private static let shortcutSequenceGate = ApplicationFocusRequestGate()
     private static let transientAppSwitcher = AppSwitcherSession()
 
+    static func cancelPendingShortcutSequence(gate: ApplicationFocusRequestGate? = nil) {
+        _ = (gate ?? shortcutSequenceGate).begin()
+    }
+
     struct AccessibilityTextCandidate: Equatable {
         let subrole: String
         let roleDescription: String
@@ -157,6 +161,7 @@ enum KeyboardInjector {
         guard !isPressed || !secureInputEnabled() else { return false }
         guard accessibilityTrusted() else { return false }
         if isPressed {
+            cancelPendingShortcutSequence()
             HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
             cancelPostVoicePhantomModifierSweep()
             _ = clearPhantomHIDModifiersIfNeeded()
@@ -208,6 +213,9 @@ enum KeyboardInjector {
         },
         sequenceGate: ApplicationFocusRequestGate? = nil
     ) -> Bool {
+        if action != .customShortcutSequence {
+            cancelPendingShortcutSequence(gate: sequenceGate)
+        }
         guard action != .disabled else { return true }
         let usesHIDDelivery = action == .customShortcut && shortcutDeliveryMode == .hidCompatible
             && shortcut?.supportsHIDCompatibleDelivery == true

@@ -1867,4 +1867,172 @@ extension BluetoothLifecycleTests {
             #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }
+
+    @Test @MainActor func switchingSelectedProfileClearsNonExclusiveAccessStaleHIDStatus() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let g10sID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.completeOnboarding()
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+            model.refreshBluetoothPresentation()
+
+            // Selected G10S hits a non-exclusive_access HID error; Google profile has no HID status entry.
+            model.hidStatusByProfileID.removeAll()
+            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.device_open_failed"))
+            #expect(model.hidStatus.key == "button_mapping.error.device_open_failed")
+            #expect(model.hidStatusByProfileID[googleProfileID] == nil)
+
+            // Switching to connected Google remote must fall back to connected instead of retaining G10S's error.
+            model.selectRemoteProfile(googleProfileID)
+            #expect(model.hidStatus.key == "button_mapping.status.connected")
+
+            // Switching to a disconnected profile with no HID status entry must fall back to disabled.
+            let offlineProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            model.selectRemoteProfile(offlineProfileID)
+            #expect(model.hidStatus.key == "button_mapping.status.disabled")
+        }
+    }
+
+    @Test @MainActor func switchingSelectedProfilePreservesGlobalPermissionAndInterruptedHIDStatus() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let firstID = UUID()
+            let secondID = UUID()
+            let firstProfileID = settings.registerBluetoothRemote(
+                identifier: firstID,
+                model: .chromecastVoiceRemote
+            )
+            let secondProfileID = settings.registerBluetoothRemote(
+                identifier: secondID,
+                model: .g10sProBT
+            )
+            settings.completeOnboarding()
+            settings.selectRemoteProfile(firstProfileID)
+
+            let secondBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: secondID
+            )
+            secondBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[secondID] = secondBridge
+            secondBridge.simulateReadyStateForTesting(deviceName: "G10S")
+            model.connections.states[ObjectIdentifier(secondBridge)] = secondBridge.state
+            model.refreshBluetoothPresentation()
+
+            for globalKey in HIDStatusKeys.globalSystemStatusKeys.sorted() {
+                let targetProfile = model.settings.selectedRemoteProfileID == firstProfileID
+                    ? secondProfileID
+                    : firstProfileID
+                // Even when the destination profile has a cached per-profile status, the global
+                // permission/interruption state must take precedence and not be overwritten.
+                model.hidStatusByProfileID = [
+                    targetProfile: LocalizedMessage("button_mapping.status.connected"),
+                ]
+                model.hidStatus = LocalizedMessage(globalKey)
+                model.selectRemoteProfile(targetProfile)
+                #expect(model.hidStatus.key == globalKey)
+            }
+        }
+    }
+
+    @Test @MainActor func verificationExhaustedDedupFlagSetsOnceAndResetsOnReconnect() throws {
+        var shouldFailVerification = true
+        var t1Mappings: [HIDUsageMapping] = []
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 1301,
+                        locationID: 121,
+                        hasVirtualNamePrefix: false,
+                        family: .t1Remote,
+                        readMappings: { shouldFailVerification ? [] : t1Mappings },
+                        setMappings: { t1Mappings = $0; return true }
+                    ),
+                ]
+            }
+        ) { model, settings, _, runNextScheduled in
+            let g10sID = UUID()
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let g10sBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: g10sID
+            )
+            g10sBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[g10sID] = g10sBridge
+            g10sBridge.simulateReadyStateForTesting(deviceName: "G10_REMOTE")
+            model.bluetoothBridge(g10sBridge, didChange: .ready("G10_REMOTE"))
+
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
+            for _ in 0 ..< HIDMappingRecoveryPolicy.retryDelays.count {
+                runNextScheduled()
+            }
+            #expect(model.hidVerificationRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count)
+            #expect(model.hidVerificationRecoveryExhaustedLogged)
+
+            // Re-invoking while still exhausted keeps the dedup flag latched.
+            model.scheduleHIDMappingRecoveryIfNeeded(verificationFailed: true)
+            #expect(model.hidVerificationRecoveryExhaustedLogged)
+
+            // Reconnecting resets both the attempt counter and the dedup flag.
+            model.resetExhaustedMissingHIDMappingRecoveryIfNeeded()
+            #expect(model.hidVerificationRecoveryAttempt == 0)
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
+
+            shouldFailVerification = false
+            model.applyHIDSettings()
+            #expect(!model.hidVerificationRecoveryExhaustedLogged)
+        }
+    }
+
+    @Test func needsReapplyClearsAppliedFamiliesWhenConfigurationChanges() {
+        let defaults = EphemeralUserDefaults()
+        var xiaomiMappings: [HIDUsageMapping] = []
+        let mapper = RemoteHIDKeyMapper(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 1201,
+                        locationID: 111,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { xiaomiMappings },
+                        setMappings: { xiaomiMappings = $0; return true }
+                    ),
+                ]
+            },
+            recoveryDefaults: defaults,
+            bootID: "needs-reapply-config-mismatch"
+        )
+
+        #expect(mapper.apply(suppressPowerKey: true, neutralizeVoiceKey: false))
+        #expect(mapper.appliedFamilies == [.xiaomi])
+
+        // Requesting a different configuration must report needsReapply=true and clear stale appliedFamilies.
+        #expect(mapper.needsReapply(suppressPowerKey: true, neutralizeVoiceKey: true))
+        #expect(mapper.appliedFamilies.isEmpty)
+    }
 }

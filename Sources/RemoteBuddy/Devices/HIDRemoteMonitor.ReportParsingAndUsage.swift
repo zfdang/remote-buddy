@@ -294,6 +294,9 @@ extension HIDRemoteMonitor {
     }
 
     func processT1PassthroughPresses(for pressed: Set<UInt16>) {
+        if !pressed.isEmpty {
+            KeyboardInjector.cancelPendingShortcutSequence()
+        }
         for usage in pressed.sorted() {
             guard let button = RemoteButton.usageMap[usage] else { continue }
             var resolvedProfileID = profileID
@@ -350,6 +353,9 @@ extension HIDRemoteMonitor {
         let usages = rawUsages.subtracting(suppressedUntilReleasedUsages)
         let pressed = usages.subtracting(activeUsages)
         let released = activeUsages.subtracting(usages)
+        if !pressed.isEmpty {
+            KeyboardInjector.cancelPendingShortcutSequence()
+        }
         if !pressed.isEmpty || !released.isEmpty {
             diagnosticLogger(
                 "HID EDGE pressed=\(Self.buttonList(for: pressed)) " +

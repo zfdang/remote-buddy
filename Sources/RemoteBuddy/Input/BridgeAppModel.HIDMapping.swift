@@ -307,6 +307,7 @@ extension BridgeAppModel {
         }
         if hidVerificationRecoveryAttempt >= HIDMappingRecoveryPolicy.retryDelays.count {
             hidVerificationRecoveryAttempt = 0
+            hidVerificationRecoveryExhaustedLogged = false
         }
     }
 
@@ -358,7 +359,9 @@ extension BridgeAppModel {
                 )
             } else if verificationFailed,
                       started,
-                      hidVerificationRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count {
+                      hidVerificationRecoveryAttempt == HIDMappingRecoveryPolicy.retryDelays.count,
+                      !hidVerificationRecoveryExhaustedLogged {
+                hidVerificationRecoveryExhaustedLogged = true
                 AppLogger.shared.write(
                     "HID MAPPING RECOVERY verification_exhausted attempts=\(hidVerificationRecoveryAttempt)"
                 )
@@ -454,6 +457,7 @@ extension BridgeAppModel {
         hidMappingRecoveryAttempt = 0
         hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
+        hidVerificationRecoveryExhaustedLogged = false
         AppLogger.shared.write(
             "HID MAPPING RECOVERY completed attempts=\(attempts) " +
                 "verification_attempts=\(verificationAttempts) " +
@@ -470,6 +474,7 @@ extension BridgeAppModel {
         hidMappingRecoveryAttempt = 0
         hidMappingRecoveryExhaustedLogged = false
         hidVerificationRecoveryAttempt = 0
+        hidVerificationRecoveryExhaustedLogged = false
         AppLogger.shared.write(
             "HID MAPPING RECOVERY cancelled reason=\(reason) attempts=\(attempts)"
         )
@@ -1129,6 +1134,7 @@ extension BridgeAppModel {
         monitor.onDeviceConnected = { [weak self] profileID, fingerprint in
             guard let self else { return }
             self.hidVerificationRecoveryAttempt = 0
+            self.hidVerificationRecoveryExhaustedLogged = false
             self.scheduleHIDServiceMappingRefreshIfNeeded()
             guard let resolvedProfileID = profileID
                 ?? self.settings.profileID(forHIDFingerprint: fingerprint) else { return }

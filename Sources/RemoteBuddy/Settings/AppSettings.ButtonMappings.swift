@@ -179,7 +179,10 @@ extension AppSettings {
     private func defaultSecondaryAction(
         for button: RemoteButton, trigger: ButtonTrigger, singleClick: ButtonAction?
     ) -> ConfiguredButtonAction {
-        guard trigger == .longPress, singleClick != .openURL, singleClick != .textSnippet,
+        guard trigger == .longPress,
+              singleClick != .openURL,
+              singleClick != .textSnippet,
+              singleClick != .customShortcutSequence,
               [.up, .down, .left, .right, .power, .volumeUp, .volumeDown, .delete, .pageUp, .pageDown].contains(button)
         else { return .disabled }
         return ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)

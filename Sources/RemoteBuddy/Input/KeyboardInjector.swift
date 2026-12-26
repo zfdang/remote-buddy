@@ -39,6 +39,10 @@ enum KeyboardInjector {
     private static let shortcutSequenceGate = ApplicationFocusRequestGate()
     private static let transientAppSwitcher = AppSwitcherSession()
 
+    static func cancelPendingShortcutSequence(gate: ApplicationFocusRequestGate? = nil) {
+        _ = (gate ?? shortcutSequenceGate).begin()
+    }
+
     struct AccessibilityTextCandidate: Equatable {
         let subrole: String
         let roleDescription: String
@@ -157,6 +161,7 @@ enum KeyboardInjector {
         guard !isPressed || !secureInputEnabled() else { return false }
         guard accessibilityTrusted() else { return false }
         if isPressed {
+            cancelPendingShortcutSequence()
             HIDCompatibleShortcutSession.shared.flushPendingReleaseIfNeeded()
             cancelPostVoicePhantomModifierSweep()
             _ = clearPhantomHIDModifiersIfNeeded()
@@ -206,8 +211,14 @@ enum KeyboardInjector {
         sequenceDelayScheduler: SequenceDelayScheduler = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         },
-        sequenceGate: ApplicationFocusRequestGate? = nil
+        sequenceGate: ApplicationFocusRequestGate? = nil,
+        frontmostApplicationPID: @escaping () -> pid_t? = {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier
+        }
     ) -> Bool {
+        if action != .customShortcutSequence {
+            cancelPendingShortcutSequence(gate: sequenceGate)
+        }
         guard action != .disabled else { return true }
         let usesHIDDelivery = action == .customShortcut && shortcutDeliveryMode == .hidCompatible
             && shortcut?.supportsHIDCompatibleDelivery == true
@@ -398,6 +409,7 @@ enum KeyboardInjector {
             guard let firstShortcut = shortcut, let secondShortcut = secondaryShortcut else { return false }
             let activeGate = sequenceGate ?? shortcutSequenceGate
             let generation = activeGate.begin()
+            let initialFrontmostPID = frontmostApplicationPID()
             let delayMs = ShortcutSequenceDelayPolicy.clamped(secondaryShortcutDelayMs)
             let firstSuccess = sendCustomShortcutStep(
                 firstShortcut,
@@ -439,6 +451,11 @@ enum KeyboardInjector {
             let step2 = SequenceStepClosure {
                 guard activeGate.isCurrent(generation) else {
                     AppLogger.shared.write("SHORTCUT SEQUENCE superseded step=2 delay_ms=\(delayMs)")
+                    sequenceCompletion(.superseded)
+                    return
+                }
+                if let initialFrontmostPID, frontmostApplicationPID() != initialFrontmostPID {
+                    AppLogger.shared.write("SHORTCUT SEQUENCE aborted step=2 reason=frontmost_app_changed delay_ms=\(delayMs)")
                     sequenceCompletion(.superseded)
                     return
                 }

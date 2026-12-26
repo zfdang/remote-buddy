@@ -358,6 +358,8 @@ extension BluetoothRemoteBridge {
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
         microphoneKeepaliveCount = 0
+        activeStreamKeepaliveIntervalSeconds = nil
+        activeStreamMaxKeepaliveExtensions = nil
         microphoneClosePending = false
         microphoneCloseSessionID = nil
         acknowledgedWrites.reset()
@@ -380,6 +382,8 @@ extension BluetoothRemoteBridge {
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
         microphoneKeepaliveCount = 0
+        activeStreamKeepaliveIntervalSeconds = nil
+        activeStreamMaxKeepaliveExtensions = nil
         let stop = BluetoothVoiceStop(self)
         audioDecoder.reset()
         if voiceStartNotified {
@@ -994,7 +998,9 @@ extension BluetoothRemoteBridge {
         guard candidateFamily != .xiaomi, streaming, !microphoneClosePending,
               streamStopWatchdog == nil,
               let generation = currentGeneration() else { return }
-        microphoneKeepalive = scheduleMicrophoneClose(TimeInterval(VoiceAutoStopDuration.effectiveKeepaliveIntervalSeconds)) { [weak self] in
+        let intervalSeconds = activeStreamKeepaliveIntervalSeconds
+            ?? VoiceAutoStopDuration.resolveKeepaliveInterval(from: settings.defaults).intervalSeconds
+        microphoneKeepalive = scheduleMicrophoneClose(TimeInterval(intervalSeconds)) { [weak self] in
             guard let self, self.streaming, !self.microphoneClosePending,
                   self.streamStopWatchdog == nil,
                   self.currentGeneration() == generation else { return }
@@ -1026,6 +1032,20 @@ extension BluetoothRemoteBridge {
         localMicrophoneCloseRequested = false
         cancelStreamStopWatchdog()
         microphoneKeepaliveCount = 0
+        let resolvedKeepalive = VoiceAutoStopDuration.resolveKeepaliveInterval(from: settings.defaults)
+        let snapshottedMaxExtensions = settings.voiceAutoStopDuration.maxKeepaliveExtensions(
+            intervalSeconds: resolvedKeepalive.intervalSeconds
+        )
+        activeStreamKeepaliveIntervalSeconds = resolvedKeepalive.intervalSeconds
+        activeStreamMaxKeepaliveExtensions = snapshottedMaxExtensions
+        if resolvedKeepalive.status != .defaultValue {
+            AppLogger.shared.write(
+                "ATVV MIC_EXTEND keepalive_config status=\(resolvedKeepalive.status.rawValue) " +
+                    "raw=\(resolvedKeepalive.rawStoredValue ?? "none") " +
+                    "effective_s=\(resolvedKeepalive.intervalSeconds) " +
+                    "max_extensions=\(snapshottedMaxExtensions)"
+            )
+        }
         let partialFrameBytes = audioDecoder.pendingByteCount
         if partialFrameBytes > 0 {
             AppLogger.shared.write(
@@ -1072,6 +1092,8 @@ extension BluetoothRemoteBridge {
         microphoneKeepalive?.cancel()
         microphoneKeepalive = nil
         microphoneKeepaliveCount = 0
+        activeStreamKeepaliveIntervalSeconds = nil
+        activeStreamMaxKeepaliveExtensions = nil
         cancelAudioStallWatchdog()
         cancelStreamStopWatchdog()
         guard streaming else { return }

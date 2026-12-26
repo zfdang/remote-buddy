@@ -652,6 +652,7 @@ extension HIDRemoteMonitor {
     }
 
     func cancelPendingButtonActions() {
+        KeyboardInjector.cancelPendingShortcutSequence()
         repeatTimers.values.forEach { $0.cancel() }
         repeatTimers.removeAll()
         repeatTokens.removeAll()
@@ -687,6 +688,7 @@ extension HIDRemoteMonitor {
     }
 
     func clearTransientInputState(emitEmptyActiveButtons: Bool) {
+        KeyboardInjector.cancelPendingShortcutSequence()
         googleIndexedReportsIncludeID = false
         onInputReset?(profileID)
         appSwitcherCoordinator.cancelForInputReset(owner: switcherOwnerToken)

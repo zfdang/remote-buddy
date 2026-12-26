@@ -618,4 +618,121 @@ struct ReleaseNotesAssetTests {
         #expect(fallbackOnly.releaseNoteSections.count == 1)
         #expect(fallbackOnly.releaseNotes == ["[修复] newer feed summary"])
     }
+
+    @MainActor @Test func repeatingSetAvailableForSameVersionPreservesEnrichedNotesWithoutRefetchingManifest() async throws {
+        actor ManifestFetcher {
+            private(set) var count = 0
+            let manifest: UpdateManifestSnapshot
+
+            init(manifest: UpdateManifestSnapshot) {
+                self.manifest = manifest
+            }
+
+            func next() -> UpdateManifestSnapshot {
+                count += 1
+                return manifest
+            }
+        }
+
+        let json = """
+        {
+          "tag": "v26-12-25.1221",
+          "publishedAt": "2026-12-25T11:05:37Z",
+          "notes": "- [修复] latest fix (1111111)",
+          "recentReleases": [
+            { "tag": "v26-12-25.1221", "publishedAt": "2026-12-25T11:05:37Z", "notes": "- [修复] latest fix (1111111)" },
+            { "tag": "v26-12-25.1219", "publishedAt": "2026-12-25T05:04:02Z", "notes": "- [新增] earlier feat (2222222)" }
+          ]
+        }
+        """
+        let fetcher = ManifestFetcher(manifest: try UpdateReleaseNotes.parseManifest(data: Data(json.utf8)))
+        let store = UpdateInformationStore(
+            userDefaults: EphemeralUserDefaults(),
+            installedVersionProvider: { "v26-12-25.1215" },
+            fetchManifest: { await fetcher.next() }
+        )
+
+        store.setAvailable(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            fallbackDescription: "- [修复] feed summary"
+        )
+        for _ in 0..<20 {
+            if case .available(let current) = store.state, current.releaseNoteSections.count == 2 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(await fetcher.count == 1)
+
+        var emittedCount = 0
+        let cancellable = store.$state.dropFirst().sink { _ in
+            emittedCount += 1
+        }
+        defer { cancellable.cancel() }
+
+        // Repeating the same candidate during confirmed install must not revert notes or refetch.
+        store.setAvailable(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            fallbackDescription: "- [修复] feed summary"
+        )
+        guard case .available(let preserved) = store.state else {
+            Issue.record("Expected enriched update state to be preserved")
+            return
+        }
+        #expect(preserved.releaseNoteSections.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219"])
+        #expect(emittedCount == 0)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        #expect(await fetcher.count == 1)
+
+        // An explicit check clears manifestLoadedForIdentifier and fetches fresh notes again.
+        store.beginChecking()
+        store.setAvailable(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            fallbackDescription: "- [修复] feed summary"
+        )
+        for _ in 0..<20 {
+            if await fetcher.count == 2, case .available(let refreshed) = store.state,
+               refreshed.releaseNoteSections.count == 2 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(await fetcher.count == 2)
+
+        // A newer update version must always replace the state and fetch manifest again.
+        store.setAvailable(
+            displayVersion: "v26-12-26.1230",
+            buildVersion: "1230",
+            fallbackDescription: "- [修复] newer build"
+        )
+        for _ in 0..<20 {
+            if await fetcher.count == 3 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(await fetcher.count == 3)
+        guard case .available(let newer) = store.state else {
+            Issue.record("Expected newer available update")
+            return
+        }
+        #expect(newer.displayVersion == "v26-12-26.1230")
+    }
+
+    @Test func confirmedInstallUpdateCheckPurposePreservesExistingAboutState() {
+        #expect(!RemoteBuddyAppDelegate.UpdateCheckPurpose.confirmedInstall.showsCheckingState)
+        #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.confirmedInstall.triggersInteractiveCheck)
+        #expect(!RemoteBuddyAppDelegate.UpdateCheckPurpose.confirmedInstall.usesInformationTimeout)
+
+        #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.information.showsCheckingState)
+        #expect(!RemoteBuddyAppDelegate.UpdateCheckPurpose.information.triggersInteractiveCheck)
+        #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.information.usesInformationTimeout)
+
+        #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.userInitiated.showsCheckingState)
+        #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.userInitiated.triggersInteractiveCheck)
+        #expect(!RemoteBuddyAppDelegate.UpdateCheckPurpose.userInitiated.usesInformationTimeout)
+    }
 }

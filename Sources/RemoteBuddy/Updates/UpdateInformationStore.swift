@@ -378,6 +378,7 @@ final class UpdateInformationStore: ObservableObject {
     private var pendingUpdate: PendingUpdate?
     private var checkingDeadline: ScheduledOperation?
     private var manifestTask: Task<Void, Never>?
+    private var manifestLoadedForIdentifier: String?
     private var checkingGeneration = UUID()
     private let schedule: OperationScheduler
     private let checkingTimeout: TimeInterval
@@ -456,6 +457,7 @@ final class UpdateInformationStore: ObservableObject {
     func beginChecking(timeoutEnabled: Bool = true) {
         cancelCheckingDeadline()
         cancelManifestTask()
+        manifestLoadedForIdentifier = nil
         state = .checking
         guard timeoutEnabled else { return }
         let generation = checkingGeneration
@@ -469,6 +471,7 @@ final class UpdateInformationStore: ObservableObject {
     func reset() {
         cancelCheckingDeadline()
         cancelManifestTask()
+        manifestLoadedForIdentifier = nil
         pendingUpdate = nil
         state = .idle
         clearUnseenUpdate(reason: "update_state_reset")
@@ -477,6 +480,7 @@ final class UpdateInformationStore: ObservableObject {
     func setUpToDate() {
         cancelCheckingDeadline()
         cancelManifestTask()
+        manifestLoadedForIdentifier = nil
         pendingUpdate = nil
         state = .upToDate
         clearUnseenUpdate(reason: "up_to_date")
@@ -485,6 +489,7 @@ final class UpdateInformationStore: ObservableObject {
     func setUnavailable() {
         cancelCheckingDeadline()
         cancelManifestTask()
+        manifestLoadedForIdentifier = nil
         pendingUpdate = nil
         state = .unavailable
         clearUnseenUpdate(reason: "update_information_unavailable")
@@ -495,16 +500,33 @@ final class UpdateInformationStore: ObservableObject {
         buildVersion: String,
         fallbackDescription: String?
     ) {
-        cancelCheckingDeadline()
-        cancelManifestTask()
         let pending = PendingUpdate(
             displayVersion: displayVersion,
             buildVersion: buildVersion,
             fallbackDescription: fallbackDescription
         )
         let candidateChanged = pendingUpdate?.identifier != pending.identifier
-        pendingUpdate = pending
         let installedVersion = installedVersionProvider()
+        if !candidateChanged, case .available = state {
+            cancelCheckingDeadline()
+            if manifestTask == nil,
+               manifestLoadedForIdentifier != pending.identifier,
+               fetchManifest != nil
+            {
+                startManifestEnrichment(
+                    displayVersion: displayVersion,
+                    buildVersion: buildVersion,
+                    fallbackDescription: fallbackDescription,
+                    installedVersion: installedVersion,
+                    expectedIdentifier: pending.identifier
+                )
+            }
+            return
+        }
+        cancelCheckingDeadline()
+        cancelManifestTask()
+        manifestLoadedForIdentifier = nil
+        pendingUpdate = pending
         state = .available(UpdateReleaseNotes.buildInformation(
             displayVersion: displayVersion,
             buildVersion: buildVersion,
@@ -524,13 +546,31 @@ final class UpdateInformationStore: ObservableObject {
             )
         }
 
+        startManifestEnrichment(
+            displayVersion: displayVersion,
+            buildVersion: buildVersion,
+            fallbackDescription: fallbackDescription,
+            installedVersion: installedVersion,
+            expectedIdentifier: pending.identifier
+        )
+    }
+
+    private func startManifestEnrichment(
+        displayVersion: String,
+        buildVersion: String,
+        fallbackDescription: String?,
+        installedVersion: String,
+        expectedIdentifier: String
+    ) {
         guard let fetchManifest else { return }
-        let expectedIdentifier = pending.identifier
         manifestTask = Task { [weak self] in
             let manifest = await fetchManifest()
-            guard !Task.isCancelled, let self, let manifest,
+            guard !Task.isCancelled, let self,
                   self.pendingUpdate?.identifier == expectedIdentifier
             else { return }
+            self.manifestTask = nil
+            guard let manifest else { return }
+            self.manifestLoadedForIdentifier = expectedIdentifier
             self.state = .available(UpdateReleaseNotes.buildInformation(
                 displayVersion: displayVersion,
                 buildVersion: buildVersion,

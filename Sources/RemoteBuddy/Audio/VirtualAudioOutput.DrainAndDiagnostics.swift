@@ -1,5 +1,3 @@
-@preconcurrency import AVFoundation
-import AudioExceptionGuard
 import CoreAudio
 import Foundation
 
@@ -177,23 +175,31 @@ extension VirtualAudioOutput {
     }
 
     private func resetAndRestartPlayer(completion: @escaping @Sendable () -> Void) {
-        let restartPlayer: @Sendable () -> Void = { [weak self] in
+        let restartSession: @Sendable () -> Void = { [weak self] in
             defer { completion() }
-            guard let self,
-                  let player = self.player,
-                  self.engine?.isRunning == true
-            else { return }
-            guard AudioPlayerNodeSafety.reset(player), AudioPlayerNodeSafety.play(player) else {
-                AppLogger.shared.write("AUDIO ERROR player_restart_exception state={\(self.diagnosticState())}")
+            guard let self else { return }
+            self.stopPacerTimerOnEngineQueue()
+            self.queuedChunks.removeAll()
+            self.inFlightChunks.removeAll()
+            self.resampler.reset()
+            self.nextPushDeadlineUptime = 0
+            guard let deviceID = self.activeDeviceID else { return }
+            let status = self.transport.flushSession(deviceID: deviceID)
+            if status != noErr {
+                AppLogger.shared.write(
+                    "AUDIO ERROR session_flush_failed " +
+                        AppLogger.errorFields(domain: "os_status", code: Int(status)) +
+                        " state={\(self.diagnosticState())}"
+                )
                 self.stopOnEngineQueue()
                 self.notifyConfigurationChange()
                 return
             }
         }
         if DispatchQueue.getSpecific(key: engineQueueKey) != nil {
-            restartPlayer()
+            restartSession()
         } else {
-            engineQueue.async(execute: restartPlayer)
+            engineQueue.async(execute: restartSession)
         }
     }
 

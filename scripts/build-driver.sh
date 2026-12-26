@@ -31,9 +31,9 @@ mkdir -p "$driver/Contents/MacOS" "$driver/Contents/Resources"
 xcrun clang -arch "$BUILD_ARCH" -mmacosx-version-min=14.0 -bundle -O2 -Werror=format-extra-args \
     -framework CoreFoundation -framework CoreAudio -framework Accelerate \
     '-DkDriver_Name="BuddyMic2ch"' '-DkPlugIn_BundleID="com.zfdang.remote-buddy.mic"' \
-    '-DkDevice_Name="Remote Buddy Mic"' '-DkDevice2_Name="Remote Buddy Mic Output"' \
+    '-DkDevice_Name="Remote Buddy Mic"' \
     -DkDevice_HasInput=true -DkDevice_HasOutput=false \
-    -DkDevice2_HasInput=false -DkDevice2_HasOutput=true -DkDevice2_IsHidden=true \
+    -DkDevice2_HasInput=false -DkDevice2_HasOutput=false \
     -DkNumber_Of_Channels=2 -DkHas_Driver_Name_Format=0 -DkSampleRates=48000 \
     "$source/BlackHole/BlackHole.c" -o "$driver/Contents/MacOS/RemoteBuddyMic"
 cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
@@ -42,14 +42,17 @@ cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName Remote Buddy Virtual Microphone' "$driver/Contents/Info.plist"
 # HAL driver versions evolve independently of the dated app release.
 # Installer refresh decisions compare driver content fingerprints, not these fields.
-/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.6' "$driver/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 7' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.1.7' "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 8' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIconFile BlackHole.icns' "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Delete :NSHumanReadableCopyright' "$driver/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c 'Add :NSHumanReadableCopyright string Copyright (C) 2019 Existential Audio Inc. Modified for Remote Buddy (2026). Licensed under GPL-3.0-only.' "$driver/Contents/Info.plist"
 # Check the effective identity, not only compiler command-line arguments.
 strings "$driver/Contents/MacOS/RemoteBuddyMic" | grep -Fx 'BuddyMic2ch_UID' > /dev/null
-strings "$driver/Contents/MacOS/RemoteBuddyMic" | grep -Fx 'BuddyMic2ch_2_UID' > /dev/null
+if strings "$driver/Contents/MacOS/RemoteBuddyMic" | grep -Fx 'BuddyMic2ch_2_UID' > /dev/null; then
+    echo 'Driver unexpectedly still exposes BuddyMic2ch_2_UID' >&2
+    exit 1
+fi
 if strings "$driver/Contents/MacOS/RemoteBuddyMic" | grep -F '%ich_UID' > /dev/null; then
     echo 'Driver UID still includes channel formatting' >&2
     exit 1

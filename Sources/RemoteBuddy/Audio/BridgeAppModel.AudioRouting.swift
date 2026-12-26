@@ -11,7 +11,7 @@ extension BridgeAppModel {
         let generation = audio.deviceRefreshGeneration
         AppLogger.shared.write("AUDIO DEVICES refresh_requested id=\(generation)")
         audio.preparationQueue.async { [weak self] in
-            let devices = CoreAudioDeviceCatalog.outputDevices()
+            let devices = CoreAudioDeviceCatalog.virtualMicrophoneDevices()
             let inputDevices = CoreAudioDeviceCatalog.inputDevices()
             let defaultInputUID = CoreAudioDeviceCatalog.defaultInputDevice()?.uid
             let diagnostic = Self.audioDevicesDiagnostic(devices)
@@ -59,7 +59,7 @@ extension BridgeAppModel {
         // Device enumeration is the only work on this queue. Route ownership is decided
         // on the main actor after enumeration, using the user's current selection.
         audio.preparationQueue.async { [weak self] in
-            let devices = CoreAudioDeviceCatalog.outputDevices()
+            let devices = CoreAudioDeviceCatalog.virtualMicrophoneDevices()
             let inputDevices = CoreAudioDeviceCatalog.inputDevices()
             let defaultInputUID = CoreAudioDeviceCatalog.defaultInputDevice()?.uid
             let diagnostic = Self.audioDevicesDiagnostic(devices)
@@ -528,7 +528,7 @@ extension BridgeAppModel {
             let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device)
             let properties = Self.installDeviceObservation(device, companion: companion, queue: queue, listener: registration)
             let runningRegistration: (listener: AudioRuntime.Listener, observed: (objectID: AudioObjectID, address: AudioObjectPropertyAddress))?
-            if let companion, companion.id != device.id, let owner = self {
+            if let companion, let owner = self {
                 runningRegistration = Self.installCompanionInputRunningObservation(
                     companionID: companion.id,
                     queue: queue,
@@ -572,8 +572,7 @@ extension BridgeAppModel {
         guard let device = audio.output.actualDevice
             ?? audio.output.selectedDevice
             ?? BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: settings.selectedAudioDeviceUID, in: audioDevices),
-              let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device),
-              companion.id != device.id
+              let companion = CoreAudioDeviceCatalog.companionInputDevice(for: device)
         else { return nil }
         return CoreAudioDeviceCatalog.isDeviceRunningSomewhere(companion.id)
     }
@@ -775,7 +774,7 @@ extension BridgeAppModel {
                 else { return }
                 self.audio.recoveryWorkItem = nil
                 self.audio.preparationQueue.async { [weak self] in
-                    let devices = CoreAudioDeviceCatalog.outputDevices()
+                    let devices = CoreAudioDeviceCatalog.virtualMicrophoneDevices()
                     DispatchQueue.main.async { [weak self] in
                         self?.completeAudioRecoveryDeviceRefresh(generation: generation, reason: reason,
                             details: details, devices: devices)
@@ -824,7 +823,7 @@ extension BridgeAppModel {
                 else { return }
                 if coalesced.includesHardwareChange {
                     self.audio.preparationQueue.async { [weak self] in
-                        let refreshedDevices = CoreAudioDeviceCatalog.outputDevices()
+                        let refreshedDevices = CoreAudioDeviceCatalog.virtualMicrophoneDevices()
                         DispatchQueue.main.async { [weak self] in
                             guard let self,
                                   self.started,

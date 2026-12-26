@@ -1,6 +1,3 @@
-@preconcurrency import AVFoundation
-import AudioExceptionGuard
-import AudioToolbox
 import CoreAudio
 import Foundation
 
@@ -30,22 +27,24 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let completion: (VirtualAudioDrainOutcome) -> Void
     }
 
-    private struct BuiltAudioGraph {
-        let engine: AVAudioEngine
-        let player: AVAudioPlayerNode
+    private struct BuiltSession {
         let device: AudioDeviceInfo
     }
 
-    private struct AudioGraphConfigurationFailure: Error {
+    private struct SessionConfigurationFailure: Error {
         let status: LocalizedMessage
         let log: String
     }
 
-    private final class AudioGraphBuildTelemetry: @unchecked Sendable {
+    private final class SessionBuildTelemetry: @unchecked Sendable {
         private let lock = NSLock()
         private var lastStage: String?
-        private var cleanupEngine: AVAudioEngine?
-        private var cleanupPlayer: AVAudioPlayerNode?
+        private var startedDeviceID: AudioDeviceID?
+        private let transport: any BuddyMicrophoneTransport
+
+        init(transport: any BuddyMicrophoneTransport) {
+            self.transport = transport
+        }
 
         func record(stage: String) {
             lock.lock()
@@ -53,10 +52,9 @@ final class VirtualAudioOutput: @unchecked Sendable {
             lock.unlock()
         }
 
-        func recordGraph(engine: AVAudioEngine, player: AVAudioPlayerNode) {
+        func recordStartedDevice(_ deviceID: AudioDeviceID) {
             lock.lock()
-            cleanupEngine = engine
-            cleanupPlayer = player
+            startedDeviceID = deviceID
             lock.unlock()
         }
 
@@ -66,38 +64,51 @@ final class VirtualAudioOutput: @unchecked Sendable {
             return lastStage
         }
 
-        func tearDownOrphanedGraph() {
+        func tearDownOrphanedSession() {
             lock.lock()
-            let engine = cleanupEngine
-            let player = cleanupPlayer
-            cleanupEngine = nil
-            cleanupPlayer = nil
+            let deviceID = startedDeviceID
+            startedDeviceID = nil
             lock.unlock()
-            if let player {
-                _ = RemoteBuddyTryStopAudioPlayerNode(player)
-            }
-            if let engine {
-                _ = RemoteBuddyTryStopAudioEngine(engine)
+            if let deviceID {
+                _ = transport.stopSession(deviceID: deviceID)
             }
         }
     }
 
-    private struct DetachedAudioGraph: @unchecked Sendable {
-        let engine: AVAudioEngine?
-        let player: AVAudioPlayerNode?
+    struct QueuedChunk {
+        let samples: [Int16]?
+        let leadFrameCount: Int
+        let generation: UInt64
+        let deliveryGeneration: Int
+        let isPreRoll: Bool
 
-        var isEmpty: Bool { engine == nil && player == nil }
-
-        func stop() {
-            if let player { _ = RemoteBuddyTryStopAudioPlayerNode(player) }
-            if let engine { _ = RemoteBuddyTryStopAudioEngine(engine) }
+        var frameCount: Int {
+            samples?.count ?? leadFrameCount
         }
     }
 
-    var engine: AVAudioEngine?
-    var player: AVAudioPlayerNode?
-    var engineConfigurationObserver: NSObjectProtocol?
-    var engineConfigurationGeneration: UInt64 = 0
+    struct InFlightChunk {
+        let sampleCount: Int
+        let isLead: Bool
+        let completeAtUptime: TimeInterval
+        let generation: UInt64
+        let deliveryGeneration: Int
+        let isPreRoll: Bool
+    }
+
+    static let sourceSampleRate: Double = 16_000
+    private static let pacerIntervalSeconds: TimeInterval = 0.020
+    private static let pacerLeewayMilliseconds = 2
+    private static let maxLeadAheadSeconds: TimeInterval = 0.040
+    private static let maxChunksPerTick = 2
+
+    var activeDeviceID: AudioDeviceID?
+    var resampler = BuddyMicrophoneResampler()
+    var queuedChunks: [QueuedChunk] = []
+    var inFlightChunks: [InFlightChunk] = []
+    var pacerTimer: DispatchSourceTimer?
+    var nextPushDeadlineUptime: TimeInterval = 0
+
     let rejectedWriteLock = NSLock()
     var rejectedWriteCount = 0
     var lastRejectedWriteLogUptime = -TimeInterval.infinity
@@ -124,7 +135,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     let engineQueue: DispatchQueue
     let engineQueueKey = DispatchSpecificKey<Void>()
     let engineStartCoordinator: AudioEngineStartCoordinator
-    let audioGraphFactory: @Sendable () throws -> (engine: AVAudioEngine, player: AVAudioPlayerNode)
+    let transport: any BuddyMicrophoneTransport
     var nextConfigurationOperationID: UInt64 = 0
     let outputStateLock = NSLock()
     var outputState = OutputState()
@@ -134,7 +145,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         return outputState
     }
 
-    // This lock protects values only. Never hold it across AVAudioEngine or HAL calls.
+    // This lock protects values only. Never hold it across CoreAudio HAL calls.
     func updateOutputState(_ update: (inout OutputState) -> Void) {
         outputStateLock.lock()
         let previousID = outputState.selectedDevice?.id
@@ -145,12 +156,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
             invalidateAudibilityCache()
         }
     }
-    private let sourceFormat = AVAudioFormat(
-        commonFormat: .pcmFormatFloat32,
-        sampleRate: 16_000,
-        channels: 1,
-        interleaved: false
-    )!
 
     var selectedDevice: AudioDeviceInfo? { cachedOutputState.selectedDevice }
     private(set) var status: LocalizedMessage {
@@ -184,9 +189,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
             qos: .userInitiated
         ),
         engineStartCoordinator: AudioEngineStartCoordinator = AudioEngineStartCoordinator(),
-        audioGraphFactory: @escaping @Sendable () throws -> (engine: AVAudioEngine, player: AVAudioPlayerNode) = {
-            (AVAudioEngine(), AVAudioPlayerNode())
-        }
+        transport: any BuddyMicrophoneTransport = CoreAudioBuddyMicrophoneTransport()
     ) {
         self.logger = logger
         self.uptime = uptime
@@ -194,14 +197,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         self.scheduleDrainDeadline = scheduleDrainDeadline
         self.engineQueue = engineQueue
         self.engineStartCoordinator = engineStartCoordinator
-        self.audioGraphFactory = audioGraphFactory
+        self.transport = transport
         engineQueue.setSpecific(key: engineQueueKey, value: ())
     }
 
     deinit {
-        // Any queue work that acquired self has returned before deinit. Move
-        // hardware ownership and pending replies out without retaining self.
-        let graph = detachAudioGraph()
+        pacerTimer?.cancel()
+        pacerTimer = nil
+        queuedChunks.removeAll()
+        inFlightChunks.removeAll()
+        let deviceID = activeDeviceID
+        activeDeviceID = nil
+        let transport = self.transport
         let requests = drainRequests
         let contexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
         let buffers = pendingVoiceBufferCount
@@ -211,22 +218,24 @@ final class VirtualAudioOutput: @unchecked Sendable {
             for context in contexts {
                 AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
             }
-            graph.stop()
+            if let deviceID {
+                _ = transport.stopSession(deviceID: deviceID)
+            }
             reporter.complete(requests, outcome: .forced, phase: "completed",
                 result: "forced", reason: "output_stop", pendingBuffers: 0, pendingSamples: 0,
                 interruptedBuffers: buffers, interruptedSamples: samples)
         }
-        if graph.isEmpty || DispatchQueue.getSpecific(key: engineQueueKey) != nil {
+        if deviceID == nil || DispatchQueue.getSpecific(key: engineQueueKey) != nil {
             teardown()
         } else {
             engineQueue.async(execute: teardown)
         }
     }
 
-    /// Counts one buffer as queued for playback. Together with
+    /// Counts one buffer as queued for delivery. Together with
     /// `scheduledVoiceBufferDidFinish` this drives the pending-buffer count that
     /// draining waits on, so it is the single seam a test can use to arm drain
-    /// bookkeeping without a live output device.
+    /// bookkeeping without a live device.
     func registerPendingVoiceBuffer() {
         playbackLock.lock()
         pendingVoiceBufferCount += 1
@@ -311,7 +320,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
 
         let maximumAttempts = 2
-        var builtGraph: BuiltAudioGraph?
+        var builtSession: BuiltSession?
         for attempt in 1...maximumAttempts {
             guard isCurrentConfigurationOperation(operationID) else {
                 logger(
@@ -321,16 +330,16 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 )
                 return false
             }
-            let telemetry = AudioGraphBuildTelemetry()
+            let telemetry = SessionBuildTelemetry(transport: transport)
             let recordStage: @Sendable (String) -> Void = { stage in
                 telemetry.record(stage: stage)
                 logStage(stage)
             }
-            let outcome: AudioEngineStartOutcome<BuiltAudioGraph> = engineStartCoordinator.run(
+            let outcome: AudioEngineStartOutcome<BuiltSession> = engineStartCoordinator.run(
                 operationID: operationID,
                 attempt: attempt,
                 work: { token in
-                    try self.buildAndStartAudioGraph(
+                    try self.buildAndStartSession(
                         deviceUID: deviceUID,
                         previousState: previousState,
                         elapsedMilliseconds: elapsedMilliseconds,
@@ -340,15 +349,15 @@ final class VirtualAudioOutput: @unchecked Sendable {
                     )
                 },
                 cleanup: {
-                    telemetry.tearDownOrphanedGraph()
+                    telemetry.tearDownOrphanedSession()
                 }
             )
             switch outcome {
             case .ready(let built):
-                builtGraph = built
+                builtSession = built
             case .failed(let error):
-                telemetry.tearDownOrphanedGraph()
-                if let failure = error as? AudioGraphConfigurationFailure {
+                telemetry.tearDownOrphanedSession()
+                if let failure = error as? SessionConfigurationFailure {
                     status = failure.status
                     logger(failure.log)
                 } else {
@@ -397,24 +406,21 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 status = LocalizedMessage("audio.output.selected_unavailable")
                 return false
             }
-            if builtGraph != nil {
+            if builtSession != nil {
                 break
             }
         }
 
-        guard let built = builtGraph else {
+        guard let built = builtSession else {
             status = LocalizedMessage("audio.output.selected_unavailable")
             return false
         }
 
-        let engine = built.engine
-        let player = built.player
         let device = built.device
         var accepted = false
         defer {
             if !accepted {
-                _ = RemoteBuddyTryStopAudioPlayerNode(player)
-                _ = RemoteBuddyTryStopAudioEngine(engine)
+                _ = transport.stopSession(deviceID: device.id)
             }
         }
         guard isCurrentConfigurationOperation(operationID) else {
@@ -425,24 +431,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
             return false
         }
 
-        logStage("start_player")
-        guard AudioPlayerNodeSafety.play(player) else {
-            status = LocalizedMessage("audio.output.selected_unavailable")
-            logger(
-                "AUDIO ERROR player_start_exception " +
-                    "queue=audio_output elapsed_ms=\(elapsedMilliseconds()) " +
-                    "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))}"
-            )
-            return false
-        }
-        self.engine = engine
-        self.player = player
+        activeDeviceID = device.id
+        resampler.reset()
+        nextPushDeadlineUptime = 0
         updateOutputState { $0.selectedDevice = device }
-        observeConfigurationChanges(for: engine)
         logStage("verify_output")
         refreshOutputStateOnEngineQueue()
         guard isReadyForVoicePlayback else {
-            // Capture before teardown clears the engine and selected/actual route.
             let snapshot = diagnosticSnapshot()
             logger(
                 "AUDIO CONFIGURE failed reason=verify_output queue=audio_output " +
@@ -459,24 +454,24 @@ final class VirtualAudioOutput: @unchecked Sendable {
         status = LocalizedMessage("audio.output.current_format", arguments: [BuddyMicrophoneDevicePolicy.displayName(for: device)])
         logger(
             "AUDIO READY target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))} " +
-                "elapsed_ms=\(elapsedMilliseconds()) " +
+                "transport=hal_direct elapsed_ms=\(elapsedMilliseconds()) " +
                 "queue=audio_output state={\(diagnosticState())}"
         )
         return true
     }
 
-    private func buildAndStartAudioGraph(
+    private func buildAndStartSession(
         deviceUID: String,
         previousState: String,
         elapsedMilliseconds: @escaping @Sendable () -> Int,
         recordStage: @escaping @Sendable (String) -> Void,
-        telemetry: AudioGraphBuildTelemetry,
+        telemetry: SessionBuildTelemetry,
         token: AudioEngineStartToken
-    ) throws -> BuiltAudioGraph {
+    ) throws -> BuiltSession {
         recordStage("enumerate_devices")
-        let availableDevices = CoreAudioDeviceCatalog.outputDevices()
+        let availableDevices = transport.availableDevices()
         guard let device = BuddyMicrophoneDevicePolicy.resolveOutputDevice(for: deviceUID, in: availableDevices) else {
-            throw AudioGraphConfigurationFailure(
+            throw SessionConfigurationFailure(
                 status: LocalizedMessage("audio.output.selected_unavailable"),
                 log: "AUDIO CONFIGURE failed reason=selected_device_unavailable " +
                     "queue=audio_output elapsed_ms=\(elapsedMilliseconds()) " +
@@ -484,12 +479,25 @@ final class VirtualAudioOutput: @unchecked Sendable {
             )
         }
         logger(
-            "AUDIO CONFIGURE begin queue=audio_output target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))} " +
+            "AUDIO CONFIGURE begin queue=audio_output transport=hal_direct " +
+                "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))} " +
                 "elapsed_ms=\(elapsedMilliseconds()) previous={\(previousState)}"
         )
+        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
+
+        recordStage("verify_direct_injection")
+        guard transport.supportsDirectInjection(deviceID: device.id) else {
+            throw SessionConfigurationFailure(
+                status: LocalizedMessage("audio.output.selected_unavailable"),
+                log: "AUDIO CONFIGURE failed reason=direct_injection_unsupported " +
+                    "queue=audio_output elapsed_ms=\(elapsedMilliseconds()) " +
+                    "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))}"
+            )
+        }
+        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
 
         recordStage("repair_audibility")
-        let audibilityRepair = CoreAudioDeviceCatalog.ensureVirtualAudioDeviceAudible(device)
+        let audibilityRepair = transport.repairAudibility(for: device)
         invalidateAudibilityCache()
         if audibilityRepair.applicable {
             logger(
@@ -504,7 +512,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
             )
         }
         guard audibilityRepair.isReady else {
-            throw AudioGraphConfigurationFailure(
+            throw SessionConfigurationFailure(
                 status: LocalizedMessage("audio.output.selected_unavailable"),
                 log: "AUDIO CONFIGURE failed reason=virtual_device_level_below_minimum " +
                     "queue=audio_output elapsed_ms=\(elapsedMilliseconds()) " +
@@ -513,46 +521,20 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
 
-        recordStage("build_graph")
-        let (engine, player) = try audioGraphFactory()
-        telemetry.recordGraph(engine: engine, player: player)
-        let attached = RemoteBuddyTryAttachAudioPlayer(engine, player)
-        recordStage("open_output_unit")
-        guard attached, let outputUnit = RemoteBuddyAudioEngineOutputUnit(engine) else {
-            throw AudioGraphConfigurationFailure(
-                status: LocalizedMessage("audio.output.core_audio_open_failed"),
-                log: "AUDIO CONFIGURE failed reason=no_output_unit queue=audio_output " +
-                    "elapsed_ms=\(elapsedMilliseconds()) target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))}"
-            )
-        }
-        recordStage("select_device")
-        let result = RemoteBuddySelectAudioUnitDevice(outputUnit, device.id)
-        guard result == noErr else {
-            throw AudioGraphConfigurationFailure(
-                status: LocalizedMessage("audio.output.select_failed", arguments: [String(result)]),
-                log: "AUDIO CONFIGURE failed reason=set_current_device " +
+        recordStage("start_session")
+        let startStatus = transport.startSession(deviceID: device.id)
+        guard startStatus == noErr else {
+            throw SessionConfigurationFailure(
+                status: LocalizedMessage("audio.output.select_failed", arguments: [String(startStatus)]),
+                log: "AUDIO CONFIGURE failed reason=direct_session_start " +
                     "queue=audio_output elapsed_ms=\(elapsedMilliseconds()) " +
                     "target={\(CoreAudioDeviceCatalog.deviceDiagnostic(device))} " +
-                    AppLogger.errorFields(domain: "os_status", code: Int(result))
+                    AppLogger.errorFields(domain: "os_status", code: Int(startStatus))
             )
         }
+        telemetry.recordStartedDevice(device.id)
         guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-
-        recordStage("connect_mixer")
-        guard RemoteBuddyTryConnectAudioPlayer(engine, player, sourceFormat) else {
-            throw AudioEngineSafety.Failure.objectiveCException
-        }
-        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-        recordStage("prepare_engine")
-        guard RemoteBuddyTryPrepareAudioEngine(engine) else {
-            throw AudioEngineSafety.Failure.objectiveCException
-        }
-        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-        recordStage("start_engine")
-        try AudioEngineSafety.start(engine)
-        guard !token.isCancelled else { throw AudioEngineStartError.cancelled }
-
-        return BuiltAudioGraph(engine: engine, player: player, device: device)
+        return BuiltSession(device: device)
     }
 
     var isReadyForVoicePlayback: Bool {
@@ -561,33 +543,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     var actualDevice: AudioDeviceInfo? {
         cachedOutputState.actualDevice
-    }
-
-    private func makeBuffer(samples: [Int16]) -> AVAudioPCMBuffer? {
-        guard !samples.isEmpty else { return nil }
-        guard let buffer = RemoteBuddyCreatePCMBuffer(sourceFormat, AVAudioFrameCount(samples.count)),
-              let channel = buffer.floatChannelData?[0]
-        else { return nil }
-
-        for index in samples.indices {
-            channel[index] = PCMNormalization.sample(samples[index])
-        }
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        return buffer
-    }
-
-    func makeSilenceBuffer(frameCount: Int) -> AVAudioPCMBuffer? {
-        guard frameCount > 0 else { return nil }
-        guard let buffer = RemoteBuddyCreatePCMBuffer(sourceFormat, AVAudioFrameCount(frameCount)),
-              let channels = buffer.floatChannelData
-        else { return nil }
-
-        let channelCount = Int(buffer.format.channelCount)
-        for channelIndex in 0..<channelCount {
-            channels[channelIndex].initialize(repeating: 0, count: frameCount)
-        }
-        buffer.frameLength = AVAudioFrameCount(frameCount)
-        return buffer
     }
 
     @discardableResult
@@ -605,11 +560,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
             return false
         }
         let chunks = VoicePlaybackQueueCapacity.chunks(samples)
-        let buffers = chunks.compactMap { makeBuffer(samples: $0) }
-        guard buffers.count == chunks.count else {
-            logRejectedWrite(reason: "buffer_creation_failed_or_oversized")
-            return false
-        }
         rejectedWriteLock.lock()
         let rejectedCount = rejectedWriteCount
         rejectedWriteCount = 0
@@ -629,18 +579,18 @@ final class VirtualAudioOutput: @unchecked Sendable {
         let lead = startup.leadSamples(
             delivery: deliveryGeneration, playback: generation, pending: pendingVoiceSampleCount, incoming: sampleCount
         )
-        pendingVoiceBufferCount += buffers.count
+        pendingVoiceBufferCount += chunks.count
         pendingVoiceSampleCount += sampleCount
         pendingStartupLeadSampleCount += lead
         if isPreRoll {
             pendingPreRollSampleCount += sampleCount
             preRollSampleBudget = max(preRollSampleBudget, pendingPreRollSampleCount)
         }
-        playbackCounters.scheduledBuffers += buffers.count
+        playbackCounters.scheduledBuffers += chunks.count
         playbackCounters.scheduledSamples += sampleCount
-        playbackCountersByDeliveryGeneration[deliveryGeneration, default: .init()].scheduledBuffers += buffers.count
+        playbackCountersByDeliveryGeneration[deliveryGeneration, default: .init()].scheduledBuffers += chunks.count
         playbackCountersByDeliveryGeneration[deliveryGeneration, default: .init()].scheduledSamples += sampleCount
-        pendingByDeliveryGeneration[deliveryGeneration, default: .init()].buffers += buffers.count
+        pendingByDeliveryGeneration[deliveryGeneration, default: .init()].buffers += chunks.count
         pendingByDeliveryGeneration[deliveryGeneration, default: .init()].samples += sampleCount
         playbackLock.unlock()
         engineQueue.async { [weak self] in
@@ -648,48 +598,144 @@ final class VirtualAudioOutput: @unchecked Sendable {
             self.playbackLock.lock()
             let isCurrent = generation == self.playbackGeneration
             self.playbackLock.unlock()
-            // A preceding stop or explicit flush already accounted for an interrupted buffer.
             guard isCurrent else { return }
-            guard let player = self.player else {
+            guard self.activeDeviceID != nil else {
                 self.stopOnEngineQueue()
                 return
             }
-            // Keep the lead out of voice delivery counters. FIFO scheduling and
-            // dataPlayedBack on the following voice buffer cover it during drain.
             if lead > 0 {
-                guard let silence = self.makeSilenceBuffer(frameCount: lead),
-                      AudioPlayerNodeSafety.schedule(player, buffer: silence, completion: { [weak self] _ in
-                          self?.scheduledStartupLeadDidFinish(sampleCount: lead, generation: generation)
-                      })
-                else {
-                    self.logger("AUDIO ERROR startup_schedule_failed")
-                    self.stopOnEngineQueue()
-                    self.notifyConfigurationChange()
-                    return
+                var remaining = lead
+                while remaining > 0 {
+                    let slice = min(remaining, VoicePlaybackQueueCapacity.maximumChunkSamples)
+                    self.queuedChunks.append(QueuedChunk(
+                        samples: nil,
+                        leadFrameCount: slice,
+                        generation: generation,
+                        deliveryGeneration: deliveryGeneration,
+                        isPreRoll: false
+                    ))
+                    remaining -= slice
                 }
                 self.logger("AUDIO PLAYBACK startup delivery=\(deliveryGeneration) lead_samples=\(lead) source_rate=16000")
             }
-            for (chunk, buffer) in zip(chunks, buffers) {
-                let scheduled = AudioPlayerNodeSafety.schedule(player, buffer: buffer) { [weak self] _ in
-                    self?.scheduledVoiceBufferDidFinish(sampleCount: chunk.count, generation: generation,
-                        deliveryGeneration: deliveryGeneration, isPreRoll: isPreRoll)
-                }
-                if !scheduled {
-                    AppLogger.shared.write("AUDIO ERROR schedule_exception")
-                    self.stopOnEngineQueue()
-                    self.notifyConfigurationChange()
-                    return
-                }
+            for chunk in chunks {
+                self.queuedChunks.append(QueuedChunk(
+                    samples: chunk,
+                    leadFrameCount: 0,
+                    generation: generation,
+                    deliveryGeneration: deliveryGeneration,
+                    isPreRoll: isPreRoll
+                ))
             }
+            self.ensurePacerTimerRunningOnEngineQueue()
+            self.pumpPacerOnEngineQueue()
         }
         return true
+    }
+
+    func ensurePacerTimerRunningOnEngineQueue() {
+        dispatchPrecondition(condition: .onQueue(engineQueue))
+        guard pacerTimer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: engineQueue)
+        timer.schedule(
+            deadline: .now() + Self.pacerIntervalSeconds,
+            repeating: Self.pacerIntervalSeconds,
+            leeway: .milliseconds(Self.pacerLeewayMilliseconds)
+        )
+        timer.setEventHandler { [weak self] in
+            self?.pumpPacerOnEngineQueue()
+        }
+        pacerTimer = timer
+        timer.resume()
+    }
+
+    func stopPacerTimerOnEngineQueue() {
+        dispatchPrecondition(condition: .onQueue(engineQueue))
+        pacerTimer?.cancel()
+        pacerTimer = nil
+    }
+
+    func pumpPacerOnEngineQueue() {
+        dispatchPrecondition(condition: .onQueue(engineQueue))
+        let now = uptime()
+
+        var finishedCount = 0
+        while finishedCount < inFlightChunks.count && inFlightChunks[finishedCount].completeAtUptime <= now {
+            let done = inFlightChunks[finishedCount]
+            finishedCount += 1
+            if done.isLead {
+                scheduledStartupLeadDidFinish(sampleCount: done.sampleCount, generation: done.generation)
+            } else {
+                scheduledVoiceBufferDidFinish(
+                    sampleCount: done.sampleCount,
+                    generation: done.generation,
+                    deliveryGeneration: done.deliveryGeneration,
+                    isPreRoll: done.isPreRoll
+                )
+            }
+        }
+        if finishedCount > 0 {
+            inFlightChunks.removeFirst(finishedCount)
+        }
+
+        var pushedThisTick = 0
+        while !queuedChunks.isEmpty,
+              pushedThisTick < Self.maxChunksPerTick,
+              (nextPushDeadlineUptime - now) < Self.maxLeadAheadSeconds {
+            let chunk = queuedChunks.removeFirst()
+            playbackLock.lock()
+            let isCurrent = chunk.generation == playbackGeneration
+            playbackLock.unlock()
+            guard isCurrent else { continue }
+            guard let deviceID = activeDeviceID else {
+                stopOnEngineQueue()
+                return
+            }
+            let pcmData: Data
+            let isLead: Bool
+            if let samples = chunk.samples {
+                pcmData = resampler.process(samples)
+                isLead = false
+            } else {
+                pcmData = BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: chunk.leadFrameCount)
+                isLead = true
+            }
+            let status = transport.pushPCM48kMonoInt16(deviceID: deviceID, data: pcmData)
+            guard status == noErr else {
+                logger(
+                    "AUDIO ERROR direct_push_failed " +
+                        AppLogger.errorFields(domain: "os_status", code: Int(status)) +
+                        " state={\(diagnosticState())}"
+                )
+                stopOnEngineQueue()
+                notifyConfigurationChange()
+                return
+            }
+            let duration = Double(chunk.frameCount) / Self.sourceSampleRate
+            let base = max(now, nextPushDeadlineUptime)
+            let endTime = base + duration
+            nextPushDeadlineUptime = endTime
+            inFlightChunks.append(InFlightChunk(
+                sampleCount: chunk.frameCount,
+                isLead: isLead,
+                completeAtUptime: endTime,
+                generation: chunk.generation,
+                deliveryGeneration: chunk.deliveryGeneration,
+                isPreRoll: chunk.isPreRoll
+            ))
+            pushedThisTick += 1
+        }
+
+        if queuedChunks.isEmpty && inFlightChunks.isEmpty {
+            stopPacerTimerOnEngineQueue()
+            nextPushDeadlineUptime = 0
+        }
     }
 
     var pendingPlaybackDuration: TimeInterval {
         playbackLock.lock()
         defer { playbackLock.unlock() }
-        let sampleRate = sourceFormat.sampleRate > 0 ? sourceFormat.sampleRate : 16_000
-        return Double(pendingVoiceSampleCount + pendingStartupLeadSampleCount) / sampleRate
+        return Double(pendingVoiceSampleCount + pendingStartupLeadSampleCount) / Self.sourceSampleRate
     }
 
     func stop() {
@@ -717,8 +763,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
     func audibilityHealthy(for device: AudioDeviceInfo?) -> Bool {
         guard let device else { return true }
-        return audibilityCache.value(for: device, at: uptime(), query: {
-            !CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: device).requiresAudibilityRepair
+        return audibilityCache.value(for: device, at: uptime(), query: { [transport] in
+            !transport.audibilitySnapshot(for: device).requiresAudibilityRepair
         }, changed: { [weak self] in self?.notifyConfigurationChange() })
     }
 
@@ -727,7 +773,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
     func stopOnEngineQueue() {
+        dispatchPrecondition(condition: .onQueue(engineQueue))
         invalidateAudibilityCache()
+        stopPacerTimerOnEngineQueue()
+        queuedChunks.removeAll()
+        inFlightChunks.removeAll()
+        resampler.reset()
+        nextPushDeadlineUptime = 0
         updateOutputState { $0.ready = false; $0.healthy = false; $0.engineRunning = false; $0.playerPlaying = false }
         playbackLock.lock()
         let interruptedContexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
@@ -743,9 +795,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
         preRollSampleBudget = 0
         playbackGeneration &+= 1
         pendingDrainLogContexts.removeAll()
-        // Same contract as flushPlayer: stopping answers the drain waiter exactly
-        // once, after the teardown below, instead of dropping it with the
-        // generation bump.
         let interruptedDrains = drainRequests
         drainRequests.removeAll(keepingCapacity: true)
         drainGeneration &+= 1
@@ -753,7 +802,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
         for context in interruptedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK interrupted \(context)")
         }
-        detachAudioGraph().stop()
+        if let deviceID = activeDeviceID {
+            activeDeviceID = nil
+            _ = transport.stopSession(deviceID: deviceID)
+        }
         updateOutputState {
             $0.selectedDevice = nil
             $0.actualDevice = nil
@@ -775,46 +827,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
         )
     }
 
-    private func detachAudioGraph() -> DetachedAudioGraph {
-        removeEngineConfigurationObserver()
-        let graph = DetachedAudioGraph(engine: engine, player: player)
-        engine = nil
-        player = nil
-        return graph
-    }
-
-    private func observeConfigurationChanges(for engine: AVAudioEngine) {
-        engineConfigurationGeneration &+= 1
-        let generation = engineConfigurationGeneration
-        engineConfigurationObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: nil
-        ) { [weak self, weak engine] _ in
-            self?.engineQueue.async { [weak self, weak engine] in
-                guard let self,
-                      let engine,
-                      self.engine === engine,
-                      self.engineConfigurationGeneration == generation
-                else { return }
-                self.refreshOutputStateOnEngineQueue()
-                self.logger(
-                    "AUDIO ENGINE configuration_changed generation=\(generation) " +
-                        "phase=observed result=pending queue=audio_output"
-                )
-                self.notifyConfigurationChange()
-            }
-        }
-    }
-
-    private func removeEngineConfigurationObserver() {
-        if let engineConfigurationObserver {
-            NotificationCenter.default.removeObserver(engineConfigurationObserver)
-            self.engineConfigurationObserver = nil
-        }
-        engineConfigurationGeneration &+= 1
-    }
-
     private var isPlaybackReady: Bool {
         let state = cachedOutputState
         return state.ready && VirtualAudioHealthPolicy.isPlaybackReady(
@@ -827,35 +839,27 @@ final class VirtualAudioOutput: @unchecked Sendable {
     private func refreshOutputStateOnEngineQueue() {
         dispatchPrecondition(condition: .onQueue(engineQueue))
         let selected = selectedDevice
-        let actual = currentOutputDevice()
-        let running = engine?.isRunning == true
-        let playing = player?.isPlaying == true
-        let audibility = CoreAudioDeviceCatalog.virtualAudioAudibilitySnapshot(for: selected)
+        let active = activeDeviceID != nil && activeDeviceID == selected?.id
+        let actual = active ? selected : nil
+        let audibility = selected.map { transport.audibilitySnapshot(for: $0) } ?? .init()
         if let selected {
             audibilityCache.record(!audibility.requiresAudibilityRepair, for: selected, at: uptime())
         }
-        let route = CoreAudioDeviceCatalog.routeDiagnostic()
+        let route = transport.routeDiagnostic()
         let healthy = VirtualAudioHealthPolicy.isConfigurationHealthy(
             hasSelectedDevice: selected != nil,
-            engineRunning: running,
-            playerPlaying: playing,
+            engineRunning: active,
+            playerPlaying: active,
             boundToSelectedDevice: selected?.id == actual?.id
         ) && !audibility.requiresAudibilityRepair
         updateOutputState {
             $0.actualDevice = actual
-            $0.engineRunning = running
-            $0.playerPlaying = playing
+            $0.engineRunning = active
+            $0.playerPlaying = active
             $0.ready = healthy
             $0.healthy = healthy
             $0.route = route
         }
-    }
-
-    private func currentOutputDevice() -> AudioDeviceInfo? {
-        guard let engine, let outputUnit = RemoteBuddyAudioEngineOutputUnit(engine) else { return nil }
-        var deviceID = AudioDeviceID(kAudioObjectUnknown)
-        guard RemoteBuddyReadAudioUnitDevice(outputUnit, &deviceID) else { return nil }
-        return CoreAudioDeviceCatalog.deviceInfo(for: deviceID)
     }
 
     private func logRejectedWrite(reason: String) {
@@ -874,7 +878,14 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
 #if DEBUG
-    func simulateReadyForTesting(device: AudioDeviceInfo) {
+    func simulateReadyForTesting(device: AudioDeviceInfo, installActiveDevice: Bool = false) {
+        if installActiveDevice {
+            engineQueue.sync {
+                activeDeviceID = device.id
+                resampler.reset()
+                nextPushDeadlineUptime = 0
+            }
+        }
         updateOutputState {
             $0.selectedDevice = device
             $0.actualDevice = device

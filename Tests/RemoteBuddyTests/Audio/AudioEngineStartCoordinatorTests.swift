@@ -34,7 +34,7 @@ private final class BlockingMockTransport: BuddyMicrophoneTransport, @unchecked 
 
     func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
     func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
+    func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
 }
 
 private final class LockedLogBox: @unchecked Sendable {

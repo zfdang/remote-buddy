@@ -12,7 +12,7 @@ if not source.is_file():
 
 build_driver = (root / 'scripts/build-driver.sh').read_text()
 build_package = (root / 'scripts/build-driver-package.sh').read_text()
-assert '-DkSampleRates=48000' in build_driver, 'build-driver.sh must pin -DkSampleRates=48000'
+assert '-DkSampleRates=16000' in build_driver, 'build-driver.sh must pin -DkSampleRates=16000'
 driver_version_match = re.search(r'CFBundleShortVersionString\s+([0-9]+\.[0-9]+\.[0-9]+)', build_driver)
 package_version_match = re.search(r'--version\s+([0-9]+\.[0-9]+\.[0-9]+)', build_package)
 assert driver_version_match and package_version_match and driver_version_match.group(1) == package_version_match.group(1), (
@@ -112,7 +112,7 @@ static void expect_fixed_device_sample_rate(AudioObjectID device_id) {
     );
     assert(status == kAudioHardwareNoError);
     assert(out_size == sizeof(Float64));
-    assert(rate == 48000.0);
+    assert(rate == 16000.0);
 
     AudioObjectPropertyAddress avail_addr = {
         kAudioDevicePropertyAvailableNominalSampleRates,
@@ -146,9 +146,9 @@ static void expect_fixed_device_sample_rate(AudioObjectID device_id) {
     );
     assert(status == kAudioHardwareNoError);
     assert(out_size == sizeof(AudioValueRange));
-    assert(ranges[0].mMinimum == 48000.0 && ranges[0].mMaximum == 48000.0);
+    assert(ranges[0].mMinimum == 16000.0 && ranges[0].mMaximum == 16000.0);
 
-    Float64 rejected_rates[] = { 16000.0, 44100.0 };
+    Float64 rejected_rates[] = { 44100.0, 48000.0 };
     for (size_t i = 0; i < sizeof(rejected_rates) / sizeof(rejected_rates[0]); ++i) {
         Float64 bad_rate = rejected_rates[i];
         status = BlackHole_SetPropertyData(
@@ -164,7 +164,7 @@ static void expect_fixed_device_sample_rate(AudioObjectID device_id) {
         assert(status == kAudioHardwareIllegalOperationError);
     }
 
-    Float64 valid_rate = 48000.0;
+    Float64 valid_rate = 16000.0;
     status = BlackHole_SetPropertyData(
         gAudioServerPlugInDriverRef,
         device_id,
@@ -190,7 +190,7 @@ static void expect_fixed_device_sample_rate(AudioObjectID device_id) {
         &rate
     );
     assert(status == kAudioHardwareNoError);
-    assert(rate == 48000.0);
+    assert(rate == 16000.0);
 }
 
 static void expect_fixed_stream_sample_rate(AudioObjectID stream_id) {
@@ -223,7 +223,7 @@ static void expect_fixed_stream_sample_rate(AudioObjectID stream_id) {
         );
         assert(status == kAudioHardwareNoError);
         assert(out_size == sizeof(AudioStreamBasicDescription));
-        assert(fmt.mSampleRate == 48000.0);
+        assert(fmt.mSampleRate == 16000.0);
 
         AudioObjectPropertyAddress avail_addr = {
             avail_selectors[s],
@@ -257,11 +257,11 @@ static void expect_fixed_stream_sample_rate(AudioObjectID stream_id) {
         );
         assert(status == kAudioHardwareNoError);
         assert(out_size == sizeof(AudioStreamRangedDescription));
-        assert(ranged[0].mFormat.mSampleRate == 48000.0);
-        assert(ranged[0].mSampleRateRange.mMinimum == 48000.0);
-        assert(ranged[0].mSampleRateRange.mMaximum == 48000.0);
+        assert(ranged[0].mFormat.mSampleRate == 16000.0);
+        assert(ranged[0].mSampleRateRange.mMinimum == 16000.0);
+        assert(ranged[0].mSampleRateRange.mMaximum == 16000.0);
 
-        Float64 rejected_rates[] = { 16000.0, 44100.0 };
+        Float64 rejected_rates[] = { 44100.0, 48000.0 };
         for (size_t i = 0; i < sizeof(rejected_rates) / sizeof(rejected_rates[0]); ++i) {
             AudioStreamBasicDescription bad_fmt = fmt;
             bad_fmt.mSampleRate = rejected_rates[i];
@@ -303,7 +303,7 @@ static void expect_fixed_stream_sample_rate(AudioObjectID stream_id) {
             &check_fmt
         );
         assert(status == kAudioHardwareNoError);
-        assert(check_fmt.mSampleRate == 48000.0);
+        assert(check_fmt.mSampleRate == 16000.0);
     }
 }
 #endif
@@ -520,7 +520,8 @@ int main(void) {
                 '-DkDevice_HasOutput=false',
                 '-DkDevice2_HasInput=false',
                 '-DkDevice2_HasOutput=false',
-                '-DkSampleRates=48000',
+                '-DkSampleRates=16000',
+                '-DkDefault_SampleRate=16000.0',
             ]
         sources = [harness]
         if not formatted:

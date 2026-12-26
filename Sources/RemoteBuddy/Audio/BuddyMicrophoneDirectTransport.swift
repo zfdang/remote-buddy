@@ -25,90 +25,23 @@ struct BuddyMicrophoneTelemetry: Equatable, Sendable {
     let readerActive: Bool
 }
 
-/// Exact 3x polyphase FIR resampler (16 kHz mono Int16 -> 48 kHz mono Int16).
-/// Uses a 21-tap Hann-windowed sinc lowpass filter (cutoff ~7.2 kHz @ 48 kHz)
-/// split into 3 normalized 7-tap branches for unity DC gain and minimal CPU cost.
-struct BuddyMicrophoneResampler {
-    private static let factor = 3
-    private static let tapsPerPhase = 7
-    private static let totalTaps = factor * tapsPerPhase
-    private static let historyCount = tapsPerPhase - 1
-
-    private static let phases: [[Double]] = {
-        let cutoff = 7_200.0 / 48_000.0 // cycles per sample at 48 kHz
-        let center = Double(totalTaps - 1) / 2.0
-        var h = [Double](repeating: 0, count: totalTaps)
-        for n in 0..<totalTaps {
-            let x = Double(n) - center
-            let sinc: Double
-            if abs(x) < 1e-12 {
-                sinc = 2.0 * cutoff
-            } else {
-                sinc = sin(2.0 * Double.pi * cutoff * x) / (Double.pi * x)
-            }
-            let window = 0.5 - 0.5 * cos(2.0 * Double.pi * Double(n) / Double(totalTaps - 1))
-            h[n] = sinc * window
-        }
-        var branches = [[Double]](repeating: [Double](repeating: 0, count: tapsPerPhase), count: factor)
-        for p in 0..<factor {
-            var sum = 0.0
-            for k in 0..<tapsPerPhase {
-                let coeff = h[p + k * factor]
-                branches[p][k] = coeff
-                sum += coeff
-            }
-            if abs(sum) > 1e-12 {
-                for k in 0..<tapsPerPhase {
-                    branches[p][k] /= sum
-                }
-            }
-        }
-        return branches
-    }()
-
-    private var history = [Double](repeating: 0, count: historyCount)
-
-    mutating func reset() {
-        for index in history.indices {
-            history[index] = 0
-        }
-    }
-
-    mutating func process(_ input: [Int16]) -> Data {
-        guard !input.isEmpty else { return Data() }
-        let outSampleCount = input.count * Self.factor
-        var data = Data(count: outSampleCount * MemoryLayout<Int16>.size)
+/// Encodes 16 kHz mono Int16 PCM directly for the fixed 16 kHz virtual microphone driver.
+enum BuddyMicrophonePCMPayload {
+    static func encode(samples: [Int16]) -> Data {
+        guard !samples.isEmpty else { return Data() }
+        var data = Data(count: samples.count * MemoryLayout<Int16>.size)
         data.withUnsafeMutableBytes { rawBuffer in
             guard let outPtr = rawBuffer.bindMemory(to: Int16.self).baseAddress else { return }
-            var outIndex = 0
-            for sample in input {
-                let current = Double(sample)
-                // Order oldest->newest across history (6 samples) + current sample (index 6).
-                for p in 0..<Self.factor {
-                    let coeffs = Self.phases[p]
-                    var acc = coeffs[0] * current
-                    for k in 0..<Self.historyCount {
-                        acc += coeffs[k + 1] * history[Self.historyCount - 1 - k]
-                    }
-                    let rounded = acc.rounded()
-                    let clamped = max(Double(Int16.min), min(Double(Int16.max), rounded))
-                    outPtr[outIndex] = Int16(clamped).littleEndian
-                    outIndex += 1
-                }
-                if Self.historyCount > 1 {
-                    for index in 0..<(Self.historyCount - 1) {
-                        history[index] = history[index + 1]
-                    }
-                }
-                history[Self.historyCount - 1] = current
+            for index in samples.indices {
+                outPtr[index] = samples[index].littleEndian
             }
         }
         return data
     }
 
-    static func silencePCMData(sourceSampleCount: Int) -> Data {
-        guard sourceSampleCount > 0 else { return Data() }
-        return Data(count: sourceSampleCount * factor * MemoryLayout<Int16>.size)
+    static func silence(frameCount: Int) -> Data {
+        guard frameCount > 0 else { return Data() }
+        return Data(count: frameCount * MemoryLayout<Int16>.size)
     }
 }
 
@@ -121,7 +54,7 @@ protocol BuddyMicrophoneTransport: Sendable {
     func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
     func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
     func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus
+    func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus
     func telemetry(deviceID: AudioDeviceID) -> BuddyMicrophoneTelemetry?
 }
 
@@ -193,7 +126,7 @@ struct CoreAudioBuddyMicrophoneTransport: BuddyMicrophoneTransport {
         sendSessionCommand(.flush, deviceID: deviceID, sessionToken: sessionToken)
     }
 
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
+    func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
         guard deviceID != AudioDeviceID(kAudioObjectUnknown), deviceID != 0 else {
             return kAudioHardwareBadObjectError
         }

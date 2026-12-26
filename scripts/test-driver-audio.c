@@ -206,7 +206,7 @@ static void testSessionRestartDuringRead(Float64 sampleRate, UInt32 queued, unsi
     assert(!sessionRestartsDuringCopy);
     assert(gActiveRing->shortReads == 0 && gActiveRing->droppedFrames == 0 && gActiveRing->lastInputTime == 0);
     expectFrames(170, 20000 + 320 * (restarts - 1), 320, 320);
-    gDevice_SampleRate = 48000.0;
+    gDevice_SampleRate = 16000.0;
     sessionControl(kBuddyMicSessionControl_Stop);
     stop(kObjectID_Device);
 }
@@ -221,7 +221,7 @@ static void testSlowReader(Float64 sampleRate) {
     const UInt64 retained = (UInt64)(sampleRate * 0.04) + 512 + 256;
     expectFrames(0, kRing_Buffer_Frame_Size - retained, 256, 256);
     assert(gActiveRing->droppedFrames == kRing_Buffer_Frame_Size - retained);
-    gDevice_SampleRate = 48000.0;
+    gDevice_SampleRate = 16000.0;
     sessionControl(kBuddyMicSessionControl_Stop);
     stop(kObjectID_Device);
 }
@@ -425,14 +425,14 @@ static void testReaderBoundary(void) {
 static void testSharedClock(void) {
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
-    const Float64 ticks = 1e9 * tb.denom / tb.numer / 48000.;
+    const Float64 ticks = 1e9 * tb.denom / tb.numer / 16000.;
     gDevice_HostTicksPerFrame = ticks;
     gDevice_AdjustedTicksPerFrame = ticks * 1.01;
     publish_clock_interval();
     start(kObjectID_Device);
     Float64 sample;
     UInt64 host, seed;
-    testHostTime += (UInt64)(ticks * 48000 * 1.2);
+    testHostTime += (UInt64)(ticks * 16000 * 3.6);
     assert(!BlackHole_GetZeroTimeStamp(driver, kObjectID_Device, 1, &sample, &host, &seed));
     assert(sample == 3 * kDevice_RingBufferSize);
     const UInt64 first = host;
@@ -509,9 +509,9 @@ static void testSessionTokenOwnership(void) {
 
 int main(void) {
     driver = gAudioServerPlugInDriverRef;
-    assert(gDevice_SampleRate == 48000.0);
+    assert(gDevice_SampleRate == 16000.0);
     assert(kDevice_SampleRatesSize == 1);
-    assert(kDevice_SampleRates[0] == 48000.0);
+    assert(kDevice_SampleRates[0] == 16000.0);
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationReadInput, true);
     expectOperation(kObjectID_Device, kAudioServerPlugInIOOperationWriteMix, false);
     testControlLists();

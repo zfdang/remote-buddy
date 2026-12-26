@@ -117,7 +117,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
     private let sessionTokenLock = NSLock()
     private var nextSessionToken: UInt64 = 0
     private var latestSessionToken: UInt64 = 0
-    var resampler = BuddyMicrophoneResampler()
     var queuedChunks: [QueuedChunk] = []
     var inFlightChunks: [InFlightChunk] = []
     var pacerTimer: DispatchSourceTimer?
@@ -474,7 +473,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
 
         activeDeviceID = device.id
         activeSessionToken = sessionToken
-        resampler.reset()
         nextPushDeadlineUptime = 0
         updateOutputState { $0.selectedDevice = device; $0.lastTelemetry = nil }
         logStage("verify_output")
@@ -737,13 +735,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
             let pcmData: Data
             let isLead: Bool
             if let samples = chunk.samples {
-                pcmData = resampler.process(samples)
+                pcmData = BuddyMicrophonePCMPayload.encode(samples: samples)
                 isLead = false
             } else {
-                pcmData = BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: chunk.leadFrameCount)
+                pcmData = BuddyMicrophonePCMPayload.silence(frameCount: chunk.leadFrameCount)
                 isLead = true
             }
-            let status = transport.pushPCM48kMonoInt16(
+            let status = transport.pushPCM16kMonoInt16(
                 deviceID: deviceID,
                 sessionToken: sessionToken,
                 data: pcmData
@@ -829,7 +827,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
         stopPacerTimerOnEngineQueue()
         queuedChunks.removeAll()
         inFlightChunks.removeAll()
-        resampler.reset()
         nextPushDeadlineUptime = 0
         updateOutputState { $0.ready = false; $0.healthy = false; $0.engineRunning = false; $0.playerPlaying = false }
         playbackLock.lock()
@@ -944,7 +941,6 @@ final class VirtualAudioOutput: @unchecked Sendable {
             engineQueue.sync {
                 activeDeviceID = device.id
                 activeSessionToken = token
-                resampler.reset()
                 nextPushDeadlineUptime = 0
             }
         }

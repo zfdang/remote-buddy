@@ -181,7 +181,6 @@ extension VirtualAudioOutput {
             self.stopPacerTimerOnEngineQueue()
             self.queuedChunks.removeAll()
             self.inFlightChunks.removeAll()
-            self.resampler.reset()
             self.nextPushDeadlineUptime = 0
             guard let deviceID = self.activeDeviceID, let sessionToken = self.activeSessionToken else { return }
             let status = self.transport.flushSession(deviceID: deviceID, sessionToken: sessionToken)

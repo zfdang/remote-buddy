@@ -34,7 +34,7 @@ xcrun clang -arch "$BUILD_ARCH" -mmacosx-version-min=14.0 -bundle -O2 -Werror=fo
     '-DkDevice_Name="Remote Buddy Mic"' \
     -DkDevice_HasInput=true -DkDevice_HasOutput=false \
     -DkDevice2_HasInput=false -DkDevice2_HasOutput=false \
-    -DkNumber_Of_Channels=2 -DkHas_Driver_Name_Format=0 -DkSampleRates=48000 \
+    -DkNumber_Of_Channels=2 -DkHas_Driver_Name_Format=0 -DkSampleRates=16000 -DkDefault_SampleRate=16000.0 \
     "$source/BlackHole/BlackHole.c" -o "$driver/Contents/MacOS/RemoteBuddyMic"
 cp "$source/BlackHole/BlackHole.plist" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable RemoteBuddyMic' "$driver/Contents/Info.plist"

@@ -56,7 +56,7 @@ private final class RecordingMockTransport: BuddyMicrophoneTransport, @unchecked
         return noErr
     }
 
-    func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
+    func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
         lock.lock()
         let status = pushStatus
         pushTokens.append(sessionToken)
@@ -260,35 +260,21 @@ struct VoicePlaybackCapacityTests {
         #expect(pending.appendPreservingOrder([1, 2, 3]) == (accepted: true, overflowSamples: 3))
     }
 
-    @Test func resamplerPreservesLengthSilenceDCAndClamps() {
-        #expect(BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: 0).isEmpty)
-        #expect(BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: -1).isEmpty)
-        let silence = BuddyMicrophoneResampler.silencePCMData(sourceSampleCount: 320)
-        #expect(silence.count == 320 * 3 * MemoryLayout<Int16>.size)
+    @Test func pcmPayloadEncodesLittleEndianInt16AndSilenceDirectly() {
+        #expect(BuddyMicrophonePCMPayload.encode(samples: []).isEmpty)
+        #expect(BuddyMicrophonePCMPayload.silence(frameCount: 0).isEmpty)
+        #expect(BuddyMicrophonePCMPayload.silence(frameCount: -1).isEmpty)
+        let silence = BuddyMicrophonePCMPayload.silence(frameCount: 320)
+        #expect(silence.count == 320 * MemoryLayout<Int16>.size)
         #expect(silence.allSatisfy { $0 == 0 })
 
-        var resampler = BuddyMicrophoneResampler()
-        let dc = Array(repeating: Int16(12_345), count: 64)
-        let output = resampler.process(dc)
-        #expect(output.count == dc.count * 3 * MemoryLayout<Int16>.size)
-        let samples = output.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)).map(Int16.init(littleEndian:)) }
-        // After the 7-sample FIR warm-up, every output sample must match DC within 1 LSB.
-        for sample in samples.dropFirst(24) {
-            #expect(abs(Int(sample) - 12_345) <= 1)
+        let input: [Int16] = [0, 1, -1, 12_345, -12_345, Int16.max, Int16.min]
+        let encoded = BuddyMicrophonePCMPayload.encode(samples: input)
+        #expect(encoded.count == input.count * MemoryLayout<Int16>.size)
+        let decoded = encoded.withUnsafeBytes {
+            Array($0.bindMemory(to: Int16.self)).map(Int16.init(littleEndian:))
         }
-
-        resampler.reset()
-        let zeroed = resampler.process([0])
-        let zeroSamples = zeroed.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)).map(Int16.init(littleEndian:)) }
-        #expect(zeroSamples == [0, 0, 0])
-
-        let extreme = resampler.process(Array(repeating: Int16.max, count: 16))
-        let extremeSamples = extreme.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)).map(Int16.init(littleEndian:)) }
-        #expect(extremeSamples.count == 48)
-        // Windowed sinc filters can have bounded negative ringing during a full-scale step transient,
-        // but must never wrap negative near Int16.min or overshoot after settling.
-        #expect(extremeSamples.allSatisfy { $0 > -4_000 && $0 <= Int16.max })
-        #expect(extremeSamples.dropFirst(24).allSatisfy { abs(Int($0) - Int(Int16.max)) <= 1 })
+        #expect(decoded == input)
     }
 
     @Test func directTransportRejectsUnsupportedDriverAndCompletesPacedDrain() async {
@@ -323,8 +309,8 @@ struct VoicePlaybackCapacityTests {
 
         #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 1))
         queue.sync {}
-        // First pump pushes 2 chunks (320 lead + 320 lead = 640 source samples = 1920 @ 48k).
-        #expect(transport.totalPushedSamples == 640 * 3)
+        // First pump pushes 2 chunks (320 lead + 320 lead = 640 source samples @ 16k).
+        #expect(transport.totalPushedSamples == 640)
 
         var drainOutcome: VirtualAudioDrainOutcome?
         output.endSessionAfterDraining(source: "test", maximumDelay: nil) { outcome in
@@ -334,7 +320,7 @@ struct VoicePlaybackCapacityTests {
         // Advance through the remaining 320-sample voice chunk and completion window.
         clock.advance(by: 0.045)
         queue.sync { output.pumpPacerOnEngineQueue() }
-        #expect(transport.totalPushedSamples == 960 * 3)
+        #expect(transport.totalPushedSamples == 960)
 
         clock.advance(by: 0.040)
         queue.sync { output.pumpPacerOnEngineQueue() }
@@ -386,7 +372,7 @@ struct VoicePlaybackCapacityTests {
             }
 
             func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
-            func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
+            func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus { noErr }
             var attemptCount: Int { attempts.current }
             func didStop() -> Bool { stopped.wait(timeout: .now() + 0.3) == .success }
         }
@@ -432,7 +418,7 @@ struct VoicePlaybackCapacityTests {
             func startSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
             func stopSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
             func flushSession(deviceID: AudioDeviceID, sessionToken: UInt64) -> OSStatus { noErr }
-            func pushPCM48kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
+            func pushPCM16kMonoInt16(deviceID: AudioDeviceID, sessionToken: UInt64, data: Data) -> OSStatus {
                 if writes.increment() == 3 {
                     // Simulate an 80 ms synchronous HAL stall before the final 20 ms block is accepted.
                     clock.advance(by: 0.080)

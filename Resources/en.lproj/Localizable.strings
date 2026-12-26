@@ -935,7 +935,6 @@
 
 "common_phrases.key.ok" = "OK";
 
-
 "voice_button.status.cleanup_failed" = "Could not release the voice shortcut. Restore Accessibility permission and try again.";
 
 "button_mapping.error.filter_unavailable" = "Button mapping paused because remote button input could not be captured. Recheck input permissions or reconnect the remote to retry.";

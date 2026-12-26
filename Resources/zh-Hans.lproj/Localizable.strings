@@ -932,7 +932,6 @@
 
 "common_phrases.key.ok" = "确定";
 
-
 "onboarding.voice_tool.guide.screenshot.doubao_input_microphone" = "在豆包输入法 → 语音输入 → 麦克风中，选「自动检测」，即可交替使用键盘和遥控器输入。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.screenshot.weixin_input_microphone" = "在微信输入法 → 语音输入 → 麦克风中，优先选「自动检测」。没有此选项时，选 Remote Buddy Mic。";
 "onboarding.voice_tool.guide.screenshot.bageshuo_input_microphone" = "网易叭哥说：在设置 → 常规 → 麦克风中，优先选「自动检测」或「自动选择」；没有自动选项时，选 Remote Buddy Mic。";

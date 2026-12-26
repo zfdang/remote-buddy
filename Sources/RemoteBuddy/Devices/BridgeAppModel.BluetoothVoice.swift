@@ -481,13 +481,6 @@ extension BridgeAppModel {
             enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
             return
         }
-        if case .closing(identifier) = smartToggle.phase,
-           smartToggle.restartsAfterClose,
-           stop.reason == .localStop,
-           stop.localCloseRequested {
-            restartHandsFreeAfterClose(bridge: bridge, identifier: identifier)
-            return
-        }
         if case .handsFreeActive(identifier) = smartToggle.phase,
            bridge.prefersCaptureModeMicrophoneOpen,
            stop.reason == .remoteNotification,
@@ -514,7 +507,7 @@ extension BridgeAppModel {
            smartToggle.observedVirtualMicClientActive,
            let stoppedAt = smartToggle.virtualMicClientStoppedAt,
            stop.at - stoppedAt >= Self.virtualMicClientStoppedDebounce,
-           isVoiceToolReadingMicrophone() == false {
+           isCompanionVirtualMicInputRunning() == false {
             virtualMicClientAlreadyStopped = true
         } else {
             virtualMicClientAlreadyStopped = false
@@ -1125,11 +1118,6 @@ extension BridgeAppModel {
               smartToggle.reopenTimer == nil
         else { return }
         enterG9N9NSmartToggleAwaitingReopen(bridge: bridge, identifier: identifier)
-    }
-
-    func bluetoothBridgeShouldHoldRemoteOpenRequest(_ bridge: BluetoothRemoteBridge) -> Bool {
-        guard let identifier = bridge.deviceIdentifier else { return false }
-        return handleVoiceKeyPressForWatchedTool(bridge: bridge, bridgeID: identifier)
     }
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {

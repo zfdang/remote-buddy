@@ -88,15 +88,6 @@ final class VoiceTapSessionController {
         return max(10, drainTimeout + startPulses + tapDuration + startDelay + retries + 1)
     }
 
-    /// The start tap of the current session has at least been pressed.
-    var hasBegunStartTap: Bool {
-        switch phase {
-        case .active: return true
-        case .starting: return startSequenceBegan
-        case .idle, .draining, .stopping: return false
-        }
-    }
-
     /// Key-release recovery alone must not keep the audio device running.
     var hasPendingAudioSession: Bool {
         phase != .idle || !pendingVoices.isEmpty

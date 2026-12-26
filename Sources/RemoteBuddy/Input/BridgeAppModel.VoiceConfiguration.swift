@@ -83,12 +83,8 @@ extension BridgeAppModel {
             validateStop: { [weak self] in
                 guard let self else { return true }
                 let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
-                guard resolvedTapTarget?.isAppNative == true else {
-                    guard self.currentVoiceToolRecordingMonitor()?.toolHasAlreadyStopped() == true else { return true }
-                    AppLogger.shared.write("VOICE TAP stop_skipped reason=voice_tool_already_stopped")
-                    return false
-                }
-                guard let target = startTarget ?? resolvedTapTarget?.pinnedApplicationTarget
+                guard resolvedTapTarget?.isAppNative == true,
+                      let target = startTarget ?? resolvedTapTarget?.pinnedApplicationTarget
                 else { return true }
                 guard self.applicationIntegrationController.isCurrentVoiceInputTarget(target) else {
                     AppLogger.shared.write("VOICE TAP stop_skipped reason=target_changed")
@@ -100,9 +96,6 @@ extension BridgeAppModel {
             setTriggerPressed: { [weak self, trigger = voiceTapTrigger] pressed in
                 let submitted = trigger.setPressed(pressed)
                 if pressed {
-                    if submitted, case .starting? = self?.voiceTapSession.phase {
-                        self?.currentVoiceToolRecordingMonitor()?.noteStartTap()
-                    }
                     self?.completeApplicationIntegrationVoiceTrigger(started: submitted)
                     let resolvedTapTarget = self?.voiceTapSession.activeTarget ?? self?.voiceSession.activeVoiceTarget
                     if submitted, resolvedTapTarget?.isAppNative != true {

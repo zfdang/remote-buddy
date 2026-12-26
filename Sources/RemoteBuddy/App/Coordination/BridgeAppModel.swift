@@ -327,10 +327,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     let rc003VoiceExtension: RC003VoiceExtensionController
     let smartToggle = G9N9NSmartToggleController()
     var companionInputRunningOverride: (() -> Bool?)?
-    /// Use `currentVoiceToolRecordingMonitor()`, which follows the selected voice tool.
-    var voiceToolRecordingMonitor: VoiceToolRecordingMonitor?
-    /// Set when the app starts, so that tests never read live audio state.
-    var makeVoiceToolRecordingMonitor: ((_ bundleIdentifier: String) -> VoiceToolRecordingMonitor)?
     var scheduleSmartToggle: OperationScheduler = ScheduledOperation.mainQueue
     var voiceSilenceNoticeTracker = VoiceSilenceNoticeTracker()
     lazy var voiceSilenceNoticeController = VoiceSilenceNoticeController()
@@ -530,9 +526,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     func startIfNeeded() {
         guard !started else { return }
         started = true
-        makeVoiceToolRecordingMonitor = {
-            VoiceToolRecordingMonitor(probe: VoiceToolRecordingProbe(bundleIdentifier: $0))
-        }
         applicationIntegrationController.start()
         startAudioSubsystem()
         applyHIDSettings()

@@ -1910,4 +1910,32 @@ extension BluetoothLifecycleTests {
             #expect(model.hidStatus.key == "button_mapping.status.disabled")
         }
     }
+
+    @Test func needsReapplyClearsAppliedFamiliesWhenConfigurationChanges() {
+        let defaults = EphemeralUserDefaults()
+        var xiaomiMappings: [HIDUsageMapping] = []
+        let mapper = RemoteHIDKeyMapper(
+            serviceProvider: {
+                [
+                    RemoteHIDMappingService(
+                        registryID: 1201,
+                        locationID: 111,
+                        hasVirtualNamePrefix: false,
+                        family: .xiaomi,
+                        readMappings: { xiaomiMappings },
+                        setMappings: { xiaomiMappings = $0; return true }
+                    ),
+                ]
+            },
+            recoveryDefaults: defaults,
+            bootID: "needs-reapply-config-mismatch"
+        )
+
+        #expect(mapper.apply(suppressPowerKey: true, neutralizeVoiceKey: false))
+        #expect(mapper.appliedFamilies == [.xiaomi])
+
+        // Requesting a different configuration must report needsReapply=true and clear stale appliedFamilies.
+        #expect(mapper.needsReapply(suppressPowerKey: true, neutralizeVoiceKey: true))
+        #expect(mapper.appliedFamilies.isEmpty)
+    }
 }

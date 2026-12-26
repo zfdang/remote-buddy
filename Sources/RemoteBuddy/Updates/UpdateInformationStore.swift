@@ -198,9 +198,10 @@ enum UpdateReleaseNotes {
               url.host?.lowercased() == "github.com",
               url.port == nil,
               url.user == nil,
-              url.password == nil
+              url.password == nil,
+              !url.pathComponents.contains("..")
         else { return false }
-        return url.path.lowercased().hasPrefix("/zfdang/remote-buddy/releases/")
+        return url.standardized.path.lowercased().hasPrefix("/zfdang/remote-buddy/releases/")
     }
 
     static func parseManifest(data: Data) throws -> UpdateManifestSnapshot {
@@ -427,15 +428,27 @@ final class UpdateInformationStore: ObservableObject {
         request.setValue("RemoteBuddy-macOS/1.0", forHTTPHeaderField: "User-Agent")
 
         do {
-            let (data, response) = try await session.data(for: request)
+            let (bytes, response) = try await session.bytes(for: request)
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 200,
                   let finalURL = http.url,
                   finalURL.scheme?.lowercased() == "https",
-                  finalURL.host?.lowercased() == "remote.zfdang.com",
-                  data.count <= UpdateReleaseNotes.maxManifestBytes
+                  finalURL.host?.lowercased() == "remote.zfdang.com"
             else {
                 return nil
+            }
+            if http.expectedContentLength > Int64(UpdateReleaseNotes.maxManifestBytes) {
+                return nil
+            }
+            var data = Data()
+            if http.expectedContentLength > 0 {
+                data.reserveCapacity(Int(http.expectedContentLength))
+            }
+            for try await byte in bytes {
+                guard data.count < UpdateReleaseNotes.maxManifestBytes else {
+                    return nil
+                }
+                data.append(byte)
             }
             return try UpdateReleaseNotes.parseManifest(data: data)
         } catch {

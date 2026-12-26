@@ -402,6 +402,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var hidMappingRecoveryAttempt = 0
     var hidMappingRecoveryExhaustedLogged = false
     var hidVerificationRecoveryAttempt = 0
+    var hidVerificationRecoveryExhaustedLogged = false
     var hidMappingRecoveryGeneration: UInt64 = 0
     lazy var audioHardwareListener = Self.makeAudioHardwareListener(owner: self)
 

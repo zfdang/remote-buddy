@@ -764,4 +764,26 @@ struct ReleaseNotesAssetTests {
         #expect(RemoteBuddyAppDelegate.UpdateCheckPurpose.userInitiated.triggersInteractiveCheck)
         #expect(!RemoteBuddyAppDelegate.UpdateCheckPurpose.userInitiated.usesInformationTimeout)
     }
+
+    @Test func isTrustedReleasesURLRejectsPathTraversalAndUntrustedHosts() throws {
+        func makeURL(scheme: String = "https", host: String = "github.com", percentEncodedPath: String) throws -> URL {
+            var components = URLComponents()
+            components.scheme = scheme
+            components.host = host
+            components.percentEncodedPath = percentEncodedPath
+            return try #require(components.url)
+        }
+
+        let validTag = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
+        let traversalRaw = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/../../other/repo")
+        let traversalEncoded = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/%2e%2e/%2e%2e/other/repo")
+        let wrongHost = try makeURL(host: "example.com", percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
+        let httpScheme = try makeURL(scheme: "http", percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
+
+        #expect(UpdateReleaseNotes.isTrustedReleasesURL(validTag))
+        #expect(!UpdateReleaseNotes.isTrustedReleasesURL(traversalRaw))
+        #expect(!UpdateReleaseNotes.isTrustedReleasesURL(traversalEncoded))
+        #expect(!UpdateReleaseNotes.isTrustedReleasesURL(wrongHost))
+        #expect(!UpdateReleaseNotes.isTrustedReleasesURL(httpScheme))
+    }
 }

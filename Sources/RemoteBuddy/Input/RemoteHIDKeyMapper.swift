@@ -394,9 +394,16 @@ final class RemoteHIDKeyMapper {
             resetAppliedState()
             return false
         case .needsReapply:
-            appliedFamilies = appliedConfiguration.map {
-                Self.fullyAppliedFamilies(in: services, appliedRegistryIDs: $0.serviceRegistryIDs)
-            } ?? []
+            if let applied = appliedConfiguration,
+               applied.suppressPowerKey == suppressPowerKey,
+               applied.neutralizeVoiceKey == neutralizeVoiceKey {
+                appliedFamilies = Self.fullyAppliedFamilies(
+                    in: services,
+                    appliedRegistryIDs: applied.serviceRegistryIDs
+                )
+            } else {
+                appliedFamilies = []
+            }
             return true
         }
     }

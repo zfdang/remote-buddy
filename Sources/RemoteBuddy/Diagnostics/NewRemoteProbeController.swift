@@ -1850,7 +1850,7 @@ extension NewRemoteProbeController: CBCentralManagerDelegate, CBPeripheralDelega
                 bleMetadata.pnpProductVersion = info.productVersion.map { String(format: "0x%04X", $0) }
             }
         case "2A19":
-            if let level = data.first {
+            if let level = data.first, level <= 100 {
                 bleMetadata.batteryLevelPercent = Int(level)
             }
         default:

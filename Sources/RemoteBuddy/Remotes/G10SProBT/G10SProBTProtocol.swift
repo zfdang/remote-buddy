@@ -40,7 +40,7 @@ enum G10SProBTProtocol {
     static func isCandidateName(_ name: String?) -> Bool {
         guard let normalized = name?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .lowercased(),
               !normalized.isEmpty
         else { return false }

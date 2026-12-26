@@ -29,7 +29,7 @@ extension BridgeAppModel {
             @escaping @MainActor @Sendable (String) -> Void
         ) -> Bool)? = nil,
         keyStatePoster: @escaping KeyboardInjector.KeyStatePoster = KeyboardInjector.postKeyState,
-        sequenceDelayScheduler: KeyboardInjector.SequenceDelayScheduler = { delay, work in
+        sequenceDelayScheduler: @escaping KeyboardInjector.SequenceDelayScheduler = { delay, work in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         },
         sequenceGate: ApplicationFocusRequestGate? = nil
@@ -55,7 +55,10 @@ extension BridgeAppModel {
                 accessibilityTrusted: accessibilityTrusted,
                 secureInputEnabled: secureInputEnabled,
                 sender: sender,
-                directPhraseInserter: directPhraseInserter
+                directPhraseInserter: directPhraseInserter,
+                keyStatePoster: keyStatePoster,
+                sequenceDelayScheduler: sequenceDelayScheduler,
+                sequenceGate: sequenceGate
             )
         }
         let canOpenApp = configured.action.presetApplication != nil

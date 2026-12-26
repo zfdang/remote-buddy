@@ -157,6 +157,7 @@ struct G9N9NSmartToggleState: Equatable {
             hasReceivedAudio: hasReceivedAudio,
             allowsDelayedZeroAudioShortTap: allowsDelayedZeroAudioShortTap
         ) else { return false }
+        onRequestPressStartedAt = nil
         phase = .physicalPressed(bridgeID: bridgeID, startedAt: press.startedAt, physicalReleasedAt: releaseTime)
         return true
     }
@@ -194,6 +195,7 @@ struct G9N9NSmartToggleState: Equatable {
     mutating func enterHandsFreeActive(bridgeID: UUID) -> UInt64? {
         guard case .awaitingReopen(bridgeID) = phase else { return nil }
         generation &+= 1
+        onRequestPressStartedAt = nil
         phase = .handsFreeActive(bridgeID: bridgeID)
         return generation
     }
@@ -241,11 +243,13 @@ struct G9N9NSmartToggleState: Equatable {
         case let .physicalPressed(id, _, releasedAt) where releasedAt != nil:
             guard id == bridgeID else { return nil }
             generation &+= 1
+            onRequestPressStartedAt = nil
             phase = .closing(bridgeID: bridgeID)
             return generation
         case let .awaitingReopen(id), let .handsFreeActive(id):
             guard id == bridgeID else { return nil }
             generation &+= 1
+            onRequestPressStartedAt = nil
             phase = .closing(bridgeID: bridgeID)
             return generation
         case let .closing(id):

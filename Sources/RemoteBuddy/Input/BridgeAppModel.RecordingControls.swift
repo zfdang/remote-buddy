@@ -258,7 +258,7 @@ extension BridgeAppModel {
         bridge: BluetoothRemoteBridge,
         identifier: UUID
     ) {
-        cancelG9N9NSmartToggleTimers()
+        stopG9N9NHandsFreeMonitoring()
         smartToggle.bridge = bridge
         voiceSession.isActive = false
         voiceSession.loggedBluetoothVoiceAudioDeviceIdentifier = nil
@@ -338,6 +338,12 @@ extension BridgeAppModel {
         smartToggle.cancelSegmentTimers()
         scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
         startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+    }
+
+    func stopG9N9NHandsFreeMonitoring() {
+        cancelG9N9NSmartToggleTimers()
+        smartToggle.handsFreeEnteredAt = nil
+        voiceSilenceNoticeTracker.endSession()
     }
 
     func scheduleG9N9NSmartToggleDeadline(sessionGeneration: UInt64) {

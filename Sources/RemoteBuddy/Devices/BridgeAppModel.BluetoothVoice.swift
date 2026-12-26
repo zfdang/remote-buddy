@@ -206,6 +206,7 @@ extension BridgeAppModel {
             }
             smartToggle.bridge = bridge
         }
+        let startedSmartToggleSessionGeneration = isSmartToggleEligible ? smartToggle.sessionGeneration : nil
         updateVoiceKeyState(
             streaming: true,
             forceSoftware: activeTarget.isAppNative
@@ -279,7 +280,10 @@ extension BridgeAppModel {
                     _ = voiceTapSession.startVoice(target: activeTarget)
                 }
                 beginVoiceSessionIfNeeded()
-                if isOnRequestPress, case .handsFreeActive(identifier) = smartToggle.phase {
+                if isOnRequestPress,
+                   smartToggle.sessionGeneration == startedSmartToggleSessionGeneration,
+                   smartToggle.bridge === bridge,
+                   case .handsFreeActive(identifier) = smartToggle.phase {
                     startG9N9NHandsFreeMonitoring(bridge: bridge)
                     AppLogger.shared.write(
                         "G9N9N SMART_TOGGLE on_request_started trace=\(voiceSession.activeBluetoothVoiceTraceID ?? 0)"
@@ -399,7 +403,8 @@ extension BridgeAppModel {
         guard let identifier = bridge.deviceIdentifier else { return }
         if (identifier == voiceSession.activeDeviceIdentifier && voiceKeyActivationInProgress) ||
             voiceSession.pendingStart.identifier == identifier {
-            if smartToggle.state.recordShortReleaseDuringPreparation(
+            if !bridge.receivedCaptureContinuationInCurrentStream,
+               smartToggle.state.recordShortReleaseDuringPreparation(
                 bridgeID: identifier,
                 stopReason: stop.reason,
                 localCloseRequested: stop.localCloseRequested,
@@ -407,6 +412,7 @@ extension BridgeAppModel {
                 allowsDelayedZeroAudioShortTap: supportsDelayedZeroAudioShortTap(for: bridge),
                 at: stop.at
             ) {
+                stopG9N9NHandsFreeMonitoring()
                 AppLogger.shared.write("G9N9N SMART_TOGGLE short_release_during_preparation")
                 return
             }
@@ -463,7 +469,8 @@ extension BridgeAppModel {
                 return
             }
         }
-        if smartToggle.state.shouldReopenOnPhysicalStop(
+        if !bridge.receivedCaptureContinuationInCurrentStream,
+           smartToggle.state.shouldReopenOnPhysicalStop(
             bridgeID: identifier,
             stopReason: stop.reason,
             localCloseRequested: stop.localCloseRequested,

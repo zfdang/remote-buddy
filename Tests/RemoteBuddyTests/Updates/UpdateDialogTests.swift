@@ -774,13 +774,17 @@ struct ReleaseNotesAssetTests {
             return try #require(components.url)
         }
 
+        let validIndex = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases")
         let validTag = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
+        let siblingPath = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases-evil/tag/v1")
         let traversalRaw = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/../../other/repo")
         let traversalEncoded = try makeURL(percentEncodedPath: "/zfdang/remote-buddy/releases/%2e%2e/%2e%2e/other/repo")
         let wrongHost = try makeURL(host: "example.com", percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
         let httpScheme = try makeURL(scheme: "http", percentEncodedPath: "/zfdang/remote-buddy/releases/tag/v26-12-25.1221")
 
+        #expect(UpdateReleaseNotes.isTrustedReleasesURL(validIndex))
         #expect(UpdateReleaseNotes.isTrustedReleasesURL(validTag))
+        #expect(!UpdateReleaseNotes.isTrustedReleasesURL(siblingPath))
         #expect(!UpdateReleaseNotes.isTrustedReleasesURL(traversalRaw))
         #expect(!UpdateReleaseNotes.isTrustedReleasesURL(traversalEncoded))
         #expect(!UpdateReleaseNotes.isTrustedReleasesURL(wrongHost))

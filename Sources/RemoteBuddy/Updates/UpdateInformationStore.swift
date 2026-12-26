@@ -201,7 +201,9 @@ enum UpdateReleaseNotes {
               url.password == nil,
               !url.pathComponents.contains("..")
         else { return false }
-        return url.standardized.path.lowercased().hasPrefix("/zfdang/remote-buddy/releases/")
+        let path = url.standardized.path.lowercased()
+        return path == "/zfdang/remote-buddy/releases"
+            || path.hasPrefix("/zfdang/remote-buddy/releases/")
     }
 
     static func parseManifest(data: Data) throws -> UpdateManifestSnapshot {

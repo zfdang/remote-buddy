@@ -1911,6 +1911,46 @@ extension BluetoothLifecycleTests {
         }
     }
 
+    @Test @MainActor func switchingSelectedProfilePreservesGlobalPermissionAndInterruptedHIDStatus() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let firstID = UUID()
+            let secondID = UUID()
+            let firstProfileID = settings.registerBluetoothRemote(
+                identifier: firstID,
+                model: .chromecastVoiceRemote
+            )
+            let secondProfileID = settings.registerBluetoothRemote(
+                identifier: secondID,
+                model: .g10sProBT
+            )
+            settings.completeOnboarding()
+            settings.selectRemoteProfile(firstProfileID)
+
+            let secondBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: secondID
+            )
+            secondBridge.identifiedModel = .g10sProBT
+            model.connections.bridges[secondID] = secondBridge
+            secondBridge.simulateReadyStateForTesting(deviceName: "G10S")
+            model.connections.states[ObjectIdentifier(secondBridge)] = secondBridge.state
+            model.refreshBluetoothPresentation()
+
+            for globalKey in HIDStatusKeys.globalSystemStatusKeys.sorted() {
+                model.hidStatusByProfileID.removeAll()
+                model.hidStatus = LocalizedMessage(globalKey)
+                let targetProfile = model.settings.selectedRemoteProfileID == firstProfileID
+                    ? secondProfileID
+                    : firstProfileID
+                model.selectRemoteProfile(targetProfile)
+                #expect(model.hidStatus.key == globalKey)
+            }
+        }
+    }
+
     @Test func needsReapplyClearsAppliedFamiliesWhenConfigurationChanges() {
         let defaults = EphemeralUserDefaults()
         var xiaomiMappings: [HIDUsageMapping] = []

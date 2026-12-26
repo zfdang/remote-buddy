@@ -1041,7 +1041,7 @@ extension BluetoothRemoteBridge {
         if resolvedKeepalive.status != .defaultValue {
             AppLogger.shared.write(
                 "ATVV MIC_EXTEND keepalive_config status=\(resolvedKeepalive.status.rawValue) " +
-                    "raw=\(resolvedKeepalive.rawStoredValue ?? "none") " +
+                    "raw=\(AppLogger.stableToken(resolvedKeepalive.rawStoredValue ?? "none")) " +
                     "effective_s=\(resolvedKeepalive.intervalSeconds) " +
                     "max_extensions=\(snapshottedMaxExtensions)"
             )

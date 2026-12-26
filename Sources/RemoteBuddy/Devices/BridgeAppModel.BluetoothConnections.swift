@@ -165,6 +165,9 @@ extension BridgeAppModel {
             hidStatus = profileStatus
             return
         }
+        guard !HIDStatusKeys.globalSystemStatusKeys.contains(hidStatus.key) else {
+            return
+        }
         if let selectedProfileID = settings.selectedRemoteProfileID {
             hidStatus = LocalizedMessage(
                 isRemoteConnected(selectedProfileID)

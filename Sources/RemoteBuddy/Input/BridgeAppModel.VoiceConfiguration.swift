@@ -27,11 +27,16 @@ extension BridgeAppModel {
         )
     }
 
+    /// Shorter than the 120 ms default. Qianwen once closed right after a tap that lasted
+    /// 151 ms because the release timer ran late; a longer press may count as hold-to-talk.
+    static let voiceToolTapDuration: TimeInterval = 0.08
+
     func makeVoiceTapSession(
         schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue
     ) -> VoiceTapSessionController {
         var startTarget: ApplicationIntegrationController.VoiceInputTarget?
         return VoiceTapSessionController(
+            tapDuration: Self.voiceToolTapDuration,
             startTapCount: { [weak self] in
                 guard let self else { return 1 }
                 let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
@@ -78,8 +83,12 @@ extension BridgeAppModel {
             validateStop: { [weak self] in
                 guard let self else { return true }
                 let resolvedTapTarget = self.voiceTapSession.activeTarget ?? self.voiceSession.activeVoiceTarget
-                guard resolvedTapTarget?.isAppNative == true,
-                      let target = startTarget ?? resolvedTapTarget?.pinnedApplicationTarget
+                guard resolvedTapTarget?.isAppNative == true else {
+                    guard self.currentVoiceToolRecordingMonitor()?.toolHasAlreadyStopped() == true else { return true }
+                    AppLogger.shared.write("VOICE TAP stop_skipped reason=voice_tool_already_stopped")
+                    return false
+                }
+                guard let target = startTarget ?? resolvedTapTarget?.pinnedApplicationTarget
                 else { return true }
                 guard self.applicationIntegrationController.isCurrentVoiceInputTarget(target) else {
                     AppLogger.shared.write("VOICE TAP stop_skipped reason=target_changed")
@@ -91,6 +100,9 @@ extension BridgeAppModel {
             setTriggerPressed: { [weak self, trigger = voiceTapTrigger] pressed in
                 let submitted = trigger.setPressed(pressed)
                 if pressed {
+                    if submitted, case .starting? = self?.voiceTapSession.phase {
+                        self?.currentVoiceToolRecordingMonitor()?.noteStartTap()
+                    }
                     self?.completeApplicationIntegrationVoiceTrigger(started: submitted)
                     let resolvedTapTarget = self?.voiceTapSession.activeTarget ?? self?.voiceSession.activeVoiceTarget
                     if submitted, resolvedTapTarget?.isAppNative != true {

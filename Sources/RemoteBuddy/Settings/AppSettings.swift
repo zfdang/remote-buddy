@@ -127,6 +127,7 @@ final class AppSettings: ObservableObject {
         static let voiceTapModeEnabled = "voiceTapModeEnabled"
         static let voiceKeyMode = "voiceKeyMode"
         static let voiceAutoStopMinutes = "voiceAutoStopMinutes"
+        static let otherVoiceToolBundleIdentifier = "voiceTool.otherBundleIdentifier"
         static let hideAllActionFeedback = "hideAllActionFeedback"
         static let hideSuccessActionFeedback = "hideSuccessActionFeedback"
         static let lastLaunchedBuild = "launch.lastLaunchedBuild"
@@ -561,6 +562,16 @@ final class AppSettings: ObservableObject {
 
     @Published var onboardingVoiceTool: OnboardingVoiceTool {
         didSet { defaults.set(onboardingVoiceTool.rawValue, forKey: Keys.onboardingVoiceTool) }
+    }
+
+    /// Bundle identifier of the app behind the "Other" voice tool, for example
+    /// `com.alibaba.tongyi`. Without it Remote Buddy cannot tell whether that tool is recording.
+    var otherVoiceToolBundleIdentifier: String? {
+        guard onboardingVoiceTool == .other,
+              let identifier = defaults.string(forKey: Keys.otherVoiceToolBundleIdentifier),
+              !identifier.isEmpty
+        else { return nil }
+        return identifier
     }
 
     @Published var bypassInputSourceSwitching: Bool {

@@ -642,6 +642,7 @@ extension BluetoothRemoteBridge {
                 allowsToggleStop: toggleStopRequested
             ) {
                 if toggleStopRequested {
+                    if delegate?.bluetoothBridgeShouldHoldRemoteOpenRequest(self) == true { return }
                     if delegate?.bluetoothBridgeIsClosingToggleVoice(self) == true,
                        streamStopWatchdog != nil || microphoneClosePending || !microphoneOpened {
                         AppLogger.shared.write("ATVV MIC_OPEN toggle_close_already_pending")

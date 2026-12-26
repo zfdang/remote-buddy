@@ -60,6 +60,8 @@ protocol BluetoothRemoteBridgeDelegate: AnyObject {
     func bluetoothBridgeHasActiveToggleVoice(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge)
+    /// Asked before a `0x08` press closes a toggle round. `true` means the delegate answers it.
+    func bluetoothBridgeShouldHoldRemoteOpenRequest(_ bridge: BluetoothRemoteBridge) -> Bool
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge)
     func bluetoothBridge(
         _ bridge: BluetoothRemoteBridge,
@@ -98,6 +100,10 @@ extension BluetoothRemoteBridgeDelegate {
     func bluetoothBridgeDidObserveShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
 
     func bluetoothBridgeDidFinishShortTapStopEcho(_ bridge: BluetoothRemoteBridge) {}
+
+    func bluetoothBridgeShouldHoldRemoteOpenRequest(_ bridge: BluetoothRemoteBridge) -> Bool {
+        false
+    }
 
     func bluetoothBridgeDidRequestStopToggleVoice(_ bridge: BluetoothRemoteBridge) {}
 

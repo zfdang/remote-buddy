@@ -165,9 +165,6 @@ extension BridgeAppModel {
             hidStatus = profileStatus
             return
         }
-        guard hidStatus.key == "button_mapping.error.exclusive_access" ||
-                hidStatus.key == "button_mapping.error.exclusive_access.karabiner"
-        else { return }
         if let selectedProfileID = settings.selectedRemoteProfileID {
             hidStatus = LocalizedMessage(
                 isRemoteConnected(selectedProfileID)

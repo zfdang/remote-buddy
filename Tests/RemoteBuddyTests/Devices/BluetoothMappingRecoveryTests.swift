@@ -1867,4 +1867,47 @@ extension BluetoothLifecycleTests {
             #expect(model.voiceKeyCompatibilityWarning == nil)
         }
     }
+
+    @Test @MainActor func switchingSelectedProfileClearsNonExclusiveAccessStaleHIDStatus() throws {
+        try withMultiRemoteMappingRecoveryModel(
+            serviceProvider: { [] }
+        ) { model, settings, _, _ in
+            let googleID = UUID()
+            let g10sID = UUID()
+            let googleProfileID = settings.registerBluetoothRemote(
+                identifier: googleID,
+                model: .chromecastVoiceRemote
+            )
+            let g10sProfileID = settings.registerBluetoothRemote(identifier: g10sID, model: .g10sProBT)
+            settings.completeOnboarding()
+            settings.selectRemoteProfile(g10sProfileID)
+
+            let googleBridge = BluetoothRemoteBridge(
+                settings: settings,
+                delegate: model,
+                targetIdentifier: googleID
+            )
+            googleBridge.identifiedModel = .chromecastVoiceRemote
+            model.connections.bridges[googleID] = googleBridge
+            googleBridge.simulateReadyStateForTesting(deviceName: "Chromecast Remote")
+            model.connections.states[ObjectIdentifier(googleBridge)] = googleBridge.state
+            model.refreshBluetoothPresentation()
+
+            // Selected G10S hits a non-exclusive_access HID error; Google profile has no HID status entry.
+            model.hidStatusByProfileID.removeAll()
+            let g10sMonitor = model.makeHIDMonitor(profileID: g10sProfileID, targetFingerprint: nil)
+            g10sMonitor.onStatus?(LocalizedMessage("button_mapping.error.device_open_failed"))
+            #expect(model.hidStatus.key == "button_mapping.error.device_open_failed")
+            #expect(model.hidStatusByProfileID[googleProfileID] == nil)
+
+            // Switching to connected Google remote must fall back to connected instead of retaining G10S's error.
+            model.selectRemoteProfile(googleProfileID)
+            #expect(model.hidStatus.key == "button_mapping.status.connected")
+
+            // Switching to a disconnected profile with no HID status entry must fall back to disabled.
+            let offlineProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            model.selectRemoteProfile(offlineProfileID)
+            #expect(model.hidStatus.key == "button_mapping.status.disabled")
+        }
+    }
 }

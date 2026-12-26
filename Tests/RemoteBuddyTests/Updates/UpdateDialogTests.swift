@@ -588,11 +588,11 @@ struct ReleaseNotesAssetTests {
             fallbackDescription: "- [修复] feed summary"
         )
         // Wait for async manifest enrichment task to finish.
-        for _ in 0..<20 {
-            if case .available(let current) = store.state, current.releaseNoteSections.count == 2 {
-                break
+        try await waitForTestCondition("manifest enriches available update") {
+            if case .available(let current) = store.state {
+                return current.releaseNoteSections.count == 2
             }
-            try await Task.sleep(nanoseconds: 10_000_000)
+            return false
         }
         guard case .available(let enriched) = store.state else {
             Issue.record("Expected enriched available update")
@@ -600,17 +600,24 @@ struct ReleaseNotesAssetTests {
         }
         #expect(enriched.releaseNoteSections.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219"])
 
+        var mismatchedFetchCompleted = false
         let mismatched = UpdateInformationStore(
             userDefaults: EphemeralUserDefaults(),
             installedVersionProvider: { "v26-12-25.1215" },
-            fetchManifest: { manifest }
+            fetchManifest: {
+                await MainActor.run { mismatchedFetchCompleted = true }
+                return manifest
+            }
         )
         mismatched.setAvailable(
             displayVersion: "v26-12-26.1225",
             buildVersion: "1225",
             fallbackDescription: "- [修复] newer feed summary"
         )
-        try await Task.sleep(nanoseconds: 20_000_000)
+        try await waitForTestCondition("mismatched manifest fetch runs") {
+            mismatchedFetchCompleted
+        }
+        await Task.yield()
         guard case .available(let fallbackOnly) = mismatched.state else {
             Issue.record("Expected fallback available update")
             return
@@ -620,18 +627,11 @@ struct ReleaseNotesAssetTests {
     }
 
     @MainActor @Test func repeatingSetAvailableForSameVersionPreservesEnrichedNotesWithoutRefetchingManifest() async throws {
-        actor ManifestFetcher {
-            private(set) var count = 0
-            let manifest: UpdateManifestSnapshot
-
-            init(manifest: UpdateManifestSnapshot) {
-                self.manifest = manifest
-            }
-
-            func next() -> UpdateManifestSnapshot {
-                count += 1
-                return manifest
-            }
+        final class FetchCounter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            var count: Int { lock.withLock { value } }
+            func increment() { lock.withLock { value += 1 } }
         }
 
         let json = """
@@ -645,11 +645,15 @@ struct ReleaseNotesAssetTests {
           ]
         }
         """
-        let fetcher = ManifestFetcher(manifest: try UpdateReleaseNotes.parseManifest(data: Data(json.utf8)))
+        let manifest = try UpdateReleaseNotes.parseManifest(data: Data(json.utf8))
+        let fetcher = FetchCounter()
         let store = UpdateInformationStore(
             userDefaults: EphemeralUserDefaults(),
             installedVersionProvider: { "v26-12-25.1215" },
-            fetchManifest: { await fetcher.next() }
+            fetchManifest: {
+                fetcher.increment()
+                return manifest
+            }
         )
 
         store.setAvailable(
@@ -657,13 +661,13 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1221",
             fallbackDescription: "- [修复] feed summary"
         )
-        for _ in 0..<20 {
-            if case .available(let current) = store.state, current.releaseNoteSections.count == 2 {
-                break
+        try await waitForTestCondition("initial manifest enrichment") {
+            if case .available(let current) = store.state {
+                return current.releaseNoteSections.count == 2
             }
-            try await Task.sleep(nanoseconds: 10_000_000)
+            return false
         }
-        #expect(await fetcher.count == 1)
+        #expect(fetcher.count == 1)
 
         var emittedCount = 0
         let cancellable = store.$state.dropFirst().sink { _ in
@@ -683,8 +687,8 @@ struct ReleaseNotesAssetTests {
         }
         #expect(preserved.releaseNoteSections.map(\.tag) == ["v26-12-25.1221", "v26-12-25.1219"])
         #expect(emittedCount == 0)
-        try await Task.sleep(nanoseconds: 20_000_000)
-        #expect(await fetcher.count == 1)
+        await Task.yield()
+        #expect(fetcher.count == 1)
 
         // An explicit check clears manifestLoadedForIdentifier and fetches fresh notes again.
         store.beginChecking()
@@ -693,14 +697,14 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1221",
             fallbackDescription: "- [修复] feed summary"
         )
-        for _ in 0..<20 {
-            if await fetcher.count == 2, case .available(let refreshed) = store.state,
-               refreshed.releaseNoteSections.count == 2 {
-                break
+        try await waitForTestCondition("refreshed manifest after explicit beginChecking") {
+            guard fetcher.count == 2 else { return false }
+            if case .available(let refreshed) = store.state {
+                return refreshed.releaseNoteSections.count == 2
             }
-            try await Task.sleep(nanoseconds: 10_000_000)
+            return false
         }
-        #expect(await fetcher.count == 2)
+        #expect(fetcher.count == 2)
 
         // A newer update version must always replace the state and fetch manifest again.
         store.setAvailable(
@@ -708,18 +712,43 @@ struct ReleaseNotesAssetTests {
             buildVersion: "1230",
             fallbackDescription: "- [修复] newer build"
         )
-        for _ in 0..<20 {
-            if await fetcher.count == 3 {
-                break
-            }
-            try await Task.sleep(nanoseconds: 10_000_000)
+        try await waitForTestCondition("manifest fetch for newer candidate") {
+            fetcher.count == 3
         }
-        #expect(await fetcher.count == 3)
+        #expect(fetcher.count == 3)
         guard case .available(let newer) = store.state else {
             Issue.record("Expected newer available update")
             return
         }
         #expect(newer.displayVersion == "v26-12-26.1230")
+    }
+
+    @MainActor @Test func confirmedInstallEarlyReturnDoesNotLeakAutoConfirmState() async throws {
+        let delegate = RemoteBuddyAppDelegate()
+        let loc = LocalizationStore(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment
+        )
+        delegate.updateUserDriver = LocalizedUpdateUserDriver(localization: loc, presentsWindows: false)
+        delegate.updateFeedSelection = UpdateFeedSelection(stableFeedURLString: nil)
+
+        let update = AvailableUpdateInformation(
+            displayVersion: "v26-12-25.1221",
+            buildVersion: "1221",
+            releaseNotes: []
+        )
+        delegate.installAvailableUpdate(update)
+        await delegate.updateCheckTask?.value
+
+        // Because feedURLString is nil, performUpdateCheck returned early and must not have armed confirmedInstallVersion.
+        var choices: [SPUUserUpdateChoice] = []
+        delegate.updateUserDriver.showUpdateFound(
+            UpdateDialogVersion(version: "v26-12-25.1221", commitCount: "1221")
+        ) {
+            choices.append($0)
+        }
+        #expect(choices.isEmpty)
+        #expect(delegate.updateUserDriver.title == loc.text("update.dialog.found"))
     }
 
     @Test func confirmedInstallUpdateCheckPurposePreservesExistingAboutState() {

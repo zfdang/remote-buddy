@@ -1525,7 +1525,7 @@
 "settings.general.tips.hid_compatibility_mode.title" = "Fix Stubborn Global Hotkeys with HID Mode";
 "settings.general.tips.hid_compatibility_mode.summary" = "When a shortcut like Doubao’s text cleanup works on your keyboard but not via the remote, try enabling HID compatibility mode in the Custom Shortcut editor.";
 "settings.general.tips.g9n9n_browser_presets.title" = "Built-In Safari & Chrome Presets for G9N9N";
-"settings.general.tips.g9n9n_browser_presets.summary" = "Out of the box, G9N9N includes per-app mappings for Safari and Chrome for smooth scrolling, reloading (⌘R), and closing tabs (⌘W)—no setup needed.";
+"settings.general.tips.g9n9n_browser_presets.summary" = "Out of the box, G9N9N includes per-app mappings for Safari and Chrome for smooth scrolling, reloading (⌘R), and closing tabs (⌘W) by holding the Input button—no setup needed.";
 "settings.general.tips.direct_passthrough.title" = "Hold for 2x Speed with Direct Passthrough";
 "settings.general.tips.direct_passthrough.summary" = "Map arrow keys or OK (Space) to Direct Passthrough to send true key-down and key-up events—ideal for holding Right Arrow or Space for 2x video playback.";
 "settings.general.tips.url_scheme_shortcuts.title" = "Run macOS Shortcuts with Auto-Generated URLs";

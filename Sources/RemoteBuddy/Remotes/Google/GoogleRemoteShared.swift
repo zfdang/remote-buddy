@@ -36,14 +36,21 @@ enum GoogleRemoteShared {
             for: .netflix,
             trigger: .singleClick
         )
+        // Power keeps the device default: short press deletes, holding repeats.
         profile.setAction(
-            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+            ConfiguredButtonAction(action: .deleteBackward, shortcut: nil),
             for: .power,
             trigger: .singleClick
         )
         profile.setAction(
-            .disabled,
+            ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil),
             for: .power,
+            trigger: .longPress
+        )
+        // Input keeps the device's play/pause click; holding it closes the tab.
+        profile.setAction(
+            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+            for: .input,
             trigger: .longPress
         )
         return profile

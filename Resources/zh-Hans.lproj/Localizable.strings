@@ -1527,7 +1527,7 @@
 "settings.general.tips.hid_compatibility_mode.title" = "用 HID 兼容模式解决特殊快捷键失效";
 "settings.general.tips.hid_compatibility_mode.summary" = "例如豆包输入法的「文字整理」，当实体键盘能触发但遥控器默认模式无效时，可在自定义快捷键窗口左下角开启「HID 兼容模式」。";
 "settings.general.tips.g9n9n_browser_presets.title" = "G9N9N 已内置 Safari 和 Chrome 专属映射";
-"settings.general.tips.g9n9n_browser_presets.summary" = "连接 G9N9N 后无需额外配置，在 Safari 与 Chrome 中即可直接用遥控器上下滚动网页、刷新（⌘R）和关闭标签页（⌘W）。";
+"settings.general.tips.g9n9n_browser_presets.summary" = "连接 G9N9N 后无需额外配置，在 Safari 与 Chrome 中即可直接用遥控器上下滚动网页、刷新（⌘R），长按信源键关闭标签页（⌘W）。";
 "settings.general.tips.direct_passthrough.title" = "通过按键直通实现长按倍速播放";
 "settings.general.tips.direct_passthrough.summary" = "将方向键或 OK 键（直通空格）设为「原样透传」，模拟完整的按下与松开事件，在 B 站、YouTube 等播放器中长按即可 2 倍速播放。";
 "settings.general.tips.url_scheme_shortcuts.title" = "一键运行 macOS 快捷指令与 URL Scheme";

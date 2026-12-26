@@ -742,6 +742,118 @@ struct G9N9NSmartToggleTests {
         #expect(keyEdges() == [true, false])
     }
 
+    /// Regression for #551 (`A0 / 26.7-GLOBAL`, 2026-12-26 12:01:34Z): after a host-closed hands-free
+    /// round the remote reports the next press only as `0x08`, so the stream is opened by the host
+    /// `MIC_OPEN` and has no release. The following `0x08` must close it; leaving `0x08` unanswered
+    /// makes the firmware report `0C 01 0F` about 3 s later and drops the connection.
+    @Test(arguments: [false, true])
+    func onRequestPressAfterHostClosedRoundStopsOnNextPress(tapModeEnabled: Bool) async throws {
+        let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle, tapModeEnabled: tapModeEnabled)
+        let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture
+        bridge.audioStallTimeout = nil
+        defer {
+            model.started = false
+            bridge.stop()
+        }
+        let bridgeID = try #require(bridge.deviceIdentifier)
+        let open = Data([0x0C, 0x00])
+        let close = Data([0x0D, 0x00])
+        let roundEdges = tapModeEnabled ? [true, false, true, false] : [true, false]
+
+        // Round 1: 04 03 press, short release, host reopen, then 0x08 closes.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x19]))
+        await flushAudio()
+        clock.advance(to: 1_146)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x02]))
+        await flushAudio()
+        clock.advance(to: 1_656)
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushAudio()
+        #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridgeID))
+        clock.advance(to: 8_691)
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        clock.advance(to: 9_126)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        clock.advance(to: 10_000)
+        #expect(!model.smartToggle.isActive)
+        #expect(writtenCommands() == [open, close])
+        #expect(keyEdges() == roundEdges)
+
+        // Rounds 2 and 3: every press arrives only as 0x08.
+        for (round, start) in [(2, UInt64(10_746)), (3, UInt64(20_746))] {
+            reReadyVirtualAudioOutput(for: model)
+            clock.advance(to: start)
+            bridge.simulateControlPacketForTesting(Data([0x08]))
+            clock.advance(to: start + 30)
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+            await flushAudio()
+            #expect(model.isStreaming)
+            #expect(model.smartToggle.phase == .handsFreeActive(bridgeID: bridgeID))
+
+            clock.advance(to: start + 3_061)
+            bridge.simulateControlPacketForTesting(Data([0x08]))
+            #expect(model.smartToggle.phase == .closing(bridgeID: bridgeID))
+            clock.advance(to: start + 3_496)
+            bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+            await flushAudio()
+            clock.advance(to: start + 4_500)
+            #expect(!model.smartToggle.isActive)
+            #expect(!model.isStreaming)
+            #expect(writtenCommands() == Array(repeating: [open, close], count: round).flatMap { $0 })
+            #expect(keyEdges() == Array(repeating: roundEdges, count: round).flatMap { $0 })
+        }
+    }
+
+    /// An on-request session is hands-free from the start, so the auto-stop limit and the
+    /// voice tool closing `Remote Buddy Mic` must end it like any other hands-free session.
+    @Test func onRequestSessionArmsHandsFreeSafeguards() async throws {
+        let timeoutFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
+        let (timeoutModel, timeoutBridge, timeoutClock, flushTimeout, _, timeoutCommands, _) = timeoutFixture
+        timeoutBridge.audioStallTimeout = nil
+        timeoutModel.settings.voiceAutoStopDuration = .threeMinutes
+        defer {
+            timeoutModel.started = false
+            timeoutBridge.stop()
+        }
+        let timeoutBridgeID = try #require(timeoutBridge.deviceIdentifier)
+        timeoutBridge.simulateControlPacketForTesting(Data([0x08]))
+        timeoutClock.advance(to: 1_030)
+        timeoutBridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushTimeout()
+        timeoutClock.advance(to: 181_030)
+        #expect(timeoutModel.smartToggle.phase == .closing(bridgeID: timeoutBridgeID))
+        #expect(timeoutCommands().last == Data([0x0D, 0x00]))
+
+        let clientFixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle, tapModeEnabled: true)
+        let (clientModel, clientBridge, clientClock, flushClient, _, clientCommands, clientKeyEdges) = clientFixture
+        clientBridge.audioStallTimeout = nil
+        defer {
+            clientModel.started = false
+            clientBridge.stop()
+        }
+        var virtualMicClientRunning = false
+        clientModel.companionInputRunningOverride = { virtualMicClientRunning }
+        clientBridge.simulateControlPacketForTesting(Data([0x08]))
+        clientClock.advance(to: 1_030)
+        clientBridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x00]))
+        await flushClient()
+        clientClock.advance(to: 1_500)
+        #expect(clientKeyEdges() == [true, false])
+        virtualMicClientRunning = true
+        clientModel.handleVirtualMicInputRunningChanged(true)
+        clientClock.advance(to: 3_000)
+        virtualMicClientRunning = false
+        clientModel.handleVirtualMicInputRunningChanged(false)
+        clientClock.advance(to: 3_260)
+        await flushClient()
+        clientClock.advance(to: 4_000)
+        #expect(!clientModel.smartToggle.isActive)
+        #expect(!clientModel.isStreaming)
+        #expect(clientCommands().last == Data([0x0D, 0x00]))
+        #expect(clientKeyEdges() == [true, false])
+    }
+
     @Test func secondPressAudioStart040302ClosesSessionInsteadOfReplacingStream() async throws {
         let fixture = try makeSmartToggleFixture(voiceButtonMode: .smartToggle)
         let (model, bridge, clock, flushAudio, _, writtenCommands, keyEdges) = fixture

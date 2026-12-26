@@ -333,6 +333,13 @@ extension BridgeAppModel {
         }
     }
 
+    func startG9N9NHandsFreeMonitoring(bridge: BluetoothRemoteBridge) {
+        smartToggle.handsFreeEnteredAt = bridge.nowUptime()
+        smartToggle.cancelSegmentTimers()
+        scheduleG9N9NSmartToggleDeadline(sessionGeneration: smartToggle.sessionGeneration)
+        startVoiceSilenceNoticeMonitoring(sessionGeneration: smartToggle.sessionGeneration)
+    }
+
     func scheduleG9N9NSmartToggleDeadline(sessionGeneration: UInt64) {
         smartToggle.deadlineTimer?.cancel()
         let timeoutSeconds = settings.voiceAutoStopDuration.timeInterval

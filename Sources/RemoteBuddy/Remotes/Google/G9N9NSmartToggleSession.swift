@@ -64,6 +64,9 @@ struct G9N9NSmartToggleState: Equatable {
     private(set) var generation: UInt64 = 0
     /// Monotonic token for the overall smart-toggle session.
     private(set) var sessionGeneration: UInt64 = 0
+    /// Start uptime of a press reported only as `0x08` and opened by the host `MIC_OPEN`.
+    /// Such a stream normally has no release, but one that still arrives is timed from here.
+    private var onRequestPressStartedAt: TimeInterval?
 
     var ownerBridgeID: UUID? {
         switch phase {
@@ -96,7 +99,29 @@ struct G9N9NSmartToggleState: Equatable {
     mutating func beginPhysicalPress(bridgeID: UUID, at uptime: TimeInterval) {
         sessionGeneration &+= 1
         generation &+= 1
+        onRequestPressStartedAt = nil
         phase = .physicalPressed(bridgeID: bridgeID, startedAt: uptime, physicalReleasedAt: nil)
+    }
+
+    /// A press reported only as `0x08` has no hold phase: the stream stays open until the host
+    /// closes it, so the session is hands-free at once and the next `0x08` is the second press.
+    mutating func beginOnRequestPress(bridgeID: UUID, at uptime: TimeInterval) {
+        sessionGeneration &+= 1
+        generation &+= 1
+        onRequestPressStartedAt = uptime
+        phase = .handsFreeActive(bridgeID: bridgeID)
+    }
+
+    private func pressTiming(for bridgeID: UUID) -> (startedAt: TimeInterval, releasedAt: TimeInterval?)? {
+        switch phase {
+        case let .physicalPressed(id, startedAt, releasedAt):
+            return id == bridgeID ? (startedAt, releasedAt) : nil
+        case let .handsFreeActive(id):
+            guard id == bridgeID, let onRequestPressStartedAt else { return nil }
+            return (onRequestPressStartedAt, nil)
+        case .idle, .awaitingReopen, .closing:
+            return nil
+        }
     }
 
     private func isShortTapRelease(
@@ -121,19 +146,18 @@ struct G9N9NSmartToggleState: Equatable {
         allowsDelayedZeroAudioShortTap: Bool = false,
         at uptime: TimeInterval
     ) -> Bool {
-        guard case let .physicalPressed(ownerID, startedAt, existingRelease) = phase,
-              ownerID == bridgeID,
+        guard let press = pressTiming(for: bridgeID),
               stopReason == .remoteNotification,
               !localCloseRequested
         else { return false }
-        let releaseTime = existingRelease ?? uptime
+        let releaseTime = press.releasedAt ?? uptime
         guard isShortTapRelease(
-            startedAt: startedAt,
+            startedAt: press.startedAt,
             releaseTime: releaseTime,
             hasReceivedAudio: hasReceivedAudio,
             allowsDelayedZeroAudioShortTap: allowsDelayedZeroAudioShortTap
         ) else { return false }
-        phase = .physicalPressed(bridgeID: ownerID, startedAt: startedAt, physicalReleasedAt: releaseTime)
+        phase = .physicalPressed(bridgeID: bridgeID, startedAt: press.startedAt, physicalReleasedAt: releaseTime)
         return true
     }
 
@@ -145,14 +169,13 @@ struct G9N9NSmartToggleState: Equatable {
         allowsDelayedZeroAudioShortTap: Bool = false,
         at uptime: TimeInterval
     ) -> Bool {
-        guard case let .physicalPressed(ownerID, startedAt, physicalReleasedAt) = phase,
-              ownerID == bridgeID,
+        guard let press = pressTiming(for: bridgeID),
               stopReason == .remoteNotification,
               !localCloseRequested
         else { return false }
-        let releaseTime = physicalReleasedAt ?? uptime
+        let releaseTime = press.releasedAt ?? uptime
         return isShortTapRelease(
-            startedAt: startedAt,
+            startedAt: press.startedAt,
             releaseTime: releaseTime,
             hasReceivedAudio: hasReceivedAudio,
             allowsDelayedZeroAudioShortTap: allowsDelayedZeroAudioShortTap
@@ -162,6 +185,7 @@ struct G9N9NSmartToggleState: Equatable {
     @discardableResult
     mutating func enterAwaitingReopen(bridgeID: UUID) -> UInt64 {
         generation &+= 1
+        onRequestPressStartedAt = nil
         phase = .awaitingReopen(bridgeID: bridgeID)
         return generation
     }
@@ -234,6 +258,7 @@ struct G9N9NSmartToggleState: Equatable {
     mutating func reset() {
         sessionGeneration &+= 1
         generation &+= 1
+        onRequestPressStartedAt = nil
         phase = .idle
     }
 }

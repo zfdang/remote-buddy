@@ -30,8 +30,7 @@ extension VirtualAudioOutput {
         trailingSilenceDuration: TimeInterval = 0,
         completion: @escaping (VirtualAudioDrainOutcome) -> Void
     ) {
-        let canAppendTrailingSilence = trailingSilenceDuration > 0 && isPlaybackReady && cachedOutputState.hasDirectSession
-        let trailingSamples = canAppendTrailingSilence
+        let trailingSamples = (trailingSilenceDuration > 0 && canAppendTrailingSilence)
             ? max(0, Int((trailingSilenceDuration * Self.sourceSampleRate).rounded()))
             : 0
         let trailingChunkCount = trailingSamples > 0

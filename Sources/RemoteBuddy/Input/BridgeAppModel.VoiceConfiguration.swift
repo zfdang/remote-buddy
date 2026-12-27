@@ -112,7 +112,9 @@ extension BridgeAppModel {
                     completion()
                     return
                 }
-                let trailingSilenceDuration = VirtualAudioOutput.voiceStopTrailingSilenceDuration
+                let trailingSilenceDuration = self.audio.output.canAppendTrailingSilence
+                    ? VirtualAudioOutput.voiceStopTrailingSilenceDuration
+                    : 0
                 self.audio.output.endSessionAfterDraining(
                     source: "voice_tap",
                     operationID: operationID,

@@ -929,6 +929,10 @@ final class VirtualAudioOutput: @unchecked Sendable {
         )
     }
 
+    var canAppendTrailingSilence: Bool {
+        isPlaybackReady && cachedOutputState.hasDirectSession
+    }
+
     private func refreshOutputStateOnEngineQueue() {
         dispatchPrecondition(condition: .onQueue(engineQueue))
         let selected = selectedDevice

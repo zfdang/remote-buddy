@@ -24,6 +24,24 @@ struct MappingEditorTests {
                             target: t, original: current, action: action)
     }
 
+    @Test func nonActionBehaviorsNeverShowAnActionListUntilExplicitlyRequested() {
+        let modes: [(ButtonAction, MappingEditorPane)] = [
+            (.disabled, .disabled), (.directPassthrough, .passthrough), (.repeatSingleClick, .repeatClick)
+        ]
+        for (action, expected) in modes {
+            let current = MappingEditorPane(saved: action, browsing: false, hasDraft: false)
+            #expect(current == expected)
+            #expect(current.selection == action)
+            let browsing = MappingEditorPane(saved: action, browsing: true, hasDraft: false)
+            #expect(browsing == .actions)
+            #expect(browsing.selection == nil)
+            let draft = MappingEditorPane(saved: action, browsing: true, hasDraft: true)
+            #expect(draft == .parameters)
+            #expect(draft.selection == nil)
+        }
+        #expect(MappingEditorPane(saved: .returnKey, browsing: false, hasDraft: false) == .actions)
+    }
+
     @Test func browsingGroupsAndSearch() {
         let localization = LocalizationStore(settings: fixture())
         #expect(MappingActionFilter.allCases.count == 6)

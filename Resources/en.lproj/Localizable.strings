@@ -1637,6 +1637,7 @@
 "mapping.inherit" = "Use Global";
 "mapping.factory" = "Restore Factory Action";
 "mapping.run" = "Run Action";
+"mapping.disabled.note" = "Remote Buddy takes no action for %1$@ on the %2$@.";
 "mapping.disabled" = "No Action";
 "mapping.blocked" = "Bypassed";
 "mapping.retained" = "Retained mapping";

@@ -1,6 +1,34 @@
 import AppKit
 import Observation
 
+/// The segmented control and its content must always describe the same behavior.
+/// A nil selection is the “Run Action” segment, including an uncommitted edit.
+enum MappingEditorPane: Equatable {
+    case actions, parameters, passthrough, repeatClick, disabled
+
+    init(saved: ButtonAction, browsing: Bool, hasDraft: Bool) {
+        if hasDraft { self = .parameters }
+        else if browsing { self = .actions }
+        else {
+            switch saved {
+            case .disabled: self = .disabled
+            case .directPassthrough: self = .passthrough
+            case .repeatSingleClick: self = .repeatClick
+            default: self = .actions
+            }
+        }
+    }
+
+    var selection: ButtonAction? {
+        switch self {
+        case .actions, .parameters: nil
+        case .disabled: .disabled
+        case .passthrough: .directPassthrough
+        case .repeatClick: .repeatSingleClick
+        }
+    }
+}
+
 /// Browsing is independent of the mapping and never changes the stored action.
 enum MappingActionFilter: String, CaseIterable, Identifiable {
     case basicKeys, shortcuts, voice, commonPhrases, applications, systemAndMedia

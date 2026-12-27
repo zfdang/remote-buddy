@@ -1639,6 +1639,7 @@
 "mapping.inherit" = "沿用全局";
 "mapping.factory" = "恢复出厂动作";
 "mapping.run" = "执行动作";
+"mapping.disabled.note" = "%1$@%2$@时，遥控搭子不会执行任何操作。";
 "mapping.disabled" = "不执行";
 "mapping.blocked" = "直通中";
 "mapping.retained" = "已保留的设置";

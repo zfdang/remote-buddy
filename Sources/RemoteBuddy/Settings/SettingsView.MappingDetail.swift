@@ -198,13 +198,11 @@ extension SettingsView {
         .accessibilityIdentifier("mapping.restore")
     }
 
-    private func behaviorRow(_ target: ShortcutEditingTarget) -> some View {
-        let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
-        let choosing = mappingBrowsing || model.mappingEditor.draft != nil || MappingActionFilter(action: action) != nil
+    private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {
         let single = mappingConfiguration(for: target.button, trigger: .singleClick).action
         return HStack(spacing: 12) {
             Picker(localization.text("mapping.behavior"), selection: Binding<ButtonAction?>(
-                get: { choosing ? nil : action },
+                get: { pane.selection },
                 set: { choice in
                     if let choice {
                         chooseMappingAction(choice, target: target)
@@ -229,17 +227,6 @@ extension SettingsView {
             .accessibilityIdentifier("mapping.behavior")
             Spacer(minLength: 0)
             restoreMappingButton(target)
-        }
-    }
-
-    @ViewBuilder
-    private func behaviorDetails(_ target: ShortcutEditingTarget, action: ButtonAction) -> some View {
-        if action == .directPassthrough {
-            Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "info.circle")
-        } else {
-            Text(mappingActionSummary(for: target.button, trigger: .singleClick, detailed: true))
-                .font(.headline)
-            Text(localization.text("button_mapping.hold_repeat.help"))
         }
     }
 
@@ -278,15 +265,30 @@ extension SettingsView {
             if passthroughBlocks(target) {
                 blockedDetails(target)
             } else {
-                behaviorRow(target)
+                let draft = model.mappingEditor.draft.flatMap { $0.target == target ? $0 : nil }
+                let pane = MappingEditorPane(saved: action, browsing: mappingBrowsing, hasDraft: draft != nil)
+                behaviorRow(target, pane: pane)
                 Divider()
-                if let draft = model.mappingEditor.draft, draft.target == target {
-                    mappingParameterEditor(draft)
-                        .id(draft.id)
-                } else if !mappingBrowsing && (action == .repeatSingleClick || action == .directPassthrough) {
-                    behaviorDetails(target, action: action)
-                } else {
+                switch pane {
+                case .disabled:
+                    Label(LocalizedMessage("mapping.disabled.note", arguments: [
+                        target.trigger.displayName(using: localization),
+                        target.button.displayName(using: localization)
+                    ]).text(using: localization), systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("mapping.disabled.note")
+                case .actions:
                     mappingActionBrowser(target)
+                case .parameters:
+                    if let draft {
+                        mappingParameterEditor(draft).id(draft.id)
+                    }
+                case .passthrough:
+                    Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "info.circle")
+                case .repeatClick:
+                    Text(mappingActionSummary(for: target.button, trigger: .singleClick, detailed: true))
+                        .font(.headline)
+                    Text(localization.text("button_mapping.hold_repeat.help"))
                 }
             }
             Spacer(minLength: 0)

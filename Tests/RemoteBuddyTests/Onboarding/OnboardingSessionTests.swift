@@ -273,13 +273,16 @@ struct OnboardingCompletionSummaryTests {
     @Test func summariesReflectTheCurrentValuesAndOnlyTheCurrentFlow() {
         for purpose in [OnboardingPurpose.initialSetup, .addDevice, .integration] {
             let summary = OnboardingCompletionSummary(purpose: purpose, remoteName: "Study T1",
-                buttonsVerified: true, microphoneReady: false, voiceKeyMode: .rightOption,
-                tapModeEnabled: false, voiceTool: .weixin, binding: nil)
+                remoteModelName: "T1-Remote", buttonsVerified: true, microphoneReady: false,
+                voiceKeyMode: .rightOption, tapModeEnabled: false, voiceTool: .weixin, binding: nil)
             #expect(summary.remoteName == (purpose == .integration ? nil : "Study T1"))
+            #expect(summary.remoteModelName == (purpose == .integration ? nil : "T1-Remote"))
             #expect(summary.buttonsVerified == (purpose == .integration ? nil : true))
             #expect(summary.microphoneReady == (purpose == .initialSetup ? false : nil))
             #expect(summary.voiceKeyMode == (purpose == .addDevice ? nil : .rightOption))
             #expect(summary.voiceVerified == (purpose == .addDevice ? nil : false))
+            #expect(summary.showsRemoteSection == (purpose != .integration))
+            #expect(summary.showsIntegrationModeSection == (purpose != .addDevice))
         }
     }
 

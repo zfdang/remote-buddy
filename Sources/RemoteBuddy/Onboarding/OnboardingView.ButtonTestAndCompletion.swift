@@ -128,12 +128,14 @@ extension OnboardingView {
         let name = profile.map { onboardingRemoteDisplayName(for: $0) }
             ?? settings.onboardingDevice.map { localization.text($0.titleKey) }
             ?? localization.text("onboarding.summary.remote_missing")
+        let modelName = profile.map { localization.text($0.displayNameFallbackKey) }
+            ?? settings.onboardingDevice.map { localization.text($0.titleKey) }
         let lastButtonEvent = settings.firstUseEvents.last { event in
             event.step == .controls && [.entered, .passed, .blocked, .retry].contains(event.kind)
         }
         let controlsPassed = testedControlButtons.count >= 3 || lastButtonEvent?.kind == .passed
         return OnboardingCompletionSummary(purpose: settings.onboardingPurpose,
-            remoteName: name, buttonsVerified: controlsPassed,
+            remoteName: name, remoteModelName: modelName, buttonsVerified: controlsPassed,
             microphoneReady: onboardingAudioReady, voiceKeyMode: settings.voiceKeyMode,
             tapModeEnabled: settings.voiceTapModeEnabled, voiceTool: settings.onboardingVoiceTool,
             binding: settings.verifiedVoiceToolBinding,
@@ -153,18 +155,99 @@ extension OnboardingView {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let tool = summary.voiceTool, let shortcut = summary.voiceKeyMode {
-                completionVoiceModeLine(defaultName: VoiceInputMode.defaultName(
-                    tool: tool, shortcut: shortcut, using: localization
-                ))
+            VStack(alignment: .leading, spacing: 20) {
+                if summary.showsRemoteSection {
+                    completionRemoteSection(summary)
+                }
+                if summary.showsIntegrationModeSection {
+                    completionIntegrationModeSection(summary)
+                }
             }
-            VStack(alignment: .leading, spacing: 12) {
-                if let name = summary.remoteName {
-                    if let profile = settings.selectedRemoteProfile {
-                        completionRemoteSummaryLine(name: name, profile: profile)
-                    } else {
-                        completionSummaryLine("appletvremote.gen4", "onboarding.summary.remote", value: name)
+        }
+    }
+
+    private func completionSummarySection<EditButton: View, Details: View>(
+        icon: String,
+        titleKey: String,
+        value: String,
+        @ViewBuilder editButton: () -> EditButton,
+        @ViewBuilder details: () -> Details
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    Image(systemName: icon)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 22)
+                    Text(localization.text(titleKey))
+                        .fontWeight(.medium)
+                        .fixedSize()
+                    Spacer(minLength: 12)
+                    HStack(spacing: 4) {
+                        Text(value)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                        editButton()
                     }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Image(systemName: icon)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 22)
+                        Text(localization.text(titleKey))
+                            .fontWeight(.medium)
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 4) {
+                        Text(value)
+                            .font(.system(size: 14, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        editButton()
+                    }
+                    .padding(.leading, 32)
+                }
+            }
+            .font(.system(size: 14))
+            .padding(12)
+            .background(
+                Color.accentColor.opacity(0.08),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+
+            VStack(alignment: .leading, spacing: 10) {
+                details()
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+
+    @ViewBuilder
+    private func completionRemoteSection(_ summary: OnboardingCompletionSummary) -> some View {
+        if let name = summary.remoteName {
+            completionSummarySection(
+                icon: "appletvremote.gen4",
+                titleKey: "onboarding.summary.remote",
+                value: name
+            ) {
+                if let profile = settings.selectedRemoteProfile {
+                    AliasEditIconButton(
+                        helpText: localization.text("remote.alias.edit"),
+                        accessibilityLabel: LocalizedMessage(
+                            "remote.alias.edit_for_device",
+                            arguments: [name]
+                        ).text(using: localization),
+                        accessibilityIdentifier: "onboarding.complete.remote-alias.edit"
+                    ) {
+                        aliasEditingProfile = profile
+                    }
+                }
+            } details: {
+                if let modelName = summary.remoteModelName {
+                    completionSummaryLine("info.circle", "connection.device.model", value: modelName)
                 }
                 if summary.hidInputMode == .bluetoothLogRecovery {
                     let modeTitleKey = settings.selectedRemoteProfile?.model.isGoogleStreamerRemote == true
@@ -181,79 +264,56 @@ extension OnboardingView {
                     completionSummaryLine("button.programmable", "onboarding.summary.buttons",
                         value: localization.text(valueKey))
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func completionIntegrationModeSection(_ summary: OnboardingCompletionSummary) -> some View {
+        if let tool = summary.voiceTool, let shortcut = summary.voiceKeyMode {
+            let defaultName = VoiceInputMode.defaultName(
+                tool: tool, shortcut: shortcut, using: localization
+            )
+            let name = RemoteDeviceNamePolicy.normalizedAlias(settings.draftVoiceModeName) ?? defaultName
+            completionSummarySection(
+                icon: "tag",
+                titleKey: "onboarding.summary.integration_mode",
+                value: name
+            ) {
+                AliasEditIconButton(
+                    helpText: localization.text("voice_mode.edit_name"),
+                    accessibilityLabel: localization.text("voice_mode.edit_name"),
+                    accessibilityIdentifier: "onboarding.complete.voice-mode.edit"
+                ) { isEditingVoiceModeName = true }
+            } details: {
                 if let ready = summary.microphoneReady {
                     completionSummaryLine("mic.fill", "onboarding.side.microphone",
                         value: localization.text(ready ? "common.status.ready" : "onboarding.summary.not_ready"))
                 }
                 if let mode = summary.voiceKeyMode {
-                    completionSummaryLine("keyboard", "connection.voice_key_mode.title", value: mode.displayName(using: localization))
+                    completionSummaryLine("keyboard", "connection.voice_key_mode.title",
+                        value: mode.displayName(using: localization))
                 }
                 if let tap = summary.tapModeEnabled {
                     completionSummaryLine("hand.tap", "onboarding.summary.tap_mode",
                         value: localization.text(tap ? "common.status.enabled" : "common.status.disabled"))
                 }
                 if let tool = summary.voiceTool {
-                    completionSummaryLine("waveform", "onboarding.step.voiceTool", value: localization.text(tool.titleKey))
+                    completionSummaryLine("waveform", "onboarding.step.voiceTool",
+                        value: localization.text(tool.titleKey))
                 }
                 if let verified = summary.voiceVerified {
                     completionSummaryLine("checkmark.bubble", "onboarding.step.voiceTest",
                         value: localization.text(verified ? "onboarding.summary.passed" : "onboarding.summary.not_tested"))
                 }
             }
-        }
-    }
-
-    private func completionVoiceModeLine(defaultName: String) -> some View {
-        let name = RemoteDeviceNamePolicy.normalizedAlias(settings.draftVoiceModeName) ?? defaultName
-        return HStack(spacing: 10) {
-            Image(systemName: "tag").foregroundStyle(Color.accentColor).frame(width: 22)
-            Text(localization.text("voice_mode.name"))
-                .fontWeight(.medium)
-                .fixedSize()
-            Spacer(minLength: 12)
-            HStack(spacing: 4) {
-                Text(name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-                AliasEditIconButton(
-                    helpText: localization.text("voice_mode.edit_name"),
-                    accessibilityLabel: localization.text("voice_mode.edit_name"),
-                    accessibilityIdentifier: "onboarding.complete.voice-mode.edit"
-                ) { isEditingVoiceModeName = true }
+            .sheet(isPresented: $isEditingVoiceModeName) {
+                AliasEditorSheet(
+                    subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName
+                ) { settings.draftVoiceModeName = $0 ?? "" }
+                .environmentObject(localization)
             }
         }
-        .font(.system(size: 14))
-        .padding(12)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .sheet(isPresented: $isEditingVoiceModeName) {
-            AliasEditorSheet(
-                subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName
-            ) { settings.draftVoiceModeName = $0 ?? "" }
-            .environmentObject(localization)
-        }
-    }
-
-    private func completionRemoteSummaryLine(name: String, profile: RemoteDeviceProfile) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "appletvremote.gen4").foregroundStyle(Color.accentColor).frame(width: 22)
-            Text(localization.text("onboarding.summary.remote")).foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            HStack(spacing: 4) {
-                Text(name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                AliasEditIconButton(
-                    helpText: localization.text("remote.alias.edit"),
-                    accessibilityLabel: LocalizedMessage(
-                        "remote.alias.edit_for_device",
-                        arguments: [name]
-                    ).text(using: localization),
-                    accessibilityIdentifier: "onboarding.complete.remote-alias.edit"
-                ) {
-                    aliasEditingProfile = profile
-                }
-            }
-        }
-        .font(.system(size: 13))
     }
 
     private func completionSummaryLine(_ icon: String, _ titleKey: String, value: String) -> some View {

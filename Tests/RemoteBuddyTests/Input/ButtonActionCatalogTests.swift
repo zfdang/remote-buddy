@@ -47,7 +47,7 @@ struct ButtonActionCatalogTests {
         let store = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         store.select(.simplifiedChinese)
-        #expect(ButtonAction.cycleVoiceInputMode.displayName(using: store) == "循环切换语音模式")
+        #expect(ButtonAction.cycleVoiceInputMode.displayName(using: store) == "循环切换语音集成模式")
         let overrideLabel = LocalizedMessage("voice_mode.switched", arguments: ["A · Ctrl + Shift + N"])
         #expect(overrideLabel.text(using: store) == "已切换到 A · Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.displayName(using: store) == "切换应用")
@@ -69,6 +69,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.tab.detailedDisplayName(using: store) == "切换焦点 (⇥)")
 
         store.select(.english)
+        #expect(ButtonAction.cycleVoiceInputMode.displayName(using: store) == "Cycle Voice Integration Modes")
         #expect(overrideLabel.text(using: store) == "Switched to A · Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "App Switcher (⌘Tab)")
         #expect(ButtonAction.missionControl.detailedDisplayName(using: store) == "Mission Control (⌃↑)")

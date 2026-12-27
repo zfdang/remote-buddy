@@ -3,6 +3,7 @@ import Foundation
 /// Describes the current configuration without presenting untouched steps as tested.
 struct OnboardingCompletionSummary {
     let remoteName: String?
+    let remoteModelName: String?
     let buttonsVerified: Bool?
     let microphoneReady: Bool?
     let voiceKeyMode: VoiceKeyMode?
@@ -11,11 +12,15 @@ struct OnboardingCompletionSummary {
     let voiceVerified: Bool?
     let hidInputMode: RemoteHIDInputMode?
 
-    init(purpose: OnboardingPurpose, remoteName: String, buttonsVerified: Bool,
-         microphoneReady: Bool, voiceKeyMode: VoiceKeyMode, tapModeEnabled: Bool,
-         voiceTool: OnboardingVoiceTool, binding: VoiceToolUserBinding?,
+    var showsRemoteSection: Bool { remoteName != nil }
+    var showsIntegrationModeSection: Bool { voiceTool != nil && voiceKeyMode != nil }
+
+    init(purpose: OnboardingPurpose, remoteName: String, remoteModelName: String? = nil,
+         buttonsVerified: Bool, microphoneReady: Bool, voiceKeyMode: VoiceKeyMode,
+         tapModeEnabled: Bool, voiceTool: OnboardingVoiceTool, binding: VoiceToolUserBinding?,
          hidInputMode: RemoteHIDInputMode? = nil) {
         self.remoteName = purpose == .integration ? nil : remoteName
+        self.remoteModelName = purpose == .integration ? nil : remoteModelName
         self.buttonsVerified = purpose == .integration ? nil : buttonsVerified
         self.microphoneReady = purpose == .initialSetup ? microphoneReady : nil
         self.voiceKeyMode = purpose == .addDevice ? nil : voiceKeyMode

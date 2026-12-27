@@ -60,6 +60,7 @@ struct VoiceDeliveryReadinessTests {
         }
 
         #expect(checks().audioDelivery == .pending)
+        #expect(checks().virtualMicRead == .pending)
         #expect(!checks().canContinue)
 
         delivery.outputAtObservation.pendingBuffers = 0
@@ -67,10 +68,12 @@ struct VoiceDeliveryReadinessTests {
         delivery.outputAtObservation.counters.playedSamples = delivery.receivedSamples
         voiceAttempt.audioDelivery = delivery
         #expect(checks().audioDelivery == .delivered)
+        #expect(checks().virtualMicRead == .read)
         #expect(!checks().recognitionVerified)
 
         voiceAttempt.audioDelivery.enqueueFailures = 2
         #expect(checks().audioDelivery == .interrupted)
+        #expect(checks().virtualMicRead == .pending)
         #expect(!checks().canContinue)
         #expect(OnboardingView.voiceTestStatusKey(
             toolReady: true, manualInput: false, result: voiceAttempt.result,
@@ -358,6 +361,7 @@ struct VoiceDeliveryReadinessTests {
             runtimePermissionFailure: nil
         )
         #expect(awaitingChecks.audioDelivery == .delivered)
+        #expect(awaitingChecks.virtualMicRead == .notRead)
 
         // Late transcript recovers an externalToolNoCommit attempt with noInputClient,
         // whereas real playbackInterrupted cannot recover.
@@ -399,6 +403,7 @@ struct VoiceDeliveryReadinessTests {
             runtimePermissionFailure: nil
         )
         #expect(checks.audioDelivery == .delivered)
+        #expect(checks.virtualMicRead == .notRead)
         #expect(checks.recognitionVerified)
         #expect(checks.canContinue)
     }

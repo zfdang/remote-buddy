@@ -31,6 +31,7 @@ extension OnboardingView {
                 sideCheck("onboarding.side.voice_key", state: checks.recordingCompleted ? .complete : .pending)
                 sideCheck("onboarding.side.samples", state: checks.samplesReceived ? .complete : .pending)
                 voiceAudioDeliveryCheck(checks.audioDelivery)
+                virtualMicReadCheck(checks.virtualMicRead)
                 sideCheck("onboarding.side.recognition_verified", state: checks.recognitionVerified
                     ? .complete : (checks.runtimePermissionFailure == nil ? .pending : .failed))
             }
@@ -81,16 +82,31 @@ extension OnboardingView {
         )
     }
 
+    private func virtualMicReadCheck(_ readState: OnboardingVoiceTestChecks.VirtualMicRead) -> some View {
+        let state: SideCheckState
+        switch readState {
+        case .pending:
+            state = .pending
+        case .read:
+            state = .complete
+        case .notRead:
+            state = .optionalNotice
+        }
+        return sideCheck("onboarding.side.virtual_mic_read", state: state)
+    }
+
     private enum SideCheckState {
         case pending
         case complete
         case failed
+        case optionalNotice
 
         var symbol: String {
             switch self {
             case .pending: "circle"
             case .complete: "checkmark.circle.fill"
             case .failed: "exclamationmark.circle.fill"
+            case .optionalNotice: "exclamationmark.triangle.fill"
             }
         }
 
@@ -98,7 +114,7 @@ extension OnboardingView {
             switch self {
             case .pending: .accentColor.opacity(0.65)
             case .complete: .green
-            case .failed: .orange
+            case .failed, .optionalNotice: .orange
             }
         }
 
@@ -107,6 +123,7 @@ extension OnboardingView {
             case .pending: "onboarding.side.check.pending"
             case .complete: "onboarding.side.check.complete"
             case .failed: "onboarding.side.check.failed"
+            case .optionalNotice: "onboarding.side.check.optional_warning"
             }
         }
     }

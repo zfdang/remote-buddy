@@ -91,8 +91,7 @@ extension OnboardingView {
                 voiceTestProgress
             }
 
-            if voiceAttempt.phase != .idle,
-               voiceAttempt.audioDelivery.result == .noInputClient {
+            if voiceTestChecks.virtualMicRead == .notRead {
                 noInputClientWarningCard
             }
 

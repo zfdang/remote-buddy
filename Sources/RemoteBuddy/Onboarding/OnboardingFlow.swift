@@ -315,6 +315,12 @@ struct OnboardingVoiceTestChecks {
         case incomplete
     }
 
+    enum VirtualMicRead: Equatable {
+        case pending
+        case read
+        case notRead
+    }
+
     let recordingCompleted: Bool
     let samplesReceived: Bool
     let attempt: FirstUseVoiceAttemptDiagnostic
@@ -330,6 +336,18 @@ struct OnboardingVoiceTestChecks {
         if attempt.result == .audioDeliveryFailed { return .incomplete }
         if delivery.satisfiesOnboardingDelivery { return .delivered }
         return .pending
+    }
+
+    var virtualMicRead: VirtualMicRead {
+        guard attempt.phase != .idle else { return .pending }
+        switch attempt.audioDelivery.result {
+        case .deliveredToSelectedDevice:
+            return .read
+        case .noInputClient:
+            return .notRead
+        default:
+            return .pending
+        }
     }
 
     var recognitionVerified: Bool {

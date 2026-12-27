@@ -51,8 +51,22 @@ struct SettingsBackup: Codable, Equatable {
             }
         }
 
-        var discussionURL: URL {
-            AppLinks.githubRepository.appendingPathComponent("discussions/categories/" + discussionCategory.lowercased())
+        func newDiscussionURL(title: String, pasteHint: String) throws -> URL {
+            let page = AppLinks.githubRepository.appendingPathComponent("discussions/new")
+            guard var components = URLComponents(url: page, resolvingAgainstBaseURL: false) else {
+                throw BackupError.invalid
+            }
+            // Only the template travels in the URL. Keep user content out of browser history.
+            let body = "<!-- \(pasteHint) -->\n```json\n\n```"
+            components.queryItems = [
+                URLQueryItem(name: "category", value: discussionCategory.lowercased()),
+                URLQueryItem(name: "title", value: title),
+                URLQueryItem(name: "body", value: body),
+            ]
+            // GitHub interprets a literal '+' as a space in query values.
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            guard let url = components.url else { throw BackupError.invalid }
+            return url
         }
     }
 
@@ -86,10 +100,6 @@ struct SettingsBackup: Codable, Equatable {
 
     static func read(from url: URL) throws -> Data {
         try CommonPhraseFileReader.read(from: url, maximumBytes: byteLimit)
-    }
-
-    static func discussionText(_ json: String) -> String {
-        "```json\n" + json + "\n```"
     }
 
     static let byteLimit = 16 * 1024 * 1024

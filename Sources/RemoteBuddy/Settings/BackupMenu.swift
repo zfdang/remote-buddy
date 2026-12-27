@@ -336,12 +336,17 @@ struct BackupSheet: View {
         return text.map { String(reflecting: $0) } ?? localization.text("common_phrases.unassigned")
     }
 
+    private var discussionTitle: String {
+        let names = scopes.filter { selected.contains($0.id) }.map(scopeName)
+        let topic = names.isEmpty ? kindTitle : names.joined(separator: " · ")
+        let title = "[macOS] [\(session.target.model.backupModelName)] " + topic
+        return title.count > 150 ? String(title.prefix(149)) + "…" : title
+    }
+
     private func sharePreview(_ json: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(message("backup.privacy")).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            let names = scopes.filter { selected.contains($0.id) }.map(scopeName)
-            let topic = names.isEmpty ? kindTitle : names.joined(separator: " · ")
-            Text(verbatim: "[macOS] [\(session.target.model.backupModelName)] " + topic)
+            Text(verbatim: discussionTitle)
                 .fontWeight(.medium).lineLimit(2).textSelection(.enabled)
             Text(verbatim: "remote-buddy / " + session.kind.discussionCategory)
                 .font(.caption).foregroundStyle(.secondary)
@@ -421,10 +426,13 @@ struct BackupSheet: View {
             if pasting {
                 try preview(SettingsBackup.pastedData(rawText))
             } else if let shareJSON {
+                let url = try session.kind.newDiscussionURL(
+                    title: discussionTitle, pasteHint: message("backup.paste_in_block")
+                )
                 let board = NSPasteboard.general
                 board.clearContents()
-                guard board.setString(SettingsBackup.discussionText(shareJSON), forType: .string),
-                      NSWorkspace.shared.open(session.kind.discussionURL) else { throw BackupError.save }
+                guard board.setString(shareJSON, forType: .string),
+                      NSWorkspace.shared.open(url) else { throw BackupError.save }
                 dismiss()
             } else if importing {
                 if let store, let merge {

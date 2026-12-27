@@ -186,12 +186,22 @@ struct SettingsBackupTests {
         #expect(defaults.data(forKey: "commonPhrases.archive.v2") == nil)
     }
 
-    @Test func sharingOpensTheMatchingDiscussionCategory() {
-        let base = "https://github.com/zfdang/remote-buddy/discussions/categories/"
-        #expect(SettingsBackup.Kind.phrases.discussionURL.absoluteString ==
-            base + "%E5%B8%B8%E7%94%A8%E8%AF%AD%E5%88%86%E4%BA%AB")
-        #expect(SettingsBackup.Kind.mappings.discussionURL.absoluteString ==
-            base + "%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-macos")
+    @Test func sharingOpensANewDiscussionWithAnEmptyJSONBlock() throws {
+        let title = "[macOS] [G9N9N] C++ & 终端 #1? 100%"
+        let hint = "在空行按 ⌘V 粘贴。"
+        let categories: [(SettingsBackup.Kind, String)] = [(.phrases, "常用语分享"), (.mappings, "按键映射-macos")]
+        for (kind, slug) in categories {
+            let url = try kind.newDiscussionURL(title: title, pasteHint: hint)
+            #expect(url.absoluteString.hasPrefix("https://github.com/zfdang/remote-buddy/discussions/new?"))
+            #expect(!url.absoluteString.contains("+"))
+            let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let items = try #require(components.queryItems)
+            #expect(items == [
+                URLQueryItem(name: "category", value: slug),
+                URLQueryItem(name: "title", value: title),
+                URLQueryItem(name: "body", value: "<!-- \(hint) -->\n```json\n\n```"),
+            ])
+        }
     }
 
     @Test func exchangeFixturesSupportDiscussionPasteAndMixedScopes() throws {
@@ -199,7 +209,11 @@ struct SettingsBackupTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("docs/testing-fixtures")
         let data = try SettingsBackup.read(from: directory.appendingPathComponent("rc001-phrases.json"))
-        let text = SettingsBackup.discussionText(String(decoding: data, as: UTF8.self))
+        let url = try SettingsBackup.Kind.phrases.newDiscussionURL(title: "常用语", pasteHint: "Paste here")
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        let body = try #require(query?.first { $0.name == "body" }?.value)
+        let block = try #require(body.split(separator: "\n", maxSplits: 1).last)
+        let text = block.replacingOccurrences(of: "\n\n", with: "\n" + String(decoding: data, as: UTF8.self) + "\n")
         let phrases = try SettingsBackup.decode(SettingsBackup.pastedData(text), kind: .phrases, target: .rc003)
         #expect(phrases.phrases?.bindings["tv"] == "2")
         #expect(phrases.phrases?.entries.last?.text == "检查变更\n")

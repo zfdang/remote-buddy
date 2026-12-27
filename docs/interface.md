@@ -71,9 +71,9 @@ Google 遥控器配对：打开 Mac 的“系统设置 → 蓝牙”，同时按
 
 - **按键映射**可单选或多选全局映射和应用。导出默认全选，分享默认只选正在编辑的范围，导入默认不选。导入前可展开查看变化。已有应用的专属设置整组替换，缺少的按 Bundle ID 新建。只选应用时，未配置的手势沿用本机全局映射。导入全局映射也会影响未选应用中继承全局的手势。按键映射仅限同一系统。参见 [G9N9N 映射样例](testing-fixtures/g9n9n-mappings-macos.json)。
 - **常用语**导出全局库和当前布局的面板分配。合并时按完整正文去重，保留本机标签、顺序与空白，新增的排在末尾。超过 500 条会取消整次导入。确认前会列出改绑和清空的面板键，其他遥控器共用的键位也会受影响。普通映射中的固定文本不变。
-- **分享**前检查常用语、按键中的固定文本和网址。确认后会复制 JSON 代码块并打开对应分区，供你自行粘贴发布。不会自动上传。文件上限为 16 MiB，超过 60,000 字节的分享请改用文件。
+- **分享**前检查常用语、按键中的固定文本和网址。点击「复制并新建讨论」会用 JSON 替换剪贴板内容，并打开已选好分区、填好标题的新讨论页。在正文代码块中间的空行点击一次，按 ⌘V 粘贴，检查后自行发布。链接不包含备份正文。文件上限为 16 MiB，超过 60,000 字节的分享请改用文件。
 
-两个平台共用[常用语分享](https://github.com/zfdang/remote-buddy/discussions/categories/%E5%B8%B8%E7%94%A8%E8%AF%AD%E5%88%86%E4%BA%AB)分区。按键映射按系统分为 [macOS 按键映射](https://github.com/zfdang/remote-buddy/discussions/categories/%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-macos)和 [Windows 按键映射](https://github.com/zfdang/remote-buddy/discussions/categories/%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-windows)。
+两个平台共用[常用语分享](https://github.com/zfdang/remote-buddy/discussions/new?category=%E5%B8%B8%E7%94%A8%E8%AF%AD%E5%88%86%E4%BA%AB)分区。按键映射按系统分为 [macOS 按键映射](https://github.com/zfdang/remote-buddy/discussions/new?category=%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-macos)和 [Windows 按键映射](https://github.com/zfdang/remote-buddy/discussions/new?category=%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-windows)。
 
 ### 常用语交换格式 v1
 

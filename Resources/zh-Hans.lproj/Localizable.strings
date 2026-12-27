@@ -1607,9 +1607,10 @@
 "backup.merge_hint" = "合并到全局库，保留已有常用语、标签和顺序。普通按键映射不变。";
 "backup.shared_warning" = "以下面板按键分配将被替换，共用这些键位的遥控器也会受影响。";
 "backup.privacy" = "请检查常用语、固定文本和网址，避免公开私人内容。";
-"backup.manual" = "将覆盖剪贴板并打开讨论区。请自行粘贴并发布。";
+"backup.paste_in_block" = "点击下方代码块中间的空行，按 ⌘V 粘贴。";
+"backup.manual" = "将复制 JSON 并打开新讨论。点击代码块中间的空行，按 ⌘V 粘贴后发布。";
 "backup.impact" = "覆盖 %1$@ 项　新建 %2$@ 项";
-"backup.copy_share" = "复制并前往讨论区 ↗";
+"backup.copy_share" = "复制并新建讨论 ↗";
 "backup.preview" = "预览";
 "backup.preview_share" = "预览分享";
 "backup.confirm" = "确认合并";

@@ -1605,9 +1605,10 @@
 "backup.merge_hint" = "Keep existing phrases, labels and order. Regular button mappings are unchanged.";
 "backup.shared_warning" = "These panel assignments will change on every remote sharing the same buttons.";
 "backup.privacy" = "Check phrases, text snippets and URLs for private information.";
-"backup.manual" = "This replaces the clipboard and opens Discussions. Paste and publish the post yourself.";
+"backup.paste_in_block" = "Click the blank line inside the code block below and press ⌘V.";
+"backup.manual" = "This copies the JSON and opens a new discussion. Click the blank line inside the code block and press ⌘V before posting.";
 "backup.impact" = "%1$@ replaced · %2$@ new";
-"backup.copy_share" = "Copy and Open Discussions ↗";
+"backup.copy_share" = "Copy and Start Discussion ↗";
 "backup.preview" = "Preview";
 "backup.preview_share" = "Preview Post";
 "backup.confirm" = "Merge";

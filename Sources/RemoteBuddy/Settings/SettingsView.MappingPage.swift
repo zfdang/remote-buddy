@@ -105,8 +105,8 @@ extension SettingsView {
         @ViewBuilder hardwareCanvas: @escaping () -> HardwareCanvas
     ) -> some View {
         VStack(spacing: 0) {
-            if let target = mappingEditingTarget {
-                mappingDetailHeader(target)
+            if mappingEditingTarget != nil {
+                mappingDetailHeader
             } else {
                 HStack(alignment: .center, spacing: 14) {
                     mappingPageHeader

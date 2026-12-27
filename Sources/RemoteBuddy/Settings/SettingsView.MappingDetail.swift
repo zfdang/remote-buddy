@@ -52,9 +52,8 @@ extension SettingsView {
         }
     }
 
-    func mappingDetailHeader(_ target: ShortcutEditingTarget) -> some View {
-        let buttons = RemoteCatalog.mappingLayout(for: mappingModel).placements.map(\.button)
-        return HStack(spacing: 14) {
+    var mappingDetailHeader: some View {
+        HStack(spacing: 12) {
             Button {
                 if leaveMappingEditor() { mappingEditingTarget = nil }
             } label: {
@@ -63,23 +62,58 @@ extension SettingsView {
             .compatibilityButtonStyle(.standard)
             .fixedSize()
             .accessibilityIdentifier("mapping.back")
+            Spacer(minLength: 8)
             mappingDevicePicker
+                .frame(maxWidth: 280)
+            Text(localization.text("button_mapping.app_scope.title"))
+                .fixedSize()
             mappingScopePicker
+                .frame(maxWidth: 190)
+        }
+        .padding(.horizontal, AppTheme.contentPadding)
+        .padding(.vertical, 14)
+    }
+
+    private func mappingKeyTitle(_ target: ShortcutEditingTarget) -> some View {
+        let name = target.button.displayName(using: localization)
+        let buttons = RemoteCatalog.mappingLayout(for: mappingModel).placements.map(\.button)
+        return Menu {
             Picker(localization.text("mapping.key"), selection: Binding(
                 get: { target.button },
-                set: { openMappingEditor(.init(button: $0, trigger: target.trigger)) }
+                set: { button in
+                    if button != target.button {
+                        openMappingEditor(.init(button: button, trigger: target.trigger))
+                    }
+                }
             )) {
                 ForEach(buttons, id: \.self) { button in
                     Text(button.displayName(using: localization)).tag(button)
                 }
             }
+            .pickerStyle(.inline)
             .labelsHidden()
-            .font(.system(size: 15, weight: .semibold))
-            .frame(width: 146)
-            .accessibilityIdentifier("mapping.key")
+        } label: {
+            HStack(spacing: 10) {
+                MappingKeyIcon(button: target.button, size: 23)
+                    .frame(width: 46, height: 46)
+                    .foregroundStyle(Color.accentColor)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                Text(name)
+                    .font(.system(size: 23, weight: .bold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, AppTheme.contentPadding)
-        .padding(.vertical, 14)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(localization.text("mapping.key"))
+        .accessibilityValue(name)
+        .accessibilityIdentifier("mapping.key")
     }
 
     private func passthroughBlocks(_ target: ShortcutEditingTarget) -> Bool {
@@ -96,35 +130,42 @@ extension SettingsView {
         let selected = mappingEditingTarget == target
         let blocked = passthroughBlocks(target)
         let isOverride = overridden(target)
-        let source = blocked ? "mapping.retained" : editingApplicationBundleID == nil
-            ? "button_mapping.app_scope.all_apps" : (isOverride ? "mapping.override" : "mapping.inherited")
+        let source = blocked ? "mapping.retained" : (isOverride ? "mapping.override" : "mapping.inherited")
+        let showSource = blocked || editingApplicationBundleID != nil
+        let unassigned = !blocked && mappingConfiguration(for: target.button, trigger: target.trigger).action == .disabled
         let summary = mappingActionSummary(for: target.button, trigger: target.trigger, detailed: true)
         return Button {
             if !selected { openMappingEditor(target) }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
                     Text(target.trigger.displayName(using: localization))
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    if selected { Image(systemName: "checkmark.circle.fill") }
+                        .font(.system(size: 16, weight: .semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                     if blocked { Image(systemName: "lock.fill") }
+                    if selected { Image(systemName: "checkmark.circle.fill") }
                 }
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                .foregroundStyle(selected ? Color.accentColor : Color.primary)
                 Text(summary)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(unassigned || blocked ? Color.secondary : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(localization.text(source))
-                    .font(.system(size: 12))
-                    .foregroundStyle(isOverride ? Color(nsColor: .systemBrown) : Color.secondary)
+                if showSource {
+                    Text(localization.text(source))
+                        .font(.system(size: 12))
+                        .foregroundStyle(isOverride ? Color(nsColor: .systemBrown) : Color.secondary)
+                        .lineLimit(1)
+                }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.035),
-                        in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10)
-                .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.20), lineWidth: selected ? 1.5 : 1))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(selected ? Color.accentColor.opacity(0.10) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9)
+                .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -222,10 +263,17 @@ extension SettingsView {
         let triggers = RemoteCatalog.descriptor(for: mappingModel).supportedTriggers(for: target.button)
         let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                ForEach(triggers) { trigger in
-                    gestureButton(.init(button: target.button, trigger: trigger))
+            HStack(spacing: 16) {
+                mappingKeyTitle(target)
+                    .frame(minWidth: 168, alignment: .leading)
+                HStack(spacing: 4) {
+                    ForEach(triggers) { trigger in
+                        gestureButton(.init(button: target.button, trigger: trigger))
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(4)
+                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
             }
             if passthroughBlocks(target) {
                 blockedDetails(target)

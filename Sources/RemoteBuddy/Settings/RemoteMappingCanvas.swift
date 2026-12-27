@@ -199,7 +199,7 @@ struct RemoteMappingCanvas: View {
         let hasOverride = hasAnyOverride(for: button)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                icon(for: button)
+                MappingKeyIcon(button: button)
                     .frame(width: 14)
                     .foregroundStyle(hasOverride ? Color.orange : .primary)
                 Text(button.displayName(using: localization))
@@ -325,43 +325,6 @@ struct RemoteMappingCanvas: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private func icon(for button: RemoteButton) -> some View {
-        if button == .input {
-            RemoteInputGlyph(size: 13)
-        } else {
-            Image(systemName: symbol(for: button))
-        }
-    }
-
-    private func symbol(for button: RemoteButton) -> String {
-        switch button {
-        case .power: return "power"
-        case .up: return "chevron.up"
-        case .left: return "chevron.left"
-        case .ok: return "circle.circle"
-        case .right: return "chevron.right"
-        case .down: return "chevron.down"
-        case .back: return "arrow.uturn.backward"
-        case .volumeUp: return "speaker.plus"
-        case .home: return "house"
-        case .volumeDown: return "speaker.minus"
-        case .menu: return "line.3.horizontal"
-        case .tv: return "tv"
-        case .playPause: return "playpause.fill"
-        case .pageUp: return "chevron.up.square"
-        case .pageDown: return "chevron.down.square"
-        case .delete: return "delete.left"
-        case .mute: return "speaker.slash"
-        // 这三颗键只属于 Chromecast 遥控器，由它自己的画布渲染；小米画布的卡片集合是
-        // `RemoteButton.xiaomiCases`，不会出现它们，这里只是满足枚举穷尽性。
-        case .youtube, .netflix: return "play.rectangle"
-        // Drawn by `icon(for:)`; kept only for exhaustiveness.
-        case .input: return "rectangle.on.rectangle"
-        case .star: return "star"
-        }
-    }
-
     private struct Metrics {
         let width: CGFloat
         let remoteSize: CGSize
@@ -393,6 +356,47 @@ struct RemoteMappingCanvas: View {
                 remoteSize: remoteSize,
                 canvasHeight: height
             )
+        }
+    }
+}
+
+struct MappingKeyIcon: View {
+    let button: RemoteButton
+    var size: CGFloat = 13
+
+    var body: some View {
+        if button == .input {
+            RemoteInputGlyph(size: size)
+        } else {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+        }
+    }
+
+    private var symbol: String {
+        switch button {
+        case .power: return "power"
+        case .up: return "chevron.up"
+        case .left: return "chevron.left"
+        case .ok: return "circle.circle"
+        case .right: return "chevron.right"
+        case .down: return "chevron.down"
+        case .back: return "arrow.uturn.backward"
+        case .volumeUp: return "speaker.plus"
+        case .home: return "house"
+        case .volumeDown: return "speaker.minus"
+        case .menu: return "line.3.horizontal"
+        case .tv: return "tv"
+        case .playPause: return "playpause.fill"
+        case .pageUp: return "chevron.up.square"
+        case .pageDown: return "chevron.down.square"
+        case .delete: return "delete.left"
+        case .mute: return "speaker.slash"
+        // 这三颗键只属于 Chromecast 遥控器，由它自己的画布渲染；小米画布的卡片集合是
+        // `RemoteButton.xiaomiCases`，不会出现它们，这里只是满足枚举穷尽性。
+        case .youtube, .netflix: return "play.rectangle"
+        case .input: return "rectangle.on.rectangle"
+        case .star: return "star"
         }
     }
 }

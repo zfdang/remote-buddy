@@ -31,9 +31,6 @@ extension SettingsView {
 
     func setMappingAction(_ action: ButtonAction, for button: RemoteButton, trigger: ButtonTrigger) {
         var configured = mappingConfiguration(for: button, trigger: trigger)
-        if configured.action == .toggleTemporaryVoiceShortcut && action == .customShortcutSequence {
-            configured.shortcut = nil
-        }
         configured.action = action
         saveMappingBinding(configured.normalizedForAction(), button: button, trigger: trigger)
     }
@@ -386,25 +383,6 @@ extension SettingsView {
         mappingActionFilter = (defaultAction.action == .disabled || defaultAction.action == .repeatSingleClick)
             ? .basicKeys
             : MappingActionFilter(category: defaultAction.action.category)
-    }
-
-    var voiceTriggerStatus: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let original = settings.voiceKeyMode
-            let effective = settings.isTestingVoiceTrigger ? original : settings.effectiveVoiceKeyMode
-            if effective != original {
-                Label(
-                    LocalizedMessage("settings.integration.temporary_voice_shortcut", arguments: [
-                        effective.displayName(using: localization),
-                    ]).text(using: localization),
-                    systemImage: "arrow.left.arrow.right"
-                )
-            }
-            Label(original.displayName(using: localization), systemImage: "keyboard")
-            Label(localization.text(settings.voiceTapModeEnabled
-                ? "settings.integration.tap_enabled" : "settings.integration.tap_disabled"),
-                systemImage: "hand.tap")
-        }
     }
 
     private var mappingResetAllDefaultsSection: some View {

@@ -297,7 +297,6 @@ struct LocalDiagnosticTests {
         settings.onboardingStep = .complete
         settings.setOnboardingVoiceTool(.typeless)
         settings.voiceKeyMode = .suggestedShortcut
-        settings.voiceShortcutState = .secondary(.rightCommand)
         settings.voiceTapModeEnabled = true
         settings.bypassInputSourceSwitching = true
         settings.voiceAutoStopDuration = .fifteenMinutes
@@ -361,7 +360,7 @@ struct LocalDiagnosticTests {
         #expect(summary.contains("音频输出 / Audio Output:"))
         #expect(summary.contains("按键映射状态 / Button Mapping Status: button_mapping.status.disabled (matched_services=0, applied=false, voice_neutralized=false, power_suppressed=false, verification_failed=false)"))
         #expect(summary.contains("语音工具 / Voice Tool: typeless"))
-        #expect(summary.contains("configured=shortcut:15:393216, temporary=right_command, trigger_active=true, status=voice_button.status.preparing"))
+        #expect(summary.contains("configured=shortcut:15:393216, mode=none, trigger_active=true, status=voice_button.status.preparing"))
         #expect(summary.contains("点按模式 / Tap Mode: 已开启 (Enabled) (effective=true, session_enabled=true, cleanup_blocked=false, cleanup_pending=false)"))
         #expect(summary.contains("已验证工具绑定 / Verified Voice Binding: tool=typeless shortcut=shortcut:15:393216 gesture=toggle source=documented_default state=verified"))
         #expect(summary.contains("全局快捷键直通 / Bypass Input Source Switch: 已开启 (Enabled)"))

@@ -395,7 +395,7 @@ extension BridgeAppModel {
 
     func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {
         defer {
-            if pendingTemporaryVoiceShortcut != nil {
+            if pendingVoiceModeChange != nil {
                 // The bridge may still report pending work until its stop callback returns.
                 DispatchQueue.main.async { [weak self] in self?.flushPendingVoiceToolMappingRefresh() }
             }

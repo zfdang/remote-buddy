@@ -480,7 +480,8 @@ final class ActionFeedbackCenter: ObservableObject {
         event: ActionFeedbackEvent,
         at timestamp: Date
     ) -> (count: Int, multipleActions: Bool) {
-        guard let lastPresented,
+        guard event.actionID != ButtonAction.cycleVoiceInputMode.rawValue,
+              let lastPresented,
               lastPresented.kind == .success,
               timestamp.timeIntervalSince(lastPresented.at) <= min(mergeWindow, successDuration)
         else { return (1, false) }
@@ -513,7 +514,9 @@ final class ActionFeedbackCenter: ObservableObject {
         strings: ActionFeedbackStrings
     ) -> ActionFeedbackPresentation {
         let title: String
-        if multipleActions {
+        if event.actionID == ButtonAction.cycleVoiceInputMode.rawValue {
+            title = event.actionName
+        } else if multipleActions {
             title = strings.format(strings.successMultipleFormat, String(count))
         } else if count > 1 {
             title = strings.format(
@@ -770,7 +773,7 @@ extension ButtonAction {
         guard !isAppInternal, self != .disabled else { return false }
         if presetApplication != nil { return false }
         switch self {
-        case .openCustomApplication, .openURL, .toggleTemporaryVoiceShortcut:
+        case .openCustomApplication, .openURL, .cycleVoiceInputMode:
             return false
         default:
             return true

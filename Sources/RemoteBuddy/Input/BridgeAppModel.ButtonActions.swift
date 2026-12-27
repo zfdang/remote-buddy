@@ -93,18 +93,10 @@ extension BridgeAppModel {
             let now = DispatchTime.now().uptimeNanoseconds
             let elapsedMs = Int((now >= startedAt ? now - startedAt : 0) / 1_000_000)
             let handlers = extraHandlers ?? ActionFeedbackActionHandlers(retry: retryHandler)
-            let displayName: String
-            if configured.action == .toggleTemporaryVoiceShortcut, result == .success {
-                displayName = LocalizedMessage("voice_shortcut.switched", arguments: [
-                    self.settings.effectiveVoiceKeyMode.displayName(using: localization),
-                ]).text(using: localization)
-            } else {
-                displayName = actionName
-            }
             let event = ActionFeedbackEvent(
                 operationID: operationID,
                 actionID: configured.action.rawValue,
-                actionName: displayName,
+                actionName: actionName,
                 result: result,
                 elapsedMilliseconds: elapsedMs,
                 presentsSuccess: presentsSuccess,
@@ -118,17 +110,14 @@ extension BridgeAppModel {
             record(.failure(.notStarted), nil, nil)
             return false
         }
-        if configured.action == .toggleTemporaryVoiceShortcut {
-            guard let shortcut = configured.shortcut,
-                  let target = VoiceKeyMode(configuredShortcut: shortcut),
-                  !settings.isTestingVoiceTrigger,
-                  settings.onboardingVoiceTool != .macosDictation else {
-                record(.failure(.configurationUnavailable), nil, nil)
+        if configured.action == .cycleVoiceInputMode {
+            let modes = settings.voiceInputModes
+            guard settings.isOnboardingComplete, modes.entries.count > 1 else {
+                record(.failure(.configurationUnavailable), nil, localization.text("voice_mode.need_more"))
                 return false
             }
-            toggleTemporaryVoiceShortcut(target) { applied in
-                record(applied ? .success : .cancelled, nil, nil)
-            }
+            let current = pendingVoiceModeChange?.index ?? modes.activeIndex
+            switchVoiceInputMode(to: (current + 1) % modes.entries.count, operationID: operationID)
             return true
         }
         if let presetApp = configured.action.presetApplication, sender == nil {

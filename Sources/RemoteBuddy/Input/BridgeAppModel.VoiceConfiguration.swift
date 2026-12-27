@@ -248,15 +248,6 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
 
-    func handleVoiceShortcutResetToPrimary(hadSecondaryState: Bool) {
-        let pendingChange = pendingTemporaryVoiceShortcut
-        pendingTemporaryVoiceShortcut = nil
-        pendingChange?.completion(false)
-        if hadSecondaryState {
-            voiceToolDidChange()
-        }
-    }
-
     func verifyOnboardingVoiceBinding() {
         guard settings.stagedVoiceToolBinding != nil else { return }
         settings.verifyOnboardingVoiceBinding()
@@ -271,12 +262,10 @@ extension BridgeAppModel {
 
     func flushPendingVoiceToolMappingRefresh(applyMappings: (() -> Void)? = nil) {
         guard canRefreshHIDMappingsNow else { return }
-        if let change = pendingTemporaryVoiceShortcut, !isVoiceConfigurationBusy {
-            pendingTemporaryVoiceShortcut = nil
-            if change.resetGeneration == settings.voiceShortcutResetGeneration,
-               !settings.isTestingVoiceTrigger,
-               settings.onboardingVoiceTool != .macosDictation {
-                settings.voiceShortcutState = change.state
+        if let change = pendingVoiceModeChange, !isVoiceConfigurationBusy {
+            pendingVoiceModeChange = nil
+            if settings.isOnboardingComplete, settings.voiceInputModes.entries.indices.contains(change.index) {
+                settings.selectVoiceInputMode(change.index)
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
                 change.completion(true)
@@ -298,19 +287,45 @@ extension BridgeAppModel {
         flushPendingHIDServiceMappingRefreshIfNeeded(applyMappings: applyMappings)
     }
 
-    func toggleTemporaryVoiceShortcut(_ target: VoiceKeyMode, completion: @escaping (Bool) -> Void) {
-        let previousChange = pendingTemporaryVoiceShortcut
-        let currentState = previousChange?.state ?? settings.voiceShortcutState
-        let nextState = currentState.toggling(to: target, primary: settings.voiceKeyMode)
-        let willChange = nextState != settings.voiceShortcutState
-        pendingTemporaryVoiceShortcut = willChange ? (nextState, settings.voiceShortcutResetGeneration, completion) : nil
-        previousChange?.completion(false)
-        guard willChange else {
+    /// Resolve repeated presses against the queued selection, but only change
+    /// the trigger once the current voice session has released its keys.
+    func requestVoiceInputMode(_ index: Int, completion: @escaping (Bool) -> Void) {
+        let previous = pendingVoiceModeChange
+        pendingVoiceModeChange = nil
+        previous?.completion(false)
+        guard settings.isOnboardingComplete, settings.voiceInputModes.entries.indices.contains(index),
+              index != settings.voiceInputModes.activeIndex else {
             completion(false)
             return
         }
+        pendingVoiceModeChange = (index, completion)
         flushPendingVoiceToolMappingRefresh()
     }
+
+    func switchVoiceInputMode(to index: Int, operationID: String = UUID().uuidString) {
+        requestVoiceInputMode(index) { [weak self] applied in
+            guard let self, applied, let active = self.settings.voiceInputModes.active else { return }
+            let localization = LocalizationStore(settings: self.settings)
+            let title = LocalizedMessage("voice_mode.switched", arguments: [
+                active.displayName(using: localization),
+                active.binding.shortcut.displayName(using: localization),
+            ]).text(using: localization)
+            // Mode changes are status updates, even when routine success toasts are off.
+            self.actionFeedbackCenter.record(ActionFeedbackEvent(
+                operationID: operationID, actionID: ButtonAction.cycleVoiceInputMode.rawValue,
+                actionName: title, result: .success, elapsedMilliseconds: 0,
+                presentsSuccess: !self.settings.hideAllActionFeedback
+            ), strings: ActionFeedbackStrings(localization: localization))
+        }
+    }
+
+    func deleteVoiceInputMode(at index: Int) {
+        guard !isVoiceConfigurationBusy, canRefreshHIDMappingsNow else { return }
+        let wasActive = settings.voiceInputModes.activeIndex == index
+        settings.removeVoiceInputMode(at: index)
+        if wasActive { voiceToolDidChange() }
+    }
+
     var requiresOrderedVoiceFn: Bool {
         (settings.effectiveVoiceKeyMode == .function && !settings.effectiveVoiceTapModeEnabled &&
             settings.hasAnyEnabledApplicationIntegration) || OrderedVoiceActivationPolicy.needsSoftwareFn(

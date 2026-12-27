@@ -409,7 +409,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case customShortcut
     case customShortcutSequence
     case openURL
-    case toggleTemporaryVoiceShortcut
+    case cycleVoiceInputMode = "toggleTemporaryVoiceShortcut"
     case repeatSingleClick
     case directPassthrough = "direct_passthrough"
 
@@ -470,7 +470,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .customShortcut: return localization.text("action.custom_shortcut")
         case .customShortcutSequence: return localization.text("action.custom_shortcut_sequence")
         case .openURL: return localization.text("action.open_url")
-        case .toggleTemporaryVoiceShortcut: return localization.text("action.toggle_temporary_voice_shortcut")
+        case .cycleVoiceInputMode: return localization.text("action.cycle_voice_input_mode")
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .textSnippet: return localization.text("action.text_snippet")
@@ -601,7 +601,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
             return .commonPhrases
         case .openCustomApplication:
             return .applications
-        case .customShortcut, .customShortcutSequence, .openURL, .toggleTemporaryVoiceShortcut, .repeatSingleClick:
+        case .customShortcut, .customShortcutSequence, .openURL, .cycleVoiceInputMode, .repeatSingleClick:
             return .custom
         default:
             preconditionFailure("Unhandled non-preset ButtonAction category: \(self)")
@@ -613,7 +613,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     }
 
     var usesShortcutConfiguration: Bool {
-        self == .customShortcut || self == .customShortcutSequence || self == .toggleTemporaryVoiceShortcut
+        self == .customShortcut || self == .customShortcutSequence
     }
 
     static func pickerActions(

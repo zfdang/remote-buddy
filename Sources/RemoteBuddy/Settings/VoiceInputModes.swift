@@ -1,0 +1,100 @@
+import Foundation
+
+/// A mode is a complete wizard result. The list stays committed while the wizard
+/// uses the live trigger fields for testing, including across an app restart.
+struct VoiceInputMode: Codable, Equatable {
+    let binding: VoiceToolUserBinding
+    var bypassInputSourceSwitching: Bool
+    var name = ""
+
+    @MainActor func displayName(using localization: LocalizationStore) -> String {
+        name.isEmpty ? localization.text(binding.tool.titleKey) : name
+    }
+}
+
+struct VoiceInputModes: Codable, Equatable {
+    static let limit = 3
+    private(set) var entries: [VoiceInputMode] = []
+    private(set) var activeIndex = 0
+    var active: VoiceInputMode? { entries.isEmpty ? nil : entries[activeIndex] }
+    var canAdd: Bool { entries.count < Self.limit }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try values.decode([VoiceInputMode].self, forKey: .entries)
+        activeIndex = try values.decode(Int.self, forKey: .activeIndex)
+        guard entries.count <= Self.limit,
+              entries.isEmpty ? activeIndex == 0 : entries.indices.contains(activeIndex),
+              entries.allSatisfy({ $0.binding.validationState == .verified && $0.binding.tool != .unselected })
+        else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .entries, in: values, debugDescription: "Invalid voice modes"
+            )
+        }
+    }
+
+    mutating func save(_ mode: VoiceInputMode, at index: Int) {
+        guard mode.binding.validationState == .verified, mode.binding.tool != .unselected else { return }
+        if entries.indices.contains(index) {
+            entries[index] = mode
+        } else if index == entries.count, canAdd {
+            entries.append(mode)
+        }
+    }
+
+    mutating func updateBypass(_ enabled: Bool) {
+        guard active != nil else { return }
+        entries[activeIndex].bypassInputSourceSwitching = enabled
+    }
+
+    mutating func select(_ index: Int) {
+        guard entries.indices.contains(index) else { return }
+        activeIndex = index
+    }
+
+    mutating func remove(at index: Int) {
+        guard entries.count > 1, entries.indices.contains(index) else { return }
+        entries.remove(at: index)
+        if index < activeIndex { activeIndex -= 1 }
+        if activeIndex == entries.count { activeIndex = 0 }
+    }
+}
+
+extension AppSettings {
+    func applyVoiceInputMode(_ mode: VoiceInputMode) {
+        let binding = mode.binding
+        onboardingVoiceTrigger = nil
+        onboardingVoiceTool = binding.tool
+        verifiedVoiceToolBinding = binding
+        onboardingPreferredGesture = binding.gestureMode
+        voiceKeyMode = binding.shortcut
+        voiceTapModeEnabled = binding.gestureMode == .toggle
+        bypassInputSourceSwitching = mode.bypassInputSourceSwitching
+    }
+
+    func saveVerifiedVoiceMode(at index: Int) {
+        guard let binding = verifiedVoiceToolBinding, binding.tool == onboardingVoiceTool,
+              binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return }
+        voiceInputModes.save(VoiceInputMode(
+            binding: binding, bypassInputSourceSwitching: bypassInputSourceSwitching,
+            name: draftVoiceModeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        ), at: index)
+    }
+
+    func selectVoiceInputMode(_ index: Int) {
+        guard isOnboardingComplete, voiceInputModes.entries.indices.contains(index) else { return }
+        voiceInputModes.select(index)
+        applyVoiceInputMode(voiceInputModes.entries[index])
+    }
+
+    func removeVoiceInputMode(at index: Int) {
+        guard isOnboardingComplete, voiceInputModes.entries.count > 1,
+              voiceInputModes.entries.indices.contains(index) else { return }
+        cancelPendingVoiceModeChange?()
+        let removedActive = voiceInputModes.activeIndex == index
+        voiceInputModes.remove(at: index)
+        if removedActive, let active = voiceInputModes.active { applyVoiceInputMode(active) }
+    }
+}

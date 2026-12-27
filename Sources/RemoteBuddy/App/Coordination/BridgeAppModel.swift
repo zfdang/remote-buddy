@@ -318,7 +318,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var pendingVoiceKeyActivationCompletion: ((Bool) -> Void)?
     var pendingVoiceKeyTapReleaseWait: ScheduledOperation?
     var pendingVoiceToolMappingRefresh = false
-    var pendingTemporaryVoiceShortcut: (state: VoiceShortcutState, resetGeneration: UInt64, completion: (Bool) -> Void)?
+    var pendingVoiceModeChange: (index: Int, completion: (Bool) -> Void)?
     weak var longRecordingBridge: BluetoothRemoteBridge?
     var longRecordingRequested = false
     var longRecordingGeneration: UInt64 = 0
@@ -504,8 +504,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             // on the next run-loop turn and let the single demand predicate decide.
             .dropFirst().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.synchronizeBluetoothDiscovery() }
-        settings.onVoiceShortcutResetToPrimary = { [weak self] hadSecondaryState in
-            self?.handleVoiceShortcutResetToPrimary(hadSecondaryState: hadSecondaryState)
+        settings.cancelPendingVoiceModeChange = { [weak self] in
+            let pending = self?.pendingVoiceModeChange
+            self?.pendingVoiceModeChange = nil
+            pending?.completion(false)
         }
         audio.output.onConfigurationChange = { @Sendable [weak self] in
             DispatchQueue.main.async { [weak self] in self?.scheduleAudioRecovery(reason: "engine_configuration_change") }

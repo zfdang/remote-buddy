@@ -106,7 +106,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
     let voiceTool: String
     let voiceShortcutName: String
     let configuredVoiceKeyMode: String
-    let temporaryVoiceKeyMode: String?
+    let activeVoiceModeNumber: Int?
     let voiceTriggerEnabled: Bool
     let voiceShortcutStatusKey: String
     let voiceTapModeEnabled: Bool
@@ -166,7 +166,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
         voiceTool: String = "unselected",
         voiceShortcutName: String = "unknown",
         configuredVoiceKeyMode: String = "unknown",
-        temporaryVoiceKeyMode: String? = nil,
+        activeVoiceModeNumber: Int? = nil,
         voiceTriggerEnabled: Bool = false,
         voiceShortcutStatusKey: String = "unknown",
         voiceTapModeEnabled: Bool = false,
@@ -224,7 +224,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
         self.voiceTool = voiceTool
         self.voiceShortcutName = voiceShortcutName
         self.configuredVoiceKeyMode = configuredVoiceKeyMode
-        self.temporaryVoiceKeyMode = temporaryVoiceKeyMode
+        self.activeVoiceModeNumber = activeVoiceModeNumber
         self.voiceTriggerEnabled = voiceTriggerEnabled
         self.voiceShortcutStatusKey = voiceShortcutStatusKey
         self.voiceTapModeEnabled = voiceTapModeEnabled
@@ -361,7 +361,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
             voiceTool: settings.onboardingVoiceTool.rawValue,
             voiceShortcutName: settings.effectiveVoiceKeyMode.displayName(using: localization),
             configuredVoiceKeyMode: settings.voiceKeyMode.rawValue,
-            temporaryVoiceKeyMode: settings.voiceShortcutState.secondaryShortcut?.rawValue,
+            activeVoiceModeNumber: settings.voiceInputModes.active == nil ? nil : settings.voiceInputModes.activeIndex + 1,
             voiceTriggerEnabled: model.isVoiceTriggerEnabled,
             voiceShortcutStatusKey: model.voiceShortcutStatus.key,
             voiceTapModeEnabled: settings.voiceTapModeEnabled,
@@ -459,7 +459,7 @@ struct SettingsDiagnosticSnapshot: Equatable {
             "",
             "#### 配置与集成 / Configuration",
             "- 语音工具 / Voice Tool: \(voiceTool)",
-            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), temporary=\(temporaryVoiceKeyMode ?? "none"), trigger_active=\(voiceTriggerEnabled), status=\(voiceShortcutStatusKey))",
+            "- 语音快捷键 / Voice Shortcut: \(voiceShortcutName) (configured=\(configuredVoiceKeyMode), mode=\(activeVoiceModeNumber.map(String.init) ?? "none"), trigger_active=\(voiceTriggerEnabled), status=\(voiceShortcutStatusKey))",
             "- 点按模式 / Tap Mode: \(voiceTapModeEnabled ? "已开启 (Enabled)" : "未开启 (Not Enabled)") (effective=\(effectiveVoiceTapModeEnabled), session_enabled=\(voiceTapSessionEnabled), cleanup_blocked=\(voiceTapSessionCleanupBlocked), cleanup_pending=\(voiceTapSessionRequiresCleanup))",
             "- 已验证工具绑定 / Verified Voice Binding: \(verifiedVoiceBindingSummary)",
             "- 全局快捷键直通 / Bypass Input Source Switch: \(bypassInputSourceSwitching ? "已开启 (Enabled)" : "已关闭 (Disabled)")",
@@ -545,7 +545,6 @@ enum SettingsPageBehavior {
 
     @MainActor static func beginDeviceSetup(settings: AppSettings) {
         settings.preserveCompletedOnboarding(returnSection: .connection)
-        settings.resetVoiceShortcutToPrimary()
         settings.onboardingPurpose = settings.canDismissOnboarding ? .addDevice : .initialSetup
         settings.discardOnboardingVoiceTrial()
         settings.onboardingDevice = nil
@@ -554,15 +553,32 @@ enum SettingsPageBehavior {
         settings.setOnboardingStep(.permissions)
     }
 
-    @MainActor static func beginIntegrationSetup(tool: OnboardingVoiceTool, settings: AppSettings) {
+    @MainActor static func beginIntegrationSetup(
+        tool: OnboardingVoiceTool, settings: AppSettings, voiceModeIndex: Int? = nil
+    ) {
+        if let index = voiceModeIndex {
+            guard settings.isOnboardingComplete,
+                  settings.voiceInputModes.entries.indices.contains(index) ||
+                    (index == settings.voiceInputModes.entries.count && settings.voiceInputModes.canAdd)
+            else { return }
+        }
         settings.synchronizeOnboardingRemoteWithSelectedProfile()
-        settings.preserveCompletedOnboarding(returnSection: .integration)
-        settings.resetVoiceShortcutToPrimary()
+        settings.preserveCompletedOnboarding(returnSection: .integration, voiceModeIndex: voiceModeIndex)
         settings.discardOnboardingVoiceTrial()
         settings.onboardingPurpose = settings.canDismissOnboarding && settings.onboardingControlSource != .unselected
             ? .integration : .initialSetup
         settings.onboardingCompletedVersion = 0
-        settings.setOnboardingVoiceTool(tool)
+        if let index = voiceModeIndex, settings.voiceInputModes.entries.indices.contains(index) {
+            settings.applyVoiceInputMode(settings.voiceInputModes.entries[index])
+        } else {
+            settings.setOnboardingVoiceTool(tool)
+            if voiceModeIndex != nil {
+                settings.verifiedVoiceToolBinding = nil
+                settings.onboardingPreferredGesture = nil
+                settings.onboardingVoiceTrigger = nil
+                settings.bypassInputSourceSwitching = false
+            }
+        }
         settings.setOnboardingStep(.permissions)
     }
 

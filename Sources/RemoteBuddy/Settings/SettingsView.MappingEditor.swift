@@ -874,8 +874,7 @@ extension SettingsView {
             }
             KeyboardShortcutEditor(
                 shortcut: editingCurrentAction ? (isSecondaryStep ? configured.secondaryShortcut : configured.shortcut) : nil,
-                purpose: action == .toggleTemporaryVoiceShortcut ? .voice : .mapping,
-                baseVoiceMode: action == .toggleTemporaryVoiceShortcut ? settings.voiceKeyMode : nil,
+                purpose: .mapping,
                 deliveryMode: editingCurrentAction ? configured.effectiveShortcutDeliveryMode : .standard,
                 titleOverride: titleOverride,
                 allowsHIDCompatibleMode: action != .customShortcutSequence,

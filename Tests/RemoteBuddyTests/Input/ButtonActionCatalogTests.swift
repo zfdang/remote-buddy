@@ -47,9 +47,9 @@ struct ButtonActionCatalogTests {
         let store = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         store.select(.simplifiedChinese)
-        #expect(ButtonAction.toggleTemporaryVoiceShortcut.displayName(using: store) == "临时切换语音键快捷键")
-        let overrideLabel = LocalizedMessage("settings.integration.temporary_voice_shortcut", arguments: ["Ctrl + Shift + N"])
-        #expect(overrideLabel.text(using: store) == "临时快捷键：Ctrl + Shift + N")
+        #expect(ButtonAction.cycleVoiceInputMode.displayName(using: store) == "循环切换语音模式")
+        let overrideLabel = LocalizedMessage("voice_mode.switched", arguments: ["A", "Ctrl + Shift + N"])
+        #expect(overrideLabel.text(using: store) == "已切换到 A · Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.displayName(using: store) == "切换应用")
         #expect(ButtonAction.appSwitcher.shortcutDisplayLabel == "⌘Tab")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "切换应用 (⌘Tab)")
@@ -69,7 +69,7 @@ struct ButtonActionCatalogTests {
         #expect(ButtonAction.tab.detailedDisplayName(using: store) == "切换焦点 (⇥)")
 
         store.select(.english)
-        #expect(overrideLabel.text(using: store) == "Temporary shortcut: Ctrl + Shift + N")
+        #expect(overrideLabel.text(using: store) == "Switched to A · Ctrl + Shift + N")
         #expect(ButtonAction.appSwitcher.detailedDisplayName(using: store) == "App Switcher (⌘Tab)")
         #expect(ButtonAction.missionControl.detailedDisplayName(using: store) == "Mission Control (⌃↑)")
         #expect(ButtonAction.notificationCenter.detailedDisplayName(using: store) == "Notification Center (fn N)")
@@ -147,9 +147,9 @@ struct ButtonActionCatalogTests {
         }
     }
 
-    @Test func temporaryVoiceShortcutKeepsItsPayloadWhenTheMappingIsSaved() throws {
+    @Test func cycleVoiceInputModeDropsShortcutPayloadWhenSaved() throws {
         let mapping = ConfiguredButtonAction(
-            action: .toggleTemporaryVoiceShortcut,
+            action: .cycleVoiceInputMode,
             shortcut: .init(keyCode: 15, modifierFlags: [.control, .command], keyLabel: "R"),
             urlString: "https://example.com"
         )
@@ -158,7 +158,7 @@ struct ButtonActionCatalogTests {
             ConfiguredButtonAction.self, from: JSONEncoder().encode(normalized)
         )
         #expect(restored.action.category == .custom)
-        #expect(restored.shortcut == mapping.shortcut)
+        #expect(restored.shortcut == nil)
         #expect(restored.urlString == nil)
     }
 

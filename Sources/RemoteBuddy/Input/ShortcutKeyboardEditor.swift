@@ -5,13 +5,6 @@ enum ShortcutKeyboardPurpose {
     case voice, mapping
 }
 
-/// Whether a drafted temporary-switch shortcut would resolve to the same
-/// voice mode as the current base shortcut (a no-op switch).
-func shortcutMatchesBaseVoiceMode(_ shortcut: CustomKeyboardShortcut?, _ base: VoiceKeyMode?) -> Bool {
-    guard let base, let shortcut, let mode = VoiceKeyMode(configuredShortcut: shortcut) else { return false }
-    return mode == base
-}
-
 /// A draft key selection that retains the side of each modifier.
 struct ShortcutKeyboardSelection {
     private(set) var modifiers: [StandaloneKeyboardModifier] = []
@@ -138,7 +131,6 @@ struct KeyboardShortcutEditor: View {
     let purpose: ShortcutKeyboardPurpose
     /// When the drafted shortcut resolves to this mode, show a note explaining
     /// that the mapped button will switch back to the base voice key.
-    let baseVoiceMode: VoiceKeyMode?
     let titleOverride: String?
     let subtitleOverride: String?
     /// Actions whose delivery mode is fixed to `.standard` hide the HID-compatible toggle.
@@ -153,7 +145,6 @@ struct KeyboardShortcutEditor: View {
     @State private var replacedFnSelection = false
 
     init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
-         baseVoiceMode: VoiceKeyMode? = nil,
          deliveryMode: ShortcutDeliveryMode = .standard,
          titleOverride: String? = nil,
          subtitleOverride: String? = nil,
@@ -164,7 +155,6 @@ struct KeyboardShortcutEditor: View {
         _selection = State(initialValue: selection)
         _useHIDCompatibleMode = State(initialValue: purpose == .mapping && deliveryMode == .hidCompatible)
         self.purpose = purpose
-        self.baseVoiceMode = baseVoiceMode
         self.titleOverride = titleOverride
         self.subtitleOverride = subtitleOverride
         self.allowsHIDCompatibleMode = allowsHIDCompatibleMode
@@ -173,7 +163,6 @@ struct KeyboardShortcutEditor: View {
     }
 
     init(shortcut: CustomKeyboardShortcut?, purpose: ShortcutKeyboardPurpose = .voice,
-         baseVoiceMode: VoiceKeyMode? = nil,
          titleOverride: String? = nil,
          subtitleOverride: String? = nil,
          onSelect: @escaping (CustomKeyboardShortcut) -> Void,
@@ -181,17 +170,12 @@ struct KeyboardShortcutEditor: View {
         self.init(
             shortcut: shortcut,
             purpose: purpose,
-            baseVoiceMode: baseVoiceMode,
             deliveryMode: .standard,
             titleOverride: titleOverride,
             subtitleOverride: subtitleOverride,
             onSelect: { shortcut, _ in onSelect(shortcut) },
             onCancel: onCancel
         )
-    }
-
-    private var matchesBaseVoiceMode: Bool {
-        shortcutMatchesBaseVoiceMode(selection.shortcut, baseVoiceMode)
     }
 
     var body: some View {
@@ -236,8 +220,7 @@ struct KeyboardShortcutEditor: View {
             }
             if let hint = errorKey ?? selection.validationHintKey(for: purpose)
                 ?? selection.advisoryHintKey(for: purpose)
-                ?? (replacedFnSelection ? "voice.keyboard.fn_replaced" : nil)
-                ?? (matchesBaseVoiceMode ? "voice.keyboard.matches_base_voice" : nil) {
+                ?? (replacedFnSelection ? "voice.keyboard.fn_replaced" : nil) {
                 Text(localization.text(hint)).font(.caption).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }

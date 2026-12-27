@@ -17,6 +17,7 @@ private struct OnboardingReturnConfiguration: Codable {
     let initialRemoteHIDInputModes: [UUID: RemoteHIDInputMode]?
     let bypassInputSourceSwitching: Bool?
     let returnSection: SettingsSection?
+    let voiceModeIndex: Int?
 }
 
 extension AppSettings {
@@ -53,10 +54,12 @@ extension AppSettings {
         return configuration.completedVersion >= Self.currentOnboardingVersion
     }
 
-    func preserveCompletedOnboarding(returnSection: SettingsSection? = nil) {
+    func preserveCompletedOnboarding(returnSection: SettingsSection? = nil, voiceModeIndex: Int? = nil) {
         guard isOnboardingComplete, onboardingReturnConfiguration == nil else { return }
         discardOnboardingVoiceTrial()
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
+        let index = voiceModeIndex ?? voiceInputModes.activeIndex
+        draftVoiceModeName = voiceInputModes.entries.indices.contains(index) ? voiceInputModes.entries[index].name : ""
         let configuration = OnboardingReturnConfiguration(
             completedVersion: onboardingCompletedVersion,
             step: onboardingStep,
@@ -77,7 +80,8 @@ extension AppSettings {
                     .map { ($0.id, $0.effectiveHIDInputMode) }
             ),
             bypassInputSourceSwitching: bypassInputSourceSwitching,
-            returnSection: returnSection
+            returnSection: returnSection,
+            voiceModeIndex: voiceModeIndex
         )
         if let data = try? JSONEncoder().encode(configuration) {
             defaults.set(data, forKey: Self.onboardingReturnConfigurationKey)
@@ -123,7 +127,7 @@ extension AppSettings {
     func dismissOnboarding() {
         onboardingVoiceTrigger = nil
         guard canDismissOnboarding, let configuration = onboardingReturnConfiguration else { return }
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
         for profileID in uncommittedOnboardingRemoteProfileIDs() {
             _ = removeRemoteProfile(profileID)
         }
@@ -152,6 +156,7 @@ extension AppSettings {
         onboardingStep = configuration.step
         confirmedOnboardingCandidateProfileID = nil
         defaults.removeObject(forKey: Self.onboardingReturnConfigurationKey)
+        draftVoiceModeName = ""
         onboardingCompletedVersion = configuration.completedVersion
     }
 
@@ -280,7 +285,7 @@ extension AppSettings {
 
 
     func beginOnboardingVoiceTrial(_ plan: OnboardingVoicePairingPlan) {
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
         onboardingVoiceTrigger = VoiceTriggerConfiguration(voiceKeyMode: plan.binding.shortcut,
             voiceTapModeEnabled: plan.tapModeEnabled)
         var trialBinding = plan.binding
@@ -305,7 +310,7 @@ extension AppSettings {
         guard let stagedVoiceToolBinding else { return }
         let previousTool = verifiedVoiceToolBinding?.tool ?? onboardingVoiceTool
         let verified = stagedVoiceToolBinding.verified(at: date)
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
         voiceKeyMode = verified.shortcut
         voiceTapModeEnabled = verified.gestureMode == .toggle
         onboardingVoiceTrigger = nil
@@ -345,8 +350,10 @@ extension AppSettings {
     }
 
     func completeOnboarding() {
-        resetVoiceShortcutToPrimary()
-        let previousTool = onboardingReturnConfiguration?.voiceTool
+        cancelPendingVoiceModeChange?()
+        let saved = onboardingReturnConfiguration
+        let previousTool = saved?.voiceTool
+        let isDeviceSetup = onboardingPurpose == .addDevice
         completedOnboardingDestination = onboardingReturnConfiguration?.returnSection
             ?? onboardingPurpose.completionDestination
         finalizeTransientOnboardingRemotes()
@@ -356,16 +363,21 @@ extension AppSettings {
         if !preservedUnknownRemoteProfileObjects.isEmpty { saveRemoteDeviceProfiles() }
         recordFirstUseEvent(.completed, step: .complete)
         onboardingStep = .complete
-        onboardingCompletedVersion = Self.currentOnboardingVersion
         if onboardingVoiceTool.preferredInputSourceID == nil ||
-            (previousTool != nil && previousTool != onboardingVoiceTool) {
+            (saved?.voiceModeIndex == nil && previousTool != nil && previousTool != onboardingVoiceTool) {
             bypassInputSourceSwitching = false
         }
+        if !isDeviceSetup {
+            saveVerifiedVoiceMode(at: saved?.voiceModeIndex ?? voiceInputModes.activeIndex)
+            if let active = voiceInputModes.active { applyVoiceInputMode(active) }
+        }
+        draftVoiceModeName = ""
+        onboardingCompletedVersion = Self.currentOnboardingVersion
     }
 
     func skipOnboarding() {
         guard !isOnboardingComplete, !canDismissOnboarding else { return }
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
         let skippedStep = onboardingStep
         discardOnboardingVoiceTrial()
         onboardingVoiceTrigger = nil
@@ -385,9 +397,11 @@ extension AppSettings {
         finalizeTransientOnboardingRemotes()
         confirmedOnboardingCandidateProfileID = nil
         synchronizeOnboardingRemoteWithSelectedProfile()
+        saveVerifiedVoiceMode(at: voiceInputModes.activeIndex)
         completedOnboardingDestination = .general
         onboardingPurpose = .initialSetup
         onboardingStep = .complete
+        draftVoiceModeName = ""
         onboardingCompletedVersion = Self.currentOnboardingVersion
         recordFirstUseEvent(.skipped, step: skippedStep)
     }
@@ -399,7 +413,7 @@ extension AppSettings {
     }
 
     func restartOnboarding() {
-        resetVoiceShortcutToPrimary()
+        cancelPendingVoiceModeChange?()
         onboardingVoiceTrigger = nil
         confirmedOnboardingCandidateProfileID = nil
         preserveCompletedOnboarding()

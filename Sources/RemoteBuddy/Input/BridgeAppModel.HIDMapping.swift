@@ -72,7 +72,7 @@ extension BridgeAppModel {
 
         let canFallbackVoiceKeyMode = Self.canFallbackVoiceKeyMode(
             isStreaming: isStreaming,
-            allowVoiceKeyModeFallback: allowVoiceKeyModeFallback && !settings.voiceShortcutState.isSecondary
+            allowVoiceKeyModeFallback: allowVoiceKeyModeFallback && settings.voiceInputModes.active == nil
         )
         var powerKeySuppressed: Bool
         var voiceMappingVerificationFailed = false

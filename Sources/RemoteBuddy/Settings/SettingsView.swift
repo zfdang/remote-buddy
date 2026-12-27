@@ -34,6 +34,7 @@ struct SettingsView: View {
     private let minimumContentSize: CGSize
     let permissionOverrides: SystemPermissionOverrides?
 
+    @State var voiceModeToDelete: Int?
     @State var remoteRemovalProfile: RemoteDeviceProfile?
     @State var isRemoteRemovalPresented = false
     @State var remoteAliasEditingProfile: RemoteDeviceProfile?

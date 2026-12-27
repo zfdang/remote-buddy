@@ -125,6 +125,8 @@ final class AppSettings: ObservableObject {
         static let diagnosticLoggingEnabled = AppLogger.diagnosticLoggingEnabledKey
         static let g9n9nBluetoothLogRecoveryEnabled = "g9n9nBluetoothLogRecoveryEnabled"
         static let voiceTapModeEnabled = "voiceTapModeEnabled"
+        static let draftVoiceModeName = "onboarding.voiceModeName"
+        static let voiceInputModes = "voiceInputModes"
         static let voiceKeyMode = "voiceKeyMode"
         static let voiceAutoStopMinutes = "voiceAutoStopMinutes"
         static let hideAllActionFeedback = "hideAllActionFeedback"
@@ -463,20 +465,18 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    // Session-only voice trigger state. Starts in `.primary`, switches to `.secondary(mode)`
-    // via mapped buttons, and always resets to `.primary` when passing through onboarding.
-    @Published var voiceShortcutState: VoiceShortcutState = .primary
-    private(set) var voiceShortcutResetGeneration: UInt64 = 0
-    /// Synchronously notifies the runtime controller when settings reset to `.primary`
-    /// so queued temporary switches are cancelled immediately without relying on Combine.
-    var onVoiceShortcutResetToPrimary: ((_ hadSecondaryState: Bool) -> Void)?
-
-    func resetVoiceShortcutToPrimary() {
-        let hadSecondaryState = voiceShortcutState.isSecondary
-        voiceShortcutState = .primary
-        voiceShortcutResetGeneration &+= 1
-        onVoiceShortcutResetToPrimary?(hadSecondaryState)
+    @Published var draftVoiceModeName: String {
+        didSet { defaults.set(draftVoiceModeName, forKey: Keys.draftVoiceModeName) }
     }
+
+    @Published var voiceInputModes = VoiceInputModes() {
+        didSet {
+            if let data = try? JSONEncoder().encode(voiceInputModes) {
+                defaults.set(data, forKey: Keys.voiceInputModes)
+            }
+        }
+    }
+    var cancelPendingVoiceModeChange: (() -> Void)?
 
     /// 自动停麦安全上限（分钟），适用于 G9N9N、T1 等点按免提或硬件保活收音模式。
     @Published var voiceAutoStopDuration: VoiceAutoStopDuration {
@@ -564,7 +564,13 @@ final class AppSettings: ObservableObject {
     }
 
     @Published var bypassInputSourceSwitching: Bool {
-        didSet { defaults.set(bypassInputSourceSwitching, forKey: Keys.bypassInputSourceSwitching) }
+        didSet {
+            defaults.set(bypassInputSourceSwitching, forKey: Keys.bypassInputSourceSwitching)
+            if isOnboardingComplete, voiceInputModes.active?.binding.tool == onboardingVoiceTool,
+               voiceInputModes.active?.bypassInputSourceSwitching != bypassInputSourceSwitching {
+                voiceInputModes.updateBypass(bypassInputSourceSwitching)
+            }
+        }
     }
 
     @Published var onboardingPreferredGesture: VoiceGestureMode? {
@@ -605,8 +611,7 @@ final class AppSettings: ObservableObject {
 
     var effectiveVoiceKeyMode: VoiceKeyMode {
         if isTestingVoiceTrigger { return stagedVoiceToolBinding?.shortcut ?? voiceKeyMode }
-        if onboardingVoiceTool == .macosDictation { return voiceKeyMode }
-        return voiceShortcutState.secondaryShortcut ?? voiceKeyMode
+        return voiceKeyMode
     }
 
     var effectiveVoiceTapModeEnabled: Bool {
@@ -792,6 +797,7 @@ final class AppSettings: ObservableObject {
         onboardingDevice = defaults.string(forKey: Keys.onboardingDevice)
             .flatMap(RemoteSetupDevice.init(rawValue:))
             ?? RemoteSetupDevice.device(for: persistedControlSource)
+        draftVoiceModeName = defaults.string(forKey: Keys.draftVoiceModeName) ?? ""
         onboardingVoiceTool = defaults.string(forKey: Keys.onboardingVoiceTool)
             .flatMap(OnboardingVoiceTool.init(rawValue:)) ?? .unselected
         bypassInputSourceSwitching = defaults.bool(forKey: Keys.bypassInputSourceSwitching)
@@ -852,6 +858,16 @@ final class AppSettings: ObservableObject {
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts
                 secondaryButtonBindings = selected.mappings.parsedSecondaryButtonBindings
                 applicationButtonProfiles = selected.mappings.parsedApplicationButtonProfiles
+            }
+        }
+        voiceInputModes = Self.decodeSetting(
+            VoiceInputModes.self, forKey: Keys.voiceInputModes, from: defaults, corrupted: &corruptedKeys
+        ) ?? VoiceInputModes()
+        if isOnboardingComplete {
+            if let active = voiceInputModes.active {
+                applyVoiceInputMode(active)
+            } else if let binding = verifiedVoiceToolBinding, binding.tool == onboardingVoiceTool {
+                saveVerifiedVoiceMode(at: 0)
             }
         }
         corruptedSettingKeys = corruptedKeys

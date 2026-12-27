@@ -152,17 +152,24 @@ enum SettingsScreenshotRenderer {
                 chromecastID: .onBattery,
             ]
         }
-        if let voiceTool = ProcessInfo.processInfo.environment[
-            "REMOTE_BUDDY_SETTINGS_SCREENSHOT_VOICE_TOOL"
-        ].flatMap(OnboardingVoiceTool.init(rawValue:)) {
-            settings.setOnboardingVoiceTool(voiceTool)
-            if voiceTool == .doubao {
-                settings.bypassInputSourceSwitching = true
-                settings.voiceKeyMode = .shortcut(
-                    CustomKeyboardShortcut(keyCode: 9, modifierFlags: [.control, .shift], keyLabel: "V")
-                )
-            }
+        let primary = ProcessInfo.processInfo.environment["REMOTE_BUDDY_SETTINGS_SCREENSHOT_VOICE_TOOL"]
+            .flatMap(OnboardingVoiceTool.init(rawValue:)) ?? .weixin
+        let namedModes = ProcessInfo.processInfo.environment["REMOTE_BUDDY_SETTINGS_SCREENSHOT_NAMED_MODES"] == "1"
+        let examples: [OnboardingVoiceTool] = namedModes ? [.doubao, .doubao, .doubao]
+            : [primary, primary == .doubao ? .weixin : .doubao, .macosDictation]
+        let names = language == .english ? ["Dictation", "Translate", "Organize"] : ["豆包听写", "豆包翻译", "豆包整理"]
+        for (index, tool) in examples.enumerated() {
+            guard let plan = OnboardingVoicePairingPlan.resolve(
+                tool: tool, controlSource: .chromecastRemote,
+                selectedShortcut: tool == .doubao ? VoiceKeyMode.shortcutPresets[namedModes ? index * 3 : 3] : nil
+            ) else { continue }
+            settings.voiceInputModes.save(VoiceInputMode(
+                binding: plan.binding.verified(at: Date()),
+                bypassInputSourceSwitching: tool.preferredInputSourceID != nil,
+                name: namedModes ? names[index] : ""
+            ), at: settings.voiceInputModes.entries.count)
         }
+        settings.selectVoiceInputMode(namedModes ? 1 : 0)
         if usesChromecast {
             let identifier = chromecastScreenshotProfileID
                 ?? settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)

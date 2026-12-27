@@ -204,7 +204,19 @@
 "shortcut_sequence.help" = "分别点击录入两组快捷键；第一步完整松开后，按设定的间隔延迟执行第二步。";
 "action.open_custom_application" = "打开自定义应用";
 "action.open_url" = "打开网址 / URL Scheme";
-"action.toggle_temporary_voice_shortcut" = "临时切换语音键快捷键";
+"action.cycle_voice_input_mode" = "循环切换语音模式";
+"voice_mode.name" = "模式名称（选填）";
+"voice_mode.name_placeholder" = "例如：豆包听写、豆包翻译、豆包整理";
+"voice_mode.title" = "语音模式";
+"voice_mode.add" = "添加模式";
+"voice_mode.edit" = "通过向导编辑";
+"voice_mode.activate" = "启用";
+"voice_mode.remove_title" = "删除这个语音模式？";
+"voice_mode.remove_detail" = "将删除「%@ · %@」。如果它正在使用，将自动启用下一个模式。";
+"voice_mode.empty" = "通过向导设置第一种语音输入方式，完成试说后即可使用。";
+"voice_mode.hint" = "可在「按键映射」中设置「循环切换语音模式」。切换后持续生效。";
+"voice_mode.need_more" = "请先在「输入法集成」中添加第二个语音模式。";
+"voice_mode.switched" = "已切换到 %@ · %@";
 "open_url.input_title" = "目标网址或 URL Scheme";
 "open_url.placeholder" = "https://example.com 或 shortcuts://run-shortcut?name=快捷指令名称";
 "open_url.help" = "支持网页链接（https://）或应用协议（如 shortcuts://run-shortcut?name=...）。可借由系统「快捷指令」实现安全的多步组合动作。";
@@ -857,8 +869,6 @@
 "settings.integration.supported_tools" = "支持的语音工具";
 "settings.integration.active_badge" = "当前使用";
 "settings.integration.shortcut_title" = "集成设置";
-"settings.integration.temporary_voice_shortcut" = "临时快捷键：%@";
-"voice_shortcut.switched" = "当前语音键快捷键：%@";
 "settings.integration.bypass_switch_title" = "已开启「快捷键全局生效」";
 "settings.integration.bypass_switch_detail" = "开启后，遥控搭子将不再主动切换系统输入法，避免 Antigravity 等应用失去光标焦点。请确保已在输入法设置中开启全局语音快捷键。";
 "settings.integration.bypass_switch_title.weixin" = "已开启「快捷键全局生效」";
@@ -1210,7 +1220,6 @@
 "shortcut.keyboard.choose" = "选择快捷键…";
 
 "voice.keyboard.fn_replaced" = "Fn 仅支持单独使用，已替换之前选择的按键。";
-"voice.keyboard.matches_base_voice" = "该快捷键与基础语音键相同，临时切换到它没有效果，请选择其他按键。";
 
 "onboarding.voice_tool.use_fn" = "改用 Fn/地球键";
 
@@ -1517,7 +1526,7 @@
 "settings.general.tips.avoid_fn_shortcut.title" = "尽量避免使用 Fn 作为语音快捷键";
 "settings.general.tips.avoid_fn_shortcut.summary" = "第三方语音工具推荐改用 Ctrl+Shift+R 等组合键，可减少与系统听写、表情面板及其他应用快捷键的冲突。";
 "settings.general.tips.switch_wetype_doubao.title" = "一键切换微信和豆包语音输入";
-"settings.general.tips.switch_wetype_doubao.summary" = "把任意普通键设为「临时切换语音键快捷键」，按一下即可在微信输入法与豆包输入法等不同语音工具间快速切换。";
+"settings.general.tips.switch_wetype_doubao.summary" = "在「输入法集成」中通过向导添加模式，再将一个普通键设为「循环切换语音模式」。每按一次切换到下一种输入方式。";
 "settings.general.tips.chatterfly_multi_mode.title" = "用两颗按键控制 Chatterfly 的三种模式";
 "settings.general.tips.chatterfly_multi_mode.summary" = "搭配主备语音快捷键切换，用两颗闲置按键即可在 Chatterfly 的语音输入、指令模式和翻译模式之间自由切换。";
 "settings.general.tips.other_voice_apps.title" = "遥控器也能控制 Siri 与独立录音工具";

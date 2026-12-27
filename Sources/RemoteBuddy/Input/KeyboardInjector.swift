@@ -501,7 +501,7 @@ enum KeyboardInjector {
                     rawShortcutFlags: rawShortcutFlags
                 )
             }
-        case .toggleTemporaryVoiceShortcut:
+        case .cycleVoiceInputMode:
             return false
         case .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .textSnippet, .directPassthrough:
             break

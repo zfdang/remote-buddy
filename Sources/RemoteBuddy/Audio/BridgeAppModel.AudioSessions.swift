@@ -14,8 +14,7 @@ extension BridgeAppModel {
         // A connected remote is not an audio source. Keep the engine only while
         // delivering voice or finishing buffered Fn-tap audio.
         hasActiveVirtualAudioSource || voiceSession.pendingStart.identifier != nil ||
-            voiceTapSession.hasPendingAudioSession || longRecordingRequested ||
-            smartToggle.isActive
+            voiceTapSession.hasPendingAudioSession || smartToggle.isActive
     }
 
     var hasPendingBluetoothVoiceWork: Bool {
@@ -79,8 +78,7 @@ extension BridgeAppModel {
             AppLogger.shared.write(
                 "AUDIO RELEASE skipped reason=\(reason) still_required=true " +
                     "system_suspended=\(audio.suspensionState.isSuspended) " +
-                    "bluetooth_voice=\(voiceSession.isActive) " +
-                    "long_recording=\(longRecordingRequested)"
+                    "bluetooth_voice=\(voiceSession.isActive)"
             )
             return
         }
@@ -117,8 +115,7 @@ extension BridgeAppModel {
                 AppLogger.shared.write(
                     "AUDIO RELEASE cancelled reason=\(reason) generation=\(generation) " +
                         "cause=required_again system_suspended=\(self.audio.suspensionState.isSuspended) " +
-                        "bluetooth_voice=\(self.voiceSession.isActive) " +
-                        "long_recording=\(self.longRecordingRequested)"
+                        "bluetooth_voice=\(self.voiceSession.isActive)"
                 )
                 return
             }
@@ -148,8 +145,7 @@ extension BridgeAppModel {
                 "current_generation=\(audio.virtualAudioReleaseGeneration) cause=\(cause) " +
                 "trigger=\(trigger) system_suspended=\(audio.suspensionState.isSuspended) " +
                 "ready_bridges=\(readyBluetoothBridgeCount) " +
-                "bluetooth_voice=\(voiceSession.isActive) " +
-                "long_recording=\(longRecordingRequested)"
+                "bluetooth_voice=\(voiceSession.isActive)"
         )
     }
 

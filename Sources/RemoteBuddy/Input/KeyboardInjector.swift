@@ -503,7 +503,7 @@ enum KeyboardInjector {
             }
         case .cycleVoiceInputMode:
             return false
-        case .openCustomApplication, .openURL, .toggleLongRecording, .openCommonPhrases, .textSnippet, .directPassthrough:
+        case .openCustomApplication, .openURL, .openCommonPhrases, .textSnippet, .directPassthrough:
             break
         default:
             // Preset applications are handled before this switch via action.presetApplication.

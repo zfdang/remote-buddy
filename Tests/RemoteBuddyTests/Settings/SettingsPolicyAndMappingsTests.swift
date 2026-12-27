@@ -69,8 +69,7 @@ struct SettingsPolicyAndMappingsTests {
         #expect(SettingsPageBehavior.marksUpdateAsSeen(whenSelecting: .about))
         #expect(!SettingsPageBehavior.marksUpdateAsSeen(whenSelecting: .mapping))
 
-        #expect(MappingActionFilter(action: .cycleVoiceInputMode) == .voice)
-        #expect(MappingActionFilter(action: .toggleLongRecording) == .voice)
+        #expect(ButtonAction.allCases.filter { MappingActionFilter(action: $0) == .voice } == [.cycleVoiceInputMode])
         #expect(MappingActionFilter(action: .openURL) == .links)
 
         #expect(!SettingsPermissionPollingPolicy.needsPolling(

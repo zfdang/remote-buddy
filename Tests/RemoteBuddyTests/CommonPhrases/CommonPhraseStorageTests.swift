@@ -470,10 +470,9 @@ struct CommonPhraseVoiceKeyTests {
     @Test(arguments: [RemoteModel.chromecastVoiceRemote, .rc001, .rc003, .t1Remote])
     func supportedRemoteVoiceKeyTargetsItsOwnPanel(model: RemoteModel) throws {
         let remote = try profile(model)
-        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: remote, longRecordingRequested: false)
+        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: remote)
             == BridgeAppModel.commonPhraseHIDSource(remote.id))
-        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: remote, longRecordingRequested: true) == nil)
-        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: nil, longRecordingRequested: false) == nil)
+        #expect(BridgeAppModel.commonPhraseVoiceKeySource(profile: nil) == nil)
     }
 
     @Test func sourceProfileResolvesModelButtonsEvenWhenAnotherRemoteIsSelected() throws {
@@ -522,7 +521,7 @@ struct CommonPhraseVoiceKeyTests {
         #expect(controller.isVisible)
 
         let voiceSource = try #require(BridgeAppModel.commonPhraseVoiceKeySource(
-            profile: profile, longRecordingRequested: false))
+            profile: profile))
         #expect(voiceSource == hidSource)
         #expect(controller.closeForVoiceKey(source: voiceSource))
         #expect(!controller.isVisible)
@@ -554,14 +553,6 @@ struct CommonPhraseVoiceKeyTests {
         let ownerSource = BridgeAppModel.commonPhraseHIDSource(ownerProfileID)
         #expect(appModel.performInternalAction(.openCommonPhrases, source: ownerSource))
         #expect(appModel.commonPhrases.isVisible)
-
-        // Long recording protects an active request instead of closing the panel.
-        appModel.longRecordingRequested = true
-        appModel.bluetoothBridgeDidStartVoice(ownerBridge)
-        #expect(appModel.commonPhrases.isVisible)
-        #expect(!appModel.voiceSession.isActive)
-        #expect(appModel.voiceSession.pendingStart.identifier == nil)
-        appModel.longRecordingRequested = false
 
         // Owning remote's ATVV voice start closes the panel without beginning a voice session.
         appModel.bluetoothBridgeDidStartVoice(ownerBridge)

@@ -6,131 +6,6 @@ import CoreBluetooth
 import Foundation
 
 extension BridgeAppModel {
-    func toggleLongRecording() -> Bool {
-        if longRecordingRequested {
-            stopLongRecording(reason: "button_toggle")
-            return true
-        }
-        guard isConnected,
-              !voiceSession.isActive,
-              !smartToggle.isActive,
-              longRecordingCloseTimer == nil,
-              let bridge = selectedBluetoothBridge
-        else {
-            AppLogger.shared.write(
-                "LONG RECORDING rejected connected=\(isConnected) audio_ready=\(isAudioOutputReady) " +
-                    "bluetooth_voice=\(voiceSession.isActive)"
-            )
-            return false
-        }
-        longRecordingGeneration &+= 1
-        let generation = longRecordingGeneration
-        longRecordingBridge = bridge
-        longRecordingRequested = true
-        if !audio.output.isReadyForVoicePlayback {
-            ensureVirtualAudioOutputReady(reason: "long_recording_start") { [weak self] ready in
-                guard let self, self.longRecordingRequested,
-                      self.longRecordingGeneration == generation else { return }
-                _ = self.startLongRecordingAfterAudioReady(ready, generation: generation)
-            }
-            return true
-        }
-        return startLongRecordingAfterAudioReady(true, generation: generation)
-    }
-
-    @discardableResult
-    func startLongRecordingAfterAudioReady(_ ready: Bool, generation: UInt64) -> Bool {
-        guard longRecordingRequested, longRecordingGeneration == generation else { return false }
-        guard ready, isConnected, !voiceSession.isActive else {
-            finishLongRecording(reason: "audio_not_ready")
-            return false
-        }
-        guard let bridge = longRecordingBridge,
-              bridge.requestMicrophoneOpen()
-        else {
-            finishLongRecording(reason: "open_rejected")
-            return false
-        }
-        scheduleLongRecordingOpenTimeout(generation: generation)
-        AppLogger.shared.write("LONG RECORDING opening generation=\(generation)")
-        return true
-    }
-
-    private func scheduleLongRecordingOpenTimeout(generation: UInt64) {
-        longRecordingOpenTimer?.cancel()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + Self.longRecordingOpenTimeout)
-        timer.setEventHandler { [weak self] in
-            guard let self,
-                  self.longRecordingRequested,
-                  self.longRecordingGeneration == generation,
-                  !self.voiceSession.isActive
-            else { return }
-            self.longRecordingBridge?.clearUnconfirmedCaptureModePreferenceIfNeeded()
-            self.stopLongRecording(reason: "open_timeout")
-        }
-        longRecordingOpenTimer = timer
-        timer.resume()
-    }
-
-    func stopLongRecording(reason: String) {
-        guard longRecordingRequested else { return }
-        longRecordingRequested = false
-        longRecordingGeneration &+= 1
-        cancelLongRecordingTimers()
-        let bridge = longRecordingBridge
-        let closeWritten = bridge?.requestMicrophoneClose() ?? false
-        if voiceSession.isActive,
-           BluetoothVoiceDeviceOwnershipPolicy.matches(bridge?.deviceIdentifier, active: voiceSession.activeDeviceIdentifier) {
-            scheduleLongRecordingCloseTimeout(generation: longRecordingGeneration)
-        } else {
-            longRecordingBridge = nil
-        }
-        releaseVirtualAudioOutputIfUnused(reason: "long_recording_stopped")
-        AppLogger.shared.write(
-            "LONG RECORDING stopping reason=\(reason) close_written=\(closeWritten)"
-        )
-    }
-
-    private func scheduleLongRecordingCloseTimeout(generation: UInt64) {
-        longRecordingCloseTimer?.cancel()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + Self.longRecordingCloseTimeout)
-        timer.setEventHandler { [weak self] in
-            self?.handleLongRecordingCloseTimeout(generation: generation)
-        }
-        longRecordingCloseTimer = timer
-        timer.resume()
-    }
-
-    func handleLongRecordingCloseTimeout(generation: UInt64) {
-        guard longRecordingGeneration == generation,
-              !longRecordingRequested,
-              voiceSession.isActive,
-              let bridge = longRecordingBridge,
-              BluetoothVoiceDeviceOwnershipPolicy.matches(bridge.deviceIdentifier, active: voiceSession.activeDeviceIdentifier)
-        else { return }
-        longRecordingCloseTimer = nil
-        AppLogger.shared.write("LONG RECORDING close_timeout reconnecting=true")
-        bridge.reconnectNow(trigger: .recordingCloseTimeout)
-    }
-
-    func finishLongRecording(reason: String) {
-        longRecordingBridge = nil
-        longRecordingRequested = false
-        longRecordingGeneration &+= 1
-        cancelLongRecordingTimers()
-        releaseVirtualAudioOutputIfUnused(reason: "long_recording_finished")
-        AppLogger.shared.write("LONG RECORDING finished reason=\(reason)")
-    }
-
-    func cancelLongRecordingTimers() {
-        longRecordingOpenTimer?.cancel()
-        longRecordingOpenTimer = nil
-        longRecordingCloseTimer?.cancel()
-        longRecordingCloseTimer = nil
-    }
-
     func scheduleRC003VoiceExtensionOpenTimeout(generation: UInt64) {
         rc003VoiceExtension.openTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: .main)
@@ -564,8 +439,6 @@ extension BridgeAppModel {
             smartToggle.isActive ||
             rc003VoiceExtension.isActive ||
             rc003VoiceExtension.isAwaitingReopen ||
-            longRecordingRequested ||
-            longRecordingBridge != nil ||
             voiceTapSession.phase != .idle ||
             voiceKeyLatch.isHeld
         if smartToggle.isActive {
@@ -573,9 +446,6 @@ extension BridgeAppModel {
         }
         if rc003VoiceExtension.isActive || rc003VoiceExtension.isAwaitingReopen {
             rc003VoiceExtension.reset()
-        }
-        if longRecordingRequested || longRecordingBridge != nil {
-            finishLongRecording(reason: "manual_reset")
         }
         voiceSession.end()
         voiceSession.pendingKeyRelease = nil

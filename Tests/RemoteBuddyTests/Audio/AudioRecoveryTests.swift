@@ -6,43 +6,39 @@ import Testing
 @Suite("Audio recovery regressions")
 @MainActor
 struct AudioRecoveryTests {
-    @Test func automaticRecoveryDoesNotStopContinuousRecordingBeforeRebinding() throws {
+    @Test func automaticRecoveryRebindsDuringActiveVoice() throws {
         let defaults = EphemeralUserDefaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: defaults), initialAudioDevices: [])
         model.started = true
         defer {
             model.started = false
-            model.finishLongRecording(reason: "test_cleanup")
+            model.voiceSession.isActive = false
         }
-        model.longRecordingRequested = true
-        let recordingGeneration = model.longRecordingGeneration
+        model.voiceSession.isActive = true
         let stopped = VirtualAudioOutputDiagnosticSnapshot(engineRunning: false,
             playerPlaying: false, boundToSelectedDevice: nil, pendingBuffers: 0, pendingSamples: 0)
         model.completeAudioRecoveryDeviceRefresh(generation: 0, reason: "engine_configuration_change",
             details: "", devices: [], outputSnapshot: stopped, diagnosticLog: { _ in })
         #expect(model.audio.activeConfigurationGeneration != nil)
-        #expect(model.longRecordingRequested)
-        #expect(model.longRecordingGeneration == recordingGeneration)
+        #expect(model.voiceSession.isActive)
     }
 
     @Test(arguments: [true, false])
-    func continuousRecordingStopsOnlyOnFailedRebindWhenOutputIsNotReady(configured: Bool) throws {
+    func rebindNeedsHealthyOutputBeforeReportingReady(configured: Bool) throws {
         let defaults = EphemeralUserDefaults()
         let model = BridgeAppModel(settings: AppSettings(defaults: defaults), initialAudioDevices: [])
         model.started = true
         defer {
             model.started = false
-            model.finishLongRecording(reason: "test_cleanup")
+            model.voiceSession.isActive = false
         }
-        model.longRecordingRequested = true
+        model.voiceSession.isActive = true
         model.isAudioOutputReady = true
-        let recordingGeneration = model.longRecordingGeneration
         model.completeAudioRecoveryDeviceRefresh(generation: 0, reason: "engine_configuration_change",
             details: "", devices: [], configureOutput: { complete in complete(configured) },
             diagnosticLog: { _ in })
         #expect(!model.isAudioOutputReady)
-        #expect(model.longRecordingRequested == configured)
-        #expect((model.longRecordingGeneration == recordingGeneration) == configured)
+        #expect(model.voiceSession.isActive)
     }
 
     @Test func lateEngineNotificationAfterReleaseDoesNotReconfigureOrReportDegraded() throws {

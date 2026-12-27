@@ -21,15 +21,10 @@ extension BridgeAppModel {
         guard let identifier = bridge.deviceIdentifier else { return }
         let voiceProfile = settings.profileID(forBluetoothIdentifier: identifier)
             .flatMap { id in settings.remoteDeviceProfiles.first { $0.id == id } }
-        if let source = Self.commonPhraseVoiceKeySource(profile: voiceProfile, longRecordingRequested: longRecordingRequested),
+        if let source = Self.commonPhraseVoiceKeySource(profile: voiceProfile),
            commonPhrases.closeForVoiceKey(source: source) {
             _ = bridge.requestMicrophoneClose()
             AppLogger.shared.write("ATVV STREAM rejected reason=common_phrase_panel_closed")
-            return
-        }
-        if longRecordingRequested, longRecordingBridge !== bridge {
-            _ = bridge.requestMicrophoneClose()
-            AppLogger.shared.write("ATVV STREAM rejected_busy reason=long_recording_owner")
             return
         }
         guard canAcceptNewVoiceSession() else {
@@ -190,7 +185,6 @@ extension BridgeAppModel {
             pendingStartAudio = []
         }
         let isSmartToggleEligible = !isSmartToggleContinuation &&
-            !longRecordingRequested &&
             bridge.lastVoiceStartIsPhysicalPress &&
             bridge.identifiedModel.map { RemoteCatalog.descriptor(for: $0).supportsSmartToggleVoiceButton } == true &&
             settings.voiceButtonMode(for: profileID) == .smartToggle
@@ -248,11 +242,6 @@ extension BridgeAppModel {
 
             cancelVirtualAudioReleaseIfPending(trigger: "bluetooth_voice_start")
             voiceSilenceNoticeController.dismiss(reason: "new_voice_session")
-            if longRecordingRequested, longRecordingBridge === bridge {
-                longRecordingOpenTimer?.cancel()
-                longRecordingOpenTimer = nil
-                AppLogger.shared.write("LONG RECORDING started")
-            }
             if isRC003Continuation {
                 rc003VoiceExtension.isAwaitingReopen = false
                 rc003VoiceExtension.didReceiveAudio = false
@@ -529,13 +518,6 @@ extension BridgeAppModel {
             ?? settings.effectiveVoiceTapModeEnabled
         voiceSession.end()
         voiceSession.commandAudio.cancel()
-        if longRecordingBridge === bridge {
-            if longRecordingRequested {
-                finishLongRecording(reason: "remote_stop")
-            } else if longRecordingCloseTimer != nil {
-                finishLongRecording(reason: "close_confirmed")
-            }
-        }
         let handledByTapMode: Bool
         if currentSessionUsesTapMode {
             handledByTapMode = suppressStopTap
@@ -1038,9 +1020,6 @@ extension BridgeAppModel {
                 _ = voiceTapSession.stopVoice()
                 releaseVoiceKeyIfNeeded(forceSoftware: true)
                 endVoiceSessionIfNeeded(flushAudio: false)
-            }
-            if longRecordingBridge === bridge {
-                finishLongRecording(reason: "bluetooth_not_ready")
             }
         }
         refreshBluetoothPresentation()

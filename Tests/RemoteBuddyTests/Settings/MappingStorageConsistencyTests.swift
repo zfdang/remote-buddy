@@ -183,7 +183,6 @@ struct PowerMappingPersistenceTests {
 
         settings.resetBindings()
         #expect(settings.action(for: .power) == AppSettings.defaultBindings[.power])
-        #expect(settings.action(for: .power) != .toggleLongRecording)
     }
 }
 

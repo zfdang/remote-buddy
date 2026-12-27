@@ -282,9 +282,6 @@ extension BridgeAppModel {
                    rc003VoiceExtension.bridge === bridge {
                     finishRC003VoiceExtensionTest(reason: "onboarding_remote_removed")
                 }
-                if longRecordingBridge === bridge {
-                    finishLongRecording(reason: "onboarding_remote_removed")
-                }
                 if smartToggle.ownerBridgeID == identifier || smartToggle.bridge === bridge {
                     clearG9N9NSmartToggleState(reason: "onboarding_remote_removed")
                 }
@@ -305,9 +302,6 @@ extension BridgeAppModel {
             }
         }
         if profile.hidFingerprint != nil, isVoiceConfigurationBusy {
-            if longRecordingRequested {
-                finishLongRecording(reason: "onboarding_remote_removed")
-            }
             _ = voiceTapSession.stopVoice()
             _ = releaseVoiceKeyIfNeeded()
             endVoiceSessionIfNeeded(flushAudio: false)

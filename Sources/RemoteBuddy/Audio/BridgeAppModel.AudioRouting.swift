@@ -169,7 +169,6 @@ extension BridgeAppModel {
         reason: String = "settings_change",
         completion: @escaping (Bool) -> Void = { _ in }
     ) {
-        stopLongRecording(reason: "audio_reconfigure")
         guard shouldKeepVirtualAudioActive else {
             releaseVirtualAudioOutputIfUnused(reason: reason)
             completion(false)
@@ -188,7 +187,7 @@ extension BridgeAppModel {
                 "configured_bridges=\(connections.bridges.count) " +
                 "discovery_bridge=\(connections.discoveryBridge != nil) " +
                 "bluetooth_voice=\(voiceSession.isActive) " +
-                "long_recording=\(longRecordingRequested) audio_ready=\(isAudioOutputReady)"
+                "audio_ready=\(isAudioOutputReady)"
         )
         if !started {
             audio.suspensionState.clearPendingSystemWakeRecovery()
@@ -228,8 +227,7 @@ extension BridgeAppModel {
             if hasActiveVirtualAudioSource {
                 AppLogger.shared.write(
                     "SYSTEM AUDIO suspend_deferred event=\(event.rawValue) " +
-                        "bluetooth_voice=\(voiceSession.isActive) " +
-                        "long_recording=\(longRecordingRequested)"
+                        "bluetooth_voice=\(voiceSession.isActive)"
                 )
                 return
             }
@@ -305,7 +303,6 @@ extension BridgeAppModel {
         audio.configurationGeneration &+= 1
         audio.cancelAllConfigurationWaiters()
         cancelVirtualAudioReleaseIfPending(trigger: "system_sleep")
-        stopLongRecording(reason: "system_sleep")
         finishRC003VoiceExtensionTest(reason: "system_sleep")
         clearG9N9NSmartToggleState(reason: "system_sleep")
         voiceSession.pendingStart.cancel()
@@ -932,11 +929,10 @@ extension BridgeAppModel {
                 "includes_hardware_change=\(coalesced.includesHardwareChange) " +
                 "state={\(self.audio.output.diagnosticState())}"
         )
-        let recordingGeneration = longRecordingGeneration
         let apply = configureOutput ?? {
             self.configureVirtualAudioOutput(reason: "recovery_\(effectiveReason)", completion: $0)
         }
-        apply { [weak self] configured in
+        apply { [weak self] _ in
             guard let self,
                   self.audio.recoveryGeneration == generation
             else { return }
@@ -948,11 +944,6 @@ extension BridgeAppModel {
                 completedSnapshot.boundToSelectedDevice == true &&
                 completedSnapshot.audibilityHealthy
             self.isAudioOutputReady = ready
-            // A successful rebind can precede a healthy diagnostic snapshot.
-            if !configured, !ready, self.longRecordingGeneration == recordingGeneration,
-               self.audio.activeConfigurationGeneration == nil {
-                self.stopLongRecording(reason: "audio_recovery_failed")
-            }
             diagnosticLog(
                 "AUDIO RECOVERY operation_id=\(generation) phase=completed " +
                     "result=\(ready ? "ready" : "degraded") reason=\(effectiveReason) " +

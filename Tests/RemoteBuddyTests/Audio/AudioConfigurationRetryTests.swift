@@ -18,12 +18,12 @@ struct AudioConfigurationRetryTests {
         }
     }
 
-    @Test(arguments: [false, true], ["startup", "long_recording"])
+    @Test(arguments: [false, true], ["startup", "voice"])
     func transientFailureRetriesOnceAndReportsFinalOutcome(recovered: Bool, demand: String) async throws {
         try await withModel { model in
             model.started = true
             switch demand {
-            case "long_recording": model.longRecordingRequested = true
+            case "voice": model.voiceSession.isActive = true
             default: model.audio.startupPending = true
             }
             defer { model.started = false }

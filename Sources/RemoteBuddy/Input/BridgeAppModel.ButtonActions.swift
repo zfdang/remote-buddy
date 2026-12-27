@@ -291,10 +291,9 @@ extension BridgeAppModel {
         return UUID(uuidString: String(source.dropFirst(4)))
     }
 
-    /// The panel source a voice-key press may close: a remote's
-    /// own panel, and never while long recording owns the microphone.
-    static func commonPhraseVoiceKeySource(profile: RemoteDeviceProfile?, longRecordingRequested: Bool) -> String? {
-        guard !longRecordingRequested, let profile else { return nil }
+    /// A remote's voice key can only close its own phrase panel.
+    static func commonPhraseVoiceKeySource(profile: RemoteDeviceProfile?) -> String? {
+        guard let profile else { return nil }
         return commonPhraseHIDSource(profile.id)
     }
 
@@ -313,17 +312,14 @@ extension BridgeAppModel {
 
     @discardableResult
     func performInternalAction(_ action: ButtonAction, source: String = "host_action") -> Bool {
-        guard !audio.suspensionState.isSuspended else { return false }
-        if action == .openCommonPhrases {
-            guard Thread.isMainThread else { return false }
-            return MainActor.assumeIsolated {
-                commonPhrases.open(
-                    source: source,
-                    model: Self.commonPhraseModel(forSource: source, settings: settings),
-                    localization: LocalizationStore(settings: settings))
-            }
+        guard action == .openCommonPhrases, !audio.suspensionState.isSuspended, Thread.isMainThread else {
+            return false
         }
-        guard action == .toggleLongRecording else { return false }
-        return toggleLongRecording()
+        return MainActor.assumeIsolated {
+            commonPhrases.open(
+                source: source,
+                model: Self.commonPhraseModel(forSource: source, settings: settings),
+                localization: LocalizationStore(settings: settings))
+        }
     }
 }

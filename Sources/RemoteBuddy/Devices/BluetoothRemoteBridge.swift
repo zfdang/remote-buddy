@@ -652,7 +652,6 @@ final class BluetoothRemoteBridge: NSObject {
     enum ReconnectTrigger: String {
         case manual
         case passiveRecovery = "passive_recovery"
-        case recordingCloseTimeout = "recording_close_timeout"
     }
 
     func reconnectNow(trigger: ReconnectTrigger = .manual) {

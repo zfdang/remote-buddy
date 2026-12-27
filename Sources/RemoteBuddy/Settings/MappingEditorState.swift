@@ -51,7 +51,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         switch action {
         case .disabled, .directPassthrough, .repeatSingleClick: return nil
         case .customShortcut, .customShortcutSequence: self = .shortcuts
-        case .cycleVoiceInputMode, .toggleLongRecording: self = .voice
+        case .cycleVoiceInputMode: self = .voice
         case .openURL: self = .links
         case .openCustomApplication: self = .applications
         case .textSnippet, .openCommonPhrases: self = .commonPhrases

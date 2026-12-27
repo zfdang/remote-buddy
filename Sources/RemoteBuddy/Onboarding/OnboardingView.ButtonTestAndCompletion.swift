@@ -466,9 +466,18 @@ extension OnboardingView {
         return true
     }
 
-    private func recoveryTitleKey(for failure: FirstUseFailureReason) -> String {
-        if failure == .voiceAudioDeliveryFailed, voiceTestChecks.audioDelivery == .interrupted {
-            return "onboarding.voice_test.audio_interrupted"
+    func recoveryTitleKey(
+        for failure: FirstUseFailureReason,
+        audioDeliveryResult: VoiceAudioDeliveryResult? = nil
+    ) -> String {
+        if failure == .voiceAudioDeliveryFailed {
+            let resolvedDelivery = audioDeliveryResult ?? voiceAttempt.audioDelivery.result
+            if resolvedDelivery == .noInputClient {
+                return "onboarding.recovery.voice.no_input_client.title"
+            }
+            if voiceTestChecks.audioDelivery == .interrupted {
+                return "onboarding.voice_test.audio_interrupted"
+            }
         }
         if failure == .voiceSessionNotEnded,
            settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
@@ -481,9 +490,16 @@ extension OnboardingView {
         model.canRelaunchApplication && interactionProbe == nil
     }
 
-    private func recoveryActionKey(for failure: FirstUseFailureReason) -> String {
+    func recoveryActionKey(
+        for failure: FirstUseFailureReason,
+        audioDeliveryResult: VoiceAudioDeliveryResult? = nil
+    ) -> String {
         if failure == .permissionDesynced || failure == .postEventAccessRestricted {
             return "permission.desync.action.open_settings"
+        }
+        if failure == .voiceAudioDeliveryFailed,
+           (audioDeliveryResult ?? voiceAttempt.audioDelivery.result) == .noInputClient {
+            return "onboarding.recovery.voice.external_tool_no_commit.action"
         }
         return "onboarding.recovery.\(failure.rawValue).action"
     }
@@ -505,6 +521,8 @@ extension OnboardingView {
 
     func recoveryDetailText(
         for failure: FirstUseFailureReason,
+        audioDeliveryResult: VoiceAudioDeliveryResult? = nil,
+        transcriptionAppeared overrideTranscriptionAppeared: Bool? = nil,
         using overrideLocalization: LocalizationStore? = nil
     ) -> String {
         let activeLocalization = overrideLocalization ?? localization
@@ -525,7 +543,17 @@ extension OnboardingView {
                 arguments: [recoveryVoiceFinishInstruction(using: activeLocalization)]
             ).text(using: activeLocalization)
         case .voiceAudioDeliveryFailed:
-            let detailKey = transcriptionAppeared
+            if (audioDeliveryResult ?? voiceAttempt.audioDelivery.result) == .noInputClient {
+                let toolName = activeLocalization.text(settings.onboardingVoiceTool.titleKey)
+                let micName = selectedAudioDevice.map(BuddyMicrophoneDevicePolicy.displayName(for:))
+                    ?? BuddyMicrophoneDevicePolicy.deviceName
+                return LocalizedMessage(
+                    "onboarding.recovery.voice.no_input_client.detail",
+                    arguments: [toolName, micName]
+                ).text(using: activeLocalization)
+            }
+            let hasTranscript = overrideTranscriptionAppeared ?? transcriptionAppeared
+            let detailKey = hasTranscript
                 ? "onboarding.recovery.voice.audio_delivery_failed.detail.with_text"
                 : "onboarding.recovery.voice.audio_delivery_failed.detail"
             let retryHint = activeLocalization.text("onboarding.recovery.voice.audio_delivery_failed.retry_hint")

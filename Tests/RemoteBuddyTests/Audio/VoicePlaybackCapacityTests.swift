@@ -575,4 +575,115 @@ struct VoicePlaybackCapacityTests {
         #expect(output.diagnosticSnapshot().driverTelemetry?.unheardFrames == 0)
         #expect(output.diagnosticSnapshot().driverTelemetry?.readerActive == true)
     }
+
+    @Test func driverTailDrainWaitsOnlyWhileActiveReaderHasQueuedFramesAndRespectsTimeout() async {
+        let device = AudioDeviceInfo(
+            id: 42,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        let transport = RecordingMockTransport(device: device)
+        let clock = ManualClock()
+        let queue = DispatchQueue(label: "test.audio.output.driver-tail-drain")
+        var logs: [String] = []
+        let logLock = NSLock()
+        let output = VirtualAudioOutput(
+            logger: { message in
+                logLock.lock()
+                logs.append(message)
+                logLock.unlock()
+            },
+            uptime: { clock.current() },
+            engineQueue: queue,
+            transport: transport
+        )
+
+        let ready = await withCheckedContinuation { continuation in
+            output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+        }
+        #expect(ready)
+
+        // 1. Active reader with 256 queued frames delays drain completion until consumedFrames catches up.
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 960,
+            consumedFrames: 704,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 1))
+        queue.sync {}
+        let firstDone = ManualCounter()
+        output.endSessionAfterDraining(source: "test-queued", maximumDelay: nil) { _ in firstDone.increment() }
+        clock.advance(by: 0.045)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        clock.advance(by: 0.040)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(output.pendingPlaybackDuration == 0)
+        #expect(firstDone.current == 0)
+
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 960,
+            consumedFrames: 960,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        clock.advance(by: 0.020)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(firstDone.current == 1)
+
+        // 2. Inactive reader (no input client) completes immediately with zero extra wait.
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 0,
+            consumedFrames: 0,
+            droppedFrames: 0,
+            unheardFrames: 960,
+            sessionActive: true,
+            readerActive: false
+        )
+        #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 2))
+        queue.sync {}
+        let secondDone = ManualCounter()
+        output.endSessionAfterDraining(source: "test-no-reader", maximumDelay: nil) { _ in secondDone.increment() }
+        clock.advance(by: 0.045)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        clock.advance(by: 0.040)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(secondDone.current == 1)
+
+        // 3. Stalled reader hits maxDriverDrainWaitSeconds and completes instead of hanging.
+        transport.mockTelemetry = BuddyMicrophoneTelemetry(
+            sessionToken: 1,
+            acceptedFrames: 960,
+            consumedFrames: 704,
+            droppedFrames: 0,
+            unheardFrames: 0,
+            sessionActive: true,
+            readerActive: true
+        )
+        #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 3))
+        queue.sync {}
+        let thirdDone = ManualCounter()
+        output.endSessionAfterDraining(source: "test-stalled", maximumDelay: nil) { _ in thirdDone.increment() }
+        clock.advance(by: 0.045)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        clock.advance(by: 0.040)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(thirdDone.current == 0)
+        clock.advance(by: VirtualAudioOutput.maxDriverDrainWaitSeconds + 0.010)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(thirdDone.current == 1)
+
+        logLock.lock()
+        let capturedLogs = logs
+        logLock.unlock()
+        #expect(capturedLogs.contains { $0.contains("AUDIO DRAIN") && $0.contains("driver_queued=0") })
+        #expect(capturedLogs.contains { $0.contains("AUDIO DRAIN") && $0.contains("driver_drain_timeout") })
+    }
 }

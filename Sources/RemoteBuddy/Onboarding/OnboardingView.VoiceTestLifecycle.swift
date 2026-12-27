@@ -187,7 +187,7 @@ extension OnboardingView {
                     return
                 }
                 refreshVoiceAttemptObservableState(atDeadline: false)
-                if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice,
+                if voiceAttempt.audioDelivery.result.satisfiesOnboardingDeliveryWithTranscript,
                    transcriptionAppeared || nonTextResponseConfirmed {
                     finishVoiceAttempt(result: .passed)
                 }
@@ -228,7 +228,7 @@ extension OnboardingView {
 
         refreshVoiceAttemptObservableState(atDeadline: true)
         if confirmed {
-            if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice {
+            if voiceAttempt.audioDelivery.result.satisfiesOnboardingDeliveryWithTranscript {
                 if voiceAttempt.phase == .failed {
                     voiceAttempt.phase = .awaitingTranscript
                 }
@@ -275,7 +275,7 @@ extension OnboardingView {
             finishVoiceAttempt(result: .passed)
             return
         }
-        if voiceAttempt.audioDelivery.result == .deliveredToSelectedDevice {
+        if voiceAttempt.audioDelivery.result.satisfiesOnboardingDeliveryWithTranscript {
             finishVoiceAttempt(result: .passed)
         } else {
             scheduleVoiceCompletionEvaluation(attemptID: voiceAttempt.attemptID)

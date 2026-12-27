@@ -155,13 +155,13 @@ enum FirstUseVoiceAttemptPolicy {
         if !samplesReceived { return .noSamples }
         if !triggerReady && !nonTextResponseConfirmed { return .inputTargetNotReady }
         if audioDeliveryResult.isConfirmedFailure { return .audioDeliveryFailed }
+        if (transcriptionAppeared || nonTextResponseConfirmed),
+           audioDeliveryResult.satisfiesOnboardingDeliveryWithTranscript {
+            return .passed
+        }
         if finalObservation,
            audioDeliveryResult != .deliveredToSelectedDevice {
             return .audioDeliveryFailed
-        }
-        if (transcriptionAppeared || nonTextResponseConfirmed),
-           audioDeliveryResult == .deliveredToSelectedDevice {
-            return .passed
         }
         if !focusReadyAtDeadline { return .inputTargetFocusLost }
         return .externalToolNoCommit
@@ -183,12 +183,13 @@ enum FirstUseVoiceAttemptPolicy {
               samplesReceived,
               !manualInputObserved,
               transcriptionAppeared,
-              audioDeliveryResult == .deliveredToSelectedDevice
+              audioDeliveryResult.satisfiesOnboardingDeliveryWithTranscript
         else { return false }
         if phase == .awaitingTranscript { return true }
-        guard phase == .failed,
-              previousResult == .externalToolNoCommit || previousResult == .inputTargetFocusLost
-        else { return false }
+        let recoverableFailure = previousResult == .externalToolNoCommit
+            || previousResult == .inputTargetFocusLost
+            || (previousResult == .audioDeliveryFailed && audioDeliveryResult == .noInputClient)
+        guard phase == .failed, recoverableFailure else { return false }
         if let elapsed = elapsedSinceWaitStartSeconds {
             return elapsed >= 0 && elapsed <= lateTranscriptRecoveryWindowSeconds
         }

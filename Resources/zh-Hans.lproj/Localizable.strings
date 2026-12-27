@@ -748,6 +748,10 @@
 "onboarding.recovery.voice.audio_delivery_failed.detail.with_text" = "文字已出现，但部分遥控器音频没有送到虚拟麦克风（Remote Buddy Mic），本次测试未通过。";
 "onboarding.recovery.voice.audio_delivery_failed.retry_hint" = "点击「重试音频输出」后再说一句。如果正在用蓝牙耳机，且重试后仍失败，请先断开耳机，再测一次。";
 "onboarding.recovery.voice.audio_delivery_failed.action" = "重试音频输出";
+"onboarding.recovery.voice.no_input_client.title" = "语音工具未读取虚拟麦克风";
+"onboarding.recovery.voice.no_input_client.detail" = "遥控器音频已送到虚拟麦克风（%2$@），但没有应用正在读取它，所以 %1$@ 未收到声音。请确认 %1$@ 已被语音快捷键唤醒，并在 %1$@ 的麦克风设置中优先选「自动检测」；若仍收不到，请手动选择「%2$@」后再测一次。";
+"onboarding.voice_test.no_input_client.warning.title" = "提示：文字已出现，但未检测到虚拟麦克风被读取";
+"onboarding.voice_test.no_input_client.warning.detail" = "本次语音测试已通过，可以直接继续。如果 %1$@ 开启了「自动检测」，声音可能由本机麦克风与遥控器共同收录；若后续想确保通过遥控器远距离收音，可在 %1$@ 的麦克风设置中检查是否选为「自动检测」或手动选择「%2$@」。";
 "onboarding.recovery.voice.external_tool_no_commit.title" = "音频已送达，请检查语音工具";
 "onboarding.recovery.voice.external_tool_no_commit.detail" = "音频已送达，但 %1$@ 没有写入文字。请在 %1$@ 里核对语音快捷键「%3$@」。麦克风优先选自动检测，如果自动选择无法接收遥控器的声音，就手动选「%2$@」。";
 "onboarding.recovery.voice.external_tool_no_commit.global_hint" = "同时确认已开启全局语音快捷键。";

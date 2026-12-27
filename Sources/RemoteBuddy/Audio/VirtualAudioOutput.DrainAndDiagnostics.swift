@@ -74,7 +74,8 @@ extension VirtualAudioOutput {
                 result: "normal",
                 reason: "no_pending",
                 pendingBuffers: 0,
-                pendingSamples: 0
+                pendingSamples: 0,
+                telemetry: cachedOutputState.lastTelemetry
             )
             return
         }
@@ -182,6 +183,7 @@ extension VirtualAudioOutput {
             self.queuedChunks.removeAll()
             self.inFlightChunks.removeAll()
             self.nextPushDeadlineUptime = 0
+            self.driverDrainDeadlineUptime = nil
             guard let deviceID = self.activeDeviceID, let sessionToken = self.activeSessionToken else { return }
             let status = self.transport.flushSession(deviceID: deviceID, sessionToken: sessionToken)
             if status != noErr {
@@ -219,7 +221,9 @@ extension VirtualAudioOutput {
         deliveryGeneration: Int,
         isPreRoll: Bool = false
     ) {
+        let onEngineQueue = DispatchQueue.getSpecific(key: engineQueueKey) != nil
         var completedDrainRequests: [DrainRequest] = []
+        var hasDrainWaiters = false
         var drainedContexts: [String] = []
         playbackLock.lock()
         guard generation == playbackGeneration else {
@@ -248,21 +252,35 @@ extension VirtualAudioOutput {
             preRollSampleBudget = 0
             drainedContexts = pendingDrainLogContexts
             pendingDrainLogContexts.removeAll()
-            if !drainRequests.isEmpty {
+            hasDrainWaiters = !drainRequests.isEmpty
+            if !onEngineQueue, hasDrainWaiters {
                 completedDrainRequests = drainRequests
                 drainRequests.removeAll(keepingCapacity: true)
                 drainGeneration &+= 1
             }
         }
         playbackLock.unlock()
-        if drainedToZero,
-           DispatchQueue.getSpecific(key: engineQueueKey) != nil,
-           let deviceID = activeDeviceID,
+        var latestTelemetry = cachedOutputState.lastTelemetry
+        if drainedToZero, onEngineQueue, let deviceID = activeDeviceID,
            let telemetry = transport.telemetry(deviceID: deviceID) {
+            latestTelemetry = telemetry
             updateOutputState { $0.lastTelemetry = telemetry }
         }
         for context in drainedContexts {
             AppLogger.shared.write("AUDIO PLAYBACK drained \(context) pending_buffers=0")
+        }
+        if drainedToZero, onEngineQueue, hasDrainWaiters {
+            if shouldWaitForDriverDrain(latestTelemetry) {
+                driverDrainDeadlineUptime = uptime() + Self.maxDriverDrainWaitSeconds
+                return
+            }
+            playbackLock.lock()
+            if pendingVoiceBufferCount == 0, !drainRequests.isEmpty {
+                completedDrainRequests = drainRequests
+                drainRequests.removeAll(keepingCapacity: true)
+                drainGeneration &+= 1
+            }
+            playbackLock.unlock()
         }
         guard !completedDrainRequests.isEmpty else { return }
         drainReporter.complete(
@@ -272,7 +290,54 @@ extension VirtualAudioOutput {
             result: "normal",
             reason: "buffers_drained",
             pendingBuffers: 0,
-            pendingSamples: 0
+            pendingSamples: 0,
+            telemetry: latestTelemetry
+        )
+    }
+
+    func shouldWaitForDriverDrain(_ telemetry: BuddyMicrophoneTelemetry?) -> Bool {
+        guard let telemetry else { return false }
+        return telemetry.sessionActive && telemetry.readerActive && telemetry.queuedFrames > 0
+    }
+
+    func completeDriverTailDrainIfReadyOnEngineQueue(deadline: TimeInterval) {
+        dispatchPrecondition(condition: .onQueue(engineQueue))
+        playbackLock.lock()
+        let hasPendingBuffers = pendingVoiceBufferCount > 0
+        let hasDrainWaiters = !drainRequests.isEmpty
+        playbackLock.unlock()
+        guard !hasPendingBuffers, hasDrainWaiters else {
+            driverDrainDeadlineUptime = nil
+            return
+        }
+        var latestTelemetry = cachedOutputState.lastTelemetry
+        if let deviceID = activeDeviceID, let telemetry = transport.telemetry(deviceID: deviceID) {
+            latestTelemetry = telemetry
+            updateOutputState { $0.lastTelemetry = telemetry }
+        }
+        let stillQueued = shouldWaitForDriverDrain(latestTelemetry)
+        if stillQueued, uptime() < deadline {
+            return
+        }
+        driverDrainDeadlineUptime = nil
+        playbackLock.lock()
+        guard pendingVoiceBufferCount == 0, !drainRequests.isEmpty else {
+            playbackLock.unlock()
+            return
+        }
+        let completedDrainRequests = drainRequests
+        drainRequests.removeAll(keepingCapacity: true)
+        drainGeneration &+= 1
+        playbackLock.unlock()
+        drainReporter.complete(
+            completedDrainRequests,
+            outcome: .normal,
+            phase: "completed",
+            result: "normal",
+            reason: stillQueued ? "driver_drain_timeout" : "buffers_drained",
+            pendingBuffers: 0,
+            pendingSamples: 0,
+            telemetry: latestTelemetry
         )
     }
 
@@ -300,10 +365,11 @@ extension VirtualAudioOutput {
         } else {
             isBound = "unknown"
         }
+        let telemetryFields = state.lastTelemetry.map { " \($0.diagnosticFields)" } ?? ""
         return "engine_running=\(state.engineRunning) player_playing=\(state.playerPlaying) " +
             "selected={\(CoreAudioDeviceCatalog.deviceDiagnostic(state.selectedDevice))} " +
             "actual_output={\(CoreAudioDeviceCatalog.deviceDiagnostic(state.actualDevice))} " +
-            "bound_to_selected=\(isBound) \(state.route)"
+            "bound_to_selected=\(isBound) \(state.route)\(telemetryFields)"
     }
 
     func diagnosticSnapshot(deliveryGeneration: Int? = nil) -> VirtualAudioOutputDiagnosticSnapshot {
@@ -381,7 +447,8 @@ struct VirtualAudioDrainReporter: @unchecked Sendable {
         pendingBuffers: Int,
         pendingSamples: Int,
         interruptedBuffers: Int = 0,
-        interruptedSamples: Int = 0
+        interruptedSamples: Int = 0,
+        telemetry: BuddyMicrophoneTelemetry? = nil
     ) {
         logDrainRequests(
             requests,
@@ -391,7 +458,8 @@ struct VirtualAudioDrainReporter: @unchecked Sendable {
             pendingBuffers: pendingBuffers,
             pendingSamples: pendingSamples,
             interruptedBuffers: interruptedBuffers,
-            interruptedSamples: interruptedSamples
+            interruptedSamples: interruptedSamples,
+            telemetry: telemetry
         )
         requests.forEach { request in
             guard request.requestedOnMainThread, !Thread.isMainThread else {
@@ -412,9 +480,11 @@ struct VirtualAudioDrainReporter: @unchecked Sendable {
         pendingBuffers: Int,
         pendingSamples: Int,
         interruptedBuffers: Int = 0,
-        interruptedSamples: Int = 0
+        interruptedSamples: Int = 0,
+        telemetry: BuddyMicrophoneTelemetry? = nil
     ) {
         let now = uptime()
+        let telemetryFields = telemetry.map { " \($0.diagnosticFields)" } ?? ""
         for request in requests {
             let elapsedMilliseconds = max(0, Int((now - request.startedAtUptime) * 1_000))
             logger(
@@ -422,7 +492,7 @@ struct VirtualAudioDrainReporter: @unchecked Sendable {
                     "phase=\(phase) result=\(result) reason=\(reason) " +
                     "elapsed_ms=\(elapsedMilliseconds) pending_buffers=\(pendingBuffers) " +
                     "pending_samples=\(pendingSamples) interrupted_buffers=\(interruptedBuffers) " +
-                    "interrupted_samples=\(interruptedSamples)"
+                    "interrupted_samples=\(interruptedSamples)\(telemetryFields)"
             )
         }
     }

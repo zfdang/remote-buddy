@@ -110,8 +110,13 @@ extension OnboardingView {
              .voiceInputTargetFocusLost,
              .voiceExternalToolNoCommit:
             resetVoiceTestForRetry()
-        case .voiceNoSamples, .voiceAudioDeliveryFailed:
+        case .voiceNoSamples:
             model.applyAudioSettings(reason: "onboarding_voice_retry")
+            resetVoiceTestForRetry()
+        case .voiceAudioDeliveryFailed:
+            if voiceAttempt.audioDelivery.result != .noInputClient {
+                model.applyAudioSettings(reason: "onboarding_voice_retry")
+            }
             resetVoiceTestForRetry()
         }
     }

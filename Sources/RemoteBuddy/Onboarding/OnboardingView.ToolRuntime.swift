@@ -105,6 +105,7 @@ extension OnboardingView {
             sessionStarted: voiceSessionStarted, samplesReceived: voiceSamplesReceived,
             sessionEnded: voiceSessionEnded, nonTextConfirmed: nonTextResponseConfirmed && !transcriptionAppeared,
             audioDelivery: voiceTestChecks.audioDelivery,
+            audioDeliveryResult: voiceAttempt.audioDelivery.result,
             runtimePermissionIssue: model.runtimePermissionIssue)
         if key == "onboarding.voice_test.receiving" {
             return LocalizedMessage(key, arguments: [recoveryVoiceFinishInstruction()]).text(using: localization)
@@ -116,6 +117,7 @@ extension OnboardingView {
                                    sessionStarted: Bool, samplesReceived: Bool, sessionEnded: Bool,
                                    nonTextConfirmed: Bool = false,
                                    audioDelivery: OnboardingVoiceTestChecks.AudioDelivery = .pending,
+                                   audioDeliveryResult: VoiceAudioDeliveryResult? = nil,
                                    runtimePermissionIssue: RuntimePermissionIssue? = nil) -> String {
         if !toolReady { return "onboarding.voice_test.tool_not_running" }
         if manualInput { return "onboarding.voice_test.manual_input" }
@@ -128,6 +130,9 @@ extension OnboardingView {
             result: result,
             runtimePermissionIssue: runtimePermissionIssue
         ) {
+            if failure == .voiceAudioDeliveryFailed, audioDeliveryResult == .noInputClient {
+                return "onboarding.recovery.voice.no_input_client.title"
+            }
             return "onboarding.recovery.\(failure.rawValue).title"
         }
         if audioDelivery == .interrupted { return "onboarding.voice_test.audio_interrupted" }

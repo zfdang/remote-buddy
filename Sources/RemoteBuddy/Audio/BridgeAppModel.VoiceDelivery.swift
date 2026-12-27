@@ -37,7 +37,7 @@ extension BridgeAppModel {
 
     func preserveCompletedVoiceAudioDelivery() {
         let diagnostic = voiceAudioDeliveryDiagnosticSnapshot()
-        guard diagnostic.result == .deliveredToSelectedDevice else { return }
+        guard diagnostic.result.preservesObservationAcrossIdleTeardown else { return }
         voiceSession.voiceAudioDeliveryDiagnostic = diagnostic
     }
 

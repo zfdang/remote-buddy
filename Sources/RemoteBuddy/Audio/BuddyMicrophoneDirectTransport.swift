@@ -23,6 +23,17 @@ struct BuddyMicrophoneTelemetry: Equatable, Sendable {
     let unheardFrames: UInt64
     let sessionActive: Bool
     let readerActive: Bool
+
+    var queuedFrames: UInt64 {
+        acceptedFrames >= consumedFrames ? acceptedFrames - consumedFrames : 0
+    }
+
+    var diagnosticFields: String {
+        "driver_token=\(sessionToken) driver_accepted=\(acceptedFrames) " +
+            "driver_consumed=\(consumedFrames) driver_queued=\(queuedFrames) " +
+            "driver_dropped=\(droppedFrames) driver_unheard=\(unheardFrames) " +
+            "driver_active=\(sessionActive) driver_reader=\(readerActive)"
+    }
 }
 
 /// Encodes 16 kHz mono Int16 PCM directly for the fixed 16 kHz virtual microphone driver.

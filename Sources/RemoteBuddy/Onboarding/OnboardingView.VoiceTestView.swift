@@ -91,6 +91,12 @@ extension OnboardingView {
                 voiceTestProgress
             }
 
+            if failure == nil,
+               voiceAttempt.result == .passed,
+               voiceAttempt.audioDelivery.result == .noInputClient {
+                noInputClientWarningCard
+            }
+
             if let runtimeStatus {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "xmark.circle.fill")
@@ -140,6 +146,38 @@ extension OnboardingView {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var noInputClientWarningCard: some View {
+        let toolName = localization.text(settings.onboardingVoiceTool.titleKey)
+        let micName = selectedAudioDevice.map(BuddyMicrophoneDevicePolicy.displayName(for:))
+            ?? BuddyMicrophoneDevicePolicy.deviceName
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Color.orange)
+                .font(.system(size: 14, weight: .semibold))
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: localization.text("onboarding.voice_test.no_input_client.warning.title"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: LocalizedMessage(
+                    "onboarding.voice_test.no_input_client.warning.detail",
+                    arguments: [toolName, micName]
+                ).text(using: localization))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.orange.opacity(0.24), lineWidth: 1)
+        }
+        .accessibilityIdentifier("onboarding.voice-test.no-input-client-warning")
     }
 
     private var onboardingGainCard: some View {

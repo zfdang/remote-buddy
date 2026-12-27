@@ -107,6 +107,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     }
 
     static let sourceSampleRate: Double = 16_000
+    static let maxDriverDrainWaitSeconds: TimeInterval = 0.160
     private static let pacerIntervalSeconds: TimeInterval = 0.020
     private static let pacerLeewayMilliseconds = 2
     private static let maxLeadAheadSeconds: TimeInterval = 0.040
@@ -121,6 +122,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
     var inFlightChunks: [InFlightChunk] = []
     var pacerTimer: DispatchSourceTimer?
     var nextPushDeadlineUptime: TimeInterval = 0
+    var driverDrainDeadlineUptime: TimeInterval?
 
     let rejectedWriteLock = NSLock()
     var rejectedWriteCount = 0
@@ -474,6 +476,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         activeDeviceID = device.id
         activeSessionToken = sessionToken
         nextPushDeadlineUptime = 0
+        driverDrainDeadlineUptime = nil
         updateOutputState { $0.selectedDevice = device; $0.lastTelemetry = nil }
         logStage("verify_output")
         refreshOutputStateOnEngineQueue()
@@ -644,6 +647,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 self.stopOnEngineQueue()
                 return
             }
+            self.driverDrainDeadlineUptime = nil
             if lead > 0 {
                 var remaining = lead
                 while remaining > 0 {
@@ -776,8 +780,13 @@ final class VirtualAudioOutput: @unchecked Sendable {
         }
 
         if queuedChunks.isEmpty && inFlightChunks.isEmpty {
-            stopPacerTimerOnEngineQueue()
-            nextPushDeadlineUptime = 0
+            if let deadline = driverDrainDeadlineUptime {
+                completeDriverTailDrainIfReadyOnEngineQueue(deadline: deadline)
+            }
+            if driverDrainDeadlineUptime == nil {
+                stopPacerTimerOnEngineQueue()
+                nextPushDeadlineUptime = 0
+            }
         }
     }
 
@@ -828,6 +837,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         queuedChunks.removeAll()
         inFlightChunks.removeAll()
         nextPushDeadlineUptime = 0
+        driverDrainDeadlineUptime = nil
         updateOutputState { $0.ready = false; $0.healthy = false; $0.engineRunning = false; $0.playerPlaying = false }
         playbackLock.lock()
         let interruptedContexts = pendingVoiceBufferCount > 0 ? pendingDrainLogContexts : []
@@ -878,7 +888,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
             pendingBuffers: 0,
             pendingSamples: 0,
             interruptedBuffers: interruptedBuffers,
-            interruptedSamples: interruptedSamples
+            interruptedSamples: interruptedSamples,
+            telemetry: cachedOutputState.lastTelemetry
         )
     }
 
@@ -942,6 +953,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
                 activeDeviceID = device.id
                 activeSessionToken = token
                 nextPushDeadlineUptime = 0
+                driverDrainDeadlineUptime = nil
             }
         }
         updateOutputState {

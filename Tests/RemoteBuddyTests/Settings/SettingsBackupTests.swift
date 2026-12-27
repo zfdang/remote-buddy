@@ -186,6 +186,14 @@ struct SettingsBackupTests {
         #expect(defaults.data(forKey: "commonPhrases.archive.v2") == nil)
     }
 
+    @Test func sharingOpensTheMatchingDiscussionCategory() {
+        let base = "https://github.com/zfdang/remote-buddy/discussions/categories/"
+        #expect(SettingsBackup.Kind.phrases.discussionURL.absoluteString ==
+            base + "%E5%B8%B8%E7%94%A8%E8%AF%AD%E5%88%86%E4%BA%AB")
+        #expect(SettingsBackup.Kind.mappings.discussionURL.absoluteString ==
+            base + "%E6%8C%89%E9%94%AE%E6%98%A0%E5%B0%84-macos")
+    }
+
     @Test func exchangeFixturesSupportDiscussionPasteAndMixedScopes() throws {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

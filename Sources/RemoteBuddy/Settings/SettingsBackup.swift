@@ -41,7 +41,21 @@ extension RemoteModel {
 
 /// Exchange files contain no peripheral identity, local paths or installation-specific IDs.
 struct SettingsBackup: Codable, Equatable {
-    enum Kind: String, Codable { case phrases, mappings }
+    enum Kind: String, Codable {
+        case phrases, mappings
+
+        var discussionCategory: String {
+            switch self {
+            case .phrases: "常用语分享"
+            case .mappings: "按键映射-MacOS"
+            }
+        }
+
+        var discussionURL: URL {
+            AppLinks.githubRepository.appendingPathComponent("discussions/categories/" + discussionCategory.lowercased())
+        }
+    }
+
     var version = 1
     var kind: Kind
     var platform = "macOS"
@@ -79,7 +93,6 @@ struct SettingsBackup: Codable, Equatable {
     }
 
     static let byteLimit = 16 * 1024 * 1024
-    static let discussions = AppLinks.githubRepository.appendingPathComponent("discussions/categories/show-and-tell")
 
     static func keys(_ kind: Kind, _ model: RemoteModel) -> [String] {
         let buttons = kind == .phrases ? CommonPhraseStore.buttons(for: model)

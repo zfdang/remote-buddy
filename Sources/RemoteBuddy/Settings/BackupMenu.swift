@@ -337,7 +337,8 @@ struct BackupSheet: View {
             let topic = names.isEmpty ? kindTitle : names.joined(separator: " · ")
             Text(verbatim: "[macOS] [\(session.target.model.backupModelName)] " + topic)
                 .fontWeight(.medium).lineLimit(2).textSelection(.enabled)
-            Text("remote-buddy / Show and tell").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: "remote-buddy / " + session.kind.discussionCategory)
+                .font(.caption).foregroundStyle(.secondary)
             ScrollView {
                 Text(verbatim: json).font(.system(.caption, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
@@ -417,7 +418,7 @@ struct BackupSheet: View {
                 let board = NSPasteboard.general
                 board.clearContents()
                 guard board.setString(SettingsBackup.discussionText(shareJSON), forType: .string),
-                      NSWorkspace.shared.open(SettingsBackup.discussions) else { throw BackupError.save }
+                      NSWorkspace.shared.open(session.kind.discussionURL) else { throw BackupError.save }
                 dismiss()
             } else if importing {
                 if let store, let merge {

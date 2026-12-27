@@ -1,0 +1,173 @@
+{
+  "kind" : "mappings",
+  "layout" : [
+    "back",
+    "down",
+    "home",
+    "input",
+    "left",
+    "mute",
+    "netflix",
+    "ok",
+    "power",
+    "right",
+    "up",
+    "volume_down",
+    "volume_up",
+    "youtube"
+  ],
+  "model" : "chromecast_voice_remote",
+  "platform" : "macOS",
+  "scopes" : [
+    {
+      "bindings" : [
+        {
+          "button" : "power",
+          "configuration" : {
+            "action" : "deleteBackward"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "up",
+          "configuration" : {
+            "action" : "arrowUp"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "left",
+          "configuration" : {
+            "action" : "arrowLeft"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "ok",
+          "configuration" : {
+            "action" : "returnKey"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "ok",
+          "configuration" : {
+            "action" : "commandReturn"
+          },
+          "trigger" : "longPress"
+        },
+        {
+          "button" : "right",
+          "configuration" : {
+            "action" : "arrowRight"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "down",
+          "configuration" : {
+            "action" : "arrowDown"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "back",
+          "configuration" : {
+            "action" : "escape"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "back",
+          "configuration" : {
+            "action" : "commandDelete"
+          },
+          "trigger" : "longPress"
+        },
+        {
+          "button" : "home",
+          "configuration" : {
+            "action" : "appSwitcher"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "volume_up",
+          "configuration" : {
+            "action" : "volumeUp"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "volume_down",
+          "configuration" : {
+            "action" : "volumeDown"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "mute",
+          "configuration" : {
+            "action" : "returnKey"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "mute",
+          "configuration" : {
+            "action" : "commandReturn"
+          },
+          "trigger" : "longPress"
+        },
+        {
+          "button" : "youtube",
+          "configuration" : {
+            "action" : "previousCommandLeft"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "netflix",
+          "configuration" : {
+            "action" : "nextCommandRight"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "input",
+          "configuration" : {
+            "action" : "playPause"
+          },
+          "trigger" : "singleClick"
+        }
+      ]
+    },
+    {
+      "bindings" : [
+        {
+          "button" : "back",
+          "configuration" : {
+            "action" : "escape"
+          },
+          "trigger" : "singleClick"
+        }
+      ],
+      "bundleID" : "com.openai.codex",
+      "name" : "Codex"
+    },
+    {
+      "bindings" : [
+        {
+          "button" : "ok",
+          "configuration" : {
+            "action" : "space"
+          },
+          "trigger" : "doubleClick"
+        }
+      ],
+      "bundleID" : "com.microsoft.VSCode",
+      "name" : "Visual Studio Code"
+    }
+  ],
+  "version" : 1
+}

@@ -581,19 +581,23 @@ extension AppSettings {
         withLoadingRemoteProfile {
             selectedRemoteProfileID = profileID
             gainDB = Self.normalizedGain(nextGain)
-            buttonBindings = Self.defaultMappings(for: profile.model).parsedButtonBindings.merging(profile.mappings.parsedButtonBindings) {
-                _, saved in saved
-            }
-            buttonShortcuts = profile.mappings.parsedButtonShortcuts
-            buttonShortcutDeliveryModes = profile.mappings.parsedButtonShortcutDeliveryModes
-            buttonSecondaryShortcuts = profile.mappings.parsedButtonSecondaryShortcuts
-            buttonSecondaryShortcutDelaysMs = profile.mappings.parsedButtonSecondaryShortcutDelaysMs
-            buttonApplicationProfileIDs = profile.mappings.parsedButtonApplicationProfileIDs
-            buttonURLs = profile.mappings.parsedButtonURLs
-            buttonPhraseTexts = profile.mappings.parsedButtonPhraseTexts
-            secondaryButtonBindings = profile.mappings.parsedSecondaryButtonBindings
-            applicationButtonProfiles = profile.mappings.parsedApplicationButtonProfiles
+            applyMappings(profile.mappings, model: profile.model)
         }
+    }
+
+    func applyMappings(_ mappings: RemoteDeviceMappings, model: RemoteModel) {
+        buttonBindings = Self.defaultMappings(for: model).parsedButtonBindings.merging(mappings.parsedButtonBindings) {
+            _, saved in saved
+        }
+        buttonShortcuts = mappings.parsedButtonShortcuts
+        buttonShortcutDeliveryModes = mappings.parsedButtonShortcutDeliveryModes
+        buttonSecondaryShortcuts = mappings.parsedButtonSecondaryShortcuts
+        buttonSecondaryShortcutDelaysMs = mappings.parsedButtonSecondaryShortcutDelaysMs
+        buttonApplicationProfileIDs = mappings.parsedButtonApplicationProfileIDs
+        buttonURLs = mappings.parsedButtonURLs
+        buttonPhraseTexts = mappings.parsedButtonPhraseTexts
+        secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
+        applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
     }
 
     func gainDB(for profileID: UUID) -> Double {

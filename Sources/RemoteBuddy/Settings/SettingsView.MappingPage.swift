@@ -186,6 +186,7 @@ extension SettingsView {
                 .accessibilityIdentifier("mapping.open-common-phrases")
                 mappingDevicePicker
                     .layoutPriority(1)
+                BackupMenu(settings: settings, scope: editingApplicationBundleID)
             }
             .padding(.horizontal, AppTheme.contentPadding)
             .padding(.top, 12)

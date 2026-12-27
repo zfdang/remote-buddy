@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "phrases",
+  "platform": "macOS",
+  "model": "rc001",
+  "layout": ["down", "home", "left", "menu", "ok", "right", "tv", "up", "volume_down", "volume_up"],
+  "phrases": {
+    "entries": [
+      {"id": "1", "text": "运行测试", "label": "测试"},
+      {"id": "2", "text": "检查变更\n", "label": "检查"}
+    ],
+    "bindings": {"ok": "1", "tv": "2"},
+    "unassigned": ["down", "home", "left", "menu", "right", "up", "volume_down", "volume_up"]
+  }
+}

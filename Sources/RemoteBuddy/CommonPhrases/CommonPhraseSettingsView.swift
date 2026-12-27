@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct CommonPhraseSettingsView: View {
     @ObservedObject private var clipboardPaste = CommonPhraseClipboardPaste.shared
     @ObservedObject var store: CommonPhraseStore
-    var remoteModel: RemoteModel? = nil
+    @ObservedObject var settings: AppSettings
+    private var remoteModel: RemoteModel? { settings.selectedRemoteProfile?.model }
     var onReturn: () -> Void = {}
     private var phraseButtons: [RemoteButton] { CommonPhraseStore.buttons(for: remoteModel) }
     private var extraRows: [[RemoteButton?]] { CommonPhraseStore.extraButtonRows(for: remoteModel) }
@@ -17,8 +17,6 @@ struct CommonPhraseSettingsView: View {
     @State private var text = ""
     @State private var shortLabel = ""
     @State private var messageKey: String?
-    @State private var importing = false
-    @State private var fileOperation: UInt64 = 0
     @State private var selectionOperation: UInt64 = 0
     @State private var pendingDeletePhraseID: String?
     private var canSave: Bool {
@@ -50,25 +48,16 @@ struct CommonPhraseSettingsView: View {
 
                 Spacer(minLength: 0)
 
-                if importing { ProgressView().controlSize(.small) }
-                Menu {
-                    Button(localization.text("common_phrases.restore_clipboard")) {
-                        messageKey = clipboardPaste.restorePreviousClipboard()
-                            ? "common_phrases.clipboard_restored" : "common_phrases.error.clipboard_restore_failed"
-                    }
-                    .disabled(!clipboardPaste.canRestoreClipboard)
-                    .help(localization.text("common_phrases.restore_clipboard_hint"))
-                    Divider()
-                    Section(localization.text("common_phrases.import_hint")) {
-                        Button(localization.text("common_phrases.import")) { importPhrases() }
-                        Button(localization.text("common_phrases.export")) { exportPhrases() }
-                            .disabled(!store.isAvailable)
-                    }
-                } label: {
-                    Label(localization.text("common_phrases.more_actions"), systemImage: "ellipsis.circle")
+                if let remoteModel {
+                    Text(localization.text(remoteModel.localizationKey)).foregroundStyle(.secondary)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                BackupMenu(settings: settings, store: store, canRestoreClipboard: clipboardPaste.canRestoreClipboard, restoreClipboard: {
+                    messageKey = clipboardPaste.restorePreviousClipboard()
+                        ? "common_phrases.clipboard_restored" : "common_phrases.error.clipboard_restore_failed"
+                }, onImport: {
+                    selectedButton = nil
+                    select(store.archive.entries.first)
+                })
             }
             .padding(.horizontal, AppTheme.contentPadding)
             .padding(.top, 12)
@@ -111,15 +100,12 @@ struct CommonPhraseSettingsView: View {
         } message: {
             Text(localization.text("common_phrases.delete_confirm.message"))
         }
-        .disabled(importing)
         .font(.system(size: 13)).textFieldStyle(.roundedBorder)
         .onAppear {
             if selectedID == nil { select(store.archive.entries.first) }
             AppLogger.shared.write("COMMON_PHRASES EDITOR phase=opened result=visible")
         }
         .onDisappear {
-            fileOperation &+= 1 // A file read completing after navigation must not change settings.
-            importing = false
             AppLogger.shared.write("COMMON_PHRASES EDITOR phase=closed result=hidden")
         }
         .onChange(of: remoteModel) { _, newModel in
@@ -404,47 +390,5 @@ struct CommonPhraseSettingsView: View {
             messageKey = "common_phrases.error.edit_failed"
             return false
         }
-    }
-
-    private func importPhrases() {
-        fileOperation &+= 1
-        let id = fileOperation
-        AppLogger.shared.write("COMMON_PHRASES IMPORT operation_id=\(id) phase=requested")
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else {
-            AppLogger.shared.write("COMMON_PHRASES IMPORT operation_id=\(id) phase=completed result=cancelled reason=user_cancelled")
-            return
-        }
-        importing = true
-        Task { @MainActor in
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try CommonPhraseStore.readImport(from: url) }
-            }.value
-            guard fileOperation == id else { return }
-            importing = false
-            let imported = perform {
-                try store.importArchive(result.get())
-                selectedButton = nil
-                select(store.archive.entries.first)
-            }
-            AppLogger.shared.write("COMMON_PHRASES IMPORT operation_id=\(id) phase=completed result=\(imported ? "saved" : "failed") reason=\(imported ? "validated" : "invalid_data_or_io")")
-        }
-    }
-
-    private func exportPhrases() {
-        fileOperation &+= 1
-        let id = fileOperation
-        AppLogger.shared.write("COMMON_PHRASES EXPORT operation_id=\(id) phase=requested")
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "common-phrases.json"
-        guard panel.runModal() == .OK, let url = panel.url else {
-            AppLogger.shared.write("COMMON_PHRASES EXPORT operation_id=\(id) phase=completed result=cancelled reason=user_cancelled")
-            return
-        }
-        let exported = perform { try store.exportData().write(to: url, options: .atomic) }
-        AppLogger.shared.write("COMMON_PHRASES EXPORT operation_id=\(id) phase=completed result=\(exported ? "written" : "failed") reason=\(exported ? "file_written" : "io_failed") diagnostic_boundary=file_write_only")
     }
 }

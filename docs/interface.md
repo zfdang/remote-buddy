@@ -65,6 +65,28 @@ Google 遥控器配对：打开 Mac 的“系统设置 → 蓝牙”，同时按
 
 长按设置随设备的按键映射保存。未配置双击的单按操作天然支持连续快速点按，无需额外开关。点击任意按键的触发格打开动作编辑面板，切换到“常用语”分类即可点击“调整常用语”进入常用语管理面板。
 
+## 备份与分享
+
+在「按键映射」或「编辑常用语」右上角点「更多」，选择从文件导入、粘贴文本导入、导出到文件或分享到讨论区。每次导出生成一个 JSON 文件。导入接受同型号、同布局的另一只遥控器，小米 RC001 和 RC003 也可以互导。
+
+- **按键映射**可单选或多选全局映射和应用。导出默认全选，分享默认只选正在编辑的范围，导入默认不选。导入前可展开查看变化。已有应用的专属设置整组替换，缺少的按 Bundle ID 新建。只选应用时，未配置的手势沿用本机全局映射。导入全局映射也会影响未选应用中继承全局的手势。按键映射仅限同一系统。参见 [G9N9N 映射样例](testing-fixtures/g9n9n-mappings-macos.json)。
+- **常用语**导出全局库和当前布局的面板分配。合并时按完整正文去重，保留本机标签、顺序与空白，新增的排在末尾。超过 500 条会取消整次导入。确认前会列出改绑和清空的面板键，其他遥控器共用的键位也会受影响。普通映射中的固定文本不变。
+- **分享**前检查常用语、按键中的固定文本和网址。确认后会复制 JSON 代码块并打开 [Show and tell](https://github.com/zfdang/remote-buddy/discussions/categories/show-and-tell)，自行粘贴发布。不会自动上传。文件上限为 16 MiB，超过 60,000 字节的分享请改用文件。
+
+### 常用语交换格式 v1
+
+[小米常用语样例](testing-fixtures/rc001-phrases.json) 供两端联调。文件的 `kind` 为 `phrases`，`platform` 为 `macOS` 或 `Windows`。条目 ID 只在文件内引用。导入时将 `bindings` 的值关联到合并后的本机条目，清空 `unassigned` 列出的键，其余键保持原状。`layout` 必须包含该型号完整的面板键集合，顺序不限。两端统一使用以下标识，包括小米的 `tv`。
+
+所有面板都包含 `ok`、`left`、`up`、`right`、`down`，各型号另有以下按键。
+
+| model | 附加面板键 |
+| --- | --- |
+| `rc001`、`rc003` | volume_up, home, volume_down, menu, tv |
+| `chromecast_voice_remote` | home, mute, youtube, netflix, power, input |
+| `google_streamer_voice_remote` | mute, home, youtube, netflix, power, star |
+| `g10s_pro_bt` | menu, page_up, volume_up, page_down, volume_down, delete, mute |
+| `t1_remote` | mute, home, menu |
+
 ## 睡眠唤醒排查
 
 遥控搭子在 Mac 进入系统睡眠（`.systemWillSleep`）或会话切至后台（`.sessionDidResignActive`）时会自动停止 HID 监听（包括输入监控、事件过滤与权限轮询）、取消常用语待插入队列、停用虚拟音频输出并挂起非就绪蓝牙连接的扫描／退避，再在系统恢复时按状态重建。

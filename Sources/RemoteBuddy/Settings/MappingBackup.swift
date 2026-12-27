@@ -1,0 +1,210 @@
+import AppKit
+
+struct MappingBindingBackup: Codable, Equatable, Identifiable {
+    let button: RemoteButton
+    let trigger: ButtonTrigger
+    var configuration: ConfiguredButtonAction
+    var launchBundleID: String?
+    var id: String { button.rawValue + "/" + trigger.rawValue }
+
+    init(_ button: RemoteButton, _ trigger: ButtonTrigger, _ action: ConfiguredButtonAction,
+         apps: [CustomApplicationProfile]) {
+        self.button = button
+        self.trigger = trigger
+        configuration = action.normalizedForAction()
+        if configuration.action == .openCustomApplication {
+            launchBundleID = apps.first { $0.id == configuration.applicationProfileID }?.bundleIdentifier
+            configuration.applicationProfileID = nil
+        }
+    }
+
+    func validate() throws {
+        let c = configuration
+        guard c == c.normalizedForAction(), c.applicationProfileID == nil,
+              (launchBundleID != nil) == (c.action == .openCustomApplication),
+              c.action != .directPassthrough || (trigger == .singleClick && button.supportsDirectPassthrough),
+              c.action != .repeatSingleClick || trigger == .longPress
+        else { throw BackupError.invalid }
+        if let launchBundleID, !MappingScopeBackup.validBundleID(launchBundleID) { throw BackupError.invalid }
+        if c.action == .openURL && CustomActionURLPolicy.validatedURL(from: c.urlString) == nil {
+            throw BackupError.invalid
+        }
+        if c.action == .textSnippet && DirectPhrasePolicy.validatedText(from: c.phraseText) == nil {
+            throw BackupError.invalid
+        }
+        if c.action.usesShortcutConfiguration {
+            guard c.shortcut != nil, c.action != .customShortcutSequence || c.secondaryShortcut != nil
+            else { throw BackupError.invalid }
+            for shortcut in [c.shortcut, c.secondaryShortcut].compactMap({ $0 }) {
+                guard shortcut.keyCode < 128, shortcut.keyLabel.count <= 128,
+                      shortcut.modifierFlagsRawValue == shortcut.modifierFlags.rawValue
+                else { throw BackupError.invalid }
+            }
+        }
+    }
+
+    @MainActor
+    func resolve(apps: inout [CustomApplicationProfile]) throws -> ConfiguredButtonAction {
+        guard let launchBundleID else { return configuration }
+        var result = configuration
+        if let app = apps.first(where: { $0.bundleIdentifier == launchBundleID }) {
+            result.applicationProfileID = app.id
+        } else {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: launchBundleID),
+                  let identity = ApplicationButtonProfiles.applicationIdentity(at: url),
+                  identity.bundleID == launchBundleID else { throw BackupError.unresolvedApp }
+            let app = CustomApplicationProfile(displayName: identity.name, bundleIdentifier: launchBundleID,
+                                               applicationPath: url.path)
+            apps.append(app)
+            result.applicationProfileID = app.id
+        }
+        return result
+    }
+}
+
+struct MappingScopeBackup: Codable, Equatable, Identifiable {
+    static let globalID = "*"
+    let bundleID: String?
+    let name: String?
+    let bindings: [MappingBindingBackup]
+    var id: String { bundleID ?? Self.globalID }
+
+    static func validBundleID(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.count <= 512 && value != globalID &&
+            value.rangeOfCharacter(from: .controlCharacters.union(.whitespacesAndNewlines)
+                .union(CharacterSet(charactersIn: "/\\"))) == nil
+    }
+
+    func validate(keys: Set<String>) throws {
+        if let bundleID {
+            guard Self.validBundleID(bundleID), (name?.count ?? 0) <= 256,
+                  name?.rangeOfCharacter(from: .controlCharacters) == nil else { throw BackupError.invalid }
+        } else {
+            let singles = bindings.filter { $0.trigger == .singleClick }
+            guard name == nil, Set(singles.map { $0.button.rawValue }) == keys else { throw BackupError.invalid }
+        }
+        guard Set(bindings.map(\.id)).count == bindings.count else { throw BackupError.invalid }
+        for binding in bindings {
+            guard keys.contains(binding.button.rawValue) else { throw BackupError.invalid }
+            try binding.validate()
+        }
+    }
+}
+
+@MainActor
+struct MappingBackupSnapshot {
+    let targetID: UUID
+    let model: RemoteModel
+    let original: RemoteDeviceMappings
+    let apps: [CustomApplicationProfile]
+    let scopes: [MappingScopeBackup]
+
+    init(settings: AppSettings) throws {
+        guard let target = settings.selectedRemoteProfile, target.model != .unknown else { throw BackupError.layout }
+        targetID = target.id
+        model = target.model
+        original = settings.currentMappings
+        let installed = settings.customApplicationProfiles
+        apps = installed
+        let buttons = RemoteCatalog.descriptor(for: target.model).customizableButtons
+        let global = buttons.flatMap { button in
+            ButtonTrigger.allCases.compactMap { trigger -> MappingBindingBackup? in
+                let binding = trigger == .singleClick
+                    ? settings.configuredBaseAction(for: button, trigger: trigger)
+                    : settings.secondaryButtonBindings[button]?[trigger]
+                return binding.map { MappingBindingBackup(button, trigger, $0, apps: installed) }
+            }
+        }
+        scopes = [MappingScopeBackup(bundleID: nil, name: nil, bindings: global)] +
+            settings.sortedApplicationButtonProfiles.map { entry in
+                let bindings = buttons.flatMap { button in
+                    ButtonTrigger.allCases.compactMap { trigger in
+                        entry.profile.action(for: button, trigger: trigger).map {
+                            MappingBindingBackup(button, trigger, $0, apps: installed)
+                        }
+                    }
+                }
+                return MappingScopeBackup(bundleID: entry.bundleID, name: entry.profile.name, bindings: bindings)
+            }
+    }
+
+    func export(selected: Set<String>) throws -> SettingsBackup {
+        let included = scopes.filter { selected.contains($0.id) }
+        guard !included.isEmpty, included.count == selected.count else { throw BackupError.empty }
+        let file = SettingsBackup(kind: .mappings, model: model, layout: SettingsBackup.keys(.mappings, model),
+                                  scopes: included)
+        try file.validate(target: model)
+        return file
+    }
+
+    func apply(_ file: SettingsBackup, selected: Set<String>, to settings: AppSettings) throws {
+        guard settings.selectedRemoteProfileID == targetID, settings.selectedRemoteProfile?.model == model,
+              settings.currentMappings == original, settings.customApplicationProfiles == apps
+        else { throw BackupError.stale }
+        try file.validate(target: model)
+        guard let scopes = file.scopes, !selected.isEmpty, selected.isSubset(of: Set(scopes.map(\.id)))
+        else { throw BackupError.empty }
+
+        var updated = original
+        var profiles = original.parsedApplicationButtonProfiles
+        var resolved = apps
+        for scope in scopes where selected.contains(scope.id) {
+            if let bundleID = scope.bundleID {
+                var profile = ApplicationButtonProfile(name: scope.name)
+                for binding in scope.bindings {
+                    profile.setAction(try binding.resolve(apps: &resolved), for: binding.button, trigger: binding.trigger)
+                }
+                profiles[bundleID] = profile
+            } else {
+                updated = try Self.globalMappings(scope, apps: &resolved)
+            }
+        }
+        updated.applicationButtonProfiles = profiles.isEmpty ? nil : profiles
+        // Finish validation and resolve every dependency before publishing any edit.
+        if resolved != apps { settings.customApplicationProfiles = resolved }
+        if resolved != apps && settings.persistenceFailedSettingKeys.contains(AppSettings.Keys.customApplicationProfiles) {
+            settings.customApplicationProfiles = apps
+            throw BackupError.save
+        }
+        func install(_ mappings: RemoteDeviceMappings) {
+            settings.withMappingEdit {
+                if selected.contains(MappingScopeBackup.globalID) {
+                    settings.applyMappings(mappings, model: model)
+                } else {
+                    settings.applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
+                }
+            }
+        }
+        install(updated)
+        if settings.persistenceFailedSettingKeys.contains(AppSettings.Keys.remoteDeviceProfiles) {
+            install(original)
+            if resolved != apps { settings.customApplicationProfiles = apps }
+            throw BackupError.save
+        }
+    }
+
+    private static func globalMappings(_ scope: MappingScopeBackup,
+                                       apps: inout [CustomApplicationProfile]) throws -> RemoteDeviceMappings {
+        var singles: [RemoteButton: ConfiguredButtonAction] = [:]
+        var secondary: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]] = [:]
+        for binding in scope.bindings {
+            let action = try binding.resolve(apps: &apps)
+            if binding.trigger == .singleClick {
+                singles[binding.button] = action
+            } else {
+                secondary[binding.button, default: [:]][binding.trigger] = action
+            }
+        }
+        return RemoteDeviceMappings(
+            buttonBindings: singles.mapValues(\.action),
+            buttonShortcuts: singles.compactMapValues(\.shortcut),
+            buttonShortcutDeliveryModes: singles.compactMapValues(\.storedShortcutDeliveryMode),
+            buttonSecondaryShortcuts: singles.compactMapValues(\.secondaryShortcut),
+            buttonSecondaryShortcutDelaysMs: singles.compactMapValues(\.storedSecondaryShortcutDelayMs),
+            buttonApplicationProfileIDs: singles.compactMapValues(\.applicationProfileID),
+            buttonURLs: singles.compactMapValues(\.urlString),
+            buttonPhraseTexts: singles.compactMapValues(\.phraseText),
+            secondaryButtonBindings: secondary
+        )
+    }
+}

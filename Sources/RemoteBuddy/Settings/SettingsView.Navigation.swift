@@ -116,7 +116,7 @@ extension SettingsView {
         case .commonPhrases:
             CommonPhraseSettingsView(
                 store: model.commonPhraseStore,
-                remoteModel: settings.selectedRemoteProfile?.model
+                settings: settings
             ) {
                 selectSection(.mapping)
             }

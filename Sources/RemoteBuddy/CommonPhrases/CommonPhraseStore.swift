@@ -52,8 +52,6 @@ struct CommonPhraseArchive: Codable, Equatable {
     static let maximumEntryCount = 500
 
     var schemaVersion = 2
-    var website: String?
-    var github: String?
     var entries: [CommonPhrase]
     var bindings: [String: String]
     var builtInIDs: [String]?
@@ -61,16 +59,12 @@ struct CommonPhraseArchive: Codable, Equatable {
 
     init(
         schemaVersion: Int = 2,
-        website: String? = nil,
-        github: String? = nil,
         entries: [CommonPhrase],
         bindings: [String: String],
         builtInIDs: [String]? = nil,
         builtInBindingKeys: [String]? = nil
     ) {
         self.schemaVersion = schemaVersion
-        self.website = website
-        self.github = github
         self.entries = entries
         self.bindings = bindings
         self.builtInIDs = builtInIDs
@@ -89,7 +83,6 @@ struct CommonPhraseArchive: Codable, Equatable {
 @MainActor
 final class CommonPhraseStore: ObservableObject {
     enum StoreError: Error { case invalidData, unavailable }
-    nonisolated static let maximumImportBytes = 4_000_000
     nonisolated static let baseButtons: [RemoteButton] = [.ok, .left, .up, .right, .down]
     nonisolated static let allExtraButtons: [RemoteButton] = RemoteCatalog.allCommonPhraseExtraButtons
     nonisolated static let buttons = baseButtons + allExtraButtons
@@ -102,8 +95,6 @@ final class CommonPhraseStore: ObservableObject {
     nonisolated static func buttons(for model: RemoteModel?) -> [RemoteButton] {
         baseButtons + extraButtons(for: model)
     }
-    nonisolated static let exportWebsite = AppLinks.chineseWebsite.absoluteString
-    nonisolated static let exportGitHub = AppLinks.githubRepository.absoluteString
     private static let defaultsKey = "commonPhrases.archive.v2"
     @Published private(set) var archive = CommonPhraseArchive(entries: [], bindings: [:])
     @Published private(set) var isAvailable = false
@@ -111,7 +102,6 @@ final class CommonPhraseStore: ObservableObject {
     private let defaults: UserDefaults
     private var builtInIDs: [String] = []
     private var builtInBindingKeys: [String] = []
-    private var builtInEntries: [CommonPhrase] = []
     private var operation: UInt64 = 0
 
     init(defaults: UserDefaults = .standard, builtInData: Data? = nil) {
@@ -128,7 +118,6 @@ final class CommonPhraseStore: ObservableObject {
             try candidate.validate()
             let builtInBindings = candidate.bindings
             let builtIns = candidate.entries
-            builtInEntries = builtIns
             builtInIDs = builtIns.map(\.id)
             builtInBindingKeys = Array(builtInBindings.keys).sorted()
             if let saved = defaults.data(forKey: Self.defaultsKey) {
@@ -219,47 +208,11 @@ final class CommonPhraseStore: ObservableObject {
         try persist(action: "reorder") { candidate }
     }
 
-    nonisolated static func decodedImport(_ data: Data) throws -> CommonPhraseArchive {
-        guard data.count <= maximumImportBytes else { throw StoreError.invalidData }
-        let candidate = try JSONDecoder().decode(CommonPhraseArchive.self, from: data)
-        try candidate.validate()
-        return candidate
-    }
-
-    nonisolated static func readImport(from url: URL) throws -> CommonPhraseArchive {
-        try decodedImport(CommonPhraseFileReader.read(from: url, maximumBytes: maximumImportBytes))
-    }
-
-    func importData(_ data: Data) throws {
-        try importArchive(Self.decodedImport(data))
-    }
-
-    func importArchive(_ archive: CommonPhraseArchive) throws {
-        try persist(action: "import") {
-            var candidate = archive
-            try candidate.validate()
-            // Imported edits and retired built-ins are user content. Keep them
-            // when a later launch refreshes the bundled, unmodified entries.
-            for index in candidate.entries.indices {
-                let phrase = candidate.entries[index]
-                guard phrase.id.hasPrefix("builtin-"),
-                      builtInEntries.first(where: { $0.id == phrase.id }) != phrase else { continue }
-                let copy = CommonPhrase(id: "user-" + UUID().uuidString,
-                    text: phrase.text, label: phrase.label)
-                candidate.entries[index] = copy
-                for (key, id) in candidate.bindings where id == phrase.id { candidate.bindings[key] = copy.id }
-            }
-            return candidate
-        }
+    func apply(_ merge: PhraseMerge) throws {
+        guard archive == merge.original else { throw BackupError.stale }
+        try persist(action: "merge") { merge.result }
         isAvailable = true
         loadFailed = false
-    }
-
-    func exportData() throws -> Data {
-        var exported = archive
-        exported.website = Self.exportWebsite
-        exported.github = Self.exportGitHub
-        return try JSONEncoder().encode(exported)
     }
 
     private func persist(action: String, candidate: () throws -> CommonPhraseArchive) throws {
@@ -274,6 +227,7 @@ final class CommonPhraseStore: ObservableObject {
             try candidate.validate()
             let data = try JSONEncoder().encode(candidate)
             defaults.set(data, forKey: Self.defaultsKey)
+            guard defaults.data(forKey: Self.defaultsKey) == data else { throw StoreError.unavailable }
             archive = candidate
             AppLogger.shared.write("COMMON_PHRASES EDIT operation_id=\(id) phase=completed result=saved action=\(action) count=\(candidate.entries.count) elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - start) * 1000))")
         } catch {

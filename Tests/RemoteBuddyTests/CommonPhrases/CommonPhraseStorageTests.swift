@@ -119,20 +119,21 @@ struct CommonPhraseStorageTests {
     }
 
     @Test func singleContentArchiveRoundTripsEnglishOnlyAndMixedScriptPhrases() throws {
-        try run { store, defaults, data in
+        try run { store, _, data in
             let id = try store.save(CommonPhrase(id: "user-english", text: "Continue with API v2", label: "Continue"), replacing: nil)
             try store.assign(.ok, to: id)
-            let exported = try store.exportData()
-            let decoded = try CommonPhraseStore.decodedImport(exported)
-            #expect(decoded.schemaVersion == 2)
-            #expect(decoded.entries.first { $0.id == id }?.text == "Continue with API v2")
+            let exported = try SettingsBackup.phraseFile(store.archive, model: .chromecastVoiceRemote).encoded()
+            let decoded = try SettingsBackup.decode(exported, kind: .phrases, target: .chromecastVoiceRemote)
+            let payload = try #require(decoded.phrases)
+            #expect(payload.entries.first { $0.id == payload.bindings["ok"] }?.text == "Continue with API v2")
             let json = try #require(JSONSerialization.jsonObject(with: exported) as? [String: Any])
-            let entries = try #require(json["entries"] as? [[String: Any]])
+            let phrases = try #require(json["phrases"] as? [String: Any])
+            let entries = try #require(phrases["entries"] as? [[String: Any]])
             #expect(entries.allSatisfy { Set($0.keys) == ["id", "text", "label"] })
             #expect(json["website"] as? String == "https://remote.zfdang.com/")
             #expect(json["github"] as? String == "https://github.com/zfdang/remote-buddy")
-            let imported = CommonPhraseStore(defaults: defaults, builtInData: data)
-            try imported.importArchive(decoded)
+            let imported = CommonPhraseStore(defaults: EphemeralUserDefaults(), builtInData: data)
+            try imported.apply(PhraseMerge(decoded, into: imported.archive, model: .chromecastVoiceRemote))
             #expect(imported.phrase(for: .ok)?.insertionText == "Continue with API v2")
         }
     }
@@ -185,16 +186,17 @@ struct CommonPhraseStorageTests {
     @Test func invalidImportsAreAtomicAndValidImportPreservesEditedBundledContent() throws {
         try run { store, defaults, data in
             let original = store.archive
-            var invalid = bundled
-            invalid.bindings["ok"] = "missing"
-            #expect(throws: CommonPhraseStore.StoreError.self) { try store.importData(JSONEncoder().encode(invalid)) }
-            invalid = bundled
-            invalid.entries.append(invalid.entries[0])
-            #expect(throws: CommonPhraseStore.StoreError.self) { try store.importData(JSONEncoder().encode(invalid)) }
+            var invalid = SettingsBackup.phraseFile(bundled, model: .chromecastVoiceRemote)
+            invalid.phrases?.bindings["ok"] = "missing"
+            #expect(throws: CommonPhraseStore.StoreError.self) { try store.apply(PhraseMerge(invalid, into: original, model: .chromecastVoiceRemote)) }
+            invalid = SettingsBackup.phraseFile(bundled, model: .chromecastVoiceRemote)
+            let duplicate = try #require(invalid.phrases?.entries.first)
+            invalid.phrases?.entries.append(duplicate)
+            #expect(throws: CommonPhraseStore.StoreError.self) { try store.apply(PhraseMerge(invalid, into: original, model: .chromecastVoiceRemote)) }
             #expect(store.archive == original)
             var edited = bundled
             edited.entries[0].text = "外部编辑"
-            try store.importData(JSONEncoder().encode(edited))
+            try store.apply(PhraseMerge(.phraseFile(edited, model: .chromecastVoiceRemote), into: original, model: .chromecastVoiceRemote))
             let id = try #require(store.phrase(for: .ok)?.id)
             #expect(id.hasPrefix("user-"))
             #expect(store.phrase(for: .left)?.id == id)
@@ -205,7 +207,7 @@ struct CommonPhraseStorageTests {
     @Test func importedBackupWithoutChromecastKeysLeavesThemUnassigned() throws {
         try run { store, _, _ in
             let backup = CommonPhraseArchive(entries: bundled.entries, bindings: ["ok": "builtin-one"])
-            try store.importData(JSONEncoder().encode(backup))
+            try store.apply(PhraseMerge(.phraseFile(backup, model: .chromecastVoiceRemote), into: store.archive, model: .chromecastVoiceRemote))
             #expect(store.phrase(for: .ok)?.id == "builtin-one")
             #expect(store.phrase(for: .home) == nil)
         }
@@ -409,7 +411,7 @@ struct CommonPhraseStorageTests {
             #expect(defaults.data(forKey: "commonPhrases.archive.v2.corrupt") == Data("invalid-json".utf8))
             let reopened = CommonPhraseStore(defaults: defaults, builtInData: data)
             #expect(reopened.isAvailable && !reopened.loadFailed)
-            try broken.importData(data)
+            try broken.apply(PhraseMerge(.phraseFile(bundled, model: .chromecastVoiceRemote), into: broken.archive, model: .chromecastVoiceRemote))
             #expect(broken.isAvailable && !broken.loadFailed)
             #expect(CommonPhraseStore(defaults: defaults, builtInData: data).phrase(for: .ok)?.id == "builtin-one")
         }
@@ -417,10 +419,11 @@ struct CommonPhraseStorageTests {
 
     @Test(arguments: [498, 499, 500])
     func upgradingNearCapacityPreservesUserEntriesAndOnlyBindsAddedPhrases(count: Int) throws {
-        try run { store, defaults, _ in
+        try run { _, defaults, _ in
             let entries = (0..<count).map { phrase("user-\($0)") }
-            let saved = CommonPhraseArchive(entries: entries, bindings: ["ok": "user-1"])
-            try store.importData(JSONEncoder().encode(saved))
+            let saved = CommonPhraseArchive(entries: entries, bindings: ["ok": "user-1"],
+                builtInIDs: bundled.entries.map(\.id), builtInBindingKeys: Array(bundled.bindings.keys))
+            defaults.set(try JSONEncoder().encode(saved), forKey: "commonPhrases.archive.v2")
             let original = try #require(defaults.data(forKey: "commonPhrases.archive.v2"))
             var updated = bundled
             updated.entries += [phrase("builtin-three"), phrase("builtin-four")]
@@ -445,8 +448,9 @@ struct CommonPhraseStorageTests {
 
     @Test func entryLimitRejectsAnAdditionalPhraseWithoutLosingExistingEntries() throws {
         try run { store, _, _ in
-            let full = CommonPhraseArchive(entries: (0..<500).map { phrase("user-\($0)") }, bindings: [:])
-            try store.importData(JSONEncoder().encode(full))
+            let full = CommonPhraseArchive(entries: (0..<498).map { phrase("user-\($0)", text: "item \($0)") }, bindings: [:])
+            try store.apply(PhraseMerge(.phraseFile(full, model: .rc001), into: store.archive, model: .rc001))
+            #expect(store.archive.entries.count == 500)
             let original = store.archive
             #expect(throws: CommonPhraseStore.StoreError.self) { try store.save(phrase("user-extra"), replacing: nil) }
             #expect(store.archive == original)
@@ -752,14 +756,15 @@ struct CommonPhraseFileLimitTests {
     @Test func phraseFileReadEnforcesLimitBeforeDecoding() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
-        try Data(repeating: 32, count: CommonPhraseStore.maximumImportBytes + 1).write(to: url)
-        #expect(throws: CommonPhraseFileReader.ReadError.self) { try CommonPhraseStore.readImport(from: url) }
+        try Data(repeating: 32, count: SettingsBackup.byteLimit + 1).write(to: url)
+        #expect(throws: CommonPhraseFileReader.ReadError.self) { try SettingsBackup.decode(SettingsBackup.read(from: url), kind: .phrases, target: .rc001) }
         let archive = CommonPhraseArchive(entries: [CommonPhrase(id: "test", text: "测试",
             label: "测试")], bindings: ["ok": "test"])
-        try JSONEncoder().encode(archive).write(to: url)
-        #expect(try CommonPhraseStore.readImport(from: url) == archive)
+        let file = SettingsBackup.phraseFile(archive, model: .rc001)
+        try file.encoded().write(to: url)
+        #expect(try SettingsBackup.decode(SettingsBackup.read(from: url), kind: .phrases, target: .rc001) == file)
         try Data(repeating: 0, count: 12).write(to: url)
-        #expect(throws: Error.self) { try CommonPhraseStore.readImport(from: url) }
+        #expect(throws: Error.self) { try SettingsBackup.decode(SettingsBackup.read(from: url), kind: .phrases, target: .rc001) }
     }
 
     @Test func boundedReaderAcceptsExactLimitAndRejectsOneExtraByte() throws {

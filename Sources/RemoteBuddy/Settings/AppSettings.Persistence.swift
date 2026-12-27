@@ -24,6 +24,9 @@ extension AppSettings {
         do {
             let data = try encode()
             defaults.set(data, forKey: key)
+            if key == Keys.remoteDeviceProfiles || key == Keys.customApplicationProfiles {
+                guard defaults.data(forKey: key) == data else { throw CocoaError(.fileWriteUnknown) }
+            }
             clearPersistenceFailure(forKey: key)
         } catch {
             AppLogger.shared.write("SETTINGS ERROR save failed for \(key): \(Self.describeEncodingError(error))")
@@ -231,8 +234,8 @@ extension AppSettings {
         }
     }
 
-    func saveButtonMappings() {
-        let mappings = RemoteDeviceMappings(
+    var currentMappings: RemoteDeviceMappings {
+        RemoteDeviceMappings(
             buttonBindings: buttonBindings,
             buttonShortcuts: buttonShortcuts,
             buttonShortcutDeliveryModes: buttonShortcutDeliveryModes,
@@ -244,6 +247,10 @@ extension AppSettings {
             secondaryButtonBindings: secondaryButtonBindings,
             applicationButtonProfiles: applicationButtonProfiles
         )
+    }
+
+    func saveButtonMappings() {
+        let mappings = currentMappings
         if let selectedRemoteProfileID,
            let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) {
             if remoteDeviceProfiles[index].mappings != mappings {

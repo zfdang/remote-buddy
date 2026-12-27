@@ -75,12 +75,18 @@ struct BackupMenu: View {
                     .help(localization.text("common_phrases.restore_clipboard_hint"))
             }
         } label: {
-            Label(localization.text("backup.more"), systemImage: "ellipsis.circle")
-                .labelStyle(.iconOnly).font(.system(size: 17))
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 34, height: 28)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel(localization.text("backup.more"))
         .help(localization.text("backup.more"))
         .accessibilityIdentifier(store == nil ? "mapping.backup" : "common-phrases.backup")
         .sheet(item: $session) { request in

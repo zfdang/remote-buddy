@@ -112,16 +112,19 @@ struct MappingBackupSnapshot {
                 let binding = trigger == .singleClick
                     ? settings.configuredBaseAction(for: button, trigger: trigger)
                     : settings.secondaryButtonBindings[button]?[trigger]
-                return binding.map { MappingBindingBackup(button, trigger, $0, apps: installed) }
+                guard let binding else { return nil }
+                let entry = MappingBindingBackup(button, trigger, binding, apps: installed)
+                if (try? entry.validate()) != nil { return entry }
+                return trigger == .singleClick ? MappingBindingBackup(button, .singleClick, .disabled, apps: []) : nil
             }
         }
         scopes = [MappingScopeBackup(bundleID: nil, name: nil, bindings: global)] +
             settings.sortedApplicationButtonProfiles.map { entry in
                 let bindings = buttons.flatMap { button in
-                    ButtonTrigger.allCases.compactMap { trigger in
-                        entry.profile.action(for: button, trigger: trigger).map {
-                            MappingBindingBackup(button, trigger, $0, apps: installed)
-                        }
+                    ButtonTrigger.allCases.compactMap { trigger -> MappingBindingBackup? in
+                        guard let action = entry.profile.action(for: button, trigger: trigger) else { return nil }
+                        let backup = MappingBindingBackup(button, trigger, action, apps: installed)
+                        return (try? backup.validate()) != nil ? backup : nil
                     }
                 }
                 return MappingScopeBackup(bundleID: entry.bundleID, name: entry.profile.name, bindings: bindings)

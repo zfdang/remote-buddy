@@ -245,4 +245,55 @@ struct SettingsBackupTests {
         file.layout.removeLast()
         #expect(throws: BackupError.layout) { try PhraseMerge(file, into: local, model: .rc001) }
     }
+
+    @Test func pastedDataAcceptsDiscussionCommentHeaderAndTrailingFenceSpaces() throws {
+        let archive = CommonPhraseArchive(entries: [.init(id: "1", text: "hello", label: "hi")], bindings: ["ok": "1"])
+        let file = phraseFile(archive)
+        let json = String(decoding: try file.encoded(), as: UTF8.self)
+        let discussionText = "<!-- Click the blank line and paste -->\n```json   \n" + json + "\n```"
+        let decoded = try SettingsBackup.decode(
+            SettingsBackup.pastedData(discussionText),
+            kind: .phrases,
+            target: .rc001
+        )
+        #expect(decoded.phrases?.entries.first?.text == "hello")
+    }
+
+    @Test func exportSkipsOrDisablesIncompleteLocalBindingsInsteadOfFailing() throws {
+        let config = settings(.chromecastVoiceRemote)
+        let missingAppID = UUID()
+        config.setBaseBinding(
+            .init(action: .openCustomApplication, shortcut: nil, applicationProfileID: missingAppID),
+            for: .ok,
+            trigger: .singleClick,
+            profileID: config.selectedRemoteProfileID
+        )
+        config.setBaseBinding(
+            .init(action: .openURL, shortcut: nil, urlString: nil),
+            for: .back,
+            trigger: .doubleClick,
+            profileID: config.selectedRemoteProfileID
+        )
+        let appScopeID = "com.example.Incomplete"
+        config.applicationButtonProfiles = [
+            appScopeID: ApplicationButtonProfile(
+                name: "Incomplete",
+                buttons: [
+                    "ok": ["singleClick": .init(action: .textSnippet, shortcut: nil, phraseText: nil)],
+                    "back": ["singleClick": .init(action: .escape, shortcut: nil)],
+                ]
+            )
+        ]
+
+        let snapshot = try MappingBackupSnapshot(settings: config)
+        let exported = try snapshot.export(selected: [MappingScopeBackup.globalID, appScopeID])
+        let data = try exported.encoded()
+        let decoded = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+        let globalScope = try #require(decoded.scopes?.first { $0.bundleID == nil })
+        #expect(globalScope.bindings.first { $0.button == .ok && $0.trigger == .singleClick }?.configuration.action == .disabled)
+        #expect(globalScope.bindings.contains { $0.button == .back && $0.trigger == .doubleClick } == false)
+        let appScope = try #require(decoded.scopes?.first { $0.bundleID == appScopeID })
+        #expect(appScope.bindings.count == 1)
+        #expect(appScope.bindings.first?.button == .back)
+    }
 }

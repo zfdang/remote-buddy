@@ -786,6 +786,7 @@
 "text_snippet.not_configured" = "未设置短语";
 "common_phrases.title" = "常用语";
 "common_phrases.adjust" = "编辑常用语";
+"common_phrases.selected_remote" = "当前选择的遥控器：%@";
 "common_phrases.return_to_buttons" = "返回";
 "common_phrases.library" = "常用语库";
 "common_phrases.editor" = "编辑内容";

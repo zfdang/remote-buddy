@@ -789,6 +789,7 @@
 "text_snippet.not_configured" = "No phrase set";
 "common_phrases.title" = "Common Phrases";
 "common_phrases.adjust" = "Edit Common Phrases";
+"common_phrases.selected_remote" = "Selected Remote: %@";
 "common_phrases.return_to_buttons" = "Back";
 "common_phrases.library" = "Phrase Library";
 "common_phrases.editor" = "Edit Content";

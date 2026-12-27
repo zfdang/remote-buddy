@@ -176,6 +176,8 @@ extension SettingsView {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 mappingPageHeader
+                mappingDevicePicker
+                    .layoutPriority(1)
                 Button {
                     selectSection(.commonPhrases)
                 } label: {
@@ -184,8 +186,6 @@ extension SettingsView {
                 .compatibilityButtonStyle(.standard)
                 .fixedSize()
                 .accessibilityIdentifier("mapping.open-common-phrases")
-                mappingDevicePicker
-                    .layoutPriority(1)
                 BackupMenu(settings: settings, scope: editingApplicationBundleID)
             }
             .padding(.horizontal, AppTheme.contentPadding)

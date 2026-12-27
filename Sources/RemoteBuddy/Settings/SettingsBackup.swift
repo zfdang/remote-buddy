@@ -127,9 +127,13 @@ struct SettingsBackup: Codable, Equatable {
     static func pastedData(_ text: String) throws -> Data {
         guard text.utf8.count <= byteLimit + 1024 else { throw BackupError.tooLarge }
         var json = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while json.hasPrefix("<!--"), let close = json.range(of: "-->") {
+            json = json[close.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         if json.hasPrefix("```") {
             guard let first = json.firstIndex(where: \.isNewline), json.hasSuffix("```"),
-                  ["```", "```json"].contains(json[..<first].lowercased()) else { throw BackupError.invalid }
+                  ["```", "```json"].contains(json[..<first].trimmingCharacters(in: .whitespaces).lowercased())
+            else { throw BackupError.invalid }
             json = String(json[json.index(after: first)...].dropLast(3))
         }
         return Data(json.utf8)

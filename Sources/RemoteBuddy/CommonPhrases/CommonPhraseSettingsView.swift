@@ -6,6 +6,16 @@ struct CommonPhraseSettingsView: View {
     @ObservedObject var store: CommonPhraseStore
     @ObservedObject var settings: AppSettings
     private var remoteModel: RemoteModel? { settings.selectedRemoteProfile?.model }
+    private var selectedRemoteDisplayName: String? {
+        guard let profile = settings.selectedRemoteProfile else { return nil }
+        let modelName = localization.text(profile.model.localizationKey)
+        let displayName = RemoteDeviceNamePolicy.preferredDisplayName(
+            for: profile,
+            among: settings.remoteDeviceProfiles,
+            baseModelName: modelName
+        )
+        return displayName == modelName ? modelName : "\(displayName) (\(modelName))"
+    }
     var onReturn: () -> Void = {}
     private var phraseButtons: [RemoteButton] { CommonPhraseStore.buttons(for: remoteModel) }
     private var extraRows: [[RemoteButton?]] { CommonPhraseStore.extraButtonRows(for: remoteModel) }
@@ -48,8 +58,15 @@ struct CommonPhraseSettingsView: View {
 
                 Spacer(minLength: 0)
 
-                if let remoteModel {
-                    Text(localization.text(remoteModel.localizationKey)).foregroundStyle(.secondary)
+                if let selectedRemoteDisplayName {
+                    Text(String(
+                        format: localization.text("common_phrases.selected_remote"),
+                        locale: localization.locale,
+                        selectedRemoteDisplayName
+                    ))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("common-phrases-selected-remote")
                 }
                 BackupMenu(settings: settings, store: store, canRestoreClipboard: clipboardPaste.canRestoreClipboard, restoreClipboard: {
                     messageKey = clipboardPaste.restorePreviousClipboard()

@@ -319,7 +319,7 @@ extension BridgeAppModel {
     }
 
     func deleteVoiceInputMode(at index: Int) {
-        guard !isVoiceConfigurationBusy, canRefreshHIDMappingsNow else { return }
+        guard !isVoiceConfigurationBusy else { return }
         let wasActive = settings.voiceInputModes.activeIndex == index
         settings.removeVoiceInputMode(at: index)
         if wasActive { voiceToolDidChange() }

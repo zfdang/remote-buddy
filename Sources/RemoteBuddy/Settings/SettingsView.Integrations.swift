@@ -152,6 +152,7 @@ extension SettingsView {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
+                .disabled(model.isVoiceConfigurationBusy)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 13)

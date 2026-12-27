@@ -905,6 +905,36 @@ struct VoiceInputActivationTests {
         #expect(settings.voiceInputModes.activeIndex == 0)
     }
 
+    @Test func addingModeClearsStaleDraftNameAndDeletingFollowsBusyGuard() throws {
+        let (model, defaults) = makeModel()
+        let settings = model.settings
+        try finishMode(settings, tool: .weixin)
+        try addMode(settings, tool: .doubao, shortcut: .rightOption)
+
+        // Simulate a stale draft left behind alongside an existing return configuration.
+        settings.preserveCompletedOnboarding(returnSection: .integration)
+        settings.draftVoiceModeName = "过期草稿"
+        #expect(defaults.string(forKey: AppSettings.Keys.draftVoiceModeName) == "过期草稿")
+        settings.completeOnboarding()
+        SettingsPageBehavior.beginIntegrationSetup(tool: .unselected, settings: settings, voiceModeIndex: 2)
+        #expect(settings.draftVoiceModeName.isEmpty)
+        settings.dismissOnboarding()
+
+        // Deletion is blocked while voice configuration is busy, and succeeds when idle even if not started.
+        model.started = false
+        model.isStreaming = true
+        model.deleteVoiceInputMode(at: 0)
+        #expect(settings.voiceInputModes.entries.count == 2)
+        model.isStreaming = false
+
+        settings.selectVoiceInputMode(1)
+        model.deleteVoiceInputMode(at: 1)
+        #expect(settings.voiceInputModes.entries.count == 1)
+        #expect(settings.voiceInputModes.activeIndex == 0)
+        #expect(settings.onboardingVoiceTool == .weixin)
+        #expect(model.pendingVoiceToolMappingRefresh)
+    }
+
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {
         var time: TimeInterval = 0
         var queued: (() -> Void)?

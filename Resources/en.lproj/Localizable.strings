@@ -213,7 +213,7 @@
 "voice_mode.edit" = "Edit in Guide";
 "voice_mode.activate" = "Activate";
 "voice_mode.remove_title" = "Delete this voice integration mode?";
-"voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode will become active.";
+"voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
 "voice_mode.empty" = "Use the guide to set up and test your first voice integration mode.";
 "voice_mode.hint" = "Assign Cycle Voice Integration Modes in Button Mapping. The selected mode stays active.";
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";
@@ -1527,8 +1527,8 @@
 "settings.general.tips.avoid_fn_shortcut.summary" = "For third-party voice tools, use a combo like Ctrl+Shift+R instead of Fn/Globe to avoid conflicts with macOS Dictation, the emoji picker, or other apps.";
 "settings.general.tips.switch_wetype_doubao.title" = "Switch Between WeType and Doubao with One Key";
 "settings.general.tips.switch_wetype_doubao.summary" = "Add voice integration modes with the Input Integration guide, then assign Cycle Voice Integration Modes to a regular button. Each press selects the next mode.";
-"settings.general.tips.chatterfly_multi_mode.title" = "Control All 3 Chatterfly Modes with Two Keys";
-"settings.general.tips.chatterfly_multi_mode.summary" = "Use primary/secondary voice shortcut switching on two spare buttons to jump freely between Chatterfly’s Voice Input, Command Mode, and Translation Mode.";
+"settings.general.tips.chatterfly_multi_mode.title" = "Cycle All 3 Chatterfly Modes with One Key";
+"settings.general.tips.chatterfly_multi_mode.summary" = "Add three voice integration modes for Chatterfly’s Voice Input, Command Mode, and Translation Mode in Input Integration, then assign Cycle Voice Integration Modes to one regular button.";
 "settings.general.tips.other_voice_apps.title" = "Trigger Siri & Standalone Recorders Too";
 "settings.general.tips.other_voice_apps.summary" = "Choose “Other Voice App” in Input Method Integration to use your remote with Siri, voice assistants, or standalone recorders that don’t type into text fields.";
 "settings.general.tips.custom_override_builtin_integration.title" = "Override Any Built-In App Integration";

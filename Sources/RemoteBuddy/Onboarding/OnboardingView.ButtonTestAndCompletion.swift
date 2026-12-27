@@ -307,12 +307,6 @@ extension OnboardingView {
                         value: localization.text(verified ? "onboarding.summary.passed" : "onboarding.summary.not_tested"))
                 }
             }
-            .sheet(isPresented: $isEditingVoiceModeName) {
-                AliasEditorSheet(
-                    subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName
-                ) { settings.draftVoiceModeName = $0 ?? "" }
-                .environmentObject(localization)
-            }
         }
     }
 

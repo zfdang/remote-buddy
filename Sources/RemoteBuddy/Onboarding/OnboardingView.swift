@@ -140,6 +140,17 @@ struct OnboardingView: View {
             }
             .environmentObject(localization)
         }
+        .sheet(isPresented: $isEditingVoiceModeName) {
+            let defaultName = VoiceInputMode.defaultName(
+                tool: settings.onboardingVoiceTool,
+                shortcut: settings.voiceKeyMode,
+                using: localization
+            )
+            AliasEditorSheet(
+                subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName
+            ) { settings.draftVoiceModeName = $0 ?? "" }
+            .environmentObject(localization)
+        }
         .onAppear {
             refreshPermissionStates()
             refreshVoiceToolAvailability()

@@ -569,8 +569,10 @@ enum SettingsPageBehavior {
             ? .integration : .initialSetup
         settings.onboardingCompletedVersion = 0
         if let index = voiceModeIndex, settings.voiceInputModes.entries.indices.contains(index) {
+            settings.draftVoiceModeName = settings.voiceInputModes.entries[index].name
             settings.applyVoiceInputMode(settings.voiceInputModes.entries[index])
         } else {
+            settings.draftVoiceModeName = ""
             settings.setOnboardingVoiceTool(tool)
             if voiceModeIndex != nil {
                 settings.verifiedVoiceToolBinding = nil

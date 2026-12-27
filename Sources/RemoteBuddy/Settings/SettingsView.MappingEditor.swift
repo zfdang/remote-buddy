@@ -899,7 +899,6 @@ extension SettingsView {
                 }
                 resetMappingEditor()
                 openMappingEditor(target)
-                mappingAppliedID = UUID()
             }
             .compatibilityButtonStyle(.prominent)
             .disabled(validated == nil || (!draft.hasChanges && draft.original.action == draft.value.action))

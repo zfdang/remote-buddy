@@ -45,7 +45,6 @@ struct SettingsView: View {
     @State private var presetInventoryRevision = 0
     @State var mappingSearch = ""
     @FocusState var mappingSearchFocused: Bool
-    @State var mappingAppliedID: UUID?
     @State var mappingBrowsing = false
     @State var mappingSaveConflict = false
     @State var mappingActionFilter: MappingActionFilter = .basicKeys

@@ -6,7 +6,6 @@ extension SettingsView {
     func resetMappingEditor() {
         model.mappingEditor.draft = nil
         mappingSearch = ""
-        mappingAppliedID = nil
         mappingBrowsing = false
         mappingSaveConflict = false
         shortcutCaptureTarget = nil
@@ -50,7 +49,6 @@ extension SettingsView {
             saveMappingBinding(.init(action: action, shortcut: nil), button: target.button, trigger: target.trigger)
             resetMappingEditor()
             mappingActionFilter = MappingActionFilter(action: action) ?? .basicKeys
-            mappingAppliedID = UUID()
         }
     }
 
@@ -151,7 +149,6 @@ extension SettingsView {
                 saveMappingBinding(fallback, button: target.button, trigger: target.trigger)
             }
             openMappingEditor(target)
-            mappingAppliedID = UUID()
         }
         .buttonStyle(.link)
         .lineLimit(1)
@@ -189,12 +186,6 @@ extension SettingsView {
             .pickerStyle(.segmented)
             .fixedSize()
             .accessibilityIdentifier("mapping.behavior")
-            if mappingAppliedID != nil {
-                Label(localization.text("mapping.applied"), systemImage: "checkmark")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
             Spacer(minLength: 0)
             restoreMappingButton(target)
         }
@@ -255,11 +246,6 @@ extension SettingsView {
             Spacer(minLength: 0)
         }
         .padding(AppTheme.contentPadding)
-        .task(id: mappingAppliedID) {
-            guard let id = mappingAppliedID else { return }
-            do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-            if mappingAppliedID == id { mappingAppliedID = nil }
-        }
         .onExitCommand {
             if shortcutCaptureTarget != nil { return }
             if model.mappingEditor.draft != nil {

@@ -429,15 +429,9 @@ struct VoiceTriggerConfigurationTests {
         #expect(OnboardingView.voiceTestStatusKey(toolReady: true, manualInput: false, result: .passed,
             sessionStarted: true, samplesReceived: true, sessionEnded: true, nonTextConfirmed: true) == "onboarding.voice_test.success_non_text")
         #expect(key(started: true, samples: true, ended: true, result: .audioDeliveryFailed) == "onboarding.recovery.voice.audio_delivery_failed.title")
-        #expect(OnboardingView.voiceTestStatusKey(toolReady: true, manualInput: false, result: .audioDeliveryFailed,
-            sessionStarted: true, samplesReceived: true, sessionEnded: true, audioDelivery: .interrupted,
-            audioDeliveryResult: .noInputClient) == "onboarding.recovery.voice.no_input_client.title")
-        #expect(OnboardingView.voiceTestStatusKey(toolReady: true, manualInput: false, result: .passed,
-            sessionStarted: true, samplesReceived: true, sessionEnded: true, audioDelivery: .delivered,
-            audioDeliveryResult: .noInputClient) == "onboarding.voice_test.success")
     }
 
-    @Test @MainActor func noInputClientRecoveryAndWarningStringsRenderInBothLanguages() throws {
+    @Test @MainActor func noInputClientWarningStringsRenderInBothLanguages() throws {
         try withSettings { settings, _ in
             let zhSettings = AppSettings(defaults: EphemeralUserDefaults())
             zhSettings.applicationLanguage = .simplifiedChinese
@@ -447,16 +441,6 @@ struct VoiceTriggerConfigurationTests {
             let enLoc = LocalizationStore(settings: enSettings, resourceBundle: RemoteBuddyResourceBundle.mainOrDevelopment)
 
             for (loc, toolName) in [(zhLoc, "豆包输入法"), (enLoc, "Doubao")] {
-                let recTitle = loc.text("onboarding.recovery.voice.no_input_client.title")
-                #expect(!recTitle.isEmpty && recTitle != "onboarding.recovery.voice.no_input_client.title")
-                let recDetail = LocalizedMessage(
-                    "onboarding.recovery.voice.no_input_client.detail",
-                    arguments: [toolName, "Remote Buddy Mic"]
-                ).text(using: loc)
-                #expect(recDetail.contains(toolName))
-                #expect(recDetail.contains("Remote Buddy Mic"))
-                #expect(!recDetail.contains("%1$@") && !recDetail.contains("%2$@") && !recDetail.contains("%@"))
-
                 let warnTitle = loc.text("onboarding.voice_test.no_input_client.warning.title")
                 #expect(!warnTitle.isEmpty && warnTitle != "onboarding.voice_test.no_input_client.warning.title")
                 let warnDetail = LocalizedMessage(

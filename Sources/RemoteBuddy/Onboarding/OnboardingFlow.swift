@@ -328,10 +328,7 @@ struct OnboardingVoiceTestChecks {
         let delivery = attempt.audioDelivery.result
         if delivery.isConfirmedFailure { return .interrupted }
         if attempt.result == .audioDeliveryFailed { return .incomplete }
-        if delivery == .deliveredToSelectedDevice
-            || (delivery == .noInputClient && attempt.result == .passed) {
-            return .delivered
-        }
+        if delivery.satisfiesOnboardingDelivery { return .delivered }
         return .pending
     }
 

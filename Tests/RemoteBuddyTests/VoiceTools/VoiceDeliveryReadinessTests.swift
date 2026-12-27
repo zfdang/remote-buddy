@@ -159,8 +159,8 @@ struct VoiceDeliveryReadinessTests {
         #expect(value.result == .outputNotReady)
         #expect(terminal(value, final: true) == .audioDeliveryFailed)
 
-        // Active session with no recording client must report noInputClient instead of delivered.
-        // Without text it fails as audioDeliveryFailed; with text it is non-blocking (passes with warning).
+        // Active session with no recording client reports noInputClient as an optional warning,
+        // never failing as audioDeliveryFailed whether or not text appeared.
         value.outputAtObservation.driverTelemetry = BuddyMicrophoneTelemetry(
             sessionToken: 7,
             acceptedFrames: 0,
@@ -171,7 +171,7 @@ struct VoiceDeliveryReadinessTests {
             readerActive: false
         )
         #expect(value.result == .noInputClient)
-        #expect(terminal(value, final: true, transcriptionAppeared: false) == .audioDeliveryFailed)
+        #expect(terminal(value, final: true, transcriptionAppeared: false) == .externalToolNoCommit)
         #expect(terminal(value, final: true, transcriptionAppeared: true) == .passed)
 
         // Dropped frames with zero accepted frames must fail immediately as playbackInterrupted.
@@ -226,7 +226,7 @@ struct VoiceDeliveryReadinessTests {
             readerActive: false
         )
         #expect(value.result == .noInputClient)
-        #expect(terminal(value, final: true, transcriptionAppeared: false) == .audioDeliveryFailed)
+        #expect(terminal(value, final: true, transcriptionAppeared: false) == .externalToolNoCommit)
         #expect(terminal(value, final: true, transcriptionAppeared: true) == .passed)
 
         // Utterance 2 dropped all frames while acceptedFrames remained unchanged from Utterance 1.
@@ -329,37 +329,57 @@ struct VoiceDeliveryReadinessTests {
         model.beginVoiceSessionIfNeeded()
         #expect(model.voiceAudioDeliveryDiagnosticSnapshot().result == .receiving)
 
-        // When no text arrives, onboarding fails with audio_no_input_client (never output_not_ready).
-        #expect(terminal(value, final: true, transcriptionAppeared: false) == .audioDeliveryFailed)
-        let failedAttempt = FirstUseVoiceAttemptDiagnostic(
-            phase: .failed,
-            audioDelivery: value,
-            result: .audioDeliveryFailed
-        )
-        let failedContext = FirstUseDiagnosticContext(
-            step: .voiceTest,
-            capabilities: OnboardingCapabilities(
-                bluetoothGranted: true, inputMonitoringGranted: true,
-                accessibilityGranted: true, postEventAccessGranted: true
-            ),
-            hasSelectedAudioUID: true,
-            voiceAttempt: failedAttempt
-        )
-        #expect(failedContext.probableCause == "audio_no_input_client")
+        // Even without text, noInputClient is never a blocking audioDeliveryFailed;
+        // it satisfies audio delivery so non-text tools can confirm and text tools fall through normally.
+        #expect(terminal(value, final: true, transcriptionAppeared: false) == .externalToolNoCommit)
+        #expect(FirstUseVoiceAttemptPolicy.terminalResultAfterSession(
+            manualInputObserved: false,
+            samplesReceived: true,
+            transcriptionAppeared: false,
+            triggerReady: false,
+            focusReadyAtDeadline: false,
+            audioDeliveryResult: .noInputClient,
+            finalObservation: true,
+            nonTextResponseConfirmed: true
+        ) == .passed)
 
-        // Late transcript can recover a noInputClient audioDeliveryFailed attempt into passed,
-        // whereas real playbackInterrupted cannot.
+        let awaitingAttempt = FirstUseVoiceAttemptDiagnostic(
+            phase: .awaitingTranscript,
+            audioDelivery: value,
+            result: .none
+        )
+        let awaitingChecks = OnboardingVoiceTestChecks(
+            recordingCompleted: true,
+            samplesReceived: true,
+            attempt: awaitingAttempt,
+            responseObserved: false,
+            voiceToolReady: true,
+            trialActive: true,
+            runtimePermissionFailure: nil
+        )
+        #expect(awaitingChecks.audioDelivery == .delivered)
+
+        // Late transcript recovers an externalToolNoCommit attempt with noInputClient,
+        // whereas real playbackInterrupted cannot recover.
         #expect(FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
             phase: .failed,
-            previousResult: .audioDeliveryFailed,
+            previousResult: .externalToolNoCommit,
+            voiceSessionEnded: true,
+            samplesReceived: true,
             manualInputObserved: false,
-            audioDeliveryResult: .noInputClient
+            transcriptionAppeared: true,
+            audioDeliveryResult: .noInputClient,
+            elapsedSinceWaitStartSeconds: 2
         ))
         #expect(!FirstUseVoiceAttemptPolicy.canRecoverLateTranscript(
             phase: .failed,
             previousResult: .audioDeliveryFailed,
+            voiceSessionEnded: true,
+            samplesReceived: true,
             manualInputObserved: false,
-            audioDeliveryResult: .playbackInterrupted
+            transcriptionAppeared: true,
+            audioDeliveryResult: .playbackInterrupted,
+            elapsedSinceWaitStartSeconds: 2
         ))
 
         // When text appears (or non-text confirmation is checked), noInputClient passes without blocking Continue.

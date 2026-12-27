@@ -751,10 +751,8 @@
 "onboarding.recovery.voice.audio_delivery_failed.detail.with_text" = "Text appeared, but part of the remote’s audio did not reach the virtual microphone (Remote Buddy Mic), so the test did not pass.";
 "onboarding.recovery.voice.audio_delivery_failed.retry_hint" = "Click Retry Audio Output and say another sentence. If you’re using Bluetooth headphones and the retry fails, disconnect the headphones and test again.";
 "onboarding.recovery.voice.audio_delivery_failed.action" = "Retry Audio Output";
-"onboarding.recovery.voice.no_input_client.title" = "No voice app read from the virtual microphone";
-"onboarding.recovery.voice.no_input_client.detail" = "Remote audio reached the virtual microphone (%2$@), but no app was reading from it, so %1$@ did not hear the remote. Make sure %1$@ was triggered by the voice shortcut, and in %1$@’s microphone settings try Auto-detect first—or select “%2$@” manually—then test again.";
-"onboarding.voice_test.no_input_client.warning.title" = "Notice: Text appeared, but no app read from the virtual microphone";
-"onboarding.voice_test.no_input_client.warning.detail" = "Your voice test passed and you can continue. When %1$@ uses automatic microphone selection, speech may have been captured by your Mac’s built-in mic; if you want distant remote-mic capture, check that %1$@ is set to Auto-detect or manually choose “%2$@”.";
+"onboarding.voice_test.no_input_client.warning.title" = "Notice: No voice app read from the virtual microphone";
+"onboarding.voice_test.no_input_client.warning.detail" = "Remote audio reached the virtual microphone (%2$@), though no app was detected reading from it—this will not block setup. If %1$@ uses automatic microphone selection, speech may have been captured by your Mac’s built-in mic; for distant remote-mic capture, check Auto-detect or select “%2$@” manually in %1$@.";
 "onboarding.recovery.voice.external_tool_no_commit.title" = "Audio delivered. Check the voice tool.";
 "onboarding.recovery.voice.external_tool_no_commit.detail" = "Audio arrived, but %1$@ did not enter text. Check that the voice shortcut in %1$@ is “%3$@”. Use automatic microphone selection if available. If it cannot pick up audio from the remote, select “%2$@” manually.";
 "onboarding.recovery.voice.external_tool_no_commit.global_hint" = "Also check that global voice shortcuts are enabled.";

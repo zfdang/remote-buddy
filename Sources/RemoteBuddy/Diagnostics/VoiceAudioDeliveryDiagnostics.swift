@@ -71,10 +71,10 @@ enum VoiceAudioDeliveryResult: String, Equatable {
         }
     }
 
-    /// In onboarding, once real voice transcription (or non-text confirmation) has
-    /// appeared, `no_input_client` must not block completion: recommended auto-mic
-    /// setups may pick up speech via the built-in mic alongside the virtual mic.
-    var satisfiesOnboardingDeliveryWithTranscript: Bool {
+    /// In onboarding, `no_input_client` is an optional, non-blocking warning rather
+    /// than a delivery failure: recommended auto-mic setups may capture via the Mac
+    /// mic, and non-text tools do not insert text into the test field.
+    var satisfiesOnboardingDelivery: Bool {
         self == .deliveredToSelectedDevice || self == .noInputClient
     }
 }

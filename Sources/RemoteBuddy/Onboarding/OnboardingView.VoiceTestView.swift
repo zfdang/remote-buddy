@@ -91,8 +91,7 @@ extension OnboardingView {
                 voiceTestProgress
             }
 
-            if failure == nil,
-               voiceAttempt.result == .passed,
+            if voiceAttempt.phase != .idle,
                voiceAttempt.audioDelivery.result == .noInputClient {
                 noInputClientWarningCard
             }

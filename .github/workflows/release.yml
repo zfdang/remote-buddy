@@ -18,6 +18,19 @@ on:
       - ".github/workflows/static.yml"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "README.en.md"
+      - "AGENTS.md"
+      - "design.md"
+      - "docs/**"
+      - "pages/**"
+      - "assets/**"
+      - "devices/**"
+      - "skills/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE*"
+      - ".github/workflows/static.yml"
 
 permissions:
   contents: read
@@ -70,6 +83,41 @@ jobs:
             scripts/uninstaller/preinstall \
             scripts/uninstaller/postinstall \
             scripts/uninstaller/cleanup-postinstall
+      - name: Test cross-platform engineering scripts
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, subprocess, sys
+
+          scripts = [
+              "scripts/test-release-notes.py",
+              "scripts/test-release-metadata.py",
+              "scripts/test-release-sources.py",
+              "scripts/test-restore-git-mtimes.py",
+              "scripts/test-common-phrases.py",
+              "scripts/test-dependency-checkout.py",
+              "scripts/test-appcast.py",
+              "scripts/test-pages-windows-downloads.py",
+              "scripts/test-setup-guides.py",
+              "scripts/test-local-signed-build.py",
+          ]
+
+          def run_script(path):
+              proc = subprocess.run([sys.executable, path], capture_output=True, text=True)
+              return path, proc.returncode, proc.stdout, proc.stderr
+
+          failed = False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              for path, code, out, err in pool.map(run_script, scripts):
+                  print(f"=== {path} (exit {code}) ===")
+                  if out:
+                      print(out, end="" if out.endswith("\n") else "\n")
+                  if err:
+                      print(err, file=sys.stderr, end="" if err.endswith("\n") else "\n")
+                  if code != 0:
+                      failed = True
+          if failed:
+              sys.exit(1)
+          PY
 
   build:
     needs: changelog
@@ -79,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64, x86_64]
+        arch: ${{ github.event_name == 'pull_request' && fromJSON('["arm64"]') || fromJSON('["arm64", "x86_64"]') }}
     env:
       APP_BUILD_SCRATCH_PATH: ${{ format('{0}/.build', github.workspace) }}
       BUILD_ARCH: ${{ matrix.arch }}
@@ -132,31 +180,21 @@ jobs:
             ${{ runner.os }}-${{ matrix.arch }}-swift-v3-xcode26.2-${{ hashFiles('Package.resolved', 'Package.swift') }}-
       - name: Restore Git commit timestamps for incremental compilation
         run: python3 scripts/restore-git-mtimes.py --marker-file .build/.cached-git-sha
-      - name: Test engineering scripts
+      - name: Test macOS engineering scripts
         if: matrix.arch == 'arm64'
         run: |
           python3 - <<'PY'
           import concurrent.futures, subprocess, sys
 
           scripts = [
-              "scripts/test-release-notes.py",
-              "scripts/test-release-metadata.py",
-              "scripts/test-release-sources.py",
-              "scripts/test-restore-git-mtimes.py",
-              "scripts/test-common-phrases.py",
-              "scripts/test-dependency-checkout.py",
               "scripts/test-app-bundle.py",
               "scripts/test-installation-actions.py",
               "scripts/test-app-ownership.py",
-              "scripts/test-appcast.py",
               "scripts/test-pages-update-feeds.py",
-              "scripts/test-pages-windows-downloads.py",
-              "scripts/test-setup-guides.py",
               "scripts/test-update-signature.py",
               "scripts/test-release-signing.py",
               "scripts/test-sign-bundle.py",
               "scripts/test-installer-product.py",
-              "scripts/test-local-signed-build.py",
           ]
 
           def run_script(path):
@@ -179,17 +217,32 @@ jobs:
       - name: Test Swift package
         run: |
           if [[ "$BUILD_ARCH" == "x86_64" ]]; then
-            # The runner is arm64; cross-compile tests natively on arm64 instead of
-            # translating swiftc under Rosetta, then run only the x86_64 test runner
-            # under Rosetta so it can dlopen the x86_64 bundle.
+            # Cross-compile tests natively on arm64, then invoke swiftpm-testing-helper
+            # directly under Rosetta so SwiftPM itself is not translated under Rosetta.
             swift build --build-tests --arch x86_64 --disable-keychain --disable-index-store
-            arch -x86_64 swift test --skip-build --arch x86_64 --disable-keychain
+            bin_path="$(swift build --arch x86_64 --disable-keychain --show-bin-path)"
+            testing_helper="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper"
+            frameworks="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/Library/Frameworks"
+            libs="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/usr/lib"
+            test_bundle="$bin_path/RemoteBuddyPackageTests.xctest/Contents/MacOS/RemoteBuddyPackageTests"
+            # Fail loudly if XCTest suites are ever introduced since the direct helper runs Swift Testing only.
+            if grep -RqsE '\bXCTestCase\b|\bimport[[:space:]]+XCTest\b' Tests/; then
+              echo "XCTest sources detected; direct swiftpm-testing-helper only runs Swift Testing suites." >&2
+              exit 1
+            fi
+            # Pass DYLD_* through `arch -e` so SIP on /usr/bin/arch does not strip them.
+            arch -x86_64 -e "DYLD_FRAMEWORK_PATH=$frameworks" -e "DYLD_LIBRARY_PATH=$libs" \
+              "$testing_helper" --test-bundle-path "$test_bundle" --testing-library swift-testing
           else
-            swift test --disable-keychain --disable-index-store
+            if grep -RqsE '\bXCTestCase\b|\bimport[[:space:]]+XCTest\b' Tests/; then
+              swift test --disable-keychain --disable-index-store
+            else
+              swift test --disable-xctest --disable-keychain --disable-index-store
+            fi
           fi
       - name: Verify release compilation on PR
         if: github.event_name == 'pull_request' && matrix.arch == 'arm64'
-        run: swift build -c release --arch "$BUILD_ARCH" --disable-keychain --disable-index-store
+        run: swift build -c release -Xswiftc -Onone --arch "$BUILD_ARCH" --disable-keychain --disable-index-store
       - name: Import fixed release signing identity
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

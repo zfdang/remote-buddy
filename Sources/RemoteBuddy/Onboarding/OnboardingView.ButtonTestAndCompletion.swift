@@ -153,6 +153,11 @@ extension OnboardingView {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let tool = summary.voiceTool, let shortcut = summary.voiceKeyMode {
+                completionVoiceModeLine(defaultName: VoiceInputMode.defaultName(
+                    tool: tool, shortcut: shortcut, using: localization
+                ))
+            }
             VStack(alignment: .leading, spacing: 12) {
                 if let name = summary.remoteName {
                     if let profile = settings.selectedRemoteProfile {
@@ -190,11 +195,6 @@ extension OnboardingView {
                 if let tool = summary.voiceTool {
                     completionSummaryLine("waveform", "onboarding.step.voiceTool", value: localization.text(tool.titleKey))
                 }
-                if let tool = summary.voiceTool, let shortcut = summary.voiceKeyMode {
-                    completionVoiceModeLine(defaultName: VoiceInputMode.defaultName(
-                        tool: tool, shortcut: shortcut, using: localization
-                    ))
-                }
                 if let verified = summary.voiceVerified {
                     completionSummaryLine("checkmark.bubble", "onboarding.step.voiceTest",
                         value: localization.text(verified ? "onboarding.summary.passed" : "onboarding.summary.not_tested"))
@@ -207,10 +207,15 @@ extension OnboardingView {
         let name = RemoteDeviceNamePolicy.normalizedAlias(settings.draftVoiceModeName) ?? defaultName
         return HStack(spacing: 10) {
             Image(systemName: "tag").foregroundStyle(Color.accentColor).frame(width: 22)
-            Text(localization.text("voice_mode.name")).foregroundStyle(.secondary)
+            Text(localization.text("voice_mode.name"))
+                .fontWeight(.medium)
+                .fixedSize()
             Spacer(minLength: 12)
             HStack(spacing: 4) {
-                Text(name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                Text(name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
                 AliasEditIconButton(
                     helpText: localization.text("voice_mode.edit_name"),
                     accessibilityLabel: localization.text("voice_mode.edit_name"),
@@ -218,7 +223,9 @@ extension OnboardingView {
                 ) { isEditingVoiceModeName = true }
             }
         }
-        .font(.system(size: 13))
+        .font(.system(size: 14))
+        .padding(12)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .sheet(isPresented: $isEditingVoiceModeName) {
             AliasEditorSheet(
                 subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName

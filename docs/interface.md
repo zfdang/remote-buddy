@@ -77,7 +77,7 @@ Google 遥控器配对：打开 Mac 的“系统设置 → 蓝牙”，同时按
 
 ### 常用语交换格式 v1
 
-[小米常用语样例](testing-fixtures/rc001-phrases.json) 供两端联调。文件的 `kind` 为 `phrases`，`platform` 为 `macOS` 或 `Windows`。条目 ID 只在文件内引用。导入时将 `bindings` 的值关联到合并后的本机条目，清空 `unassigned` 列出的键，其余键保持原状。`layout` 必须包含该型号完整的面板键集合，顺序不限。两端统一使用以下标识，包括小米的 `tv`。
+[小米常用语样例](testing-fixtures/rc001-phrases.json) 供两端联调。文件的 `kind` 为 `phrases`，`platform` 为 `macOS` 或 `Windows`。条目 ID 只在文件内引用。导入时将 `bindings` 的值关联到合并后的本机条目，清空 `unassigned` 列出的键，其余键保持原状。`layout` 必须包含该型号完整的面板键集合，顺序不限。两端统一使用以下标识，包括小米的 `tv` 和 GY3LE 的 `star`（Windows 端需在后续适配 v1 格式并对齐 `star` 键名后方可与 macOS 互通；旧 schema v2 文件不在此列）。
 
 所有面板都包含 `ok`、`left`、`up`、`right`、`down`，各型号另有以下按键。
 

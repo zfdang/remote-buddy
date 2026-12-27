@@ -1588,6 +1588,7 @@
 "backup.choose_share" = "选择要分享的按键映射";
 "backup.library" = "全局常用语库";
 "backup.phrases_summary" = "包含全局库中的全部 %@ 条常用语及当前布局的面板按键分配。";
+"backup.omitted_incomplete" = "已跳过 %@ 处未完成配置（如已移除的自定义应用、空网址或未录入的快捷键），导出结果中将按未设置处理。";
 "backup.paste_hint" = "粘贴备份文件内容或讨论区的 JSON 代码块。";
 "backup.clipboard" = "从剪贴板粘贴";
 "backup.count" = "已选 %1$@ / %2$@";

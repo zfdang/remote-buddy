@@ -286,6 +286,9 @@ struct SettingsBackupTests {
         ]
 
         let snapshot = try MappingBackupSnapshot(settings: config)
+        #expect(snapshot.omittedBindings.count == 3)
+        #expect(snapshot.omittedBindings(for: [MappingScopeBackup.globalID]).count == 2)
+        #expect(snapshot.omittedBindings(for: [appScopeID]).count == 1)
         let exported = try snapshot.export(selected: [MappingScopeBackup.globalID, appScopeID])
         let data = try exported.encoded()
         let decoded = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
@@ -295,5 +298,7 @@ struct SettingsBackupTests {
         let appScope = try #require(decoded.scopes?.first { $0.bundleID == appScopeID })
         #expect(appScope.bindings.count == 1)
         #expect(appScope.bindings.first?.button == .back)
+        #expect(BackupError.layout.logReason == "layout")
+        #expect(BackupError.capacity(2).logReason == "capacity_exceeded")
     }
 }

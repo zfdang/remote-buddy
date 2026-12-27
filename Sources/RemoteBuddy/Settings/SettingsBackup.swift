@@ -19,6 +19,22 @@ enum BackupError: Error, Equatable {
         case .capacity: "backup.capacity"
         }
     }
+
+    var logReason: String {
+        switch self {
+        case .invalid: "invalid"
+        case .version: "version"
+        case .kind: "kind"
+        case .platform: "platform"
+        case .layout: "layout"
+        case .tooLarge: "too_large"
+        case .stale: "stale"
+        case .save: "save_failed"
+        case .empty: "empty_selection"
+        case .unresolvedApp: "unresolved_app"
+        case .capacity: "capacity_exceeded"
+        }
+    }
 }
 
 extension RemoteModel {

@@ -11,11 +11,23 @@ enum BackupOperation {
         case .export, .share: false
         }
     }
+
+    var logName: String {
+        switch self {
+        case .file: "file"
+        case .paste: "paste"
+        case .export: "export"
+        case .share: "share"
+        }
+    }
 }
 
 @MainActor
 struct BackupSession: Identifiable {
+    private static var nextOperationID: UInt64 = 0
+
     let id = UUID()
+    let operationID: UInt64
     let target: RemoteDeviceProfile
     let operation: BackupOperation
     let mappings: MappingBackupSnapshot?
@@ -25,6 +37,8 @@ struct BackupSession: Identifiable {
 
     init(operation: BackupOperation, settings: AppSettings, store: CommonPhraseStore?, scope: String?) throws {
         guard let target = settings.selectedRemoteProfile, target.model != .unknown else { throw BackupError.layout }
+        Self.nextOperationID &+= 1
+        operationID = Self.nextOperationID
         self.target = target
         self.operation = operation
         currentScope = scope ?? MappingScopeBackup.globalID

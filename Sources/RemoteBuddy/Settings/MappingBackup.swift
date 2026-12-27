@@ -93,11 +93,20 @@ struct MappingScopeBackup: Codable, Equatable, Identifiable {
 
 @MainActor
 struct MappingBackupSnapshot {
+    struct OmittedBinding: Equatable {
+        let scopeID: String
+        let button: RemoteButton
+        let trigger: ButtonTrigger
+        let action: ButtonAction
+        let downgradedToDisabled: Bool
+    }
+
     let targetID: UUID
     let model: RemoteModel
     let original: RemoteDeviceMappings
     let apps: [CustomApplicationProfile]
     let scopes: [MappingScopeBackup]
+    let omittedBindings: [OmittedBinding]
 
     init(settings: AppSettings) throws {
         guard let target = settings.selectedRemoteProfile, target.model != .unknown else { throw BackupError.layout }
@@ -106,6 +115,7 @@ struct MappingBackupSnapshot {
         original = settings.currentMappings
         let installed = settings.customApplicationProfiles
         apps = installed
+        var omitted: [OmittedBinding] = []
         let buttons = RemoteCatalog.descriptor(for: target.model).customizableButtons
         let global = buttons.flatMap { button in
             ButtonTrigger.allCases.compactMap { trigger -> MappingBindingBackup? in
@@ -115,6 +125,13 @@ struct MappingBackupSnapshot {
                 guard let binding else { return nil }
                 let entry = MappingBindingBackup(button, trigger, binding, apps: installed)
                 if (try? entry.validate()) != nil { return entry }
+                omitted.append(OmittedBinding(
+                    scopeID: MappingScopeBackup.globalID,
+                    button: button,
+                    trigger: trigger,
+                    action: binding.action,
+                    downgradedToDisabled: trigger == .singleClick
+                ))
                 return trigger == .singleClick ? MappingBindingBackup(button, .singleClick, .disabled, apps: []) : nil
             }
         }
@@ -124,11 +141,24 @@ struct MappingBackupSnapshot {
                     ButtonTrigger.allCases.compactMap { trigger -> MappingBindingBackup? in
                         guard let action = entry.profile.action(for: button, trigger: trigger) else { return nil }
                         let backup = MappingBindingBackup(button, trigger, action, apps: installed)
-                        return (try? backup.validate()) != nil ? backup : nil
+                        if (try? backup.validate()) != nil { return backup }
+                        omitted.append(OmittedBinding(
+                            scopeID: entry.bundleID,
+                            button: button,
+                            trigger: trigger,
+                            action: action.action,
+                            downgradedToDisabled: false
+                        ))
+                        return nil
                     }
                 }
                 return MappingScopeBackup(bundleID: entry.bundleID, name: entry.profile.name, bindings: bindings)
             }
+        omittedBindings = omitted
+    }
+
+    func omittedBindings(for selected: Set<String>) -> [OmittedBinding] {
+        omittedBindings.filter { selected.contains($0.scopeID) }
     }
 
     func export(selected: Set<String>) throws -> SettingsBackup {

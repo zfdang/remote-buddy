@@ -1584,8 +1584,9 @@
 "backup.choose_import" = "Choose Mappings to Import";
 "backup.choose_export" = "Choose Mappings to Export";
 "backup.choose_share" = "Choose Mappings to Share";
-"backup.library" = "Shared Phrase Library";
-"backup.phrases_summary" = "Includes all %@ phrases in the shared library and panel assignments for this layout.";
+"backup.library" = "Global Phrase Library";
+"backup.phrases_summary" = "Includes all %@ phrases in the global library and panel assignments for this layout.";
+"backup.omitted_incomplete" = "Skipped %@ incomplete binding(s) (such as removed custom apps, empty URLs, or unrecorded shortcuts); they are exported as unset.";
 "backup.paste_hint" = "Paste the backup text or a JSON code block from Discussions.";
 "backup.clipboard" = "Paste from Clipboard";
 "backup.count" = "%1$@ of %2$@ selected";

@@ -18,19 +18,6 @@ on:
       - ".github/workflows/static.yml"
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "README.md"
-      - "README.en.md"
-      - "AGENTS.md"
-      - "design.md"
-      - "docs/**"
-      - "pages/**"
-      - "assets/**"
-      - "devices/**"
-      - "skills/**"
-      - ".github/ISSUE_TEMPLATE/**"
-      - ".github/PULL_REQUEST_TEMPLATE*"
-      - ".github/workflows/static.yml"
 
 permissions:
   contents: read
@@ -68,6 +55,11 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      needs_macos: ${{ steps.changes.outputs.needs_macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,10 +110,86 @@ jobs:
           if failed:
               sys.exit(1)
           PY
+      - name: Detect macOS-impacting changes
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import fnmatch, json, os, subprocess, sys
+
+          def write_output(needs_macos: bool, reason: str) -> None:
+              val = "true" if needs_macos else "false"
+              print(f"needs_macos={val} ({reason})")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                  f.write(f"needs_macos={val}\n")
+
+          if os.environ.get("EVENT_NAME") != "pull_request":
+              write_output(True, "non-PR event")
+              sys.exit(0)
+
+          pr_number = os.environ.get("PR_NUMBER", "").strip()
+          repo = os.environ["GH_REPO"]
+          try:
+              raw = subprocess.check_output(
+                  ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/pulls/{pr_number}/files?per_page=100"],
+                  text=True,
+              )
+              pages = json.loads(raw)
+              files = [item["filename"] for page in pages for item in page]
+          except Exception as exc:
+              write_output(True, f"failed to list PR files ({exc}); failing open")
+              sys.exit(0)
+
+          if not files or len(files) >= 3000:
+              write_output(True, f"unexpected file count ({len(files)}); failing open")
+              sys.exit(0)
+
+          # Files read by Swift tests (Tests/RemoteBuddyTests) MUST still trigger macOS build/tests:
+          # - docs/testing-fixtures/** (SettingsBackupTests, ApplicationComposerDiscoveryTests)
+          # - pages/faq.html, pages/faq_en.html (GeneralAppTipsTests)
+          # Files read only by Python tests in this Ubuntu lint job (README*.md, pages/index*.html,
+          # skills/remote-buddy/**, docs/source-code.md, docs/development.md, docs/provenance.md)
+          # are already verified above without needing a macOS runner.
+          def requires_macos(path: str) -> bool:
+              if path.startswith("docs/testing-fixtures/") or path in ("pages/faq.html", "pages/faq_en.html"):
+                  return True
+              non_macos_exact = {
+                  "README.md",
+                  "README.en.md",
+                  "AGENTS.md",
+                  "design.md",
+                  ".github/workflows/static.yml",
+              }
+              if path in non_macos_exact:
+                  return False
+              non_macos_prefixes = (
+                  "docs/",
+                  "pages/",
+                  "assets/",
+                  "devices/",
+                  "skills/",
+                  ".github/ISSUE_TEMPLATE/",
+              )
+              if path.startswith(non_macos_prefixes):
+                  return False
+              if fnmatch.fnmatch(path, ".github/PULL_REQUEST_TEMPLATE*"):
+                  return False
+              return True
+
+          triggering = [p for p in files if requires_macos(p)]
+          if triggering:
+              write_output(True, f"{len(triggering)} macOS-relevant file(s), e.g. {triggering[0]}")
+          else:
+              write_output(False, f"all {len(files)} changed file(s) are non-macOS")
+          PY
 
   build:
-    needs: changelog
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changelog.result == 'success') }}
+    needs: [changelog, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && ((github.event_name == 'pull_request' && needs.lint.outputs.needs_macos == 'true') || (github.event_name != 'pull_request' && needs.changelog.result == 'success')) }}
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
@@ -225,16 +293,24 @@ jobs:
             frameworks="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/Library/Frameworks"
             libs="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/usr/lib"
             test_bundle="$bin_path/RemoteBuddyPackageTests.xctest/Contents/MacOS/RemoteBuddyPackageTests"
+            if [[ ! -x "$testing_helper" ]]; then
+              echo "Expected executable swiftpm-testing-helper at: $testing_helper" >&2
+              exit 1
+            fi
+            if [[ ! -f "$test_bundle" ]]; then
+              echo "Expected x86_64 test bundle at: $test_bundle" >&2
+              exit 1
+            fi
             # Fail loudly if XCTest suites are ever introduced since the direct helper runs Swift Testing only.
-            if grep -RqsE '\bXCTestCase\b|\bimport[[:space:]]+XCTest\b' Tests/; then
+            if grep -RqsE '^[[:space:]]*import[[:space:]]+XCTest\b|:[[:space:]]*XCTestCase\b' --include='*.swift' Tests/; then
               echo "XCTest sources detected; direct swiftpm-testing-helper only runs Swift Testing suites." >&2
               exit 1
             fi
             # Pass DYLD_* through `arch -e` so SIP on /usr/bin/arch does not strip them.
-            arch -x86_64 -e "DYLD_FRAMEWORK_PATH=$frameworks" -e "DYLD_LIBRARY_PATH=$libs" \
+            arch -x86_64 -e "DYLD_FRAMEWORK_PATH=$bin_path:$frameworks" -e "DYLD_LIBRARY_PATH=$libs" \
               "$testing_helper" --test-bundle-path "$test_bundle" --testing-library swift-testing
           else
-            if grep -RqsE '\bXCTestCase\b|\bimport[[:space:]]+XCTest\b' Tests/; then
+            if grep -RqsE '^[[:space:]]*import[[:space:]]+XCTest\b|:[[:space:]]*XCTestCase\b' --include='*.swift' Tests/; then
               swift test --disable-keychain --disable-index-store
             else
               swift test --disable-xctest --disable-keychain --disable-index-store

@@ -130,46 +130,42 @@ extension SettingsView {
         let selected = mappingEditingTarget == target
         let blocked = passthroughBlocks(target)
         let isOverride = overridden(target)
-        let source = blocked ? "mapping.retained" : (isOverride ? "mapping.override" : "mapping.inherited")
-        let showSource = blocked || editingApplicationBundleID != nil
+        let source = isOverride ? "mapping.override" : "mapping.inherited"
         let unassigned = !blocked && mappingConfiguration(for: target.button, trigger: target.trigger).action == .disabled
         let summary = mappingActionSummary(for: target.button, trigger: target.trigger, detailed: true)
+        let detail = blocked ? summary + " · " + localization.text("mapping.retained") : summary
         return Button {
             if !selected { openMappingEditor(target) }
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(target.trigger.displayName(using: localization))
-                        .font(.system(size: 16, weight: .semibold))
-                        .lineLimit(1)
+                        .font(.system(size: 15, weight: .semibold))
+                        .layoutPriority(1)
+                    if !blocked && editingApplicationBundleID != nil {
+                        Text(localization.text(source))
+                            .font(.system(size: 11))
+                            .foregroundStyle(isOverride ? Color(nsColor: .systemBrown) : Color.secondary)
+                            .minimumScaleFactor(0.88)
+                    }
                     Spacer(minLength: 0)
                     if blocked { Image(systemName: "lock.fill") }
                     if selected { Image(systemName: "checkmark.circle.fill") }
                 }
                 .foregroundStyle(selected ? Color.accentColor : Color.primary)
-                Text(summary)
+                Text(detail)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(unassigned || blocked ? Color.secondary : Color.primary)
-                    .lineLimit(1)
                     .truncationMode(.middle)
-                if showSource {
-                    Text(localization.text(source))
-                        .font(.system(size: 12))
-                        .foregroundStyle(isOverride ? Color(nsColor: .systemBrown) : Color.secondary)
-                        .lineLimit(1)
-                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(selected ? Color.accentColor.opacity(0.10) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9)
-                .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5))
-            .contentShape(Rectangle())
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 52)
+            .modifier(MappingSegmentStyle(selected: selected))
         }
         .buttonStyle(.plain)
-        .help(summary)
+        .help(detail)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("mapping.gesture." + target.trigger.rawValue)
     }
@@ -201,33 +197,50 @@ extension SettingsView {
     private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {
         let single = mappingConfiguration(for: target.button, trigger: .singleClick).action
         return HStack(spacing: 12) {
-            Picker(localization.text("mapping.behavior"), selection: Binding<ButtonAction?>(
-                get: { pane.selection },
-                set: { choice in
-                    if let choice {
-                        chooseMappingAction(choice, target: target)
-                    } else {
-                        mappingBrowsing = true
-                    }
-                }
-            )) {
-                Text(localization.text("mapping.run")).tag(Optional<ButtonAction>.none)
+            HStack(spacing: 4) {
+                behaviorButton("mapping.run", action: nil, target: target, pane: pane)
                 if target.allowsPassthrough {
-                    Text(localization.text("action.direct_passthrough")).tag(Optional(ButtonAction.directPassthrough))
+                    behaviorButton("action.direct_passthrough", action: .directPassthrough, target: target, pane: pane)
                 }
                 if target.trigger == .longPress {
-                    Text(localization.text("action.repeat_single_click")).tag(Optional(ButtonAction.repeatSingleClick))
+                    behaviorButton("action.repeat_single_click", action: .repeatSingleClick, target: target, pane: pane)
                         .disabled(single == .disabled || single == .customShortcutSequence)
                 }
-                Text(localization.text("mapping.disabled")).tag(Optional(ButtonAction.disabled))
+                behaviorButton("mapping.disabled", action: .disabled, target: target, pane: pane)
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
+            .padding(4)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(localization.text("mapping.behavior"))
             .accessibilityIdentifier("mapping.behavior")
             Spacer(minLength: 0)
             restoreMappingButton(target)
         }
+    }
+
+    private func behaviorButton(_ title: String, action: ButtonAction?, target: ShortcutEditingTarget,
+                                pane: MappingEditorPane) -> some View {
+        let selected = pane.selection == action
+        return Button {
+            guard !selected else { return }
+            if let action {
+                chooseMappingAction(action, target: target)
+            } else {
+                mappingBrowsing = true
+            }
+        } label: {
+            Text(localization.text(title))
+                .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
+                .padding(.horizontal, 8)
+                .frame(width: 164, height: 42)
+                .modifier(MappingSegmentStyle(selected: selected))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("mapping.behavior." + (action?.rawValue ?? "run"))
     }
 
     private func blockedDetails(_ target: ShortcutEditingTarget) -> some View {
@@ -258,7 +271,6 @@ extension SettingsView {
                         gestureButton(.init(button: target.button, trigger: trigger))
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(4)
                 .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
             }
@@ -312,5 +324,19 @@ extension SettingsView {
         mappingBrowsing = true
         mappingSaveConflict = false
         openURLTestFeedback = nil
+    }
+}
+
+private struct MappingSegmentStyle: ViewModifier {
+    let selected: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 9)
+        content
+            .background(selected ? Color.accentColor.opacity(0.10) : Color.clear, in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+            .opacity(isEnabled ? 1 : 0.55)
+            .contentShape(Rectangle())
     }
 }

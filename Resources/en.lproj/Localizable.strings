@@ -1632,8 +1632,8 @@
 "mapping.continue" = "Keep Editing";
 "mapping.discard" = "Discard Changes";
 "mapping.overview" = "Overview";
-"mapping.override" = "App Override";
-"mapping.inherited" = "Inherited";
+"mapping.override" = "App";
+"mapping.inherited" = "Global";
 "mapping.inherit" = "Use Global";
 "mapping.factory" = "Restore Factory Action";
 "mapping.run" = "Run Action";

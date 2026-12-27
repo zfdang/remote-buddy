@@ -62,8 +62,8 @@ extension SettingsView {
             Text(LocalizedMessage("remote.remove.confirm_detail", arguments: [remoteDisplayName(profile)]).text(using: localization))
         }
         .sheet(item: $remoteAliasEditingProfile) { profile in
-            RemoteAliasEditorSheet(
-                profile: profile,
+            AliasEditorSheet(
+                subject: .remote, alias: profile.customName,
                 defaultName: remoteModelName(profile)
             ) { alias in
                 settings.updateRemoteProfileCustomName(profile.id, name: alias)

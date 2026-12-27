@@ -7,8 +7,14 @@ struct VoiceInputMode: Codable, Equatable {
     var bypassInputSourceSwitching: Bool
     var name = ""
 
+    @MainActor static func defaultName(
+        tool: OnboardingVoiceTool, shortcut: VoiceKeyMode, using localization: LocalizationStore
+    ) -> String {
+        "\(localization.text(tool.titleKey)) · \(shortcut.displayName(using: localization))"
+    }
+
     @MainActor func displayName(using localization: LocalizationStore) -> String {
-        name.isEmpty ? localization.text(binding.tool.titleKey) : name
+        name.isEmpty ? Self.defaultName(tool: binding.tool, shortcut: binding.shortcut, using: localization) : name
     }
 }
 
@@ -79,7 +85,7 @@ extension AppSettings {
               binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return }
         voiceInputModes.save(VoiceInputMode(
             binding: binding, bypassInputSourceSwitching: bypassInputSourceSwitching,
-            name: draftVoiceModeName.trimmingCharacters(in: .whitespacesAndNewlines)
+            name: RemoteDeviceNamePolicy.normalizedAlias(draftVoiceModeName) ?? ""
         ), at: index)
     }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RemoteAliasEditIconButton: View {
+struct AliasEditIconButton: View {
     let helpText: String
     let accessibilityLabel: String
     let accessibilityIdentifier: String
@@ -28,8 +28,18 @@ struct RemoteAliasEditIconButton: View {
     }
 }
 
-struct RemoteAliasEditorSheet: View {
-    let profile: RemoteDeviceProfile
+struct AliasEditorSheet: View {
+    enum Subject {
+        case remote, voiceMode
+
+        var identifier: String { self == .remote ? "remote-alias" : "voice-mode-alias" }
+        var titleKey: String { self == .remote ? "remote.alias.sheet.title" : "voice_mode.edit_name" }
+        var detailKey: String { self == .remote ? "remote.alias.sheet.detail" : "voice_mode.name_detail" }
+        var fieldKey: String { self == .remote ? "remote.alias.field.title" : "voice_mode.name" }
+    }
+
+    let subject: Subject
+    let hasExistingAlias: Bool
     let defaultName: String
     let onSave: (String?) -> Void
 
@@ -40,18 +50,17 @@ struct RemoteAliasEditorSheet: View {
     @FocusState private var isFieldFocused: Bool
 
     init(
-        profile: RemoteDeviceProfile,
+        subject: Subject,
+        alias: String?,
         defaultName: String,
         onSave: @escaping (String?) -> Void
     ) {
-        self.profile = profile
+        self.subject = subject
+        let value = RemoteDeviceNamePolicy.normalizedAlias(alias)
+        self.hasExistingAlias = value != nil
         self.defaultName = defaultName
         self.onSave = onSave
-        _draft = State(initialValue: RemoteDeviceNamePolicy.normalizedAlias(profile.customName) ?? "")
-    }
-
-    private var hasExistingAlias: Bool {
-        RemoteDeviceNamePolicy.normalizedAlias(profile.customName) != nil
+        _draft = State(initialValue: value ?? (subject == .voiceMode ? defaultName : ""))
     }
 
     private var trimmedLength: Int {
@@ -64,12 +73,12 @@ struct RemoteAliasEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(verbatim: localization.text("remote.alias.sheet.title"))
+            Text(verbatim: localization.text(subject.titleKey))
                 .font(.title3.weight(.semibold))
 
             Text(
                 LocalizedMessage(
-                    "remote.alias.sheet.detail",
+                    subject.detailKey,
                     arguments: [defaultName]
                 ).text(using: localization)
             )
@@ -79,14 +88,14 @@ struct RemoteAliasEditorSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 TextField(
-                    localization.text("remote.alias.sheet.placeholder"),
+                    subject == .remote ? localization.text("remote.alias.sheet.placeholder") : defaultName,
                     text: $draft
                 )
                 .textFieldStyle(.roundedBorder)
                 .focused($isFieldFocused)
                 .onSubmit(submit)
-                .accessibilityLabel(localization.text("remote.alias.field.title"))
-                .accessibilityIdentifier("remote-alias.text-field")
+                .accessibilityLabel(localization.text(subject.fieldKey))
+                .accessibilityIdentifier("\(subject.identifier).text-field")
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if isOverLimit {
@@ -116,7 +125,7 @@ struct RemoteAliasEditorSheet: View {
                         dismiss()
                     }
                     .compatibilityButtonStyle(.standard)
-                    .accessibilityIdentifier("remote-alias.restore-default")
+                    .accessibilityIdentifier("\(subject.identifier).restore-default")
                 }
                 Spacer()
                 Button(localization.text("common.action.cancel")) {
@@ -124,7 +133,7 @@ struct RemoteAliasEditorSheet: View {
                 }
                 .compatibilityButtonStyle(.standard)
                 .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("remote-alias.cancel")
+                .accessibilityIdentifier("\(subject.identifier).cancel")
 
                 Button(localization.text("common.action.save")) {
                     submit()
@@ -132,7 +141,7 @@ struct RemoteAliasEditorSheet: View {
                 .compatibilityButtonStyle(.prominent)
                 .disabled(isOverLimit)
                 .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("remote-alias.save")
+                .accessibilityIdentifier("\(subject.identifier).save")
             }
         }
         .padding(22)
@@ -145,7 +154,8 @@ struct RemoteAliasEditorSheet: View {
 
     private func submit() {
         guard !isOverLimit else { return }
-        onSave(draft)
+        let alias = RemoteDeviceNamePolicy.normalizedAlias(draft)
+        onSave(subject == .voiceMode && alias == defaultName ? nil : alias)
         dismiss()
     }
 }

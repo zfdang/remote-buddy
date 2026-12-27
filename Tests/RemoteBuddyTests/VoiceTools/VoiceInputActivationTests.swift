@@ -801,6 +801,30 @@ struct VoiceInputActivationTests {
         #expect(AppSettings(defaults: defaults).voiceInputModes.entries.count == 1)
     }
 
+    @Test func defaultVoiceModeNameFollowsVerifiedShortcutUntilRenamed() throws {
+        let (model, defaults) = makeModel()
+        let settings = model.settings
+        settings.applicationLanguage = .simplifiedChinese
+        let localization = LocalizationStore(settings: settings)
+        try finishMode(settings, tool: .doubao, shortcut: .suggestedShortcut)
+        let first = try #require(settings.voiceInputModes.active)
+        let tool = localization.text(OnboardingVoiceTool.doubao.titleKey)
+        #expect(first.name.isEmpty)
+        #expect(first.displayName(using: localization) == "\(tool) · \(VoiceKeyMode.suggestedShortcut.displayName(using: localization))")
+
+        SettingsPageBehavior.beginIntegrationSetup(tool: .doubao, settings: settings, voiceModeIndex: 0)
+        settings.draftVoiceModeName = " 豆包翻译 "
+        try finishMode(settings, tool: .doubao, shortcut: .rightOption)
+        #expect(settings.voiceInputModes.active?.displayName(using: localization) == "豆包翻译")
+
+        SettingsPageBehavior.beginIntegrationSetup(tool: .doubao, settings: settings, voiceModeIndex: 0)
+        settings.draftVoiceModeName = ""
+        try finishMode(settings, tool: .doubao, shortcut: .rightOption)
+        let restored = try #require(AppSettings(defaults: defaults).voiceInputModes.active)
+        #expect(restored.name.isEmpty)
+        #expect(restored.displayName(using: localization) == "\(tool) · \(VoiceKeyMode.rightOption.displayName(using: localization))")
+    }
+
     @Test func namedModesForOneToolUseDifferentShortcutsAndLatestToast() throws {
         let (model, defaults) = makeModel()
         let settings = model.settings

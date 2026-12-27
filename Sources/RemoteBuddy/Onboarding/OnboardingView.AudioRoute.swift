@@ -59,12 +59,6 @@ extension OnboardingView {
                 faqTitleKey: "onboarding.voice_trigger.faq_link",
                 faqDestination: AppLinks.faq(.chooseVoiceShortcut, for: localization.locale)
             )
-            HStack(spacing: 12) {
-                Text(localization.text("voice_mode.name"))
-                TextField(localization.text("voice_mode.name_placeholder"), text: $settings.draftVoiceModeName)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("voice-trigger.mode-name")
-            }
             Text(localization.text("onboarding.voice_tool.selected_trigger_help"))
                 .foregroundStyle(.secondary)
             VoiceTriggerPicker(

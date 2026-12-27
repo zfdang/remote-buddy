@@ -36,7 +36,7 @@ extension SettingsView {
                 .accessibilityLabel(Text("\(displayName), \(subtitle)"))
                 .accessibilityAddTraits(selected ? .isSelected : [])
 
-                RemoteAliasEditIconButton(
+                AliasEditIconButton(
                     helpText: localization.text("remote.alias.edit"),
                     accessibilityLabel: LocalizedMessage(
                         "remote.alias.edit_for_device",

@@ -39,6 +39,7 @@ struct OnboardingView: View {
     @State var observedRemoteProfileID: UUID?
     @State var hidBindingProfile: RemoteDeviceProfile?
     @State var aliasEditingProfile: RemoteDeviceProfile?
+    @State var isEditingVoiceModeName = false
     @State var voiceSessionStarted = false
     @State var voiceSamplesReceived = false
     @State var voiceSessionEnded = false
@@ -131,8 +132,8 @@ struct OnboardingView: View {
                 .environmentObject(localization)
         }
         .sheet(item: $aliasEditingProfile) { profile in
-            RemoteAliasEditorSheet(
-                profile: profile,
+            AliasEditorSheet(
+                subject: .remote, alias: profile.customName,
                 defaultName: onboardingRemoteDefaultName(for: profile)
             ) { alias in
                 settings.updateRemoteProfileCustomName(profile.id, name: alias)

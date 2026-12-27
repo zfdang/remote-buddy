@@ -190,11 +190,40 @@ extension OnboardingView {
                 if let tool = summary.voiceTool {
                     completionSummaryLine("waveform", "onboarding.step.voiceTool", value: localization.text(tool.titleKey))
                 }
+                if let tool = summary.voiceTool, let shortcut = summary.voiceKeyMode {
+                    completionVoiceModeLine(defaultName: VoiceInputMode.defaultName(
+                        tool: tool, shortcut: shortcut, using: localization
+                    ))
+                }
                 if let verified = summary.voiceVerified {
                     completionSummaryLine("checkmark.bubble", "onboarding.step.voiceTest",
                         value: localization.text(verified ? "onboarding.summary.passed" : "onboarding.summary.not_tested"))
                 }
             }
+        }
+    }
+
+    private func completionVoiceModeLine(defaultName: String) -> some View {
+        let name = RemoteDeviceNamePolicy.normalizedAlias(settings.draftVoiceModeName) ?? defaultName
+        return HStack(spacing: 10) {
+            Image(systemName: "tag").foregroundStyle(Color.accentColor).frame(width: 22)
+            Text(localization.text("voice_mode.name")).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            HStack(spacing: 4) {
+                Text(name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                AliasEditIconButton(
+                    helpText: localization.text("voice_mode.edit_name"),
+                    accessibilityLabel: localization.text("voice_mode.edit_name"),
+                    accessibilityIdentifier: "onboarding.complete.voice-mode.edit"
+                ) { isEditingVoiceModeName = true }
+            }
+        }
+        .font(.system(size: 13))
+        .sheet(isPresented: $isEditingVoiceModeName) {
+            AliasEditorSheet(
+                subject: .voiceMode, alias: settings.draftVoiceModeName, defaultName: defaultName
+            ) { settings.draftVoiceModeName = $0 ?? "" }
+            .environmentObject(localization)
         }
     }
 
@@ -205,7 +234,7 @@ extension OnboardingView {
             Spacer(minLength: 12)
             HStack(spacing: 4) {
                 Text(name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                RemoteAliasEditIconButton(
+                AliasEditIconButton(
                     helpText: localization.text("remote.alias.edit"),
                     accessibilityLabel: LocalizedMessage(
                         "remote.alias.edit_for_device",

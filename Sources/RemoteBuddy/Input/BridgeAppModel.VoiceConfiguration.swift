@@ -308,7 +308,6 @@ extension BridgeAppModel {
             let localization = LocalizationStore(settings: self.settings)
             let title = LocalizedMessage("voice_mode.switched", arguments: [
                 active.displayName(using: localization),
-                active.binding.shortcut.displayName(using: localization),
             ]).text(using: localization)
             // Mode changes are status updates, even when routine success toasts are off.
             self.actionFeedbackCenter.record(ActionFeedbackEvent(

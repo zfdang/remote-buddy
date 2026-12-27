@@ -72,9 +72,8 @@ extension SettingsView {
             Button(localization.text("common.action.cancel"), role: .cancel) {}
         } message: { index in
             if modes.entries.indices.contains(index) {
-                let binding = modes.entries[index].binding
                 Text(LocalizedMessage("voice_mode.remove_detail", arguments: [
-                    modes.entries[index].displayName(using: localization), binding.shortcut.displayName(using: localization),
+                    modes.entries[index].displayName(using: localization),
                 ]).text(using: localization))
             }
         }
@@ -94,7 +93,7 @@ extension SettingsView {
                     HStack(spacing: 9) {
                         Text(mode.displayName(using: localization))
                             .font(.system(size: 15, weight: .semibold))
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                             .help(mode.displayName(using: localization))
                         if active {
                             Text(localization.text("settings.integration.active_badge"))
@@ -107,11 +106,11 @@ extension SettingsView {
                     }
                     HStack(spacing: 8) {
                         if !mode.name.isEmpty {
-                            Text(localization.text(binding.tool.titleKey))
+                            Label(VoiceInputMode.defaultName(
+                                tool: binding.tool, shortcut: binding.shortcut, using: localization
+                            ), systemImage: "keyboard")
                             Text("·")
                         }
-                        Label(binding.shortcut.displayName(using: localization), systemImage: "keyboard")
-                        Text("·")
                         Text(localization.text("application_integration.voice_mode.gesture." + binding.gestureMode.rawValue))
                     }
                     .font(.callout).foregroundStyle(.secondary)

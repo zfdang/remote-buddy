@@ -31,7 +31,7 @@ enum MappingEditorPane: Equatable {
 
 /// Browsing is independent of the mapping and never changes the stored action.
 enum MappingActionFilter: String, CaseIterable, Identifiable {
-    case basicKeys, shortcuts, voice, commonPhrases, applications, systemAndMedia
+    case basicKeys, shortcuts, voice, commonPhrases, applications, links, systemAndMedia
 
     var id: String { rawValue }
     var localizationKey: String { "mapping.filter." + rawValue }
@@ -43,6 +43,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         case .voice: "waveform"
         case .commonPhrases: "text.quote"
         case .applications: "arrow.up.forward.app"
+        case .links: "link"
         case .systemAndMedia: "speaker.wave.2"
         }
     }
@@ -52,7 +53,8 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         case .disabled, .directPassthrough, .repeatSingleClick: return nil
         case .customShortcut, .customShortcutSequence: self = .shortcuts
         case .cycleVoiceInputMode, .toggleLongRecording: self = .voice
-        case .openURL, .openCustomApplication: self = .applications
+        case .openURL: self = .links
+        case .openCustomApplication: self = .applications
         case .textSnippet, .openCommonPhrases: self = .commonPhrases
         default:
             if action.presetApplication != nil { self = .applications }

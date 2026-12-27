@@ -71,7 +71,7 @@ struct SettingsPolicyAndMappingsTests {
 
         #expect(MappingActionFilter(action: .cycleVoiceInputMode) == .voice)
         #expect(MappingActionFilter(action: .toggleLongRecording) == .voice)
-        #expect(MappingActionFilter(action: .openURL) == .applications)
+        #expect(MappingActionFilter(action: .openURL) == .links)
 
         #expect(!SettingsPermissionPollingPolicy.needsPolling(
             bluetoothGranted: true,

@@ -44,11 +44,14 @@ struct MappingEditorTests {
 
     @Test func browsingGroupsAndSearch() {
         let localization = LocalizationStore(settings: fixture())
-        #expect(MappingActionFilter.allCases.count == 6)
+        #expect(MappingActionFilter.allCases.count == 7)
         let behaviors: Set<ButtonAction> = [.disabled, .directPassthrough, .repeatSingleClick]
         #expect(Set(ButtonAction.allCases.filter { MappingActionFilter(action: $0) == nil }) == behaviors)
         #expect(MappingActionFilter(action: .customShortcutSequence) == .shortcuts)
         #expect(MappingActionFilter(action: .textSnippet) == .commonPhrases)
+        #expect(ButtonAction.allCases.filter { MappingActionFilter(action: $0) == .links } == [.openURL])
+        #expect(MappingActionFilter(action: .openCustomApplication) == .applications)
+        #expect(MappingActionFilter.matches(.openURL, query: "URL", using: localization))
         #expect(MappingActionFilter(action: .openFinder) == .applications)
         #expect(MappingActionFilter(action: .volumeUp) == .systemAndMedia)
         #expect(MappingActionFilter.matches(.commandReturn, query: "Cmd + Return", using: localization))

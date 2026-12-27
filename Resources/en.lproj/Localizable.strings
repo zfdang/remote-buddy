@@ -1616,7 +1616,8 @@
 "mapping.filter.shortcuts" = "Shortcuts";
 "mapping.filter.voice" = "Voice Control";
 "mapping.filter.commonPhrases" = "Text & Phrases";
-"mapping.filter.applications" = "Apps & Links";
+"mapping.filter.applications" = "Open App";
+"mapping.filter.links" = "Open URL";
 "mapping.filter.systemAndMedia" = "System & Media";
 "mapping.group.input" = "Input & Confirmation";
 "mapping.group.editing" = "Editing";

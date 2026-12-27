@@ -1618,7 +1618,8 @@
 "mapping.filter.shortcuts" = "快捷键";
 "mapping.filter.voice" = "语音控制";
 "mapping.filter.commonPhrases" = "文本与常用语";
-"mapping.filter.applications" = "启动与链接";
+"mapping.filter.applications" = "打开应用";
+"mapping.filter.links" = "打开网址 / URL";
 "mapping.filter.systemAndMedia" = "系统与媒体";
 "mapping.group.input" = "输入与确认";
 "mapping.group.editing" = "编辑";

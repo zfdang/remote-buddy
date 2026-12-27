@@ -50,7 +50,11 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 ### 按键映射
 
-<img src="pages/assets/screenshots/mapping-zh.jpg" alt="G9N9N 在所有应用中的默认单击、双击和长按动作" width="640">
+<img src="pages/assets/screenshots/mapping-zh.jpg" alt="G9N9N 全局映射中的单击、双击和长按动作" width="640">
+
+选好遥控器和映射范围，点击按键图上的单击、双击或长按，进入单键设置。按 ⌘F 可跨分类查找动作或快捷键。回车、复制等动作点选即生效。自定义快捷键、连续快捷键、固定文本、网址和自选应用在点「应用」后才会替换原设置。
+
+在应用专属映射中，「沿用全局」会移除当前手势的专属设置。「不执行」可以停用该应用中原本会触发的动作。支持直通的按键开启单击直通后，双击和长按设置仍保留，关闭直通后恢复生效。
 
 ## 能做什么
 

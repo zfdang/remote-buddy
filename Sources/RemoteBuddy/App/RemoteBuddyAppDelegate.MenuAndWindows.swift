@@ -561,11 +561,16 @@ extension RemoteBuddyAppDelegate {
         return closingController
     }
 
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender !== settingsWindowController?.window || model.mappingEditor.confirmDiscard(using: localization)
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow,
               window === settingsWindowController?.window
         else { return }
 
+        model.mappingEditor.draft = nil
         isSettingsWindowOpen = false
         let closingController = Self.releaseSettingsWindowController(
             &settingsWindowController,

@@ -5,10 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    func chooseCustomApplication(
-        for button: RemoteButton,
-        trigger: ButtonTrigger
-    ) {
+    func chooseCustomApplication(for draftID: UUID) {
         let panel = NSOpenPanel()
         panel.title = localization.text("custom_application.picker.title")
         panel.prompt = localization.text("common.action.choose")
@@ -25,35 +22,31 @@ extension SettingsView {
         let existing = settings.customApplicationProfiles.first {
             $0.bundleIdentifier == bundleIdentifier
         }
-        let profileID: UUID
-        if let existing {
-            var updated = existing
-            updated.applicationPath = url.path
-            settings.updateCustomApplicationProfile(updated)
-            profileID = existing.id
-        } else {
-            let displayName = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-                ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
-                ?? url.deletingPathExtension().lastPathComponent
-            profileID = settings.addCustomApplicationProfile(
-                CustomApplicationProfile(
-                    displayName: displayName,
-                    bundleIdentifier: bundleIdentifier,
-                    applicationPath: url.path
-                )
-            )
-        }
-        setMappingApplicationProfileID(profileID, for: button, trigger: trigger)
+        guard model.mappingEditor.draft?.id == draftID else { return }
+        let name = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? url.deletingPathExtension().lastPathComponent
+        var profile = existing ?? CustomApplicationProfile(
+            displayName: name, bundleIdentifier: bundleIdentifier, applicationPath: url.path
+        )
+        profile.applicationPath = url.path
+        model.mappingEditor.draft?.pendingApplication = profile
+        model.mappingEditor.draft?.value.applicationProfileID = profile.id
     }
 
     func mappingActionSummary(for button: RemoteButton, trigger: ButtonTrigger,
                               configuredAction: ConfiguredButtonAction? = nil,
                               detailed: Bool = false) -> String {
-        if trigger != .singleClick && mappingConfiguration(for: button, trigger: .singleClick).action == .directPassthrough {
-            return "-"
+        if configuredAction == nil, trigger != .singleClick,
+           mappingConfiguration(for: button, trigger: .singleClick).action == .directPassthrough {
+            return localization.text("mapping.blocked")
         }
         let configured = configuredAction ?? mappingConfiguration(for: button, trigger: trigger)
         guard configured.action != .disabled else {
+            if configuredAction == nil, let id = editingApplicationBundleID,
+               settings.isApplicationOverride(bundleID: id, button: button, trigger: trigger) {
+                return localization.text("mapping.disabled")
+            }
             return localization.text("button_mapping.action.not_set")
         }
         if configured.action == .directPassthrough {

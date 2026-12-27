@@ -21,71 +21,12 @@ extension SettingsView {
         return settings.configuredBaseAction(for: button, trigger: trigger)
     }
 
-    private func saveMappingBinding(_ configured: ConfiguredButtonAction, button: RemoteButton, trigger: ButtonTrigger) {
+    func saveMappingBinding(_ configured: ConfiguredButtonAction, button: RemoteButton, trigger: ButtonTrigger) {
         if let bundleID = editingApplicationBundleID {
             settings.setApplicationScopedAction(configured, bundleID: bundleID, button: button, trigger: trigger)
             return
         }
         settings.setBaseBinding(configured, for: button, trigger: trigger, profileID: settings.selectedRemoteProfileID)
-    }
-
-    func setMappingAction(_ action: ButtonAction, for button: RemoteButton, trigger: ButtonTrigger) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.action = action
-        saveMappingBinding(configured.normalizedForAction(), button: button, trigger: trigger)
-    }
-
-    func setMappingShortcut(
-        _ shortcut: CustomKeyboardShortcut?,
-        action: ButtonAction = .customShortcut,
-        deliveryMode: ShortcutDeliveryMode = .standard,
-        secondaryStep: Bool = false,
-        for button: RemoteButton, trigger: ButtonTrigger
-    ) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        if secondaryStep {
-            configured.secondaryShortcut = shortcut
-        } else {
-            configured.shortcut = shortcut
-        }
-        if shortcut != nil { configured.action = action }
-        configured.shortcutDeliveryMode =
-            (configured.action == .customShortcut && shortcut != nil && deliveryMode == .hidCompatible)
-            ? .hidCompatible
-            : nil
-        saveMappingBinding(configured, button: button, trigger: trigger)
-    }
-
-    func setMappingSecondaryShortcutDelayMs(
-        _ delayMs: Int,
-        for button: RemoteButton,
-        trigger: ButtonTrigger
-    ) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.action = .customShortcutSequence
-        configured.secondaryShortcutDelayMs = ShortcutSequenceDelayPolicy.storedValue(
-            delayMs,
-            action: .customShortcutSequence
-        )
-        saveMappingBinding(configured, button: button, trigger: trigger)
-    }
-
-    func setMappingApplicationProfileID(_ id: UUID?, for button: RemoteButton, trigger: ButtonTrigger) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.applicationProfileID = id
-        saveMappingBinding(configured, button: button, trigger: trigger)
-    }
-
-    func setMappingURLString(_ urlString: String?, for button: RemoteButton, trigger: ButtonTrigger) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.urlString = CustomActionURLPolicy.normalizedInput(urlString)
-        saveMappingBinding(configured, button: button, trigger: trigger)
-    }
-
-    func setMappingPhraseText(_ phraseText: String?, for button: RemoteButton, trigger: ButtonTrigger) {
-        var configured = mappingConfiguration(for: button, trigger: trigger)
-        configured.phraseText = DirectPhrasePolicy.normalizedInput(phraseText)
-        saveMappingBinding(configured, button: button, trigger: trigger)
     }
 
     private var isSelectedChromecastBluetoothLogRecovery: Bool {
@@ -147,17 +88,7 @@ extension SettingsView {
                 actionSummary: { button, trigger in mappingActionSummary(for: button, trigger: trigger) },
                 actionHelpSummary: { button, trigger in mappingActionSummary(for: button, trigger: trigger, detailed: true) },
                 onEdit: { button, trigger in
-                    selectedRemoteButton = button
-                    let current = mappingConfiguration(for: button, trigger: trigger).action
-                    let validFilters = MappingActionFilter.visibleCases(for: button, trigger: trigger)
-                    let targetFilter = MappingActionFilter(category: current.category)
-                    mappingActionFilter = (current == .disabled || current == .repeatSingleClick)
-                        ? (validFilters.contains(.directPassthrough) && current == .directPassthrough ? .directPassthrough : .basicKeys)
-                        : (validFilters.contains(targetFilter) ? targetFilter : .basicKeys)
-                    mappingEditingTarget = ShortcutEditingTarget(
-                        button: button,
-                        trigger: trigger
-                    )
+                    openMappingEditor(.init(button: button, trigger: trigger))
                 },
                 onVoiceSettings: { selectSection(.integration) },
                 remoteModel: settings.selectedRemoteProfile?.model ?? .unknown,
@@ -174,90 +105,66 @@ extension SettingsView {
         @ViewBuilder hardwareCanvas: @escaping () -> HardwareCanvas
     ) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 14) {
-                mappingPageHeader
-                mappingDevicePicker
-                    .layoutPriority(1)
-                Button {
-                    selectSection(.commonPhrases)
-                } label: {
-                    Label(localization.text("common_phrases.adjust"), systemImage: "text.quote")
+            if let target = mappingEditingTarget {
+                mappingDetailHeader(target)
+            } else {
+                HStack(alignment: .center, spacing: 14) {
+                    mappingPageHeader
+                    mappingDevicePicker
+                        .layoutPriority(1)
+                    Button {
+                        selectSection(.commonPhrases)
+                    } label: {
+                        Label(localization.text("common_phrases.adjust"), systemImage: "text.quote")
+                    }
+                    .compatibilityButtonStyle(.standard)
+                    .fixedSize()
+                    .accessibilityIdentifier("mapping.open-common-phrases")
+                    BackupMenu(settings: settings, scope: editingApplicationBundleID)
                 }
-                .compatibilityButtonStyle(.standard)
-                .fixedSize()
-                .accessibilityIdentifier("mapping.open-common-phrases")
-                BackupMenu(settings: settings, scope: editingApplicationBundleID)
+                .padding(.horizontal, AppTheme.contentPadding)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, AppTheme.contentPadding)
-            .padding(.top, 12)
-            .padding(.bottom, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Divider()
-                .reportUpdateCompletionHeaderDivider()
-
-            ScrollViewReader { proxy in
-                Group {
-                    ScrollView(.vertical) {
-                        VStack(spacing: 16) {
-                            Color.clear
-                                .frame(height: 0)
-                                .id("mapping-page-top")
-                            persistenceFailureBanner
-
-                            if SettingsPageBehavior.canEditButtonMappings(remoteProfiles: settings.remoteDeviceProfiles) {
-                                mappingApplicationScopeBar
-
-                                hardwareCanvas()
-
-                                if let target = mappingEditingTarget {
-                                    mappingEditorPanel(target)
-                                        .id("mapping-action-editor")
-                                }
-
-                                if editingApplicationBundleID == nil {
-                                    mappingResetAllDefaultsSection
-                                }
-                            } else {
-                                mappingEmptyDeviceState
-                            }
-                            Color.clear.frame(height: 1).id("mapping-page-bottom")
-                        }
-                        .padding(AppTheme.contentPadding)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
-                    .scrollIndicators(.automatic)
-                    .id(settings.selectedRemoteProfileID)
-                    .compatibilityScrollEdgeEffect()
-                }
-                .onChange(of: settings.selectedRemoteProfileID) { _, _ in
-                    // 编辑器与适用应用作用域都属于上一只遥控器；切换设备后重回默认作用域。
-                    mappingApplicationBundleID = nil
-                    pendingRemoveApplicationBundleID = nil
-                    pendingMappingCopy = nil
-                    mappingCopyFeedback = nil
-                    mappingEditingTarget = nil
-                    shortcutCaptureTarget = nil
-                    mappingActionFilter = .basicKeys
-                    DispatchQueue.main.async {
-                        proxy.scrollTo("mapping-page-top", anchor: .top)
-                    }
-                }
-                .onAppear {
-                    guard mappingEditingTarget != nil else { return }
-                    DispatchQueue.main.async {
-                        proxy.scrollTo("mapping-action-editor", anchor: .top)
-                    }
-                }
-                .onChange(of: mappingEditingTarget?.id) { _, targetID in
-                    guard targetID != nil else { return }
-                    DispatchQueue.main.async {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            proxy.scrollTo("mapping-action-editor", anchor: .top)
+            Divider().reportUpdateCompletionHeaderDivider()
+            persistenceFailureBanner
+            // Keep the overview mounted to preserve its precise scroll position on return.
+            ZStack(alignment: .top) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if SettingsPageBehavior.canEditButtonMappings(remoteProfiles: settings.remoteDeviceProfiles) {
+                            mappingApplicationScopeBar
+                            hardwareCanvas()
+                            if editingApplicationBundleID == nil { mappingResetAllDefaultsSection }
+                        } else {
+                            mappingEmptyDeviceState
                         }
                     }
+                    .padding(AppTheme.contentPadding)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                .id(settings.selectedRemoteProfileID)
+                .compatibilityScrollEdgeEffect()
+                .opacity(mappingEditingTarget == nil ? 1 : 0)
+                .allowsHitTesting(mappingEditingTarget == nil)
+                .disabled(mappingEditingTarget != nil)
+                .accessibilityHidden(mappingEditingTarget != nil)
+
+                if let target = mappingEditingTarget {
+                    mappingDetail(target)
+                        .id(target.id)
                 }
             }
+        }
+        .onAppear {
+            if let target = mappingEditingTarget { openMappingEditor(target) }
+        }
+        .onChange(of: settings.selectedRemoteProfileID) { _, _ in
+            mappingApplicationBundleID = nil
+            pendingRemoveApplicationBundleID = nil
+            pendingMappingCopy = nil
+            mappingCopyFeedback = nil
+            mappingEditingTarget = nil
+            resetMappingEditor()
         }
     }
 
@@ -316,76 +223,6 @@ extension SettingsView {
         }
     }
 
-    private func mappingEditorPanel(_ target: ShortcutEditingTarget) -> some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(target.button.displayName(using: localization))
-                        .font(.system(size: 18, weight: .semibold))
-                    Text(target.trigger.displayName(using: localization))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
-                    Spacer()
-                    if target.trigger != .doubleClick || editingApplicationBundleID != nil {
-                        Button {
-                            restoreDefaultAction(for: target.button, trigger: target.trigger)
-                        } label: {
-                            Text(localization.text("button_mapping.action.restore_default"))
-                        }
-                        .compatibilityButtonStyle(.standard)
-                        .help(localization.text("button_mapping.action.restore_default_help"))
-                    }
-
-                    Button {
-                        saveMappingBinding(.disabled, button: target.button, trigger: target.trigger)
-                        shortcutCaptureTarget = nil
-                    } label: {
-                        Label(localization.text("button_mapping.action.clear"), systemImage:
-                            mappingConfiguration(for: target.button, trigger: target.trigger).action == .disabled
-                                ? "checkmark.circle.fill" : "circle")
-                    }
-                    .compatibilityButtonStyle(.standard)
-                    .help(localization.text("button_mapping.action.not_set_help"))
-                    Button(localization.text("button_mapping.editor.confirm")) {
-                        mappingEditingTarget = nil
-                        shortcutCaptureTarget = nil
-                    }
-                    .compatibilityButtonStyle(.standard)
-                }
-
-                if mappingConfiguration(for: target.button, trigger: target.trigger).action == .disabled {
-                    Text(localization.text("button_mapping.action.not_set_help"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                mappingTriggerEditor(target.button, trigger: target.trigger)
-            }
-        }
-    }
-
-    private func restoreDefaultAction(for button: RemoteButton, trigger: ButtonTrigger) {
-        let defaultAction: ConfiguredButtonAction
-        if let bundleID = editingApplicationBundleID {
-            settings.clearApplicationOverride(bundleID: bundleID, button: button, trigger: trigger)
-            defaultAction = settings.applicationInheritedAction(
-                bundleID: bundleID,
-                button: button,
-                trigger: trigger
-            )
-        } else {
-            defaultAction = settings.defaultAction(for: button, trigger: trigger)
-            saveMappingBinding(defaultAction, button: button, trigger: trigger)
-        }
-        shortcutCaptureTarget = nil
-        mappingActionFilter = (defaultAction.action == .disabled || defaultAction.action == .repeatSingleClick)
-            ? .basicKeys
-            : MappingActionFilter(category: defaultAction.action.category)
-    }
-
     private var mappingResetAllDefaultsSection: some View {
         GlassPanel {
             HStack(alignment: .center, spacing: 16) {
@@ -421,8 +258,7 @@ extension SettingsView {
                 settings.resetBindings()
                 selectedRemoteButton = .ok
                 mappingEditingTarget = nil
-                shortcutCaptureTarget = nil
-                mappingActionFilter = .basicKeys
+                resetMappingEditor()
             }
             Button(localization.text("common.action.cancel"), role: .cancel) {}
         } message: {
@@ -449,12 +285,16 @@ extension SettingsView {
         .frame(maxWidth: .infinity, minHeight: 260)
     }
 
-    private var mappingDevicePicker: some View {
+    var mappingDevicePicker: some View {
         SettingsObservedPresentation(store: model.devicePresentation) {
             let profiles = sortedRemoteProfiles
             Picker(localization.text("remote.device.selector"), selection: Binding<UUID?>(
                 get: { settings.selectedRemoteProfileID },
-                set: { if let id = $0 { model.selectRemoteProfile(id) } }
+                set: { id in
+                    if let id, id != settings.selectedRemoteProfileID, leaveMappingEditor() {
+                        model.selectRemoteProfile(id)
+                    }
+                }
             )) {
                 if profiles.isEmpty || settings.selectedRemoteProfileID == nil {
                     Text(localization.text("remote.device.select_placeholder")).tag(Optional<UUID>.none)

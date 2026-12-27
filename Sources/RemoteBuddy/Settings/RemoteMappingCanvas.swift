@@ -212,6 +212,8 @@ struct RemoteMappingCanvas: View {
                         .frame(width: 7, height: 7)
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { onEdit(button, .singleClick) }
 
             HStack(spacing: 4) {
                 ForEach(RemoteCatalog.descriptor(for: remoteModel).supportedTriggers(for: button)) { trigger in
@@ -258,7 +260,6 @@ struct RemoteMappingCanvas: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .onTapGesture { selectedButton = button }
         .background(
             active
                 ? Color.orange.opacity(0.24)

@@ -84,20 +84,14 @@ struct DirectionKeysPassthroughTests {
         #expect(ButtonAction.directPassthrough.category == .directPassthrough)
         #expect(ButtonActionCategory.directPassthrough.id == "directPassthrough")
 
-        // For direction buttons and OK on singleClick: directPassthrough is the first category filter
+        #expect(MappingActionFilter(action: .directPassthrough) == nil)
         for button in RemoteButton.directPassthroughButtons {
-            let filters = MappingActionFilter.visibleCases(for: button, trigger: .singleClick)
-            #expect(filters.first == .directPassthrough)
-            #expect(filters.contains(.directPassthrough))
-
-            // On doubleClick / longPress: directPassthrough filter MUST NOT be visible
-            #expect(!MappingActionFilter.visibleCases(for: button, trigger: .doubleClick).contains(.directPassthrough))
-            #expect(!MappingActionFilter.visibleCases(for: button, trigger: .longPress).contains(.directPassthrough))
+            #expect(ShortcutEditingTarget(button: button, trigger: .singleClick).allowsPassthrough)
+            #expect(!ShortcutEditingTarget(button: button, trigger: .doubleClick).allowsPassthrough)
+            #expect(!ShortcutEditingTarget(button: button, trigger: .longPress).allowsPassthrough)
         }
-
-        // For unsupported buttons: directPassthrough filter MUST NOT be visible
         for button in [RemoteButton.back, .power, .volumeUp, .home, .menu, .tv] {
-            #expect(!MappingActionFilter.visibleCases(for: button, trigger: .singleClick).contains(.directPassthrough))
+            #expect(!ShortcutEditingTarget(button: button, trigger: .singleClick).allowsPassthrough)
         }
     }
 

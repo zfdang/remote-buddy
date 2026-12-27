@@ -265,7 +265,7 @@ private struct InlineURLEditor: View {
     }
 }
 
-/// Inline three-part editor for `customShortcutSequence`: Step 1, clickable inter-step delay,
+/// Three-part editor for `customShortcutSequence`: Step 1, editable inter-step delay,
 /// and Step 2. All editing happens explicitly inside the panel without auto-opening a wizard.
 private struct InlineShortcutSequenceEditor: View {
     @EnvironmentObject private var localization: LocalizationStore
@@ -275,46 +275,11 @@ private struct InlineShortcutSequenceEditor: View {
     let clearFirst: () -> Void
     let chooseSecond: () -> Void
     let clearSecond: () -> Void
-    let setDelayMs: (Int) -> Void
-
-    @State private var isEditingDelay = false
-    @State private var customDelayDraft: String
-
-    init(
-        configured: ConfiguredButtonAction,
-        chooseFirst: @escaping () -> Void,
-        clearFirst: @escaping () -> Void,
-        chooseSecond: @escaping () -> Void,
-        clearSecond: @escaping () -> Void,
-        setDelayMs: @escaping (Int) -> Void
-    ) {
-        self.configured = configured
-        self.chooseFirst = chooseFirst
-        self.clearFirst = clearFirst
-        self.chooseSecond = chooseSecond
-        self.clearSecond = clearSecond
-        self.setDelayMs = setDelayMs
-        _customDelayDraft = State(initialValue: String(configured.effectiveSecondaryShortcutDelayMs))
-    }
-
-    private var effectiveDelayMs: Int {
-        configured.effectiveSecondaryShortcutDelayMs
-    }
-
-    private var parsedValidCustomDelayMs: Int? {
-        let trimmed = customDelayDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let value = Int(trimmed),
-              (ShortcutSequenceDelayPolicy.minimumDelayMs...ShortcutSequenceDelayPolicy.maximumDelayMs).contains(value)
-        else { return nil }
-        return value
-    }
-
-    private var isCustomDelayInvalid: Bool {
-        let trimmed = customDelayDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && parsedValidCustomDelayMs == nil
-    }
+    @Binding var customDelayDraft: String
+    let parsedDelay: Int?
 
     private var delaySummaryText: String {
+        guard let effectiveDelayMs = parsedDelay else { return localization.text("mapping.invalidDelay") }
         if effectiveDelayMs == 0 {
             return localization.text("shortcut_sequence.delay.none")
         }
@@ -342,9 +307,7 @@ private struct InlineShortcutSequenceEditor: View {
 
             delayConnector
 
-            if isEditingDelay {
-                inlineDelayPicker
-            }
+            inlineDelayPicker
 
             stepRow(
                 title: localization.text("shortcut_sequence.second_step"),
@@ -366,12 +329,6 @@ private struct InlineShortcutSequenceEditor: View {
         }
         .padding(12)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-        .onChange(of: configured.effectiveSecondaryShortcutDelayMs) { _, newValue in
-            let formatted = String(newValue)
-            if customDelayDraft != formatted {
-                customDelayDraft = formatted
-            }
-        }
     }
 
     private func stepRow(
@@ -398,7 +355,7 @@ private struct InlineShortcutSequenceEditor: View {
             Button(localization.text("shortcut.keyboard.choose"), action: choose)
                 .compatibilityButtonStyle(.standard)
                 .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).choose")
-            Button(localization.text("common.action.clear"), action: clear)
+            Button(localization.text(stepIdentifier == "first" ? "mapping.removeFirst" : "mapping.removeSecond"), action: clear)
                 .compatibilityButtonStyle(.standard)
                 .disabled(shortcut == nil)
                 .accessibilityIdentifier("button-mapping.shortcut-sequence.\(stepIdentifier).clear")
@@ -406,46 +363,9 @@ private struct InlineShortcutSequenceEditor: View {
     }
 
     private var delayConnector: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "arrow.down")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Button {
-                customDelayDraft = String(effectiveDelayMs)
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    isEditingDelay.toggle()
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "clock")
-                        .font(.system(size: 11, weight: .medium))
-                    Text(delaySummaryText)
-                        .font(.system(size: 12, weight: .medium))
-                    Image(systemName: isEditingDelay ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                }
-                .foregroundStyle(isEditingDelay || effectiveDelayMs > 0 ? Color.accentColor : Color.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    (isEditingDelay || effectiveDelayMs > 0
-                        ? Color.accentColor.opacity(0.12)
-                        : Color.primary.opacity(0.05)),
-                    in: Capsule()
-                )
-                .overlay {
-                    Capsule()
-                        .stroke(
-                            isEditingDelay ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.18),
-                            lineWidth: 1
-                        )
-                }
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.toggle")
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
+        Label(delaySummaryText, systemImage: "clock")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Color.accentColor)
     }
 
     private var inlineDelayPicker: some View {
@@ -456,9 +376,9 @@ private struct InlineShortcutSequenceEditor: View {
                 spacing: 6
             ) {
                 ForEach(ShortcutSequenceDelayPolicy.presetDelaysMs, id: \.self) { preset in
-                    let selected = effectiveDelayMs == preset
+                    let selected = parsedDelay == preset
                     Button {
-                        applyDelay(preset)
+                        customDelayDraft = String(preset)
                     } label: {
                         Text("\(preset) ms")
                             .font(.system(size: 11, weight: selected ? .semibold : .medium, design: .rounded))
@@ -488,26 +408,11 @@ private struct InlineShortcutSequenceEditor: View {
                     .font(.system(size: 12, design: .monospaced))
                     .frame(width: 72)
                     .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.custom-field")
-                    .onSubmit {
-                        if let parsed = parsedValidCustomDelayMs {
-                            applyDelay(parsed)
-                        }
-                    }
-                Text("ms")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                Button(localization.text("shortcut_sequence.delay.apply")) {
-                    if let parsed = parsedValidCustomDelayMs {
-                        applyDelay(parsed)
-                    }
-                }
-                .compatibilityButtonStyle(.standard)
-                .disabled(parsedValidCustomDelayMs == nil)
-                .accessibilityIdentifier("button-mapping.shortcut-sequence.delay.apply")
+                Text("ms").foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
 
-            if isCustomDelayInvalid {
+            if parsedDelay == nil {
                 Label(localization.text("shortcut_sequence.delay.range_hint"), systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(.red)
@@ -523,11 +428,6 @@ private struct InlineShortcutSequenceEditor: View {
         .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func applyDelay(_ delayMs: Int) {
-        let clamped = ShortcutSequenceDelayPolicy.clamped(delayMs)
-        customDelayDraft = String(clamped)
-        setDelayMs(clamped)
-    }
 }
 
 private struct CustomApplicationProfileTile: View {
@@ -538,6 +438,7 @@ private struct CustomApplicationProfileTile: View {
     let selected: Bool
     let onSelect: () -> Void
     let onDelete: () -> Void
+    var canDelete = true
 
     @State private var isHoveringDelete = false
 
@@ -593,6 +494,8 @@ private struct CustomApplicationProfileTile: View {
             }
             .buttonStyle(.plain)
             .offset(x: 6, y: -6)
+            .disabled(!canDelete)
+            .opacity(canDelete ? 1 : 0)
             .onHover { isHoveringDelete = $0 }
             .help(removeHelp)
             .accessibilityLabel(removeHelp)
@@ -606,6 +509,7 @@ struct CustomApplicationEditorSection: View {
     @EnvironmentObject private var localization: LocalizationStore
 
     let configured: ConfiguredButtonAction
+    var pendingApplication: CustomApplicationProfile?
     let onSelectProfile: (UUID) -> Void
     let onAddApp: () -> Void
 
@@ -641,7 +545,9 @@ struct CustomApplicationEditorSection: View {
     }
 
     var body: some View {
-        let selectedProfile = settings.customApplicationProfile(id: configured.applicationProfileID)
+        let profiles = settings.customApplicationProfiles.filter { $0.id != pendingApplication?.id }
+            + (pendingApplication.map { [$0] } ?? [])
+        let selectedProfile = profiles.first { $0.id == configured.applicationProfileID }
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
@@ -672,7 +578,7 @@ struct CustomApplicationEditorSection: View {
                 alignment: .leading,
                 spacing: 10
             ) {
-                ForEach(settings.customApplicationProfiles) { profile in
+                ForEach(profiles) { profile in
                     CustomApplicationProfileTile(
                         profile: profile,
                         installed: installedByProfileID[profile.id] ?? profile.isInstalled,
@@ -688,7 +594,8 @@ struct CustomApplicationEditorSection: View {
                             } else {
                                 settings.removeCustomApplicationProfile(id: profile.id)
                             }
-                        }
+                        },
+                        canDelete: pendingApplication?.id != profile.id
                     )
                 }
 
@@ -739,253 +646,17 @@ struct CustomApplicationEditorSection: View {
 }
 
 extension SettingsView {
-    func mappingTriggerEditor(
-        _ button: RemoteButton,
-        trigger: ButtonTrigger
-    ) -> some View {
-        let configured = mappingConfiguration(for: button, trigger: trigger)
-        let isDirectPassthroughActive = mappingConfiguration(for: button, trigger: .singleClick).action == .directPassthrough
-        let installedBundleIdentifiers = installedPresetBundleIdentifiers
-        let visibleFilters = MappingActionFilter.visibleCases(for: button, trigger: trigger)
-        let activeFilter = visibleFilters.contains(mappingActionFilter) ? mappingActionFilter : (visibleFilters.first ?? .basicKeys)
-        let actions = ButtonAction.pickerActions(
-            installedBundleIdentifiers: installedBundleIdentifiers,
-            current: configured.action,
-            button: button,
-            trigger: trigger
-        ).filter { $0 != .disabled && $0 != .repeatSingleClick }
-        return VStack(alignment: .leading, spacing: 16) {
-            if trigger != .singleClick && isDirectPassthroughActive {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundStyle(.blue)
-                        .font(.system(size: 16))
-                    Text(button.directPassthroughActiveNote(using: localization))
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-            } else {
-                if trigger == .longPress {
-                    holdRepeatSection(
-                        button: button,
-                        isSelected: configured.action == .repeatSingleClick
-                    )
-                }
-
-                mappingActionFilterControl(filters: visibleFilters, activeFilter: activeFilter)
-
-                let currentCategory = activeFilter.category
-                let groupedActions = actions.filter { $0.category == currentCategory }
-                if !groupedActions.isEmpty {
-                    mappingActionGroup(
-                        button: button,
-                        category: currentCategory,
-                        actions: groupedActions,
-                        selectedAction: configured.action,
-                        installedBundleIdentifiers: installedBundleIdentifiers,
-                        onSelect: { action in
-                            if action == .customShortcutSequence {
-                                setMappingAction(action, for: button, trigger: trigger)
-                                shortcutCaptureTarget = nil
-                            } else if action.usesShortcutConfiguration {
-                                shortcutCaptureAction = action
-                                shortcutCaptureSecondaryStep = false
-                                shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
-                            } else {
-                                setMappingAction(action, for: button, trigger: trigger)
-                                shortcutCaptureTarget = nil
-                            }
-                        }
-                    )
-
-                    if currentCategory == .applications, configured.action == .openCustomApplication {
-                        customApplicationEditor(
-                            button: button,
-                            trigger: trigger,
-                            configured: configured
-                        )
-                    }
-
-                    if currentCategory == .commonPhrases, configured.action == .textSnippet {
-                        inlineTextSnippetEditor(
-                            button: button,
-                            trigger: trigger,
-                            configured: configured
-                        )
-                    }
-
-                    if currentCategory == .custom, configured.action == .customShortcutSequence {
-                        inlineShortcutSequenceEditor(
-                            button: button,
-                            trigger: trigger,
-                            configured: configured
-                        )
-                    } else if currentCategory == .custom, configured.action.usesShortcutConfiguration {
-                        inlineShortcutEditor(
-                            button: button,
-                            trigger: trigger,
-                            configured: configured
-                        )
-                    }
-
-                    if currentCategory == .custom, configured.action == .openURL {
-                        inlineURLEditor(
-                            button: button,
-                            trigger: trigger,
-                            configured: configured
-                        )
-                    }
-                }
-
-                if trigger == .doubleClick && configured.action != .disabled {
-                    Text(localization.text("button_mapping.double_click.effect"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.orange)
-                } else if trigger == .longPress && configured.action != .disabled && configured.action != .repeatSingleClick {
-                    Text(localization.text("button_mapping.long_press.effect"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.orange)
-                } else if trigger == .singleClick {
-                    Text(localization.text("button_mapping.single_click.help"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .sheet(isPresented: Binding(
-            get: { shortcutCaptureTarget == ShortcutEditingTarget(button: button, trigger: trigger) },
-            set: { if !$0 { shortcutCaptureTarget = nil } }
-        )) {
-            let action = shortcutCaptureAction
-            let isSecondaryStep = action == .customShortcutSequence && shortcutCaptureSecondaryStep
-            let editingCurrentAction = configured.action == action
-            let titleOverride: String? = if action == .customShortcutSequence {
-                localization.text(
-                    isSecondaryStep
-                        ? "shortcut_sequence.editor.second_title"
-                        : "shortcut_sequence.editor.first_title"
-                )
-            } else {
-                nil
-            }
-            KeyboardShortcutEditor(
-                shortcut: editingCurrentAction ? (isSecondaryStep ? configured.secondaryShortcut : configured.shortcut) : nil,
-                purpose: .mapping,
-                deliveryMode: editingCurrentAction ? configured.effectiveShortcutDeliveryMode : .standard,
-                titleOverride: titleOverride,
-                allowsHIDCompatibleMode: action != .customShortcutSequence,
-                onSelect: { shortcut, deliveryMode in
-                    setMappingShortcut(shortcut, action: action, deliveryMode: deliveryMode,
-                                       secondaryStep: isSecondaryStep, for: button, trigger: trigger)
-                    shortcutCaptureTarget = nil
-                }, onCancel: { shortcutCaptureTarget = nil }
-            )
-        }
-    }
-
-    private func mappingActionFilterControl(filters: [MappingActionFilter], activeFilter: MappingActionFilter) -> some View {
-        HStack(spacing: 8) {
-            ForEach(filters) { filter in
-                let isSelected = activeFilter == filter
-                Button {
-                    guard mappingActionFilter != filter else { return }
-                    mappingActionFilter = filter
-                } label: {
-                    Text(localization.text(filter.localizationKey))
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-                        .padding(.horizontal, 6)
-                        .foregroundStyle(
-                            isSelected
-                                ? Color(nsColor: .alternateSelectedControlTextColor)
-                                : Color.secondary
-                        )
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(
-                            isSelected ? Color.accentColor : Color.clear,
-                            in: Capsule()
-                        )
-                        .overlay {
-                            Capsule()
-                                .stroke(
-                                    isSelected ? Color.clear : Color.secondary.opacity(0.22),
-                                    lineWidth: 1
-                                )
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(8)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous))
-    }
-
-    @ViewBuilder
-    private func mappingActionGroup(
-        button: RemoteButton,
-        category: ButtonActionCategory,
+    func mappingActionGrid(
+        filter: MappingActionFilter,
         actions: [ButtonAction],
         selectedAction: ButtonAction,
         installedBundleIdentifiers: Set<String>,
         onSelect: @escaping (ButtonAction) -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(localization.text(category.localizationKey))
-                .font(.system(size: 14, weight: .semibold))
-
-            if category == .commonPhrases {
-                CommonPhrasesActionRow(
-                    actions: actions,
-                    selectedAction: selectedAction,
-                    onSelect: onSelect,
-                    onEditCommonPhrases: { selectSection(.commonPhrases) }
-                )
-            } else {
-                mappingActionGrid(
-                    button: button,
-                    category: category,
-                    actions: actions,
-                    selectedAction: selectedAction,
-                    installedBundleIdentifiers: installedBundleIdentifiers,
-                    onSelect: onSelect
-                )
-            }
-
-            if category == .directPassthrough {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundStyle(Color.accentColor)
-                        .font(.system(size: 16))
-                    Text(button.directPassthroughHelpText(using: localization))
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-            }
-        }
-    }
-
-    private func mappingActionGrid(
-        button: RemoteButton,
-        category: ButtonActionCategory,
-        actions: [ButtonAction],
-        selectedAction: ButtonAction,
-        installedBundleIdentifiers: Set<String>,
-        onSelect: @escaping (ButtonAction) -> Void
-    ) -> some View {
-        let columns = category == .directPassthrough
-            ? [GridItem(.flexible(), spacing: 8)]
-            : [GridItem(.adaptive(minimum: 164), spacing: 8)]
+        let compact = filter == .basicKeys || filter == .systemAndMedia
+        let isChinese = localization.locale.language.languageCode?.identifier == "zh"
+        let minimum: CGFloat = compact ? (isChinese ? 142 : 178) : 238
+        let columns = [GridItem(.adaptive(minimum: minimum), spacing: 8)]
         return VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(
                 columns: columns,
@@ -996,18 +667,15 @@ extension SettingsView {
                     let unavailableApplication = action.presetApplication.map {
                         !$0.isInstalled(in: installedBundleIdentifiers)
                     } ?? false
-                    let shortcutLabel = action == .directPassthrough
-                        ? (button.directPassthroughBadgeLabel(using: localization) ?? action.shortcutDisplayLabel)
-                        : action.shortcutDisplayLabel
                     Button {
                         onSelect(action)
                     } label: {
                         MappingActionLabel(
-                            title: action.displayName(using: localization) +
+                            title: action.displayName(using: localization) + (action.hasMappingParameters ? "…" : "") +
                                 (unavailableApplication
                                     ? localization.text("common.suffix.not_installed")
                                     : ""),
-                            shortcutLabel: shortcutLabel,
+                            shortcutLabel: action.shortcutDisplayLabel,
                             isSelected: selectedAction == action,
                             systemImage: selectedAction == action ? "checkmark.circle.fill" : "circle"
                         )
@@ -1046,12 +714,12 @@ extension SettingsView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(localization.text("shortcut.keyboard.choose")) {
-                shortcutCaptureAction = configured.action
+                shortcutCaptureSecondaryStep = false
                 shortcutCaptureTarget = target
             }
             .compatibilityButtonStyle(.standard)
             Button(localization.text("common.action.clear")) {
-                setMappingShortcut(nil, for: button, trigger: trigger)
+                model.mappingEditor.draft?.value.shortcut = nil
             }
             .compatibilityButtonStyle(.standard)
             .disabled(configured.shortcut == nil)
@@ -1061,50 +729,9 @@ extension SettingsView {
 
     }
 
-    /// Two independently recorded shortcuts with an optional inline inter-step delay.
     @ViewBuilder
-    private func inlineShortcutSequenceEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
-        configured: ConfiguredButtonAction
-    ) -> some View {
-        InlineShortcutSequenceEditor(
-            configured: configured,
-            chooseFirst: {
-                shortcutCaptureAction = .customShortcutSequence
-                shortcutCaptureSecondaryStep = false
-                shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
-            },
-            clearFirst: {
-                setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: false,
-                                   for: button, trigger: trigger)
-            },
-            chooseSecond: {
-                shortcutCaptureAction = .customShortcutSequence
-                shortcutCaptureSecondaryStep = true
-                shortcutCaptureTarget = ShortcutEditingTarget(button: button, trigger: trigger)
-            },
-            clearSecond: {
-                setMappingShortcut(nil, action: .customShortcutSequence, secondaryStep: true,
-                                   for: button, trigger: trigger)
-            },
-            setDelayMs: {
-                setMappingSecondaryShortcutDelayMs($0, for: button, trigger: trigger)
-            }
-        )
-        .id(
-            "\(settings.selectedRemoteProfileID?.uuidString ?? "none")|" +
-            "\(editingApplicationBundleID ?? "none")|" +
-            "\(button.rawValue)|\(trigger.rawValue)"
-        )
-    }
-
-    @ViewBuilder
-    private func inlineTextSnippetEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
-        configured: ConfiguredButtonAction
-    ) -> some View {
+    private func inlineTextSnippetEditor(_ draft: Binding<MappingDraft>) -> some View {
+        let configured = draft.wrappedValue.value
         let rawInput = configured.phraseText ?? ""
         let isOverLimit = rawInput.count > DirectPhrasePolicy.maximumLength
         let isValid = DirectPhrasePolicy.validatedText(from: rawInput) != nil
@@ -1123,7 +750,7 @@ extension SettingsView {
                     Menu(localization.text("text_snippet.fill_from_library")) {
                         ForEach(libraryEntries) { phrase in
                             Button(phrase.label) {
-                                setMappingPhraseText(phrase.insertionText, for: button, trigger: trigger)
+                                draft.wrappedValue.value.phraseText = phrase.insertionText
                             }
                         }
                     }
@@ -1134,7 +761,7 @@ extension SettingsView {
             TextEditor(
                 text: Binding(
                     get: { configured.phraseText ?? "" },
-                    set: { setMappingPhraseText($0, for: button, trigger: trigger) }
+                    set: { draft.wrappedValue.value.phraseText = $0 }
                 )
             )
             .scrollContentBackground(.hidden)
@@ -1174,7 +801,7 @@ extension SettingsView {
                 Spacer(minLength: 8)
 
                 Button(localization.text("common.action.clear")) {
-                    setMappingPhraseText(nil, for: button, trigger: trigger)
+                    draft.wrappedValue.value.phraseText = nil
                 }
                 .compatibilityButtonStyle(.standard)
                 .disabled(rawInput.isEmpty)
@@ -1201,85 +828,151 @@ extension SettingsView {
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    @ViewBuilder
-    private func inlineURLEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
-        configured: ConfiguredButtonAction
-    ) -> some View {
-        InlineURLEditor(
-            button: button,
-            trigger: trigger,
-            configured: configured,
-            openURLTestFeedback: $openURLTestFeedback,
-            setURLString: { setMappingURLString($0, for: button, trigger: trigger) }
+    func mappingParameterEditor(_ initial: MappingDraft) -> some View {
+        let editor = model.mappingEditor
+        let binding = Binding<MappingDraft>(
+            get: { editor.draft?.id == initial.id ? (editor.draft ?? initial) : initial },
+            set: { if editor.draft?.id == initial.id { editor.draft = $0 } }
         )
-        .id(
-            "\(settings.selectedRemoteProfileID?.uuidString ?? "none")|" +
-            "\(editingApplicationBundleID ?? "none")|" +
-            "\(button.rawValue)|\(trigger.rawValue)"
-        )
-    }
-
-    @ViewBuilder
-    private func customApplicationEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
-        configured: ConfiguredButtonAction
-    ) -> some View {
-        CustomApplicationEditorSection(
-            settings: settings,
-            configured: configured,
-            onSelectProfile: { profileID in
-                setMappingApplicationProfileID(profileID, for: button, trigger: trigger)
-            },
-            onAddApp: {
-                chooseCustomApplication(for: button, trigger: trigger)
-            }
-        )
-    }
-
-    private func holdRepeatSection(
-        button: RemoteButton,
-        isSelected: Bool
-    ) -> some View {
-        Button {
-            setMappingAction(.repeatSingleClick, for: button, trigger: .longPress)
-            shortcutCaptureTarget = nil
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    Text(localization.text("action.repeat_single_click"))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    Spacer(minLength: 0)
+        let draft = binding.wrappedValue
+        let action = draft.value.action
+        let target = draft.target
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Button {
+                    showMappingBrowser()
+                } label: {
+                    Label(localization.text("mapping.choose"), systemImage: "chevron.left")
                 }
-                Text(localization.text("button_mapping.hold_repeat.help"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
+                .buttonStyle(.link)
+                Text(action.displayName(using: localization)).font(.headline)
+                Spacer()
+                if draft.hasChanges || draft.original.action != action {
+                    Text(localization.text("mapping.pending")).foregroundStyle(.secondary)
+                }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                isSelected ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.035),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.18),
-                        lineWidth: isSelected ? 1.5 : 1
-                    )
+            ScrollView {
+                parameterFields(binding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(2)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Divider()
+            mappingDraftFooter(draft)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("button-mapping.hold-repeat")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .sheet(isPresented: Binding(
+            get: { shortcutCaptureTarget == target },
+            set: { if !$0 { shortcutCaptureTarget = nil } }
+        )) {
+            mappingShortcutRecorder(binding)
+        }
+    }
+
+    private func mappingDraftFooter(_ draft: MappingDraft) -> some View {
+        let editor = model.mappingEditor
+        let target = draft.target
+        let validated = draft.validatedValue(applications: settings.customApplicationProfiles)
+        let summary = draft.pendingApplication?.displayName ?? mappingActionSummary(
+            for: target.button, trigger: target.trigger, configuredAction: validated ?? draft.value, detailed: true
+        )
+        let title = target.button.displayName(using: localization) + " · " +
+            target.trigger.displayName(using: localization) + " → " + summary
+        return HStack(spacing: 10) {
+            if mappingSaveConflict {
+                Text(localization.text("mapping.conflict")).foregroundStyle(.orange)
+            } else {
+                Text(title)
+                    .lineLimit(2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(localization.text("common.action.cancel")) {
+                editor.draft = nil
+                showMappingBrowser()
+            }
+            .compatibilityButtonStyle(.standard)
+            Button(localization.text("mapping.apply")) {
+                guard let current = editor.draft, current.id == draft.id,
+                      current.apply(to: settings, bundleID: editingApplicationBundleID, target: mappingEditingTarget)
+                else {
+                    mappingSaveConflict = true
+                    return
+                }
+                resetMappingEditor()
+                openMappingEditor(target)
+                mappingAppliedID = UUID()
+            }
+            .compatibilityButtonStyle(.prominent)
+            .disabled(validated == nil || (!draft.hasChanges && draft.original.action == draft.value.action))
+            .accessibilityIdentifier("mapping.apply")
+        }
+    }
+
+    private func mappingShortcutRecorder(_ binding: Binding<MappingDraft>) -> some View {
+        let draft = binding.wrappedValue
+        let action = draft.value.action
+        let sequence = action == .customShortcutSequence
+        let second = sequence && shortcutCaptureSecondaryStep
+        return KeyboardShortcutEditor(
+            shortcut: second ? draft.value.secondaryShortcut : draft.value.shortcut,
+            purpose: .mapping,
+            deliveryMode: draft.value.effectiveShortcutDeliveryMode,
+            titleOverride: sequence ? localization.text(
+                second ? "shortcut_sequence.editor.second_title" : "shortcut_sequence.editor.first_title"
+            ) : nil,
+            allowsHIDCompatibleMode: !sequence,
+            onSelect: { shortcut, mode in
+                if second {
+                    binding.wrappedValue.value.secondaryShortcut = shortcut
+                } else {
+                    binding.wrappedValue.value.shortcut = shortcut
+                    binding.wrappedValue.value.shortcutDeliveryMode = !sequence && mode == .hidCompatible ? mode : nil
+                }
+                shortcutCaptureTarget = nil
+            }, onCancel: { shortcutCaptureTarget = nil }
+        )
+    }
+
+    @ViewBuilder
+    private func parameterFields(_ binding: Binding<MappingDraft>) -> some View {
+        let draft = binding.wrappedValue
+        let target = draft.target
+        switch draft.value.action {
+        case .customShortcut:
+            inlineShortcutEditor(button: target.button, trigger: target.trigger, configured: draft.value)
+        case .customShortcutSequence:
+            InlineShortcutSequenceEditor(
+                configured: draft.value,
+                chooseFirst: {
+                    shortcutCaptureSecondaryStep = false
+                    shortcutCaptureTarget = target
+                },
+                clearFirst: { binding.wrappedValue.value.shortcut = nil },
+                chooseSecond: {
+                    shortcutCaptureSecondaryStep = true
+                    shortcutCaptureTarget = target
+                },
+                clearSecond: { binding.wrappedValue.value.secondaryShortcut = nil },
+                customDelayDraft: binding.delayText,
+                parsedDelay: draft.parsedDelay
+            )
+        case .openURL:
+            InlineURLEditor(
+                button: target.button, trigger: target.trigger, configured: draft.value,
+                openURLTestFeedback: $openURLTestFeedback,
+                setURLString: { binding.wrappedValue.value.urlString = $0 }
+            )
+        case .textSnippet:
+            inlineTextSnippetEditor(binding)
+        case .openCustomApplication:
+            CustomApplicationEditorSection(
+                settings: settings, configured: draft.value, pendingApplication: draft.pendingApplication,
+                onSelectProfile: { id in
+                    if id != draft.pendingApplication?.id { binding.wrappedValue.pendingApplication = nil }
+                    binding.wrappedValue.value.applicationProfileID = id
+                },
+                onAddApp: { chooseCustomApplication(for: draft.id) }
+            )
+        default: EmptyView()
+        }
     }
 }

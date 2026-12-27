@@ -1,0 +1,135 @@
+import AppKit
+import Testing
+@testable import RemoteBuddy
+
+@Suite("Single button mapping editor")
+@MainActor
+struct MappingEditorTests {
+    private let key = ShortcutEditingTarget(button: .ok, trigger: .singleClick)
+
+    private func fixture(_ model: RemoteModel = .chromecastVoiceRemote) -> AppSettings {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: model)
+        settings.selectRemoteProfile(id)
+        return settings
+    }
+
+    private func draft(_ action: ButtonAction, in settings: AppSettings, bundle: String? = nil,
+                       target: ShortcutEditingTarget? = nil) throws -> MappingDraft {
+        let t = target ?? key
+        let current = bundle.map {
+            settings.applicationScopedAction(bundleID: $0, button: t.button, trigger: t.trigger)
+        } ?? settings.configuredBaseAction(for: t.button, trigger: t.trigger)
+        return MappingDraft(profileID: try #require(settings.selectedRemoteProfileID), bundleID: bundle,
+                            target: t, original: current, action: action)
+    }
+
+    @Test func browsingGroupsAndSearch() {
+        let localization = LocalizationStore(settings: fixture())
+        #expect(MappingActionFilter.allCases.count == 6)
+        let behaviors: Set<ButtonAction> = [.disabled, .directPassthrough, .repeatSingleClick]
+        #expect(Set(ButtonAction.allCases.filter { MappingActionFilter(action: $0) == nil }) == behaviors)
+        #expect(MappingActionFilter(action: .customShortcutSequence) == .shortcuts)
+        #expect(MappingActionFilter(action: .textSnippet) == .commonPhrases)
+        #expect(MappingActionFilter(action: .openFinder) == .applications)
+        #expect(MappingActionFilter(action: .volumeUp) == .systemAndMedia)
+        #expect(MappingActionFilter.matches(.commandReturn, query: "Cmd + Return", using: localization))
+        #expect(MappingActionFilter.matches(.commandPaste, query: "⌘V", using: localization))
+        #expect(!MappingActionFilter.matches(.commandCopy, query: "⌘V", using: localization))
+    }
+
+    @Test func cancelOrIncompleteSequencePreservesOriginalAndExport() throws {
+        let settings = fixture()
+        let before = settings.currentMappings
+        let session = MappingEditorSession()
+        session.draft = try draft(.customShortcutSequence, in: settings)
+        session.draft?.value.shortcut = CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V")
+        #expect(session.draft?.hasChanges == true)
+        #expect(session.draft?.apply(to: settings, bundleID: nil, target: key) == false)
+        session.draft = nil
+        #expect(settings.currentMappings == before)
+        #expect(try MappingBackupSnapshot(settings: settings).omittedBindings.isEmpty)
+    }
+
+    @Test func sequenceRequiresBothStepsAndValidDelay() throws {
+        let settings = fixture()
+        let target = ShortcutEditingTarget(button: .ok, trigger: .longPress)
+        var d = try draft(.customShortcutSequence, in: settings, target: target)
+        d.value.shortcut = CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V")
+        d.value.secondaryShortcut = CustomKeyboardShortcut(keyCode: 36, modifierFlags: .command, keyLabel: "Return")
+        for invalid in ["", "-1", "1.5", "5001", "foo"] {
+            d.delayText = invalid
+            #expect(!d.apply(to: settings, bundleID: nil, target: target))
+        }
+        for delay in [0, 350, 5000] {
+            d.delayText = String(delay)
+            #expect(d.validatedValue(applications: [])?.effectiveSecondaryShortcutDelayMs == delay)
+        }
+        d.delayText = "350"
+        #expect(d.apply(to: settings, bundleID: nil, target: target))
+        let saved = settings.configuredBaseAction(for: target.button, trigger: target.trigger)
+        #expect(saved == d.validatedValue(applications: []))
+        #expect(try MappingBackupSnapshot(settings: settings).omittedBindings.isEmpty)
+        #expect(try !draft(.customShortcutSequence, in: settings, target: target).hasChanges)
+    }
+
+    @Test func appDraftCannotCrossScopeGestureOrDevice() throws {
+        let settings = fixture()
+        let bundle = "example.editor"
+        settings.addApplicationButtonProfile(bundleID: bundle, name: "Editor")
+        var d = try draft(.textSnippet, in: settings, bundle: bundle)
+        d.value.phraseText = "  review\n"
+        #expect(!d.apply(to: settings, bundleID: nil, target: key))
+        #expect(!d.apply(to: settings, bundleID: bundle, target: .init(button: .ok, trigger: .doubleClick)))
+        #expect(!d.apply(to: settings, bundleID: bundle, target: .init(button: .up, trigger: .singleClick)))
+        let second = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(second)
+        #expect(!d.apply(to: settings, bundleID: bundle, target: key))
+        settings.selectRemoteProfile(d.profileID)
+        #expect(d.apply(to: settings, bundleID: bundle, target: key))
+        #expect(settings.applicationScopedAction(bundleID: bundle, button: .ok, trigger: .singleClick).phraseText == "  review\n")
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick) == d.original)
+        settings.clearApplicationOverride(bundleID: bundle, button: .ok, trigger: .singleClick)
+        #expect(settings.applicationScopedAction(bundleID: bundle, button: .ok, trigger: .singleClick) == d.original)
+    }
+
+    @Test func invalidParameterActionsNeverReplaceBinding() throws {
+        let settings = fixture()
+        for action in ButtonAction.allCases where action.hasMappingParameters {
+            var d = try draft(action, in: settings)
+            d.value.urlString = "not a URL"
+            d.value.phraseText = " \n "
+            d.value.applicationProfileID = UUID()
+            #expect(!d.apply(to: settings, bundleID: nil, target: key))
+            #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick) == d.original)
+        }
+    }
+
+    @Test func pendingApplicationIsStagedAndStaleDraftIsRejected() throws {
+        let settings = fixture()
+        var d = try draft(.openCustomApplication, in: settings)
+        let app = CustomApplicationProfile(displayName: "Editor", bundleIdentifier: "example.editor", applicationPath: "")
+        d.pendingApplication = app
+        d.value.applicationProfileID = app.id
+        #expect(settings.customApplicationProfile(id: app.id) == nil)
+        #expect(d.apply(to: settings, bundleID: nil, target: key))
+        #expect(settings.customApplicationProfile(id: app.id) == app)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).applicationProfileID == app.id)
+        #expect(!d.apply(to: settings, bundleID: nil, target: key))
+    }
+
+    @Test func passthroughAndSingleOnlyKeysBlockSecondaryWrites() throws {
+        let settings = fixture()
+        let target = ShortcutEditingTarget(button: .ok, trigger: .doubleClick)
+        var d = try draft(.openURL, in: settings, target: target)
+        d.value.urlString = "https://example.com"
+        settings.setBaseBinding(.init(action: .directPassthrough, shortcut: nil), for: .ok,
+                                trigger: .singleClick, profileID: d.profileID)
+        #expect(!d.apply(to: settings, bundleID: nil, target: target))
+        let g10 = fixture(.g10sProBT)
+        let back = ShortcutEditingTarget(button: .back, trigger: .doubleClick)
+        var other = try draft(.openURL, in: g10, target: back)
+        other.value.urlString = "https://example.com"
+        #expect(!other.apply(to: g10, bundleID: nil, target: back))
+    }
+}

@@ -165,6 +165,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     @Published var unavailableVoiceToolPrompt: VoiceToolUnavailablePrompt?
+    let mappingEditor = MappingEditorSession()
     @Published var requestedSettingsSection: SettingsSection?
 
     func isOnboardingControlSourceConnected(_ source: OnboardingControlSource) -> Bool {

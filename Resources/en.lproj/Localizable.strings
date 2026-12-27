@@ -197,7 +197,6 @@
 "shortcut_sequence.delay.label" = "Delay: %d ms";
 "shortcut_sequence.delay.none" = "Delay: 0 ms (Immediate)";
 "shortcut_sequence.delay.custom_label" = "Custom";
-"shortcut_sequence.delay.apply" = "Apply";
 "shortcut_sequence.delay.range_hint" = "0–5000 ms (0 ms runs Step 2 immediately after Step 1 releases)";
 "shortcut_sequence.not_configured" = "Not configured";
 "shortcut_sequence.incomplete_hint" = "Set both Step 1 and Step 2 shortcuts before this button can run.";
@@ -1019,20 +1018,15 @@
 
 "common_phrases.inserted" = "Phrase inserted.";
 
-"button_mapping.editor.confirm" = "Done";
 
-"button_mapping.action.restore_default" = "Restore This Trigger";
-"button_mapping.action.restore_default_help" = "Restore the factory default action for this trigger.";
 "button_mapping.action.restore_all_defaults" = "Restore Defaults";
-"button_mapping.restore_all.title" = "Restore Defaults";
-"button_mapping.restore_all.hint" = "Reset all single press, double press, long press, and custom shortcuts for the current remote to factory defaults.";
+"button_mapping.restore_all.title" = "Restore This Remote’s Global Mapping";
+"button_mapping.restore_all.hint" = "Clear custom global actions. App overrides that differ from the restored mapping will be kept.";
 "button_mapping.restore_all.confirm_title" = "Restore All Default Settings?";
-"button_mapping.restore_all.confirm_message" = "This will restore all button actions for the current remote to factory defaults, and custom shortcuts will be cleared. This action cannot be undone.";
+"button_mapping.restore_all.confirm_message" = "Restore this remote’s factory mapping. Inheriting apps will be affected. Matching overrides will become inherited. This cannot be undone.";
 "button_mapping.restore_all.confirm_action" = "Restore All Defaults";
 
-"button_mapping.action.not_set_help" = "This gesture performs no action. Other gestures for this button are unchanged. Select an action below to assign it again. Changes are saved automatically.";
 
-"button_mapping.action.clear" = "Clear Assignment";
 
 "common_phrases.character_count" = "%d/%d characters";
 "common_phrases.character_count_single" = "%d/%d character";
@@ -1073,7 +1067,7 @@
 "common_phrases.restore_clipboard_hint" = "Successful paste keeps the phrase on the clipboard. Restore the previous clipboard here; a newer copy is never overwritten.";
 
 "action.repeat_single_click" = "Hold to Repeat";
-"button_mapping.hold_repeat.help" = "Choose Hold to Repeat to repeat the single-press action after holding for about 0.35 seconds, stopping on release. Choose another action below to run it once on a long press. Double-press settings remain independent.";
+"button_mapping.hold_repeat.help" = "Hold for about 0.35 seconds to repeat the single press until released.";
 
 // Foreground application integration at voice start
 "application_integration.title" = "App Integrations";
@@ -1407,7 +1401,7 @@
 "button_mapping.app_scope.remove" = "Remove Application";
 "button_mapping.app_scope.remove_confirm.title" = "Remove Custom Buttons for This App?";
 "button_mapping.app_scope.remove_confirm.message" = "Custom button overrides for “%@” will be removed, and it will use this remote’s global mappings.";
-"button_mapping.app_scope.editing_hint" = "Overrides apply only while %@ is in front. Click “Restore This Trigger” to use the global mapping for that gesture.";
+"button_mapping.app_scope.editing_hint" = "Overrides apply while %@ is in front. Choose “Use Global” to remove a gesture override.";
 "button_mapping.copy.action" = "Copy to…";
 "button_mapping.copy.confirm.action" = "Copy & Overwrite";
 "button_mapping.copy.confirm.default_title" = "Copy Global Mapping to “%@”?";
@@ -1617,3 +1611,42 @@
 "backup.save" = "Save As…";
 "backup.import_n" = "Import Selected (%@)";
 "backup.export_n" = "Export Selected (%@)";
+
+"mapping.filter.basicKeys" = "Keyboard & Editing";
+"mapping.filter.shortcuts" = "Shortcuts";
+"mapping.filter.voice" = "Voice Control";
+"mapping.filter.commonPhrases" = "Text & Phrases";
+"mapping.filter.applications" = "Apps & Links";
+"mapping.filter.systemAndMedia" = "System & Media";
+"mapping.group.input" = "Input & Confirmation";
+"mapping.group.editing" = "Editing";
+"mapping.group.window" = "Windows & Tabs";
+"mapping.group.navigation" = "Navigation & Scrolling";
+"mapping.group.system" = "Desktop & System";
+"mapping.group.media" = "Playback & Volume";
+"mapping.search" = "Find an action or shortcut";
+"mapping.empty" = "No matching actions";
+"mapping.choose" = "Choose Action";
+"mapping.discard.title" = "Discard unapplied changes?";
+"mapping.discard.detail" = "The current mapping will stay in effect.";
+"mapping.continue" = "Keep Editing";
+"mapping.discard" = "Discard Changes";
+"mapping.overview" = "Overview";
+"mapping.override" = "App Override";
+"mapping.inherited" = "Inherited";
+"mapping.inherit" = "Use Global";
+"mapping.factory" = "Restore Factory Action";
+"mapping.run" = "Run Action";
+"mapping.disabled" = "No Action";
+"mapping.blocked" = "Bypassed";
+"mapping.retained" = "Retained mapping";
+"mapping.editSingle" = "Edit Single Press";
+"mapping.pending" = "Not Applied";
+"mapping.conflict" = "The mapping changed. Reopen this gesture.";
+"mapping.apply" = "Apply";
+"mapping.removeFirst" = "Clear Step 1";
+"mapping.removeSecond" = "Clear Step 2";
+"mapping.invalidDelay" = "Invalid delay";
+"mapping.key" = "Button";
+"mapping.behavior" = "Gesture behavior";
+"mapping.applied" = "Applied";

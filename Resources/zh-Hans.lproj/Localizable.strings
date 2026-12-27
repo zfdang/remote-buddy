@@ -197,7 +197,6 @@
 "shortcut_sequence.delay.label" = "间隔延迟：%d ms";
 "shortcut_sequence.delay.none" = "间隔延迟：0 ms（立即执行）";
 "shortcut_sequence.delay.custom_label" = "自定义";
-"shortcut_sequence.delay.apply" = "应用";
 "shortcut_sequence.delay.range_hint" = "范围 0–5000 ms（0 ms 表示第一步松开后立即执行第二步）";
 "shortcut_sequence.not_configured" = "未设置快捷键";
 "shortcut_sequence.incomplete_hint" = "请分别设置第一步和第二步快捷键，两步都录入后按键才会生效。";
@@ -1021,20 +1020,15 @@
 
 "common_phrases.inserted" = "常用语已插入。";
 
-"button_mapping.editor.confirm" = "完成";
 
-"button_mapping.action.restore_default" = "恢复此项默认";
-"button_mapping.action.restore_default_help" = "将当前触发条件的动作恢复为出厂默认设置。";
 "button_mapping.action.restore_all_defaults" = "恢复全部默认";
-"button_mapping.restore_all.title" = "恢复默认设置";
-"button_mapping.restore_all.hint" = "将当前遥控器的所有按键单击、双击、长按及自定义快捷键全部恢复为出厂默认设置。";
+"button_mapping.restore_all.title" = "恢复此遥控器的全局映射";
+"button_mapping.restore_all.hint" = "清除全局自定义动作。与重置后全局映射不同的应用专属设置会保留。";
 "button_mapping.restore_all.confirm_title" = "确认恢复所有默认设置？";
-"button_mapping.restore_all.confirm_message" = "此操作将把当前遥控器的所有按键动作恢复为出厂默认设置，已录入的自定义快捷键将被清空。此操作无法撤销。";
+"button_mapping.restore_all.confirm_message" = "当前遥控器的全局映射将恢复为出厂设置。沿用全局的应用也会受影响，与新全局值相同的专属设置会转为继承。此操作无法撤销。";
 "button_mapping.restore_all.confirm_action" = "恢复全部默认";
 
-"button_mapping.action.not_set_help" = "当前手势不执行任何动作；这个按键的其他手势不受影响。选择下方动作即可重新设置。修改会自动保存。";
 
-"button_mapping.action.clear" = "清除设置";
 
 "common_phrases.character_count" = "%d/%d 个字符";
 "common_phrases.character_count_single" = "%d/%d 个字符";
@@ -1075,7 +1069,7 @@
 "common_phrases.restore_clipboard_hint" = "粘贴提交后短语保留在剪贴板中。可在此恢复原剪贴板；不会覆盖后来复制的内容。";
 
 "action.repeat_single_click" = "持续连发";
-"button_mapping.hold_repeat.help" = "长按选择「持续连发」时，按住约 0.35 秒后重复执行单击动作，松开即停止。也可以选择下方其他动作，长按时只执行一次；双击设置不受影响。";
+"button_mapping.hold_repeat.help" = "按住约 0.35 秒后重复执行单击动作，松开即停止。";
 
 // Foreground application integration at voice start
 "application_integration.title" = "应用集成";
@@ -1409,7 +1403,7 @@
 "button_mapping.app_scope.remove" = "移除此应用";
 "button_mapping.app_scope.remove_confirm.title" = "确认移除此应用的专属按键？";
 "button_mapping.app_scope.remove_confirm.message" = "将移除「%@」的专属按键配置，该应用会恢复沿用此遥控器的全局映射。";
-"button_mapping.app_scope.editing_hint" = "专属按键仅在「%@」位于前台时生效。点击「恢复此项默认」可让该手势沿用全局映射。";
+"button_mapping.app_scope.editing_hint" = "专属按键仅在「%@」位于前台时生效。选择「沿用全局」可移除单个手势的专属设置。";
 "button_mapping.copy.action" = "复制到…";
 "button_mapping.copy.confirm.action" = "确认覆盖";
 "button_mapping.copy.confirm.default_title" = "复制全局映射到「%@」？";
@@ -1619,3 +1613,42 @@
 "backup.save" = "选择保存位置…";
 "backup.import_n" = "导入所选（%@）";
 "backup.export_n" = "导出所选（%@）";
+
+"mapping.filter.basicKeys" = "键盘与编辑";
+"mapping.filter.shortcuts" = "快捷键";
+"mapping.filter.voice" = "语音控制";
+"mapping.filter.commonPhrases" = "文本与常用语";
+"mapping.filter.applications" = "启动与链接";
+"mapping.filter.systemAndMedia" = "系统与媒体";
+"mapping.group.input" = "输入与确认";
+"mapping.group.editing" = "编辑";
+"mapping.group.window" = "窗口与标签页";
+"mapping.group.navigation" = "方向与滚动";
+"mapping.group.system" = "桌面与系统";
+"mapping.group.media" = "播放与音量";
+"mapping.search" = "查找动作名称或快捷键";
+"mapping.empty" = "没有匹配的动作";
+"mapping.choose" = "选择动作";
+"mapping.discard.title" = "放弃未应用的修改？";
+"mapping.discard.detail" = "原来的按键设置将继续生效。";
+"mapping.continue" = "继续编辑";
+"mapping.discard" = "放弃修改";
+"mapping.overview" = "按键图";
+"mapping.override" = "应用专属";
+"mapping.inherited" = "沿用全局";
+"mapping.inherit" = "沿用全局";
+"mapping.factory" = "恢复出厂动作";
+"mapping.run" = "执行动作";
+"mapping.disabled" = "不执行";
+"mapping.blocked" = "直通中";
+"mapping.retained" = "已保留的设置";
+"mapping.editSingle" = "前往单击设置";
+"mapping.pending" = "尚未应用";
+"mapping.conflict" = "原配置已更改，请重新打开此手势。";
+"mapping.apply" = "应用";
+"mapping.removeFirst" = "移除第一步";
+"mapping.removeSecond" = "移除第二步";
+"mapping.invalidDelay" = "间隔无效";
+"mapping.key" = "按键";
+"mapping.behavior" = "手势行为";
+"mapping.applied" = "已应用";

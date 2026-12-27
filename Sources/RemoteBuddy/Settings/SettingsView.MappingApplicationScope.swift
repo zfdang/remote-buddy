@@ -26,8 +26,29 @@ extension SettingsView {
         }
     }
 
-    var mappingApplicationScopeBar: some View {
+    var mappingScopePicker: some View {
         let profiles = settings.sortedApplicationButtonProfiles
+        return Picker(localization.text("button_mapping.app_scope.title"), selection: Binding<String?>(
+            get: { editingApplicationBundleID },
+            set: { selectMappingApplication($0) }
+        )) {
+            Text(localization.text("button_mapping.app_scope.all_apps")).tag(Optional<String>.none)
+            if !profiles.isEmpty { Divider() }
+            ForEach(profiles, id: \.bundleID) { entry in
+                Text(ApplicationButtonProfiles.displayName(
+                    bundleID: entry.bundleID,
+                    profile: entry.profile
+                ))
+                .tag(Optional(entry.bundleID))
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .frame(maxWidth: 220)
+        .accessibilityIdentifier("mapping.app-scope.picker")
+    }
+
+    var mappingApplicationScopeBar: some View {
         let bundleID = editingApplicationBundleID
         let copyTargets = sameModelCopyTargets
         let runningApps = ApplicationButtonProfiles.runningApplications(
@@ -38,24 +59,7 @@ extension SettingsView {
                 HStack(alignment: .center, spacing: 12) {
                     Text(localization.text("button_mapping.app_scope.title"))
                         .font(.system(size: 13, weight: .semibold))
-                    Picker("", selection: Binding<String?>(
-                        get: { editingApplicationBundleID },
-                        set: { selectMappingApplication($0) }
-                    )) {
-                        Text(localization.text("button_mapping.app_scope.all_apps")).tag(Optional<String>.none)
-                        if !profiles.isEmpty { Divider() }
-                        ForEach(profiles, id: \.bundleID) { entry in
-                            Text(ApplicationButtonProfiles.displayName(
-                                bundleID: entry.bundleID,
-                                profile: entry.profile
-                            ))
-                            .tag(Optional(entry.bundleID))
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: 220)
-                    .accessibilityIdentifier("mapping.app-scope.picker")
+                    mappingScopePicker
 
                     Menu {
                         Button {
@@ -288,10 +292,9 @@ extension SettingsView {
     }
 
     func selectMappingApplication(_ bundleID: String?) {
+        guard leaveMappingEditor() else { return }
         mappingApplicationBundleID = bundleID
-        mappingEditingTarget = nil
-        shortcutCaptureTarget = nil
-        mappingActionFilter = .basicKeys
+        if let target = mappingEditingTarget { openMappingEditor(target) }
         mappingCopyFeedback = nil
     }
 

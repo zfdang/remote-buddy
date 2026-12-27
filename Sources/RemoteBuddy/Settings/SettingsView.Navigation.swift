@@ -96,6 +96,10 @@ extension SettingsView {
     }
 
     func selectSection(_ section: SettingsSection) {
+        if selectedSection == .mapping, section != .mapping {
+            guard leaveMappingEditor() else { return }
+            mappingEditingTarget = nil
+        }
         selectedSection = section
         if SettingsPageBehavior.marksUpdateAsSeen(whenSelecting: section) {
             updateInformation.markAvailableUpdateSeen()

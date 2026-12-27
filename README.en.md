@@ -52,6 +52,10 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 <img src="pages/assets/screenshots/mapping-en.jpg" alt="Default single-click, double-click and long-press actions for G9N9N across all apps" width="640">
 
+Choose a remote and mapping scope, then click a gesture on the remote diagram to edit that button. Use ⌘F in the action browser to search across categories by name or shortcut. Simple actions such as Return or Copy take effect immediately. For custom shortcuts, sequences, fixed text, URLs and custom apps, click **Apply** to replace the existing mapping.
+
+In an app profile, **Use Global** removes the override for that gesture. Choose **No Action** to suppress an inherited action in that app. On supported buttons, single-press passthrough suspends double and long presses. Their saved assignments resume when you turn off passthrough.
+
 ## What can it do?
 
 - **Pick up the remote and speak.** Dictate with your preferred input method or voice tool while you lean back, step away from your desk, or speak softly into the remote. On a G9N9N, tap once to start hands-free dictation and tap again to stop. You can also hold to talk and release to stop.

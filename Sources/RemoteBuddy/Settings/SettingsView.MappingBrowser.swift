@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension SettingsView {
-    func mappingActionBrowser(_ target: ShortcutEditingTarget) -> some View {
+    func mappingActionBrowser(_ target: ShortcutEditingTarget, draft: MappingDraft?) -> some View {
         let selected = mappingConfiguration(for: target.button, trigger: target.trigger).action
         let query = mappingSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let actions = ButtonAction.pickerActions(
@@ -44,12 +44,13 @@ extension SettingsView {
                     ForEach(MappingActionFilter.allCases) { filter in
                         let active = query.isEmpty && mappingActionFilter == filter
                         Button {
-                            mappingActionFilter = filter
-                            mappingSearch = ""
+                            selectMappingCategory(filter, target: target)
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: filter.icon).frame(width: 17)
                                 Text(localization.text(filter.localizationKey))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.88)
                                 Spacer(minLength: 0)
                                 if active { Image(systemName: "chevron.right").font(.caption) }
                             }
@@ -79,8 +80,13 @@ extension SettingsView {
                                 if !query.isEmpty {
                                     Text(localization.text(filter.localizationKey)).font(.headline)
                                 }
-                                actionChoices(target, filter: filter, actions: matches, selected: selected,
-                                              grouped: query.isEmpty)
+                                if query.isEmpty {
+                                    mappingCategoryContent(target, filter: filter, actions: matches,
+                                                           selected: selected, draft: draft)
+                                } else {
+                                    actionChoices(target, filter: filter, actions: matches, selected: selected,
+                                                  grouped: false)
+                                }
                             }
                         }
                     }
@@ -96,6 +102,27 @@ extension SettingsView {
                 Text(localization.text("button_mapping.double_click.effect")).font(.callout).foregroundStyle(.secondary)
             } else if target.trigger == .longPress && selected != .disabled && selected != .repeatSingleClick {
                 Text(localization.text("button_mapping.long_press.effect")).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func mappingCategoryContent(_ target: ShortcutEditingTarget, filter: MappingActionFilter,
+                                        actions: [ButtonAction], selected: ButtonAction, draft: MappingDraft?) -> some View {
+        let highlighted = draft?.value.action ?? selected
+        // Keep the custom app control and its panel together above the installed apps.
+        if filter == .applications {
+            actionChoices(target, filter: filter, actions: [.openCustomApplication], selected: highlighted, grouped: true)
+        } else if filter != .links || draft == nil {
+            actionChoices(target, filter: filter, actions: actions, selected: highlighted, grouped: true)
+        }
+        if let draft {
+            mappingParameterEditor(draft).id(draft.id)
+        }
+        if filter == .applications {
+            let presets = actions.filter { $0 != .openCustomApplication }
+            if !presets.isEmpty {
+                actionChoices(target, filter: filter, actions: presets, selected: highlighted, grouped: true)
             }
         }
     }

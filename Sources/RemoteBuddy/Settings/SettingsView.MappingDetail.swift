@@ -40,10 +40,34 @@ extension SettingsView {
         openURLTestFeedback = nil
     }
 
+    func selectMappingCategory(_ filter: MappingActionFilter, target: ShortcutEditingTarget) {
+        let saved = mappingConfiguration(for: target.button, trigger: target.trigger).action
+        if mappingActionFilter != filter {
+            guard model.mappingEditor.confirmDiscard(using: localization) else { return }
+            model.mappingEditor.draft = nil
+            mappingSaveConflict = false
+            openURLTestFeedback = nil
+            mappingActionFilter = filter
+        }
+        mappingSearch = ""
+        mappingSearchFocused = false
+        if model.mappingEditor.draft == nil, let action = filter.panelAction(saved: saved) {
+            beginDraft(action, target: target)
+        }
+    }
+
     func chooseMappingAction(_ action: ButtonAction, target: ShortcutEditingTarget) {
-        guard mappingEditingTarget == target, !passthroughBlocks(target),
-              model.mappingEditor.confirmDiscard(using: localization) else { return }
+        guard mappingEditingTarget == target, !passthroughBlocks(target) else { return }
+        if model.mappingEditor.draft?.value.action == action {
+            mappingSearch = ""
+            mappingSearchFocused = false
+            return
+        }
+        guard model.mappingEditor.confirmDiscard(using: localization) else { return }
         if action.hasMappingParameters {
+            mappingSearch = ""
+            mappingSearchFocused = false
+            mappingActionFilter = MappingActionFilter(action: action) ?? .basicKeys
             beginDraft(action, target: target)
         } else {
             saveMappingBinding(.init(action: action, shortcut: nil), button: target.button, trigger: target.trigger)
@@ -290,11 +314,7 @@ extension SettingsView {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("mapping.disabled.note")
                 case .actions:
-                    mappingActionBrowser(target)
-                case .parameters:
-                    if let draft {
-                        mappingParameterEditor(draft).id(draft.id)
-                    }
+                    mappingActionBrowser(target, draft: draft)
                 case .passthrough:
                     Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "info.circle")
                 case .repeatClick:
@@ -308,22 +328,24 @@ extension SettingsView {
         .padding(AppTheme.contentPadding)
         .onExitCommand {
             if shortcutCaptureTarget != nil { return }
-            if model.mappingEditor.draft != nil {
-                showMappingBrowser()
-            } else if !mappingSearch.isEmpty {
+            if !mappingSearch.isEmpty {
                 mappingSearch = ""
+            } else if let draft = model.mappingEditor.draft, draft.isPending {
+                if model.mappingEditor.confirmDiscard(using: localization) { cancelMappingDraft(draft) }
             } else if leaveMappingEditor() {
                 mappingEditingTarget = nil
             }
         }
     }
 
-    func showMappingBrowser() {
-        guard model.mappingEditor.confirmDiscard(using: localization) else { return }
+    func cancelMappingDraft(_ draft: MappingDraft) {
+        guard model.mappingEditor.draft?.id == draft.id else { return }
         model.mappingEditor.draft = nil
-        mappingBrowsing = true
         mappingSaveConflict = false
         openURLTestFeedback = nil
+        let filter = mappingActionFilter == .links && draft.original.action != .openURL
+            ? MappingActionFilter(action: draft.original.action) ?? .basicKeys : mappingActionFilter
+        selectMappingCategory(filter, target: draft.target)
     }
 }
 

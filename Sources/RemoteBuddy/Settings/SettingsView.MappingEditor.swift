@@ -671,7 +671,7 @@ extension SettingsView {
                         onSelect(action)
                     } label: {
                         MappingActionLabel(
-                            title: action.displayName(using: localization) + (action.hasMappingParameters ? "…" : "") +
+                            title: action.displayName(using: localization) +
                                 (unavailableApplication
                                     ? localization.text("common.suffix.not_installed")
                                     : ""),
@@ -835,30 +835,15 @@ extension SettingsView {
             set: { if editor.draft?.id == initial.id { editor.draft = $0 } }
         )
         let draft = binding.wrappedValue
-        let action = draft.value.action
         let target = draft.target
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                Button {
-                    showMappingBrowser()
-                } label: {
-                    Label(localization.text("mapping.choose"), systemImage: "chevron.left")
-                }
-                .buttonStyle(.link)
-                Text(action.displayName(using: localization)).font(.headline)
-                Spacer()
-                if draft.hasChanges || draft.original.action != action {
-                    Text(localization.text("mapping.pending")).foregroundStyle(.secondary)
-                }
+        return VStack(alignment: .leading, spacing: 10) {
+            parameterFields(binding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if draft.isPending || mappingSaveConflict {
+                mappingDraftFooter(draft)
             }
-            ScrollView {
-                parameterFields(binding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(2)
-            }
-            Divider()
-            mappingDraftFooter(draft)
         }
+        .accessibilityIdentifier("mapping.inlineParameters")
         .sheet(isPresented: Binding(
             get: { shortcutCaptureTarget == target },
             set: { if !$0 { shortcutCaptureTarget = nil } }
@@ -880,14 +865,13 @@ extension SettingsView {
             if mappingSaveConflict {
                 Text(localization.text("mapping.conflict")).foregroundStyle(.orange)
             } else {
-                Text(title)
+                Text(localization.text("mapping.pending") + " · " + title)
                     .lineLimit(2)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             Button(localization.text("common.action.cancel")) {
-                editor.draft = nil
-                showMappingBrowser()
+                cancelMappingDraft(draft)
             }
             .compatibilityButtonStyle(.standard)
             Button(localization.text("mapping.apply")) {
@@ -901,7 +885,7 @@ extension SettingsView {
                 openMappingEditor(target)
             }
             .compatibilityButtonStyle(.prominent)
-            .disabled(validated == nil || (!draft.hasChanges && draft.original.action == draft.value.action))
+            .disabled(validated == nil || !draft.isPending)
             .accessibilityIdentifier("mapping.apply")
         }
     }

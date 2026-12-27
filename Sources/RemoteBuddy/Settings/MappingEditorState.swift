@@ -4,11 +4,10 @@ import Observation
 /// The segmented control and its content must always describe the same behavior.
 /// A nil selection is the “Run Action” segment, including an uncommitted edit.
 enum MappingEditorPane: Equatable {
-    case actions, parameters, passthrough, repeatClick, disabled
+    case actions, passthrough, repeatClick, disabled
 
     init(saved: ButtonAction, browsing: Bool, hasDraft: Bool) {
-        if hasDraft { self = .parameters }
-        else if browsing { self = .actions }
+        if hasDraft || browsing { self = .actions }
         else {
             switch saved {
             case .disabled: self = .disabled
@@ -21,7 +20,7 @@ enum MappingEditorPane: Equatable {
 
     var selection: ButtonAction? {
         switch self {
-        case .actions, .parameters: nil
+        case .actions: nil
         case .disabled: .disabled
         case .passthrough: .directPassthrough
         case .repeatClick: .repeatSingleClick
@@ -60,6 +59,13 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
             if action.presetApplication != nil { self = .applications }
             else { self = action.category == .systemAndMedia ? .systemAndMedia : .basicKeys }
         }
+    }
+
+    /// Reopen a saved form when returning to its category. Links have only one action.
+    func panelAction(saved: ButtonAction) -> ButtonAction? {
+        if self == .links { return .openURL }
+        guard saved.hasMappingParameters, MappingActionFilter(action: saved) == self else { return nil }
+        return saved
     }
 
     static func groupKey(for action: ButtonAction) -> String {
@@ -128,6 +134,8 @@ struct MappingDraft: Identifiable {
         else { return nil }
         return n
     }
+
+    var isPending: Bool { hasChanges || value.action != original.action }
 
     var hasChanges: Bool {
         let baseline = original.action == value.action ? original : .init(action: value.action, shortcut: nil)

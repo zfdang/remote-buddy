@@ -36,10 +36,26 @@ struct MappingEditorTests {
             #expect(browsing == .actions)
             #expect(browsing.selection == nil)
             let draft = MappingEditorPane(saved: action, browsing: true, hasDraft: true)
-            #expect(draft == .parameters)
+            #expect(draft == .actions)
             #expect(draft.selection == nil)
         }
         #expect(MappingEditorPane(saved: .returnKey, browsing: false, hasDraft: false) == .actions)
+    }
+
+    @Test func parameterActionsKeepTheBrowserAndReopenOnlyInTheirOwnCategory() throws {
+        let settings = fixture()
+        for action in ButtonAction.allCases.filter({ $0.hasMappingParameters }) {
+            let filter = try #require(MappingActionFilter(action: action))
+            #expect(filter.panelAction(saved: action) == action)
+            #expect(MappingActionFilter.basicKeys.panelAction(saved: action) == nil)
+            let d = try draft(action, in: settings)
+            #expect(!d.hasChanges)
+            #expect(d.isPending == (action != d.original.action))
+            #expect(MappingEditorPane(saved: .disabled, browsing: false, hasDraft: true) == .actions)
+        }
+        #expect(MappingActionFilter.links.panelAction(saved: .returnKey) == .openURL)
+        #expect(MappingActionFilter.applications.panelAction(saved: .openFinder) == nil)
+        #expect(MappingActionFilter.shortcuts.panelAction(saved: .openURL) == nil)
     }
 
     @Test func browsingGroupsAndSearch() {

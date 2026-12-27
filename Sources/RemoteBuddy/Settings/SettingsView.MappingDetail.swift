@@ -200,8 +200,6 @@ extension SettingsView {
                 .font(.headline)
             Text(localization.text("button_mapping.hold_repeat.help"))
         }
-        Button(localization.text("mapping.choose")) { mappingBrowsing = true }
-            .compatibilityButtonStyle(.standard)
     }
 
     private func blockedDetails(_ target: ShortcutEditingTarget) -> some View {

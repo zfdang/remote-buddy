@@ -647,11 +647,15 @@ extension BridgeAppModel {
         }
         let id = UUID()
         voiceSession.pendingKeyRelease = (id, deviceIdentifier)
-        let maximumDelay = max(0.75, audio.output.pendingPlaybackDuration + 0.75)
+        let trailingSilenceDuration = VirtualAudioOutput.voiceStopTrailingSilenceDuration
+        let maximumDelay = max(0.75, audio.output.pendingPlaybackDuration + trailingSilenceDuration + 0.75)
         AppLogger.shared.write("VOICE HOLD playback_stop id=\(id) phase=requested timeout_ms=\(Int(maximumDelay * 1_000))")
         let drain = drainAudio ?? { [weak self] delay, completion in
             self?.audio.output.endSessionAfterDraining(
-                source: "voice_hold", maximumDelay: delay, completion: completion
+                source: "voice_hold",
+                maximumDelay: delay,
+                trailingSilenceDuration: trailingSilenceDuration,
+                completion: completion
             )
         }
         drain(maximumDelay) { [weak self] outcome in

@@ -686,4 +686,96 @@ struct VoicePlaybackCapacityTests {
         #expect(capturedLogs.contains { $0.contains("AUDIO DRAIN") && $0.contains("driver_queued=0") })
         #expect(capturedLogs.contains { $0.contains("AUDIO DRAIN") && $0.contains("driver_drain_timeout") })
     }
+
+    @Test func trailingSilenceDelaysDrainAndPushesZeroFramesWithoutChangingVoiceCounters() async {
+        let device = AudioDeviceInfo(
+            id: 42,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        let transport = RecordingMockTransport(device: device)
+        let clock = ManualClock()
+        let queue = DispatchQueue(label: "test.audio.output.trailing-silence")
+        var logs: [String] = []
+        let logLock = NSLock()
+        let output = VirtualAudioOutput(
+            logger: { message in
+                logLock.lock()
+                logs.append(message)
+                logLock.unlock()
+            },
+            uptime: { clock.current() },
+            engineQueue: queue,
+            transport: transport
+        )
+
+        let ready = await withCheckedContinuation { continuation in
+            output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+        }
+        #expect(ready)
+
+        // 1. Voice chunk still in flight when drain starts with trailing silence.
+        #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 1))
+        queue.sync {}
+        let firstDone = ManualCounter()
+        output.endSessionAfterDraining(
+            source: "voice_hold",
+            maximumDelay: nil,
+            trailingSilenceDuration: VirtualAudioOutput.voiceStopTrailingSilenceDuration
+        ) { _ in
+            firstDone.increment()
+        }
+        queue.sync {}
+
+        // After voice chunk (640 lead + 320 voice = 60 ms) finishes, trailing silence keeps drain open.
+        clock.advance(by: 0.045)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        clock.advance(by: 0.040)
+        queue.sync { output.pumpPacerOnEngineQueue() }
+        #expect(firstDone.current == 0)
+        #expect(output.diagnosticSnapshot(deliveryGeneration: 1).pendingSamples == 0)
+        #expect(output.diagnosticSnapshot(deliveryGeneration: 1).counters.playedSamples == 320)
+
+        // Step the 20 ms pacer through the 160 ms trailing silence window.
+        for _ in 0..<12 {
+            clock.advance(by: 0.020)
+            queue.sync { output.pumpPacerOnEngineQueue() }
+        }
+        #expect(firstDone.current == 1)
+        #expect(output.pendingPlaybackDuration == 0)
+        let expectedTrailingSamples = Int((VirtualAudioOutput.voiceStopTrailingSilenceDuration * 16_000).rounded())
+        #expect(transport.totalPushedSamples == 640 + 320 + expectedTrailingSamples)
+        let snapshot1 = output.diagnosticSnapshot(deliveryGeneration: 1)
+        #expect(snapshot1.counters.scheduledSamples == 320)
+        #expect(snapshot1.counters.playedSamples == 320)
+        #expect(snapshot1.counters.interruptedSamples == 0)
+
+        // Verify the final trailing chunks pushed to the driver are pure silence.
+        let trailingChunks = transport.pushedChunks.suffix(expectedTrailingSamples / 320)
+        #expect(trailingChunks.allSatisfy { chunk in chunk.allSatisfy { $0 == 0 } })
+
+        // 2. Voice buffers already drained before stop arrives: trailing silence still delays completion.
+        let pushedBeforeSecond = transport.totalPushedSamples
+        let secondDone = ManualCounter()
+        output.endSessionAfterDraining(
+            source: "voice_tap",
+            maximumDelay: nil,
+            trailingSilenceDuration: VirtualAudioOutput.voiceStopTrailingSilenceDuration
+        ) { _ in
+            secondDone.increment()
+        }
+        queue.sync {}
+        #expect(secondDone.current == 0)
+        for _ in 0..<12 {
+            clock.advance(by: 0.020)
+            queue.sync { output.pumpPacerOnEngineQueue() }
+        }
+        #expect(secondDone.current == 1)
+        #expect(transport.totalPushedSamples == pushedBeforeSecond + expectedTrailingSamples)
+
+        logLock.lock()
+        let capturedLogs = logs
+        logLock.unlock()
+        #expect(capturedLogs.contains { $0.contains("AUDIO DRAIN") && $0.contains("trailing_silence_ms=160") })
+    }
 }

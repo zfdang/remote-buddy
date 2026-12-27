@@ -112,10 +112,12 @@ extension BridgeAppModel {
                     completion()
                     return
                 }
+                let trailingSilenceDuration = VirtualAudioOutput.voiceStopTrailingSilenceDuration
                 self.audio.output.endSessionAfterDraining(
                     source: "voice_tap",
                     operationID: operationID,
-                    maximumDelay: self.audio.output.pendingPlaybackDuration + 0.75
+                    maximumDelay: self.audio.output.pendingPlaybackDuration + trailingSilenceDuration + 0.75,
+                    trailingSilenceDuration: trailingSilenceDuration
                 ) { outcome in
                     AppLogger.shared.write(
                         "VOICE TAP playback_stop operation_id=\(operationID) " +

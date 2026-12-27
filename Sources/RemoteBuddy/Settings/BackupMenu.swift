@@ -113,8 +113,19 @@ struct BackupMenu: View {
     }
 
     private func open(_ operation: BackupOperation) {
-        do { session = try BackupSession(operation: operation, settings: settings, store: store, scope: scope) }
-        catch { failedToOpen = true }
+        do {
+            let created = try BackupSession(operation: operation, settings: settings, store: store, scope: scope)
+            session = created
+            AppLogger.shared.write(
+                "BACKUP operation_id=\(created.operationID) kind=\(created.kind.rawValue) op=\(operation.logName) model=\(created.target.model.backupModelName) phase=opened"
+            )
+        } catch {
+            let reason = (error as? BackupError)?.logReason ?? "invalid"
+            AppLogger.shared.write(
+                "BACKUP kind=\(store == nil ? "mappings" : "phrases") op=\(operation.logName) phase=failed result=failed reason=\(reason)"
+            )
+            failedToOpen = true
+        }
     }
 }
 
@@ -234,6 +245,10 @@ struct BackupSheet: View {
             if !selected.isEmpty {
                 Text(message(importing ? (global ? "backup.global_hint" : "backup.apps_hint") : (global ? "backup.with_global" : "backup.only_apps")))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if !importing, let omitted = session.mappings?.omittedBindings(for: selected), !omitted.isEmpty {
+                Label(message("backup.omitted_incomplete", String(omitted.count)), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if importing && !selected.isEmpty {
                 DisclosureGroup(message("backup.changes"), isExpanded: $expanded) {
@@ -431,6 +446,7 @@ struct BackupSheet: View {
         if let archive = session.archive { merge = try PhraseMerge(file, into: archive, model: session.target.model) }
         incoming = file
         errorText = nil
+        log("previewed", bytes: data.count, scopes: file.scopes?.count)
     }
 
     private func proceed() {
@@ -447,6 +463,7 @@ struct BackupSheet: View {
                 board.clearContents()
                 guard board.setString(shareJSON, forType: .string),
                       NSWorkspace.shared.open(url) else { throw BackupError.save }
+                log("completed", result: "shared", bytes: shareJSON.utf8.count, scopes: session.mappings != nil ? selected.count : nil)
                 dismiss()
             } else if importing {
                 if let store, let merge {
@@ -455,21 +472,34 @@ struct BackupSheet: View {
                 } else if let mappings = session.mappings, let incoming {
                     try mappings.apply(incoming, selected: selected, to: settings)
                 } else { throw BackupError.invalid }
+                log("completed", result: "imported", scopes: session.mappings != nil ? selected.count : nil)
                 onImport()
                 completed = true
             } else {
                 let file = try session.outgoing(selected: selected)
                 let data = try file.encoded()
+                let omitted = session.mappings?.omittedBindings(for: selected) ?? []
+                if !omitted.isEmpty {
+                    let summary = omitted.prefix(16).map { "\($0.button.rawValue)/\($0.trigger.rawValue):\($0.action.rawValue)" }.joined(separator: ",")
+                    AppLogger.shared.write(
+                        "BACKUP OMITTED operation_id=\(session.operationID) count=\(omitted.count) items=\(summary)"
+                    )
+                }
                 if isShare {
                     guard data.count <= 60_000 else { throw BackupError.tooLarge }
                     shareJSON = String(decoding: data, as: UTF8.self)
+                    log("previewed", bytes: data.count, scopes: session.mappings != nil ? selected.count : nil, omitted: omitted.isEmpty ? nil : omitted.count)
                 } else {
                     let panel = NSSavePanel()
                     panel.allowedContentTypes = [.json]
                     panel.nameFieldStringValue = file.filename
-                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    guard panel.runModal() == .OK, let url = panel.url else {
+                        log("cancelled", result: "cancelled")
+                        return
+                    }
                     do { try data.write(to: url, options: .atomic) }
                     catch { throw BackupError.save }
+                    log("completed", result: "exported", bytes: data.count, scopes: session.mappings != nil ? selected.count : nil, omitted: omitted.isEmpty ? nil : omitted.count)
                     dismiss()
                 }
             }
@@ -479,7 +509,25 @@ struct BackupSheet: View {
 
     private func report(_ error: Error) {
         let issue = error as? BackupError ?? ((error as? CommonPhraseFileReader.ReadError) == .fileTooLarge ? .tooLarge : .invalid)
+        log("failed", result: "failed", reason: issue.logReason)
         if case .capacity(let excess) = issue { errorText = message("backup.capacity", String(excess)) }
         else { errorText = localization.text(issue.key) }
+    }
+
+    private func log(_ phase: String, result: String? = nil, bytes: Int? = nil, scopes: Int? = nil, omitted: Int? = nil, reason: String? = nil) {
+        var parts = [
+            "BACKUP",
+            "operation_id=\(session.operationID)",
+            "kind=\(session.kind.rawValue)",
+            "op=\(session.operation.logName)",
+            "model=\(session.target.model.backupModelName)",
+            "phase=\(phase)",
+        ]
+        if let result { parts.append("result=\(result)") }
+        if let bytes { parts.append("bytes=\(bytes)") }
+        if let scopes { parts.append("scopes=\(scopes)") }
+        if let omitted { parts.append("omitted=\(omitted)") }
+        if let reason { parts.append("reason=\(reason)") }
+        AppLogger.shared.write(parts.joined(separator: " "))
     }
 }

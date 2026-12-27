@@ -150,6 +150,8 @@ extension SettingsView {
         return settings.isApplicationOverride(bundleID: bundleID, button: target.button, trigger: target.trigger)
     }
 
+    private var gestureBackground: Color { Color.accentColor.opacity(0.13) }
+
     private func gestureButton(_ target: ShortcutEditingTarget) -> some View {
         let selected = mappingEditingTarget == target
         let blocked = passthroughBlocks(target)
@@ -186,7 +188,17 @@ extension SettingsView {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 52)
-            .modifier(MappingSegmentStyle(selected: selected))
+            .padding(.bottom, selected ? 6 : 0)
+            .background(selected ? gestureBackground : Color.primary.opacity(0.045),
+                        in: UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: selected ? 0 : 10,
+                                                   bottomTrailingRadius: selected ? 0 : 10, topTrailingRadius: 10))
+            .overlay(alignment: .top) {
+                if selected {
+                    Capsule().fill(Color.accentColor).frame(height: 3).padding(.horizontal, 12)
+                }
+            }
+            .padding(.bottom, selected ? 0 : 6)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(detail)
@@ -220,26 +232,20 @@ extension SettingsView {
 
     private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {
         let single = mappingConfiguration(for: target.button, trigger: .singleClick).action
-        return HStack(spacing: 12) {
-            HStack(spacing: 4) {
-                behaviorButton("mapping.run", action: nil, target: target, pane: pane)
-                if target.allowsPassthrough {
-                    behaviorButton("action.direct_passthrough", action: .directPassthrough, target: target, pane: pane)
-                }
-                if target.trigger == .longPress {
-                    behaviorButton("action.repeat_single_click", action: .repeatSingleClick, target: target, pane: pane)
-                        .disabled(single == .disabled || single == .customShortcutSequence)
-                }
-                behaviorButton("mapping.disabled", action: .disabled, target: target, pane: pane)
+        return HStack(spacing: 10) {
+            behaviorButton("mapping.run", action: nil, target: target, pane: pane)
+            if target.allowsPassthrough {
+                behaviorButton("action.direct_passthrough", action: .directPassthrough, target: target, pane: pane)
             }
-            .padding(4)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(localization.text("mapping.behavior"))
-            .accessibilityIdentifier("mapping.behavior")
-            Spacer(minLength: 0)
-            restoreMappingButton(target)
+            if target.trigger == .longPress {
+                behaviorButton("action.repeat_single_click", action: .repeatSingleClick, target: target, pane: pane)
+                    .disabled(single == .disabled || single == .customShortcutSequence)
+            }
+            behaviorButton("mapping.disabled", action: .disabled, target: target, pane: pane)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(localization.text("mapping.behavior"))
+        .accessibilityIdentifier("mapping.behavior")
     }
 
     private func behaviorButton(_ title: String, action: ButtonAction?, target: ShortcutEditingTarget,
@@ -253,14 +259,15 @@ extension SettingsView {
                 mappingBrowsing = true
             }
         } label: {
-            Text(localization.text(title))
-                .font(.system(size: 15, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Color.accentColor : Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.9)
-                .padding(.horizontal, 8)
-                .frame(width: 164, height: 42)
-                .modifier(MappingSegmentStyle(selected: selected))
+            HStack(spacing: 6) {
+                if selected { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
+                Text(localization.text(title))
+                    .font(.system(size: 15, weight: selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+            }
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .modifier(MappingBehaviorStyle(selected: selected))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -286,25 +293,37 @@ extension SettingsView {
     func mappingDetail(_ target: ShortcutEditingTarget) -> some View {
         let triggers = RemoteCatalog.descriptor(for: mappingModel).supportedTriggers(for: target.button)
         let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 16) {
+        let draft = model.mappingEditor.draft.flatMap { $0.target == target ? $0 : nil }
+        let pane = MappingEditorPane(saved: action, browsing: mappingBrowsing, hasDraft: draft != nil)
+        let blocked = passthroughBlocks(target)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
                 mappingKeyTitle(target)
-                    .frame(minWidth: 168, alignment: .leading)
-                HStack(spacing: 4) {
+                Spacer()
+                if !blocked { restoreMappingButton(target) }
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
                     ForEach(triggers) { trigger in
                         gestureButton(.init(button: target.button, trigger: trigger))
                     }
                 }
-                .padding(4)
-                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+                Group {
+                    if blocked {
+                        blockedDetails(target)
+                    } else {
+                        behaviorRow(target, pane: pane)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(gestureBackground, in: UnevenRoundedRectangle(
+                    topLeadingRadius: target.trigger == triggers.first ? 0 : 10,
+                    bottomLeadingRadius: 10, bottomTrailingRadius: 10,
+                    topTrailingRadius: target.trigger == triggers.last ? 0 : 10
+                ))
             }
-            if passthroughBlocks(target) {
-                blockedDetails(target)
-            } else {
-                let draft = model.mappingEditor.draft.flatMap { $0.target == target ? $0 : nil }
-                let pane = MappingEditorPane(saved: action, browsing: mappingBrowsing, hasDraft: draft != nil)
-                behaviorRow(target, pane: pane)
-                Divider()
+            if !blocked {
                 switch pane {
                 case .disabled:
                     Label(LocalizedMessage("mapping.disabled.note", arguments: [
@@ -349,15 +368,15 @@ extension SettingsView {
     }
 }
 
-private struct MappingSegmentStyle: ViewModifier {
+private struct MappingBehaviorStyle: ViewModifier {
     let selected: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9)
         content
-            .background(selected ? Color.accentColor.opacity(0.10) : Color.clear, in: shape)
-            .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .background(selected ? Color.accentColor : Color(nsColor: .controlBackgroundColor),
+                        in: RoundedRectangle(cornerRadius: 8))
             .opacity(isEnabled ? 1 : 0.55)
             .contentShape(Rectangle())
     }

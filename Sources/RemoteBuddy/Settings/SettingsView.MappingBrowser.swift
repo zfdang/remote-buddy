@@ -67,7 +67,7 @@ extension SettingsView {
                         .accessibilityIdentifier("mapping.filter." + filter.rawValue)
                     }
                 }
-                .frame(width: 156)
+                .frame(width: localization.locale.language.languageCode?.identifier == "zh" ? 156 : 184)
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {

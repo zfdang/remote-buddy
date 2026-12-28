@@ -9,6 +9,8 @@ enum TypelessVoiceTool {
         defaultShortcutByMode: [.toggle: .suggestedShortcut],
         recommendedMode: .toggle,
         installationProbe: .applicationBundle,
+        supportsNonTextConfirmation: true,
+        nonTextConfirmationLabelKey: "onboarding.voice_test.non_text_confirm.typeless",
         guideSteps: [
             VoiceToolGuideStepSpec(
                 id: 1,

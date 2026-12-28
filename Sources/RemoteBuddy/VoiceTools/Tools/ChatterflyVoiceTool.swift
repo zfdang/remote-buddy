@@ -11,6 +11,8 @@ enum ChatterflyVoiceTool {
         defaultShortcutByMode: [.hold: .suggestedShortcut],
         recommendedMode: .hold,
         installationProbe: .applicationBundle,
+        supportsNonTextConfirmation: true,
+        nonTextConfirmationLabelKey: "onboarding.voice_test.non_text_confirm.chatterfly",
         requiresGlobalVoiceConfirmation: true,
         guideSteps: [
             VoiceToolGuideStepSpec(

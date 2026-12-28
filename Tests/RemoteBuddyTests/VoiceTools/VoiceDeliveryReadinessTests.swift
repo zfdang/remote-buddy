@@ -473,6 +473,14 @@ struct VoiceDeliveryReadinessTests {
             nonTextResponseConfirmed: true
         ) == .audioDeliveryFailed)
 
+        #expect(OnboardingVoiceTool.other.supportsNonTextConfirmation)
+        #expect(OnboardingVoiceTool.chatterfly.supportsNonTextConfirmation)
+        #expect(OnboardingVoiceTool.typeless.supportsNonTextConfirmation)
+        #expect(!OnboardingVoiceTool.weixin.supportsNonTextConfirmation)
+        #expect(OnboardingVoiceTool.other.nonTextConfirmationLabelKey == "onboarding.voice_test.non_text_confirm")
+        #expect(OnboardingVoiceTool.chatterfly.nonTextConfirmationLabelKey == "onboarding.voice_test.non_text_confirm.chatterfly")
+        #expect(OnboardingVoiceTool.typeless.nonTextConfirmationLabelKey == "onboarding.voice_test.non_text_confirm.typeless")
+
         let noNonTextCaps = OnboardingCapabilities(
             bluetoothGranted: true, inputMonitoringGranted: true,
             accessibilityGranted: true, postEventAccessGranted: true,
@@ -480,11 +488,15 @@ struct VoiceDeliveryReadinessTests {
             transcriptionAppeared: false, manualTranscriptInputObserved: false, nonTextResponseConfirmed: true
         )
         #expect(OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .other, capabilities: noNonTextCaps))
+        #expect(OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .chatterfly, capabilities: noNonTextCaps))
+        #expect(OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .typeless, capabilities: noNonTextCaps))
         #expect(!OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .weixin, capabilities: noNonTextCaps))
 
         var manualInputCaps = noNonTextCaps
         manualInputCaps.manualTranscriptInputObserved = true
         #expect(!OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .other, capabilities: manualInputCaps))
+        #expect(!OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .chatterfly, capabilities: manualInputCaps))
+        #expect(!OnboardingFlowPolicy.canContinue(from: .voiceTest, voiceTool: .typeless, capabilities: manualInputCaps))
     }
 }
 

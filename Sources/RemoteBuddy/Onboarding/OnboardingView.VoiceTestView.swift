@@ -119,7 +119,7 @@ extension OnboardingView {
 
             if settings.onboardingVoiceTool.supportsNonTextConfirmation {
                 Toggle(isOn: $nonTextVoiceToolConfirmed) {
-                    Text(localization.text("onboarding.voice_test.non_text_confirm"))
+                    Text(localization.text(settings.onboardingVoiceTool.nonTextConfirmationLabelKey))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

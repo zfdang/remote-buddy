@@ -43,6 +43,10 @@ enum OnboardingVoiceTool: String, CaseIterable, Codable, Identifiable, Sendable 
         descriptor.supportsNonTextConfirmation
     }
 
+    var nonTextConfirmationLabelKey: String {
+        descriptor.nonTextConfirmationLabelKey ?? "onboarding.voice_test.non_text_confirm"
+    }
+
     /// Fn taps that start one voice session. macOS Dictation uses "Press 🌐 Twice"
     /// to start and one Fn press to stop.
     var functionKeyStartTapCount: Int {
@@ -168,6 +172,7 @@ struct VoiceToolDescriptor: Sendable {
     let requiredShortcut: VoiceKeyMode?
     let installationProbe: VoiceToolInstallationProbe
     let supportsNonTextConfirmation: Bool
+    let nonTextConfirmationLabelKey: String?
     let requiresGlobalVoiceConfirmation: Bool
     let functionKeyStartTapCount: Int
     let appendsSystemFunctionKeyStepWhenUsingFn: Bool
@@ -191,6 +196,7 @@ struct VoiceToolDescriptor: Sendable {
         requiredShortcut: VoiceKeyMode? = nil,
         installationProbe: VoiceToolInstallationProbe,
         supportsNonTextConfirmation: Bool = false,
+        nonTextConfirmationLabelKey: String? = nil,
         requiresGlobalVoiceConfirmation: Bool = false,
         functionKeyStartTapCount: Int = 1,
         appendsSystemFunctionKeyStepWhenUsingFn: Bool = true,
@@ -213,6 +219,7 @@ struct VoiceToolDescriptor: Sendable {
         self.requiredShortcut = requiredShortcut
         self.installationProbe = installationProbe
         self.supportsNonTextConfirmation = supportsNonTextConfirmation
+        self.nonTextConfirmationLabelKey = nonTextConfirmationLabelKey
         self.requiresGlobalVoiceConfirmation = requiresGlobalVoiceConfirmation
         self.functionKeyStartTapCount = functionKeyStartTapCount
         self.appendsSystemFunctionKeyStepWhenUsingFn = appendsSystemFunctionKeyStepWhenUsingFn

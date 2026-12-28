@@ -48,6 +48,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonApplicationProfileIDs: [String: UUID]?
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
+    var buttonVoiceModeIndices: [String: Int]?
     var secondaryButtonBindings: [String: [String: ConfiguredButtonAction]]
     var applicationButtonProfiles: [String: ApplicationButtonProfile]?
 
@@ -60,6 +61,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonApplicationProfileIDs
         case buttonURLs
         case buttonPhraseTexts
+        case buttonVoiceModeIndices
         case secondaryButtonBindings
         case applicationButtonProfiles
     }
@@ -86,6 +88,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
             forKey: .buttonApplicationProfileIDs
         )
         buttonURLs = try container.decodeIfPresent([String: String].self, forKey: .buttonURLs)
+        buttonVoiceModeIndices = try container.decodeIfPresent([String: Int].self, forKey: .buttonVoiceModeIndices)
         buttonPhraseTexts = try container.decodeIfPresent([String: String].self, forKey: .buttonPhraseTexts)
         let rawSecondary = try container.decode(
             [String: [String: ConfiguredButtonAction.LossyDecodedEntry]].self,
@@ -107,6 +110,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonApplicationProfileIDs: [RemoteButton: UUID] = [:],
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
+        buttonVoiceModeIndices: [RemoteButton: Int] = [:],
         secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]],
         applicationButtonProfiles: [String: ApplicationButtonProfile] = [:]
     ) {
@@ -154,6 +158,9 @@ struct RemoteDeviceMappings: Codable, Equatable {
             uniqueKeysWithValues: buttonPhraseTexts.map { ($0.key.rawValue, $0.value) }
         )
         self.buttonPhraseTexts = encodedPhraseTexts.isEmpty ? nil : encodedPhraseTexts
+        self.buttonVoiceModeIndices = buttonVoiceModeIndices.isEmpty ? nil : Dictionary(
+            uniqueKeysWithValues: buttonVoiceModeIndices.map { ($0.key.rawValue, $0.value) }
+        )
         self.secondaryButtonBindings = Dictionary(
             uniqueKeysWithValues: secondaryButtonBindings.map { button, bindings in
                 (
@@ -210,6 +217,12 @@ struct RemoteDeviceMappings: Codable, Equatable {
 
     var parsedButtonURLs: [RemoteButton: String] {
         Dictionary(uniqueKeysWithValues: (buttonURLs ?? [:]).compactMap { key, value in
+            RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonVoiceModeIndices: [RemoteButton: Int] {
+        Dictionary(uniqueKeysWithValues: (buttonVoiceModeIndices ?? [:]).compactMap { key, value in
             RemoteButton(rawValue: key).map { ($0, value) }
         })
     }

@@ -28,7 +28,7 @@ struct CycleVoiceInputModeBinding: Equatable, Hashable {
 }
 
 struct VoiceInputModes: Codable, Equatable {
-    static let limit = ButtonAction.directVoiceModes.count
+    static let limit = 5
     private(set) var entries: [VoiceInputMode] = []
     private(set) var activeIndex = 0
     var active: VoiceInputMode? { entries.isEmpty ? nil : entries[activeIndex] }

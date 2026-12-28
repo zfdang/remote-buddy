@@ -195,9 +195,11 @@ final class AppSettings: ObservableObject {
                     var parsedAppIDs = mappings.parsedButtonApplicationProfileIDs
                     var parsedURLs = mappings.parsedButtonURLs
                     var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
+                    var parsedVoiceModeIndices = mappings.parsedButtonVoiceModeIndices
                     var parsedSecondary = mappings.parsedSecondaryButtonBindings
                     if trigger == .singleClick {
                         parsedBindings[button] = configured.action
+                        parsedVoiceModeIndices[button] = configured.voiceModeIndex
                         if let shortcut = configured.shortcut {
                             parsedShortcuts[button] = shortcut
                         } else {
@@ -254,6 +256,7 @@ final class AppSettings: ObservableObject {
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: parsedURLs,
                         buttonPhraseTexts: parsedPhraseTexts,
+                        buttonVoiceModeIndices: parsedVoiceModeIndices,
                         secondaryButtonBindings: parsedSecondary,
                         applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
                     )
@@ -261,6 +264,7 @@ final class AppSettings: ObservableObject {
             } else {
                 if trigger == .singleClick {
                     buttonBindings[button] = configured.action
+                    buttonVoiceModeIndices[button] = configured.voiceModeIndex
                     if let shortcut = configured.shortcut {
                         buttonShortcuts[button] = shortcut
                     } else {
@@ -341,6 +345,10 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonURLs: [RemoteButton: String] {
         didSet { if oldValue != buttonURLs { mappingDidChange() } }
+    }
+
+    @Published var buttonVoiceModeIndices: [RemoteButton: Int] {
+        didSet { if oldValue != buttonVoiceModeIndices { mappingDidChange() } }
     }
 
     @Published var buttonPhraseTexts: [RemoteButton: String] {
@@ -724,6 +732,7 @@ final class AppSettings: ObservableObject {
         buttonApplicationProfileIDs = mappings?.parsedButtonApplicationProfileIDs ?? [:]
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
         buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
+        buttonVoiceModeIndices = mappings?.parsedButtonVoiceModeIndices ?? [:]
         secondaryButtonBindings = mappings?.parsedSecondaryButtonBindings ??
             (shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:])
         applicationButtonProfiles = mappings?.parsedApplicationButtonProfiles ?? [:]
@@ -856,6 +865,7 @@ final class AppSettings: ObservableObject {
                 buttonApplicationProfileIDs = selected.mappings.parsedButtonApplicationProfileIDs
                 buttonURLs = selected.mappings.parsedButtonURLs
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts
+                buttonVoiceModeIndices = selected.mappings.parsedButtonVoiceModeIndices
                 secondaryButtonBindings = selected.mappings.parsedSecondaryButtonBindings
                 applicationButtonProfiles = selected.mappings.parsedApplicationButtonProfiles
             }

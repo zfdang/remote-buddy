@@ -25,6 +25,27 @@ struct SettingsBackupTests {
                        phrases: PhraseBackup(archive: archive, model: model))
     }
 
+    @Test func voiceModeTargetSurvivesMappingBackupAndApplicationOverrides() throws {
+        let source = settings()
+        let appID = "com.example.voice"
+        source.addApplicationButtonProfile(bundleID: appID, name: "Example")
+        source.setBaseBinding(.init(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 4),
+                              for: .home, trigger: .singleClick, profileID: source.selectedRemoteProfileID)
+        source.setApplicationScopedAction(.init(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 1),
+                                          bundleID: appID, button: .home, trigger: .singleClick)
+        let snapshot = try MappingBackupSnapshot(settings: source)
+        let ids = Set(snapshot.scopes.map(\.id))
+        let data = try snapshot.export(selected: ids).encoded()
+        let file = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+        let target = settings()
+        try MappingBackupSnapshot(settings: target).apply(file, selected: ids, to: target)
+        #expect(target.configuredAction(for: .home, trigger: .singleClick).voiceModeIndex == 4)
+        #expect(target.applicationScopedAction(bundleID: appID, button: .home, trigger: .singleClick).voiceModeIndex == 1)
+        target.setBaseBinding(.init(action: .cycleVoiceInputMode, shortcut: nil),
+                              for: .home, trigger: .singleClick, profileID: target.selectedRemoteProfileID)
+        #expect(target.configuredAction(for: .home, trigger: .singleClick).voiceModeIndex == nil)
+    }
+
     @Test func globalAndApplicationRoundTripForEachLayout() throws {
         for model in RemoteModel.allCases where model != .unknown {
             let source = settings(model)

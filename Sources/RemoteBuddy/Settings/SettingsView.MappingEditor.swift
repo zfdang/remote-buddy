@@ -853,7 +853,8 @@ extension SettingsView {
     func mappingDraftFooter(_ draft: MappingDraft, searching: Bool) -> some View {
         let editor = model.mappingEditor
         let target = draft.target
-        let validated = draft.validatedValue(applications: settings.customApplicationProfiles)
+        let validated = draft.validatedValue(applications: settings.customApplicationProfiles,
+                                             voiceModeCount: settings.voiceInputModes.entries.count)
         let summary = draft.pendingApplication?.displayName ?? mappingActionSummary(
             for: target.button, trigger: target.trigger, configuredAction: validated ?? draft.value, detailed: true
         )
@@ -926,6 +927,24 @@ extension SettingsView {
         let draft = binding.wrappedValue
         let target = draft.target
         switch draft.value.action {
+        case .selectVoiceMode:
+            let entries = settings.voiceInputModes.entries
+            let selection = Binding<Int?>(
+                get: { binding.wrappedValue.value.voiceModeIndex.flatMap { entries.indices.contains($0) ? $0 : nil } },
+                set: { binding.wrappedValue.value.voiceModeIndex = $0 }
+            )
+            Picker(localization.text("voice_mode.target"), selection: selection) {
+                if selection.wrappedValue == nil {
+                    Text(localization.text(draft.value.voiceModeIndex == nil ? "voice_mode.choose" : "voice_mode.unavailable"))
+                        .tag(nil as Int?)
+                }
+                ForEach(entries.indices, id: \.self) { index in
+                    Text("\(index + 1) · " + entries[index].displayName(using: localization)).tag(Optional(index))
+                }
+            }
+            .pickerStyle(.menu)
+            .disabled(entries.isEmpty)
+            .accessibilityIdentifier("mapping.voice-mode-target")
         case .customShortcut:
             inlineShortcutEditor(button: target.button, trigger: target.trigger, configured: draft.value)
         case .customShortcutSequence:

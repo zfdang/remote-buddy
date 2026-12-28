@@ -32,6 +32,7 @@ extension AppSettings {
                         self.buttonApplicationProfileIDs = [:]
                         self.buttonURLs = [:]
                         self.buttonPhraseTexts = [:]
+                        self.buttonVoiceModeIndices = [:]
                         self.secondaryButtonBindings = [:]
                         self.applicationButtonProfiles = [:]
                     }
@@ -84,6 +85,7 @@ extension AppSettings {
             if action != .openURL {
                 buttonURLs.removeValue(forKey: button)
             }
+            if action != .selectVoiceMode { buttonVoiceModeIndices[button] = nil }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
@@ -397,6 +399,7 @@ extension AppSettings {
                         buttonApplicationProfileIDs: parsedAppIDs,
                         buttonURLs: mappings.parsedButtonURLs,
                         buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
+                        buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
                         secondaryButtonBindings: remoteSecondary.updated,
                         applicationButtonProfiles: remoteAppProfiles.updated
                     )
@@ -484,7 +487,8 @@ extension AppSettings {
                     shortcutDeliveryMode: profile.mappings.parsedButtonShortcutDeliveryModes[button],
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
                     urlString: profile.mappings.parsedButtonURLs[button],
-                    phraseText: profile.mappings.parsedButtonPhraseTexts[button]
+                    phraseText: profile.mappings.parsedButtonPhraseTexts[button],
+                    voiceModeIndex: profile.mappings.parsedButtonVoiceModeIndices[button]
                 )
             }
             return profile.mappings.parsedSecondaryButtonBindings[button]?[trigger] ??
@@ -504,7 +508,8 @@ extension AppSettings {
                 shortcutDeliveryMode: buttonShortcutDeliveryModes[button],
                 applicationProfileID: applicationProfileID(for: button),
                 urlString: urlString(for: button),
-                phraseText: phraseText(for: button)
+                phraseText: phraseText(for: button),
+                voiceModeIndex: buttonVoiceModeIndices[button]
             )
         }
         return secondaryButtonBindings[button]?[trigger] ??
@@ -596,6 +601,7 @@ extension AppSettings {
         buttonApplicationProfileIDs = mappings.parsedButtonApplicationProfileIDs
         buttonURLs = mappings.parsedButtonURLs
         buttonPhraseTexts = mappings.parsedButtonPhraseTexts
+        buttonVoiceModeIndices = mappings.parsedButtonVoiceModeIndices
         secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
         applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
     }
@@ -964,7 +970,8 @@ extension AppSettings {
             shortcutDeliveryMode: shortcutDeliveryMode,
             applicationProfileID: applicationProfileID,
             urlString: urlString,
-            phraseText: phraseText
+            phraseText: phraseText,
+            voiceModeIndex: action == .selectVoiceMode ? bindings[trigger]?.voiceModeIndex : nil
         )
         secondaryButtonBindings[button] = bindings.isEmpty ? nil : bindings
     }
@@ -1016,6 +1023,7 @@ extension AppSettings {
             buttonApplicationProfileIDs = [:]
             buttonURLs = [:]
             buttonPhraseTexts = [:]
+            buttonVoiceModeIndices = [:]
             secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
             pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
         }
@@ -1068,6 +1076,7 @@ extension AppSettings {
             buttonApplicationProfileIDs: mappings.parsedButtonApplicationProfileIDs,
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
+            buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
             secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
             applicationButtonProfiles: appProfiles
         )

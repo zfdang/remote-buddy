@@ -174,10 +174,15 @@ final class LocalizationStore: ObservableObject {
         }
     }
 
+    var voiceModeNames: [String] {
+        settings.voiceInputModes.entries.map { $0.displayName(using: self) }
+    }
+
     func voiceModeActionName(at index: Int) -> String {
+        guard (0..<VoiceInputModes.limit).contains(index) else { return text("voice_mode.unavailable") }
         let modes = settings.voiceInputModes.entries
         let name = modes.indices.contains(index) ? modes[index].displayName(using: self) : text("voice_mode.unavailable")
-        return LocalizedMessage("action.select_voice_input_mode", arguments: [String(index + 1), name]).text(using: self)
+        return LocalizedMessage("voice_mode.target_summary", arguments: [String(index + 1), name]).text(using: self)
     }
 
     func select(_ language: AppLanguage) {

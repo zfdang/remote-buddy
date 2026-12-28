@@ -92,6 +92,9 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
                 .filter { !$0.isWhitespace && $0 != "+" }
         }
         let term = normalize(query)
+        if action == .selectVoiceMode && localization.voiceModeNames.contains(where: { normalize($0).contains(term) }) {
+            return true
+        }
         return term.isEmpty || [action.displayName(using: localization), action.shortcutDisplayLabel ?? "",
                                 action.rawValue].contains { normalize($0).contains(term) }
     }
@@ -110,7 +113,7 @@ extension ShortcutEditingTarget {
 
 extension ButtonAction {
     var hasMappingParameters: Bool {
-        usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet
+        usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet || self == .selectVoiceMode
     }
 }
 
@@ -162,9 +165,11 @@ struct MappingDraft: Identifiable {
             (value.action == .customShortcutSequence && parsedDelay != baseline.effectiveSecondaryShortcutDelayMs)
     }
 
-    func validatedValue(applications: [CustomApplicationProfile]) -> ConfiguredButtonAction? {
+    func validatedValue(applications: [CustomApplicationProfile], voiceModeCount: Int = 0) -> ConfiguredButtonAction? {
         var result = value.normalizedForAction()
         switch result.action {
+        case .selectVoiceMode:
+            guard let index = result.voiceModeIndex, (0..<voiceModeCount).contains(index) else { return nil }
         case .customShortcut:
             guard result.shortcut != nil else { return nil }
         case .customShortcutSequence:
@@ -188,7 +193,8 @@ struct MappingDraft: Identifiable {
               let profile = settings.selectedRemoteProfile,
               RemoteCatalog.descriptor(for: profile.model).customizableButtons.contains(target.button),
               RemoteCatalog.descriptor(for: profile.model).supportedTriggers(for: target.button).contains(target.trigger),
-              let result = validatedValue(applications: settings.customApplicationProfiles) else { return false }
+              let result = validatedValue(applications: settings.customApplicationProfiles,
+                                          voiceModeCount: settings.voiceInputModes.entries.count) else { return false }
         if let bundleID, settings.applicationButtonProfiles[bundleID] == nil { return false }
         let scope: ApplicationOverrideScope = bundleID.map { .fixed($0) } ?? .disabled
         let current = settings.configuredAction(for: target.button, trigger: target.trigger,

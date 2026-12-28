@@ -244,6 +244,7 @@ extension AppSettings {
             buttonApplicationProfileIDs: buttonApplicationProfileIDs,
             buttonURLs: buttonURLs,
             buttonPhraseTexts: buttonPhraseTexts,
+            buttonVoiceModeIndices: buttonVoiceModeIndices,
             secondaryButtonBindings: secondaryButtonBindings,
             applicationButtonProfiles: applicationButtonProfiles
         )

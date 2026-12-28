@@ -110,8 +110,9 @@ extension BridgeAppModel {
             record(.failure(.notStarted), nil, nil)
             return false
         }
-        if let index = configured.action.voiceModeIndex {
-            guard settings.isOnboardingComplete, settings.voiceInputModes.entries.indices.contains(index) else {
+        if configured.action == .selectVoiceMode {
+            guard settings.isOnboardingComplete, let index = configured.voiceModeIndex,
+                  settings.voiceInputModes.entries.indices.contains(index) else {
                 record(.failure(.configurationUnavailable), nil, localization.text("voice_mode.missing"))
                 return false
             }

@@ -866,32 +866,47 @@ struct VoiceInputActivationTests {
         settings.selectRemoteProfile(id)
         settings.draftVoiceModeName = "豆包翻译"
         try finishMode(settings, tool: .doubao, shortcut: .rightOption)
-        settings.setBaseBinding(.init(action: .selectVoiceMode1, shortcut: nil),
-                                for: .home, trigger: .doubleClick, profileID: id)
+        try addMode(settings, tool: .weixin)
+        try addMode(settings, tool: .macosDictation)
+        let gestures: [ButtonTrigger] = [.singleClick, .doubleClick, .longPress]
+        for (index, trigger) in gestures.enumerated() {
+            let target = ShortcutEditingTarget(button: .home, trigger: trigger)
+            let original = settings.configuredAction(for: .home, trigger: trigger, profileID: id, applicationScope: .disabled)
+            var draft = MappingDraft(profileID: id, bundleID: nil, target: target,
+                                     original: original, action: .selectVoiceMode)
+            #expect(!draft.apply(to: settings, bundleID: nil, target: target))
+            draft.value.voiceModeIndex = 4
+            #expect(!draft.apply(to: settings, bundleID: nil, target: target))
+            draft.value.voiceModeIndex = index
+            #expect(draft.apply(to: settings, bundleID: nil, target: target))
+        }
         let restored = AppSettings(defaults: defaults)
-        let action = restored.configuredAction(for: .home, trigger: .doubleClick,
-                                               profileID: id, applicationScope: .disabled).action
-        #expect(action == .selectVoiceMode1)
+        for (index, trigger) in gestures.enumerated() {
+            let saved = restored.configuredAction(for: .home, trigger: trigger, profileID: id, applicationScope: .disabled)
+            #expect(saved.action == .selectVoiceMode)
+            #expect(saved.voiceModeIndex == index)
+        }
         let localization = LocalizationStore(settings: restored)
         localization.select(.simplifiedChinese)
-        #expect(action.displayName(using: localization) == "切换到模式 1 · 豆包翻译")
-        #expect(MappingActionFilter.matches(action, query: "翻译", using: localization))
+        #expect(ButtonAction.selectVoiceMode.displayName(using: localization) == "切换到指定语音集成模式")
+        #expect(localization.voiceModeActionName(at: 0) == "切换到模式 1 · 豆包翻译")
+        #expect(MappingActionFilter.matches(.selectVoiceMode, query: "翻译", using: localization))
         localization.select(.english)
-        #expect(ButtonAction.selectVoiceMode5.displayName(using: localization) == "Switch to Mode 5 · Unavailable")
+        #expect(localization.voiceModeActionName(at: 4) == "Switch to Mode 5 · Unavailable")
     }
 
-    @Test func numberedVoiceActionsUseExistingPositionsAndSharePendingSelection() throws {
+    @Test func directVoiceActionUsesExistingPositionsAndSharesPendingSelection() throws {
         let (model, defaults) = makeModel()
         let settings = model.settings
         settings.hideAllActionFeedback = true
-        let fifth = ConfiguredButtonAction(action: .selectVoiceMode5, shortcut: nil)
-        let first = ConfiguredButtonAction(action: .selectVoiceMode1, shortcut: nil)
+        let fifth = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 4)
+        let first = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 0)
         let cycle = ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)
         for count in 0...5 {
             let choices = ButtonAction.pickerActions(
-                installedBundleIdentifiers: [], current: fifth.action, voiceModeCount: count
+                installedBundleIdentifiers: [], current: .disabled, voiceModeCount: count
             )
-            #expect(choices.compactMap(\.voiceModeIndex) == Array(0..<count))
+            #expect(choices.filter { $0 == .selectVoiceMode }.count == (count == 0 ? 0 : 1))
         }
         try finishMode(settings, tool: .weixin)
         for _ in 1..<5 { try addMode(settings, tool: .doubao, shortcut: .rightOption) }

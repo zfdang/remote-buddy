@@ -81,6 +81,9 @@ extension SettingsView {
             return CustomActionURLPolicy.summaryLabel(for: configured.urlString)
                 ?? localization.text("open_url.not_configured")
         }
+        if configured.action == .selectVoiceMode, let index = configured.voiceModeIndex {
+            return localization.voiceModeActionName(at: index)
+        }
         if configured.action == .textSnippet {
             return DirectPhrasePolicy.summaryLabel(for: configured.phraseText)
                 ?? localization.text("text_snippet.not_configured")

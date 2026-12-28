@@ -32,6 +32,9 @@ struct MappingBindingBackup: Codable, Equatable, Identifiable {
         if c.action == .textSnippet && DirectPhrasePolicy.validatedText(from: c.phraseText) == nil {
             throw BackupError.invalid
         }
+        if c.action == .selectVoiceMode {
+            guard let index = c.voiceModeIndex, (0..<VoiceInputModes.limit).contains(index) else { throw BackupError.invalid }
+        }
         if c.action.usesShortcutConfiguration {
             guard c.shortcut != nil, c.action != .customShortcutSequence || c.secondaryShortcut != nil
             else { throw BackupError.invalid }
@@ -237,6 +240,7 @@ struct MappingBackupSnapshot {
             buttonApplicationProfileIDs: singles.compactMapValues(\.applicationProfileID),
             buttonURLs: singles.compactMapValues(\.urlString),
             buttonPhraseTexts: singles.compactMapValues(\.phraseText),
+            buttonVoiceModeIndices: singles.compactMapValues(\.voiceModeIndex),
             secondaryButtonBindings: secondary
         )
     }

@@ -203,7 +203,10 @@
 "shortcut_sequence.help" = "分别点击录入两组快捷键；第一步完整松开后，按设定的间隔延迟执行第二步。";
 "action.open_custom_application" = "打开自定义应用";
 "action.open_url" = "打开网址 / URL Scheme";
-"action.select_voice_input_mode" = "切换到模式 %@ · %@";
+"action.select_voice_input_mode" = "切换到指定语音集成模式";
+"voice_mode.target" = "目标模式";
+"voice_mode.choose" = "请选择模式";
+"voice_mode.target_summary" = "切换到模式 %@ · %@";
 "voice_mode.missing" = "该序号没有可用模式，请在「按键映射」中重新选择。";
 "voice_mode.unavailable" = "不可用";
 "action.cycle_voice_input_mode" = "循环切换语音集成模式";

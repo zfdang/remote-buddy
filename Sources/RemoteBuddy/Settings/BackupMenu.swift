@@ -307,6 +307,9 @@ struct BackupSheet: View {
             return message(scope.bundleID == nil ? "backup.default_trigger" : "backup.inherit")
         }
         let c = binding.configuration
+        if c.action == .selectVoiceMode, let index = c.voiceModeIndex {
+            return localization.voiceModeActionName(at: index)
+        }
         var parts = [c.action.displayName(using: localization)]
         if let shortcut = c.shortcut { parts.append(shortcut.displayName(using: localization)) }
         if let second = c.secondaryShortcut { parts.append("\(c.effectiveSecondaryShortcutDelayMs) ms → " + second.displayName(using: localization)) }

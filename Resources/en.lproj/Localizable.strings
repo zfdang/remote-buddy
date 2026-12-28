@@ -203,7 +203,10 @@
 "shortcut_sequence.help" = "Choose two shortcuts. Step 1 is fully released before Step 2 runs, with an optional delay in between.";
 "action.open_custom_application" = "Open Custom App";
 "action.open_url" = "Open URL / URL Scheme";
-"action.select_voice_input_mode" = "Switch to Mode %@ · %@";
+"action.select_voice_input_mode" = "Switch to a Specific Voice Mode";
+"voice_mode.target" = "Target mode";
+"voice_mode.choose" = "Choose a mode";
+"voice_mode.target_summary" = "Switch to Mode %@ · %@";
 "voice_mode.missing" = "No mode at this position. Choose another in Button Mapping.";
 "voice_mode.unavailable" = "Unavailable";
 "action.cycle_voice_input_mode" = "Cycle Voice Integration Modes";

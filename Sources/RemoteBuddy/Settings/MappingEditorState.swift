@@ -98,6 +98,13 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
 }
 
 extension ShortcutEditingTarget {
+    func resolved(for model: RemoteModel) -> Self? {
+        let descriptor = RemoteCatalog.descriptor(for: model)
+        guard model != .unknown, descriptor.customizableButtons.contains(button) else { return nil }
+        return descriptor.supportedTriggers(for: button).contains(trigger)
+            ? self : Self(button: button, trigger: .singleClick)
+    }
+
     var allowsPassthrough: Bool { trigger == .singleClick && button.supportsDirectPassthrough }
 }
 
@@ -113,7 +120,7 @@ struct MappingDraft: Identifiable {
     let profileID: UUID
     let bundleID: String?
     let target: ShortcutEditingTarget
-    let original: ConfiguredButtonAction
+    private(set) var original: ConfiguredButtonAction
     var value: ConfiguredButtonAction
     var delayText: String
     var pendingApplication: CustomApplicationProfile?
@@ -126,6 +133,18 @@ struct MappingDraft: Identifiable {
         self.original = original.normalizedForAction()
         value = action == original.action ? original.normalizedForAction() : .init(action: action, shortcut: nil)
         delayText = String(value.effectiveSecondaryShortcutDelayMs)
+    }
+
+    mutating func clearShortcut() {
+        value.shortcut = nil
+        value.shortcutDeliveryMode = nil
+    }
+
+    mutating func didRemoveApplication(_ id: UUID) {
+        // Mirror only the deleted reference. Other changes must still fail the conflict check.
+        if original.applicationProfileID == id { original.applicationProfileID = nil }
+        if value.applicationProfileID == id { value.applicationProfileID = original.applicationProfileID }
+        if pendingApplication?.id == id { pendingApplication = nil }
     }
 
     var parsedDelay: Int? {

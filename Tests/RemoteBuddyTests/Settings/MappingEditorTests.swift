@@ -155,6 +155,70 @@ struct MappingEditorTests {
         #expect(!d.apply(to: settings, bundleID: nil, target: key))
     }
 
+    @Test func deletingMappedApplicationAllowsReplacementWithoutMaskingOtherChanges() throws {
+        let settings = fixture()
+        let a = CustomApplicationProfile(displayName: "A", bundleIdentifier: "example.a", applicationPath: "")
+        let b = CustomApplicationProfile(displayName: "B", bundleIdentifier: "example.b", applicationPath: "")
+        settings.addCustomApplicationProfile(a)
+        settings.addCustomApplicationProfile(b)
+        var initial = try draft(.openCustomApplication, in: settings)
+        initial.value.applicationProfileID = a.id
+        #expect(initial.apply(to: settings, bundleID: nil, target: key))
+
+        var replacement = try draft(.openCustomApplication, in: settings)
+        var removed = replacement
+        replacement.value.applicationProfileID = b.id
+        #expect(settings.removeCustomApplicationProfile(id: a.id))
+        removed.didRemoveApplication(a.id)
+        #expect(removed.value.applicationProfileID == nil)
+        #expect(!removed.hasChanges)
+        removed.value.applicationProfileID = b.id
+        replacement.didRemoveApplication(a.id)
+        #expect(replacement.value.applicationProfileID == b.id)
+        #expect(removed.apply(to: settings, bundleID: nil, target: key))
+        #expect(!replacement.apply(to: settings, bundleID: nil, target: key))
+    }
+
+    @Test func deletingOnlyTheProposedApplicationRestoresTheSavedSelection() throws {
+        let settings = fixture()
+        let a = CustomApplicationProfile(displayName: "A", bundleIdentifier: "example.a", applicationPath: "")
+        let b = CustomApplicationProfile(displayName: "B", bundleIdentifier: "example.b", applicationPath: "")
+        settings.addCustomApplicationProfile(a)
+        settings.addCustomApplicationProfile(b)
+        let bundle = "example.editor"
+        settings.addApplicationButtonProfile(bundleID: bundle, name: "Editor")
+        var initial = try draft(.openCustomApplication, in: settings, bundle: bundle)
+        initial.value.applicationProfileID = a.id
+        #expect(initial.apply(to: settings, bundleID: bundle, target: key))
+        var edit = try draft(.openCustomApplication, in: settings, bundle: bundle)
+        edit.value.applicationProfileID = b.id
+        #expect(settings.removeCustomApplicationProfile(id: b.id))
+        edit.didRemoveApplication(b.id)
+        #expect(edit.value.applicationProfileID == a.id)
+        #expect(!edit.hasChanges)
+        #expect(!edit.isPending)
+    }
+
+    @Test func clearingShortcutAlsoClearsDeliveryModeBeforeApply() throws {
+        let settings = fixture()
+        var edit = try draft(.customShortcut, in: settings)
+        edit.value.shortcut = CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V")
+        edit.value.shortcutDeliveryMode = .hidCompatible
+        edit.clearShortcut()
+        #expect(edit.value.shortcut == nil)
+        #expect(edit.value.shortcutDeliveryMode == nil)
+        #expect(!edit.hasChanges)
+    }
+
+    @Test func switchingRemotesResolvesOnlyAvailableKeysAndGestures() {
+        let back = ShortcutEditingTarget(button: .back, trigger: .longPress)
+        #expect(back.resolved(for: .chromecastVoiceRemote) == back)
+        #expect(back.resolved(for: .g10sProBT) == ShortcutEditingTarget(button: .back, trigger: .singleClick))
+        let youtube = ShortcutEditingTarget(button: .youtube, trigger: .doubleClick)
+        #expect(youtube.resolved(for: .g10sProBT) == nil)
+        #expect(key.resolved(for: .unknown) == nil)
+    }
+
     @Test func passthroughAndSingleOnlyKeysBlockSecondaryWrites() throws {
         let settings = fixture()
         let target = ShortcutEditingTarget(button: .ok, trigger: .doubleClick)

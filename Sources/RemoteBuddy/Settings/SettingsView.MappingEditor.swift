@@ -512,6 +512,7 @@ struct CustomApplicationEditorSection: View {
     var pendingApplication: CustomApplicationProfile?
     let onSelectProfile: (UUID) -> Void
     let onAddApp: () -> Void
+    let onDeleteApp: (UUID) -> Void
 
     @State private var pendingDeleteProfile: CustomApplicationProfile?
     @State private var pendingDeleteReferenceCount = 0
@@ -536,6 +537,10 @@ struct CustomApplicationEditorSection: View {
             displayName,
             referenceCount
         )
+    }
+
+    private func deleteApplication(_ id: UUID) {
+        if settings.removeCustomApplicationProfile(id: id) { onDeleteApp(id) }
     }
 
     private func refreshInstalledStates() {
@@ -592,7 +597,7 @@ struct CustomApplicationEditorSection: View {
                                 pendingDeleteReferenceCount = refCount
                                 pendingDeleteProfile = profile
                             } else {
-                                settings.removeCustomApplicationProfile(id: profile.id)
+                                deleteApplication(profile.id)
                             }
                         },
                         canDelete: pendingApplication?.id != profile.id
@@ -626,7 +631,7 @@ struct CustomApplicationEditorSection: View {
         ) {
             Button(localization.text("common.action.delete"), role: .destructive) {
                 if let profile = pendingDeleteProfile {
-                    settings.removeCustomApplicationProfile(id: profile.id)
+                    deleteApplication(profile.id)
                 }
                 pendingDeleteProfile = nil
             }
@@ -719,7 +724,7 @@ extension SettingsView {
             }
             .compatibilityButtonStyle(.standard)
             Button(localization.text("common.action.clear")) {
-                model.mappingEditor.draft?.value.shortcut = nil
+                model.mappingEditor.draft?.clearShortcut()
             }
             .compatibilityButtonStyle(.standard)
             .disabled(configured.shortcut == nil)
@@ -834,25 +839,18 @@ extension SettingsView {
             get: { editor.draft?.id == initial.id ? (editor.draft ?? initial) : initial },
             set: { if editor.draft?.id == initial.id { editor.draft = $0 } }
         )
-        let draft = binding.wrappedValue
-        let target = draft.target
-        return VStack(alignment: .leading, spacing: 10) {
-            parameterFields(binding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if draft.isPending || mappingSaveConflict {
-                mappingDraftFooter(draft)
+        return parameterFields(binding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("mapping.inlineParameters")
+            .sheet(isPresented: Binding(
+                get: { shortcutCaptureTarget == initial.target },
+                set: { if !$0 { shortcutCaptureTarget = nil } }
+            )) {
+                mappingShortcutRecorder(binding)
             }
-        }
-        .accessibilityIdentifier("mapping.inlineParameters")
-        .sheet(isPresented: Binding(
-            get: { shortcutCaptureTarget == target },
-            set: { if !$0 { shortcutCaptureTarget = nil } }
-        )) {
-            mappingShortcutRecorder(binding)
-        }
     }
 
-    private func mappingDraftFooter(_ draft: MappingDraft) -> some View {
+    func mappingDraftFooter(_ draft: MappingDraft, searching: Bool) -> some View {
         let editor = model.mappingEditor
         let target = draft.target
         let validated = draft.validatedValue(applications: settings.customApplicationProfiles)
@@ -869,7 +867,15 @@ extension SettingsView {
                     .lineLimit(2)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if searching {
+                Button(localization.text("mapping.continue")) {
+                    mappingSearch = ""
+                    mappingSearchFocused = false
+                }
+                .buttonStyle(.link)
+                .fixedSize()
+            }
             Button(localization.text("common.action.cancel")) {
                 cancelMappingDraft(draft)
             }
@@ -929,7 +935,7 @@ extension SettingsView {
                     shortcutCaptureSecondaryStep = false
                     shortcutCaptureTarget = target
                 },
-                clearFirst: { binding.wrappedValue.value.shortcut = nil },
+                clearFirst: { binding.wrappedValue.clearShortcut() },
                 chooseSecond: {
                     shortcutCaptureSecondaryStep = true
                     shortcutCaptureTarget = target
@@ -953,7 +959,8 @@ extension SettingsView {
                     if id != draft.pendingApplication?.id { binding.wrappedValue.pendingApplication = nil }
                     binding.wrappedValue.value.applicationProfileID = id
                 },
-                onAddApp: { chooseCustomApplication(for: draft.id) }
+                onAddApp: { chooseCustomApplication(for: draft.id) },
+                onDeleteApp: { binding.wrappedValue.didRemoveApplication($0) }
             )
         default: EmptyView()
         }

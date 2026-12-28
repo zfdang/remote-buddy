@@ -158,13 +158,17 @@ extension SettingsView {
         .onAppear {
             if let target = mappingEditingTarget { openMappingEditor(target) }
         }
-        .onChange(of: settings.selectedRemoteProfileID) { _, _ in
-            mappingApplicationBundleID = nil
+        .onChange(of: settings.selectedRemoteProfileID) { _, id in
+            // Only the editor's picker should redirect an edit to another remote.
+            let target = id == requestedMappingProfileID ? mappingEditingTarget?.resolved(for: mappingModel) : nil
+            requestedMappingProfileID = nil
+            mappingApplicationBundleID = target == nil ? nil : editingApplicationBundleID
             pendingRemoveApplicationBundleID = nil
             pendingMappingCopy = nil
             mappingCopyFeedback = nil
             mappingEditingTarget = nil
             resetMappingEditor()
+            if let target { openMappingEditor(target) }
         }
     }
 
@@ -292,6 +296,7 @@ extension SettingsView {
                 get: { settings.selectedRemoteProfileID },
                 set: { id in
                     if let id, id != settings.selectedRemoteProfileID, leaveMappingEditor() {
+                        requestedMappingProfileID = id
                         model.selectRemoteProfile(id)
                     }
                 }

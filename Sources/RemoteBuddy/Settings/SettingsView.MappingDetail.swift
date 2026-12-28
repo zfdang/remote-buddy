@@ -19,10 +19,7 @@ extension SettingsView {
     }
 
     func openMappingEditor(_ requested: ShortcutEditingTarget) {
-        guard leaveMappingEditor() else { return }
-        let triggers = RemoteCatalog.descriptor(for: mappingModel).supportedTriggers(for: requested.button)
-        let target = triggers.contains(requested.trigger) ? requested :
-            ShortcutEditingTarget(button: requested.button, trigger: .singleClick)
+        guard let target = requested.resolved(for: mappingModel), leaveMappingEditor() else { return }
         selectedRemoteButton = target.button
         mappingEditingTarget = target
         let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
@@ -301,10 +298,13 @@ extension SettingsView {
                 Text(localization.text(triggers == [.singleClick]
                     ? "mapping.key.singleClickDescription" : "mapping.key.description"))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Spacer()
-                if !blocked { restoreMappingButton(target) }
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if !blocked {
+                    restoreMappingButton(target)
+                        .layoutPriority(1)
+                }
             }
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
@@ -315,6 +315,7 @@ extension SettingsView {
                 Group {
                     if blocked {
                         blockedDetails(target)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else {
                         behaviorRow(target, pane: pane)
                     }
@@ -335,15 +336,19 @@ extension SettingsView {
                         target.button.displayName(using: localization)
                     ]).text(using: localization), systemImage: "info.circle")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("mapping.disabled.note")
                 case .actions:
                     mappingActionBrowser(target, draft: draft)
                 case .passthrough:
                     Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "info.circle")
+                        .fixedSize(horizontal: false, vertical: true)
                 case .repeatClick:
                     Text(mappingActionSummary(for: target.button, trigger: .singleClick, detailed: true))
                         .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(localization.text("button_mapping.hold_repeat.help"))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)

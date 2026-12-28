@@ -7,12 +7,8 @@ extension SettingsView {
         let actions = ButtonAction.pickerActions(
             installedBundleIdentifiers: installedPresetBundleIdentifiers, current: selected,
             button: target.button, trigger: target.trigger
-        ).filter { action in
-            guard let filter = MappingActionFilter(action: action) else { return false }
-            return query.isEmpty ? filter == mappingActionFilter :
-                MappingActionFilter.matches(action, query: query, using: localization)
-        }
-        let filters = query.isEmpty ? [mappingActionFilter] : MappingActionFilter.allCases
+        )
+        let categoryActions = actions.filter { MappingActionFilter(action: $0) == mappingActionFilter }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Text(localization.text("mapping.choose")).font(.headline)
@@ -69,31 +65,35 @@ extension SettingsView {
                 }
                 .frame(width: localization.locale.language.languageCode?.identifier == "zh" ? 156 : 184)
                 Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if actions.isEmpty {
-                            Text(localization.text("mapping.empty")).foregroundStyle(.secondary)
-                        }
-                        ForEach(filters) { filter in
-                            let matches = actions.filter { MappingActionFilter(action: $0) == filter }
-                            if !matches.isEmpty {
-                                if !query.isEmpty {
-                                    Text(localization.text(filter.localizationKey)).font(.headline)
-                                }
-                                if query.isEmpty {
-                                    mappingCategoryContent(target, filter: filter, actions: matches,
-                                                           selected: selected, draft: draft)
+                VStack(spacing: 10) {
+                    // Keep the form and its local field state mounted while searching.
+                    ZStack(alignment: .topLeading) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                if categoryActions.isEmpty {
+                                    Text(localization.text("mapping.empty")).foregroundStyle(.secondary)
                                 } else {
-                                    actionChoices(target, filter: filter, actions: matches, selected: selected,
-                                                  grouped: false)
+                                    mappingCategoryContent(target, filter: mappingActionFilter, actions: categoryActions,
+                                                           selected: selected, draft: draft)
                                 }
                             }
+                            .padding(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .id(mappingActionFilter)
+                        .opacity(query.isEmpty ? 1 : 0)
+                        .disabled(!query.isEmpty)
+                        .allowsHitTesting(query.isEmpty)
+                        .accessibilityHidden(!query.isEmpty)
+                        if !query.isEmpty {
+                            mappingSearchResults(target, actions: actions, selected: selected, query: query)
                         }
                     }
-                    .padding(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let draft, draft.isPending || mappingSaveConflict {
+                        Divider()
+                        mappingDraftFooter(draft, searching: !query.isEmpty)
+                    }
                 }
-                .id(mappingActionFilter.rawValue + ":" + query)
             }
             if target.trigger == .singleClick && selected != .directPassthrough &&
                 mappingConfiguration(for: target.button, trigger: .doubleClick).action != .disabled {
@@ -104,6 +104,30 @@ extension SettingsView {
                 Text(localization.text("button_mapping.long_press.effect")).font(.callout).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func mappingSearchResults(_ target: ShortcutEditingTarget, actions: [ButtonAction],
+                                      selected: ButtonAction, query: String) -> some View {
+        let results = actions.filter {
+            MappingActionFilter(action: $0) != nil && MappingActionFilter.matches($0, query: query, using: localization)
+        }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if results.isEmpty {
+                    Text(localization.text("mapping.empty")).foregroundStyle(.secondary)
+                }
+                ForEach(MappingActionFilter.allCases) { filter in
+                    let matches = results.filter { MappingActionFilter(action: $0) == filter }
+                    if !matches.isEmpty {
+                        Text(localization.text(filter.localizationKey)).font(.headline)
+                        actionChoices(target, filter: filter, actions: matches, selected: selected, grouped: false)
+                    }
+                }
+            }
+            .padding(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .id(query)
     }
 
     @ViewBuilder

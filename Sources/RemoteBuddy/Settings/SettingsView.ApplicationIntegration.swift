@@ -4,20 +4,23 @@ import UniformTypeIdentifiers
 
 extension SettingsView {
     var applicationIntegrationPage: some View {
-        settingsPage {
-            PageHeader(
-                title: localization.text("application_integration.title"),
-                linkTitle: localization.text("application_integration.faq_link"),
-                linkDestination: AppLinks.applicationIntegrationFAQ(for: localization.locale),
-                linkAccessibilityIdentifier: "application-integration.faq-link"
-            )
-        } content: {
-            ApplicationIntegrationsContentView(
-                model: model,
-                settings: settings,
-                accessibilityGranted: accessibilityGranted,
-                openAccessibilityPermission: { model.openPrivacyPane("Privacy_Accessibility") }
-            )
+        ScrollViewReader { proxy in
+            settingsPage {
+                PageHeader(
+                    title: localization.text("application_integration.title"),
+                    linkTitle: localization.text("application_integration.faq_link"),
+                    linkDestination: AppLinks.applicationIntegrationFAQ(for: localization.locale),
+                    linkAccessibilityIdentifier: "application-integration.faq-link"
+                )
+            } content: {
+                ApplicationIntegrationsContentView(
+                    model: model,
+                    settings: settings,
+                    accessibilityGranted: accessibilityGranted,
+                    openAccessibilityPermission: { model.openPrivacyPane("Privacy_Accessibility") },
+                    revealEntry: { proxy.scrollTo($0) }
+                )
+            }
         }
     }
 }
@@ -152,6 +155,9 @@ private struct ApplicationIntegrationsContentView: View {
 
     let accessibilityGranted: Bool
     let openAccessibilityPermission: () -> Void
+    let revealEntry: (String) -> Void
+
+    @State private var expandedEntryID: String?
 
     @State private var bannerState = ApplicationIntegrationBannerState()
     @State private var pendingDeleteEntry: AppIntegrationEntry?
@@ -177,13 +183,15 @@ private struct ApplicationIntegrationsContentView: View {
         model: BridgeAppModel,
         settings: AppSettings,
         accessibilityGranted: Bool,
-        openAccessibilityPermission: @escaping () -> Void
+        openAccessibilityPermission: @escaping () -> Void,
+        revealEntry: @escaping (String) -> Void
     ) {
         self.model = model
         self.settings = settings
         self.captureCoordinator = model.customIntegrationCaptureCoordinator
         self.accessibilityGranted = accessibilityGranted
         self.openAccessibilityPermission = openAccessibilityPermission
+        self.revealEntry = revealEntry
     }
 
     private var allIntegrationsEnabled: Bool {
@@ -236,12 +244,10 @@ private struct ApplicationIntegrationsContentView: View {
 
             unifiedNotificationBanner
 
-            let entries = settings.sortedApplicationIntegrationEntries(using: localization)
-            VStack(spacing: 12) {
-                ForEach(entries) { entry in
-                    applicationIntegrationCard(entry)
-                }
-            }
+            integrationList
+        }
+        .onChange(of: expandedEntryID) { _, id in
+            if let id { revealEntry(id) }
         }
         .onChange(of: model.applicationIntegrationStatus) { _, status in
             bannerState.receiveRuntimeStatus(status)
@@ -324,6 +330,7 @@ private struct ApplicationIntegrationsContentView: View {
                         captureCoordinator.cancelCapture()
                     }
                     testResults.removeValue(forKey: entry.id)
+                    expandedEntryID = nil
                     settings.removeApplicationIntegration(id: entry.id)
                 }
                 pendingDeleteEntry = nil
@@ -416,60 +423,99 @@ private struct ApplicationIntegrationsContentView: View {
         }
     }
 
-    private func applicationIntegrationCard(_ entry: AppIntegrationEntry) -> some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 8) {
-                    Text(entry.displayName)
-                        .font(.headline)
+    private var integrationList: some View {
+        let shape = RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
+        return VStack(spacing: 0) {
+            integrationColumns(
+                name: Text(localization.text("application_integration.column.app")),
+                focus: Text(localization.text("application_integration.focus.section_title")),
+                voice: Text(localization.text("application_integration.voice_mode.section_title"))
+            )
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(minHeight: 34)
+            .background(Color.primary.opacity(0.04))
+            .accessibilityAddTraits(.isHeader)
 
-                    if entry.isFocusActive {
-                        statusPill(
-                            entry.focusMode == .builtIn
-                                ? localization.text("application_integration.focus.mode.built_in")
-                                : localization.text("application_integration.focus.mode.custom"),
-                            tint: .secondary
-                        )
-                    }
+            ForEach(settings.sortedApplicationIntegrationEntries(using: localization)) { entry in
+                integrationRow(entry)
+                    .id(entry.id)
+            }
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.12)))
+    }
 
-                    if entry.isNativeVoiceActive {
-                        statusPill(
-                            localization.text("application_integration.voice_mode.section_title"),
-                            tint: .accentColor
-                        )
-                    }
+    private func integrationColumns(
+        name: Text, focus: Text, voice: Text, expanded: Bool? = nil
+    ) -> some View {
+        HStack(spacing: 12) {
+            name.frame(maxWidth: .infinity, alignment: .leading)
+            focus.frame(maxWidth: .infinity, alignment: .leading)
+            voice.frame(maxWidth: .infinity, alignment: .leading)
+            if let expanded {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(expanded ? Color.accentColor : .secondary)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+            } else {
+                Color.clear.frame(width: 14, height: 1)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
 
-                    Spacer()
+    private func integrationRow(_ entry: AppIntegrationEntry) -> some View {
+        let expanded = expandedEntryID == entry.id
+        let focus = localization.text(entry.focusSummaryKey)
+        let voice = localization.text(entry.nativeVoiceSummaryKey)
+        return VStack(spacing: 0) {
+            Divider()
+            Button {
+                expandedEntryID = expanded ? nil : entry.id
+            } label: {
+                integrationColumns(
+                    name: Text(entry.displayName).fontWeight(.semibold)
+                        .foregroundColor(expanded ? .accentColor : .primary),
+                    focus: Text(focus).foregroundColor(entry.focusMode == .custom && !entry.isFocusActive
+                        ? mutedWarningAccent : .primary),
+                    voice: Text(voice).fontWeight(entry.isNativeVoiceActive ? .semibold : .regular)
+                        .foregroundColor(entry.isNativeVoiceActive ? .accentColor : .secondary),
+                    expanded: expanded
+                )
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(expanded ? Color.accentColor.opacity(0.11) : .clear)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(entry.displayName)
+            .accessibilityValue([
+                localization.text("application_integration.focus.section_title") + " " + focus,
+                localization.text("application_integration.voice_mode.section_title") + " " + voice,
+                localization.text(expanded ? "application_integration.expanded" : "application_integration.collapsed")
+            ].joined(separator: ", "))
+            .accessibilityIdentifier("application-integration.row." + entry.id)
 
+            if expanded {
+                VStack(alignment: .leading, spacing: 12) {
+                    focusSection(for: entry)
+                    Divider()
+                    nativeVoiceSection(for: entry)
                     if entry.isRemovable {
-                        Button(role: .destructive) {
+                        Divider()
+                        Button(localization.text("common.action.delete"), role: .destructive) {
                             pendingDeleteEntry = entry
-                        } label: {
-                            Text(localization.text("common.action.delete"))
                         }
                         .compatibilityButtonStyle(.standard)
                     }
                 }
-
-                Divider()
-
-                focusSection(for: entry)
-
-                Divider()
-
-                nativeVoiceSection(for: entry)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(Color.accentColor.opacity(0.055))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func statusPill(_ title: String, tint: Color) -> some View {
-        Text(title)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(tint.opacity(0.12), in: Capsule())
     }
 
     private func focusSection(for entry: AppIntegrationEntry) -> some View {
@@ -478,8 +524,14 @@ private struct ApplicationIntegrationsContentView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                Text(localization.text("application_integration.focus.section_title"))
-                    .font(.subheadline.weight(.semibold))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(localization.text("application_integration.focus.section_title"))
+                        .font(.headline)
+                    focusDescription(for: entry)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer()
                 Picker(
                     localization.text("application_integration.focus.section_title"),
@@ -505,25 +557,7 @@ private struct ApplicationIntegrationsContentView: View {
                 )
             }
 
-            switch entry.focusMode {
-            case .off:
-                Text(localization.text("application_integration.focus.detail.off"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            case .builtIn:
-                if let detailKey = entry.builtInFocusDetailKey {
-                    Text(localization.text(detailKey))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case .custom:
-                Text(targetDescription(for: entry.customFocusTarget))
-                    .font(.caption)
-                    .foregroundStyle(entry.customFocusTarget == nil ? mutedWarningAccent : .secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
+            if entry.focusMode == .custom {
                 HStack(spacing: 8) {
                     targetKindBadge(entry.customFocusTarget)
 
@@ -553,25 +587,55 @@ private struct ApplicationIntegrationsContentView: View {
         }
     }
 
+    @ViewBuilder
+    private func focusDescription(for entry: AppIntegrationEntry) -> some View {
+        switch entry.focusMode {
+        case .off:
+            Text(localization.text("application_integration.focus.detail.off"))
+        case .builtIn:
+            if let key = entry.builtInFocusDetailKey { Text(localization.text(key)) }
+        case .custom:
+            Text(targetDescription(for: entry.customFocusTarget))
+                .foregroundStyle(entry.customFocusTarget == nil ? mutedWarningAccent : .secondary)
+        }
+    }
+
     private func nativeVoiceSection(for entry: AppIntegrationEntry) -> some View {
         let config = entry.nativeVoice
-        let preset = entry.defaultNativeVoicePreset
-        let effectiveShortcut = config.shortcut
-        let showsShortcutControls = effectiveShortcut != nil || preset != nil
-
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(localization.text("application_integration.voice_mode.section_title"))
-                .font(.subheadline.weight(.semibold))
-
-            if entry.isNativeVoiceActive {
-                Text(localization.text("application_integration.voice_mode.mic_hint"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(localization.text("application_integration.voice_mode.toggle_label"))
+                    .font(.headline)
+                Spacer()
+                Toggle(
+                    localization.text("application_integration.voice_mode.toggle_label"),
+                    isOn: Binding(
+                        get: { entry.isNativeVoiceActive },
+                        set: { enabled in
+                            if enabled, config.voiceKeyMode == nil {
+                                editingShortcutRequest = NativeVoiceShortcutEditorRequest(
+                                    entryID: entry.id,
+                                    displayName: entry.displayName,
+                                    currentShortcut: entry.defaultNativeVoicePreset?.shortcut,
+                                    enableOnSave: true
+                                )
+                                return
+                            }
+                            var updated = config
+                            updated.isEnabled = enabled
+                            settings.setApplicationNativeVoice(updated, for: entry.id)
+                        }
+                    )
+                )
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityLabel(
+                    "\(entry.displayName) \(localization.text("application_integration.voice_mode.toggle_label"))"
+                )
             }
 
-            if showsShortcutControls, let shortcut = effectiveShortcut {
-                HStack(alignment: .center, spacing: 8) {
+            if entry.isNativeVoiceActive, let shortcut = config.shortcut {
+                HStack(spacing: 8) {
                     Text(localization.text("application_integration.voice_mode.shortcut_label"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -595,6 +659,7 @@ private struct ApplicationIntegrationsContentView: View {
                     }
                     .compatibilityButtonStyle(.standard)
 
+                    Spacer(minLength: 0)
                     Picker(
                         localization.text("application_integration.voice_mode.shortcut_label"),
                         selection: Binding(
@@ -613,41 +678,12 @@ private struct ApplicationIntegrationsContentView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(maxWidth: 160)
-
-                    Spacer(minLength: 0)
+                    .fixedSize()
                 }
-            }
-
-            HStack {
-                Text(localization.text("application_integration.voice_mode.toggle_label"))
-                    .font(.callout)
-                Spacer()
-                Toggle(
-                    localization.text("application_integration.voice_mode.toggle_label"),
-                    isOn: Binding(
-                        get: { entry.isNativeVoiceActive },
-                        set: { enabled in
-                            if enabled, config.voiceKeyMode == nil {
-                                editingShortcutRequest = NativeVoiceShortcutEditorRequest(
-                                    entryID: entry.id,
-                                    displayName: entry.displayName,
-                                    currentShortcut: preset?.shortcut,
-                                    enableOnSave: true
-                                )
-                                return
-                            }
-                            var updated = config
-                            updated.isEnabled = enabled
-                            settings.setApplicationNativeVoice(updated, for: entry.id)
-                        }
-                    )
-                )
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .accessibilityLabel(
-                    "\(entry.displayName) \(localization.text("application_integration.voice_mode.toggle_label"))"
-                )
+                Text(localization.text("application_integration.voice_mode.mic_hint"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -828,7 +864,8 @@ private struct ApplicationIntegrationsContentView: View {
             target: nil,
             nativeVoice: AppNativeVoiceConfiguration()
         )
-        guard settings.addCustomApplicationIntegration(created) != nil else { return }
+        guard let id = settings.addCustomApplicationIntegration(created) else { return }
+        expandedEntryID = AppIntegrationEntry.userID(for: id)
         bannerState.clearNotice()
     }
 
@@ -935,5 +972,21 @@ private struct ApplicationIntegrationsContentView: View {
                 activeTestTasks[entryID] = task
             }
         }
+    }
+}
+
+extension AppIntegrationEntry {
+    var focusSummaryKey: String {
+        switch focusMode {
+        case .off: "application_integration.focus.mode.off"
+        case .builtIn: "application_integration.focus.mode.built_in"
+        case .custom: customFocusTarget == nil
+            ? "application_integration.custom.badge.unrecorded"
+            : "application_integration.focus.mode.custom"
+        }
+    }
+
+    var nativeVoiceSummaryKey: String {
+        isNativeVoiceActive ? "application_integration.voice_mode.on" : "application_integration.voice_mode.off"
     }
 }

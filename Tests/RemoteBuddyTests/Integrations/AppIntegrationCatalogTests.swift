@@ -52,6 +52,34 @@ struct AppIntegrationCatalogTests {
         #expect(PresetApplication.feishu.bundleIdentifiers == ["com.electron.lark", "com.bytedance.macos.feishu"])
     }
 
+    @Test func integrationListSummarizesEffectiveSettingsWithoutGestureDetails() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let localization = LocalizationStore(settings: settings)
+        let id = AppIntegrationEntry.catalogID(for: .weChat)
+        var entry = try #require(settings.applicationIntegrationEntry(id: id))
+        entry.focusMode = .custom
+        entry.customFocusTarget = nil
+        #expect(entry.focusSummaryKey == "application_integration.custom.badge.unrecorded")
+        entry.focusMode = .builtIn
+        #expect(entry.focusSummaryKey == "application_integration.focus.mode.built_in")
+
+        let shortcut = CustomKeyboardShortcut(keyCode: 8, modifierFlags: [.control, .shift], keyLabel: "C")
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            localization.select(language)
+            let chinese = language == .simplifiedChinese
+            #expect(localization.text("application_integration.voice_mode.section_title") ==
+                (chinese ? "原生语音模式" : "Native Voice Mode"))
+            for gesture in [AppNativeVoiceGestureMode.toggle, .hold] {
+                entry.nativeVoice = AppNativeVoiceConfiguration(isEnabled: true, shortcut: shortcut, gestureMode: gesture)
+                #expect(localization.text(entry.nativeVoiceSummaryKey) == (chinese ? "开启" : "On"))
+                entry.nativeVoice.isEnabled = false
+                #expect(localization.text(entry.nativeVoiceSummaryKey) == (chinese ? "关闭" : "Off"))
+            }
+            entry.nativeVoice = AppNativeVoiceConfiguration(isEnabled: true, shortcut: nil)
+            #expect(localization.text(entry.nativeVoiceSummaryKey) == (chinese ? "关闭" : "Off"))
+        }
+    }
+
     @Test func localizedNamesAndDetailsAreAvailableInBothLanguages() {
         for language in [AppLanguage.english, .simplifiedChinese] {
             let settings = AppSettings(defaults: EphemeralUserDefaults())

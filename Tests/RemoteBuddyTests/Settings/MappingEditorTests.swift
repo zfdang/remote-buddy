@@ -24,6 +24,19 @@ struct MappingEditorTests {
                             target: t, original: current, action: action)
     }
 
+    @Test func onlyNonExclusiveVolumeKeysExplainNativeVolumeChanges() {
+        for button in [RemoteButton.volumeUp, .volumeDown] {
+            #expect(SettingsView.mappingKeyDescription(for: button, access: .monitored, singleClickOnly: false)
+                == "mapping.key.nonExclusiveVolume")
+            #expect(SettingsView.mappingKeyDescription(for: button, access: .seized, singleClickOnly: false)
+                == "mapping.key.description")
+            #expect(SettingsView.mappingKeyDescription(for: button, access: nil, singleClickOnly: false)
+                == "mapping.key.description")
+        }
+        #expect(SettingsView.mappingKeyDescription(for: .ok, access: .monitored, singleClickOnly: true)
+            == "mapping.key.singleClickDescription")
+    }
+
     @Test func nonActionBehaviorsNeverShowAnActionListUntilExplicitlyRequested() {
         let modes: [(ButtonAction, MappingEditorPane)] = [
             (.disabled, .disabled), (.directPassthrough, .passthrough), (.repeatSingleClick, .repeatClick)

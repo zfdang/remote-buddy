@@ -298,6 +298,15 @@ extension SettingsView {
         }
     }
 
+    static func mappingKeyDescription(
+        for button: RemoteButton, access: HIDDeviceAccessMode?, singleClickOnly: Bool
+    ) -> String {
+        if access == .monitored && (button == .volumeUp || button == .volumeDown) {
+            return "mapping.key.nonExclusiveVolume"
+        }
+        return singleClickOnly ? "mapping.key.singleClickDescription" : "mapping.key.description"
+    }
+
     func mappingDetail(_ target: ShortcutEditingTarget) -> some View {
         let triggers = RemoteCatalog.descriptor(for: mappingModel).supportedTriggers(for: target.button)
         let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
@@ -307,11 +316,14 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 mappingKeyTitle(target)
-                Text(localization.text(triggers == [.singleClick]
-                    ? "mapping.key.singleClickDescription" : "mapping.key.description"))
+                SettingsObservedPresentation(store: model.devicePresentation) {
+                    let access = settings.selectedRemoteProfile.flatMap { model.hidAccessMode(for: $0) }
+                    Text(localization.text(Self.mappingKeyDescription(
+                        for: target.button, access: access, singleClickOnly: triggers == [.singleClick]
+                    )))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 0)
                 if !blocked {
                     restoreMappingButton(target)

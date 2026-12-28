@@ -341,6 +341,47 @@ struct VoicePlaybackCapacityTests {
         #expect(transport.stopCalls == 1)
     }
 
+    @Test func pacerLeadAheadCapIgnoresFloatingPointRoundingAtNonZeroUptimes() async {
+        let device = AudioDeviceInfo(
+            id: 42,
+            uid: BuddyMicrophoneDevicePolicy.deviceUID,
+            name: BuddyMicrophoneDevicePolicy.deviceName
+        )
+        for startingUptime in [10.0, 100.0, 100_000.0] {
+            let transport = RecordingMockTransport(device: device)
+            let clock = ManualClock()
+            clock.now = startingUptime
+            let queue = DispatchQueue(label: "test.audio.output.pacer-epsilon.\(startingUptime)")
+            let output = VirtualAudioOutput(
+                logger: { _ in },
+                uptime: { clock.current() },
+                engineQueue: queue,
+                transport: transport
+            )
+            let ready = await withCheckedContinuation { continuation in
+                output.configureAsync(deviceUID: device.uid) { continuation.resume(returning: $0) }
+            }
+            #expect(ready)
+
+            #expect(output.enqueue(samples: Array(repeating: 1000, count: 320), deliveryGeneration: 1))
+            queue.sync {}
+            #expect(transport.totalPushedSamples == 640)
+
+            // Simulate pacer timer ticks firing before the clock advances.
+            queue.sync { output.pumpPacerOnEngineQueue() }
+            #expect(transport.totalPushedSamples == 640)
+            queue.sync { output.pumpPacerOnEngineQueue() }
+            #expect(transport.totalPushedSamples == 640)
+
+            clock.advance(by: 0.020)
+            queue.sync { output.pumpPacerOnEngineQueue() }
+            #expect(transport.totalPushedSamples == 960)
+
+            output.flushPlayer()
+            queue.sync {}
+        }
+    }
+
     @Test func lateStartMustNotStopNewSession() async {
         final class LateSuccessTransport: BuddyMicrophoneTransport, @unchecked Sendable {
             let device: AudioDeviceInfo

@@ -122,6 +122,8 @@ final class VirtualAudioOutput: @unchecked Sendable {
     private static let pacerIntervalSeconds: TimeInterval = 0.020
     private static let pacerLeewayMilliseconds = 2
     private static let maxLeadAheadSeconds: TimeInterval = 0.040
+    // Tolerate IEEE-754 rounding when summing 20 ms chunks onto non-zero uptimes.
+    private static let pacerLeadAheadEpsilonSeconds: TimeInterval = 0.000_001
     private static let maxChunksPerTick = 2
 
     var activeDeviceID: AudioDeviceID?
@@ -744,7 +746,7 @@ final class VirtualAudioOutput: @unchecked Sendable {
         var pushedThisTick = 0
         while !queuedChunks.isEmpty,
               pushedThisTick < Self.maxChunksPerTick,
-              (nextPushDeadlineUptime - now) < Self.maxLeadAheadSeconds {
+              (nextPushDeadlineUptime - now) < Self.maxLeadAheadSeconds - Self.pacerLeadAheadEpsilonSeconds {
             let chunk = queuedChunks.removeFirst()
             playbackLock.lock()
             let isCurrent = chunk.generation == playbackGeneration

@@ -1650,4 +1650,6 @@
 "mapping.removeSecond" = "移除第二步";
 "mapping.invalidDelay" = "间隔无效";
 "mapping.key" = "按键";
+"mapping.key.description" = "设置单击、双击或长按此键时执行的动作";
+"mapping.key.singleClickDescription" = "设置单击此键时执行的动作";
 "mapping.behavior" = "手势行为";

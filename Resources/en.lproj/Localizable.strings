@@ -1648,4 +1648,6 @@
 "mapping.removeSecond" = "Clear Step 2";
 "mapping.invalidDelay" = "Invalid delay";
 "mapping.key" = "Button";
+"mapping.key.description" = "Choose what this button does for each gesture.";
+"mapping.key.singleClickDescription" = "Choose what a single press of this button does.";
 "mapping.behavior" = "Gesture behavior";

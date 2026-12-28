@@ -296,8 +296,13 @@ extension SettingsView {
         let pane = MappingEditorPane(saved: action, browsing: mappingBrowsing, hasDraft: draft != nil)
         let blocked = passthroughBlocks(target)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 12) {
                 mappingKeyTitle(target)
+                Text(localization.text(triggers == [.singleClick]
+                    ? "mapping.key.singleClickDescription" : "mapping.key.description"))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
                 Spacer()
                 if !blocked { restoreMappingButton(target) }
             }

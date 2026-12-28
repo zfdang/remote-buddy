@@ -1099,6 +1099,10 @@ struct VoiceInputActivationTests {
             localization.select(language)
             #expect(global.groups.first?.title(using: localization) == localization.text("voice_mode.shortcuts.cycle"))
             #expect(global.groups.last?.title(using: localization) == localization.voiceModeActionName(at: 4))
+            let actionName = localization.text("action.select_voice_input_mode")
+            #expect(VoiceModeShortcutGroup(id: .mode(nil), shortcuts: []).title(using: localization) == actionName)
+            #expect(VoiceModeShortcutGroup(id: .mode(VoiceInputModes.limit + 1), shortcuts: []).title(using: localization) == actionName)
+            #expect(localization.voiceModeActionName(at: 4).contains(localization.text("voice_mode.unavailable")))
         }
     }
 

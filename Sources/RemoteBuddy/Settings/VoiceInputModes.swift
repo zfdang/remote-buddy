@@ -31,7 +31,9 @@ struct VoiceModeShortcutGroup: Identifiable {
         switch id {
         case .cycle: return localization.text("voice_mode.shortcuts.cycle")
         case .mode(let index):
-            guard let index else { return localization.text("voice_mode.unavailable") }
+            guard let index, (0..<VoiceInputModes.limit).contains(index) else {
+                return localization.text("action.select_voice_input_mode")
+            }
             return localization.voiceModeActionName(at: index)
         }
     }

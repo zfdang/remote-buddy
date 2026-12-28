@@ -845,13 +845,25 @@ struct VoiceInputActivationTests {
         model.isStreaming = true
         model.switchVoiceInputMode(to: 1)
         model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: {})
-        #expect(model.actionFeedbackCenter.presentation?.title.contains("豆包翻译") == true)
+        #expect(model.actionFeedbackCenter.presentation?.title == "已切换到 豆包翻译")
+        let translation = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 1)
+        #expect(model.performExternalConfiguredAction(translation))
+        #expect(model.actionFeedbackCenter.presentation?.title == "当前已是「豆包翻译」")
         #expect(AppSettings(defaults: defaults).effectiveVoiceKeyMode == .rightOption)
         model.isStreaming = true
         #expect(model.performExternalConfiguredAction(.init(action: .cycleVoiceInputMode, shortcut: nil)))
         model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: {})
         #expect(model.actionFeedbackCenter.presentation?.title.contains("豆包听写") == true)
         #expect(settings.effectiveVoiceKeyMode == .suggestedShortcut)
+        model.isStreaming = true
+        model.switchVoiceInputMode(to: 1)
+        model.switchVoiceInputMode(to: 0)
+        #expect(model.actionFeedbackCenter.presentation?.title == "当前已是「豆包听写」")
+        #expect(model.pendingVoiceModeChange == nil)
+        var refreshes = 0
+        model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: { refreshes += 1 })
+        #expect(refreshes == 0)
+        #expect(settings.voiceInputModes.activeIndex == 0)
         SettingsPageBehavior.beginIntegrationSetup(tool: .doubao, settings: settings, voiceModeIndex: 1)
         #expect(settings.draftVoiceModeName == "豆包翻译")
         settings.draftVoiceModeName = "取消修改"

@@ -272,10 +272,9 @@ extension BridgeAppModel {
                 settings.selectVoiceInputMode(change.index)
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
-                change.completion(true)
+                showVoiceModeStatus("voice_mode.switched", operationID: change.operationID)
                 return
             }
-            change.completion(false)
         }
         if pendingVoiceToolMappingRefresh {
             pendingVoiceToolMappingRefresh = false
@@ -293,33 +292,28 @@ extension BridgeAppModel {
 
     /// Resolve repeated presses against the queued selection, but only change
     /// the trigger once the current voice session has released its keys.
-    func requestVoiceInputMode(_ index: Int, completion: @escaping (Bool) -> Void) {
-        let previous = pendingVoiceModeChange
+    func switchVoiceInputMode(to index: Int, operationID: String = UUID().uuidString) {
         pendingVoiceModeChange = nil
-        previous?.completion(false)
-        guard settings.isOnboardingComplete, settings.voiceInputModes.entries.indices.contains(index),
-              index != settings.voiceInputModes.activeIndex else {
-            completion(false)
+        let modes = settings.voiceInputModes
+        guard settings.isOnboardingComplete, modes.entries.indices.contains(index) else { return }
+        if index == modes.activeIndex {
+            showVoiceModeStatus("voice_mode.already_active", operationID: operationID)
             return
         }
-        pendingVoiceModeChange = (index, completion)
+        pendingVoiceModeChange = (index, operationID)
         flushPendingVoiceToolMappingRefresh()
     }
 
-    func switchVoiceInputMode(to index: Int, operationID: String = UUID().uuidString) {
-        requestVoiceInputMode(index) { [weak self] applied in
-            guard let self, applied, let active = self.settings.voiceInputModes.active else { return }
-            let localization = LocalizationStore(settings: self.settings)
-            let title = LocalizedMessage("voice_mode.switched", arguments: [
-                active.displayName(using: localization),
-            ]).text(using: localization)
-            // Mode changes are status updates, even when routine success toasts are off.
-            self.actionFeedbackCenter.record(ActionFeedbackEvent(
-                operationID: operationID, actionID: ButtonAction.cycleVoiceInputMode.rawValue,
-                actionName: title, result: .success, elapsedMilliseconds: 0,
-                presentsSuccess: !self.settings.hideAllActionFeedback
-            ), strings: ActionFeedbackStrings(localization: localization))
-        }
+    private func showVoiceModeStatus(_ key: String, operationID: String) {
+        guard let active = settings.voiceInputModes.active else { return }
+        let localization = LocalizationStore(settings: settings)
+        let title = LocalizedMessage(key, arguments: [active.displayName(using: localization)]).text(using: localization)
+        // Mode changes are status updates, even when routine success toasts are off.
+        actionFeedbackCenter.record(ActionFeedbackEvent(
+            operationID: operationID, actionID: ButtonAction.cycleVoiceInputMode.rawValue,
+            actionName: title, result: .success, elapsedMilliseconds: 0,
+            presentsSuccess: !settings.hideAllActionFeedback
+        ), strings: ActionFeedbackStrings(localization: localization))
     }
 
     func deleteVoiceInputMode(at index: Int) {

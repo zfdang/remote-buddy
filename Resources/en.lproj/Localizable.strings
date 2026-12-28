@@ -224,6 +224,7 @@
 "voice_mode.hint.mapped_prefix" = "Switch shortcut:";
 "voice_mode.hint.mapped_suffix" = "The selected mode stays active.";
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";
+"voice_mode.already_active" = "%@ is already active";
 "voice_mode.switched" = "Switched to %@";
 "open_url.input_title" = "Target URL or URL Scheme";
 "open_url.placeholder" = "https://example.com or shortcuts://run-shortcut?name=MyShortcut";

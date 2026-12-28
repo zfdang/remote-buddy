@@ -316,7 +316,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     var pendingVoiceKeyActivationCompletion: ((Bool) -> Void)?
     var pendingVoiceKeyTapReleaseWait: ScheduledOperation?
     var pendingVoiceToolMappingRefresh = false
-    var pendingVoiceModeChange: (index: Int, completion: (Bool) -> Void)?
+    var pendingVoiceModeChange: (index: Int, operationID: String)?
     let rc003VoiceExtension: RC003VoiceExtensionController
     let smartToggle = G9N9NSmartToggleController()
     var companionInputRunningOverride: (() -> Bool?)?
@@ -498,9 +498,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
             .dropFirst().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.synchronizeBluetoothDiscovery() }
         settings.cancelPendingVoiceModeChange = { [weak self] in
-            let pending = self?.pendingVoiceModeChange
             self?.pendingVoiceModeChange = nil
-            pending?.completion(false)
         }
         audio.output.onConfigurationChange = { @Sendable [weak self] in
             DispatchQueue.main.async { [weak self] in self?.scheduleAudioRecovery(reason: "engine_configuration_change") }

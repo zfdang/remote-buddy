@@ -15,6 +15,9 @@ extension SettingsView {
             )
         } content: {
             VStack(alignment: .leading, spacing: 14) {
+                if let warning = model.voiceKeyCompatibilityWarning {
+                    voiceKeyCompatibilityWarningPanel(warning)
+                }
                 voiceInputModesPanel
                 Divider()
                     .padding(.vertical, 6)
@@ -24,10 +27,6 @@ extension SettingsView {
                     ForEach(OnboardingVoiceToolVisibilityPolicy.tools) { tool in
                         integrationToolCard(tool)
                     }
-                }
-
-                if let warning = model.voiceKeyCompatibilityWarning {
-                    voiceKeyCompatibilityWarningPanel(warning)
                 }
             }
         }

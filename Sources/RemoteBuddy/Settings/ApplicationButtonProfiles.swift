@@ -327,6 +327,7 @@ extension AppSettings {
                 buttonURLs: mappings.parsedButtonURLs,
                 buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
                 buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+                buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
                 secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
                 applicationButtonProfiles: profiles
             )
@@ -451,6 +452,7 @@ extension AppSettings {
         let sourceURLs = isSourceSelected ? buttonURLs : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonURLs
         let sourcePhraseTexts = isSourceSelected ? buttonPhraseTexts : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonPhraseTexts
         let sourceVoiceModeIndices = isSourceSelected ? buttonVoiceModeIndices : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonVoiceModeIndices
+        let sourcePassthroughKeyCodes = isSourceSelected ? buttonPassthroughKeyCodes : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonPassthroughKeyCodes
         let sourceSecondary = isSourceSelected ? secondaryButtonBindings : remoteDeviceProfiles[sourceIndex].mappings.parsedSecondaryButtonBindings
 
         withMappingEdit {
@@ -464,6 +466,7 @@ extension AppSettings {
                 buttonURLs = sourceURLs
                 buttonPhraseTexts = sourcePhraseTexts
                 buttonVoiceModeIndices = sourceVoiceModeIndices
+                buttonPassthroughKeyCodes = sourcePassthroughKeyCodes
                 secondaryButtonBindings = sourceSecondary
             } else {
                 let targetAppProfiles = remoteDeviceProfiles[targetIndex].mappings.parsedApplicationButtonProfiles
@@ -477,6 +480,7 @@ extension AppSettings {
                     buttonURLs: sourceURLs,
                     buttonPhraseTexts: sourcePhraseTexts,
                     buttonVoiceModeIndices: sourceVoiceModeIndices,
+                    buttonPassthroughKeyCodes: sourcePassthroughKeyCodes,
                     secondaryButtonBindings: sourceSecondary,
                     applicationButtonProfiles: targetAppProfiles
                 )

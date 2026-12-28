@@ -210,6 +210,180 @@ struct DirectionKeysPassthroughTests {
         #expect(RemoteButton.ok.directPassthroughActiveNote(using: store).contains("(Space, key code 49)"))
     }
 
+    @Test func customDirectPassthroughKeySelectionLabelsFallbackAndPersistence() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let store = LocalizationStore(settings: settings)
+        let profileA = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let profileB = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(profileA)
+
+        let customReturn = ConfiguredButtonAction(
+            action: .directPassthrough,
+            shortcut: nil,
+            passthroughKeyCode: DirectPassthroughKey.returnKey.rawValue
+        )
+        let invalidCode = ConfiguredButtonAction(
+            action: .directPassthrough,
+            shortcut: nil,
+            passthroughKeyCode: 55
+        )
+        #expect(RemoteButton.ok.resolvedDirectPassthroughKey(for: customReturn) == .returnKey)
+        #expect(RemoteButton.ok.resolvedDirectPassthroughKeyCode(for: customReturn) == 36)
+        #expect(RemoteButton.ok.resolvedDirectPassthroughKey(for: invalidCode) == .space)
+        #expect(RemoteButton.ok.resolvedDirectPassthroughKeyCode(for: invalidCode) == 49)
+
+        for language in [AppLanguage.simplifiedChinese, .english] {
+            store.select(language)
+            #expect(store.text("button_mapping.direct_passthrough.key_label") != "button_mapping.direct_passthrough.key_label")
+            #expect(store.text("button_mapping.direct_passthrough.key_default") != "button_mapping.direct_passthrough.key_default")
+            #expect(DirectPassthroughKey.returnKey.pickerOptionLabel(using: store) == "Return (key code 36)")
+            #expect(RemoteButton.ok.directPassthroughBadgeLabel(using: store, configured: customReturn) == "Return · key code 36")
+            #expect(RemoteButton.ok.directPassthroughHelpText(using: store, configured: customReturn).contains("key code 36"))
+            #expect(RemoteButton.ok.directPassthroughActiveNote(using: store, configured: customReturn).contains("key code 36"))
+        }
+
+        store.select(.simplifiedChinese)
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, configured: customReturn, detailed: false) == "Return 直通")
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, configured: customReturn, detailed: true) == "按键直通 (Return · key code 36)")
+
+        store.select(.english)
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, configured: customReturn, detailed: false) == "Return Passthrough")
+        #expect(RemoteButton.ok.directPassthroughSummary(using: store, configured: customReturn, detailed: true) == "Direct Passthrough (Return · key code 36)")
+
+        // Persistence reload preserves custom passthrough key code.
+        settings.setBaseBinding(customReturn, for: .ok, trigger: .singleClick, profileID: profileA)
+        let reloaded = AppSettings(defaults: defaults)
+        reloaded.selectRemoteProfile(profileA)
+        #expect(reloaded.configuredAction(for: .ok, trigger: .singleClick).passthroughKeyCode == 36)
+
+        // copyBaseButtonMappings copies custom passthrough key codes to another same-model remote.
+        #expect(reloaded.copyBaseButtonMappings(from: profileA, to: profileB))
+        reloaded.selectRemoteProfile(profileB)
+        #expect(reloaded.configuredAction(for: .ok, trigger: .singleClick).passthroughKeyCode == 36)
+
+        // Rebinding away from directPassthrough clears the stored key code.
+        reloaded.setAction(.returnKey, for: .ok)
+        #expect(reloaded.buttonPassthroughKeyCodes[.ok] == nil)
+        #expect(reloaded.configuredAction(for: .ok, trigger: .singleClick).passthroughKeyCode == nil)
+    }
+
+    @Test func customDirectPassthroughKeyEmitsConfiguredKeyCodeAndTracksAppSwitchAndSharedRelease() throws {
+        try withSettings { settings in
+            let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(profile)
+
+            var frontmost = "test.player"
+            settings.frontmostApplicationBundleIdentifier = { frontmost }
+
+            let appBundle = "test.player"
+            settings.addApplicationButtonProfile(bundleID: appBundle, name: "Player")
+            settings.setBaseBinding(
+                ConfiguredButtonAction(
+                    action: .directPassthrough,
+                    shortcut: nil,
+                    passthroughKeyCode: DirectPassthroughKey.pageUp.rawValue
+                ),
+                for: .up,
+                trigger: .singleClick,
+                profileID: profile
+            )
+            settings.setBaseBinding(
+                ConfiguredButtonAction(
+                    action: .directPassthrough,
+                    shortcut: nil,
+                    passthroughKeyCode: DirectPassthroughKey.arrowRight.rawValue
+                ),
+                for: .ok,
+                trigger: .singleClick,
+                profileID: profile
+            )
+            settings.setBaseBinding(
+                ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
+                for: .right,
+                trigger: .singleClick,
+                profileID: profile
+            )
+            settings.setApplicationScopedAction(
+                ConfiguredButtonAction(
+                    action: .directPassthrough,
+                    shortcut: nil,
+                    passthroughKeyCode: DirectPassthroughKey.returnKey.rawValue
+                ),
+                bundleID: appBundle,
+                button: .ok,
+                trigger: .singleClick
+            )
+
+            let clock = ControlledTestScheduler()
+            var events: [(code: CGKeyCode, down: Bool, isAutorepeat: Bool)] = []
+            let monitor = HIDRemoteMonitor(
+                settings: settings,
+                profileID: profile,
+                scheduler: clock,
+                runtimePermissions: { true },
+                nativeSuppressionAvailable: { true },
+                actionPerformer: { _, _, _ in return true },
+                frontmostBundleIdentifier: { frontmost },
+                diagnosticLogger: { _ in },
+                directPassthroughKeyStatePoster: { code, down, _, isAutorepeat in
+                    events.append((code, down, isAutorepeat))
+                    return true
+                },
+                directPassthroughRepeatTiming: {
+                    DirectPassthroughRepeatTiming(initialDelayMilliseconds: 500, repeatIntervalMilliseconds: 100)
+                },
+                appSwitcherHardwareFlags: { [] }
+            )
+            monitor.connectSimulatedDevice(fingerprint: "sim-custom-pt", profileID: profile, isSeized: true)
+
+            let upUsage = RemoteButton.up.hidUsage
+            let okUsage = RemoteButton.ok.hidUsage
+            let rightUsage = RemoteButton.right.hidUsage
+
+            // Up emits configured Page Up (116) for down, autorepeat, and matching up.
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(upUsage & 255), UInt8(upUsage >> 8)]))
+            clock.advance(to: 550)
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.map(\.code) == [116, 116, 116])
+            #expect(events.map(\.down) == [true, true, false])
+            #expect(events.map(\.isAutorepeat) == [false, true, false])
+
+            // OK in Player emits Return (36); switching to another app mid-hold releases 36 and stops repeats.
+            events.removeAll()
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(okUsage & 255), UInt8(okUsage >> 8)]))
+            #expect(events.count == 1 && events[0].code == 36 && events[0].down)
+            frontmost = "test.other"
+            clock.advance(to: 1100)
+            #expect(events.count == 2)
+            #expect(events[1].code == 36 && !events[1].down)
+            clock.advance(to: 1600)
+            #expect(events.count == 2)
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+
+            // Outside Player, OK -> Right (124) and Right -> default Right (124) share the same held key code.
+            events.removeAll()
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(okUsage & 255), UInt8(okUsage >> 8)]))
+            monitor.handleSimulatedReport(
+                reportID: 1,
+                data: Data([
+                    UInt8(okUsage & 255), UInt8(okUsage >> 8),
+                    UInt8(rightUsage & 255), UInt8(rightUsage >> 8),
+                ])
+            )
+            #expect(events.count == 1 && events[0].code == 124 && events[0].down)
+            // Release OK while Right stays held: no KeyUp yet.
+            monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(rightUsage & 255), UInt8(rightUsage >> 8)]))
+            #expect(events.count == 1)
+            // Release Right: single KeyUp for 124.
+            monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
+            #expect(events.count == 2)
+            #expect(events[1].code == 124 && !events[1].down)
+
+            monitor.disconnectSimulatedDevice()
+        }
+    }
+
     @Test(arguments: [false, true])
     func directPassthroughDispatchesAutorepeatKeyDownsWithoutIntermediateKeyUps(isSeized: Bool) throws {
         try withSettings { settings in

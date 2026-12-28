@@ -49,6 +49,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
     var buttonVoiceModeIndices: [String: Int]?
+    var buttonPassthroughKeyCodes: [String: UInt16]?
     var secondaryButtonBindings: [String: [String: ConfiguredButtonAction]]
     var applicationButtonProfiles: [String: ApplicationButtonProfile]?
 
@@ -62,6 +63,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonURLs
         case buttonPhraseTexts
         case buttonVoiceModeIndices
+        case buttonPassthroughKeyCodes
         case secondaryButtonBindings
         case applicationButtonProfiles
     }
@@ -89,6 +91,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         )
         buttonURLs = try container.decodeIfPresent([String: String].self, forKey: .buttonURLs)
         buttonVoiceModeIndices = try container.decodeIfPresent([String: Int].self, forKey: .buttonVoiceModeIndices)
+        buttonPassthroughKeyCodes = try container.decodeIfPresent([String: UInt16].self, forKey: .buttonPassthroughKeyCodes)
         buttonPhraseTexts = try container.decodeIfPresent([String: String].self, forKey: .buttonPhraseTexts)
         let rawSecondary = try container.decode(
             [String: [String: ConfiguredButtonAction.LossyDecodedEntry]].self,
@@ -111,6 +114,7 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
         buttonVoiceModeIndices: [RemoteButton: Int] = [:],
+        buttonPassthroughKeyCodes: [RemoteButton: UInt16] = [:],
         secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]],
         applicationButtonProfiles: [String: ApplicationButtonProfile] = [:]
     ) {
@@ -161,6 +165,16 @@ struct RemoteDeviceMappings: Codable, Equatable {
         self.buttonVoiceModeIndices = buttonVoiceModeIndices.isEmpty ? nil : Dictionary(
             uniqueKeysWithValues: buttonVoiceModeIndices.map { ($0.key.rawValue, $0.value) }
         )
+        let encodedPassthroughKeyCodes: [String: UInt16] = Dictionary(
+            uniqueKeysWithValues: buttonPassthroughKeyCodes.compactMap { button, code in
+                guard buttonBindings[button] == .directPassthrough,
+                      button.supportsDirectPassthrough,
+                      DirectPassthroughKey(rawValue: code) != nil
+                else { return nil }
+                return (button.rawValue, code)
+            }
+        )
+        self.buttonPassthroughKeyCodes = encodedPassthroughKeyCodes.isEmpty ? nil : encodedPassthroughKeyCodes
         self.secondaryButtonBindings = Dictionary(
             uniqueKeysWithValues: secondaryButtonBindings.map { button, bindings in
                 (
@@ -224,6 +238,17 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var parsedButtonVoiceModeIndices: [RemoteButton: Int] {
         Dictionary(uniqueKeysWithValues: (buttonVoiceModeIndices ?? [:]).compactMap { key, value in
             RemoteButton(rawValue: key).map { ($0, value) }
+        })
+    }
+
+    var parsedButtonPassthroughKeyCodes: [RemoteButton: UInt16] {
+        Dictionary(uniqueKeysWithValues: (buttonPassthroughKeyCodes ?? [:]).compactMap { key, value in
+            guard let button = RemoteButton(rawValue: key),
+                  buttonBindings[key] == .directPassthrough,
+                  button.supportsDirectPassthrough,
+                  DirectPassthroughKey(rawValue: value) != nil
+            else { return nil }
+            return (button, value)
         })
     }
 
@@ -298,6 +323,10 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         var customized = Set<RemoteButton>()
         for (button, action) in mappings.parsedButtonBindings
         where deviceDefaults.parsedButtonBindings[button] != action {
+            customized.insert(button)
+        }
+        for (button, code) in mappings.parsedButtonPassthroughKeyCodes
+        where deviceDefaults.parsedButtonPassthroughKeyCodes[button] != code {
             customized.insert(button)
         }
         for (button, triggers) in mappings.parsedSecondaryButtonBindings {

@@ -33,6 +33,7 @@ extension AppSettings {
                         self.buttonURLs = [:]
                         self.buttonPhraseTexts = [:]
                         self.buttonVoiceModeIndices = [:]
+                        self.buttonPassthroughKeyCodes = [:]
                         self.secondaryButtonBindings = [:]
                         self.applicationButtonProfiles = [:]
                     }
@@ -86,6 +87,7 @@ extension AppSettings {
                 buttonURLs.removeValue(forKey: button)
             }
             if action != .selectVoiceMode { buttonVoiceModeIndices[button] = nil }
+            if action != .directPassthrough { buttonPassthroughKeyCodes[button] = nil }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
@@ -400,6 +402,7 @@ extension AppSettings {
                         buttonURLs: mappings.parsedButtonURLs,
                         buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
                         buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+                        buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
                         secondaryButtonBindings: remoteSecondary.updated,
                         applicationButtonProfiles: remoteAppProfiles.updated
                     )
@@ -488,7 +491,8 @@ extension AppSettings {
                     applicationProfileID: profile.mappings.parsedButtonApplicationProfileIDs[button],
                     urlString: profile.mappings.parsedButtonURLs[button],
                     phraseText: profile.mappings.parsedButtonPhraseTexts[button],
-                    voiceModeIndex: profile.mappings.parsedButtonVoiceModeIndices[button]
+                    voiceModeIndex: profile.mappings.parsedButtonVoiceModeIndices[button],
+                    passthroughKeyCode: profile.mappings.parsedButtonPassthroughKeyCodes[button]
                 )
             }
             return profile.mappings.parsedSecondaryButtonBindings[button]?[trigger] ??
@@ -509,7 +513,8 @@ extension AppSettings {
                 applicationProfileID: applicationProfileID(for: button),
                 urlString: urlString(for: button),
                 phraseText: phraseText(for: button),
-                voiceModeIndex: buttonVoiceModeIndices[button]
+                voiceModeIndex: buttonVoiceModeIndices[button],
+                passthroughKeyCode: buttonPassthroughKeyCodes[button]
             )
         }
         return secondaryButtonBindings[button]?[trigger] ??
@@ -602,6 +607,7 @@ extension AppSettings {
         buttonURLs = mappings.parsedButtonURLs
         buttonPhraseTexts = mappings.parsedButtonPhraseTexts
         buttonVoiceModeIndices = mappings.parsedButtonVoiceModeIndices
+        buttonPassthroughKeyCodes = mappings.parsedButtonPassthroughKeyCodes
         secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
         applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
     }
@@ -1024,6 +1030,7 @@ extension AppSettings {
             buttonURLs = [:]
             buttonPhraseTexts = [:]
             buttonVoiceModeIndices = [:]
+            buttonPassthroughKeyCodes = [:]
             secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
             pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
         }
@@ -1077,6 +1084,7 @@ extension AppSettings {
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
             buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+            buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
             secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
             applicationButtonProfiles: appProfiles
         )

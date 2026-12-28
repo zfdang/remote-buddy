@@ -94,9 +94,10 @@ applicationButtonProfiles:   { bundleID: { name, buttons: { 按钮: { 触发: Co
 buttonApplicationProfileIDs: { 按钮: 自定义APP的UUID }   // 可选，配合 action=openCustomApplication
 buttonURLs:                  { 按钮: url字符串 }         // 可选，配合 action=openURL
 buttonPhraseTexts:           { 按钮: 短语文本 }          // 可选，配合 action=textSnippet
+buttonPassthroughKeyCodes:   { 按钮: macOS键码 }         // 可选，配合 action=direct_passthrough
 ```
 
-- `ConfiguredButtonAction`：`{ action, shortcut?, applicationProfileID?, urlString?, phraseText? }`
+- `ConfiguredButtonAction`：`{ action, shortcut?, applicationProfileID?, urlString?, phraseText?, passthroughKeyCode? }`
 - 触发类型（`ButtonTrigger`）：`singleClick` / `doubleClick` / `longPress`
 - 合法按钮名（`RemoteButton`）：
   - 通用 / 小米 12 键：`power` `up` `down` `left` `right` `ok` `back` `home` `menu` `tv` `volume_up` `volume_down`

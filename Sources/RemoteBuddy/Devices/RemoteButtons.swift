@@ -2,6 +2,62 @@ import AppKit
 import Foundation
 import IOKit.hidsystem
 
+enum DirectPassthroughKey: UInt16, CaseIterable, Identifiable, Equatable, Hashable {
+    case space = 49
+    case returnKey = 36
+    case escape = 53
+    case deleteBackward = 51
+    case tab = 48
+    case arrowUp = 126
+    case arrowDown = 125
+    case arrowLeft = 123
+    case arrowRight = 124
+    case pageUp = 116
+    case pageDown = 121
+
+    var id: UInt16 { rawValue }
+    var keyCode: CGKeyCode { rawValue }
+
+    @MainActor
+    func symbol(using localization: LocalizationStore) -> String {
+        switch self {
+        case .arrowUp: return "↑"
+        case .arrowDown: return "↓"
+        case .arrowLeft: return "←"
+        case .arrowRight: return "→"
+        case .space: return ButtonAction.space.displayName(using: localization)
+        case .returnKey: return "Return"
+        case .escape: return "Esc"
+        case .deleteBackward: return ButtonAction.deleteBackward.displayName(using: localization)
+        case .tab: return "Tab"
+        case .pageUp: return "Page Up"
+        case .pageDown: return "Page Down"
+        }
+    }
+
+    @MainActor
+    func targetLabel(using localization: LocalizationStore) -> String {
+        switch self {
+        case .arrowUp: return "\(ButtonAction.arrowUp.displayName(using: localization)) ↑"
+        case .arrowDown: return "\(ButtonAction.arrowDown.displayName(using: localization)) ↓"
+        case .arrowLeft: return "\(ButtonAction.arrowLeft.displayName(using: localization)) ←"
+        case .arrowRight: return "\(ButtonAction.arrowRight.displayName(using: localization)) →"
+        case .space: return ButtonAction.space.displayName(using: localization)
+        case .returnKey: return localization.text("keyboard.key.return")
+        case .escape: return "Esc"
+        case .deleteBackward: return "\(ButtonAction.deleteBackward.displayName(using: localization)) ⌫"
+        case .tab: return "Tab"
+        case .pageUp: return "Page Up"
+        case .pageDown: return "Page Down"
+        }
+    }
+
+    @MainActor
+    func pickerOptionLabel(using localization: LocalizationStore) -> String {
+        "\(symbol(using: localization)) (key code \(rawValue))"
+    }
+}
+
 enum RemoteButton: String, CaseIterable, Codable, Identifiable {
     case power
     case up
@@ -60,82 +116,98 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         return self == .ok ? 49 : nil
     }
 
-    @MainActor
-    func directPassthroughKeySymbol(using localization: LocalizationStore) -> String? {
-        switch self {
-        case .up: return "↑"
-        case .down: return "↓"
-        case .left: return "←"
-        case .right: return "→"
-        case .ok: return ButtonAction.space.displayName(using: localization)
-        default: return nil
+    var defaultDirectPassthroughKey: DirectPassthroughKey? {
+        directPassthroughKeyCode.flatMap(DirectPassthroughKey.init(rawValue:))
+    }
+
+    func resolvedDirectPassthroughKey(for configured: ConfiguredButtonAction? = nil) -> DirectPassthroughKey? {
+        guard supportsDirectPassthrough else { return nil }
+        if let code = configured?.passthroughKeyCode, let key = DirectPassthroughKey(rawValue: code) {
+            return key
         }
+        return defaultDirectPassthroughKey
+    }
+
+    func resolvedDirectPassthroughKeyCode(for configured: ConfiguredButtonAction? = nil) -> CGKeyCode? {
+        resolvedDirectPassthroughKey(for: configured)?.keyCode
     }
 
     @MainActor
-    func directPassthroughBadgeLabel(using localization: LocalizationStore) -> String? {
-        guard let symbol = directPassthroughKeySymbol(using: localization),
-              let keyCode = directPassthroughKeyCode else { return nil }
-        return "\(symbol) · key code \(keyCode)"
+    func directPassthroughKeySymbol(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil
+    ) -> String? {
+        resolvedDirectPassthroughKey(for: configured)?.symbol(using: localization)
     }
 
     @MainActor
-    func directPassthroughTargetLabel(using localization: LocalizationStore) -> String? {
-        switch self {
-        case .up: return "\(ButtonAction.arrowUp.displayName(using: localization)) ↑"
-        case .down: return "\(ButtonAction.arrowDown.displayName(using: localization)) ↓"
-        case .left: return "\(ButtonAction.arrowLeft.displayName(using: localization)) ←"
-        case .right: return "\(ButtonAction.arrowRight.displayName(using: localization)) →"
-        case .ok: return ButtonAction.space.displayName(using: localization)
-        default: return nil
-        }
+    func directPassthroughBadgeLabel(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil
+    ) -> String? {
+        guard let key = resolvedDirectPassthroughKey(for: configured) else { return nil }
+        return "\(key.symbol(using: localization)) · key code \(key.keyCode)"
     }
 
     @MainActor
-    func directPassthroughSummary(using localization: LocalizationStore, detailed: Bool) -> String {
-        if detailed, let badge = directPassthroughBadgeLabel(using: localization) {
+    func directPassthroughTargetLabel(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil
+    ) -> String? {
+        resolvedDirectPassthroughKey(for: configured)?.targetLabel(using: localization)
+    }
+
+    @MainActor
+    func directPassthroughSummary(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil,
+        detailed: Bool
+    ) -> String {
+        if detailed, let badge = directPassthroughBadgeLabel(using: localization, configured: configured) {
             return "\(localization.text("action.direct_passthrough")) (\(badge))"
         }
-        if let symbol = directPassthroughKeySymbol(using: localization) {
+        if let symbol = directPassthroughKeySymbol(using: localization, configured: configured) {
             return "\(symbol) \(localization.text("action.direct_passthrough.tag"))"
         }
         return localization.text("action.direct_passthrough")
     }
 
     @MainActor
-    func directPassthroughHelpText(using localization: LocalizationStore) -> String {
-        guard let keyCode = directPassthroughKeyCode else {
+    func directPassthroughHelpText(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil
+    ) -> String {
+        guard let resolvedKey = resolvedDirectPassthroughKey(for: configured) else {
             return localization.text("action.direct_passthrough.help")
         }
-        if self == .ok {
+        if self == .ok && resolvedKey == .space {
             return String(
                 format: localization.text("action.direct_passthrough.help.ok_space"),
                 locale: localization.locale,
-                Int(keyCode)
+                Int(resolvedKey.keyCode)
             )
-        }
-        guard let targetLabel = directPassthroughTargetLabel(using: localization) else {
-            return localization.text("action.direct_passthrough.help")
         }
         return String(
             format: localization.text("action.direct_passthrough.help.directional"),
             locale: localization.locale,
-            targetLabel,
-            Int(keyCode)
+            resolvedKey.targetLabel(using: localization),
+            Int(resolvedKey.keyCode)
         )
     }
 
     @MainActor
-    func directPassthroughActiveNote(using localization: LocalizationStore) -> String {
-        guard let targetLabel = directPassthroughTargetLabel(using: localization),
-              let keyCode = directPassthroughKeyCode else {
+    func directPassthroughActiveNote(
+        using localization: LocalizationStore,
+        configured: ConfiguredButtonAction? = nil
+    ) -> String {
+        guard let resolvedKey = resolvedDirectPassthroughKey(for: configured) else {
             return localization.text("button_mapping.direct_passthrough.active_note")
         }
         return String(
             format: localization.text("button_mapping.direct_passthrough.active_note.with_key"),
             locale: localization.locale,
-            targetLabel,
-            Int(keyCode)
+            resolvedKey.targetLabel(using: localization),
+            Int(resolvedKey.keyCode)
         )
     }
 

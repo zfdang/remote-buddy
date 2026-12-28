@@ -307,6 +307,9 @@ struct BackupSheet: View {
             return message(scope.bundleID == nil ? "backup.default_trigger" : "backup.inherit")
         }
         let c = binding.configuration
+        if c.action == .directPassthrough {
+            return binding.button.directPassthroughSummary(using: localization, configured: c, detailed: true)
+        }
         if c.action == .selectVoiceMode, let index = c.voiceModeIndex {
             return localization.voiceModeActionName(at: index)
         }

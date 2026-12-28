@@ -286,7 +286,13 @@ extension SettingsView {
             applicationScope: editingApplicationBundleID.map { .fixed($0) } ?? .disabled
         )
         return VStack(alignment: .leading, spacing: 14) {
-            Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "lock.fill")
+            Label(
+                target.button.directPassthroughActiveNote(
+                    using: localization,
+                    configured: mappingConfiguration(for: target.button, trigger: .singleClick)
+                ),
+                systemImage: "lock.fill"
+            )
             Text(localization.text("mapping.retained") + " · " +
                  mappingActionSummary(for: target.button, trigger: target.trigger, configuredAction: stored, detailed: true))
         }
@@ -347,8 +353,62 @@ extension SettingsView {
                 case .actions:
                     mappingActionBrowser(target, draft: draft)
                 case .passthrough:
-                    Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "info.circle")
+                    let configured = mappingConfiguration(for: target.button, trigger: .singleClick)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label(
+                            target.button.directPassthroughActiveNote(using: localization, configured: configured),
+                            systemImage: "info.circle"
+                        )
                         .fixedSize(horizontal: false, vertical: true)
+                        if let defaultKey = target.button.defaultDirectPassthroughKey {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(localization.text("button_mapping.direct_passthrough.key_label"))
+                                    .font(.system(size: 13, weight: .semibold))
+                                Picker(
+                                    localization.text("button_mapping.direct_passthrough.key_label"),
+                                    selection: Binding<UInt16?>(
+                                        get: {
+                                            configured.passthroughKeyCode.flatMap {
+                                                DirectPassthroughKey(rawValue: $0)?.rawValue
+                                            }
+                                        },
+                                        set: { newValue in
+                                            guard newValue != configured.passthroughKeyCode else { return }
+                                            saveMappingBinding(
+                                                ConfiguredButtonAction(
+                                                    action: .directPassthrough,
+                                                    shortcut: nil,
+                                                    passthroughKeyCode: newValue
+                                                ),
+                                                button: target.button,
+                                                trigger: .singleClick
+                                            )
+                                        }
+                                    )
+                                ) {
+                                    Text(
+                                        LocalizedMessage(
+                                            "button_mapping.direct_passthrough.key_default",
+                                            arguments: [defaultKey.symbol(using: localization)]
+                                        ).text(using: localization)
+                                    )
+                                    .tag(Optional<UInt16>.none)
+                                    Divider()
+                                    ForEach(DirectPassthroughKey.allCases) { key in
+                                        Text(key.pickerOptionLabel(using: localization))
+                                            .tag(Optional<UInt16>.some(key.rawValue))
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .labelsHidden()
+                                .frame(width: 240, alignment: .leading)
+                                .accessibilityIdentifier("mapping.passthrough.key-picker")
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
                 case .repeatClick:
                     Text(mappingActionSummary(for: target.button, trigger: .singleClick, detailed: true))
                         .font(.headline)

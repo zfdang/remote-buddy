@@ -52,6 +52,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var urlString: String?
     var phraseText: String?
     var voiceModeIndex: Int?
+    var passthroughKeyCode: UInt16?
 
     private enum CodingKeys: String, CodingKey {
         case action
@@ -63,6 +64,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         case urlString
         case phraseText
         case voiceModeIndex
+        case passthroughKeyCode
     }
 
     var storedShortcutDeliveryMode: ShortcutDeliveryMode? {
@@ -91,7 +93,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
         applicationProfileID: UUID? = nil,
         urlString: String? = nil,
         phraseText: String? = nil,
-        voiceModeIndex: Int? = nil
+        voiceModeIndex: Int? = nil,
+        passthroughKeyCode: UInt16? = nil
     ) {
         self.action = action
         self.shortcut = shortcut
@@ -105,6 +108,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         self.urlString = urlString
         self.phraseText = phraseText
         self.voiceModeIndex = voiceModeIndex
+        self.passthroughKeyCode = passthroughKeyCode
         self.shortcutDeliveryMode = storedShortcutDeliveryMode
     }
 
@@ -121,7 +125,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
             applicationProfileID: values.decodeIfPresent(UUID.self, forKey: .applicationProfileID),
             urlString: values.decodeIfPresent(String.self, forKey: .urlString),
             phraseText: values.decodeIfPresent(String.self, forKey: .phraseText),
-            voiceModeIndex: values.decodeIfPresent(Int.self, forKey: .voiceModeIndex)
+            voiceModeIndex: values.decodeIfPresent(Int.self, forKey: .voiceModeIndex),
+            passthroughKeyCode: values.decodeIfPresent(UInt16.self, forKey: .passthroughKeyCode)
         )
     }
 
@@ -146,7 +151,8 @@ struct ConfiguredButtonAction: Codable, Equatable {
             applicationProfileID: action == .openCustomApplication ? applicationProfileID : nil,
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil,
-            voiceModeIndex: action == .selectVoiceMode ? voiceModeIndex : nil
+            voiceModeIndex: action == .selectVoiceMode ? voiceModeIndex : nil,
+            passthroughKeyCode: action == .directPassthrough ? passthroughKeyCode : nil
         )
     }
 }

@@ -50,7 +50,7 @@ extension SettingsView {
             return localization.text("button_mapping.action.not_set")
         }
         if configured.action == .directPassthrough {
-            return button.directPassthroughSummary(using: localization, detailed: detailed)
+            return button.directPassthroughSummary(using: localization, configured: configured, detailed: detailed)
         }
         if configured.action == .customShortcutSequence {
             if let shortcut = configured.shortcut, let secondaryShortcut = configured.secondaryShortcut {

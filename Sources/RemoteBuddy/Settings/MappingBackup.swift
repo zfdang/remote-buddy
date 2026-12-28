@@ -32,6 +32,10 @@ struct MappingBindingBackup: Codable, Equatable, Identifiable {
         if c.action == .textSnippet && DirectPhrasePolicy.validatedText(from: c.phraseText) == nil {
             throw BackupError.invalid
         }
+        if c.action == .directPassthrough, let keyCode = c.passthroughKeyCode,
+           DirectPassthroughKey(rawValue: keyCode) == nil {
+            throw BackupError.invalid
+        }
         if c.action == .selectVoiceMode {
             guard let index = c.voiceModeIndex, (0..<VoiceInputModes.limit).contains(index) else { throw BackupError.invalid }
         }
@@ -241,6 +245,7 @@ struct MappingBackupSnapshot {
             buttonURLs: singles.compactMapValues(\.urlString),
             buttonPhraseTexts: singles.compactMapValues(\.phraseText),
             buttonVoiceModeIndices: singles.compactMapValues(\.voiceModeIndex),
+            buttonPassthroughKeyCodes: singles.compactMapValues(\.passthroughKeyCode),
             secondaryButtonBindings: secondary
         )
     }

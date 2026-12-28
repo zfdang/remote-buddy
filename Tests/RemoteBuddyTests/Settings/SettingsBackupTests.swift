@@ -183,6 +183,52 @@ struct SettingsBackupTests {
         #expect(config.currentMappings == snapshot.original)
     }
 
+    @Test func mappingBackupPreservesAndValidatesDirectPassthroughKeyCodes() throws {
+        let config = settings()
+        let appBundleID = "example.passthrough"
+        config.addApplicationButtonProfile(bundleID: appBundleID, name: "Passthrough App")
+        config.setBaseBinding(
+            .init(action: .directPassthrough, shortcut: nil, passthroughKeyCode: DirectPassthroughKey.returnKey.rawValue),
+            for: .ok,
+            trigger: .singleClick,
+            profileID: config.selectedRemoteProfileID
+        )
+        config.setApplicationScopedAction(
+            .init(action: .directPassthrough, shortcut: nil, passthroughKeyCode: DirectPassthroughKey.pageDown.rawValue),
+            bundleID: appBundleID,
+            button: .down,
+            trigger: .singleClick
+        )
+
+        let selectedScopes: Set<String> = [MappingScopeBackup.globalID, appBundleID]
+        let file = try MappingBackupSnapshot(settings: config).export(selected: selectedScopes)
+        let data = try file.encoded()
+        let decoded = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+
+        let target = settings()
+        try MappingBackupSnapshot(settings: target).apply(decoded, selected: selectedScopes, to: target)
+        #expect(target.configuredAction(for: .ok, trigger: .singleClick).passthroughKeyCode == DirectPassthroughKey.returnKey.rawValue)
+        #expect(target.applicationScopedAction(bundleID: appBundleID, button: .down, trigger: .singleClick).passthroughKeyCode == DirectPassthroughKey.pageDown.rawValue)
+
+        let modifierCode = MappingBindingBackup(
+            .ok, .singleClick,
+            .init(action: .directPassthrough, shortcut: nil, passthroughKeyCode: 55),
+            apps: []
+        )
+        #expect(throws: BackupError.invalid) { try modifierCode.validate() }
+
+        let outOfRangeCode = MappingBindingBackup(
+            .ok, .singleClick,
+            .init(action: .directPassthrough, shortcut: nil, passthroughKeyCode: 999),
+            apps: []
+        )
+        #expect(throws: BackupError.invalid) { try outOfRangeCode.validate() }
+
+        var mismatched = MappingBindingBackup(.ok, .singleClick, .init(action: .escape, shortcut: nil), apps: [])
+        mismatched.configuration.passthroughKeyCode = DirectPassthroughKey.returnKey.rawValue
+        #expect(throws: BackupError.invalid) { try mismatched.validate() }
+    }
+
     @Test func writeFailuresLeaveBothLibrariesUnchanged() throws {
         let suite = "RemoteBuddyTests.backup." + UUID().uuidString
         let defaults = try #require(BackupWriteFailureDefaults(suiteName: suite))

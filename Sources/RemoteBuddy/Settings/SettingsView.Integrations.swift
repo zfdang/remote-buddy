@@ -42,7 +42,6 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Text(localization.text("voice_mode.title")).font(AppTheme.sectionTitleFont)
-                Text("\(modes.entries.count)/\(VoiceInputModes.limit)").foregroundStyle(.secondary)
                 Spacer()
                 Button {
                     SettingsPageBehavior.beginIntegrationSetup(

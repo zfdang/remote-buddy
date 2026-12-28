@@ -111,6 +111,13 @@ extension HIDRemoteMonitor {
         }
     }
 
+    private func isDirectPassthroughRepeatOwner(usage: UInt16, for keyCode: CGKeyCode) -> Bool {
+        let owners = directPassthroughKeyCodes.compactMap { entry in
+            entry.value == keyCode && directPassthroughRepeatTimers[entry.key] != nil ? entry.key : nil
+        }
+        return owners.min() == usage
+    }
+
     func startDirectPassthroughRepeatIfNeeded(
         usage: UInt16,
         button: RemoteButton,
@@ -161,6 +168,7 @@ extension HIDRemoteMonitor {
                 self.synthesizeReleaseState(for: usage, reason: "frontmost_application_changed")
                 return
             }
+            guard self.isDirectPassthroughRepeatOwner(usage: usage, for: keyCode) else { return }
             if !self.postDirectPassthroughKeyState(keyCode: keyCode, isDown: true, isAutorepeat: true) {
                 self.cancelDirectPassthroughRepeat(for: usage)
             }

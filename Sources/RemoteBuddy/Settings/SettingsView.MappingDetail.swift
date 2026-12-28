@@ -388,7 +388,9 @@ extension SettingsView {
                                 ) {
                                     Text(
                                         LocalizedMessage(
-                                            "button_mapping.direct_passthrough.key_default",
+                                            editingApplicationBundleID != nil
+                                                ? "button_mapping.direct_passthrough.key_button_default"
+                                                : "button_mapping.direct_passthrough.key_default",
                                             arguments: [defaultKey.symbol(using: localization)]
                                         ).text(using: localization)
                                     )

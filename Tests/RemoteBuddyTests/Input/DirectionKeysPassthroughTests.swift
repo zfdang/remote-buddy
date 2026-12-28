@@ -237,6 +237,8 @@ struct DirectionKeysPassthroughTests {
             store.select(language)
             #expect(store.text("button_mapping.direct_passthrough.key_label") != "button_mapping.direct_passthrough.key_label")
             #expect(store.text("button_mapping.direct_passthrough.key_default") != "button_mapping.direct_passthrough.key_default")
+            #expect(store.text("button_mapping.direct_passthrough.key_button_default") != "button_mapping.direct_passthrough.key_button_default")
+            #expect(DirectPassthroughKey.pageUp.targetLabel(using: store) == store.text("keyboard.key.page_up"))
             #expect(DirectPassthroughKey.returnKey.pickerOptionLabel(using: store) == "Return (key code 36)")
             #expect(RemoteButton.ok.directPassthroughBadgeLabel(using: store, configured: customReturn) == "Return · key code 36")
             #expect(RemoteButton.ok.directPassthroughHelpText(using: store, configured: customReturn).contains("key code 36"))
@@ -362,6 +364,7 @@ struct DirectionKeysPassthroughTests {
             monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
 
             // Outside Player, OK -> Right (124) and Right -> default Right (124) share the same held key code.
+            // Both start at t=1600 with initialDelay=500ms, interval=100ms; only one owner emits autorepeat.
             events.removeAll()
             monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(okUsage & 255), UInt8(okUsage >> 8)]))
             monitor.handleSimulatedReport(
@@ -371,14 +374,24 @@ struct DirectionKeysPassthroughTests {
                     UInt8(rightUsage & 255), UInt8(rightUsage >> 8),
                 ])
             )
-            #expect(events.count == 1 && events[0].code == 124 && events[0].down)
-            // Release OK while Right stays held: no KeyUp yet.
+            #expect(events.count == 1 && events[0].code == 124 && events[0].down && !events[0].isAutorepeat)
+            // Advance through t=2100, 2200, 2300: expect exactly 3 autorepeat KeyDowns (not 6).
+            clock.advance(to: 2350)
+            #expect(events.count == 4)
+            #expect(events.allSatisfy { $0.code == 124 && $0.down })
+            #expect(events.dropFirst().allSatisfy { $0.isAutorepeat })
+            // Release OK (usage 0x28, lower than Right 0x4F) while Right stays held: no KeyUp yet.
             monitor.handleSimulatedReport(reportID: 1, data: Data([UInt8(rightUsage & 255), UInt8(rightUsage >> 8)]))
-            #expect(events.count == 1)
+            #expect(events.count == 4)
+            // Advance through t=2400, 2500: Right seamlessly takes over emitting autorepeat at 1x rate.
+            clock.advance(to: 2550)
+            #expect(events.count == 6)
+            #expect(events.allSatisfy { $0.code == 124 && $0.down })
+            #expect(events.dropFirst().allSatisfy { $0.isAutorepeat })
             // Release Right: single KeyUp for 124.
             monitor.handleSimulatedReport(reportID: 1, data: Data([0, 0]))
-            #expect(events.count == 2)
-            #expect(events[1].code == 124 && !events[1].down)
+            #expect(events.count == 7)
+            #expect(events.last?.code == 124 && events.last?.down == false && events.last?.isAutorepeat == false)
 
             monitor.disconnectSimulatedDevice()
         }

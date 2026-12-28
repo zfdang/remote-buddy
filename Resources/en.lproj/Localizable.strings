@@ -150,6 +150,7 @@
 "button_mapping.direct_passthrough.active_note.with_key" = "This button is configured for Direct Passthrough (%@, key code %d). Press sends key down and release sends key up immediately. Double-click and long-press gestures are bypassed.";
 "button_mapping.direct_passthrough.key_label" = "Key code sent to macOS";
 "button_mapping.direct_passthrough.key_default" = "Default (%@)";
+"button_mapping.direct_passthrough.key_button_default" = "Button default (%@)";
 "action.scroll_up" = "Scroll Up";
 "action.scroll_down" = "Scroll Down";
 "action.delete_backspace" = "Backspace";

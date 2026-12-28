@@ -44,11 +44,11 @@ enum DirectPassthroughKey: UInt16, CaseIterable, Identifiable, Equatable, Hashab
         case .arrowRight: return "\(ButtonAction.arrowRight.displayName(using: localization)) →"
         case .space: return ButtonAction.space.displayName(using: localization)
         case .returnKey: return localization.text("keyboard.key.return")
-        case .escape: return "Esc"
+        case .escape: return localization.text("keyboard.key.escape")
         case .deleteBackward: return "\(ButtonAction.deleteBackward.displayName(using: localization)) ⌫"
-        case .tab: return "Tab"
-        case .pageUp: return "Page Up"
-        case .pageDown: return "Page Down"
+        case .tab: return localization.text("keyboard.key.tab")
+        case .pageUp: return localization.text("keyboard.key.page_up")
+        case .pageDown: return localization.text("keyboard.key.page_down")
         }
     }
 

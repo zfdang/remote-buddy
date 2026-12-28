@@ -150,6 +150,7 @@
 "button_mapping.direct_passthrough.active_note.with_key" = "当前按键已设置为「按键直通」（%@，key code %d），按下时立即发送按键、松开时立即结束，不支持双击与长按手势。";
 "button_mapping.direct_passthrough.key_label" = "发送给系统的键码";
 "button_mapping.direct_passthrough.key_default" = "默认（%@）";
+"button_mapping.direct_passthrough.key_button_default" = "按键默认（%@）";
 "action.scroll_up" = "向上滚动";
 "action.scroll_down" = "向下滚动";
 "action.delete_backspace" = "退格";

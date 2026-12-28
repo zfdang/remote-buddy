@@ -242,15 +242,15 @@ struct G9N9NButtonMappingTests {
             SettingsView.buttonInputSourceKeys(for: mode, access: access, vendorGATTButtonObserved: gatt)
         }
         #expect(sources(nil, nil).isEmpty)
-        #expect(sources(nil, .monitored) == ["connection.hid.monitored"])
+        #expect(sources(nil, .monitored(seizeError: nil)) == ["connection.hid.monitored"])
         #expect(sources(.full, nil) == ["connection.g9n9n.integration.native_hid"])
         #expect(sources(.full, .seized) == ["connection.hid.seized"])
-        #expect(sources(.full, .monitored, gatt: true) == [
+        #expect(sources(.full, .monitored(seizeError: kIOReturnNotPrivileged), gatt: true) == [
             "connection.hid.monitored", "connection.g9n9n.integration.tv_gatt"
         ])
-        #expect(sources(.bluetoothLogRecovery, nil) == ["connection.g9n9n.integration.btle_log_profile"])
-        #expect(sources(.bluetoothLogRecovery, .monitored, gatt: true) == [
-            "connection.hid.monitored", "connection.g9n9n.integration.btle_log_profile",
+        #expect(sources(.bluetoothLogRecovery, nil) == ["connection.hid.log_recovery"])
+        #expect(sources(.bluetoothLogRecovery, .monitored(seizeError: kIOReturnNotPrivileged), gatt: true) == [
+            "connection.hid.monitored", "connection.hid.log_recovery",
             "connection.g9n9n.integration.tv_gatt"
         ])
     }

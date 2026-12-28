@@ -9,7 +9,7 @@ extension HIDRemoteMonitor {
         resetInputState()
         deviceFingerprint = fingerprint
         self.profileID = profileID
-        deviceAccessMode = isSeized ? .seized : .monitored
+        deviceAccessMode = isSeized ? .seized : .monitored(seizeError: nil)
         onDeviceConnected?(profileID, fingerprint)
     }
 

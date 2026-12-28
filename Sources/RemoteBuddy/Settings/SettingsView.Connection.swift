@@ -373,6 +373,11 @@ extension SettingsView {
             if !sources.isEmpty {
                 Divider()
                 connectionButtonInputRow(sources, access: accessMode, mode: supportMode)
+                if accessMode?.seizeFailed == true {
+                    Text(localization.text("connection.hid.seize_failed"))
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(12)
@@ -454,7 +459,7 @@ extension SettingsView {
         case nil:
             if mode == .full { sources.append("connection.g9n9n.integration.native_hid") }
         }
-        if mode == .bluetoothLogRecovery { sources.append("connection.g9n9n.integration.btle_log_profile") }
+        if mode == .bluetoothLogRecovery { sources.append("connection.hid.log_recovery") }
         if vendorGATTButtonObserved { sources.append("connection.g9n9n.integration.tv_gatt") }
         return sources
     }
@@ -471,6 +476,12 @@ extension SettingsView {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize()
+            if let access, access.isNonExclusive {
+                Image(systemName: access.seizeFailed ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.black, .yellow)
+                    .accessibilityHidden(true)
+            }
             let value = sources.map { localization.text($0) }.joined(separator: " + ")
             Text(value)
                 .font(.system(size: 12, weight: .medium))

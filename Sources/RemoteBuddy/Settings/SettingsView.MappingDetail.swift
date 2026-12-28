@@ -301,7 +301,7 @@ extension SettingsView {
     static func mappingKeyDescription(
         for button: RemoteButton, access: HIDDeviceAccessMode?, singleClickOnly: Bool
     ) -> String {
-        if access == .monitored && (button == .volumeUp || button == .volumeDown) {
+        if access?.isNonExclusive == true && (button == .volumeUp || button == .volumeDown) {
             return "mapping.key.nonExclusiveVolume"
         }
         return singleClickOnly ? "mapping.key.singleClickDescription" : "mapping.key.description"

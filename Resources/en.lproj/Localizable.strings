@@ -1062,6 +1062,8 @@
 "connection.device.group.voice" = "Voice and audio";
 "connection.device.model" = "Model";
 "connection.device.identity" = "Vendor / Product ID";
+"connection.hid.seize_failed" = "Exclusive access failed. Check whether Karabiner-Elements or another remapping tool controls this remote, then reconnect it.";
+"connection.hid.log_recovery" = "Bluetooth log recovery";
 "connection.hid.seized" = "System HID (exclusive access)";
 "connection.hid.seized.help" = "Only Remote Buddy receives the original button presses and applies your mappings.";
 "connection.hid.monitored" = "System HID (non-exclusive access)";

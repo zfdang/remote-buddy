@@ -26,14 +26,14 @@ struct MappingEditorTests {
 
     @Test func onlyNonExclusiveVolumeKeysExplainNativeVolumeChanges() {
         for button in [RemoteButton.volumeUp, .volumeDown] {
-            #expect(SettingsView.mappingKeyDescription(for: button, access: .monitored, singleClickOnly: false)
+            #expect(SettingsView.mappingKeyDescription(for: button, access: .monitored(seizeError: nil), singleClickOnly: false)
                 == "mapping.key.nonExclusiveVolume")
             #expect(SettingsView.mappingKeyDescription(for: button, access: .seized, singleClickOnly: false)
                 == "mapping.key.description")
             #expect(SettingsView.mappingKeyDescription(for: button, access: nil, singleClickOnly: false)
                 == "mapping.key.description")
         }
-        #expect(SettingsView.mappingKeyDescription(for: .ok, access: .monitored, singleClickOnly: true)
+        #expect(SettingsView.mappingKeyDescription(for: .ok, access: .monitored(seizeError: nil), singleClickOnly: true)
             == "mapping.key.singleClickDescription")
     }
 

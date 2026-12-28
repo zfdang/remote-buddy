@@ -86,7 +86,7 @@ extension HIDRemoteMonitor {
         cachedDeviceMetadata.removeAll()
         activeDevice = selectedDevice
         deviceFingerprint = fingerprint
-        deviceAccessMode = .monitored
+        deviceAccessMode = .monitored(seizeError: nil)
         updateStatus(LocalizedMessage(
             eventSuppressor.isRunning
                 ? "button_mapping.status.connected_fallback"
@@ -147,7 +147,7 @@ extension HIDRemoteMonitor {
             registerDeviceReportCallbackIfNeeded(device)
             activeDevice = device
             deviceFingerprint = fingerprint
-            deviceAccessMode = .monitored
+            deviceAccessMode = .monitored(seizeError: seizeAttemptResult)
             updateStatus(
                 LocalizedMessage(
                     eventSuppressor.isRunning

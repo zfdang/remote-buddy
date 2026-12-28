@@ -1064,6 +1064,8 @@
 "connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";
+"connection.hid.seize_failed" = "未能独占访问。若使用 Karabiner-Elements 等改键工具，请检查它们是否接管了此遥控器，再重新连接。";
+"connection.hid.log_recovery" = "蓝牙日志恢复";
 "connection.hid.seized" = "系统 HID（独占访问）";
 "connection.hid.seized.help" = "只有遥控搭子接收原始按键，并按你的映射执行动作。";
 "connection.hid.monitored" = "系统 HID（非独占访问）";

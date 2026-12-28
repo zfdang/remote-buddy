@@ -159,7 +159,17 @@ enum HIDDeviceMatchDecision: Equatable {
 
 enum HIDDeviceAccessMode: Equatable {
     case seized
-    case monitored
+    case monitored(seizeError: IOReturn?)
+
+    var isNonExclusive: Bool {
+        if case .monitored = self { return true }
+        return false
+    }
+
+    var seizeFailed: Bool {
+        if case .monitored(.some) = self { return true }
+        return false
+    }
 }
 
 enum HIDReportOrigin: String, Equatable, Hashable {

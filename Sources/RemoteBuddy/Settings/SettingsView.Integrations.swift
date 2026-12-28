@@ -42,6 +42,7 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Text(localization.text("voice_mode.title")).font(AppTheme.sectionTitleFont)
+                Text("\(modes.entries.count)/\(VoiceInputModes.limit)").foregroundStyle(.secondary)
                 Spacer()
                 Button {
                     SettingsPageBehavior.beginIntegrationSetup(
@@ -93,7 +94,7 @@ extension SettingsView {
         let accent = Color.accentColor
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: active ? "checkmark.circle.fill" : "\(index + 1).circle")
+                Image(systemName: active ? "\(index + 1).circle.fill" : "\(index + 1).circle")
                     .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(active ? accent : Color.secondary)
                     .frame(width: 24)

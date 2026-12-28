@@ -2,7 +2,7 @@ extension ButtonAction {
     /// Actions capable of inserting or editing text require a non-secure target.
     /// Cleanup and navigation stay available; key-up recovery bypasses send().
     var requiresNonSecureInput: Bool {
-        if presetApplication != nil { return false }
+        if changesVoiceMode || presetApplication != nil { return false }
         switch self {
         case .returnKey, .commandReturn, .shiftReturn, .space, .tab,
              .commandCopy, .commandPaste, .commandCut, .commandSelectAll,
@@ -16,7 +16,7 @@ extension ButtonAction {
              .volumeUp, .volumeDown, .volumeMute, .brightnessUp, .brightnessDown,
              .playPause, .previousCommandLeft, .nextCommandRight,
              .openCommonPhrases, .openCustomApplication, .openURL,
-             .cycleVoiceInputMode, .repeatSingleClick:
+             .repeatSingleClick:
             return false
         default:
             preconditionFailure("Unhandled non-preset ButtonAction safety classification: \(self)")

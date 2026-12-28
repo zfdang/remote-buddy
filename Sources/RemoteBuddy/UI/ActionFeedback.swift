@@ -770,10 +770,10 @@ extension ConfiguredButtonAction {
 
 extension ButtonAction {
     var requiresAccessibilityForAction: Bool {
-        guard !isAppInternal, self != .disabled else { return false }
+        guard !isAppInternal, !changesVoiceMode, self != .disabled else { return false }
         if presetApplication != nil { return false }
         switch self {
-        case .openCustomApplication, .openURL, .cycleVoiceInputMode:
+        case .openCustomApplication, .openURL:
             return false
         default:
             return true

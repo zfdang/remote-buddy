@@ -203,6 +203,9 @@
 "shortcut_sequence.help" = "Choose two shortcuts. Step 1 is fully released before Step 2 runs, with an optional delay in between.";
 "action.open_custom_application" = "Open Custom App";
 "action.open_url" = "Open URL / URL Scheme";
+"action.select_voice_input_mode" = "Switch to Mode %@ · %@";
+"voice_mode.missing" = "No mode at this position. Choose another in Button Mapping.";
+"voice_mode.unavailable" = "Unavailable";
 "action.cycle_voice_input_mode" = "Cycle Voice Integration Modes";
 "voice_mode.name" = "Voice integration mode name";
 "voice_mode.edit_name" = "Edit Voice Integration Mode Name";
@@ -214,7 +217,7 @@
 "voice_mode.remove_title" = "Delete this voice integration mode?";
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
 "voice_mode.empty" = "Use the guide to set up and test your first voice integration mode.";
-"voice_mode.hint" = "Assign Cycle Voice Integration Modes in Button Mapping. The selected mode stays active.";
+"voice_mode.hint" = "Assign a button to cycle through modes or switch directly to a numbered mode.";
 "voice_mode.hint.mapped_prefix" = "Switch shortcut:";
 "voice_mode.hint.mapped_suffix" = "The selected mode stays active.";
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";

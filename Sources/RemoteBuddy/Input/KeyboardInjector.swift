@@ -501,7 +501,7 @@ enum KeyboardInjector {
                     rawShortcutFlags: rawShortcutFlags
                 )
             }
-        case .cycleVoiceInputMode:
+        case let action where action.changesVoiceMode:
             return false
         case .openCustomApplication, .openURL, .openCommonPhrases, .textSnippet, .directPassthrough:
             break

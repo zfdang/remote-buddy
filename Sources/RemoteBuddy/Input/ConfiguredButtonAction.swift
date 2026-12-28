@@ -409,8 +409,16 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case customShortcutSequence
     case openURL
     case cycleVoiceInputMode = "toggleTemporaryVoiceShortcut"
+    case selectVoiceMode1, selectVoiceMode2, selectVoiceMode3, selectVoiceMode4, selectVoiceMode5
     case repeatSingleClick
     case directPassthrough = "direct_passthrough"
+
+    // A mapping follows the numbered position, even if its name or binding changes.
+    static let directVoiceModes: [ButtonAction] = [
+        .selectVoiceMode1, .selectVoiceMode2, .selectVoiceMode3, .selectVoiceMode4, .selectVoiceMode5
+    ]
+    var voiceModeIndex: Int? { Self.directVoiceModes.firstIndex(of: self) }
+    var changesVoiceMode: Bool { self == .cycleVoiceInputMode || voiceModeIndex != nil }
 
     var id: String { rawValue }
 
@@ -469,6 +477,9 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .customShortcutSequence: return localization.text("action.custom_shortcut_sequence")
         case .openURL: return localization.text("action.open_url")
         case .cycleVoiceInputMode: return localization.text("action.cycle_voice_input_mode")
+        case .selectVoiceMode1, .selectVoiceMode2, .selectVoiceMode3, .selectVoiceMode4, .selectVoiceMode5:
+            guard let index = voiceModeIndex else { preconditionFailure("Missing mode index") }
+            return localization.voiceModeActionName(at: index)
         case .openCustomApplication: return localization.text("action.open_custom_application")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .textSnippet: return localization.text("action.text_snippet")
@@ -580,6 +591,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     }
 
     var category: ButtonActionCategory {
+        if changesVoiceMode { return .custom }
         if presetApplication != nil { return .applications }
         switch self {
         case .directPassthrough:
@@ -599,7 +611,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
             return .commonPhrases
         case .openCustomApplication:
             return .applications
-        case .customShortcut, .customShortcutSequence, .openURL, .cycleVoiceInputMode, .repeatSingleClick:
+        case .customShortcut, .customShortcutSequence, .openURL, .repeatSingleClick:
             return .custom
         default:
             preconditionFailure("Unhandled non-preset ButtonAction category: \(self)")
@@ -618,9 +630,11 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         installedBundleIdentifiers: Set<String>,
         current: ButtonAction,
         button: RemoteButton? = nil,
-        trigger: ButtonTrigger? = nil
+        trigger: ButtonTrigger? = nil,
+        voiceModeCount: Int = 0
     ) -> [ButtonAction] {
         let actions = allCases.filter { action in
+            if let index = action.voiceModeIndex { return index < voiceModeCount }
             if action == .directPassthrough {
                 guard let button, button.supportsDirectPassthrough, trigger == nil || trigger == .singleClick else {
                     return action == current

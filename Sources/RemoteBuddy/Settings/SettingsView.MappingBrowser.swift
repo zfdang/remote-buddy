@@ -6,7 +6,8 @@ extension SettingsView {
         let query = mappingSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let actions = ButtonAction.pickerActions(
             installedBundleIdentifiers: installedPresetBundleIdentifiers, current: selected,
-            button: target.button, trigger: target.trigger
+            button: target.button, trigger: target.trigger,
+            voiceModeCount: settings.voiceInputModes.entries.count
         )
         let categoryActions = actions.filter { MappingActionFilter(action: $0) == mappingActionFilter }
         return VStack(alignment: .leading, spacing: 12) {

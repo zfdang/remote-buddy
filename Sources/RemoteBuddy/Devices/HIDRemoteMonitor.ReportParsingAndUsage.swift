@@ -460,7 +460,7 @@ extension HIDRemoteMonitor {
             }
 
             // Observing a report is safe without a filter; injecting an additional action
-            // is not. Default native arrows retain their one-to-one passthrough path.
+            // is not. Default horizontal arrows and volume keys can pass through.
             // Vendor GATT notifications never produce native macOS HID events.
             guard isMappingDeliverySafe(for: button) || usesNativePassthrough else {
                 pauseForUnavailableNativeFilter()

@@ -104,9 +104,9 @@ flowchart TB
 | :--- | :--- | :--- |
 | **定位** | 仅用于 `mode=monitored` 的**底层放行优化** | 用户可在映射页为方向键 + OK 主动选择的**动作类型** |
 | **如何工作** | **不抑制原生事件，也不注入新事件**，完全由 macOS 原生消化 | **先按常规方式拦截原生键**，再由 App 自己发送 `KeyDown` + 定时器连发 + `KeyUp` |
-| **手势支持** | 仅在无双击、无长按、无分应用覆盖时启用 | 强制锁定仅单击，绕过手势识别以获得零延迟按住体验（如视频快进、游戏、PPT） |
-| **核心代码** | `HIDRemoteMonitor.GesturesAndActions.swift:168-197` | `HIDRemoteMonitor.ReportParsingAndUsage.swift:489-513` |
-| **适用按键** | 当前仅放行 `(.left, .arrowLeft)` 与 `(.right, .arrowRight)`（见第 6 节已知限制） | `RemoteButton.directPassthroughButtons`（`up`、`down`、`left`、`right`、`ok`） |
+| **手势支持** | 单击保持默认，未设置双击，长按保持持续连发，并通过应用覆盖检查 | 强制锁定仅单击，绕过手势识别以获得零延迟按住体验（如视频快进、游戏、PPT） |
+| **核心代码** | `HIDRemoteMonitor.shouldUseNativePassthrough` | `HIDRemoteMonitor.ReportParsingAndUsage.swift:489-513` |
+| **适用按键** | 左、右、音量加、音量减（见第 6 节） | `RemoteButton.directPassthroughButtons`（`up`、`down`、`left`、`right`、`ok`） |
 
 ### 4.3 安全门控（`mappingDeliveryIsSafe`）
 - 定义：`activeDeviceIsSeized || nativeSuppressionAvailable()`（`.gatt` 通道除外）。
@@ -145,7 +145,8 @@ flowchart TB
    - 对非合成事件提取 `RemoteNativeEvent`（键盘键码或经 `SystemKeyEventDecoder` 解析的 `NSSystemDefined` subtype 8 `data1`），与 `arm` 写入的 `pendingEvents`（180 ms 有效期）及 `suppressedDowns` 匹配；命中则返回 `nil` 吞掉事件，并记录 `HID FILTER suppressed`。
 3. **已知限制（参考 Issue #574）**：
    - 在 `mode=monitored` 下，普通键盘键（如方向键 `key126`、回车 `key36`、Home `key115` 等）可被 `.cgSessionEventTap` 正常吞掉。
-   - 但硬件产生的系统音量键（`NX_KEYTYPE_SOUND_UP` / `NX_KEYTYPE_SOUND_DOWN`，即 `sys0` / `sys1`）在 macOS 上不会被 `.cgSessionEventTap` 有效拦截。若遥控器未独占且音量键未走 `shouldUseNativePassthrough`，就会出现**系统原生调节一次 + Remote Buddy `postSystemKey` 再注入一次**的双倍音量变化。
+   - [#574](https://github.com/zfdang/remote-buddy/issues/574) 中，RC003 在监听模式下仍触发了系统音量调节，日志未显示过滤器拦截 `sys0` / `sys1`。此时再注入一次音量键会让单击调节两格。
+   - 对符合第 4.2 节条件的音量键，按下、长按连发和松开均交由 macOS 处理。独占设备仍由应用发送音量动作。改键或配置独立手势后仍依赖事件过滤，系统原生音量动作可能同时生效。
 
 ---
 
@@ -175,7 +176,7 @@ flowchart TB
 | **拦截粒度** | 整设备级（`seize` 会一并截断同设备的飞鼠/背面键盘） | 报告/按键级（驱动可只吞改键报告，同时把飞鼠或未映射按键原样放行给系统） |
 | **原生直通（`NativePassthrough`）** | `mode=monitored` 下的必要机制：避免既没拦住又重复注入 | 驱动层已精确决定吞/放行，应用层不需要该分支 |
 | **直接透传（`DirectPassthrough`）** | 方向键 + OK 截断后由 App 发 `KeyDown` + 定时器连发 + `KeyUp` | 与 macOS 对齐（`MainViewModel.DirectPassthrough.cs`） |
-| **系统音量键隔离** | `seize` 成功时完全隔离；降级 `monitored` 时 `.cgSessionEventTap` 无法拦住 `sys0`/`sys1` | 驱动层直接吞掉原始 HID 报告，不存在漏给系统导致的双倍调节 |
+| **系统音量键隔离** | `seize` 成功时完全隔离；监听模式下若系统音量键未被拦截，默认映射通过原生直通避免重复注入 | 驱动层直接吞掉原始 HID 报告，不存在漏给系统导致的双倍调节 |
 
 ---
 

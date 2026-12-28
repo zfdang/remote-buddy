@@ -761,6 +761,56 @@ struct MediaKeySuppressionTests {
         return try #require(native.cgEvent)
     }
 
+    @Test(arguments: [RemoteButton.volumeUp, .volumeDown])
+    @MainActor
+    func rc003VolumeDelivery(_ button: RemoteButton) throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(profile)
+        let clock = ControlledTestScheduler()
+        let filter = KeyboardEventSuppressor(uptime: { 0 })
+        var actions: [ButtonAction] = []
+        let monitor = HIDRemoteMonitor(
+            settings: settings, profileID: profile, eventSuppressor: filter, scheduler: clock,
+            runtimePermissions: { true }, nativeSuppressionAvailable: { true },
+            actionPerformer: { _, _, configured in actions.append(configured.action); return true },
+            frontmostBundleIdentifier: { "test.editor" }, diagnosticLogger: { _ in }
+        )
+        monitor.connectSimulatedDevice(fingerprint: "rc003", profileID: profile, isSeized: false)
+        defer { monitor.disconnectSimulatedDevice() }
+
+        let systemDefined = try #require(CGEventType(rawValue: 14))
+        let type = Int32(button == .volumeUp ? NX_KEYTYPE_SOUND_UP : NX_KEYTYPE_SOUND_DOWN)
+        func report(_ down: Bool) {
+            let usage = down ? UInt8(button.hidUsage) : 0
+            monitor.handleSimulatedReport(reportID: 1, data: Data([1, 0, 0, usage, 0, 0, 0]), source: "device")
+        }
+
+        report(true)
+        #expect(monitor.nativePassthroughUsages.contains(button.hidUsage))
+        #expect(!filter.handle(type: systemDefined, event: try event(type: type, down: true)))
+        clock.advance(to: 800)
+        report(false)
+        #expect(!filter.handle(type: systemDefined, event: try event(type: type, down: false)))
+        #expect(monitor.nativePassthroughUsages.isEmpty)
+        #expect(actions.isEmpty)
+
+        let remapped: ButtonAction = button == .volumeUp ? .volumeDown : .volumeUp
+        settings.setAction(remapped, for: button)
+        report(true)
+        #expect(filter.handle(type: systemDefined, event: try event(type: type, down: true)))
+        report(false)
+        #expect(filter.handle(type: systemDefined, event: try event(type: type, down: false)))
+        #expect(actions == [remapped])
+
+        let original: ButtonAction = button == .volumeUp ? .volumeUp : .volumeDown
+        settings.setAction(original, for: button)
+        monitor.connectSimulatedDevice(fingerprint: "rc003", profileID: profile, isSeized: true)
+        report(true)
+        report(false)
+        #expect(actions == [remapped, original])
+    }
+
     @Test(arguments: [
         (RemoteButton.volumeUp, Int32(NX_KEYTYPE_SOUND_UP)),
         (.volumeDown, Int32(NX_KEYTYPE_SOUND_DOWN)),
@@ -774,6 +824,32 @@ struct MediaKeySuppressionTests {
         #expect(filter.handle(type: systemDefined, event: try event(type: pair.1, down: true)))
         filter.arm(button: pair.0, edge: .up)
         #expect(filter.handle(type: systemDefined, event: try event(type: pair.1, down: false)))
+    }
+
+    @Test @MainActor func volumePassthroughRequiresNativeInputAndDefaultGestures() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.selectRemoteProfile(profile)
+        let monitor = HIDRemoteMonitor(settings: settings, profileID: profile,
+            nativeSuppressionAvailable: { true },
+            frontmostBundleIdentifier: { PresetApplication.remoteBuddy.bundleIdentifier })
+        func passesThrough(double: Bool = false, long: Bool = false) -> Bool {
+            monitor.shouldUseNativePassthrough(button: .volumeUp, action: .volumeUp,
+                recognizesDoubleClick: double, recognizesLongPress: long)
+        }
+        monitor.currentReportOrigin = .gatt
+        #expect(!passesThrough())
+        monitor.currentReportOrigin = .btleServerLog
+        #expect(!passesThrough())
+        monitor.currentReportOrigin = .iohid
+        #expect(passesThrough())
+        #expect(!monitor.shouldUseNativePassthrough(button: .left, action: .arrowLeft,
+            recognizesDoubleClick: false, recognizesLongPress: false))
+        #expect(!passesThrough(double: true))
+        #expect(!passesThrough(long: true))
+        settings.addApplicationButtonProfile(bundleID: "test.editor", name: "Editor")
+        settings.setApplicationScopedAction(.disabled, bundleID: "test.editor", button: .volumeUp, trigger: .singleClick)
+        #expect(!passesThrough())
     }
 
     @Test func mediaMappingDoesNotSwallowBrightnessKeys() throws {

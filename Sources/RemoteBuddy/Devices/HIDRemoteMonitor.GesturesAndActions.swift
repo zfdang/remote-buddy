@@ -222,11 +222,18 @@ extension HIDRemoteMonitor {
                   for: button,
                   profileID: profileID,
                   applicationScope: applicationScope
-              ),
-              frontmostBundleIdentifier() != PresetApplication.remoteBuddy.bundleIdentifier
+              )
         else { return false }
-        return (button == .left && action == .arrowLeft) ||
-            (button == .right && action == .arrowRight)
+        switch (button, action) {
+        case (.left, .arrowLeft), (.right, .arrowRight):
+            return frontmostBundleIdentifier() != PresetApplication.remoteBuddy.bundleIdentifier
+        case (.volumeUp, .volumeUp), (.volumeDown, .volumeDown):
+            // macOS may handle volume keys without delivering them to the session
+            // event tap, even while our own settings window is frontmost.
+            return true
+        default:
+            return false
+        }
     }
 
     func scheduleNonRepeatableRelease(for button: RemoteButton) {

@@ -55,6 +55,7 @@ jobs:
       - name: Include latest Windows release mirror
         env:
           GH_TOKEN: ${{ github.token }}
+          WINDOWS_UPDATE_SIGNING_PUBLIC_KEY: ${{ vars.WINDOWS_UPDATE_SIGNING_PUBLIC_KEY }}
         shell: bash
         run: python3 scripts/prepare-pages-windows-downloads.py --strict
       - name: Generate bilingual setup guides from the staged downloads

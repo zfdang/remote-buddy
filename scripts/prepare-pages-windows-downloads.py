@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -15,15 +16,22 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
 
 DEFAULT_WINDOWS_REPO = "zfdang/remote-buddy-windows"
 DEFAULT_LIVE_BASE_URL = "https://remote.zfdang.com/downloads"
 MAX_WINDOWS_PACKAGE_BYTES = 100 * 1024 * 1024
+MAX_SIGNATURE_BYTES = 64 * 1024
 MAX_RECENT_RELEASES = 10
 MAX_RELEASE_NOTES_CHARS = 4000
 MAX_RECENT_ENTRY_NOTES_CHARS = 2000
+SIGNATURE_VERSION = 1
+SIGNATURE_ALGORITHM = "ecdsa-p256-sha256"
+REQUIRED_SIGNED_FILES = ("RemoteBuddy.App.exe", "RemoteBuddyHidTap.dll")
 ASSET_NAME_RE = re.compile(r"^Remote_Buddy_Windows_.*_x64\.zip$")
+SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SHA256_DIGEST_RE = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
+KEY_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,32}$")
 WINDOWS_TAG_RE = re.compile(r"^v[0-9]+-[0-9]+-[0-9]+\.[0-9]+$")
 STANDALONE_COMPARE_LINK_RE = re.compile(r"^\[查看完整变化\]\(https?://[^)\s]+\)$")
 GITHUB_PR_SUFFIX_RE = re.compile(
@@ -178,6 +186,212 @@ def verify_downloaded_asset(path: Path, asset: dict) -> int:
     return actual_size
 
 
+def select_windows_signature_asset(release: dict, tag: str) -> dict | None:
+    """Select the sibling ECDSA signature manifest asset for a Windows release, if present."""
+    expected_name = f"Remote_Buddy_Windows_{tag}_x64.sig.json"
+    for asset in release.get("assets") or []:
+        if not isinstance(asset, dict):
+            continue
+        if asset.get("name") != expected_name:
+            continue
+        _validate_safe_basename(expected_name)
+        if asset.get("size") is not None:
+            size = int(asset["size"])
+            if size <= 0 or size > MAX_SIGNATURE_BYTES:
+                raise ValueError(
+                    f"Windows signature asset {expected_name} size {size} exceeds {MAX_SIGNATURE_BYTES} bytes limit"
+                )
+        return asset
+    return None
+
+
+def build_canonical_update_signature_payload(
+    key_id: str,
+    tag: str,
+    package_name: str,
+    package_size: int,
+    package_sha256: str,
+    files: dict[str, str],
+) -> bytes:
+    """Build the deterministic UTF-8 payload signed by ECDSA P-256."""
+    lines = [
+        "remote-buddy-windows-update-v1",
+        f"key-id:{key_id}",
+        f"tag:{tag}",
+        f"package:{package_name}",
+        f"package-size:{int(package_size)}",
+        f"package-sha256:{package_sha256.lower()}",
+    ]
+    for rel_path in sorted(files.keys()):
+        lines.append(f"file:{rel_path}:{files[rel_path].lower()}")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def normalize_spki_public_key_pem(raw_key: str) -> str:
+    """Normalize a PEM or raw Base64 SPKI public key into standard PEM format."""
+    stripped = (raw_key or "").strip()
+    if not stripped:
+        raise ValueError("Empty Windows update signing public key")
+    if "-----BEGIN PUBLIC KEY-----" in stripped:
+        return stripped if stripped.endswith("\n") else stripped + "\n"
+    compact = "".join(stripped.split())
+    try:
+        base64.b64decode(compact, validate=True)
+    except Exception as exc:
+        raise ValueError("Invalid Base64 in Windows update signing public key") from exc
+    wrapped = "\n".join(compact[i : i + 64] for i in range(0, len(compact), 64))
+    return f"-----BEGIN PUBLIC KEY-----\n{wrapped}\n-----END PUBLIC KEY-----\n"
+
+
+def verify_ecdsa_signature(public_key_raw: str, payload: bytes, signature_b64: str) -> None:
+    """Verify an RFC 3279 DER ECDSA-SHA256 signature using openssl."""
+    try:
+        sig_bytes = base64.b64decode(signature_b64.strip(), validate=True)
+    except Exception as exc:
+        raise ValueError("Invalid Base64 in Windows update signature") from exc
+    if not sig_bytes:
+        raise ValueError("Empty Windows update signature")
+    pub_pem = normalize_spki_public_key_pem(public_key_raw)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        pub_path = tmp_dir / "pub.pem"
+        payload_path = tmp_dir / "payload.txt"
+        sig_path = tmp_dir / "sig.der"
+        pub_path.write_text(pub_pem, encoding="ascii")
+        payload_path.write_bytes(payload)
+        sig_path.write_bytes(sig_bytes)
+        proc = subprocess.run(
+            [
+                "openssl",
+                "dgst",
+                "-sha256",
+                "-verify",
+                str(pub_path),
+                "-signature",
+                str(sig_path),
+                str(payload_path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout).strip() or f"exit {proc.returncode}"
+            raise ValueError(f"Windows update ECDSA signature verification failed: {detail}")
+
+
+def _validate_signed_file_path(path: str) -> None:
+    if (
+        not path
+        or path.startswith("/")
+        or "\\" in path
+        or ".." in path.split("/")
+        or any(part in ("", ".") for part in path.split("/"))
+    ):
+        raise ValueError(f"Invalid signed file path: {path!r}")
+
+
+def verify_zip_signed_files(zip_path: Path, files: dict[str, str]) -> None:
+    """Verify that every signed binary exists in the ZIP and matches its SHA-256."""
+    with zipfile.ZipFile(zip_path, "r") as archive:
+        entries = {info.filename.replace("\\", "/"): info for info in archive.infolist() if not info.is_dir()}
+        for rel_path, expected_hex in files.items():
+            info = entries.get(rel_path)
+            if info is None:
+                raise ValueError(f"Signed file {rel_path} is missing from {zip_path.name}")
+            hasher = hashlib.sha256()
+            with archive.open(info, "r") as handle:
+                while True:
+                    chunk = handle.read(65536)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+            actual_hex = hasher.hexdigest().lower()
+            if actual_hex != expected_hex:
+                raise ValueError(
+                    f"Signed file SHA-256 mismatch for {rel_path}: got {actual_hex}, expected {expected_hex}"
+                )
+
+
+def verify_and_normalize_signature(
+    sig_obj: dict,
+    tag: str,
+    package_name: str,
+    package_size: int,
+    package_digest: str,
+    zip_path: Path,
+    public_key: str | None = None,
+    is_release_asset: bool = True,
+) -> dict:
+    """Validate signature metadata, ZIP binary hashes, and (when configured) ECDSA signature."""
+    if not isinstance(sig_obj, dict):
+        raise ValueError("Windows update signature must be a JSON object")
+    if sig_obj.get("version") != SIGNATURE_VERSION:
+        raise ValueError(f"Unsupported Windows update signature version: {sig_obj.get('version')!r}")
+    if sig_obj.get("algorithm") != SIGNATURE_ALGORITHM:
+        raise ValueError(f"Unsupported Windows update signature algorithm: {sig_obj.get('algorithm')!r}")
+    key_id = sig_obj.get("keyId")
+    if not isinstance(key_id, str) or not KEY_ID_RE.fullmatch(key_id):
+        raise ValueError(f"Invalid Windows update signature keyId: {key_id!r}")
+
+    digest_match = SHA256_DIGEST_RE.fullmatch(package_digest.strip())
+    if not digest_match:
+        raise ValueError(f"Unsupported digest format for {package_name}: {package_digest!r}")
+    package_sha256 = digest_match.group(1).lower()
+
+    if is_release_asset:
+        if sig_obj.get("tag") != tag:
+            raise ValueError(f"Windows signature tag mismatch: {sig_obj.get('tag')!r} != {tag!r}")
+        pkg = sig_obj.get("package")
+        if not isinstance(pkg, dict):
+            raise ValueError("Windows signature asset is missing package metadata")
+        if pkg.get("name") != package_name:
+            raise ValueError(f"Windows signature package name mismatch: {pkg.get('name')!r}")
+        if int(pkg.get("size", -1)) != int(package_size):
+            raise ValueError(f"Windows signature package size mismatch: {pkg.get('size')!r}")
+        sig_pkg_sha = pkg.get("sha256")
+        if not isinstance(sig_pkg_sha, str) or sig_pkg_sha.lower() != package_sha256:
+            raise ValueError("Windows signature package SHA-256 mismatch")
+        sig_value = sig_obj.get("signature")
+    else:
+        sig_value = sig_obj.get("value")
+
+    if not isinstance(sig_value, str) or not sig_value.strip():
+        raise ValueError("Windows update signature value is missing")
+    sig_value = sig_value.strip()
+
+    raw_files = sig_obj.get("files")
+    if not isinstance(raw_files, dict) or not raw_files:
+        raise ValueError("Windows update signature is missing signed file hashes")
+    normalized_files: dict[str, str] = {}
+    for rel_path, file_sha in raw_files.items():
+        if not isinstance(rel_path, str) or not isinstance(file_sha, str):
+            raise ValueError("Windows update signature files must map string paths to SHA-256 hex strings")
+        _validate_signed_file_path(rel_path)
+        if not SHA256_HEX_RE.fullmatch(file_sha.strip()):
+            raise ValueError(f"Invalid SHA-256 hex for signed file {rel_path}: {file_sha!r}")
+        normalized_files[rel_path] = file_sha.strip().lower()
+    for required in REQUIRED_SIGNED_FILES:
+        if required not in normalized_files:
+            raise ValueError(f"Windows update signature is missing required file entry: {required}")
+
+    verify_zip_signed_files(zip_path, normalized_files)
+
+    if public_key:
+        payload = build_canonical_update_signature_payload(
+            key_id, tag, package_name, package_size, package_sha256, normalized_files
+        )
+        verify_ecdsa_signature(public_key, payload, sig_value)
+
+    return {
+        "version": SIGNATURE_VERSION,
+        "algorithm": SIGNATURE_ALGORITHM,
+        "keyId": key_id,
+        "files": {k: normalized_files[k] for k in sorted(normalized_files)},
+        "value": sig_value,
+    }
+
+
 def build_manifest(
     tag: str,
     asset_name: str,
@@ -186,18 +400,22 @@ def build_manifest(
     repo: str = DEFAULT_WINDOWS_REPO,
     notes: str | None = None,
     recent_releases: list[dict] | None = None,
+    signature: dict | None = None,
 ) -> dict:
     """Build pages/downloads/windows-latest.json manifest payload."""
     _validate_safe_basename(asset_name)
+    x64_pkg: dict = {
+        "name": asset_name,
+        "size": int(size),
+        "digest": digest,
+    }
+    if signature is not None:
+        x64_pkg["signature"] = signature
     manifest: dict = {
         "tag": tag,
         "releasesUrl": f"https://github.com/{repo}/releases/tag/{tag}",
         "packages": {
-            "x64": {
-                "name": asset_name,
-                "size": int(size),
-                "digest": digest,
-            }
+            "x64": x64_pkg,
         },
     }
     if notes:
@@ -403,6 +621,7 @@ def stage_from_live_mirror(
     live_base_url: str,
     dest_dir: Path,
     repo: str = DEFAULT_WINDOWS_REPO,
+    public_key: str | None = None,
 ) -> tuple[dict, Path]:
     """Download and verify existing Windows release files from the live Pages mirror."""
     base = live_base_url.rstrip("/")
@@ -435,6 +654,18 @@ def stage_from_live_mirror(
     zip_path = dest_dir / name
     download_url_to_file(f"{base}/{name}", zip_path, max_bytes=MAX_WINDOWS_PACKAGE_BYTES)
     actual_size = verify_downloaded_asset(zip_path, trusted_asset)
+    signature: dict | None = None
+    if pkg.get("signature") is not None:
+        signature = verify_and_normalize_signature(
+            pkg["signature"],
+            tag,
+            name,
+            actual_size,
+            trusted_asset["digest"],
+            zip_path,
+            public_key=public_key,
+            is_release_asset=False,
+        )
     notes = normalize_release_notes(release.get("body"))
     normalized = build_manifest(
         tag,
@@ -443,6 +674,7 @@ def stage_from_live_mirror(
         trusted_asset["digest"],
         repo=repo,
         notes=notes,
+        signature=signature,
     )
     normalized["publishedAt"] = release.get("publishedAt")
     return normalized, zip_path
@@ -474,8 +706,12 @@ def prepare_windows_downloads(
     repo: str = DEFAULT_WINDOWS_REPO,
     live_base_url: str = DEFAULT_LIVE_BASE_URL,
     strict: bool = False,
+    public_key: str | None = None,
 ) -> bool:
     """Mirror latest Windows release into pages/downloads/, falling back gracefully."""
+    effective_public_key = (
+        public_key if public_key is not None else os.environ.get("WINDOWS_UPDATE_SIGNING_PUBLIC_KEY", "")
+    ).strip() or None
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         try:
@@ -483,6 +719,26 @@ def prepare_windows_downloads(
             tag, asset = select_windows_asset(release)
             zip_path = download_release_asset(repo, tag, asset, work / "github")
             actual_size = verify_downloaded_asset(zip_path, asset)
+            signature: dict | None = None
+            sig_asset = select_windows_signature_asset(release, tag)
+            if sig_asset is not None:
+                sig_path = download_release_asset(repo, tag, sig_asset, work / "github")
+                sig_doc = json.loads(sig_path.read_text(encoding="utf-8"))
+                signature = verify_and_normalize_signature(
+                    sig_doc,
+                    tag,
+                    asset["name"],
+                    actual_size,
+                    asset["digest"],
+                    zip_path,
+                    public_key=effective_public_key,
+                    is_release_asset=True,
+                )
+            elif effective_public_key:
+                print(
+                    f"Warning: Windows release {tag} has no sibling .sig.json asset yet; publishing unsigned manifest.",
+                    file=sys.stderr,
+                )
             notes = normalize_release_notes(release.get("body"))
             recent_releases = fetch_recent_releases(repo)
             if notes and not any(
@@ -506,6 +762,7 @@ def prepare_windows_downloads(
                 repo=repo,
                 notes=notes,
                 recent_releases=recent_releases,
+                signature=signature,
             )
             manifest["publishedAt"] = release.get("publishedAt")
             publish_to_pages(pages_dir, manifest, zip_path)
@@ -520,7 +777,9 @@ def prepare_windows_downloads(
             )
 
         try:
-            manifest, zip_path = stage_from_live_mirror(live_base_url, work / "live", repo=repo)
+            manifest, zip_path = stage_from_live_mirror(
+                live_base_url, work / "live", repo=repo, public_key=effective_public_key
+            )
             publish_to_pages(pages_dir, manifest, zip_path)
             print(
                 f"Recovered Windows release {manifest['tag']} from live Pages mirror.",

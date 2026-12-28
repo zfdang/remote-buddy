@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
+import base64
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 
 def load_module():
@@ -247,6 +250,148 @@ class WindowsDownloadsTests(unittest.TestCase):
         written = json.loads((pages_dir / "downloads" / "windows-latest.json").read_text(encoding="utf-8"))
         self.assertEqual(written["notes"], "- [修复] latest change (1111111)")
         self.assertEqual([r["tag"] for r in written["recentReleases"]], [self.tag, "v26-11-22.109"])
+
+    def _create_signed_windows_bundle(self, exe_bytes: bytes = b"fake-exe", dll_bytes: bytes = b"fake-dll"):
+        key_dir = self.root / "keys"
+        key_dir.mkdir(exist_ok=True)
+        priv_pem = key_dir / "priv.pem"
+        pub_der = key_dir / "pub.der"
+        subprocess.run(
+            ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(priv_pem)],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["openssl", "pkey", "-in", str(priv_pem), "-pubout", "-outform", "DER", "-out", str(pub_der)],
+            check=True,
+            capture_output=True,
+        )
+        pub_b64 = base64.b64encode(pub_der.read_bytes()).decode("ascii")
+
+        zip_name = f"Remote_Buddy_Windows_{self.tag}_x64.zip"
+        zip_path = self.root / zip_name
+        with zipfile.ZipFile(zip_path, "w") as archive:
+            archive.writestr("RemoteBuddy.App.exe", exe_bytes)
+            archive.writestr("RemoteBuddyHidTap.dll", dll_bytes)
+        zip_bytes = zip_path.read_bytes()
+        zip_sha = hashlib.sha256(zip_bytes).hexdigest()
+        files = {
+            "RemoteBuddy.App.exe": hashlib.sha256(exe_bytes).hexdigest(),
+            "RemoteBuddyHidTap.dll": hashlib.sha256(dll_bytes).hexdigest(),
+        }
+        payload = win.build_canonical_update_signature_payload(
+            "v1", self.tag, zip_name, len(zip_bytes), zip_sha, files
+        )
+        payload_path = key_dir / "payload.txt"
+        sig_der = key_dir / "sig.der"
+        payload_path.write_bytes(payload)
+        subprocess.run(
+            ["openssl", "dgst", "-sha256", "-sign", str(priv_pem), "-out", str(sig_der), str(payload_path)],
+            check=True,
+            capture_output=True,
+        )
+        sig_b64 = base64.b64encode(sig_der.read_bytes()).decode("ascii")
+        sig_doc = {
+            "version": 1,
+            "algorithm": "ecdsa-p256-sha256",
+            "keyId": "v1",
+            "tag": self.tag,
+            "package": {"name": zip_name, "size": len(zip_bytes), "sha256": zip_sha},
+            "files": files,
+            "signature": sig_b64,
+        }
+        sig_path = self.root / f"Remote_Buddy_Windows_{self.tag}_x64.sig.json"
+        sig_path.write_text(json.dumps(sig_doc), encoding="utf-8")
+        return pub_b64, zip_path, f"sha256:{zip_sha}", sig_path, sig_doc
+
+    def test_prepare_windows_downloads_verifies_and_embeds_ecdsa_signature(self):
+        pub_b64, zip_path, digest, sig_path, sig_doc = self._create_signed_windows_bundle()
+        release = {
+            "tagName": self.tag,
+            "publishedAt": "2026-12-28T00:00:00Z",
+            "assets": [
+                {
+                    "name": zip_path.name,
+                    "size": zip_path.stat().st_size,
+                    "digest": digest,
+                },
+                {
+                    "name": sig_path.name,
+                    "size": sig_path.stat().st_size,
+                },
+            ],
+        }
+
+        def fake_download(repo, tag, asset, dest_dir):
+            return zip_path if asset["name"] == zip_path.name else sig_path
+
+        pages_dir = self.root / "pages-signed"
+        with mock.patch.object(win, "fetch_release_metadata", return_value=release), \
+             mock.patch.object(win, "download_release_asset", side_effect=fake_download), \
+             mock.patch.object(win, "fetch_recent_releases", return_value=[]):
+            self.assertTrue(win.prepare_windows_downloads(pages_dir, strict=True, public_key=pub_b64))
+
+        written = json.loads((pages_dir / "downloads" / "windows-latest.json").read_text(encoding="utf-8"))
+        embedded_sig = written["packages"]["x64"]["signature"]
+        self.assertEqual(embedded_sig["version"], 1)
+        self.assertEqual(embedded_sig["algorithm"], "ecdsa-p256-sha256")
+        self.assertEqual(embedded_sig["keyId"], "v1")
+        self.assertEqual(embedded_sig["files"], sig_doc["files"])
+        self.assertEqual(embedded_sig["value"], sig_doc["signature"])
+
+        # Tampered signature must fail verification.
+        bad_doc = {**sig_doc, "signature": base64.b64encode(b"not-a-valid-der-sig").decode("ascii")}
+        with self.assertRaisesRegex(ValueError, "verification failed"):
+            win.verify_and_normalize_signature(
+                bad_doc, self.tag, zip_path.name, zip_path.stat().st_size, digest, zip_path, public_key=pub_b64
+            )
+
+        # Tampered DLL inside ZIP must fail verification even before ECDSA check.
+        tampered_zip = self.root / "tampered.zip"
+        with zipfile.ZipFile(tampered_zip, "w") as archive:
+            archive.writestr("RemoteBuddy.App.exe", b"fake-exe")
+            archive.writestr("RemoteBuddyHidTap.dll", b"evil-dll")
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch for RemoteBuddyHidTap.dll"):
+            win.verify_and_normalize_signature(
+                sig_doc, self.tag, zip_path.name, zip_path.stat().st_size, digest, tampered_zip, public_key=pub_b64
+            )
+
+    def test_live_mirror_preserves_and_verifies_embedded_signature(self):
+        pub_b64, zip_path, digest, _, sig_doc = self._create_signed_windows_bundle()
+        manifest_sig = {
+            "version": 1,
+            "algorithm": "ecdsa-p256-sha256",
+            "keyId": "v1",
+            "files": sig_doc["files"],
+            "value": sig_doc["signature"],
+        }
+        manifest = win.build_manifest(
+            self.tag, zip_path.name, zip_path.stat().st_size, digest, signature=manifest_sig
+        )
+        release = {
+            "tagName": self.tag,
+            "publishedAt": "2026-12-28T00:00:00Z",
+            "assets": [
+                {"name": zip_path.name, "size": zip_path.stat().st_size, "digest": digest},
+            ],
+        }
+        zip_bytes = zip_path.read_bytes()
+
+        def download(url, path, **kwargs):
+            path.write_bytes(json.dumps(manifest).encode() if url.endswith(".json") else zip_bytes)
+
+        with mock.patch.object(win, "download_url_to_file", side_effect=download), \
+             mock.patch.object(win, "fetch_release_metadata", return_value=release):
+            restored, _ = win.stage_from_live_mirror(
+                "https://example.invalid", self.root / "live-ok", public_key=pub_b64
+            )
+            self.assertEqual(restored["packages"]["x64"]["signature"], manifest_sig)
+
+            manifest["packages"]["x64"]["signature"]["value"] = base64.b64encode(b"bad").decode("ascii")
+            with self.assertRaisesRegex(ValueError, "verification failed"):
+                win.stage_from_live_mirror(
+                    "https://example.invalid", self.root / "live-bad", public_key=pub_b64
+                )
 
 
 if __name__ == "__main__":

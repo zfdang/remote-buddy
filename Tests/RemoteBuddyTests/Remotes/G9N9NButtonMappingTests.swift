@@ -237,22 +237,21 @@ struct G9N9NButtonMappingTests {
         #expect(active.isEmpty)
     }
 
-    @Test func settingsIntegrationModeKeyAppendsGATTOnlyWhenObserved() {
-        #expect(
-            SettingsView.integrationModeValueKey(for: .full, vendorGATTButtonObserved: false) ==
-                "connection.g9n9n.integration.native_hid"
-        )
-        #expect(
-            SettingsView.integrationModeValueKey(for: .full, vendorGATTButtonObserved: true) ==
-                "connection.g9n9n.integration.native_hid_with_gatt"
-        )
-        #expect(
-            SettingsView.integrationModeValueKey(for: .bluetoothLogRecovery, vendorGATTButtonObserved: false) ==
-                "connection.g9n9n.integration.btle_log_profile"
-        )
-        #expect(
-            SettingsView.integrationModeValueKey(for: .bluetoothLogRecovery, vendorGATTButtonObserved: true) ==
-                "connection.g9n9n.integration.btle_log_profile_with_gatt"
-        )
+    @Test func buttonSourcesQualifyOnlyLiveHIDAccessAndKeepOtherChannelsSeparate() {
+        func sources(_ mode: RemoteHIDInputMode?, _ access: HIDDeviceAccessMode?, gatt: Bool = false) -> [String] {
+            SettingsView.buttonInputSourceKeys(for: mode, access: access, vendorGATTButtonObserved: gatt)
+        }
+        #expect(sources(nil, nil).isEmpty)
+        #expect(sources(nil, .monitored) == ["connection.hid.monitored"])
+        #expect(sources(.full, nil) == ["connection.g9n9n.integration.native_hid"])
+        #expect(sources(.full, .seized) == ["connection.hid.seized"])
+        #expect(sources(.full, .monitored, gatt: true) == [
+            "connection.hid.monitored", "connection.g9n9n.integration.tv_gatt"
+        ])
+        #expect(sources(.bluetoothLogRecovery, nil) == ["connection.g9n9n.integration.btle_log_profile"])
+        #expect(sources(.bluetoothLogRecovery, .monitored, gatt: true) == [
+            "connection.hid.monitored", "connection.g9n9n.integration.btle_log_profile",
+            "connection.g9n9n.integration.tv_gatt"
+        ])
     }
 }

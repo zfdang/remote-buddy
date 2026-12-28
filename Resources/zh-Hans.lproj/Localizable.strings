@@ -1064,9 +1064,9 @@
 "connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";
-"connection.hid.seized" = "按键模式 · 独占";
+"connection.hid.seized" = "系统 HID（独占访问）";
 "connection.hid.seized.help" = "只有遥控搭子接收原始按键，并按你的映射执行动作。";
-"connection.hid.monitored" = "按键模式 · 监听";
+"connection.hid.monitored" = "系统 HID（非独占访问）";
 "connection.hid.monitored.help" = "macOS 也会收到按键，部分按键可能同时触发系统原有操作。";
 "connection.device.hid_version" = "HID 版本";
 "connection.device.protocol" = "语音协议";
@@ -1359,11 +1359,10 @@
 "g9n9n.btle_log.action.recheck" = "重新检测";
 "g9n9n.btle_log.hid_binding_missing" = "当前尚未关联到该遥控器的 HID 设备，请先点击下方按钮选择对应的遥控器 HID 设备后，再按 OK 测试。";
 "g9n9n.btle_log.privacy_note" = "隐私与范围：描述文件未签名，仅对 com.apple.bluetooth 子系统开启私有日志，以便恢复你已配置的 Google 遥控器（G9N9N 或 GY3LE）丢弃按键；不会读取其他设备、不归档系统蓝牙日志且不上传。若开启应用排障日志，本地应用日志会记录设备标识与原始按键报文；随时可在「设备管理」中移除或关闭上方开关。";
-"connection.device.button_integration" = "按键接入方式";
-"connection.g9n9n.integration.native_hid" = "标准系统 HID（原生）";
-"connection.g9n9n.integration.native_hid_with_gatt" = "标准系统 HID（原生）+ TV 键 GATT";
+"connection.device.button_integration" = "按键输入来源";
+"connection.g9n9n.integration.native_hid" = "系统 HID";
+"connection.g9n9n.integration.tv_gatt" = "TV 键 GATT";
 "connection.g9n9n.integration.btle_log_profile" = "蓝牙日志描述文件 (.mobileconfig)";
-"connection.g9n9n.integration.btle_log_profile_with_gatt" = "蓝牙日志描述文件 (.mobileconfig) + TV 键 GATT";
 "connection.g9n9n.btle_log_inactive_warning" = "该遥控器通过蓝牙日志描述文件接入，但当前未开启「蓝牙日志全键兼容」、尚未确认描述文件已安装，或日志仍被遮蔽为 <private>；恢复生效前普通按键可能无响应。";
 "button_mapping.google.btle_log_subtitle" = "当前通过蓝牙日志描述文件（.mobileconfig）恢复全部 14 颗普通按键与常用语触发；语音键固定用于遥控器麦克风。";
 

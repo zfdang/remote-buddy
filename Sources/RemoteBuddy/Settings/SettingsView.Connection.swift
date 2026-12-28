@@ -213,6 +213,7 @@ extension SettingsView {
                     connectionHardwareCard(
                         information: hardwareInformation,
                         supportMode: supportMode,
+                        accessMode: model.hidAccessMode(for: profile),
                         vendorGATTButtonObserved: model.vendorGATTButtonObservedProfileIDs.contains(profile.id)
                     )
                     if let usageGuide = ConnectionDeviceUsageGuide.make(
@@ -354,6 +355,7 @@ extension SettingsView {
     private func connectionHardwareCard(
         information: RemoteDeviceInformation?,
         supportMode: RemoteHIDInputMode?,
+        accessMode: HIDDeviceAccessMode?,
         vendorGATTButtonObserved: Bool = false
     ) -> some View {
         let groups = Self.connectionDeviceReadings(information, localization: localization)
@@ -365,14 +367,12 @@ extension SettingsView {
                     connectionDeviceInformation(readings)
                 }
             }
-            if supportMode != nil {
+            let sources = Self.buttonInputSourceKeys(
+                for: supportMode, access: accessMode, vendorGATTButtonObserved: vendorGATTButtonObserved
+            )
+            if !sources.isEmpty {
                 Divider()
-            }
-            if let supportMode {
-                connectionIntegrationModeRow(
-                    for: supportMode,
-                    vendorGATTButtonObserved: vendorGATTButtonObserved
-                )
+                connectionButtonInputRow(sources, access: accessMode, mode: supportMode)
             }
         }
         .padding(12)
@@ -442,30 +442,26 @@ extension SettingsView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    static func integrationModeValueKey(
-        for mode: RemoteHIDInputMode,
+    static func buttonInputSourceKeys(
+        for mode: RemoteHIDInputMode?,
+        access: HIDDeviceAccessMode?,
         vendorGATTButtonObserved: Bool
-    ) -> String {
-        switch (mode, vendorGATTButtonObserved) {
-        case (.full, false):
-            "connection.g9n9n.integration.native_hid"
-        case (.full, true):
-            "connection.g9n9n.integration.native_hid_with_gatt"
-        case (.bluetoothLogRecovery, false):
-            "connection.g9n9n.integration.btle_log_profile"
-        case (.bluetoothLogRecovery, true):
-            "connection.g9n9n.integration.btle_log_profile_with_gatt"
+    ) -> [String] {
+        var sources: [String] = []
+        switch access {
+        case .seized: sources.append("connection.hid.seized")
+        case .monitored: sources.append("connection.hid.monitored")
+        case nil:
+            if mode == .full { sources.append("connection.g9n9n.integration.native_hid") }
         }
+        if mode == .bluetoothLogRecovery { sources.append("connection.g9n9n.integration.btle_log_profile") }
+        if vendorGATTButtonObserved { sources.append("connection.g9n9n.integration.tv_gatt") }
+        return sources
     }
 
-    private func connectionIntegrationModeRow(
-        for mode: RemoteHIDInputMode,
-        vendorGATTButtonObserved: Bool
+    private func connectionButtonInputRow(
+        _ sources: [String], access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
     ) -> some View {
-        let valueKey = Self.integrationModeValueKey(
-            for: mode,
-            vendorGATTButtonObserved: vendorGATTButtonObserved
-        )
         let isBluetoothLogInactive = mode == .bluetoothLogRecovery &&
             (!settings.g9n9nBluetoothLogRecoveryEnabled ||
                 model.bluetoothLoggingProfileStatus != .installed ||
@@ -474,9 +470,14 @@ extension SettingsView {
             Text(localization.text("connection.device.button_integration"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(localization.text(valueKey))
+                .fixedSize()
+            let value = sources.map { localization.text($0) }.joined(separator: " + ")
+            Text(value)
                 .font(.system(size: 12, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
+                .help(access.map { localization.text($0 == .seized
+                    ? "connection.hid.seized.help" : "connection.hid.monitored.help") } ?? value)
             if isBluetoothLogInactive {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.caption)

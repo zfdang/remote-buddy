@@ -64,14 +64,6 @@ extension SettingsView {
             }
             .lineLimit(1)
             .padding(.top, 2)
-
-            if let mode = model.hidAccessMode(for: profile) {
-                let seized = mode == .seized
-                Text(localization.text(seized ? "connection.hid.seized" : "connection.hid.monitored"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .help(localization.text(seized ? "connection.hid.seized.help" : "connection.hid.monitored.help"))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .contentShape(Rectangle())

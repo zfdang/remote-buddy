@@ -117,18 +117,21 @@ extension SettingsView {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            HStack(spacing: 10) {
-                MappingKeyIcon(button: target.button, size: 23)
-                    .frame(width: 46, height: 46)
-                    .foregroundStyle(Color.accentColor)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: 8) {
+                MappingKeyIcon(button: target.button, size: 19)
+                    .accessibilityHidden(true)
                 Text(name)
-                    .font(.system(size: 23, weight: .bold))
+                    .font(.system(size: 21, weight: .bold))
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 13, weight: .semibold))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
+            .padding(.horizontal, 12)
+            .frame(height: 42)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
             .contentShape(Rectangle())
         }
         .menuStyle(.button)

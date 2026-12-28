@@ -290,9 +290,8 @@ struct SystemMicrophoneMenuTests {
             "menu.system_microphone.note",
             "menu.system_microphone.none",
             "voice_mode.shortcuts",
-            "voice_mode.shortcuts.open",
+            "voice_mode.shortcuts.remote",
             "voice_mode.shortcuts.cycle",
-            "voice_mode.shortcuts.apps",
         ] {
             localization.select(.english)
             #expect(localization.text(key) != key)

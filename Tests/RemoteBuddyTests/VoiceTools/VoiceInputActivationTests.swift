@@ -1053,14 +1053,15 @@ struct VoiceInputActivationTests {
         #expect(!settings.voiceInputModes.entries[2].bypassInputSourceSwitching)
     }
 
-    @Test func voiceModeShortcutsGroupDirectAndCycleMappingsByScope() throws {
+    @Test func voiceModeShortcutsListDirectAndCycleMappingsAcrossScopes() throws {
         let (model, _) = makeModel()
         let settings = model.settings
+        try finishMode(settings, tool: .weixin)
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(profileID)
         let localization = LocalizationStore(settings: settings)
 
-        #expect(settings.voiceModeShortcutScopes().isEmpty)
+        #expect(settings.voiceModeShortcuts().isEmpty)
 
         // Assign Home long press on the base mapping.
         settings.setBaseBinding(
@@ -1069,7 +1070,7 @@ struct VoiceInputActivationTests {
             trigger: .longPress,
             profileID: profileID
         )
-        // A per-application override should not appear in the global mode-switch hint.
+        // A per-application override should appear under its app scope without duplicating inherited global gestures.
         let bundleID = "com.example.cycle-override"
         settings.addApplicationButtonProfile(bundleID: bundleID, name: "Example App")
         settings.setApplicationScopedAction(
@@ -1079,30 +1080,41 @@ struct VoiceInputActivationTests {
             trigger: .doubleClick
         )
 
-        let direct = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 4)
-        settings.setBaseBinding(direct, for: .back, trigger: .singleClick, profileID: profileID)
-        settings.setApplicationScopedAction(direct, bundleID: bundleID, button: .home, trigger: .longPress)
-        settings.setBaseBinding(direct, for: .up, trigger: .doubleClick, profileID: profileID)
+        let existingMode = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 0)
+        let missingMode = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 4)
+        settings.setBaseBinding(existingMode, for: .ok, trigger: .longPress, profileID: profileID)
+        settings.setBaseBinding(missingMode, for: .back, trigger: .singleClick, profileID: profileID)
+        settings.setApplicationScopedAction(missingMode, bundleID: bundleID, button: .home, trigger: .longPress)
+        settings.setBaseBinding(missingMode, for: .up, trigger: .doubleClick, profileID: profileID)
         settings.setBaseBinding(.init(action: .directPassthrough, shortcut: nil),
                                 for: .up, trigger: .singleClick, profileID: profileID)
 
-        let scopes = settings.voiceModeShortcutScopes()
-        #expect(scopes.map(\.id) == [nil, bundleID])
-        let global = try #require(scopes.first)
-        let app = try #require(scopes.last)
-        #expect(global.groups.map(\.id) == [.cycle, .mode(4)])
-        #expect(global.groups.first?.shortcuts == [.init(button: .home, trigger: .longPress)])
-        #expect(global.groups.last?.shortcuts == [.init(button: .back, trigger: .singleClick)])
-        #expect(app.groups.first?.shortcuts == [.init(button: .back, trigger: .doubleClick)])
-        #expect(app.groups.last?.shortcuts == [.init(button: .home, trigger: .longPress)])
+        let shortcuts = settings.voiceModeShortcuts()
+        #expect(shortcuts == [
+            VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .cycle),
+            VoiceModeShortcut(bundleID: nil, button: .ok, trigger: .longPress, destination: .mode(0)),
+            VoiceModeShortcut(bundleID: nil, button: .back, trigger: .singleClick, destination: .mode(4)),
+            VoiceModeShortcut(bundleID: bundleID, button: .back, trigger: .doubleClick, destination: .cycle),
+            VoiceModeShortcut(bundleID: bundleID, button: .home, trigger: .longPress, destination: .mode(4)),
+        ])
+        let globalCycle = shortcuts[0]
+        let globalExisting = shortcuts[1]
+        let globalMissing = shortcuts[2]
+        let appCycle = shortcuts[3]
         for language in [AppLanguage.simplifiedChinese, .english] {
             localization.select(language)
-            #expect(global.groups.first?.title(using: localization) == localization.text("voice_mode.shortcuts.cycle"))
-            #expect(global.groups.last?.title(using: localization) == localization.voiceModeActionName(at: 4))
+            #expect(globalCycle.scopeTitle(using: settings, localization: localization)
+                == localization.text("button_mapping.app_scope.all_apps"))
+            #expect(appCycle.scopeTitle(using: settings, localization: localization) == "Example App")
+            #expect(globalCycle.targetTitle(using: localization) == localization.text("voice_mode.shortcuts.cycle"))
+            #expect(globalExisting.targetTitle(using: localization)
+                == settings.voiceInputModes.entries[0].displayName(using: localization))
+            #expect(globalMissing.targetTitle(using: localization).contains(localization.text("voice_mode.unavailable")))
             let actionName = localization.text("action.select_voice_input_mode")
-            #expect(VoiceModeShortcutGroup(id: .mode(nil), shortcuts: []).title(using: localization) == actionName)
-            #expect(VoiceModeShortcutGroup(id: .mode(VoiceInputModes.limit + 1), shortcuts: []).title(using: localization) == actionName)
-            #expect(localization.voiceModeActionName(at: 4).contains(localization.text("voice_mode.unavailable")))
+            #expect(VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .mode(nil))
+                .targetTitle(using: localization) == actionName)
+            #expect(VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .mode(VoiceInputModes.limit + 1))
+                .targetTitle(using: localization) == actionName)
         }
     }
 

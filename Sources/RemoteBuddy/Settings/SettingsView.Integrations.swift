@@ -182,80 +182,48 @@ extension SettingsView {
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            let scopes = settings.voiceModeShortcutScopes()
-            let apps = scopes.filter { $0.id != nil }
-            HStack {
-                Text(localization.text("voice_mode.shortcuts")).font(.headline)
-                if let remote = settings.selectedRemoteProfile {
-                    Text(remoteDisplayName(remote)).lineLimit(1).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(localization.text("voice_mode.shortcuts.open")) {
-                    openVoiceModeMapping()
-                }
-                .buttonStyle(.link)
-                .fixedSize()
-            }
-            if scopes.isEmpty {
-                Text(localization.text("voice_mode.hint")).font(.callout).foregroundStyle(.secondary)
+            let shortcuts = settings.voiceModeShortcuts()
+            if shortcuts.isEmpty {
+                Text(localization.text("voice_mode.hint"))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
-                if let global = scopes.first, global.id == nil {
-                    voiceModeShortcutRows(global, title: localization.text("button_mapping.app_scope.all_apps"))
-                }
-                if !apps.isEmpty {
-                    DisclosureGroup(localization.text("voice_mode.shortcuts.apps")) {
-                        ForEach(apps) { scope in
-                            if let id = scope.id, let profile = settings.applicationButtonProfiles[id] {
-                                voiceModeShortcutRows(scope, title: ApplicationButtonProfiles.displayName(
-                                    bundleID: id, profile: profile
-                                ))
-                                .padding(.top, 6)
-                            }
-                        }
+                VoiceModeHintWrapLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                    Text(voiceModeShortcutsPrefix)
+                        .font(.callout).foregroundStyle(.secondary)
+                    ForEach(shortcuts) { shortcut in
+                        voiceModeShortcutPill(shortcut)
                     }
                 }
             }
         }
     }
 
-    private func openVoiceModeMapping(_ target: ShortcutEditingTarget? = nil, bundleID: String? = nil) {
-        // The mapping page opens this target on appearance, after its scope has changed.
-        mappingApplicationBundleID = bundleID
-        mappingEditingTarget = target
-        openingVoiceModeMappings = true
-        selectSection(.mapping)
+    private var voiceModeShortcutsPrefix: String {
+        if settings.remoteDeviceProfiles.count > 1, let remote = settings.selectedRemoteProfile {
+            return LocalizedMessage("voice_mode.shortcuts.remote", arguments: [remoteDisplayName(remote)])
+                .text(using: localization)
+        }
+        return localization.text("voice_mode.shortcuts")
     }
 
-    private func voiceModeShortcutRows(_ scope: VoiceModeShortcutScope, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
-            ForEach(scope.groups) { group in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(group.title(using: localization))
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: 210, alignment: .leading)
-                    VoiceModeHintWrapLayout {
-                        ForEach(group.shortcuts) { target in
-                            Button {
-                                openVoiceModeMapping(target, bundleID: scope.id)
-                            } label: {
-                                Text(target.button.displayName(using: localization) + " · " +
-                                     target.trigger.displayName(using: localization))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 9).padding(.vertical, 4)
-                                    .background(Color.accentColor.opacity(0.12), in: Capsule())
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(localization.text("voice_mode.shortcuts.open"))
-                        }
-                    }
-                }
-            }
+    private func voiceModeShortcutPill(_ shortcut: VoiceModeShortcut) -> some View {
+        let scope = shortcut.scopeTitle(using: settings, localization: localization)
+        let gesture = "\(shortcut.button.displayName(using: localization)) · \(shortcut.trigger.displayName(using: localization))"
+        let target = shortcut.targetTitle(using: localization)
+        return HStack(spacing: 4) {
+            Text(scope).foregroundStyle(.secondary)
+            Text("·").foregroundStyle(.tertiary)
+            Text(gesture).fontWeight(.semibold).foregroundStyle(Color.accentColor)
+            Text("→").foregroundStyle(.secondary)
+            Text(target).fontWeight(.medium).foregroundStyle(.primary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.caption)
+        .lineLimit(1)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3.5)
+        .background(Color.accentColor.opacity(0.10), in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 
     private func integrationToolCard(_ tool: OnboardingVoiceTool) -> some View {
@@ -313,7 +281,11 @@ private struct VoiceModeHintWrapLayout: Layout {
         var current = Row()
         var currentWidth: CGFloat = 0
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
+            let raw = subview.sizeThatFits(.unspecified)
+            let size = CGSize(
+                width: maxWidth.isFinite ? min(raw.width, maxWidth) : raw.width,
+                height: raw.height
+            )
             let needed = current.indices.isEmpty ? size.width : currentWidth + horizontalSpacing + size.width
             if !current.indices.isEmpty && needed > maxWidth {
                 result.append(current)

@@ -18,30 +18,44 @@ struct VoiceInputMode: Codable, Equatable {
     }
 }
 
-struct VoiceModeShortcutGroup: Identifiable {
-    enum Destination: Hashable {
+struct VoiceModeShortcut: Identifiable, Equatable, Hashable {
+    enum Destination: Equatable, Hashable {
         case cycle
         case mode(Int?)
     }
 
-    let id: Destination
-    let shortcuts: [ShortcutEditingTarget]
+    let bundleID: String?
+    let button: RemoteButton
+    let trigger: ButtonTrigger
+    let destination: Destination
 
-    @MainActor func title(using localization: LocalizationStore) -> String {
-        switch id {
-        case .cycle: return localization.text("voice_mode.shortcuts.cycle")
+    var id: String { "\(bundleID ?? ""):\(button.rawValue):\(trigger.rawValue)" }
+
+    @MainActor func scopeTitle(using settings: AppSettings, localization: LocalizationStore) -> String {
+        guard let bundleID else {
+            return localization.text("button_mapping.app_scope.all_apps")
+        }
+        guard let profile = settings.applicationButtonProfiles[bundleID] else {
+            return bundleID
+        }
+        return ApplicationButtonProfiles.displayName(bundleID: bundleID, profile: profile)
+    }
+
+    @MainActor func targetTitle(using localization: LocalizationStore) -> String {
+        switch destination {
+        case .cycle:
+            return localization.text("voice_mode.shortcuts.cycle")
         case .mode(let index):
             guard let index, (0..<VoiceInputModes.limit).contains(index) else {
                 return localization.text("action.select_voice_input_mode")
             }
+            let modeNames = localization.voiceModeNames
+            if modeNames.indices.contains(index) {
+                return modeNames[index]
+            }
             return localization.voiceModeActionName(at: index)
         }
     }
-}
-
-struct VoiceModeShortcutScope: Identifiable {
-    let id: String?
-    let groups: [VoiceModeShortcutGroup]
 }
 
 struct VoiceInputModes: Codable, Equatable {
@@ -144,12 +158,13 @@ extension AppSettings {
         }
     }
 
-    func voiceModeShortcutScopes() -> [VoiceModeShortcutScope] {
+    func voiceModeShortcuts() -> [VoiceModeShortcut] {
         guard let remote = selectedRemoteProfile else { return [] }
         let descriptor = RemoteCatalog.descriptor(for: remote.model)
-        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles.map { $0.bundleID }
-        return scopes.compactMap { bundleID in
-            var grouped: [VoiceModeShortcutGroup.Destination: [ShortcutEditingTarget]] = [:]
+        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles.map(\.bundleID)
+        var result: [VoiceModeShortcut] = []
+        for bundleID in scopes {
+            var matches: [VoiceModeShortcut] = []
             for button in descriptor.customizableButtons {
                 for trigger in descriptor.supportedTriggers(for: button) {
                     // Inherited gestures are already listed under Global Mapping.
@@ -162,20 +177,20 @@ extension AppSettings {
                         applicationScope: bundleID.map(ApplicationOverrideScope.fixed) ?? .disabled
                     )
                     guard action.action.changesVoiceMode else { continue }
-                    let destination: VoiceModeShortcutGroup.Destination = action.action == .cycleVoiceInputMode
+                    let destination: VoiceModeShortcut.Destination = action.action == .cycleVoiceInputMode
                         ? .cycle : .mode(action.voiceModeIndex)
-                    grouped[destination, default: []].append(.init(button: button, trigger: trigger))
+                    matches.append(VoiceModeShortcut(
+                        bundleID: bundleID, button: button, trigger: trigger, destination: destination
+                    ))
                 }
             }
-            guard !grouped.isEmpty else { return nil }
-            let groups = grouped.map { VoiceModeShortcutGroup(id: $0.key, shortcuts: $0.value) }
-                .sorted { $0.id.sortOrder < $1.id.sortOrder }
-            return VoiceModeShortcutScope(id: bundleID, groups: groups)
+            result.append(contentsOf: matches.sorted { $0.destination.sortOrder < $1.destination.sortOrder })
         }
+        return result
     }
 }
 
-private extension VoiceModeShortcutGroup.Destination {
+private extension VoiceModeShortcut.Destination {
     var sortOrder: Int {
         switch self {
         case .cycle: return -1

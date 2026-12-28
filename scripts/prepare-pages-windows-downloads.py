@@ -322,6 +322,7 @@ def verify_and_normalize_signature(
     zip_path: Path,
     public_key: str | None = None,
     is_release_asset: bool = True,
+    require_public_key: bool = False,
 ) -> dict:
     """Validate signature metadata, ZIP binary hashes, and (when configured) ECDSA signature."""
     if not isinstance(sig_obj, dict):
@@ -382,6 +383,10 @@ def verify_and_normalize_signature(
             key_id, tag, package_name, package_size, package_sha256, normalized_files
         )
         verify_ecdsa_signature(public_key, payload, sig_value)
+    elif require_public_key:
+        raise ValueError(
+            "WINDOWS_UPDATE_SIGNING_PUBLIC_KEY is required to verify the Windows update signature"
+        )
 
     return {
         "version": SIGNATURE_VERSION,
@@ -622,6 +627,7 @@ def stage_from_live_mirror(
     dest_dir: Path,
     repo: str = DEFAULT_WINDOWS_REPO,
     public_key: str | None = None,
+    require_public_key: bool = False,
 ) -> tuple[dict, Path]:
     """Download and verify existing Windows release files from the live Pages mirror."""
     base = live_base_url.rstrip("/")
@@ -665,6 +671,7 @@ def stage_from_live_mirror(
             zip_path,
             public_key=public_key,
             is_release_asset=False,
+            require_public_key=require_public_key,
         )
     notes = normalize_release_notes(release.get("body"))
     normalized = build_manifest(
@@ -733,6 +740,7 @@ def prepare_windows_downloads(
                     zip_path,
                     public_key=effective_public_key,
                     is_release_asset=True,
+                    require_public_key=strict,
                 )
             elif effective_public_key:
                 print(
@@ -778,7 +786,11 @@ def prepare_windows_downloads(
 
         try:
             manifest, zip_path = stage_from_live_mirror(
-                live_base_url, work / "live", repo=repo, public_key=effective_public_key
+                live_base_url,
+                work / "live",
+                repo=repo,
+                public_key=effective_public_key,
+                require_public_key=strict,
             )
             publish_to_pages(pages_dir, manifest, zip_path)
             print(

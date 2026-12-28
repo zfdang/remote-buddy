@@ -339,6 +339,19 @@ class WindowsDownloadsTests(unittest.TestCase):
         self.assertEqual(embedded_sig["files"], sig_doc["files"])
         self.assertEqual(embedded_sig["value"], sig_doc["signature"])
 
+        # Missing public key must fail when require_public_key=True (strict mode).
+        with self.assertRaisesRegex(ValueError, "WINDOWS_UPDATE_SIGNING_PUBLIC_KEY is required"):
+            win.verify_and_normalize_signature(
+                sig_doc,
+                self.tag,
+                zip_path.name,
+                zip_path.stat().st_size,
+                digest,
+                zip_path,
+                public_key=None,
+                require_public_key=True,
+            )
+
         # Tampered signature must fail verification.
         bad_doc = {**sig_doc, "signature": base64.b64encode(b"not-a-valid-der-sig").decode("ascii")}
         with self.assertRaisesRegex(ValueError, "verification failed"):

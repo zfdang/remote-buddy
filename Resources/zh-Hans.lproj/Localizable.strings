@@ -1064,6 +1064,10 @@
 "connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";
+"connection.hid.seized" = "按键模式 · 独占";
+"connection.hid.seized.help" = "只有遥控搭子接收原始按键，并按你的映射执行动作。";
+"connection.hid.monitored" = "按键模式 · 监听";
+"connection.hid.monitored.help" = "macOS 也会收到按键，部分按键可能同时触发系统原有操作。";
 "connection.device.hid_version" = "HID 版本";
 "connection.device.protocol" = "语音协议";
 "connection.device.audio" = "音频格式";

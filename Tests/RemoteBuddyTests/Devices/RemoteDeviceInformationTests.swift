@@ -4,6 +4,38 @@ import Testing
 
 @Suite("Remote device information")
 struct RemoteDeviceInformationTests {
+    @Test @MainActor func hidAccessModeTracksEachLiveConnectionOfTheSameModel() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let firstID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let secondID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.bindHIDFingerprint("first", to: firstID)
+        settings.bindHIDFingerprint("second", to: secondID)
+        let first = try #require(settings.remoteDeviceProfiles.first { $0.id == firstID })
+        let second = try #require(settings.remoteDeviceProfiles.first { $0.id == secondID })
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.connectedRemoteProfileIDs = [firstID, secondID]
+        let a = model.makeHIDMonitor(profileID: firstID, targetFingerprint: "first")
+        let b = model.makeHIDMonitor(profileID: secondID, targetFingerprint: "second")
+        model.hidMonitors = ["first": a, "second": b]
+        defer { model.stopHIDMonitors() }
+
+        #expect(model.hidAccessMode(for: first) == nil)
+        a.connectSimulatedDevice(fingerprint: "first", profileID: firstID, isSeized: true)
+        b.connectSimulatedDevice(fingerprint: "second", profileID: secondID, isSeized: false)
+        #expect(model.hidAccessMode(for: first) == .seized)
+        #expect(model.hidAccessMode(for: second) == .monitored)
+
+        a.disconnectSimulatedDevice()
+        #expect(model.hidAccessMode(for: first) == nil)
+        #expect(model.hidAccessMode(for: second) == .monitored)
+        a.connectSimulatedDevice(fingerprint: "first", profileID: firstID, isSeized: false)
+        #expect(model.hidAccessMode(for: first) == .monitored)
+        model.connectedRemoteProfileIDs.remove(secondID)
+        #expect(model.hidAccessMode(for: second) == nil)
+        a.stop()
+        #expect(model.hidAccessMode(for: first) == nil)
+    }
+
     @Test @MainActor func deviceDetailsShowManufacturerEvenWithoutDeviceReadings() {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
         localization.select(.simplifiedChinese)

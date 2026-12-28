@@ -52,6 +52,8 @@ flowchart TB
   - 共享监听模式。Remote Buddy 读取原始 HID 报告的同时，**macOS 也会把同一个按键当成标准蓝牙键盘/媒体键处理**。
   - 在该模式下，除明确放行给系统的「原生直通」按键外，Remote Buddy 必须依赖 `KeyboardEventSuppressor`（`CGEventTap`）在会话层把系统即将产生的原生事件吞掉，再注入映射动作。
 
+在「遥控器连接」中，每台已连接遥控器的状态下方会显示「按键模式 · 独占」或「按键模式 · 监听」。该状态取自本次 HID 连接的实际结果。蓝牙已连接但尚未打开对应 HID 设备时，这一行不显示。
+
 ### 2.1 各型号遥控器的独占策略
 
 不同遥控器的策略定义在各自的 `RemoteDescriptor` 中（经由 `RemoteCatalog.allowsHIDSeizure(for:)` 查询）：
@@ -67,7 +69,7 @@ flowchart TB
 
 即使 `allowsHIDSeizure == true`，调用 `IOHIDDeviceOpen(device, kIOHIDOptionsTypeSeizeDevice)` 仍可能返回非 `kIOReturnSuccess`，常见错误码：
 
-- **`kIOReturnNotPermitted`（`-536870207`）**：macOS 权限/TCC 状态异常，或系统策略拒绝当前用户态进程独占该 HID 接口。
+- **`kIOReturnNotPrivileged`（`-536870207`，`0xe00002c1`）** 表示系统拒绝了独占请求。[#574](https://github.com/zfdang/remote-buddy/issues/574) 中的常规输入权限检查均已通过，仅凭此错误码还无法确定被拒绝的具体原因。
 - **`kIOReturnExclusiveAccess`**：设备已被 Karabiner-Elements 等其他底层工具独占。
 
 `seize` 失败后，`HIDRemoteMonitor.openDevice` 会自动降级用 `kIOHIDOptionsTypeNone` 打开，进入 `mode=monitored`，并在日志中记录 `HID CONNECTED mode=monitored seize_error_domain=io_return seize_error_code=...`。

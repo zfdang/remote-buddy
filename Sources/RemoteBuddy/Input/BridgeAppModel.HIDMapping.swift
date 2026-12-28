@@ -1089,6 +1089,16 @@ extension BridgeAppModel {
         return resolvedProfileID
     }
 
+    func hidAccessMode(for profile: RemoteDeviceProfile) -> HIDDeviceAccessMode? {
+        guard remoteConnectionDisplayState(for: profile.id) == .connected,
+              let fingerprint = profile.hidFingerprint,
+              let monitor = hidMonitors[fingerprint] ?? discoveryHIDMonitor,
+              monitor.deviceFingerprint == fingerprint,
+              monitor.profileID == nil || monitor.profileID == profile.id
+        else { return nil }
+        return monitor.deviceAccessMode
+    }
+
     func makeHIDMonitor(
         profileID: UUID?,
         targetFingerprint: String?,
@@ -1129,6 +1139,9 @@ extension BridgeAppModel {
                 self.learnSelectedRemoteHIDIdentity(bridge)
                 bridge.recoverSystemConnectedRemote(reason: "hid_candidate")
             }
+        }
+        monitor.onDeviceAccessModeWillChange = { [weak self] in
+            self?.devicePresentation.objectWillChange.send()
         }
         monitor.onDeviceConnected = { [weak self] profileID, fingerprint in
             guard let self else { return }

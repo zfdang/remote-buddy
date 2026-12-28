@@ -136,6 +136,9 @@ enum SettingsScreenshotRenderer {
                     frameSize: 120, selectedCodec: 2, sampleRate: 16_000)
             )
             settings.bindHIDFingerprint("settings-screenshot-xiaomi", to: xiaomiID)
+            let monitor = HIDRemoteMonitor(settings: settings, profileID: xiaomiID)
+            monitor.connectSimulatedDevice(fingerprint: "settings-screenshot-xiaomi", profileID: xiaomiID, isSeized: false)
+            model.hidMonitors["settings-screenshot-xiaomi"] = monitor
             let chromecastID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
             chromecastScreenshotProfileID = chromecastID
             settings.selectRemoteProfile(xiaomiID)

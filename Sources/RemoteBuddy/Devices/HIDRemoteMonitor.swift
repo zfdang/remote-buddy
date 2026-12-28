@@ -157,6 +157,11 @@ enum HIDDeviceMatchDecision: Equatable {
     case rejected(String)
 }
 
+enum HIDDeviceAccessMode: Equatable {
+    case seized
+    case monitored
+}
+
 enum HIDReportOrigin: String, Equatable, Hashable {
     case iohid = "iohid"
     case btleServerLog = "btle_log"
@@ -279,7 +284,13 @@ final class HIDRemoteMonitor {
     var cachedDeviceMetadata: [ObjectIdentifier: CachedDeviceMetadata] = [:]
     var deviceFingerprint: String?
     var profileID: UUID?
-    var activeDeviceIsSeized = false
+    var deviceAccessMode: HIDDeviceAccessMode? {
+        willSet {
+            if newValue != deviceAccessMode { onDeviceAccessModeWillChange?() }
+        }
+    }
+    var onDeviceAccessModeWillChange: (() -> Void)?
+    var activeDeviceIsSeized: Bool { deviceAccessMode == .seized }
     var activeUsages = Set<UInt16>()
     var nativePassthroughUsages = Set<UInt16>()
     var directPassthroughKeyCodes: [UInt16: CGKeyCode] = [:]
@@ -605,9 +616,9 @@ final class HIDRemoteMonitor {
         if let activeDevice {
             IOHIDDeviceClose(activeDevice, IOOptionBits(kIOHIDOptionsTypeNone))
             self.activeDevice = nil
-            deviceFingerprint = nil
-            activeDeviceIsSeized = false
         }
+        deviceFingerprint = nil
+        deviceAccessMode = nil
         guard let manager else { return }
         IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         self.manager = nil

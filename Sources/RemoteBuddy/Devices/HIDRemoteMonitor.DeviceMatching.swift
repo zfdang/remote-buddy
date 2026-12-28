@@ -86,7 +86,7 @@ extension HIDRemoteMonitor {
         cachedDeviceMetadata.removeAll()
         activeDevice = selectedDevice
         deviceFingerprint = fingerprint
-        activeDeviceIsSeized = false
+        deviceAccessMode = .monitored
         updateStatus(LocalizedMessage(
             eventSuppressor.isRunning
                 ? "button_mapping.status.connected_fallback"
@@ -138,7 +138,7 @@ extension HIDRemoteMonitor {
             registerDeviceReportCallbackIfNeeded(device)
             activeDevice = device
             deviceFingerprint = fingerprint
-            activeDeviceIsSeized = true
+            deviceAccessMode = .seized
             updateStatus(LocalizedMessage("button_mapping.status.connected"))
             AppLogger.shared.write("HID CONNECTED mode=seized\(hidConnectionMetadataSuffix(for: device))")
             onDeviceConnected?(profileID, fingerprint)
@@ -147,7 +147,7 @@ extension HIDRemoteMonitor {
             registerDeviceReportCallbackIfNeeded(device)
             activeDevice = device
             deviceFingerprint = fingerprint
-            activeDeviceIsSeized = false
+            deviceAccessMode = .monitored
             updateStatus(
                 LocalizedMessage(
                     eventSuppressor.isRunning
@@ -203,7 +203,7 @@ extension HIDRemoteMonitor {
             deviceFingerprint = nil
             nativeGoogleIOHIDObserved = false
             resetInputState()
-            activeDeviceIsSeized = false
+            deviceAccessMode = nil
             updateStatus(LocalizedMessage("button_mapping.status.disconnected"))
             AppLogger.shared.write("HID DISCONNECTED")
             return

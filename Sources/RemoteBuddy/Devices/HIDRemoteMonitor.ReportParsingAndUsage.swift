@@ -9,7 +9,7 @@ extension HIDRemoteMonitor {
         resetInputState()
         deviceFingerprint = fingerprint
         self.profileID = profileID
-        activeDeviceIsSeized = isSeized
+        deviceAccessMode = isSeized ? .seized : .monitored
         onDeviceConnected?(profileID, fingerprint)
     }
 
@@ -85,7 +85,7 @@ extension HIDRemoteMonitor {
     func disconnectSimulatedDevice() {
         deviceFingerprint = nil
         resetInputState()
-        activeDeviceIsSeized = false
+        deviceAccessMode = nil
         nativeGoogleIOHIDObserved = false
         lastGoogleReportByOrigin.removeAll()
     }

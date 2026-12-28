@@ -1062,6 +1062,10 @@
 "connection.device.group.voice" = "Voice and audio";
 "connection.device.model" = "Model";
 "connection.device.identity" = "Vendor / Product ID";
+"connection.hid.seized" = "Button mode · Exclusive";
+"connection.hid.seized.help" = "Only Remote Buddy receives the original button presses and applies your mappings.";
+"connection.hid.monitored" = "Button mode · Monitored";
+"connection.hid.monitored.help" = "macOS also receives button presses. Some buttons may still trigger their system actions.";
 "connection.device.hid_version" = "HID version";
 "connection.device.protocol" = "Voice protocol";
 "connection.device.audio" = "Audio format";

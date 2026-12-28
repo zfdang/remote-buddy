@@ -1549,7 +1549,7 @@
 "settings.general.tips.g9n9n_browser_presets.title" = "G9N9N 已内置 Safari 和 Chrome 专属映射";
 "settings.general.tips.g9n9n_browser_presets.summary" = "连接 G9N9N 后无需额外配置，在 Safari 与 Chrome 中即可直接用遥控器上下滚动网页、刷新（⌘R），长按信源键关闭标签页（⌘W）。";
 "settings.general.tips.direct_passthrough.title" = "通过按键直通实现长按倍速播放";
-"settings.general.tips.direct_passthrough.summary" = "将方向键或 OK 键（直通空格）设为「原样透传」，模拟完整的按下与松开事件，在 B 站、YouTube 等播放器中长按即可 2 倍速播放。";
+"settings.general.tips.direct_passthrough.summary" = "将方向键或确定键（直通空格）设为「按键直通」，模拟完整的按下与松开事件，在 B 站、YouTube 等播放器中长按即可 2 倍速播放。";
 "settings.general.tips.url_scheme_shortcuts.title" = "一键运行 macOS 快捷指令与 URL Scheme";
 "settings.general.tips.url_scheme_shortcuts.summary" = "在「打开网址 / URL Scheme」中直接填写快捷指令名称，遥控搭子会自动生成并编码 shortcuts:// 链接，无需手写编码即可一键触发多步流程。";
 "settings.general.tips.detect_new_remote.title" = "为暂未支持的遥控器采集硬件信息";

@@ -89,7 +89,7 @@ extension AppSettings {
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
             }
-            if action == .customShortcutSequence,
+            if action.preventsHoldRepeat,
                var secondary = secondaryButtonBindings[button],
                secondary[.longPress]?.action == .repeatSingleClick {
                 secondary.removeValue(forKey: .longPress)
@@ -199,7 +199,7 @@ extension AppSettings {
         guard trigger == .longPress,
               singleClick != .openURL,
               singleClick != .textSnippet,
-              singleClick != .customShortcutSequence,
+              singleClick?.preventsHoldRepeat != true,
               [.up, .down, .left, .right, .power, .volumeUp, .volumeDown, .delete, .pageUp, .pageDown].contains(button)
         else { return .disabled }
         return ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)

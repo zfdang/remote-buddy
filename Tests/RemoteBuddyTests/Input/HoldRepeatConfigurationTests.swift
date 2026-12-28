@@ -101,6 +101,50 @@ struct HoldRepeatConfigurationTests {
         }
     }
 
+    @Test func voiceModeActionsDoNotInheritOrKeepHoldRepeat() throws {
+        let cases: [ConfiguredButtonAction] = [
+            .init(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 0),
+            .init(action: .cycleVoiceInputMode, shortcut: nil)
+        ]
+        for configured in cases {
+            try withSettings { settings in
+                settings.setBaseBinding(configured, for: .up, trigger: .singleClick, profileID: nil)
+                let clock = ControlledTestScheduler(), events = Events()
+                let monitor = monitor(settings, clock: clock, events: events)
+                defer { monitor.disconnectSimulatedDevice() }
+                press(.up, on: monitor)
+                clock.advance(to: 600)
+                release(monitor)
+                #expect(events.actions == [configured.action])
+                #expect(settings.defaultAction(for: .up, trigger: .longPress) == .disabled)
+
+                // Explicit .repeatSingleClick on .longPress is cleared via setAction, setBaseBinding, and app overrides.
+                settings.setAction(.repeatSingleClick, for: .up, trigger: .longPress)
+                #expect(settings.secondaryButtonBindings[.up]?[.longPress]?.action == .repeatSingleClick)
+                settings.setAction(configured.action, for: .up)
+                #expect(settings.secondaryButtonBindings[.up]?[.longPress] == nil)
+
+                settings.setAction(.repeatSingleClick, for: .down, trigger: .longPress)
+                settings.setBaseBinding(configured, for: .down, trigger: .singleClick, profileID: nil)
+                #expect(settings.secondaryButtonBindings[.down]?[.longPress] == nil)
+
+                // Non-repeat .longPress bindings are preserved.
+                settings.setAction(.commandReturn, for: .left, trigger: .longPress)
+                settings.setBaseBinding(configured, for: .left, trigger: .singleClick, profileID: nil)
+                #expect(settings.secondaryButtonBindings[.left]?[.longPress]?.action == .commandReturn)
+
+                // App-scoped override clears stored .repeatSingleClick on .longPress.
+                let bundleID = "com.example.voice"
+                settings.addApplicationButtonProfile(bundleID: bundleID, name: "Voice")
+                settings.setApplicationScopedAction(.init(action: .repeatSingleClick, shortcut: nil),
+                    bundleID: bundleID, button: .menu, trigger: .longPress)
+                #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .menu, trigger: .longPress)?.action == .repeatSingleClick)
+                settings.setApplicationScopedAction(configured, bundleID: bundleID, button: .menu, trigger: .singleClick)
+                #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .menu, trigger: .longPress) == nil)
+            }
+        }
+    }
+
     @Test(arguments: RemoteButton.xiaomiCases)
     func everyPhysicalButtonCanRepeatAndStopsOnRelease(button: RemoteButton) throws {
         try withSettings { settings in

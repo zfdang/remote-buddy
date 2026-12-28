@@ -215,7 +215,7 @@ extension AppSettings {
                 .normalizedForAction()
             profile.setAction(normalized == inherited ? nil : normalized, for: button, trigger: trigger)
             if trigger == .singleClick,
-               normalized.action == .customShortcutSequence,
+               normalized.action.preventsHoldRepeat,
                profile.action(for: button, trigger: .longPress)?.action == .repeatSingleClick {
                 profile.setAction(nil, for: button, trigger: .longPress)
             }

@@ -420,6 +420,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case directPassthrough = "direct_passthrough"
 
     var changesVoiceMode: Bool { self == .cycleVoiceInputMode || self == .selectVoiceMode }
+    var preventsHoldRepeat: Bool { self == .customShortcutSequence || changesVoiceMode }
 
     var id: String { rawValue }
 

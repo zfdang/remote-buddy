@@ -234,7 +234,7 @@ extension SettingsView {
     private func allowsRepeatSingleClick(for target: ShortcutEditingTarget) -> Bool {
         guard target.trigger == .longPress else { return false }
         let single = mappingConfiguration(for: target.button, trigger: .singleClick).action
-        return single != .disabled && single != .customShortcutSequence
+        return single != .disabled && !single.preventsHoldRepeat
     }
 
     private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {

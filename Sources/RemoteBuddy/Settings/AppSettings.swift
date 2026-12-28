@@ -228,7 +228,7 @@ final class AppSettings: ObservableObject {
                         } else {
                             parsedPhraseTexts.removeValue(forKey: button)
                         }
-                        if configured.action == .customShortcutSequence,
+                        if configured.action.preventsHoldRepeat,
                            var secondary = parsedSecondary[button],
                            secondary[.longPress]?.action == .repeatSingleClick {
                             secondary.removeValue(forKey: .longPress)
@@ -293,7 +293,7 @@ final class AppSettings: ObservableObject {
                     } else {
                         buttonPhraseTexts.removeValue(forKey: button)
                     }
-                    if configured.action == .customShortcutSequence,
+                    if configured.action.preventsHoldRepeat,
                        var secondary = secondaryButtonBindings[button],
                        secondary[.longPress]?.action == .repeatSingleClick {
                         secondary.removeValue(forKey: .longPress)

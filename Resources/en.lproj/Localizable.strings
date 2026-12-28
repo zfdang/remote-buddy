@@ -1155,7 +1155,7 @@
 "application_integration.focus.mode.custom" = "Custom";
 "application_integration.focus.detail.off" = "Auto-focus is off; pressing the voice button triggers voice input directly.";
 "application_integration.voice_mode.toggle_label" = "Enable App Native Voice Mode";
-"application_integration.voice_mode.mic_hint" = "Set the microphone to Remote Buddy Mic in this app or System Settings.";
+"application_integration.voice_mode.mic_hint" = "In this app’s microphone settings, choose automatic microphone selection if available. Otherwise, choose Remote Buddy Mic.";
 "application_integration.voice_mode.shortcut_label" = "Trigger Shortcut";
 "application_integration.voice_mode.change_shortcut" = "Change Shortcut";
 "application_integration.voice_mode.gesture.toggle" = "Toggle";

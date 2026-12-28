@@ -55,6 +55,7 @@ extension SettingsView {
 
     func chooseMappingAction(_ action: ButtonAction, target: ShortcutEditingTarget) {
         guard mappingEditingTarget == target, !passthroughBlocks(target) else { return }
+        if action == .repeatSingleClick, !allowsRepeatSingleClick(for: target) { return }
         if model.mappingEditor.draft?.value.action == action {
             mappingSearch = ""
             mappingSearchFocused = false
@@ -230,16 +231,21 @@ extension SettingsView {
         .accessibilityIdentifier("mapping.restore")
     }
 
-    private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {
+    private func allowsRepeatSingleClick(for target: ShortcutEditingTarget) -> Bool {
+        guard target.trigger == .longPress else { return false }
         let single = mappingConfiguration(for: target.button, trigger: .singleClick).action
-        return HStack(spacing: 10) {
+        return single != .disabled && single != .customShortcutSequence
+    }
+
+    private func behaviorRow(_ target: ShortcutEditingTarget, pane: MappingEditorPane) -> some View {
+        HStack(spacing: 10) {
             behaviorButton("mapping.run", action: nil, target: target, pane: pane)
             if target.allowsPassthrough {
                 behaviorButton("action.direct_passthrough", action: .directPassthrough, target: target, pane: pane)
             }
             if target.trigger == .longPress {
                 behaviorButton("action.repeat_single_click", action: .repeatSingleClick, target: target, pane: pane)
-                    .disabled(single == .disabled || single == .customShortcutSequence)
+                    .disabled(!allowsRepeatSingleClick(for: target))
             }
             behaviorButton("mapping.disabled", action: .disabled, target: target, pane: pane)
         }

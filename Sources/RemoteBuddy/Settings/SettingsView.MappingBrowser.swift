@@ -86,7 +86,8 @@ extension SettingsView {
                         .allowsHitTesting(query.isEmpty)
                         .accessibilityHidden(!query.isEmpty)
                         if !query.isEmpty {
-                            mappingSearchResults(target, actions: actions, selected: selected, query: query)
+                            mappingSearchResults(target, actions: actions,
+                                                 selected: draft?.value.action ?? selected, query: query)
                         }
                     }
                     if let draft, draft.isPending || mappingSaveConflict {

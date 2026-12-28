@@ -1643,7 +1643,6 @@
 "mapping.disabled" = "不执行";
 "mapping.blocked" = "直通中";
 "mapping.retained" = "已保留的设置";
-"mapping.editSingle" = "前往单击设置";
 "mapping.pending" = "尚未应用";
 "mapping.conflict" = "原配置已更改，请重新打开此手势。";
 "mapping.apply" = "应用";

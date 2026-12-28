@@ -283,10 +283,6 @@ extension SettingsView {
             Label(target.button.directPassthroughActiveNote(using: localization), systemImage: "lock.fill")
             Text(localization.text("mapping.retained") + " · " +
                  mappingActionSummary(for: target.button, trigger: target.trigger, configuredAction: stored, detailed: true))
-            Button(localization.text("mapping.editSingle")) {
-                openMappingEditor(.init(button: target.button, trigger: .singleClick))
-            }
-            .compatibilityButtonStyle(.standard)
         }
     }
 

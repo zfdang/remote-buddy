@@ -1641,7 +1641,6 @@
 "mapping.disabled" = "No Action";
 "mapping.blocked" = "Bypassed";
 "mapping.retained" = "Retained mapping";
-"mapping.editSingle" = "Edit Single Press";
 "mapping.pending" = "Not Applied";
 "mapping.conflict" = "The mapping changed. Reopen this gesture.";
 "mapping.apply" = "Apply";

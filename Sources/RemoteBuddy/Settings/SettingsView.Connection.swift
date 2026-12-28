@@ -373,11 +373,6 @@ extension SettingsView {
             if !sources.isEmpty {
                 Divider()
                 connectionButtonInputRow(sources, access: accessMode, mode: supportMode)
-                if accessMode?.seizeFailed == true {
-                    Text(localization.text("connection.hid.seize_failed"))
-                        .font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
         .padding(12)
@@ -464,6 +459,19 @@ extension SettingsView {
         return sources
     }
 
+    static func hidAccessHelpKey(for access: HIDDeviceAccessMode) -> String {
+        switch access {
+        case .seized: return "connection.hid.seized.help"
+        case .monitored(nil): return "connection.hid.monitored.help"
+        case .monitored(let error?):
+            switch error {
+            case kIOReturnNotPrivileged, kIOReturnNotPermitted: return "connection.hid.seize_denied"
+            case kIOReturnExclusiveAccess, kIOReturnBusy: return "connection.hid.seize_busy"
+            default: return "connection.hid.seize_failed"
+            }
+        }
+    }
+
     private func connectionButtonInputRow(
         _ sources: [String], access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
     ) -> some View {
@@ -476,19 +484,22 @@ extension SettingsView {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize()
-            if let access, access.isNonExclusive {
+            let accessHelp = access.map { localization.text(Self.hidAccessHelpKey(for: $0)) }
+            if let access, access.isNonExclusive, let accessHelp {
                 Image(systemName: access.seizeFailed ? "exclamationmark.triangle.fill" : "info.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.black, .yellow)
-                    .accessibilityHidden(true)
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+                    .help(accessHelp)
+                    .accessibilityLabel(Text(accessHelp))
             }
             let value = sources.map { localization.text($0) }.joined(separator: " + ")
             Text(value)
                 .font(.system(size: 12, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-                .help(access.map { localization.text($0 == .seized
-                    ? "connection.hid.seized.help" : "connection.hid.monitored.help") } ?? value)
+                .help(accessHelp ?? value)
             if isBluetoothLogInactive {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.caption)

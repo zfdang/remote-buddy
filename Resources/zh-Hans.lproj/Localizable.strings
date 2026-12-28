@@ -1064,6 +1064,8 @@
 "connection.device.group.voice" = "语音与音频";
 "connection.device.model" = "型号";
 "connection.device.identity" = "厂商 / 产品 ID";
+"connection.hid.seize_denied" = "macOS 拒绝了独占访问。请在「系统设置 → 隐私与安全性 → 输入监控」中检查遥控搭子的权限。若已允许，请检查 Karabiner-Elements 等工具是否接管了此遥控器，再重新连接。";
+"connection.hid.seize_busy" = "设备忙或已被占用。请检查 Karabiner-Elements 等改键工具，暂停对这台遥控器的按键处理，再重新连接。";
 "connection.hid.seize_failed" = "未能独占访问。若使用 Karabiner-Elements 等改键工具，请检查它们是否接管了此遥控器，再重新连接。";
 "connection.hid.log_recovery" = "蓝牙日志恢复";
 "connection.hid.seized" = "系统 HID（独占访问）";

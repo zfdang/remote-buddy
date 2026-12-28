@@ -4,6 +4,18 @@ import Testing
 
 @Suite("Remote device information")
 struct RemoteDeviceInformationTests {
+    @Test @MainActor func hidAccessHelpReflectsTheActualOpenResult() {
+        #expect(SettingsView.hidAccessHelpKey(for: .seized) == "connection.hid.seized.help")
+        #expect(SettingsView.hidAccessHelpKey(for: .monitored(seizeError: nil)) == "connection.hid.monitored.help")
+        for error in [kIOReturnNotPrivileged, kIOReturnNotPermitted] {
+            #expect(SettingsView.hidAccessHelpKey(for: .monitored(seizeError: error)) == "connection.hid.seize_denied")
+        }
+        for error in [kIOReturnExclusiveAccess, kIOReturnBusy] {
+            #expect(SettingsView.hidAccessHelpKey(for: .monitored(seizeError: error)) == "connection.hid.seize_busy")
+        }
+        #expect(SettingsView.hidAccessHelpKey(for: .monitored(seizeError: kIOReturnError)) == "connection.hid.seize_failed")
+    }
+
     @Test @MainActor func hidAccessModeTracksEachLiveConnectionOfTheSameModel() throws {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let firstID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)

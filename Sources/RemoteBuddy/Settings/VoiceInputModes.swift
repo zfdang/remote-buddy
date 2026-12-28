@@ -18,6 +18,15 @@ struct VoiceInputMode: Codable, Equatable {
     }
 }
 
+struct CycleVoiceInputModeBinding: Equatable, Hashable {
+    let button: RemoteButton
+    let trigger: ButtonTrigger
+
+    @MainActor func displayLabel(using localization: LocalizationStore) -> String {
+        "\(button.displayName(using: localization)) · \(trigger.displayName(using: localization))"
+    }
+}
+
 struct VoiceInputModes: Codable, Equatable {
     static let limit = 3
     private(set) var entries: [VoiceInputMode] = []
@@ -51,8 +60,12 @@ struct VoiceInputModes: Codable, Equatable {
     }
 
     mutating func updateBypass(_ enabled: Bool) {
-        guard active != nil else { return }
-        entries[activeIndex].bypassInputSourceSwitching = enabled
+        updateBypass(enabled, at: activeIndex)
+    }
+
+    mutating func updateBypass(_ enabled: Bool, at index: Int) {
+        guard entries.indices.contains(index) else { return }
+        entries[index].bypassInputSourceSwitching = enabled
     }
 
     mutating func select(_ index: Int) {
@@ -102,5 +115,34 @@ extension AppSettings {
         let removedActive = voiceInputModes.activeIndex == index
         voiceInputModes.remove(at: index)
         if removedActive, let active = voiceInputModes.active { applyVoiceInputMode(active) }
+    }
+
+    func setBypassInputSourceSwitching(_ enabled: Bool, forVoiceModeAt index: Int) {
+        guard voiceInputModes.entries.indices.contains(index),
+              voiceInputModes.entries[index].binding.tool.preferredInputSourceID != nil
+        else { return }
+        voiceInputModes.updateBypass(enabled, at: index)
+        if index == voiceInputModes.activeIndex, bypassInputSourceSwitching != enabled {
+            bypassInputSourceSwitching = enabled
+        }
+    }
+
+    func cycleVoiceInputModeBindings() -> [CycleVoiceInputModeBinding] {
+        let profileID = selectedRemoteProfileID
+        let descriptor = RemoteCatalog.descriptor(for: selectedRemoteProfile?.model ?? .unknown)
+        var matches: [CycleVoiceInputModeBinding] = []
+        for button in descriptor.customizableButtons {
+            for trigger in descriptor.supportedTriggers(for: button) {
+                if configuredAction(
+                    for: button,
+                    trigger: trigger,
+                    profileID: profileID,
+                    applicationScope: .disabled
+                ).action == .cycleVoiceInputMode {
+                    matches.append(CycleVoiceInputModeBinding(button: button, trigger: trigger))
+                }
+            }
+        }
+        return matches
     }
 }

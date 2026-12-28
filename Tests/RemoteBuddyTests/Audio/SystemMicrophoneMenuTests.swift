@@ -9,6 +9,7 @@ import Testing
 struct SystemMicrophoneMenuTests {
     private final class DummyTarget: NSObject, NSMenuDelegate {
         @objc func selectMic(_ sender: NSMenuItem) {}
+        @objc func selectVoiceMode(_ sender: NSMenuItem) {}
     }
 
     private let noteTitle = "Usually unchanged—select the mic in your voice tool\nChanges here affect all apps"
@@ -172,7 +173,7 @@ struct SystemMicrophoneMenuTests {
         #expect(refreshedItems.map(\.state) == [.on])
     }
 
-    @Test func statusMenuPlacesSystemMicrophoneDirectlyBelowOpenSettings() throws {
+    @Test func statusMenuPlacesVoiceInputModeAboveSystemMicrophone() throws {
         let defaults = EphemeralUserDefaults()
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
         localization.select(.english)
@@ -189,14 +190,20 @@ struct SystemMicrophoneMenuTests {
         )
 
         #expect(built.menu.delegate === target)
+        #expect(built.voiceInputModeSubmenu.delegate === target)
         #expect(built.systemMicrophoneSubmenu.delegate === target)
         let titles = built.menu.items.map(\.title)
         #expect(!titles.contains(localization.text("menu.check_for_updates")))
         let reconnectIndex = try #require(titles.firstIndex(of: localization.text("connection.action.reconnect")))
         #expect(built.menu.items[reconnectIndex + 1].title == localization.text("menu.reset_voice_state"))
         let settingsIndex = try #require(titles.firstIndex(of: localization.text("menu.open_settings")))
-        let microphoneIndex = settingsIndex + 1
+        let voiceModeIndex = settingsIndex + 1
+        let microphoneIndex = settingsIndex + 2
+        #expect(built.menu.items.indices.contains(voiceModeIndex))
         #expect(built.menu.items.indices.contains(microphoneIndex))
+        let voiceModeItem = built.menu.items[voiceModeIndex]
+        #expect(voiceModeItem.title == localization.text("menu.voice_input_mode"))
+        #expect(voiceModeItem.submenu === built.voiceInputModeSubmenu)
         let microphoneItem = built.menu.items[microphoneIndex]
         #expect(microphoneItem.title == localization.text("menu.system_microphone"))
         #expect(microphoneItem.submenu === built.systemMicrophoneSubmenu)
@@ -206,15 +213,84 @@ struct SystemMicrophoneMenuTests {
         #expect(aboutItem.action == #selector(RemoteBuddyAppDelegate.showAboutFromStatusItem))
     }
 
+    @Test func voiceInputModeMenuBuilderPopulatesEmptyAndMultipleModes() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let localization = LocalizationStore(settings: settings)
+        localization.select(.simplifiedChinese)
+        let target = DummyTarget()
+        let menu = NSMenu()
+
+        VoiceInputModeMenuBuilder.populate(
+            menu,
+            modes: VoiceInputModes(),
+            localization: localization,
+            isEnabled: true,
+            target: target,
+            action: #selector(DummyTarget.selectVoiceMode(_:))
+        )
+        #expect(menu.items.count == 1)
+        #expect(menu.items[0].title == localization.text("menu.voice_input_mode.none"))
+        #expect(!menu.items[0].isEnabled)
+
+        var modes = VoiceInputModes()
+        let weixinPlan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: .weixin, controlSource: .chromecastRemote
+        ))
+        let doubaoPlan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: .doubao, controlSource: .chromecastRemote, selectedShortcut: .rightOption
+        ))
+        modes.save(VoiceInputMode(
+            binding: weixinPlan.binding.verified(at: Date()),
+            bypassInputSourceSwitching: false,
+            name: "微信语音"
+        ), at: 0)
+        modes.save(VoiceInputMode(
+            binding: doubaoPlan.binding.verified(at: Date()),
+            bypassInputSourceSwitching: true,
+            name: "豆包翻译"
+        ), at: 1)
+        modes.select(1)
+
+        VoiceInputModeMenuBuilder.populate(
+            menu,
+            modes: modes,
+            localization: localization,
+            isEnabled: true,
+            target: target,
+            action: #selector(DummyTarget.selectVoiceMode(_:))
+        )
+        #expect(menu.items.count == 2)
+        #expect(menu.items.map(\.title) == ["微信语音", "豆包翻译"])
+        #expect(menu.items.map(\.state) == [.off, .on])
+        #expect(menu.items.compactMap { $0.representedObject as? Int } == [0, 1])
+        #expect(menu.items.allSatisfy { $0.target === target && $0.action == #selector(DummyTarget.selectVoiceMode(_:)) })
+        #expect(menu.items.allSatisfy { $0.isEnabled })
+
+        VoiceInputModeMenuBuilder.populate(
+            menu,
+            modes: modes,
+            localization: localization,
+            isEnabled: false,
+            target: target,
+            action: #selector(DummyTarget.selectVoiceMode(_:))
+        )
+        #expect(menu.items.allSatisfy { !$0.isEnabled })
+    }
+
     @Test func systemMicrophoneStringsResolveInBothLanguages() throws {
         let defaults = EphemeralUserDefaults()
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         for key in [
             "menu.reset_voice_state",
+            "menu.voice_input_mode",
+            "menu.voice_input_mode.none",
             "menu.system_microphone",
             "menu.system_microphone.note",
             "menu.system_microphone.none",
+            "voice_mode.hint.mapped_prefix",
+            "voice_mode.hint.mapped_suffix",
         ] {
             localization.select(.english)
             #expect(localization.text(key) != key)

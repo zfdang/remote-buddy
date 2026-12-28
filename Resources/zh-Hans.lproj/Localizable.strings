@@ -215,6 +215,8 @@
 "voice_mode.remove_detail" = "将删除「%@」。如果它正在使用，将自动启用下一项（删除最后一项时回到第一项）。";
 "voice_mode.empty" = "通过向导设置第一种语音集成模式，完成试说后即可使用。";
 "voice_mode.hint" = "可在「按键映射」中设置「循环切换语音集成模式」。切换后持续生效。";
+"voice_mode.hint.mapped_prefix" = "当前切换按键：";
+"voice_mode.hint.mapped_suffix" = "切换后持续生效。";
 "voice_mode.need_more" = "请先在「输入法集成」中添加第二个语音集成模式。";
 "voice_mode.switched" = "已切换到 %@";
 "open_url.input_title" = "目标网址或 URL Scheme";
@@ -383,6 +385,8 @@
 "common.action.continue" = "继续";
 "menu.open_settings" = "打开设置…";
 "menu.reset_voice_state" = "重置语音收音状态";
+"menu.voice_input_mode" = "语音集成模式";
+"menu.voice_input_mode.none" = "未配置语音集成模式";
 "menu.system_microphone" = "系统默认麦克风";
 "menu.system_microphone.note" = "一般无需修改，在语音输入工具内选麦即可\n此处的改动会影响所有应用";
 "menu.system_microphone.none" = "未检测到可用麦克风";

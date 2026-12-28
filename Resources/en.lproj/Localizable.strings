@@ -215,6 +215,8 @@
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
 "voice_mode.empty" = "Use the guide to set up and test your first voice integration mode.";
 "voice_mode.hint" = "Assign Cycle Voice Integration Modes in Button Mapping. The selected mode stays active.";
+"voice_mode.hint.mapped_prefix" = "Switch shortcut:";
+"voice_mode.hint.mapped_suffix" = "The selected mode stays active.";
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";
 "voice_mode.switched" = "Switched to %@";
 "open_url.input_title" = "Target URL or URL Scheme";
@@ -383,6 +385,8 @@
 "common.action.continue" = "Continue";
 "menu.open_settings" = "Open Settings…";
 "menu.reset_voice_state" = "Reset Voice Input";
+"menu.voice_input_mode" = "Voice Integration Mode";
+"menu.voice_input_mode.none" = "No Voice Integration Modes";
 "menu.system_microphone" = "System Default Microphone";
 "menu.system_microphone.note" = "Usually no need to change—pick the mic in your voice tool\nChanges here affect all apps";
 "menu.system_microphone.none" = "No Microphones Available";

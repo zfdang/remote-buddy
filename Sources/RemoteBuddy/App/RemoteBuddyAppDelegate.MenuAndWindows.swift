@@ -5,6 +5,8 @@ extension RemoteBuddyAppDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === systemMicrophoneSubmenu {
             refreshSystemMicrophoneSubmenu()
+        } else if menu === voiceInputModeSubmenu {
+            refreshVoiceInputModeSubmenu()
         }
     }
 
@@ -48,6 +50,7 @@ extension RemoteBuddyAppDelegate {
         NSStatusBar.system.removeStatusItem(statusItem)
         self.statusItem = nil
         statusMenu = nil
+        voiceInputModeSubmenu = nil
         systemMicrophoneSubmenu = nil
         appliedStatusItemPresentation = nil
         return true
@@ -82,10 +85,12 @@ extension RemoteBuddyAppDelegate {
             supportItem: supportMenuItem(),
             versionItem: versionMenuItem()
         )
+        voiceInputModeSubmenu = built.voiceInputModeSubmenu
         systemMicrophoneSubmenu = built.systemMicrophoneSubmenu
         restoreClipboardItem = built.restoreClipboardItem
         statusMenu = built.menu
         refreshMenuStatus()
+        refreshVoiceInputModeSubmenu()
         refreshSystemMicrophoneSubmenu()
     }
 
@@ -97,7 +102,7 @@ extension RemoteBuddyAppDelegate {
         canRestoreClipboard: Bool,
         supportItem: NSMenuItem,
         versionItem: NSMenuItem
-    ) -> (menu: NSMenu, systemMicrophoneSubmenu: NSMenu, restoreClipboardItem: NSMenuItem) {
+    ) -> (menu: NSMenu, voiceInputModeSubmenu: NSMenu, systemMicrophoneSubmenu: NSMenu, restoreClipboardItem: NSMenuItem) {
         let menu = NSMenu()
         menu.delegate = delegate
         menu.addItem(connectionItem)
@@ -121,6 +126,16 @@ extension RemoteBuddyAppDelegate {
         settingsItem.keyEquivalent = ","
         settingsItem.keyEquivalentModifierMask = .command
         menu.addItem(settingsItem)
+
+        let voiceModeItem = NSMenuItem(
+            title: localization.text("menu.voice_input_mode"),
+            action: nil,
+            keyEquivalent: ""
+        )
+        let voiceModeSubmenu = NSMenu()
+        voiceModeSubmenu.delegate = delegate
+        voiceModeItem.submenu = voiceModeSubmenu
+        menu.addItem(voiceModeItem)
 
         let microphoneItem = NSMenuItem(
             title: localization.text("menu.system_microphone"),
@@ -154,7 +169,7 @@ extension RemoteBuddyAppDelegate {
             action: #selector(quit),
             target: target
         ))
-        return (menu, microphoneSubmenu, restoreItem)
+        return (menu, voiceModeSubmenu, microphoneSubmenu, restoreItem)
     }
 
     private static func makeMenuItem(title: String, action: Selector, target: AnyObject?) -> NSMenuItem {
@@ -327,6 +342,23 @@ extension RemoteBuddyAppDelegate {
         connectionItem.title = model.connectionStatus.text(using: localization)
     }
 
+    func refreshVoiceInputModeSubmenu() {
+        guard let voiceInputModeSubmenu else { return }
+        VoiceInputModeMenuBuilder.populate(
+            voiceInputModeSubmenu,
+            modes: model.settings.voiceInputModes,
+            localization: localization,
+            isEnabled: model.settings.isOnboardingComplete && !model.isVoiceConfigurationBusy,
+            target: self,
+            action: #selector(selectVoiceInputModeFromMenu(_:))
+        )
+    }
+
+    @objc private func selectVoiceInputModeFromMenu(_ sender: NSMenuItem) {
+        guard let index = sender.representedObject as? Int else { return }
+        model.switchVoiceInputMode(to: index)
+    }
+
     func refreshSystemMicrophoneSubmenu() {
         populateSystemMicrophoneSubmenuFromSnapshot()
         model.refreshInputAudioDevicesSnapshot { [weak self] in
@@ -415,6 +447,7 @@ extension RemoteBuddyAppDelegate {
         restoreClipboardItem?.isEnabled = canRestore
         guard let statusItem, let statusMenu else { return }
         refreshMenuStatus()
+        refreshVoiceInputModeSubmenu()
         refreshSystemMicrophoneSubmenu()
         statusItem.menu = statusMenu
         statusItem.button?.performClick(nil)
@@ -650,6 +683,42 @@ extension RemoteBuddyAppDelegate {
 
     @objc private func quit() {
         NSApp.terminate(nil)
+    }
+}
+
+@MainActor
+enum VoiceInputModeMenuBuilder {
+    static func populate(
+        _ menu: NSMenu,
+        modes: VoiceInputModes,
+        localization: LocalizationStore,
+        isEnabled: Bool,
+        target: AnyObject?,
+        action: Selector
+    ) {
+        menu.removeAllItems()
+        guard !modes.entries.isEmpty else {
+            let emptyItem = NSMenuItem(
+                title: localization.text("menu.voice_input_mode.none"),
+                action: nil,
+                keyEquivalent: ""
+            )
+            emptyItem.isEnabled = false
+            menu.addItem(emptyItem)
+            return
+        }
+        for (index, mode) in modes.entries.enumerated() {
+            let item = NSMenuItem(
+                title: mode.displayName(using: localization),
+                action: action,
+                keyEquivalent: ""
+            )
+            item.target = target
+            item.representedObject = index
+            item.state = index == modes.activeIndex ? .on : .off
+            item.isEnabled = isEnabled
+            menu.addItem(item)
+        }
     }
 }
 

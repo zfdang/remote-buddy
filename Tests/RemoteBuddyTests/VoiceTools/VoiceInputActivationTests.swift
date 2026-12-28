@@ -935,6 +935,74 @@ struct VoiceInputActivationTests {
         #expect(model.pendingVoiceToolMappingRefresh)
     }
 
+    @Test func perModeBypassToggleUpdatesInactiveAndActiveIMEEntriesOnly() throws {
+        let (model, _) = makeModel()
+        let settings = model.settings
+        try finishMode(settings, tool: .weixin)
+        try addMode(settings, tool: .doubao, shortcut: .rightOption)
+        try addMode(settings, tool: .macosDictation)
+
+        #expect(settings.voiceInputModes.activeIndex == 0)
+        #expect(!settings.bypassInputSourceSwitching)
+
+        // Updating an inactive IME mode keeps active bypass unchanged until switched.
+        settings.setBypassInputSourceSwitching(true, forVoiceModeAt: 1)
+        #expect(settings.voiceInputModes.entries[1].bypassInputSourceSwitching)
+        #expect(!settings.voiceInputModes.entries[0].bypassInputSourceSwitching)
+        #expect(!settings.bypassInputSourceSwitching)
+
+        // Updating the active IME mode syncs both the entry and live setting.
+        settings.setBypassInputSourceSwitching(true, forVoiceModeAt: 0)
+        #expect(settings.voiceInputModes.entries[0].bypassInputSourceSwitching)
+        #expect(settings.bypassInputSourceSwitching)
+
+        // Switching applies the saved inactive flag.
+        settings.setBypassInputSourceSwitching(false, forVoiceModeAt: 1)
+        settings.selectVoiceInputMode(1)
+        #expect(!settings.bypassInputSourceSwitching)
+
+        // Non-IME mode is ignored.
+        settings.setBypassInputSourceSwitching(true, forVoiceModeAt: 2)
+        #expect(!settings.voiceInputModes.entries[2].bypassInputSourceSwitching)
+    }
+
+    @Test func cycleVoiceInputModeBindingsReflectSelectedRemoteBaseMappingsOnly() throws {
+        let (model, _) = makeModel()
+        let settings = model.settings
+        let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(profileID)
+        let localization = LocalizationStore(settings: settings)
+
+        #expect(settings.cycleVoiceInputModeBindings().isEmpty)
+
+        // Assign Home long press on the base mapping.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil),
+            for: .home,
+            trigger: .longPress,
+            profileID: profileID
+        )
+        // A per-application override should not appear in the global mode-switch hint.
+        let bundleID = "com.example.cycle-override"
+        settings.addApplicationButtonProfile(bundleID: bundleID, name: "Example App")
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil),
+            bundleID: bundleID,
+            button: .back,
+            trigger: .doubleClick
+        )
+
+        let bindings = settings.cycleVoiceInputModeBindings()
+        #expect(bindings == [CycleVoiceInputModeBinding(button: .home, trigger: .longPress)])
+
+        localization.select(.simplifiedChinese)
+        #expect(bindings[0].displayLabel(using: localization)
+            == "\(RemoteButton.home.displayName(using: localization)) · \(ButtonTrigger.longPress.displayName(using: localization))")
+        localization.select(.english)
+        #expect(bindings[0].displayLabel(using: localization)
+            == "\(RemoteButton.home.displayName(using: localization)) · \(ButtonTrigger.longPress.displayName(using: localization))")
+    }
+
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {
         var time: TimeInterval = 0
         var queued: (() -> Void)?

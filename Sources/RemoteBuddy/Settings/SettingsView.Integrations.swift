@@ -16,10 +16,11 @@ extension SettingsView {
         } content: {
             VStack(alignment: .leading, spacing: 14) {
                 voiceInputModesPanel
+                Divider()
+                    .padding(.vertical, 6)
                 Text(localization.text("settings.integration.supported_tools"))
-                    .font(.headline)
-                    .padding(.top, 4)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                    .font(AppTheme.sectionTitleFont)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(OnboardingVoiceToolVisibilityPolicy.tools) { tool in
                         integrationToolCard(tool)
                     }
@@ -40,7 +41,7 @@ extension SettingsView {
         let modes = settings.voiceInputModes
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text(localization.text("voice_mode.title")).font(.headline)
+                Text(localization.text("voice_mode.title")).font(AppTheme.sectionTitleFont)
                 Spacer()
                 Button {
                     SettingsPageBehavior.beginIntegrationSetup(
@@ -53,8 +54,19 @@ extension SettingsView {
                 .disabled(!modes.canAdd || model.isVoiceConfigurationBusy)
                 .accessibilityIdentifier("integration.add-mode")
             }
-            ForEach(modes.entries.indices, id: \.self) { index in
-                voiceInputModeRow(modes.entries[index], index: index, active: modes.activeIndex == index)
+            if !modes.entries.isEmpty {
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(modes.entries.indices, id: \.self) { index in
+                            if index > 0 {
+                                Divider()
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 8)
+                            }
+                            voiceInputModeRow(modes.entries[index], index: index, active: modes.activeIndex == index)
+                        }
+                    }
+                }
             }
             voiceInputModeFooterHint(isEmpty: modes.entries.isEmpty)
         }
@@ -77,13 +89,14 @@ extension SettingsView {
 
     private func voiceInputModeRow(_ mode: VoiceInputMode, index: Int, active: Bool) -> some View {
         let binding = mode.binding
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
         let accent = Color.accentColor
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: active ? "checkmark.circle.fill" : "\(index + 1).circle")
-                    .font(.system(size: 23, weight: .medium))
+                    .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(active ? accent : Color.secondary)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 9) {
@@ -139,29 +152,28 @@ extension SettingsView {
             .fixedSize(horizontal: false, vertical: true)
             .disabled(model.isVoiceConfigurationBusy)
             if binding.tool.preferredInputSourceID != nil {
-                Divider()
-                Toggle(isOn: Binding(
-                    get: { mode.bypassInputSourceSwitching },
-                    set: { settings.setBypassInputSourceSwitching($0, forVoiceModeAt: index) }
-                )) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(bypassSwitchTitle(for: binding.tool)).font(.system(size: 13, weight: .medium))
-                        Text(bypassSwitchDetail(for: binding.tool)).font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    Divider()
+                        .opacity(0.6)
+                    Toggle(isOn: Binding(
+                        get: { mode.bypassInputSourceSwitching },
+                        set: { settings.setBypassInputSourceSwitching($0, forVoiceModeAt: index) }
+                    )) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(bypassSwitchTitle(for: binding.tool)).font(.system(size: 13, weight: .medium))
+                            Text(bypassSwitchDetail(for: binding.tool)).font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .toggleStyle(.switch)
+                    .disabled(model.isVoiceConfigurationBusy)
                 }
-                .toggleStyle(.switch)
-                .disabled(model.isVoiceConfigurationBusy)
+                .padding(.leading, 36)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 13)
-        .background(active ? accent.opacity(0.09) : Color.primary.opacity(0.035), in: shape)
-        .overlay {
-            if active {
-                shape.stroke(accent, lineWidth: 1.6)
-            }
-        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(active ? accent.opacity(0.08) : Color.clear, in: shape)
     }
 
     @ViewBuilder
@@ -199,23 +211,11 @@ extension SettingsView {
     }
 
     private func integrationToolCard(_ tool: OnboardingVoiceTool) -> some View {
-        let isSelected = settings.onboardingVoiceTool == tool
         let settingsLink = tool.descriptor.supplementalLink.flatMap { $0.showsInSettingsCard ? $0 : nil }
-        let activeSuccessAccent = AppTheme.successAccent(for: colorScheme)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(localization.text(tool.titleKey))
-                    .font(.headline)
-                Spacer(minLength: 0)
-                if isSelected {
-                    Text(localization.text("settings.integration.active_badge"))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(activeSuccessAccent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(activeSuccessAccent.opacity(0.12), in: Capsule())
-                }
-            }
+        let cardShape = RoundedRectangle(cornerRadius: AppTheme.nestedCornerRadius, style: .continuous)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(localization.text(tool.titleKey))
+                .font(AppTheme.cardTitleFont)
             Text(localization.text(tool.detailKey))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -227,20 +227,12 @@ extension SettingsView {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(16)
-        .background(
-            isSelected ? activeSuccessAccent.opacity(0.06) : Color.primary.opacity(0.03),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
+        .padding(13)
+        .background(Color.primary.opacity(0.025), in: cardShape)
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(
-                    isSelected ? activeSuccessAccent.opacity(0.55) : Color.primary.opacity(0.14),
-                    lineWidth: isSelected ? 1.5 : 1
-                )
+            cardShape.stroke(Color.primary.opacity(0.09), lineWidth: 1)
         }
         .accessibilityElement(children: settingsLink != nil ? .contain : .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func bypassSwitchTitle(for tool: OnboardingVoiceTool) -> String {

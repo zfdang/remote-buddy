@@ -68,6 +68,7 @@ struct ProductBoundaryTests {
         let patterns = [
             #"titleKey:\s*"([\w\.-]+)""#,
             #"detailKey:\s*"([\w\.-]+)""#,
+            #"nonTextConfirmationLabelKey:\s*"([\w\.-]+)""#,
             #"localization\.text\("([\w\.-]+)"\)"#,
             #"LocalizedMessage\(\s*"([\w\.-]+)""#,
         ]

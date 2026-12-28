@@ -642,7 +642,7 @@
 "onboarding.voice_test.success_non_text" = "Voice trigger and audio delivery are confirmed";
 "onboarding.voice_test.non_text_confirm" = "This tool does not insert text into fields (e.g., Siri, WeType AI Recorder); I confirmed the voice button triggers it";
 "onboarding.voice_test.non_text_confirm.chatterfly" = "Chatterfly shows the result in its own window or runs a command without inserting text; I confirmed the voice button triggers it";
-"onboarding.voice_test.non_text_confirm.typeless" = "Typeless shows the result in its own window or runs a command without inserting text; I confirmed the voice button triggers it";
+"onboarding.voice_test.non_text_confirm.typeless" = "Typeless does not insert text when using command or own-window mode; I confirmed the voice button triggers it";
 "onboarding.controls.title" = "Try your everyday control buttons";
 "onboarding.controls.detail" = "Press three different control buttons to try navigation, OK, Back, Home, or volume control.";
 "onboarding.controls.xiaomi.detail" = "Press three different control buttons on the Xiaomi remote, such as an arrow, OK, Back, Home, or volume.";

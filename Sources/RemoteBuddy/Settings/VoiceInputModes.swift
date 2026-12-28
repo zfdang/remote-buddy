@@ -18,13 +18,28 @@ struct VoiceInputMode: Codable, Equatable {
     }
 }
 
-struct CycleVoiceInputModeBinding: Equatable, Hashable {
-    let button: RemoteButton
-    let trigger: ButtonTrigger
-
-    @MainActor func displayLabel(using localization: LocalizationStore) -> String {
-        "\(button.displayName(using: localization)) · \(trigger.displayName(using: localization))"
+struct VoiceModeShortcutGroup: Identifiable {
+    enum Destination: Hashable {
+        case cycle
+        case mode(Int?)
     }
+
+    let id: Destination
+    let shortcuts: [ShortcutEditingTarget]
+
+    @MainActor func title(using localization: LocalizationStore) -> String {
+        switch id {
+        case .cycle: return localization.text("voice_mode.shortcuts.cycle")
+        case .mode(let index):
+            guard let index else { return localization.text("voice_mode.unavailable") }
+            return localization.voiceModeActionName(at: index)
+        }
+    }
+}
+
+struct VoiceModeShortcutScope: Identifiable {
+    let id: String?
+    let groups: [VoiceModeShortcutGroup]
 }
 
 struct VoiceInputModes: Codable, Equatable {
@@ -127,22 +142,42 @@ extension AppSettings {
         }
     }
 
-    func cycleVoiceInputModeBindings() -> [CycleVoiceInputModeBinding] {
-        let profileID = selectedRemoteProfileID
-        let descriptor = RemoteCatalog.descriptor(for: selectedRemoteProfile?.model ?? .unknown)
-        var matches: [CycleVoiceInputModeBinding] = []
-        for button in descriptor.customizableButtons {
-            for trigger in descriptor.supportedTriggers(for: button) {
-                if configuredAction(
-                    for: button,
-                    trigger: trigger,
-                    profileID: profileID,
-                    applicationScope: .disabled
-                ).action == .cycleVoiceInputMode {
-                    matches.append(CycleVoiceInputModeBinding(button: button, trigger: trigger))
+    func voiceModeShortcutScopes() -> [VoiceModeShortcutScope] {
+        guard let remote = selectedRemoteProfile else { return [] }
+        let descriptor = RemoteCatalog.descriptor(for: remote.model)
+        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles.map { $0.bundleID }
+        return scopes.compactMap { bundleID in
+            var grouped: [VoiceModeShortcutGroup.Destination: [ShortcutEditingTarget]] = [:]
+            for button in descriptor.customizableButtons {
+                for trigger in descriptor.supportedTriggers(for: button) {
+                    // Inherited gestures are already listed under Global Mapping.
+                    if let bundleID {
+                        guard applicationButtonProfiles[bundleID]?.action(for: button, trigger: trigger)?.action.changesVoiceMode == true,
+                              isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger) else { continue }
+                    }
+                    let action = configuredAction(
+                        for: button, trigger: trigger, profileID: remote.id,
+                        applicationScope: bundleID.map(ApplicationOverrideScope.fixed) ?? .disabled
+                    )
+                    guard action.action.changesVoiceMode else { continue }
+                    let destination: VoiceModeShortcutGroup.Destination = action.action == .cycleVoiceInputMode
+                        ? .cycle : .mode(action.voiceModeIndex)
+                    grouped[destination, default: []].append(.init(button: button, trigger: trigger))
                 }
             }
+            guard !grouped.isEmpty else { return nil }
+            let groups = grouped.map { VoiceModeShortcutGroup(id: $0.key, shortcuts: $0.value) }
+                .sorted { $0.id.sortOrder < $1.id.sortOrder }
+            return VoiceModeShortcutScope(id: bundleID, groups: groups)
         }
-        return matches
+    }
+}
+
+private extension VoiceModeShortcutGroup.Destination {
+    var sortOrder: Int {
+        switch self {
+        case .cycle: return -1
+        case .mode(let index): return index ?? Int.max
+        }
     }
 }

@@ -41,6 +41,7 @@ struct SettingsView: View {
     @State var selectedSection: SettingsSection
     @State var selectedRemoteButton: RemoteButton = .ok
     @State var mappingEditingTarget: ShortcutEditingTarget?
+    @State var openingVoiceModeMappings = false
     @State var requestedMappingProfileID: UUID?
     @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteBuddy.bundleIdentifier]
     @State private var presetInventoryRevision = 0
@@ -167,7 +168,9 @@ struct SettingsView: View {
             ) {
                 dismissUpdateCompletionToast()
             }
-            if SettingsPageBehavior.shouldSelectDefaultMappingRemote(
+            if openingVoiceModeMappings {
+                openingVoiceModeMappings = false
+            } else if SettingsPageBehavior.shouldSelectDefaultMappingRemote(
                 transitioningFrom: previousSection,
                 to: section
             ) {

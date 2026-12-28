@@ -182,31 +182,80 @@ extension SettingsView {
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            let cycleBindings = settings.cycleVoiceInputModeBindings()
-            if cycleBindings.isEmpty {
-                Text(localization.text("voice_mode.hint"))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                VoiceModeHintWrapLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                    Text(localization.text("voice_mode.hint.mapped_prefix"))
-                        .font(.callout).foregroundStyle(.secondary)
-                    ForEach(cycleBindings, id: \.self) { binding in
-                        Text(binding.displayLabel(using: localization))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .background(Color.accentColor.opacity(0.12), in: Capsule())
-                            .fixedSize()
-                    }
-                    Text(localization.text("voice_mode.hint.mapped_suffix"))
-                        .font(.callout).foregroundStyle(.secondary)
+            let scopes = settings.voiceModeShortcutScopes()
+            let apps = scopes.filter { $0.id != nil }
+            HStack {
+                Text(localization.text("voice_mode.shortcuts")).font(.headline)
+                if let remote = settings.selectedRemoteProfile {
+                    Text(remoteDisplayName(remote)).lineLimit(1).foregroundStyle(.secondary)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("integration.cycle-mode-hint")
+                Spacer()
+                Button(localization.text("voice_mode.shortcuts.open")) {
+                    openVoiceModeMapping()
+                }
+                .buttonStyle(.link)
+                .fixedSize()
+            }
+            if scopes.isEmpty {
+                Text(localization.text("voice_mode.hint")).font(.callout).foregroundStyle(.secondary)
+            } else {
+                if let global = scopes.first, global.id == nil {
+                    voiceModeShortcutRows(global, title: localization.text("button_mapping.app_scope.all_apps"))
+                }
+                if !apps.isEmpty {
+                    DisclosureGroup(localization.text("voice_mode.shortcuts.apps")) {
+                        ForEach(apps) { scope in
+                            if let id = scope.id, let profile = settings.applicationButtonProfiles[id] {
+                                voiceModeShortcutRows(scope, title: ApplicationButtonProfiles.displayName(
+                                    bundleID: id, profile: profile
+                                ))
+                                .padding(.top, 6)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private func openVoiceModeMapping(_ target: ShortcutEditingTarget? = nil, bundleID: String? = nil) {
+        // The mapping page opens this target on appearance, after its scope has changed.
+        mappingApplicationBundleID = bundleID
+        mappingEditingTarget = target
+        openingVoiceModeMappings = true
+        selectSection(.mapping)
+    }
+
+    private func voiceModeShortcutRows(_ scope: VoiceModeShortcutScope, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            ForEach(scope.groups) { group in
+                HStack(alignment: .top, spacing: 12) {
+                    Text(group.title(using: localization))
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 210, alignment: .leading)
+                    VoiceModeHintWrapLayout {
+                        ForEach(group.shortcuts) { target in
+                            Button {
+                                openVoiceModeMapping(target, bundleID: scope.id)
+                            } label: {
+                                Text(target.button.displayName(using: localization) + " · " +
+                                     target.trigger.displayName(using: localization))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 9).padding(.vertical, 4)
+                                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(localization.text("voice_mode.shortcuts.open"))
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func integrationToolCard(_ tool: OnboardingVoiceTool) -> some View {

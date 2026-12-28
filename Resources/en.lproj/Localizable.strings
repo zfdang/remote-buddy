@@ -221,8 +221,10 @@
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
 "voice_mode.empty" = "Use the guide to set up and test your first voice integration mode.";
 "voice_mode.hint" = "Assign a button to cycle through modes or switch directly to a numbered mode.";
-"voice_mode.hint.mapped_prefix" = "Switch shortcut:";
-"voice_mode.hint.mapped_suffix" = "The selected mode stays active.";
+"voice_mode.shortcuts" = "Mode Shortcuts";
+"voice_mode.shortcuts.open" = "Open Button Mapping";
+"voice_mode.shortcuts.cycle" = "Cycle Modes";
+"voice_mode.shortcuts.apps" = "App-Specific Mappings";
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";
 "voice_mode.already_active" = "%@ is already active";
 "voice_mode.switched" = "Switched to %@";

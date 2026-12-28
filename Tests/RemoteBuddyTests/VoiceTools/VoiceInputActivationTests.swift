@@ -1053,14 +1053,14 @@ struct VoiceInputActivationTests {
         #expect(!settings.voiceInputModes.entries[2].bypassInputSourceSwitching)
     }
 
-    @Test func cycleVoiceInputModeBindingsReflectSelectedRemoteBaseMappingsOnly() throws {
+    @Test func voiceModeShortcutsGroupDirectAndCycleMappingsByScope() throws {
         let (model, _) = makeModel()
         let settings = model.settings
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(profileID)
         let localization = LocalizationStore(settings: settings)
 
-        #expect(settings.cycleVoiceInputModeBindings().isEmpty)
+        #expect(settings.voiceModeShortcutScopes().isEmpty)
 
         // Assign Home long press on the base mapping.
         settings.setBaseBinding(
@@ -1079,15 +1079,27 @@ struct VoiceInputActivationTests {
             trigger: .doubleClick
         )
 
-        let bindings = settings.cycleVoiceInputModeBindings()
-        #expect(bindings == [CycleVoiceInputModeBinding(button: .home, trigger: .longPress)])
+        let direct = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 4)
+        settings.setBaseBinding(direct, for: .back, trigger: .singleClick, profileID: profileID)
+        settings.setApplicationScopedAction(direct, bundleID: bundleID, button: .home, trigger: .longPress)
+        settings.setBaseBinding(direct, for: .up, trigger: .doubleClick, profileID: profileID)
+        settings.setBaseBinding(.init(action: .directPassthrough, shortcut: nil),
+                                for: .up, trigger: .singleClick, profileID: profileID)
 
-        localization.select(.simplifiedChinese)
-        #expect(bindings[0].displayLabel(using: localization)
-            == "\(RemoteButton.home.displayName(using: localization)) · \(ButtonTrigger.longPress.displayName(using: localization))")
-        localization.select(.english)
-        #expect(bindings[0].displayLabel(using: localization)
-            == "\(RemoteButton.home.displayName(using: localization)) · \(ButtonTrigger.longPress.displayName(using: localization))")
+        let scopes = settings.voiceModeShortcutScopes()
+        #expect(scopes.map(\.id) == [nil, bundleID])
+        let global = try #require(scopes.first)
+        let app = try #require(scopes.last)
+        #expect(global.groups.map(\.id) == [.cycle, .mode(4)])
+        #expect(global.groups.first?.shortcuts == [.init(button: .home, trigger: .longPress)])
+        #expect(global.groups.last?.shortcuts == [.init(button: .back, trigger: .singleClick)])
+        #expect(app.groups.first?.shortcuts == [.init(button: .back, trigger: .doubleClick)])
+        #expect(app.groups.last?.shortcuts == [.init(button: .home, trigger: .longPress)])
+        for language in [AppLanguage.simplifiedChinese, .english] {
+            localization.select(language)
+            #expect(global.groups.first?.title(using: localization) == localization.text("voice_mode.shortcuts.cycle"))
+            #expect(global.groups.last?.title(using: localization) == localization.voiceModeActionName(at: 4))
+        }
     }
 
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {

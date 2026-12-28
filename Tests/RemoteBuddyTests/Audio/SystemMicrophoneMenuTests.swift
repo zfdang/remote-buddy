@@ -289,8 +289,10 @@ struct SystemMicrophoneMenuTests {
             "menu.system_microphone",
             "menu.system_microphone.note",
             "menu.system_microphone.none",
-            "voice_mode.hint.mapped_prefix",
-            "voice_mode.hint.mapped_suffix",
+            "voice_mode.shortcuts",
+            "voice_mode.shortcuts.open",
+            "voice_mode.shortcuts.cycle",
+            "voice_mode.shortcuts.apps",
         ] {
             localization.select(.english)
             #expect(localization.text(key) != key)

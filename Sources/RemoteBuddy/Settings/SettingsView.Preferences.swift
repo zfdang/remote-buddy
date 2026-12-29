@@ -194,7 +194,7 @@ extension SettingsView {
                         .frame(height: 152)
 
                     VStack(alignment: .center, spacing: 8) {
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: 32) {
                             if let weChatQR {
                                 sponsorQRCard(
                                     kind: .weChat,
@@ -219,7 +219,7 @@ extension SettingsView {
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .frame(maxWidth: 264)
+                            .frame(maxWidth: 284)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

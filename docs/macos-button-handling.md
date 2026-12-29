@@ -83,15 +83,15 @@ flowchart TB
 ### 2.2 单一路径、进程分工与四层安全边界
 
 - **单一打开路径**：主程序 `HIDRemoteMonitor` 不再直接调用 `IOHIDDeviceOpen`，仅保留只读 `IOHIDManager` 做热插拔发现与元数据读取；所有 HID 接口的打开、读取和释放统一经由 `Remote Buddy HID Helper.app`（`com.zfdang.remote-buddy.hid-helper`，`root:wheel`）。
-- **按需运行**：Helper 由 `/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist` 通过 `MachServices` 按需拉起，无活跃 XPC 连接 **5 秒后自动退出**。
+- **按需运行**：Helper 由 `/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist` 通过 `MachServices` 按需拉起；客户端在无活动会话、无待处理请求且无权限操作时于 **10 秒后主动断开 XPC**，Helper 在最后一个客户端断开 **5 秒后自动退出**。
 - **职责拆分**：
   - **主程序**（普通用户权限）：设备选择、协议解析、手势与按键映射、`CGEvent` 飞鼠转发、UI 状态展示。
   - **HID Helper**（极简 root 守护进程）：仅打开、读取并转发允许范围内的遥控器原始 HID 报文，以及释放接口。
 - **四层安全边界**：
   1. **双向固定证书指纹校验**：客户端与服务端均通过 `NSXPCConnection.setCodeSigningRequirement` 绑定项目固定发布证书叶指纹（`identifier "..." and certificate leaf = H"<sha1>"`）。
-  2. **活跃控制台用户校验**：Helper 在接收连接与打开接口时校验客户端 `effectiveUserIdentifier` 是否等于当前图形会话用户（`SCDynamicStoreCopyConsoleUser`），防止多用户快速切换时后台用户抢占前台遥控器。
-  3. **严格设备白名单**：静态白名单包含 G10S/T1（`620A:0407`）、小米 RC001/RC003（`2717:32B8`）、G9N9N（`18D1:9450`）、GY3LE（`18D1:9451`）；同时放行主程序通过 `compatibleHIDBinding` 显式授权且传输类型为 `Bluetooth Low Energy` 的自定义绑定设备。硬拦截 `0x0000`、`0x05AC`、`0x004C` 及 `SPI` / `FIFO` / `AID`（绝不触碰 Mac 内置键盘、触控板或普通键鼠）。
-  4. **最小能力与会话协议保护**：禁止命令执行、快捷键注入和通用 HID 写入；仅在内存中传递实时报告，不保存按键历史。协议校验 `protocolVersion = 3`，并附带单调递增序号，主程序通过 `SequenceTracker` 过滤重复/乱序包，一旦检测到序号缺口立即释放接口并复位状态以防卡键。
+  2. **活跃控制台用户校验**：Helper 通过 `SCDynamicStore` 通知缓存并监听当前图形会话用户（`SCDynamicStoreCopyConsoleUser`），不仅在接收连接与打开接口时校验客户端 `effectiveUserIdentifier`，也在转发报告前和后台看门狗中独立检测会话切换；一旦切换用户，立即释放旧用户的所有独占接口，防止后台用户抢占前台遥控器。
+  3. **设备范围筛选**：静态列表按 VID/PID 允许 G10S/T1（`620A:0407`）、小米 RC001/RC003（`2717:32B8`）、G9N9N（`18D1:9450`）、GY3LE（`18D1:9451`）；同时放行主程序通过 `compatibleHIDBinding` 显式授权且非零 VID/PID、传输类型为 `Bluetooth Low Energy` 的自定义绑定设备。硬拦截 `0x0000`、`0x05AC`、`0x004C` 及 `SPI` / `FIFO` / `AID`（排除常见 Apple 内置键盘与触控板，但同 VID/PID 的多台外设仍需配合主程序指纹归属）。
+  4. **最小能力、协议握手与防卡死看门狗**：禁止命令执行、快捷键注入和通用 HID 写入；仅在内存中传递实时报告，不保存按键历史。协议校验 `protocolVersion = 4`——**每条新 XPC 连接在首次 `openInterface` 前必须完成版本握手**；关键 XPC 请求均带超时（`ping` / `restart` 3 s，`openInterface` 4 s，`requestAccess` 5 s），超时后主动失效该代连接并清理 pending 状态；主程序主线程每 2 s 发送一次 `heartbeat`，Helper 独立看门狗队列发现超过 6 s 无心跳即强制释放该客户端的所有独占接口；设备归属表拒绝其他存活客户端抢占（返回 `owned_by_other_session`）；`SequenceTracker` 发现序号缺口时立即释放接口并复位状态以防卡键。
 
 ### 2.3 各型号接入策略与 G10S 飞鼠转发
 
@@ -101,7 +101,7 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | **Chromecast G9N9N / Streamer GY3LE** | `18D1:9450` / `18D1:9451` | 经 Helper 独占，失败回退 Helper 监控 | 纯遥控器，无需向系统保留键盘或鼠标通道 |
 | **小米 RC001 / RC003** | `2717:32B8` | 经 Helper 独占，失败回退 Helper 监控 | 独占成功后可彻底拦截改键或「不执行」的系统音量副作用 |
-| **G10S Pro BT** | `620A:0407` | **输出就绪时经 Helper 独占**，否则监控 | 独占前检查主程序辅助功能权限（参考 Karabiner `device_grabber.hpp`）；独占期间由主程序转发飞鼠（Report 4） |
+| **G10S Pro BT** | `620A:0407` | **输出就绪时经 Helper 独占**，否则监控 | 独占前同时检查主程序「辅助功能」与 `PostEvent` 注入权限（参考 Karabiner `device_grabber.hpp`），运行期失权立即释放；独占期间由主程序转发飞鼠（Report 4） |
 | **T1 遥控器** | `620A:0407` | 暂固定经 Helper 监控 | 背面带全尺寸 QWERTY 键盘与飞鼠，待正面/背面/修饰键/飞鼠全部验收后再开放独占 |
 | **兼容克隆型号（`compatibleHIDBinding`）** | 用户绑定 BLE ID | 经 Helper 接入 | 仅放行主程序显式传入且传输类型为 `Bluetooth Low Energy` 的已绑定 VID/PID |
 
@@ -116,12 +116,12 @@ flowchart TB
 | `04 01 00 00 00` | 左键按下时按系统双击间隔与 5 pt 距离维护 `.mouseEventClickState`（支持双击/三击），按住移动按 `leftMouseDragged` 处理 |
 | `04 00 00 00 00` | 仅在上一帧左键按下时发送松开；断连、复位或停止时由 `airMouseForwarder.releaseAllButtons()` 兜底补发 |
 
-`AirMouseEventForwarder`（[AirMouseEventForwarder.swift](../Sources/RemoteBuddy/Devices/AirMouseEventForwarder.swift)）发送的 `CGEvent` 均打上 `syntheticEventMarker`，防止自身事件被再次拦截。监控模式下绝不重复转发。
+`AirMouseEventForwarder`（[AirMouseEventForwarder.swift](../Sources/RemoteBuddy/Devices/AirMouseEventForwarder.swift)）发送的 `CGEvent` 均打上 `syntheticEventMarker`，防止自身事件被再次拦截；缓存显示器边界与 `CGEventSource` 避免逐帧枚举，并在快速连续帧间维护光标起点一致性；断连或释放时即便左键未按下也完整重置点击计数与位置，防止跨会话误判双击。监控模式下绝不重复转发。
 
 ### 2.4 探测提升、独占失败回退与断连自愈
 
-1. **探测提升**：发现阶段先经 Helper 以 `exclusive: false` 打开。`promoteProbedDevice` 提升为活跃设备时，若允许独占且输出就绪则释放探测会话重新请求独占；若保持监控模式，则调用 `helperClient.updateSessionHandlers(...)` 重新绑定指向 `activeHelperEntryID` 的报文与断连回调，避免报文丢失。
-2. **独占失败自动回退**：`activateDevice` 请求独占时，若返回 `kIOReturnExclusiveAccess`、`kIOReturnBusy` 或 `kIOReturnNotPrivileged`（且 `helper_message` 不是 `device_not_in_allowlist` 或 `inactive_console_user`），自动经 Helper 回退尝试一次 `exclusive: false` 共享监控，保留 #577 的监控模式保护并在「遥控器连接」展示黄色警告三角。返回 `kIOReturnNotPermitted` 则提示为 Helper 授权「输入监控」。
+1. **探测提升**：发现阶段先经 Helper 以 `exclusive: false` 打开。`promoteProbedDeviceOutcome` 提升为活跃设备时，若允许独占且输出就绪则保留探测会话并在后台异步请求独占，暂存首次按下（及切换期间观察到的松开边沿），待新会话正式生效后再重放，避免丢键或卡键；若保持监控模式，则调用 `helperClient.updateSessionHandlers(...)` 同步重新绑定指向 `activeHelperEntryID` 的报文与断连回调。
+2. **独占失败自动回退与多接口候选选择**：`activateDevice` 请求独占时，若返回 `kIOReturnExclusiveAccess`、`kIOReturnBusy` 或 `kIOReturnNotPrivileged`（且 `helper_message` 不是 `device_not_in_allowlist`、`inactive_console_user` 或 `owned_by_other_session`），自动经 Helper 回退尝试一次 `exclusive: false` 共享监控，保留 #577 的监控模式保护并在「遥控器连接」展示黄色警告三角；若当前接口最终打开失败，则记入 `failedActivationEntryIDs` 并继续尝试同一设备的其他匹配候选接口。返回 `kIOReturnNotPermitted` 则提示为 Helper 授权「输入监控」。
 3. **常见 `IOReturn` 返回值排查**：
 
 | 系统返回值 | 含义与建议检查 |

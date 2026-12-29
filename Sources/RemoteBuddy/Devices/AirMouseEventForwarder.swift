@@ -21,6 +21,27 @@ struct AirMouseState: Sendable {
     private var lastClickDownTime: TimeInterval?
     private var lastClickDownPoint: CGPoint?
 
+    static func resolveEffectiveOrigin(
+        systemLocation: CGPoint?,
+        lastOrigin: CGPoint?,
+        lastTarget: CGPoint?,
+        now: TimeInterval,
+        lastPostedAt: TimeInterval?,
+        coherenceWindow: TimeInterval = cursorCoherenceWindow
+    ) -> CGPoint? {
+        guard let systemLocation else {
+            return lastTarget
+        }
+        return resolveCursorOrigin(
+            systemLocation: systemLocation,
+            lastOrigin: lastOrigin,
+            lastTarget: lastTarget,
+            now: now,
+            lastPostedAt: lastPostedAt,
+            coherenceWindow: coherenceWindow
+        )
+    }
+
     static func resolveCursorOrigin(
         systemLocation: CGPoint,
         lastOrigin: CGPoint?,
@@ -174,14 +195,16 @@ final class AirMouseEventForwarder {
 
     func process(report: G10SProBTProtocol.MouseReport) {
         let now = ProcessInfo.processInfo.systemUptime
-        let systemLocation = CGEvent(source: nil)?.location ?? .zero
-        let origin = AirMouseState.resolveCursorOrigin(
+        let systemLocation = CGEvent(source: nil)?.location
+        guard let origin = AirMouseState.resolveEffectiveOrigin(
             systemLocation: systemLocation,
             lastOrigin: lastOrigin,
             lastTarget: lastTarget,
             now: now,
             lastPostedAt: lastPostedAt
-        )
+        ) else {
+            return
+        }
         let actions = state.actions(
             for: report,
             currentLocation: origin,
@@ -190,7 +213,7 @@ final class AirMouseEventForwarder {
             doubleClickInterval: NSEvent.doubleClickInterval
         )
         if let target = actions.compactMap(Self.targetPoint(of:)).last {
-            lastOrigin = systemLocation
+            lastOrigin = systemLocation ?? origin
             lastTarget = target
             lastPostedAt = now
         }
@@ -198,8 +221,14 @@ final class AirMouseEventForwarder {
     }
 
     func releaseAllButtons() {
-        let current = state.leftButtonPressed ? (CGEvent(source: nil)?.location ?? .zero) : .zero
-        let actions = state.releaseActions(currentLocation: current)
+        let releaseLocation = state.leftButtonPressed ? (CGEvent(source: nil)?.location ?? lastTarget) : nil
+        let actions: [AirMouseState.Action]
+        if let releaseLocation {
+            actions = state.releaseActions(currentLocation: releaseLocation)
+        } else {
+            state.reset()
+            actions = []
+        }
         lastOrigin = nil
         lastTarget = nil
         lastPostedAt = nil

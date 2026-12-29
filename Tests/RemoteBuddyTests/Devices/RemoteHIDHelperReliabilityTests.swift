@@ -638,6 +638,25 @@ struct RemoteHIDHelperReliabilityTests {
                 lastPostedAt: 1.200
             ) == CGPoint(x: 80, y: 90)
         )
+        // Missing system cursor falls back to lastTarget, or skips when none exists.
+        #expect(
+            AirMouseState.resolveEffectiveOrigin(
+                systemLocation: nil,
+                lastOrigin: CGPoint(x: 10, y: 10),
+                lastTarget: CGPoint(x: 20, y: 25),
+                now: 1.205,
+                lastPostedAt: 1.200
+            ) == CGPoint(x: 20, y: 25)
+        )
+        #expect(
+            AirMouseState.resolveEffectiveOrigin(
+                systemLocation: nil,
+                lastOrigin: nil,
+                lastTarget: nil,
+                now: 1.205,
+                lastPostedAt: nil
+            ) == nil
+        )
     }
 
     @MainActor @Test func idleClientDisconnectsConnectionAfterDelayWhenNoSessionsRemain() async {

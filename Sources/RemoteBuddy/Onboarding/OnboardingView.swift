@@ -152,7 +152,7 @@ struct OnboardingView: View {
             .environmentObject(localization)
         }
         .onAppear {
-            refreshPermissionStates()
+            refreshPermissionStates(restartHelperIfDenied: true)
             refreshVoiceToolAvailability()
             prepareForStep(settings.onboardingStep)
             refreshSecureInputState()
@@ -168,7 +168,7 @@ struct OnboardingView: View {
                 do { try await Task.sleep(for: .seconds(interval)) }
                 catch { return }
                 guard !Task.isCancelled, settings.onboardingStep == step else { return }
-                refreshPermissionStates()
+                refreshPermissionStates(restartHelperIfDenied: false)
                 refreshSecureInputState()
                 if step == .voiceTool { refreshSystemFunctionKeyUsage() }
             }
@@ -179,7 +179,7 @@ struct OnboardingView: View {
                 refreshSelectedVoiceToolRuntimeState()
             }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refreshPermissionStates()
+            refreshPermissionStates(restartHelperIfDenied: true)
             switch settings.onboardingStep {
             case .voiceTool:
                 refreshVoiceToolAvailability()

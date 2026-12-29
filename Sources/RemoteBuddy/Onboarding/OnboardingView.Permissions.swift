@@ -191,7 +191,7 @@ extension OnboardingView {
         )
     }
 
-    func refreshPermissionStates() {
+    func refreshPermissionStates(restartHelperIfDenied: Bool = false) {
         let snapshot = permissionOverrides == nil ? model.currentPermissionSnapshot() : nil
         let bluetooth = permissionOverrides?.bluetooth ?? CBManager.authorization
         let input = permissionOverrides?.inputMonitoring ?? snapshot?.inputMonitoringGranted ?? HIDRemoteMonitor.isInputMonitoringGranted
@@ -203,7 +203,7 @@ extension OnboardingView {
         let postEvent = permissionOverrides?.postEventAccess ?? snapshot?.postEventAccessGranted ?? KeyboardInjector.isPostEventAccessGranted
         if postEventAccessGranted != postEvent { postEventAccessGranted = postEvent }
         if permissionOverrides == nil {
-            model.refreshHIDHelperStatus(restartIfDenied: settings.onboardingStep == .permissions)
+            model.refreshHIDHelperStatus(restartIfDenied: restartHelperIfDenied && settings.onboardingStep == .permissions)
             model.refreshRuntimePermissionDiagnosis(
                 trigger: "onboarding_permission_refresh",
                 bluetoothGranted: bluetooth == .allowedAlways

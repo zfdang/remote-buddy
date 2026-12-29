@@ -877,4 +877,37 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(firstStatus == .ready(bundleVersion: "test (1)"))
         #expect(client.latestAppliedStatus == .ready(bundleVersion: "test (1)"))
     }
+
+    @MainActor @Test func passiveRefreshStatusDoesNotRestartDeniedDaemon() async {
+        var restartCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in reply(makePingData(granted: false)) }
+        service.onRestart = { reply in
+            restartCalls += 1
+            reply()
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let first = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: false) { continuation.resume(returning: $0) }
+        }
+        let second = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: false) { continuation.resume(returning: $0) }
+        }
+        #expect(first == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(second == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(restartCalls == 0)
+    }
 }

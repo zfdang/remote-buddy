@@ -61,7 +61,8 @@ final class PermissionDragHelperController {
     private(set) var activePane: PermissionDragHelperPane?
     private var source: PermissionDragHelperSource = .settings
     private var onPermissionGranted: (() -> Void)?
-    private var customPermissionCheck: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)?
+    private var customPermissionCheck: (@MainActor (Bool, @escaping @MainActor (Bool) -> Void) -> Void)?
+    private var pendingCustomRestartCheck = false
     private var generation = UUID()
     private var dragGeneration = UUID()
     private var sessionStartedAt: Date?
@@ -149,8 +150,8 @@ final class PermissionDragHelperController {
             source: source,
             settings: settings,
             targetBundleURL: helperURL,
-            customPermissionCheck: { completion in
-                RemoteHIDHelperClient.shared.refreshStatus(restartIfDenied: true) { status in
+            customPermissionCheck: { restartIfDenied, completion in
+                RemoteHIDHelperClient.shared.refreshStatus(restartIfDenied: restartIfDenied) { status in
                     completion(status.isReady)
                 }
             },
@@ -164,7 +165,7 @@ final class PermissionDragHelperController {
         source: PermissionDragHelperSource,
         settings: AppSettings,
         targetBundleURL: URL? = nil,
-        customPermissionCheck: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)? = nil,
+        customPermissionCheck: (@MainActor (Bool, @escaping @MainActor (Bool) -> Void) -> Void)? = nil,
         onPermissionGranted: (() -> Void)? = nil
     ) {
         guard !environment.isSuppressedEnvironment() else {
@@ -194,6 +195,7 @@ final class PermissionDragHelperController {
         activePane = pane
         self.source = source
         self.customPermissionCheck = customPermissionCheck
+        self.pendingCustomRestartCheck = false
         self.onPermissionGranted = onPermissionGranted
         sessionStartedAt = now
         requestedAt = now
@@ -267,6 +269,7 @@ final class PermissionDragHelperController {
         cardView = nil
         activePane = nil
         customPermissionCheck = nil
+        pendingCustomRestartCheck = false
         onPermissionGranted = nil
         windowFound = false
         isShown = false
@@ -542,7 +545,9 @@ final class PermissionDragHelperController {
         permissionQueryInFlight = true
         let queryGeneration = generation
         if let customPermissionCheck {
-            customPermissionCheck { [weak self] granted in
+            let restartIfDenied = pendingCustomRestartCheck
+            pendingCustomRestartCheck = false
+            customPermissionCheck(restartIfDenied) { [weak self] granted in
                 guard let self, self.generation == queryGeneration else { return }
                 self.permissionQueryInFlight = false
                 if granted {
@@ -599,6 +604,7 @@ final class PermissionDragHelperController {
         waitingWorkItem = nil
 
         if accepted {
+            pendingCustomRestartCheck = true
             log("action=drag_ended result=accepted pane=\(pane.rawValue) source=\(source.rawValue)")
             cardView?.setState(.checking)
             let waitGeneration = generation

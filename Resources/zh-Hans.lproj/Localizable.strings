@@ -360,7 +360,7 @@
 "permission.post_event.setup.accessibility" = "用于唤起语音输入和执行遥控器映射的快捷键。与「辅助功能」共用同一系统权限；若已开启但状态未刷新，重启遥控搭子即可，否则请前往「系统设置 → 隐私与安全性 → 辅助功能」开启。";
 "permission.post_event.setup.device_control" = "用于唤起语音输入和执行遥控器映射的快捷键。与「设备控制和数据访问」共用同一系统权限；若已开启但状态未刷新，重启遥控搭子即可，否则请前往「系统设置 → 隐私与安全性 → 设备控制和数据访问」开启。";
 "permission.post_event.setup.split" = "用于唤起语音输入和执行遥控器映射的快捷键。macOS 27.3 没有单独的轻量开关，须前往「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」，如未列出遥控搭子点「＋」添加，选择「Override System Protections」（也称「Bypass System Protections／绕过系统保护」），必要时重启遥控搭子。该项权限覆盖整台 Mac，遥控搭子仅用于模拟按键，不做其他操作。";
-"onboarding.permissions.detail.permissions_only" = "先完成四项权限检查，再继续。";
+"onboarding.permissions.detail.permissions_only" = "先完成五项权限检查，再继续。";
 "onboarding.side.permissions_only" = "权限检查";
 "permissions.upgrade_identity_help" = "如果升级后权限失效，请将遥控搭子保留在「应用程序」中，并重新授予缺失的权限。";
 "diagnostics.logs.title" = "应用日志";
@@ -601,7 +601,7 @@
 "onboarding.gesture.toggle" = "按一次说话";
 "onboarding.remote_availability.illustration" = "优先使用实体遥控器";
 "onboarding.permissions.title" = "权限与麦克风";
-"onboarding.permissions.detail" = "先完成四项权限检查，并确认虚拟麦克风就绪，再继续。";
+"onboarding.permissions.detail" = "先完成五项权限检查，并确认虚拟麦克风就绪，再继续。";
 "onboarding.remote.title" = "连接遥控器，再按一下实体键";
 "onboarding.remote.detail" = "首次连接请按下方步骤完成配对。配对成功后，按任意一个普通按键确认 Mac 能收到它。";
 "onboarding.remote.first_pairing.title" = "首次连接遥控器";
@@ -1204,6 +1204,7 @@
 "settings.integration.tap_enabled" = "点按模式：已开启";
 "settings.integration.tap_disabled" = "点按模式：未开启";
 "onboarding.side.microphone" = "Remote Buddy Mic";
+"onboarding.side.hid_helper" = "按键独占助手";
 "onboarding.button_help.title" = "按键没反应？";
 "onboarding.button_help.steps" = "1. 确认遥控器有电，并已通过蓝牙连接到这台 Mac。\n2. 点击「重新检测按键」，再按上方提示的普通按键；按键测试页请尝试三个不同按键。\n3. 仍无反应时，检查「系统设置 → 隐私与安全性 → 输入监控」中是否允许遥控搭子。";
 "onboarding.button_help.copy" = "复制诊断信息以反馈问题";

@@ -360,7 +360,7 @@
 "permission.post_event.setup.accessibility" = "Triggers voice input and mapped remote shortcuts. Uses the same Accessibility permission. If already enabled, restart Remote Buddy to refresh; otherwise enable it in System Settings → Privacy & Security → Accessibility.";
 "permission.post_event.setup.device_control" = "Triggers voice input and mapped remote shortcuts. Uses the same Device Control and Data Access permission. If already enabled, restart Remote Buddy to refresh; otherwise enable it in System Settings → Privacy & Security → Device Control and Data Access.";
 "permission.post_event.setup.split" = "Triggers voice input and mapped remote shortcuts. macOS 27.3 has no separate lightweight toggle: open System Settings → Privacy & Security → System & App Protection Override, add Remote Buddy with + if needed, choose Override System Protections (also called Bypass System Protections), and restart Remote Buddy if needed. This grants control of the whole Mac; Remote Buddy uses it only to simulate keystrokes and does nothing else.";
-"onboarding.permissions.detail.permissions_only" = "Complete the four permission checks before continuing.";
+"onboarding.permissions.detail.permissions_only" = "Complete the five permission checks before continuing.";
 "onboarding.side.permissions_only" = "Permissions";
 "permissions.upgrade_identity_help" = "If access was lost after an update, keep Remote Buddy in Applications and grant the missing permission again.";
 "diagnostics.logs.title" = "App Logs";
@@ -602,7 +602,7 @@
 "onboarding.gesture.toggle" = "Press to Start/Stop";
 "onboarding.remote_availability.illustration" = "Use a physical remote when available";
 "onboarding.permissions.title" = "Permissions and Microphone";
-"onboarding.permissions.detail" = "Complete the four permission checks and verify the virtual microphone before continuing.";
+"onboarding.permissions.detail" = "Complete the five permission checks and verify the virtual microphone before continuing.";
 "onboarding.remote.title" = "Connect the remote, then press a physical button";
 "onboarding.remote.detail" = "For a first-time connection, follow the instructions below. After pairing, press any button except the voice button to check that your Mac receives button presses.";
 "onboarding.remote.first_pairing.title" = "Connect the remote for the first time";
@@ -1202,6 +1202,7 @@
 "settings.integration.tap_enabled" = "Tap mode: On";
 "settings.integration.tap_disabled" = "Tap mode: Off";
 "onboarding.side.microphone" = "Remote Buddy Mic";
+"onboarding.side.hid_helper" = "Remote Buddy HID Helper";
 "onboarding.button_help.title" = "Buttons not responding?";
 "onboarding.button_help.steps" = "1. Check the batteries and Bluetooth connection to this Mac.\n2. Click Retry Button Detection, then press an ordinary button listed above. On the button test page, try three different buttons.\n3. If nothing happens, allow Remote Buddy in System Settings → Privacy & Security → Input Monitoring.";
 "onboarding.button_help.copy" = "Copy Diagnostics for Support";

@@ -13,6 +13,7 @@ extension OnboardingView {
                 ForEach(setupPermissionRows) { row in
                     sideCheck(row.titleKey, isComplete: row.granted)
                 }
+                sideCheck("onboarding.side.hid_helper", isComplete: hidHelperReady)
                 if needsMicrophone {
                     sideCheck("onboarding.side.microphone", isComplete: onboardingAudioReady)
                 }

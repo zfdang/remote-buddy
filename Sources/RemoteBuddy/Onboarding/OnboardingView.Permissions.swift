@@ -77,8 +77,8 @@ extension OnboardingView {
                         }
                     }
                 }
+                hidHelperSetupContent
             }
-            hidHelperSetupContent
             if needsMicrophone {
                 microphoneSetupContent
             }
@@ -130,11 +130,13 @@ extension OnboardingView {
 
     var hidHelperSetupContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            statusCard(
+            permissionRow(
+                id: "permission.hid-helper",
                 icon: "keyboard.badge.ellipsis",
-                title: localization.text("settings.hid_helper.title"),
-                detail: localization.text(hidHelperStatusKey),
-                isComplete: hidHelperReady
+                titleKey: "settings.hid_helper.title",
+                detailKey: hidHelperStatusKey,
+                granted: hidHelperReady,
+                action: handleHIDHelperRowAction
             )
             if !hidHelperReady {
                 if hidHelperNeedsInputMonitoringUI {
@@ -172,6 +174,25 @@ extension OnboardingView {
                     }
                 }
             }
+        }
+    }
+
+    private func handleHIDHelperRowAction() {
+        if hidHelperNeedsInstallerUI {
+            openOnboardingURL(AppLinks.downloads(for: localization.locale))
+        } else if hidHelperNeedsInputMonitoringUI {
+            openHIDHelperInputMonitoringSettings()
+        } else if hidHelperReady {
+            guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") else {
+                return
+            }
+            if let interactionProbe {
+                interactionProbe.recordOpenedURL(url)
+            } else {
+                NSWorkspace.shared.open(url)
+            }
+        } else {
+            model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
         }
     }
 

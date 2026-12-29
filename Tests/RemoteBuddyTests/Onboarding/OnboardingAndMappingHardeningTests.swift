@@ -127,7 +127,9 @@ struct OnboardingAndMappingHardeningTests {
         for bundleID in [PresetApplication.safari.bundleIdentifier, PresetApplication.chrome.bundleIdentifier] {
             settings.frontmostApplicationBundleIdentifier = { bundleID }
             #expect(settings.configuredAction(for: .star, trigger: .singleClick, profileID: gy3leID).action == .playPause)
-            #expect(settings.configuredAction(for: .star, trigger: .longPress, profileID: gy3leID).action == .commandClose)
+            #expect(settings.configuredAction(for: .star, trigger: .longPress, profileID: gy3leID).action == .disabled)
+            #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: gy3leID).action == .commandClose)
+            #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: gy3leID).action == .previousTab)
             #expect(settings.applicationButtonProfiles[bundleID]?.action(for: .input, trigger: .longPress) == nil)
         }
     }
@@ -165,7 +167,9 @@ struct OnboardingAndMappingHardeningTests {
 
         settings.frontmostApplicationBundleIdentifier = { PresetApplication.safari.bundleIdentifier }
         #expect(settings.configuredAction(for: .up, trigger: .singleClick, profileID: firstProfileID).action == .scrollUp)
-        #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: firstProfileID).action == .commandClose)
+        #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: firstProfileID).action == .commandClose)
+        #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: firstProfileID).action == .previousTab)
+        #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: firstProfileID).action == .disabled)
         #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .commandReturn)
     }
 

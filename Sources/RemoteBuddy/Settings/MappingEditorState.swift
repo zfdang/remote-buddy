@@ -71,7 +71,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
     static func groupKey(for action: ButtonAction) -> String {
         switch action {
         case .returnKey, .shiftReturn, .commandReturn, .escape, .space, .tab: "mapping.group.input"
-        case .commandRefresh, .nextTab, .commandMinimize, .commandClose, .commandQuit: "mapping.group.window"
+        case .commandRefresh, .nextTab, .previousTab, .commandMinimize, .commandClose, .commandQuit: "mapping.group.window"
         case .arrowUp, .arrowDown, .arrowLeft, .arrowRight, .scrollUp, .scrollDown: "mapping.group.navigation"
         case .playPause, .previousCommandLeft, .nextCommandRight, .volumeUp, .volumeDown, .volumeMute:
             "mapping.group.media"

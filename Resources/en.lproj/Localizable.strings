@@ -165,6 +165,7 @@
 "action.command_save" = "Save";
 "action.command_refresh" = "Reload";
 "action.next_tab" = "Next Tab";
+"action.previous_tab" = "Previous Tab";
 "action.command_minimize" = "Minimize Window";
 "action.command_close" = "Close Window";
 "action.command_quit" = "Quit App";

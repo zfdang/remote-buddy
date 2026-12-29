@@ -355,6 +355,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     // Basic keys: window & app lifecycle
     case commandRefresh
     case nextTab
+    case previousTab = "previous_tab"
     case commandMinimize
     case commandClose
     case commandQuit
@@ -453,6 +454,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .commandSave: return localization.text("action.command_save")
         case .commandRefresh: return localization.text("action.command_refresh")
         case .nextTab: return localization.text("action.next_tab")
+        case .previousTab: return localization.text("action.previous_tab")
         case .commandMinimize: return localization.text("action.command_minimize")
         case .commandClose: return localization.text("action.command_close")
         case .commandQuit: return localization.text("action.command_quit")
@@ -538,6 +540,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .commandSave: return "⌘S"
         case .commandRefresh: return "⌘R"
         case .nextTab: return "⌃Tab"
+        case .previousTab: return "⌃⇧Tab"
         case .commandMinimize: return "⌘M"
         case .commandClose: return "⌘W"
         case .commandQuit: return "⌘Q"
@@ -605,7 +608,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .disabled, .returnKey, .shiftReturn, .commandReturn, .escape, .space, .tab,
              .deleteBackward, .commandDelete, .commandCopy, .commandPaste, .commandCut,
              .commandSelectAll, .commandUndo, .commandRedo, .commandFind, .commandSave,
-             .commandRefresh, .nextTab, .commandMinimize, .commandClose, .commandQuit, .arrowUp, .arrowDown, .arrowLeft, .arrowRight,
+             .commandRefresh, .nextTab, .previousTab, .commandMinimize, .commandClose, .commandQuit, .arrowUp, .arrowDown, .arrowLeft, .arrowRight,
              .scrollUp, .scrollDown:
             return .basicKeys
         case .appSwitcher, .missionControl, .showDesktop, .notificationCenter, .spotlight,

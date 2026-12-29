@@ -9,7 +9,7 @@ extension ButtonAction {
              .commandUndo, .commandRedo, .commandFind, .commandSave,
              .commandDelete, .deleteBackward, .customShortcut, .customShortcutSequence, .textSnippet:
             return true
-        case .disabled, .escape, .commandRefresh, .nextTab, .commandMinimize, .commandClose, .commandQuit,
+        case .disabled, .escape, .commandRefresh, .nextTab, .previousTab, .commandMinimize, .commandClose, .commandQuit,
              .arrowUp, .arrowDown, .arrowLeft, .arrowRight, .directPassthrough, .scrollUp, .scrollDown,
              .appSwitcher, .missionControl, .showDesktop, .notificationCenter, .spotlight,
              .spaceLeft, .spaceRight, .lockScreen, .screenshot, .contextMenu,

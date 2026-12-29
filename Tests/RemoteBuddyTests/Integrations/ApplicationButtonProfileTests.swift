@@ -831,13 +831,13 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .right, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .commandRefresh)
-            #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .disabled)
+            #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .commandClose)
             #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: g9n9nID).action == .nextTab)
-            #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .disabled)
+            #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .previousTab)
             #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .deleteBackward)
             #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
             #expect(settings.configuredAction(for: .input, trigger: .singleClick, profileID: g9n9nID).action == .playPause)
-            #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: g9n9nID).action == .commandClose)
+            #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: g9n9nID).action == .disabled)
         }
 
         // Global / other apps keep standard directional arrow keys and media defaults.
@@ -986,11 +986,12 @@ struct ApplicationButtonProfileTests {
         )
         #expect(performed.count == deleteCount)
 
-        // Holding Input in Safari closes the tab; a short tap keeps the play/pause click.
+        // Holding YouTube in Safari closes the window; holding Netflix switches to the previous tab;
+        // short-tapping Input keeps the play/pause click.
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
-            data: Data([1, 17, 0]),
+            data: Data([1, 14, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         #expect(performed.isEmpty)
@@ -1002,6 +1003,22 @@ struct ApplicationButtonProfileTests {
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
         #expect(performed.map(\.action) == [.commandClose])
+
+        performed.removeAll()
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 15, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.isEmpty)
+        clock.advance(to: clock.now + HIDRemoteTiming.longPressMilliseconds + 50)
+        #expect(performed.map(\.action) == [.previousTab])
+        monitor.handleSimulatedGoogleReport(
+            reportID: 1,
+            data: Data([1, 0, 0]),
+            descriptor: G9N9NProtocol.indexedConsumerDescriptor
+        )
+        #expect(performed.map(\.action) == [.previousTab])
 
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(

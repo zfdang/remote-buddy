@@ -236,6 +236,7 @@ struct ZTKAIR57ProtocolTests {
         settings.setHIDInputMode(.bluetoothLogRecovery, for: profileID)
         settings.completeOnboarding()
         settings.setAction(.commandQuit, for: .youtube)
+        settings.frontmostApplicationBundleIdentifier = { "com.apple.Notes" }
 
         var invoked: [RemoteButton] = []
         var observed: [Set<RemoteButton>] = []

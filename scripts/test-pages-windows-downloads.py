@@ -64,6 +64,29 @@ class WindowsDownloadsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "100 MB limit"):
             win.select_windows_asset(oversized)
 
+    def test_partial_or_wrong_version_arm_release_is_rejected(self):
+        for name in (f"Remote_Buddy_Windows_{self.tag}_arm64.sig.json",
+                     "Remote_Buddy_Windows_v26-11-22.99_arm64.zip"):
+            release = {**self.release, "assets": [*self.release["assets"], {"name": name}]}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "arm64"):
+                win.select_optional_windows_asset(release, "arm64")
+
+    def test_dual_release_requires_both_signatures_before_download(self):
+        for missing in win.SUPPORTED_ARCHES:
+            assets = [*self.release["assets"], {"name": f"Remote_Buddy_Windows_{self.tag}_arm64.zip"}]
+            assets.extend({"name": f"Remote_Buddy_Windows_{self.tag}_{arch}.sig.json"}
+                          for arch in win.SUPPORTED_ARCHES if arch != missing)
+            release = {**self.release, "assets": assets}
+            with (
+                self.subTest(missing=missing),
+                mock.patch.object(win, "fetch_release_metadata", return_value=release),
+                mock.patch.object(win, "download_release_asset") as download,
+                mock.patch.object(win, "stage_from_live_mirror", side_effect=RuntimeError("live unavailable")),
+                self.assertRaisesRegex(RuntimeError, "live unavailable"),
+            ):
+                win.prepare_windows_downloads(self.root, strict=True)
+            download.assert_not_called()
+
     def test_verify_downloaded_asset_checks_size_and_digest(self):
         zip_path = self.root / f"Remote_Buddy_Windows_{self.tag}_x64.zip"
         zip_path.write_bytes(self.payload)
@@ -566,6 +589,21 @@ class WindowsDownloadsTests(unittest.TestCase):
             )
             self.assertEqual(set(staged.keys()), {"x64", "arm64"})
             self.assertEqual(restored["packages"]["arm64"]["signature"], arm_sig)
+
+            for arch in win.SUPPORTED_ARCHES:
+                pkg = manifest["packages"][arch]
+                signature = pkg.pop("signature")
+                with self.assertRaisesRegex(ValueError, f"Missing live Windows {arch} signature"):
+                    win.stage_from_live_mirror(
+                        "https://example.invalid", self.root / "unsigned", public_key=pub_b64, require_public_key=True
+                    )
+                pkg["signature"] = signature
+
+            del manifest["packages"]["arm64"]
+            with self.assertRaisesRegex(ValueError, "architecture set"):
+                win.stage_from_live_mirror(
+                    "https://example.invalid", self.root / "incomplete", public_key=pub_b64, require_public_key=True
+                )
 
 
 if __name__ == "__main__":

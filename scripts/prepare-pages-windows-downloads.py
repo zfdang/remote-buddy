@@ -30,10 +30,6 @@ SIGNATURE_ALGORITHM = "ecdsa-p256-sha256"
 REQUIRED_SIGNED_FILES = ("RemoteBuddy.App.exe", "RemoteBuddyHidTap.dll")
 SUPPORTED_ARCHES = ("x64", "arm64")
 ASSET_NAME_RE = re.compile(r"^Remote_Buddy_Windows_.*_(?:x64|arm64)\.zip$")
-ASSET_NAME_BY_ARCH_RE = {
-    arch: re.compile(rf"^Remote_Buddy_Windows_.*_{arch}\.zip$")
-    for arch in SUPPORTED_ARCHES
-}
 SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SHA256_DIGEST_RE = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
 KEY_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,32}$")
@@ -119,11 +115,11 @@ def _validate_safe_basename(name: str) -> None:
 
 def select_optional_windows_asset(release: dict, arch: str = "x64") -> dict | None:
     """Select the Windows zip asset for the given architecture from release metadata, if present."""
-    if arch not in ASSET_NAME_BY_ARCH_RE:
+    if arch not in SUPPORTED_ARCHES:
         raise ValueError(f"Unsupported Windows architecture: {arch!r}")
 
     tag = (release.get("tagName") or "").strip()
-    if not tag or "/" in tag or "\\" in tag or tag in (".", ".."):
+    if not WINDOWS_TAG_RE.fullmatch(tag):
         raise ValueError(f"Invalid or missing release tagName: {tag!r}")
 
     raw_assets = release.get("assets") or []
@@ -136,9 +132,10 @@ def select_optional_windows_asset(release: dict, arch: str = "x64") -> dict | No
     exact_name = f"Remote_Buddy_Windows_{tag}_{arch}.zip"
     selected = next((a for a in assets if a["name"] == exact_name), None)
     if selected is None:
-        arch_re = ASSET_NAME_BY_ARCH_RE[arch]
-        selected = next((a for a in assets if arch_re.match(a["name"])), None)
-    if selected is None:
+        if any(ASSET_NAME_RE.fullmatch(a["name"]) and a["name"].endswith(f"_{arch}.zip") for a in assets):
+            raise ValueError(f"Windows {arch} zip does not match release tag {tag}")
+        if select_windows_signature_asset(release, tag, arch) is not None:
+            raise ValueError(f"Windows {arch} signature has no matching zip")
         return None
 
     _validate_safe_basename(selected["name"])
@@ -667,7 +664,7 @@ def _verify_live_arch_package(
 ) -> tuple[str, int, str, dict | None, Path]:
     name = pkg.get("name") or ""
     _validate_safe_basename(name)
-    if not ASSET_NAME_BY_ARCH_RE[arch].match(name):
+    if name != f"Remote_Buddy_Windows_{tag}_{arch}.zip":
         raise ValueError(f"Unexpected Windows {arch} zip name in live manifest: {name!r}")
 
     if pkg.get("size") is not None:
@@ -724,17 +721,29 @@ def stage_from_live_mirror(
     if trusted_tag != tag:
         raise ValueError("Live mirror does not match the published Windows release")
 
+    trusted_arm64 = select_optional_windows_asset(release, arch="arm64")
+    if ("arm64" in packages) != (trusted_arm64 is not None):
+        raise ValueError("Live Windows architecture set does not match the published release")
+
+    # A live copy must not silently drop a signed update or one half of a dual release.
+    expected_arches = SUPPORTED_ARCHES if trusted_arm64 else ("x64",)
+    for arch in expected_arches:
+        pkg = packages.get(arch)
+        if not isinstance(pkg, dict) or not pkg.get("name"):
+            raise ValueError(f"Invalid live Windows {arch} package")
+        if require_public_key and not pkg.get("signature") and (
+            trusted_arm64 or select_windows_signature_asset(release, tag, arch)
+        ):
+            raise ValueError(f"Missing live Windows {arch} signature")
+
     x64_name, x64_size, x64_digest, x64_sig, x64_path = _verify_live_arch_package(
         base, dest_dir, tag, x64_pkg, trusted_x64, "x64", public_key, require_public_key
     )
     staged_paths: dict[str, Path] = {"x64": x64_path}
 
     arm64_package: dict | None = None
-    arm64_pkg = packages.get("arm64")
-    if isinstance(arm64_pkg, dict) and arm64_pkg.get("name"):
-        trusted_arm64 = select_optional_windows_asset(release, arch="arm64")
-        if trusted_arm64 is None:
-            raise ValueError("Live mirror ARM64 package is not present in the published Windows release")
+    if trusted_arm64 is not None:
+        arm64_pkg = packages["arm64"]
         a_name, a_size, a_digest, a_sig, a_path = _verify_live_arch_package(
             base, dest_dir, tag, arm64_pkg, trusted_arm64, "arm64", public_key, require_public_key
         )
@@ -758,29 +767,22 @@ def stage_from_live_mirror(
     return normalized, staged_paths
 
 
-def _normalize_staged_zip_paths(manifest: dict, zip_paths: Path | dict[str, Path]) -> dict[str, Path]:
-    packages = manifest.get("packages") or {}
-    if isinstance(zip_paths, Path):
-        if "x64" not in packages:
-            raise ValueError("Manifest is missing required x64 package")
-        return {"x64": zip_paths}
-    return dict(zip_paths)
-
-
 def publish_to_pages(pages_dir: Path, manifest: dict, zip_paths: Path | dict[str, Path]) -> None:
     """Publish Windows zip(s) and windows-latest.json without touching macOS or driver files."""
     downloads_dir = pages_dir / "downloads"
     downloads_dir.mkdir(parents=True, exist_ok=True)
 
     packages = manifest.get("packages") or {}
-    staged_map = _normalize_staged_zip_paths(manifest, zip_paths)
+    if "x64" not in packages:
+        raise ValueError("Manifest is missing required x64 package")
+    staged_map = {"x64": zip_paths} if isinstance(zip_paths, Path) else zip_paths
     to_copy: list[tuple[str, Path]] = []
     for arch, pkg in packages.items():
-        if arch not in ASSET_NAME_BY_ARCH_RE:
+        if arch not in SUPPORTED_ARCHES:
             raise ValueError(f"Unsupported Windows package architecture in manifest: {arch!r}")
         asset_name = pkg["name"]
         _validate_safe_basename(asset_name)
-        if not ASSET_NAME_BY_ARCH_RE[arch].match(asset_name):
+        if asset_name != f"Remote_Buddy_Windows_{manifest['tag']}_{arch}.zip":
             raise ValueError(f"Refusing to publish unexpected {arch} filename: {asset_name!r}")
         src = staged_map.get(arch)
         if src is None or not src.is_file():
@@ -858,13 +860,17 @@ def prepare_windows_downloads(
         try:
             release = fetch_release_metadata(repo)
             tag, x64_asset = select_windows_asset(release, arch="x64")
+            arm64_asset = select_optional_windows_asset(release, arch="arm64")
+            if strict and arm64_asset is not None:
+                for arch in SUPPORTED_ARCHES:
+                    if select_windows_signature_asset(release, tag, arch) is None:
+                        raise ValueError(f"Missing Windows {arch} signature for dual release {tag}")
             x64_pkg, x64_zip = _stage_and_verify_release_arch(
                 repo, release, tag, x64_asset, "x64", work / "github", effective_public_key, strict
             )
             staged_paths: dict[str, Path] = {"x64": x64_zip}
 
             arm64_pkg: dict | None = None
-            arm64_asset = select_optional_windows_asset(release, arch="arm64")
             if arm64_asset is not None:
                 arm64_pkg, arm64_zip = _stage_and_verify_release_arch(
                     repo, release, tag, arm64_asset, "arm64", work / "github", effective_public_key, strict

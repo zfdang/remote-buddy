@@ -47,6 +47,8 @@ struct RemoteDeviceInformationTests {
         a.connectSimulatedDevice(fingerprint: "first", profileID: firstID, isSeized: false)
         #expect(model.hidAccessMode(for: first) == .monitored(seizeError: nil))
         model.connectedRemoteProfileIDs.remove(secondID)
+        #expect(model.hidAccessMode(for: second)?.seizeFailed == true)
+        b.disconnectSimulatedDevice()
         #expect(model.hidAccessMode(for: second) == nil)
         a.stop()
         #expect(model.hidAccessMode(for: first) == nil)

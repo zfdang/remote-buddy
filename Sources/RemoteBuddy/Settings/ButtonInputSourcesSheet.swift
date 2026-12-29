@@ -32,7 +32,7 @@ struct ButtonInputSourcesSheet: View {
                 Spacer()
                 Text(name).lineLimit(1).foregroundStyle(.secondary).help(name)
             }
-            Text(localization.text(connected ? "connection.sources.hint" : "connection.sources.offline"))
+            Text(localization.text(connected || access != nil ? "connection.sources.hint" : "connection.sources.offline"))
                 .fixedSize(horizontal: false, vertical: true)
             if let access {
                 VStack(alignment: .leading, spacing: 4) {

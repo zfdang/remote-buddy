@@ -28,6 +28,41 @@ struct ButtonInputSourcesTests {
         ])
     }
 
+    @Test func nativeWakePressPrecedesBluetoothReadiness() throws {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        settings.bindHIDFingerprint("wake", to: id)
+        let profile = try #require(settings.remoteDeviceProfiles.first { $0.id == id })
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        let monitor = model.makeHIDMonitor(profileID: id, targetFingerprint: "wake", runtimePermissions: { true })
+        monitor.onButtonPressed = { _, _, _ in (id, false) }
+        model.hidMonitors["wake"] = monitor
+        defer { model.stopHIDMonitors() }
+
+        func wake() {
+            monitor.connectSimulatedDevice(fingerprint: "wake", profileID: id, isSeized: false)
+            let report = Data([1, 0, 0, UInt8(RemoteButton.volumeUp.hidUsage), 0, 0, 0])
+            monitor.handleSimulatedReport(reportID: 1, data: report, source: "device")
+        }
+
+        wake()
+        #expect(!model.isRemoteConnected(id))
+        #expect(model.hidAccessMode(for: profile)?.isNonExclusive == true)
+        monitor.onButtonOrigins?(id, [.mute], .gatt)
+        monitor.onButtonOrigins?(id, [.home], .btleServerLog)
+        #expect(model.devicePresentation.buttonOrigins[id] == [.volumeUp: [.iohid]])
+        monitor.disconnectSimulatedDevice()
+        monitor.onButtonOrigins?(id, [.power], .iohid)
+        #expect(model.devicePresentation.buttonOrigins[id] == nil)
+        #expect(model.hidAccessMode(for: profile) == nil)
+
+        wake()
+        model.connectedRemoteProfileIDs.insert(id)
+        #expect(model.devicePresentation.buttonOrigins[id] == [.volumeUp: [.iohid]])
+        model.connectedRemoteProfileIDs.remove(id)
+        #expect(model.devicePresentation.buttonOrigins[id] == nil)
+    }
+
     @Test func onlyDistinctSourcesWithinEachConnectionArePublished() {
         let store = DeviceConnectionPresentation()
         let a = UUID(), b = UUID()

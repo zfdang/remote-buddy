@@ -25,8 +25,20 @@ final class DeviceConnectionPresentation: ObservableObject {
     // Only distinct sources for the current connection. No event sequence or timestamps.
     @Published private(set) var buttonOrigins: [UUID: [RemoteButton: Set<HIDReportOrigin>]] = [:]
 
-    func recordButtonOrigins(_ buttons: Set<RemoteButton>, from origin: HIDReportOrigin, for profileID: UUID) {
-        guard origin != .simulated, connectedRemoteProfileIDs.contains(profileID) else { return }
+    func hidDeviceClosed(for profileID: UUID) {
+        // A wake press may have arrived before the Bluetooth bridge became ready.
+        if !connectedRemoteProfileIDs.contains(profileID), buttonOrigins[profileID] != nil {
+            buttonOrigins.removeValue(forKey: profileID)
+        }
+    }
+
+    func recordButtonOrigins(
+        _ buttons: Set<RemoteButton>, from origin: HIDReportOrigin, for profileID: UUID,
+        hasLiveHID: Bool = false
+    ) {
+        guard origin != .simulated,
+              connectedRemoteProfileIDs.contains(profileID) || (origin == .iohid && hasLiveHID)
+        else { return }
         let newButtons = buttons.filter { buttonOrigins[profileID]?[$0]?.contains(origin) != true }
         guard !newButtons.isEmpty else { return }
         var origins = buttonOrigins[profileID] ?? [:]

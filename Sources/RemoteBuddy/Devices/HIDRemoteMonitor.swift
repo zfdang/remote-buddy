@@ -296,10 +296,10 @@ final class HIDRemoteMonitor {
     var profileID: UUID?
     var deviceAccessMode: HIDDeviceAccessMode? {
         willSet {
-            if newValue != deviceAccessMode { onDeviceAccessModeWillChange?() }
+            if newValue != deviceAccessMode { onDeviceAccessModeWillChange?(newValue) }
         }
     }
-    var onDeviceAccessModeWillChange: (() -> Void)?
+    var onDeviceAccessModeWillChange: ((HIDDeviceAccessMode?) -> Void)?
     var activeDeviceIsSeized: Bool { deviceAccessMode == .seized }
     var activeUsages = Set<UInt16>()
     var nativePassthroughUsages = Set<UInt16>()

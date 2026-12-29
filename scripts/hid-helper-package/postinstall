@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 source "$(dirname "$0")/installation-common.sh"
+if [[ "${3:-/}" != / ]]; then
+    exit 0
+fi
 helper="/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"
 plist="/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist"
 buddy_check_bundle "$helper" com.zfdang.remote-buddy.hid-helper
@@ -9,5 +12,20 @@ buddy_check_bundle "$helper" com.zfdang.remote-buddy.hid-helper
 /usr/sbin/chown root:wheel "$plist"
 /bin/chmod 644 "$plist"
 /bin/launchctl bootout system/com.zfdang.remote-buddy.hid-helper 2>/dev/null || true
-/bin/launchctl bootstrap system "$plist"
+bootstrapped=false
+for _ in 1 2 3 4 5; do
+    if /bin/launchctl bootstrap system "$plist" 2>/dev/null; then
+        bootstrapped=true
+        break
+    fi
+    if /bin/launchctl print system/com.zfdang.remote-buddy.hid-helper >/dev/null 2>&1; then
+        bootstrapped=true
+        break
+    fi
+    /bin/sleep 0.2
+done
+if [[ "$bootstrapped" != true ]]; then
+    echo 'Failed to bootstrap com.zfdang.remote-buddy.hid-helper' >&2
+    exit 1
+fi
 exit 0

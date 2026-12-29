@@ -831,4 +831,50 @@ struct RemoteHIDHelperReliabilityTests {
         scheduler.advance(to: 500)
         #expect(recoveryFired == 1)
     }
+
+    @MainActor @Test func staleRefreshStatusDoesNotOverwriteNewerReadyStatus() async {
+        var pingCount = 0
+        var deferredFirstReply: ((Data?) -> Void)?
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCount += 1
+            if pingCount == 1 {
+                deferredFirstReply = reply
+            } else {
+                reply(makePingData(granted: true))
+            }
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        var firstStatus: RemoteHIDHelperStatus?
+        var secondStatus: RemoteHIDHelperStatus?
+        client.refreshStatus(restartIfDenied: false) { status in
+            firstStatus = status
+        }
+        #expect(await waitUntil { deferredFirstReply != nil })
+
+        client.refreshStatus(restartIfDenied: false) { status in
+            secondStatus = status
+        }
+        #expect(await waitUntil { secondStatus != nil })
+        #expect(secondStatus == .ready(bundleVersion: "test (1)"))
+        #expect(client.latestAppliedStatus == .ready(bundleVersion: "test (1)"))
+
+        deferredFirstReply?(makePingData(granted: false))
+        #expect(await waitUntil { firstStatus != nil })
+        #expect(firstStatus == .ready(bundleVersion: "test (1)"))
+        #expect(client.latestAppliedStatus == .ready(bundleVersion: "test (1)"))
+    }
 }

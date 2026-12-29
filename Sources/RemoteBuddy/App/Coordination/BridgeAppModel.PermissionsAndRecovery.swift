@@ -135,9 +135,9 @@ extension BridgeAppModel {
         forceRestart: Bool = false,
         onResolved: (@MainActor (RemoteHIDHelperStatus) -> Void)? = nil
     ) {
-        let previous = hidHelperStatus
         RemoteHIDHelperClient.shared.refreshStatus(restartIfDenied: restartIfDenied, forceRestart: forceRestart) { [weak self] status in
             guard let self else { return }
+            let previous = self.hidHelperStatus
             self.hidHelperStatus = status
             if status.isReady, previous != .unknown, !previous.isReady, self.started {
                 AppLogger.shared.write("HID HELPER transitioned_ready=true recovery=apply_settings")

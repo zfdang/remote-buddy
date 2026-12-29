@@ -210,6 +210,7 @@ final class RemoteHIDHelperClient {
     private var inFlightControlRequests = 0
     private var statusQuerySequence: UInt64 = 0
     private var latestAppliedStatusSequence: UInt64 = 0
+    private(set) var latestAppliedStatus: RemoteHIDHelperStatus = .unknown
     private var lastRestartAttemptAt: Date?
     private var heartbeatTimer: Timer?
     private var idleDisconnectWorkItem: DispatchWorkItem?
@@ -551,6 +552,20 @@ final class RemoteHIDHelperClient {
         updateLifecycleTimers()
     }
 
+    private func finishStatusQuery(
+        querySequence: UInt64,
+        status: RemoteHIDHelperStatus,
+        completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
+    ) {
+        if querySequence >= latestAppliedStatusSequence {
+            latestAppliedStatusSequence = querySequence
+            latestAppliedStatus = status
+            completion(status)
+        } else {
+            completion(latestAppliedStatus)
+        }
+    }
+
     func refreshStatus(
         restartIfDenied: Bool = false,
         forceRestart: Bool = false,
@@ -571,12 +586,7 @@ final class RemoteHIDHelperClient {
                     return
                 }
             }
-            if querySeq >= self.latestAppliedStatusSequence {
-                self.latestAppliedStatusSequence = querySeq
-                completion(status)
-            } else {
-                completion(status)
-            }
+            self.finishStatusQuery(querySequence: querySeq, status: status, completion: completion)
         }
     }
 
@@ -585,7 +595,11 @@ final class RemoteHIDHelperClient {
         completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
     ) {
         guard let (gen, conn, _) = connectIfNeeded() else {
-            completion(.unreachable("xpc_connect_failed"))
+            finishStatusQuery(
+                querySequence: querySequence,
+                status: .unreachable("xpc_connect_failed"),
+                completion: completion
+            )
             return
         }
         inFlightControlRequests += 1
@@ -596,17 +610,27 @@ final class RemoteHIDHelperClient {
             self.finishControlRequest()
             self.invalidateConnection(forGeneration: gen)
             if timedOut {
-                completion(.unreachable("xpc_timeout_restart"))
+                self.finishStatusQuery(
+                    querySequence: querySequence,
+                    status: .unreachable("xpc_timeout_restart"),
+                    completion: completion
+                )
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + self.timeouts.restartRepingDelay) {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard querySequence >= self.latestAppliedStatusSequence else {
-                        completion(.unreachable("superseded"))
+                        completion(self.latestAppliedStatus)
                         return
                     }
-                    self.refreshStatus(restartIfDenied: false, completion: completion)
+                    self.performPingHandshake { [weak self] _, status in
+                        self?.finishStatusQuery(
+                            querySequence: querySequence,
+                            status: status,
+                            completion: completion
+                        )
+                    }
                 }
             }
         }
@@ -626,7 +650,11 @@ final class RemoteHIDHelperClient {
             if answered.claim() {
                 timeoutItem.cancel()
                 finishControlRequest()
-                completion(.unreachable("xpc_proxy_unavailable"))
+                finishStatusQuery(
+                    querySequence: querySequence,
+                    status: .unreachable("xpc_proxy_unavailable"),
+                    completion: completion
+                )
             }
             return
         }

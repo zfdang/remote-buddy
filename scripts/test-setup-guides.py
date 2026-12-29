@@ -101,6 +101,24 @@ class SetupGuidesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate(self.pages)
 
+    def test_guides_include_windows_arm64_when_present_and_block_missing_file(self):
+        windows = json.loads(self.windows.read_text())
+        arm64_name = "Remote_Buddy_Windows_v26-11-23.17_arm64.zip"
+        windows["packages"]["arm64"] = {"name": arm64_name}
+        self.windows.write_text(json.dumps(windows))
+
+        with self.assertRaises(ValueError):
+            generate(self.pages)
+
+        (self.downloads / arm64_name).touch()
+        generate(self.pages)
+        for suffix in ("", ".en"):
+            guide = (self.pages / f"AI-GUIDE{suffix}.md").read_text()
+            self.assertIn(f"x64 · [Remote_Buddy_Windows_v26-11-23.17_x64.zip](https://remote.zfdang.com/downloads/Remote_Buddy_Windows_v26-11-23.17_x64.zip)", guide)
+            self.assertIn(f"ARM64 · [{arm64_name}](https://remote.zfdang.com/downloads/{arm64_name})", guide)
+            links = re.findall(r"https://remote\.zfdang\.com/downloads/([^/)]+\.(?:pkg|zip))\)", guide)
+            self.assertEqual(len(set(links)), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,9 +40,18 @@ def generate(pages):
         "arm64": "Remote_Buddy_{tag}_macOS_arm64.pkg",
         "intel": "Remote_Buddy_{tag}_macOS_intel.pkg",
     })
-    windows, (zip_link,) = release(downloads, "windows-latest.json", {
-        "x64": "Remote_Buddy_Windows_{tag}_x64.zip",
-    })
+    windows_manifest = json.loads((downloads / "windows-latest.json").read_text(encoding="utf-8"))
+    win_spec = {"x64": "Remote_Buddy_Windows_{tag}_x64.zip"}
+    has_win_arm64 = "arm64" in (windows_manifest.get("packages") or {})
+    if has_win_arm64:
+        win_spec["arm64"] = "Remote_Buddy_Windows_{tag}_arm64.zip"
+    windows, win_links = release(downloads, "windows-latest.json", win_spec)
+    if has_win_arm64:
+        x64_link, win_arm64_link = win_links
+        windows_section = f"- Windows 10/11 · {windows}\n  - x64 · {x64_link}\n  - ARM64 · {win_arm64_link}"
+    else:
+        (zip_link,) = win_links
+        windows_section = f"- Windows 10/11 x64 · {windows}\n  - {zip_link}"
     for suffix, title, download_label in [
         ("", "Remote Buddy（遥控搭子）AI 安装指南", "官网下载页"),
         (".en", "Remote Buddy setup guide for AI assistants", "Official downloads"),
@@ -53,8 +62,7 @@ def generate(pages):
 - macOS 14+ · {mac}
   - Apple Silicon · {arm}
   - Intel · {intel}
-- Windows 10/11 x64 · {windows}
-  - {zip_link}
+{windows_section}
 
 [{download_label}]({SITE}/downloads/index{suffix}.html)
 

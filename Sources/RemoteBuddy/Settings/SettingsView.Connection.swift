@@ -217,7 +217,7 @@ extension SettingsView {
                         if connectionState == .waitingForWake {
                             waitingForWakeNotice
                         } else if connectionState == .connectionFailed {
-                            connectionFailedNoticePanel(for: profile)
+                            connectionFailedNoticePanel
                         }
                     }
                     connectionAudioSettingsCard(for: profile)
@@ -381,7 +381,7 @@ extension SettingsView {
         }
     }
 
-    private func connectionFailedNoticePanel(for profile: RemoteDeviceProfile) -> some View {
+    private var connectionFailedNoticePanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
                 Text(localization.text("connection.device.connection_failed.title"))
@@ -396,20 +396,10 @@ extension SettingsView {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 10) {
-                if SettingsPageBehavior.showsReconnectAction(for: profile) {
-                    Button(localization.text("connection.action.reconnect")) {
-                        model.selectRemoteProfile(profile.id)
-                        model.reconnect(profileID: profile.id)
-                    }
-                    .compatibilityButtonStyle(.prominent)
-                    .disabled(model.isStreaming)
-                }
-                Button(localization.text("onboarding.remote.open_bluetooth")) {
-                    openSettingsURL("x-apple.systempreferences:com.apple.BluetoothSettings")
-                }
-                .compatibilityButtonStyle(.standard)
+            Button(localization.text("onboarding.remote.open_bluetooth")) {
+                openSettingsURL("x-apple.systempreferences:com.apple.BluetoothSettings")
             }
+            .compatibilityButtonStyle(.standard)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

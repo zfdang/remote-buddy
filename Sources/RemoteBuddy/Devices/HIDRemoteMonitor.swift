@@ -299,6 +299,18 @@ final class HIDRemoteMonitor {
     var pendingActivateEntryID: UInt64?
     var pendingActivateToken: String?
     var pendingActivateFingerprint: String?
+    struct PendingDiscoveryPromotion {
+        let device: IOHIDDevice
+        let entryID: UInt64
+        let fingerprint: String
+        let reportID: UInt32
+        let data: Data
+        let source: String
+        let parsed: ParsedHIDReport
+        var observedReleaseDuringActivation = false
+    }
+    var pendingDiscoveryPromotion: PendingDiscoveryPromotion?
+    var failedActivationEntryIDs = Set<UInt64>()
     var probedHelperSessions: [UInt64: (device: IOHIDDevice, token: String)] = [:]
     var helperReconnectTask: HIDRemoteScheduledTask?
     var helperReconnectAttempts = 0
@@ -654,6 +666,8 @@ final class HIDRemoteMonitor {
         pendingActivateEntryID = nil
         pendingActivateToken = nil
         pendingActivateFingerprint = nil
+        pendingDiscoveryPromotion = nil
+        failedActivationEntryIDs.removeAll()
         activeDevice = nil
         activeDeviceFamily = nil
         deviceFingerprint = nil

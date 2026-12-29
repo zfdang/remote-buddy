@@ -13,6 +13,11 @@ extension HIDRemoteMonitor {
         // matching callback because learning can restart the manager.
         DispatchQueue.main.async { [weak self] in self?.onCandidateAvailable?() }
         guard !isWaitingForMatchingServices else { return }
+        let entryID = Self.registryEntryID(for: device)
+        guard entryID == 0 || !failedActivationEntryIDs.contains(entryID) else {
+            diagnosticLogger("HID DEVICE rejected reason=previously_failed entry_id=\(String(format: "0x%llx", entryID))")
+            return
+        }
         let deviceMetadata = metadata(for: device)
         guard let resolvedFamily = resolvedReportFamily(for: device, metadata: deviceMetadata) else { return }
         currentReportFamily = resolvedFamily.family
@@ -127,13 +132,66 @@ extension HIDRemoteMonitor {
         return fields.isEmpty ? "" : " \(fields)"
     }
 
+    var isAirMouseOutputReady: Bool {
+        let snapshot = permissionSnapshot()
+        return snapshot.accessibilityGranted && snapshot.postEventAccessGranted
+    }
+
+    enum ProbePromotionOutcome {
+        case notProbed
+        case activatedSynchronously
+        case activationInFlight
+        case failed
+    }
+
+    @discardableResult
     func promoteProbedDevice(_ device: IOHIDDevice, fingerprint: String) -> Bool {
-        guard let selectedIndex = probedDevices.firstIndex(where: { CFEqual($0, device) }) else {
+        switch promoteProbedDeviceOutcome(device, fingerprint: fingerprint, discoveryReport: nil) {
+        case .activatedSynchronously, .activationInFlight:
+            return true
+        case .notProbed, .failed:
             return false
         }
-        let selectedDevice = probedDevices.remove(at: selectedIndex)
+    }
+
+    private func promoteProbedDeviceOutcome(
+        _ device: IOHIDDevice,
+        fingerprint: String,
+        discoveryReport: (reportID: UInt32, data: Data, source: String, parsed: ParsedHIDReport)?
+    ) -> ProbePromotionOutcome {
+        guard let selectedIndex = probedDevices.firstIndex(where: { CFEqual($0, device) }) else {
+            return .notProbed
+        }
+        let selectedDevice = probedDevices[selectedIndex]
         let selectedEntryID = Self.registryEntryID(for: selectedDevice)
         let metadataSuffix = hidConnectionMetadataSuffix(for: selectedDevice)
+        let family = resolvedReportFamily(for: selectedDevice, metadata: metadata(for: selectedDevice))?.family ?? .xiaomi
+        let outputReady = isAirMouseOutputReady
+        if Self.shouldAttemptSeizure(for: family, outputReady: outputReady) {
+            for (entryID, session) in probedHelperSessions where entryID != selectedEntryID {
+                helperClient.releaseInterface(entryID: entryID, sessionToken: session.token)
+                probedHelperSessions.removeValue(forKey: entryID)
+            }
+            probedDevices.removeAll { !CFEqual($0, selectedDevice) }
+            if let discoveryReport {
+                pendingDiscoveryPromotion = PendingDiscoveryPromotion(
+                    device: selectedDevice,
+                    entryID: selectedEntryID,
+                    fingerprint: fingerprint,
+                    reportID: discoveryReport.reportID,
+                    data: discoveryReport.data,
+                    source: discoveryReport.source,
+                    parsed: discoveryReport.parsed
+                )
+            }
+            let started = activateDevice(selectedDevice, fingerprint: fingerprint)
+            if !started {
+                pendingDiscoveryPromotion = nil
+                return .failed
+            }
+            return .activationInFlight
+        }
+        probedDevices.remove(at: selectedIndex)
         for (entryID, session) in probedHelperSessions where entryID != selectedEntryID {
             helperClient.releaseInterface(entryID: entryID, sessionToken: session.token)
         }
@@ -141,14 +199,6 @@ extension HIDRemoteMonitor {
         probedHelperSessions.removeAll()
         probedDevices.removeAll()
         cachedDeviceMetadata.removeAll()
-        let family = resolvedReportFamily(for: selectedDevice, metadata: metadata(for: selectedDevice))?.family ?? .xiaomi
-        let outputReady = KeyboardInjector.isAccessibilityTrusted
-        if Self.shouldAttemptSeizure(for: family, outputReady: outputReady) {
-            if let selectedSession {
-                helperClient.releaseInterface(entryID: selectedEntryID, sessionToken: selectedSession.token)
-            }
-            return activateDevice(selectedDevice, fingerprint: fingerprint)
-        }
         activeDevice = selectedDevice
         activeDeviceFamily = family
         activeHelperEntryID = selectedSession == nil ? nil : selectedEntryID
@@ -181,6 +231,7 @@ extension HIDRemoteMonitor {
             )
         }
         resetHelperReconnectState()
+        failedActivationEntryIDs.removeAll()
         deviceFingerprint = fingerprint
         deviceAccessMode = .monitored(seizeError: nil)
         updateStatus(LocalizedMessage(
@@ -190,7 +241,7 @@ extension HIDRemoteMonitor {
         ))
         AppLogger.shared.write("HID CONNECTED mode=probed_helper\(metadataSuffix)")
         onDeviceConnected?(profileID, fingerprint)
-        return true
+        return .activatedSynchronously
     }
 
     enum DeviceOpenResult: Equatable {
@@ -243,7 +294,7 @@ extension HIDRemoteMonitor {
            deviceAccessMode == .seized,
            reportID == G10SProBTProtocol.mouseReportID,
            let mouseReport = G10SProBTProtocol.decodeMouseReport(reportID: reportID, data: data) {
-            guard runtimePermissionsAreValid() else {
+            guard runtimePermissionsAreValid(), isAirMouseOutputReady else {
                 diagnosticLogger("HID REPORT rejected reason=runtime_permission_revoked path=air_mouse")
                 releaseForRevokedPermissions()
                 return
@@ -301,6 +352,7 @@ extension HIDRemoteMonitor {
 
     private func rebindMatchedDevicesAfterHelperDisconnect() {
         guard let manager, activeDevice == nil, pendingActivateEntryID == nil else { return }
+        failedActivationEntryIDs.removeAll()
         guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !devices.isEmpty else {
             return
         }
@@ -308,6 +360,29 @@ extension HIDRemoteMonitor {
         for device in devices {
             deviceDidMatch(result: kIOReturnSuccess, device: device)
         }
+    }
+
+    nonisolated static func nextCandidateEntryID(
+        candidates: [UInt64],
+        failed: Set<UInt64>
+    ) -> UInt64? {
+        candidates.first { $0 != 0 && !failed.contains($0) }
+    }
+
+    private func tryNextMatchedCandidateAfterActivationFailure() {
+        guard let manager, activeDevice == nil, pendingActivateEntryID == nil else { return }
+        guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !devices.isEmpty else {
+            return
+        }
+        let sorted = devices.sorted { Self.registryEntryID(for: $0) < Self.registryEntryID(for: $1) }
+        guard let nextID = Self.nextCandidateEntryID(
+            candidates: sorted.map(Self.registryEntryID(for:)),
+            failed: failedActivationEntryIDs
+        ), let nextDevice = sorted.first(where: { Self.registryEntryID(for: $0) == nextID }) else {
+            return
+        }
+        AppLogger.shared.write("HID DEVICE fallback_candidate entry_id=\(String(format: "0x%llx", nextID))")
+        deviceDidMatch(result: kIOReturnSuccess, device: nextDevice)
     }
 
     func handleActiveHelperDisconnect() {
@@ -385,7 +460,7 @@ extension HIDRemoteMonitor {
             return false
         }
         let family = resolvedReportFamily(for: device, metadata: metadata(for: device))?.family ?? .xiaomi
-        let outputReady = KeyboardInjector.isAccessibilityTrusted
+        let outputReady = isAirMouseOutputReady
         let shouldSeize = forceMonitoredAfterSeizeError == nil &&
             Self.shouldAttemptSeizure(for: family, outputReady: outputReady)
         let customID = authorizedCustomIdentity(for: device)
@@ -440,13 +515,27 @@ extension HIDRemoteMonitor {
                 self.pendingActivateToken = nil
                 self.pendingActivateFingerprint = nil
                 if let helperFailure {
-                    self.handleHelperUnavailable(helperFailure, context: "activate")
                     if case .unreachable = helperFailure {
+                        self.pendingDiscoveryPromotion = nil
+                        self.resetInputState()
+                        self.handleHelperUnavailable(helperFailure, context: "activate")
                         self.scheduleHelperReconnectIfNeeded()
+                        return
+                    }
+                    self.pendingDiscoveryPromotion = nil
+                    self.resetInputState()
+                    self.handleHelperUnavailable(helperFailure, context: "activate")
+                    if case .protocolMismatch = helperFailure {
+                        return
+                    }
+                    if case .needsInputMonitoring = helperFailure {
+                        return
                     }
                     return
                 }
                 guard let response else {
+                    self.pendingDiscoveryPromotion = nil
+                    self.resetInputState()
                     self.handleHelperUnavailable(.unreachable("missing_open_response"), context: "activate")
                     self.scheduleHelperReconnectIfNeeded()
                     return
@@ -455,6 +544,7 @@ extension HIDRemoteMonitor {
                     if shouldSeize,
                        response.message != "device_not_in_allowlist",
                        response.message != "inactive_console_user",
+                       response.message != "owned_by_other_session",
                        Self.shouldFallbackToMonitored(afterSeizeError: response.status) {
                         AppLogger.shared.write(
                             "HID HELPER seize_fallback_to_monitored entry_id=\(String(format: "0x%llx", entryID)) " +
@@ -468,21 +558,30 @@ extension HIDRemoteMonitor {
                         )
                         return
                     }
+                    self.pendingDiscoveryPromotion = nil
+                    self.resetInputState()
                     if response.status == kIOReturnNotPermitted {
                         self.handleHelperUnavailable(
                             .needsInputMonitoring(bundleVersion: "unknown"),
                             context: "activate"
                         )
                     } else {
+                        self.failedActivationEntryIDs.insert(entryID)
                         self.updateDeviceOpenFailureStatus(
                             result: response.status,
                             context: "activate",
                             helperMessage: response.message,
                             daemonAccessRaw: response.listenAccessRaw
                         )
+                        self.tryNextMatchedCandidateAfterActivationFailure()
                     }
                     return
                 }
+                let promotedPending = self.pendingDiscoveryPromotion
+                self.pendingDiscoveryPromotion = nil
+                self.probedHelperSessions.removeValue(forKey: entryID)
+                self.probedDevices.removeAll()
+                self.failedActivationEntryIDs.removeAll()
                 self.activeDevice = device
                 self.resetHelperReconnectState()
                 self.activeDeviceFamily = family
@@ -511,6 +610,17 @@ extension HIDRemoteMonitor {
                     AppLogger.shared.write("HID CONNECTED mode=monitored source=helper reason=\(reason)\(metadataSuffix)")
                 }
                 self.onDeviceConnected?(self.profileID, fingerprint)
+                if let pending = promotedPending, pending.entryID == entryID, self.runtimePermissionsAreValid() {
+                    self.processParsedReport(
+                        reportID: pending.reportID,
+                        data: pending.data,
+                        source: pending.source,
+                        parsed: pending.parsed
+                    )
+                    if pending.observedReleaseDuringActivation {
+                        self.process(usages: [])
+                    }
+                }
             }
         )
         return true
@@ -546,6 +656,8 @@ extension HIDRemoteMonitor {
             pendingActivateEntryID = nil
             pendingActivateToken = nil
             pendingActivateFingerprint = nil
+            pendingDiscoveryPromotion = nil
+            resetInputState()
         }
         if let probeSession = probedHelperSessions.removeValue(forKey: entryID) {
             helperClient.releaseInterface(entryID: entryID, sessionToken: probeSession.token)
@@ -752,6 +864,14 @@ extension HIDRemoteMonitor {
             diagnosticLogger("HID GOOGLE report dropped reason=\(rejectReason) source=\(reportSource)")
             return
         }
+        if deviceFingerprint == nil, targetFingerprint == nil, pendingDiscoveryPromotion != nil {
+            if let parsed = parseReport(reportID: reportID, data: data, source: reportSource),
+               parsed.allObservedUsages.isEmpty {
+                pendingDiscoveryPromotion?.observedReleaseDuringActivation = true
+                diagnosticLogger("HID REPORT deferred reason=release_during_promotion")
+            }
+            return
+        }
         let discoveryReport: ParsedHIDReport?
         if deviceFingerprint == nil, targetFingerprint == nil {
             // Keep the probe passive until setup starts. Decoding can itself trigger voice actions.
@@ -781,18 +901,38 @@ extension HIDRemoteMonitor {
         } else {
             discoveryReport = nil
         }
-        if deviceFingerprint == nil, pendingActivateFingerprint == nil {
-            if !promoteProbedDevice(device, fingerprint: fingerprint) {
-                guard activateDevice(
-                    device,
-                    fingerprint: fingerprint
-                ) else {
+        if deviceFingerprint == nil {
+            if pendingActivateFingerprint != nil {
+                diagnosticLogger("HID REPORT deferred reason=activation_in_flight path=\(path.logName)")
+                return
+            }
+            let pendingPayload = discoveryReport.map {
+                (reportID: reportID, data: data, source: reportSource, parsed: $0)
+            }
+            switch promoteProbedDeviceOutcome(
+                device,
+                fingerprint: fingerprint,
+                discoveryReport: pendingPayload
+            ) {
+            case .activatedSynchronously:
+                break
+            case .activationInFlight:
+                return
+            case .failed:
+                t1Adapter?.resetReportState()
+                g10sAdapter?.resetReportState()
+                clearT1PassthroughTracking()
+                diagnosticLogger("HID REPORT rejected reason=device_promotion_failed path=\(path.logName)")
+                return
+            case .notProbed:
+                guard activateDevice(device, fingerprint: fingerprint) else {
                     t1Adapter?.resetReportState()
                     g10sAdapter?.resetReportState()
                     clearT1PassthroughTracking()
                     diagnosticLogger("HID REPORT rejected reason=device_activation_failed path=\(path.logName)")
                     return
                 }
+                return
             }
         }
         guard runtimePermissionsAreValid() else {

@@ -13,11 +13,38 @@ struct AirMouseState: Sendable {
 
     static let doubleClickMaxDistance: CGFloat = 5.0
     static let maxClickCount: Int64 = 3
+    static let cursorCoherenceWindow: TimeInterval = 0.016
+    static let externalMoveTolerance: CGFloat = 1.5
 
     private(set) var leftButtonPressed = false
     private(set) var clickCount: Int64 = 0
     private var lastClickDownTime: TimeInterval?
     private var lastClickDownPoint: CGPoint?
+
+    static func resolveCursorOrigin(
+        systemLocation: CGPoint,
+        lastOrigin: CGPoint?,
+        lastTarget: CGPoint?,
+        now: TimeInterval,
+        lastPostedAt: TimeInterval?,
+        coherenceWindow: TimeInterval = cursorCoherenceWindow
+    ) -> CGPoint {
+        guard let lastTarget,
+              let lastPostedAt,
+              now >= lastPostedAt,
+              now - lastPostedAt <= coherenceWindow
+        else {
+            return systemLocation
+        }
+        // If macOS has not applied the prior synthetic move yet, keep integrating from
+        // lastTarget so rapid consecutive reports do not drop deltas. If the cursor moved
+        // somewhere unrelated (trackpad/physical mouse), follow the system position.
+        if let lastOrigin,
+           hypot(systemLocation.x - lastOrigin.x, systemLocation.y - lastOrigin.y) <= externalMoveTolerance {
+            return lastTarget
+        }
+        return systemLocation
+    }
 
     static func clampedPoint(
         current: CGPoint,
@@ -98,62 +125,121 @@ struct AirMouseState: Sendable {
         return result
     }
 
-    mutating func releaseActions(currentLocation: CGPoint) -> [Action] {
-        guard leftButtonPressed else { return [] }
+    mutating func reset() {
         leftButtonPressed = false
-        return [.leftUp(point: currentLocation, clickCount: max(1, clickCount))]
+        clickCount = 0
+        lastClickDownTime = nil
+        lastClickDownPoint = nil
+    }
+
+    mutating func releaseActions(currentLocation: CGPoint) -> [Action] {
+        let wasPressed = leftButtonPressed
+        let activeClickCount = max(1, clickCount)
+        reset()
+        guard wasPressed else { return [] }
+        return [.leftUp(point: currentLocation, clickCount: activeClickCount)]
     }
 }
 
 @MainActor
 final class AirMouseEventForwarder {
     private var state = AirMouseState()
+    private let eventSource = CGEventSource(stateID: .hidSystemState)
+    private var cachedDisplayBounds: [CGRect]
+    private var screenObserver: NSObjectProtocol?
+    private var lastOrigin: CGPoint?
+    private var lastTarget: CGPoint?
+    private var lastPostedAt: TimeInterval?
 
     var hasPressedButtons: Bool { state.leftButtonPressed }
 
+    init() {
+        self.cachedDisplayBounds = Self.activeDisplayBounds()
+        self.screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.cachedDisplayBounds = Self.activeDisplayBounds()
+            }
+        }
+    }
+
+    isolated deinit {
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+        }
+    }
+
     func process(report: G10SProBTProtocol.MouseReport) {
-        let current = CGEvent(source: nil)?.location ?? .zero
-        let displays = Self.activeDisplayBounds()
+        let now = ProcessInfo.processInfo.systemUptime
+        let systemLocation = CGEvent(source: nil)?.location ?? .zero
+        let origin = AirMouseState.resolveCursorOrigin(
+            systemLocation: systemLocation,
+            lastOrigin: lastOrigin,
+            lastTarget: lastTarget,
+            now: now,
+            lastPostedAt: lastPostedAt
+        )
         let actions = state.actions(
             for: report,
-            currentLocation: current,
-            displays: displays,
-            now: ProcessInfo.processInfo.systemUptime,
+            currentLocation: origin,
+            displays: cachedDisplayBounds,
+            now: now,
             doubleClickInterval: NSEvent.doubleClickInterval
         )
+        if let target = actions.compactMap(Self.targetPoint(of:)).last {
+            lastOrigin = systemLocation
+            lastTarget = target
+            lastPostedAt = now
+        }
         post(actions)
     }
 
     func releaseAllButtons() {
-        guard state.leftButtonPressed else { return }
-        let current = CGEvent(source: nil)?.location ?? .zero
+        let current = state.leftButtonPressed ? (CGEvent(source: nil)?.location ?? .zero) : .zero
         let actions = state.releaseActions(currentLocation: current)
+        lastOrigin = nil
+        lastTarget = nil
+        lastPostedAt = nil
         post(actions)
+    }
+
+    private static func targetPoint(of action: AirMouseState.Action) -> CGPoint? {
+        switch action {
+        case let .move(point, _, _),
+             let .leftDown(point, _),
+             let .leftDrag(point, _, _, _),
+             let .leftUp(point, _):
+            return point
+        case .scroll:
+            return nil
+        }
     }
 
     private func post(_ actions: [AirMouseState.Action]) {
         guard !actions.isEmpty else { return }
-        let source = CGEventSource(stateID: .hidSystemState)
         for action in actions {
             let event: CGEvent?
             switch action {
             case let .move(point, deltaX, deltaY):
-                event = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
+                event = CGEvent(mouseEventSource: eventSource, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
                 event?.setIntegerValueField(.mouseEventDeltaX, value: Int64(deltaX))
                 event?.setIntegerValueField(.mouseEventDeltaY, value: Int64(deltaY))
             case let .leftDown(point, clickCount):
-                event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left)
+                event = CGEvent(mouseEventSource: eventSource, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left)
                 event?.setIntegerValueField(.mouseEventClickState, value: clickCount)
             case let .leftDrag(point, deltaX, deltaY, clickCount):
-                event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: point, mouseButton: .left)
+                event = CGEvent(mouseEventSource: eventSource, mouseType: .leftMouseDragged, mouseCursorPosition: point, mouseButton: .left)
                 event?.setIntegerValueField(.mouseEventClickState, value: clickCount)
                 event?.setIntegerValueField(.mouseEventDeltaX, value: Int64(deltaX))
                 event?.setIntegerValueField(.mouseEventDeltaY, value: Int64(deltaY))
             case let .leftUp(point, clickCount):
-                event = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
+                event = CGEvent(mouseEventSource: eventSource, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
                 event?.setIntegerValueField(.mouseEventClickState, value: clickCount)
             case let .scroll(delta):
-                event = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0)
+                event = CGEvent(scrollWheelEvent2Source: eventSource, units: .line, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0)
             }
             guard let event else { continue }
             event.setIntegerValueField(.eventSourceUserData, value: KeyboardInjector.syntheticEventMarker)

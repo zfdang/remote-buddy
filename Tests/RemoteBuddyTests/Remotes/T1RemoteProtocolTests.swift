@@ -35,15 +35,23 @@ struct T1RemoteProtocolTests {
             ) == .usages([], voiceHoldPressed: false))
         }
 
-        // Report 2: Consumer Control keys, explicit 0x0000 release, and ignored AC Search (0x0221)
-        // so interleaved Search / unknown consumer usages do not clear held volume buttons.
+        // Report 2: Consumer Control keys, explicit 0x0000 release, AC Search (0x0221) replacing
+        // prior Consumer usages (both 3-byte and raw 2-byte payloads), and ignored unknown usages
+        // clearing voiceSearchPressed without wiping held Report 2 keys.
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0x24, 0x02])) == [RemoteButton.back.hidUsage])
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0x23, 0x02])) == [RemoteButton.home.hidUsage])
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0xE2, 0x00])) == [RemoteButton.mute.hidUsage])
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0xE9, 0x00])) == [RemoteButton.volumeUp.hidUsage])
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0xEA, 0x00])) == [RemoteButton.volumeDown.hidUsage])
-        #expect(T1RemoteProtocol.decodeHIDReport(reportID: 2, data: Data([0x02, 0x21, 0x02])) == .ignore)
-        #expect(T1RemoteProtocol.decodeHIDReport(reportID: 2, data: Data([0x02, 0xCD, 0x00])) == .ignore)
+        let voiceSearch3B = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x02, 0x21, 0x02]))
+        #expect(voiceSearch3B.result == .usages([], voiceHoldPressed: false))
+        #expect(voiceSearch3B.voiceSearchPressed == true)
+        let voiceSearch2B = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x21, 0x02]))
+        #expect(voiceSearch2B.result == .usages([], voiceHoldPressed: false))
+        #expect(voiceSearch2B.voiceSearchPressed == true)
+        let unknownConsumer = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x02, 0xCD, 0x00]))
+        #expect(unknownConsumer.result == .ignore)
+        #expect(unknownConsumer.voiceSearchPressed == false)
         #expect(T1RemoteProtocol.usages(reportID: 2, data: Data([0x02, 0x00, 0x00])) == [])
 
         // Report 3: System Control power down bit (0x01 -> RemoteButton.power).
@@ -609,13 +617,17 @@ struct T1RemoteProtocolTests {
             activeHistory.append(buttons)
         }
 
-        // Holding Vol+ must survive an interleaved AC Search (0x0221) report until explicit 0x0000 release.
+        // Voice search (0x0221) replaces a held Report 2 Consumer usage (Vol+) even without a zero report,
+        // while leaving held buttons in other report groups (Report 1 Menu) untouched.
+        monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: Data([0x01, 0x00, 0x00, 0x65, 0x00, 0x00, 0x00, 0x00, 0x00]))
         monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.consumerReportID, data: Data([0x02, 0xE9, 0x00]))
         monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.consumerReportID, data: Data([0x02, 0x21, 0x02]))
-        monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.consumerReportID, data: Data([0x02, 0x00, 0x00]))
+        monitor.handleSimulatedT1Report(reportID: T1RemoteProtocol.keyboardReportID, data: Data([0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))
 
         #expect(activeHistory == [
-            [.volumeUp],
+            [.menu],
+            [.menu, .volumeUp],
+            [.menu],
             [],
         ])
     }
@@ -1295,5 +1307,274 @@ struct T1RemoteProtocolTests {
             reportID: T1RemoteProtocol.systemControlReportID,
             data: Data([0x01])
         ) == [RemoteButton.power.hidUsage])
+    }
+
+    @Test @MainActor func t1AdapterTracksVoiceSearchEdgesFor2BAnd3BReportsAndResetsCleanly() {
+        let adapter = T1RemoteHIDAdapter()
+        var pressCount = 0
+        adapter.onVoiceSearchPressed = { pressCount += 1 }
+
+        // 2-byte HOGP press fires once; duplicate press while held is ignored; 2-byte zero frame releases.
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x21, 0x02]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.0
+        )
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x02, 0x21, 0x02]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.1
+        )
+        #expect(pressCount == 1)
+        #expect(adapter.voiceSearchActive)
+
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x00, 0x00]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.2
+        )
+        #expect(!adapter.voiceSearchActive)
+
+        // Unrecognized Report 2 Consumer usage clears voiceSearchActive so next press fires again.
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x21, 0x02]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.3
+        )
+        #expect(pressCount == 2)
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x99, 0x02]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.4
+        )
+        #expect(!adapter.voiceSearchActive)
+
+        _ = adapter.decodeReport(
+            reportID: 2, data: Data([0x21, 0x02]), descriptor: nil,
+            origin: .iohid, source: "test", model: .t1Remote, googleIndexedReportsIncludeID: false, now: 1.5
+        )
+        #expect(pressCount == 3)
+        adapter.resetState()
+        #expect(!adapter.voiceSearchActive)
+    }
+
+    @Test @MainActor func t1SecondPressAudioStartWhileStreamingClosesBothSessionIDs() async {
+        @MainActor
+        final class SpyDelegate: BluetoothRemoteBridgeDelegate {
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+        }
+
+        let clock = ControlledTestScheduler()
+        let spy = SpyDelegate()
+        let audioQueue = DispatchQueue(label: "t1.second.press.audio")
+        let audioPipeline = BluetoothAudioPipeline(queue: audioQueue)
+        func flushAudio() async {
+            await withCheckedContinuation { continuation in
+                audioQueue.async { DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+
+        var commands: [Data] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: spy,
+            targetIdentifier: UUID(),
+            enabledFamilies: [.xiaomi, .t1Remote],
+            audioPipeline: audioPipeline,
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        bridge.audioStallTimeout = nil
+        defer { bridge.stop() }
+        bridge.testingControlWriteHandler = { data in
+            commands.append(data)
+            return true
+        }
+        bridge.simulateT1ReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x07]))
+        await flushAudio()
+        #expect(bridge.streaming)
+        commands.removeAll()
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x00, 0x02, 0x08]))
+        await flushAudio()
+        #expect(commands.contains(Data([0x0D, 0x08])))
+        #expect(commands.contains(Data([0x0D, 0x07])))
+    }
+
+    @Test @MainActor func secondPressStartSearchLateHidDoesNotReopenMicrophoneForT1AndG10S() async {
+        @MainActor
+        final class SpyDelegate: BluetoothRemoteBridgeDelegate {
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+        }
+
+        for isT1 in [true, false] {
+            let clock = ControlledTestScheduler()
+            clock.advance(to: 1_000)
+            let spy = SpyDelegate()
+            let audioQueue = DispatchQueue(label: "late.hid.\(isT1)")
+            let audioPipeline = BluetoothAudioPipeline(queue: audioQueue)
+            func flushAudio() async {
+                await withCheckedContinuation { continuation in
+                    audioQueue.async { DispatchQueue.main.async { continuation.resume() } }
+                }
+            }
+
+            var commands: [Data] = []
+            let bridge = BluetoothRemoteBridge(
+                settings: AppSettings(defaults: EphemeralUserDefaults()),
+                delegate: spy,
+                targetIdentifier: UUID(),
+                enabledFamilies: .allSupported,
+                audioPipeline: audioPipeline,
+                scheduleMicrophoneClose: clock.voiceSchedule
+            )
+            bridge.audioStallTimeout = nil
+            defer { bridge.stop() }
+            bridge.testingControlWriteHandler = { data in
+                commands.append(data)
+                if data.first == 0x0D {
+                    bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+                }
+                return true
+            }
+            if isT1 {
+                bridge.simulateT1ReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+            } else {
+                bridge.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+            }
+
+            bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x07]))
+            await flushAudio()
+            #expect(bridge.streaming)
+            commands.removeAll()
+
+            // Second-press 0x08 stops the active stream immediately.
+            bridge.simulateControlPacketForTesting(Data([0x08]))
+            await flushAudio()
+            #expect(commands == [Data([0x0D, 0x07])])
+            #expect(!bridge.streaming)
+
+            // Late HID 0x0221 within 120ms is paired with the 0x08 and must NOT reopen the mic.
+            clock.advance(to: 1_063)
+            bridge.handleHIDVoiceSearchFallback(delay: 0.05)
+            #expect(bridge.g10VoiceSearchFallback == nil)
+            clock.advance(to: 1_200)
+            #expect(commands == [Data([0x0D, 0x07])])
+
+            // A subsequent independent HID press schedules fallback and opens the mic.
+            bridge.handleHIDVoiceSearchFallback(delay: 0.05)
+            #expect(bridge.g10VoiceSearchFallback != nil)
+            clock.advance(to: 1_260)
+            #expect(commands.last == Data([0x0C, 0x00]))
+        }
+    }
+
+    @Test @MainActor func t1FallbackStopsStreamingDoesNotReopenAfterTransitionAndRoutesOnlyMatchingProfile() async {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingCompletedVersion = AppSettings.currentOnboardingVersion
+        let identifier = UUID()
+        let profileID = settings.registerBluetoothRemote(identifier: identifier, model: .t1Remote)
+        settings.bindHIDFingerprint("t1-bound", to: profileID)
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+
+        let clock = ControlledTestScheduler()
+        clock.advance(to: 1_000)
+        var commands: [Data] = []
+        let audioQueue = DispatchQueue(label: "t1.fallback.audio")
+        let audioPipeline = BluetoothAudioPipeline(queue: audioQueue)
+        func flushAudio() async {
+            await withCheckedContinuation { continuation in
+                audioQueue.async { DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        let bridge = BluetoothRemoteBridge(
+            settings: settings,
+            delegate: model,
+            targetIdentifier: identifier,
+            enabledFamilies: .allSupported,
+            audioPipeline: audioPipeline,
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        bridge.delegate = nil
+        bridge.audioStallTimeout = nil
+        defer { bridge.stop() }
+        bridge.testingControlWriteHandler = { data in
+            commands.append(data)
+            return true
+        }
+        bridge.simulateT1ReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+        model.connections.bridges[identifier] = bridge
+
+        // Fallback scheduled while streaming stops the stream; if stream ends before timer fires, it must not reopen.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x05]))
+        await flushAudio()
+        bridge.handleHIDVoiceSearchFallback(delay: 0.05)
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        commands.removeAll()
+        clock.advance(to: 1_100)
+        #expect(commands.isEmpty)
+
+        // Fallback scheduled while streaming stops when no ATVV control arrives.
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x06]))
+        await flushAudio()
+        clock.advance(to: clock.now + 200)
+        bridge.handleHIDVoiceSearchFallback(delay: 0.02)
+        clock.advance(to: clock.now + 50)
+        #expect(commands == [Data([0x0D, 0x06])])
+        bridge.simulateControlPacketForTesting(Data([0x00, 0x00]))
+        await flushAudio()
+        commands.removeAll()
+
+        // Routing via makeHIDMonitor ignores mismatched fingerprint/profile and triggers T1 fallback on match.
+        let hidOnly = settings.registerHIDRemote(fingerprint: "other", model: .t1Remote)
+        func press(_ id: UUID?, _ fingerprint: String) {
+            let monitor = model.makeHIDMonitor(
+                profileID: id, targetFingerprint: id == nil ? nil : fingerprint, runtimePermissions: { true }
+            )
+            monitor.connectSimulatedDevice(fingerprint: fingerprint, profileID: id, isSeized: false)
+            monitor.currentReportFamily = .t1Remote
+            monitor.handleSimulatedReport(reportID: 2, data: Data([0x21, 0x02]), source: "device")
+        }
+        press(nil, "unbound")
+        press(hidOnly, "other")
+        press(profileID, "other")
+        clock.advance(to: clock.now + 150)
+        #expect(commands.isEmpty)
+
+        press(profileID, "t1-bound")
+        clock.advance(to: clock.now + 150)
+        #expect(commands == [Data([0x0C, 0x00])])
+
+        // Non-fallback control: Google G9N9N ignores handleHIDVoiceSearchFallback.
+        var googleCommands: [Data] = []
+        let googleBridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: model,
+            targetIdentifier: UUID(),
+            enabledFamilies: .allSupported,
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        googleBridge.delegate = nil
+        googleBridge.audioStallTimeout = nil
+        defer { googleBridge.stop() }
+        googleBridge.testingControlWriteHandler = { data in
+            googleCommands.append(data)
+            return true
+        }
+        googleBridge.simulateChromecastReadyStateForTesting()
+        googleBridge.handleHIDVoiceSearchFallback(delay: 0.02)
+        clock.advance(to: clock.now + 150)
+        #expect(googleCommands.isEmpty)
     }
 }

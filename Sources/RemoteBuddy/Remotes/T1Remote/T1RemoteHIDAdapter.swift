@@ -8,8 +8,12 @@ final class T1RemoteHIDAdapter: RemoteHIDProtocolAdapter {
     private(set) var reportUsageState = T1ReportUsageState()
     private(set) var passthroughUsageState = T1ReportUsageState()
     private(set) var voiceHoldActive = false
+    private(set) var voiceSearchActive = false
     private var lastMouseHeader: Data?
     private var lastMouseLogTime: TimeInterval = 0
+
+    /// Set by `HIDRemoteMonitor` when a rising edge of Consumer AC Search (0x0221) is observed.
+    var onVoiceSearchPressed: (() -> Void)?
 
     func shouldLogRawReport(reportID: UInt32, descriptor: Data?) -> Bool {
         reportID == T1RemoteProtocol.consumerReportID ||
@@ -29,6 +33,7 @@ final class T1RemoteHIDAdapter: RemoteHIDProtocolAdapter {
         let decoded = T1RemoteProtocol.decodeHIDReportForMonitor(reportID: reportID, data: data)
         switch decoded.result {
         case let .usages(usages, voiceHoldPressed):
+            updateVoiceSearchState(decoded.voiceSearchPressed)
             let voiceHoldChanged: Bool?
             if reportID == T1RemoteProtocol.keyboardReportID, voiceHoldActive != voiceHoldPressed {
                 voiceHoldActive = voiceHoldPressed
@@ -47,9 +52,19 @@ final class T1RemoteHIDAdapter: RemoteHIDProtocolAdapter {
                 voiceHoldChanged: voiceHoldChanged
             )
         case .ignore:
+            updateVoiceSearchState(decoded.voiceSearchPressed)
             return .ignored(logMessage: ignoredReportLogMessage(reportID: reportID, data: data, source: source, now: now))
         case .invalid:
             return .invalid
+        }
+    }
+
+    private func updateVoiceSearchState(_ pressed: Bool?) {
+        guard let pressed else { return }
+        let wasActive = voiceSearchActive
+        voiceSearchActive = pressed
+        if pressed, !wasActive {
+            onVoiceSearchPressed?()
         }
     }
 
@@ -71,6 +86,7 @@ final class T1RemoteHIDAdapter: RemoteHIDProtocolAdapter {
 
     func resetTransientState() {
         voiceHoldActive = false
+        voiceSearchActive = false
         lastMouseHeader = nil
         lastMouseLogTime = 0
     }

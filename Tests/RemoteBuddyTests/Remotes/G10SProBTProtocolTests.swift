@@ -138,8 +138,11 @@ struct G10SProBTProtocolTests {
         #expect(G10SProBTProtocol.usages(reportID: 2, data: Data([0x02, 0xCD, 0x00])) == [RemoteButton.playPause.hidUsage])
         #expect(G10SProBTProtocol.usages(reportID: 2, data: Data([0x02, 0x00, 0x00])) == [])
 
-        // Voice AC Search (0x0221) signals rising edge without mapping to a button.
-        #expect(G10SProBTProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x02, 0x21, 0x02])) == .ignore(voiceSearchPressed: true))
+        // Voice AC Search (0x0221) replaces Report 2 Consumer usages (3-byte and 2-byte) and signals rising edge.
+        #expect(G10SProBTProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x02, 0x21, 0x02])) == .usages([], voiceHoldPressed: false, voiceSearchPressed: true))
+        #expect(G10SProBTProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x21, 0x02])) == .usages([], voiceHoldPressed: false, voiceSearchPressed: true))
+        // Unrecognized Report 2 Consumer usage clears voiceSearchPressed.
+        #expect(G10SProBTProtocol.decodeHIDReportForMonitor(reportID: 2, data: Data([0x02, 0x99, 0x02])) == .ignore(voiceSearchPressed: false))
 
         // Report 3 power key.
         #expect(G10SProBTProtocol.usages(reportID: 3, data: Data([0x03, 0x01])) == [RemoteButton.power.hidUsage])
@@ -177,21 +180,29 @@ struct G10SProBTProtocolTests {
             Issue.record("Expected keyboard report to map alongside consumer hold")
         }
 
-        // Duplicate 0x0221 press fires callback only once until released with 0x0000.
-        _ = adapter.decodeReport(
+        // Voice search (0x0221) releases held Report 2 Consumer usage (Vol+) while preserving Report 1 (PageUp);
+        // duplicate 0x0221 press fires callback only once until released with 0x0000 or another Report 2 usage.
+        if case let .mapped(report, _) = adapter.decodeReport(
             reportID: 2, data: Data([0x02, 0x21, 0x02]), descriptor: nil,
             origin: .iohid, source: "test", model: .g10sProBT, googleIndexedReportsIncludeID: false, now: 2.0
-        )
+        ) {
+            #expect(!report.mappedUsages.contains(RemoteButton.volumeUp.hidUsage))
+            #expect(report.mappedUsages.contains(RemoteButton.pageUp.hidUsage))
+        } else {
+            Issue.record("Expected voice search to release Report 2 while preserving Report 1")
+        }
         _ = adapter.decodeReport(
             reportID: 2, data: Data([0x02, 0x21, 0x02]), descriptor: nil,
             origin: .iohid, source: "test", model: .g10sProBT, googleIndexedReportsIncludeID: false, now: 2.1
         )
         #expect(pressCount == 1)
 
+        // Unrecognized Report 2 Consumer report clears voiceSearchActive so next press fires again.
         _ = adapter.decodeReport(
-            reportID: 2, data: Data([0x02, 0x00, 0x00]), descriptor: nil,
+            reportID: 2, data: Data([0x02, 0x99, 0x02]), descriptor: nil,
             origin: .iohid, source: "test", model: .g10sProBT, googleIndexedReportsIncludeID: false, now: 2.2
         )
+        #expect(!adapter.voiceSearchActive)
         _ = adapter.decodeReport(
             reportID: 2, data: Data([0x02, 0x21, 0x02]), descriptor: nil,
             origin: .iohid, source: "test", model: .g10sProBT, googleIndexedReportsIncludeID: false, now: 2.3
@@ -559,5 +570,54 @@ struct G10SProBTProtocolTests {
             #expect(abs(mean) < 2_000)
             #expect(peak < 10_000)
         }
+    }
+
+    @Test @MainActor func secondPressStartSearchWhileStreamingOnG10SStopsVoiceSession() async {
+        @MainActor
+        final class SpyDelegate: BluetoothRemoteBridgeDelegate {
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didChange state: BluetoothBridgeState) {}
+            func bluetoothBridgeDidStartVoice(_ bridge: BluetoothRemoteBridge) {}
+            func bluetoothBridgeDidStopVoice(_ bridge: BluetoothRemoteBridge, stop: BluetoothVoiceStop) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didDecode samples: [Int16]) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdateBatteryLevel level: Int?) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didIdentifyRemoteModel model: RemoteModel) {}
+            func bluetoothBridge(_ bridge: BluetoothRemoteBridge, didUpdatePowerState state: RemotePowerState?) {}
+            func bluetoothBridgeDeviceNameDidChange(_ bridge: BluetoothRemoteBridge) {}
+        }
+
+        let clock = ControlledTestScheduler()
+        let spy = SpyDelegate()
+        let audioQueue = DispatchQueue(label: "g10s.second.press.startsearch")
+        let audioPipeline = BluetoothAudioPipeline(queue: audioQueue)
+        func flushAudio() async {
+            await withCheckedContinuation { continuation in
+                audioQueue.async { DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        var writtenCommands: [Data] = []
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: spy,
+            targetIdentifier: UUID(),
+            enabledFamilies: .allSupported,
+            audioPipeline: audioPipeline,
+            scheduleMicrophoneClose: clock.voiceSchedule
+        )
+        bridge.audioStallTimeout = nil
+        defer { bridge.stop() }
+        bridge.testingControlWriteHandler = { data in
+            writtenCommands.append(data)
+            return true
+        }
+        bridge.simulateG10SReadyStateForTesting(nowUptime: { Double(clock.now) / 1_000 })
+
+        bridge.simulateControlPacketForTesting(Data([0x04, 0x03, 0x02, 0x06]))
+        await flushAudio()
+        #expect(bridge.streaming)
+        writtenCommands.removeAll()
+
+        bridge.simulateControlPacketForTesting(Data([0x08]))
+        await flushAudio()
+        #expect(writtenCommands == [Data([0x0D, 0x06])])
     }
 }

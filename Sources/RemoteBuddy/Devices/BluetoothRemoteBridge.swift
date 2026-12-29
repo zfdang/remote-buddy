@@ -129,6 +129,7 @@ final class BluetoothRemoteBridge: NSObject {
     var g10Readiness = G10SProBTReadiness()
     var g10VoiceSearchFallback: ScheduledOperation?
     var g10UnpairedVoiceSignalAt: TimeInterval?
+    var voiceSessionGeneration: UInt64 = 0
     var activeStreamKeepaliveIntervalSeconds: Int?
     var activeStreamMaxKeepaliveExtensions: Int?
     var maxMicrophoneKeepaliveExtensions: Int {

@@ -117,9 +117,11 @@ enum G10SProBTProtocol {
             case 0x00CD:
                 return .usages([RemoteButton.playPause.hidUsage], voiceHoldPressed: false, voiceSearchPressed: false)
             case voiceSearchConsumerUsage:
-                return .ignore(voiceSearchPressed: true)
+                // Voice search replaces any previously held Report 2 Consumer usage even
+                // without an intervening zero report; other report groups remain untouched.
+                return .usages([], voiceHoldPressed: false, voiceSearchPressed: true)
             default:
-                return .ignore(voiceSearchPressed: nil)
+                return .ignore(voiceSearchPressed: false)
             }
 
         case systemControlReportID:

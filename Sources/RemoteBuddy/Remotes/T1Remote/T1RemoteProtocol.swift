@@ -55,6 +55,17 @@ enum T1RemoteProtocol {
     struct MonitorHIDDecodeResult: Equatable {
         let result: HIDReportResult
         let observedPassthroughUsages: Set<UInt16>
+        let voiceSearchPressed: Bool?
+
+        init(
+            result: HIDReportResult,
+            observedPassthroughUsages: Set<UInt16>,
+            voiceSearchPressed: Bool? = nil
+        ) {
+            self.result = result
+            self.observedPassthroughUsages = observedPassthroughUsages
+            self.voiceSearchPressed = voiceSearchPressed
+        }
     }
 
     /// Decodes a single T1-Remote HID input report without requiring exclusive HID seizure.
@@ -106,37 +117,55 @@ enum T1RemoteProtocol {
             case 0x0000:
                 return MonitorHIDDecodeResult(
                     result: .usages([], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
                 )
             case 0x0224:
                 return MonitorHIDDecodeResult(
                     result: .usages([RemoteButton.back.hidUsage], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
                 )
             case 0x0223:
                 return MonitorHIDDecodeResult(
                     result: .usages([RemoteButton.home.hidUsage], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
                 )
             case 0x00E2:
                 return MonitorHIDDecodeResult(
                     result: .usages([RemoteButton.mute.hidUsage], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
                 )
             case 0x00E9:
                 return MonitorHIDDecodeResult(
                     result: .usages([RemoteButton.volumeUp.hidUsage], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
                 )
             case 0x00EA:
                 return MonitorHIDDecodeResult(
                     result: .usages([RemoteButton.volumeDown.hidUsage], voiceHoldPressed: false),
-                    observedPassthroughUsages: []
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
+                )
+            case voiceSearchConsumerUsage:
+                // Voice search replaces any previously held Report 2 Consumer usage even
+                // without an intervening zero report; other report groups remain untouched.
+                return MonitorHIDDecodeResult(
+                    result: .usages([], voiceHoldPressed: false),
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: true
                 )
             default:
-                // Non-release unmapped consumer usages (such as 0x0221 AC Search or back-keyboard
-                // media keys) must not wipe currently held Report 2 buttons when interleaved.
-                return MonitorHIDDecodeResult(result: .ignore, observedPassthroughUsages: [])
+                // Any non-voice-search Report 2 Consumer report clears held voice-search state
+                // without wiping held buttons from other report groups or mapped Consumer keys.
+                return MonitorHIDDecodeResult(
+                    result: .ignore,
+                    observedPassthroughUsages: [],
+                    voiceSearchPressed: false
+                )
             }
 
         case systemControlReportID:

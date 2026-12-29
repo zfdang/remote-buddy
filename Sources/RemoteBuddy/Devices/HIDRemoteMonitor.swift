@@ -372,7 +372,7 @@ final class HIDRemoteMonitor {
     var onInternalAction: ((UUID?, ButtonAction) -> Void)?
     var onT1VoiceHoldChanged: ((UUID?, Bool) -> Void)?
     var allowsDiscoveryInput: () -> Bool = { true }
-    var onG10VoiceSearchPressed: ((UUID?) -> Void)?
+    var onHIDVoiceSearchPressed: ((UUID?) -> Void)?
     var onNativeGoogleIOHIDVerified: ((UUID?) -> Void)?
     var onButtonPressProcessed: ((UUID?, RemoteButton) -> Void)?
     var onboardingWindowIsActive: () -> Bool = { true }
@@ -503,10 +503,12 @@ final class HIDRemoteMonitor {
         self.frontmostBundleIdentifier = frontmostBundleIdentifier
         self.diagnosticLogger = diagnosticLogger
         self.karabinerElementsInstalled = karabinerElementsInstalled
-        self.g10sAdapter?.onVoiceSearchPressed = { [weak self] in
+        let emitVoiceSearchPressed: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
-            self.onG10VoiceSearchPressed?(self.profileID)
+            self.onHIDVoiceSearchPressed?(self.profileID)
         }
+        self.g10sAdapter?.onVoiceSearchPressed = emitVoiceSearchPressed
+        self.t1Adapter?.onVoiceSearchPressed = emitVoiceSearchPressed
     }
 
     func assignProfileID(_ profileID: UUID) {

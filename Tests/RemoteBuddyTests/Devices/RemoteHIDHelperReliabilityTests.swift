@@ -748,4 +748,14 @@ struct RemoteHIDHelperReliabilityTests {
         )
         #expect(targetedAfterBFails == [MockCandidate(entryID: 0xC, eligible: true)])
     }
+
+    @MainActor @Test func selfLeafCertificateSHA1HexIsStableAcrossCalls() async {
+        let first = RemoteHIDHelper.selfLeafCertificateSHA1Hex()
+        let second = RemoteHIDHelper.selfLeafCertificateSHA1Hex()
+        let fromBackground = await Task.detached {
+            RemoteHIDHelper.selfLeafCertificateSHA1Hex()
+        }.value
+        #expect(first == second)
+        #expect(first == fromBackground)
+    }
 }

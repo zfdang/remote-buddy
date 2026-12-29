@@ -340,7 +340,25 @@ public enum RemoteHIDHelper {
         return "identifier \"\(bundleIdentifier)\" and certificate leaf = H\"\(normalized)\""
     }
 
-    public static func selfLeafCertificateSHA1Hex() -> String? {
+    private final class CertificateDigestBox: @unchecked Sendable {
+        var value: String?
+    }
+
+    private static let cachedSelfLeafCertificateSHA1Hex: String? = {
+        guard Thread.isMainThread else {
+            return computeSelfLeafCertificateSHA1Hex()
+        }
+        let box = CertificateDigestBox()
+        let semaphore = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            box.value = computeSelfLeafCertificateSHA1Hex()
+            semaphore.signal()
+        }
+        semaphore.wait()
+        return box.value
+    }()
+
+    private static func computeSelfLeafCertificateSHA1Hex() -> String? {
         var selfCode: SecCode?
         guard SecCodeCopySelf(SecCSFlags(), &selfCode) == errSecSuccess, let selfCode else {
             return nil
@@ -365,6 +383,10 @@ public enum RemoteHIDHelper {
         let data = SecCertificateCopyData(leaf) as Data
         let digest = Insecure.SHA1.hash(data: data)
         return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    public static func selfLeafCertificateSHA1Hex() -> String? {
+        cachedSelfLeafCertificateSHA1Hex
     }
 
     public static func clientRequirementForSelf() -> String? {

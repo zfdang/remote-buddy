@@ -459,7 +459,7 @@
 "settings.permissions.title" = "Remote Buddy Permissions";
 "settings.general.launch_behavior" = "Launch Behavior";
 "settings.diagnostics.title" = "Diagnostics & Logs";
-"about.app.description" = "Turn your remote into a voice typing buddy\nSpeak instead of typing, and keep everyday actions a button away";
+"about.app.description" = "Turn your remote into a voice typing buddy\nSpeak instead of typing, with daily actions a click away";
 "about.sponsor.wechat_pay" = "WeChat Pay";
 "about.sponsor.alipay" = "Alipay";
 "about.sponsor.prompt" = "Enjoying this app? Support the author with some tokens.";

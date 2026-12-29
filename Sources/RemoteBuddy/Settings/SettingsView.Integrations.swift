@@ -100,6 +100,12 @@ extension SettingsView {
                     settings.updateVoiceInputModeName(alias, at: target.index)
                 }
                 .environmentObject(localization)
+            } else {
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .onAppear {
+                        voiceModeEditingTarget = nil
+                    }
             }
         }
     }

@@ -84,6 +84,24 @@ extension SettingsView {
                 ]).text(using: localization))
             }
         }
+        .sheet(item: $voiceModeEditingTarget) { target in
+            if modes.entries.indices.contains(target.index) {
+                let mode = modes.entries[target.index]
+                let defaultName = VoiceInputMode.defaultName(
+                    tool: mode.binding.tool,
+                    shortcut: mode.binding.shortcut,
+                    using: localization
+                )
+                AliasEditorSheet(
+                    subject: .voiceMode,
+                    alias: mode.name,
+                    defaultName: defaultName
+                ) { alias in
+                    settings.updateVoiceInputModeName(alias, at: target.index)
+                }
+                .environmentObject(localization)
+            }
+        }
     }
 
     private func voiceInputModeRow(_ mode: VoiceInputMode, index: Int, active: Bool) -> some View {
@@ -99,10 +117,20 @@ extension SettingsView {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 9) {
-                        Text(mode.displayName(using: localization))
-                            .font(.system(size: 15, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .help(mode.displayName(using: localization))
+                        HStack(spacing: 4) {
+                            Text(mode.displayName(using: localization))
+                                .font(.system(size: 15, weight: .semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .help(mode.displayName(using: localization))
+                                .accessibilityAddTraits(active ? .isSelected : [])
+                            AliasEditIconButton(
+                                helpText: localization.text("voice_mode.edit_name"),
+                                accessibilityLabel: localization.text("voice_mode.edit_name"),
+                                accessibilityIdentifier: "integration.rename-mode.\(index)"
+                            ) {
+                                voiceModeEditingTarget = VoiceModeRenameTarget(index: index)
+                            }
+                        }
                         if active {
                             Text(localization.text("settings.integration.active_badge"))
                                 .font(.caption.weight(.bold))
@@ -123,9 +151,8 @@ extension SettingsView {
                         Text(localization.text("application_integration.voice_mode.gesture." + binding.gestureMode.rawValue))
                     }
                     .font(.callout).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(active ? .isSelected : [])
                 Spacer(minLength: 4)
                 if !active {
                     Button(localization.text("voice_mode.activate")) {
@@ -338,4 +365,9 @@ private struct VoiceModeHintWrapLayout: Layout {
             y += row.maxHeight + verticalSpacing
         }
     }
+}
+
+struct VoiceModeRenameTarget: Identifiable, Equatable {
+    let index: Int
+    var id: Int { index }
 }

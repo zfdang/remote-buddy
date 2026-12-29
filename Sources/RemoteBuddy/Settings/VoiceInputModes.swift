@@ -99,6 +99,11 @@ struct VoiceInputModes: Codable, Equatable {
         entries[index].bypassInputSourceSwitching = enabled
     }
 
+    mutating func updateName(_ name: String, at index: Int) {
+        guard entries.indices.contains(index) else { return }
+        entries[index].name = name
+    }
+
     mutating func select(_ index: Int) {
         guard entries.indices.contains(index) else { return }
         activeIndex = index
@@ -156,6 +161,13 @@ extension AppSettings {
         if index == voiceInputModes.activeIndex, bypassInputSourceSwitching != enabled {
             bypassInputSourceSwitching = enabled
         }
+    }
+
+    func updateVoiceInputModeName(_ name: String?, at index: Int) {
+        guard voiceInputModes.entries.indices.contains(index) else { return }
+        let normalized = RemoteDeviceNamePolicy.normalizedAlias(name) ?? ""
+        guard voiceInputModes.entries[index].name != normalized else { return }
+        voiceInputModes.updateName(normalized, at: index)
     }
 
     func voiceModeShortcuts() -> [VoiceModeShortcut] {

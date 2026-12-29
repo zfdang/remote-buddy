@@ -1053,6 +1053,36 @@ struct VoiceInputActivationTests {
         #expect(!settings.voiceInputModes.entries[2].bypassInputSourceSwitching)
     }
 
+    @Test @MainActor func updateVoiceInputModeNamePersistsNormalizedAliasAndRestoresDefault() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        try finishMode(settings, tool: .weixin)
+        try addMode(settings, tool: .doubao, shortcut: .rightOption)
+        let localization = LocalizationStore(settings: settings)
+        let defaultName = VoiceInputMode.defaultName(tool: .doubao, shortcut: .rightOption, using: localization)
+
+        settings.updateVoiceInputModeName("  豆包翻译  ", at: 1)
+        #expect(settings.voiceInputModes.entries[1].name == "豆包翻译")
+        #expect(localization.voiceModeNames[1] == "豆包翻译")
+
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.voiceInputModes.entries[1].name == "豆包翻译")
+
+        settings.updateVoiceInputModeName("   ", at: 1)
+        #expect(settings.voiceInputModes.entries[1].name == "")
+        #expect(localization.voiceModeNames[1] == defaultName)
+
+        settings.updateVoiceInputModeName("临时名称", at: 1)
+        settings.updateVoiceInputModeName(nil, at: 1)
+        #expect(settings.voiceInputModes.entries[1].name == "")
+        #expect(localization.voiceModeNames[1] == defaultName)
+
+        // Out-of-bounds indices are safely ignored.
+        settings.updateVoiceInputModeName("Invalid", at: -1)
+        settings.updateVoiceInputModeName("Invalid", at: 99)
+        #expect(settings.voiceInputModes.entries.count == 2)
+    }
+
     @Test func voiceModeShortcutsListDirectAndCycleMappingsAcrossScopes() throws {
         let (model, _) = makeModel()
         let settings = model.settings

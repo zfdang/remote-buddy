@@ -35,6 +35,7 @@ struct SettingsView: View {
     let permissionOverrides: SystemPermissionOverrides?
 
     @State var voiceModeToDelete: Int?
+    @State var voiceModeEditingTarget: VoiceModeRenameTarget?
     @State var remoteRemovalProfile: RemoteDeviceProfile?
     @State var isRemoteRemovalPresented = false
     @State var buttonSourceProfile: RemoteDeviceProfile?

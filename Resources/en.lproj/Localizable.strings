@@ -1066,7 +1066,7 @@
 "connection.actions" = "Device actions";
 "connection.expanded" = "Expanded";
 "connection.collapsed" = "Collapsed";
-"connection.voice.toggle" = "Tap to Toggle";
+"connection.voice.toggle" = "Tap to Toggle (Press the voice button to start speaking, then press it again to finish.)";
 "connection.voice.unknown" = "Unknown";
 "connection.device.specifications" = "Device Specifications";
 "connection.device.firmware_version" = "Firmware version";

@@ -1068,7 +1068,7 @@
 "connection.actions" = "设备操作";
 "connection.expanded" = "已展开";
 "connection.collapsed" = "已折叠";
-"connection.voice.toggle" = "点按切换";
+"connection.voice.toggle" = "点按切换（点按语音键开始说话，再按一次结束输入）";
 "connection.voice.unknown" = "未知";
 "connection.device.specifications" = "设备技术参数";
 "connection.device.firmware_version" = "固件版本";

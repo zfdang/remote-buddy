@@ -5,6 +5,33 @@
 - 关于 macOS 操作系统本身的 7 层事件管线、`.cghidEventTap` 与 `.cgSessionEventTap` 的底层机制及第三方程序监听位置，请参阅 [macOS 按键事件全链路流转与 Hook / 注入点梳理](macos-key-event-pipeline.md)。
 - 本文聚焦 **Remote Buddy 自身对遥控器按键的业务与设备处理架构**，并补充与 Windows 版底层机制的差异对照，便于排查双倍触发、拦截失效、光标跳转、松手粘滞等实际问题。
 
+## 从「遥控器连接」查看按键来源
+
+在「遥控器连接」右侧的设备信息中，找到「按键接入方式」，点击行末的 **查看按键详情**，可以查看这台遥控器在本次连接中每个键的来源。比如，按住方向键时再按音量加，方向键可能显示「系统 HID」，音量加可能显示「蓝牙设备通知（GATT）」。两行各自显示收到的来源。**查看期间按键仍会执行原有动作。**
+
+| 详情里看到的来源 | 如何理解 |
+| --- | --- |
+| 系统 HID | 应用从 macOS 的 HID 接口收到报告。标准键可能同时有系统默认动作，能否独占该接口见下表。 |
+| 蓝牙设备通知（GATT） | 遥控器用厂商定义的蓝牙通知报告这个键。系统 HID 的独占状态不决定这条通道。 |
+| 蓝牙日志恢复 | 应用从已启用的蓝牙日志恢复通道接收了这个键。该功能默认关闭，需要用户手动安装描述文件并明确启用。打开详情不会开启日志读取。 |
+| 尚未检测到 | 本次连接还没收到该键可识别的按下报告。可以按一次确认，不能仅凭这行判断按键是否受支持。 |
+
+详情只在内存中保留每个按键已检测到的来源。同一键走过多条通道时会并列显示，不代表一次按键执行了多次。断开后清空这台设备的记录。语音键单独处理，不列入普通按键表。
+
+**怎样读连接页的摘要？** 普通按键的主来源有系统 HID 和蓝牙日志恢复两种，分别可能伴随电视控制键的 GATT 通知，常见组合有 4 种。把系统 HID 的访问方式也分开看，就有 6 种常见情况。连接初始化或切换通道时，摘要还可能显示尚未标注访问方式的 HID，或同时列出已打开的 HID 和日志恢复。要确认某个键实际走过哪条通道，请看详情。
+
+| 系统 HID 的访问方式 | 对按键的影响 | 需要做什么 |
+| --- | --- | --- |
+| 独占访问 | 应用接管这个 HID 接口的原始按键 | 通常无需处理 |
+| 监控模式，黄色信息图标 | 系统也可能响应按键。没有记录到独占请求失败，例如 T1 和 G10S Pro BT 需要保留飞鼠功能 | 点击信息图标了解影响。若功能正常，无需处理 |
+| 监控模式，黄色警告三角 | 本次独占请求失败，已回退到共享访问 | 点击黄色三角查看排查说明，按第 2.2 节排查后重新连接 |
+
+**G9N9N 的「电视控制键」指哪几个键？** [协议解析器](../Sources/RemoteBuddy/Remotes/Google/G9N9NProtocol.swift) 能识别电源、信源（右下角带箭头的键）、静音、音量加和音量减。只要收到其中一个键的 GATT 按下通知，摘要就会显示「电视控制键（GATT）」。其余四个键仍须分别确认。小米遥控器上标有 TV 的实体键是另一颗独立按键。
+
+**为什么 G9N9N 的 14 个按键都显示系统 HID，却没有语音键？** [A0、固件 26.2 的逐键实测](g9n9n-hardware-debugging.md#普通按键)中，14 个普通按键都能通过系统 HID 读取，包括音量、静音、电源和信源。支持解析厂商 GATT 通知不代表该设备必定使用它。
+
+同一台设备的[语音键实测](g9n9n-hardware-debugging.md#1-物理语音键默认固件行为htt-按住说话)显示，按住说话时，按下和松手分别触发 ATVV 开始收音和停止收音通知。应用在同一条蓝牙连接上通过 ATVV 控制特征（`AB5E0004`）接收通知，通过音频特征（`AB5E0003`）接收声音。系统 HID 的独占访问只描述 HID 接口。其他型号的触发方式可能不同，例如 G10S Pro BT 还支持通过 HID 搜索键事件请求开麦。
+
 ---
 
 ## 1. 全链路总览
@@ -18,7 +45,7 @@ flowchart TB
 
     B1 --> C{"设备打开模式<br/>(HIDRemoteMonitor.openDevice)"}
     C -->|"seize 成功"| C1["mode=seized (独占)<br/>macOS 收不到原始 HID 按键"]
-    C -->|"seize 失败或主动不独占"| C2["mode=monitored (旁听)<br/>macOS 也会同时收到原始按键"]
+    C -->|"seize 失败或主动不独占"| C2["mode=monitored (监控模式)<br/>macOS 也可能响应按键"]
 
     C1 --> D["解码为统一 RemoteButton + 按下/松开边沿<br/>(HIDRemoteMonitor.process)"]
     C2 --> D
@@ -41,21 +68,13 @@ flowchart TB
 
 ---
 
-## 2. 设备接入与打开模式：`seize`（独占）vs `monitored`（旁听）
+## 2. 系统 HID 的访问方式
 
-在 macOS 上，Remote Buddy 通过 IOKit 的 `IOHIDDeviceOpen(device, options)` 打开遥控器 HID 设备（`Sources/RemoteBuddy/Devices/HIDRemoteMonitor.DeviceMatching.swift`）：
+Remote Buddy 通过 IOKit 的 [`IOHIDDeviceOpen(device, options)`](../Sources/RemoteBuddy/Devices/HIDRemoteMonitor.DeviceMatching.swift) 打开遥控器的 HID 接口。型号决定是否尝试独占，最终状态取决于本次打开的结果。同型号的两台设备可能显示不同状态。
 
-- **`mode=seized`（独占，`kIOHIDOptionsTypeSeizeDevice`）**
-  - 向内核申请独占该 HID 设备。成功后，原始 HID 报告仅送达 Remote Buddy，**macOS 系统和其他应用完全收不到原始按键**。
-  - 所有按键（含普通键与系统音量/媒体键）都只走 Remote Buddy，不存在系统抢处理或双倍触发。
-- **`mode=monitored`（旁听，`kIOHIDOptionsTypeNone`）**
-  - 共享监听模式。Remote Buddy 读取原始 HID 报告的同时，**macOS 也会把同一个按键当成标准蓝牙键盘/媒体键处理**。
-  - 在该模式下，除明确放行给系统的「原生直通」按键外，Remote Buddy 必须依赖 `KeyboardEventSuppressor`（`CGEventTap`）在会话层把系统即将产生的原生事件吞掉，再注入映射动作。
-
-在「遥控器连接」右侧设备信息的「按键输入来源」中，系统 HID 会标注本次连接的「独占访问」或「非独占访问」。蓝牙已连接但尚未打开对应 HID 设备时，不标注访问方式。蓝牙日志恢复和电视控制键（GATT）等其他来源单独列出。G9N9N 的电视控制键包括电源、信源、静音、音量加和音量减。收到其中任一按键的 GATT 通知后，连接页就会标注该来源。
-
-- 黄色信息图标表示以非独占方式打开，未发生独占请求失败。例如 T1 和 G10S Pro BT 需要保留飞鼠功能。
-- 黄色警告三角表示本次独占请求失败，已回退到非独占访问。将鼠标停在三角或旁边的文字上，可根据系统返回的错误查看权限或设备占用排查步骤。仅凭这一状态无法确认冲突原因。
+- **独占访问**（`mode=seized`，`kIOHIDOptionsTypeSeizeDevice`）成功后，Remote Buddy 接管该接口的原始按键，系统不会再按原有键盘或媒体键处理这份输入。
+- **监控模式（非独占访问）**（`mode=monitored`，`kIOHIDOptionsTypeNone`）允许 macOS 同时处理它能识别的按键。除主动放行给系统的按键外，应用尝试通过 `KeyboardEventSuppressor` 拦截原生事件。部分系统音量事件可能仍会生效，详见第 6 节。
+- 已打开的探测设备也可能直接转为正式输入设备（`mode=probed`）。此时没有尝试独占，界面显示监控模式。
 
 ### 2.1 各型号遥控器的独占策略
 
@@ -64,18 +83,21 @@ flowchart TB
 | 遥控器系列 | `allowsHIDSeizure` | 默认打开策略 | 原因说明 |
 | :--- | :---: | :--- | :--- |
 | **Google Chromecast（G9N9N） / Streamer（GY3LE）** | `true` | 优先 `seize`，失败回退 `monitored` | 纯遥控器，无需向系统保留键盘或鼠标通道；部分专有键（YouTube / Netflix / Input / Star 等）走专属 HID 报告或 BLE GATT，系统本来也不识别 |
-| **小米（RC001 / RC003）** | `true` | 优先 `seize`，失败回退 `monitored` | 纯遥控器；`seize` 成功时所有按键均由 App 接管，不会透传给系统 |
+| **小米（RC001 / RC003）** | `true` | 优先 `seize`，失败回退 `monitored` | 独占成功后，由应用接管该 HID 接口的原始按键 |
 | **T1 遥控器** | `false` | 固定 `monitored` | 背面自带**全尺寸 QWERTY 键盘**和**飞鼠（Air Mouse）**，与正面遥控键共用同一 HID 设备；若独占整台设备，背面打字与飞鼠会全部失效 |
 | **G10S Pro BT** | `false` | 固定 `monitored` | 自带**飞鼠（Air Mouse，Report 4 直通）**并挂在同一 HID 设备上；若独占整台设备，飞鼠光标与点击会失效 |
 
 ### 2.2 为什么 `seize` 会失败？
 
-即使 `allowsHIDSeizure == true`，调用 `IOHIDDeviceOpen(device, kIOHIDOptionsTypeSeizeDevice)` 仍可能返回非 `kIOReturnSuccess`，常见错误码：
+独占请求失败后，`HIDRemoteMonitor.openDevice` 会尝试共享打开。共享打开成功时，日志会记录 `HID CONNECTED mode=monitored` 和 `seize_error_code`。如果共享打开也失败，就没有可用的 HID 访问方式。
 
-- **`kIOReturnNotPrivileged`（`-536870207`，`0xe00002c1`）** 表示系统拒绝了独占请求。[#574](https://github.com/zfdang/remote-buddy/issues/574) 中的常规输入权限检查均已通过，仅凭此错误码还无法确定被拒绝的具体原因。
-- **`kIOReturnExclusiveAccess`**：设备已被 Karabiner-Elements 等其他底层工具独占。
+| 系统返回值 | 建议检查 |
+| --- | --- |
+| `kIOReturnNotPrivileged` 或 `kIOReturnNotPermitted` | macOS 拒绝独占请求。先在「系统设置 → 隐私与安全性 → [输入监控](https://support.apple.com/zh-cn/guide/mac-help/mchl4cedafb6/mac)」检查遥控搭子的权限。已允许时再排查设备占用。 |
+| `kIOReturnExclusiveAccess` 或 `kIOReturnBusy` | 设备忙或已被占用。若使用 Karabiner-Elements，可在 [Devices](https://karabiner-elements.pqrs.org/docs/manual/configuration/configure-devices/) 中暂停对该遥控器的改键，再重新连接。错误码无法指出具体进程。 |
+| 其他错误 | 记录错误码和设备型号，检查其他改键工具，重新连接后对比访问方式。 |
 
-`seize` 失败后，`HIDRemoteMonitor.openDevice` 会自动降级用 `kIOHIDOptionsTypeNone` 打开，进入 `mode=monitored`，并在日志中记录 `HID CONNECTED mode=monitored seize_error_domain=io_return seize_error_code=...`。
+以 [#574](https://github.com/zfdang/remote-buddy/issues/574) 的小米 RC003 为例，三项常规权限检查均通过，但独占请求返回 `kIOReturnNotPrivileged`（`-536870207`，`0xe00002c1`）。这能确认该次请求被拒绝，无法据此确定是哪款软件造成冲突，也无法判断同一台设备是否间歇性失败。
 
 ---
 
@@ -150,8 +172,9 @@ flowchart TB
    - 对非合成事件提取 `RemoteNativeEvent`（键盘键码或经 `SystemKeyEventDecoder` 解析的 `NSSystemDefined` subtype 8 `data1`），与 `arm` 写入的 `pendingEvents`（180 ms 有效期）及 `suppressedDowns` 匹配；命中则返回 `nil` 吞掉事件，并记录 `HID FILTER suppressed`。
 3. **已知限制（参考 Issue #574）**：
    - 在 `mode=monitored` 下，普通键盘键（如方向键 `key126`、回车 `key36`、Home `key115` 等）可被 `.cgSessionEventTap` 正常吞掉。
-   - [#574](https://github.com/zfdang/remote-buddy/issues/574) 中，RC003 在监听模式下仍触发了系统音量调节，日志未显示过滤器拦截 `sys0` / `sys1`。此时再注入一次音量键会让单击调节两格。
+   - [#574](https://github.com/zfdang/remote-buddy/issues/574) 中，RC003 在监控模式下仍触发了系统音量调节，日志未显示过滤器拦截 `sys0` / `sys1`。此时再注入一次音量键会让单击调节两格。
    - 对符合第 4.2 节条件的音量键，按下、长按连发和松开均交由 macOS 处理。独占设备仍由应用发送音量动作。改键或配置独立手势后仍依赖事件过滤，系统原生音量动作可能同时生效。
+   - 验证时，先在详情确认音量键来源为系统 HID。在监控模式下恢复默认映射，短按一次应只调一格，日志应出现 `HID NATIVE PASSTHROUGH button=volume_up` 或 `volume_down`。再长按并松手，检查系统连发是否停止。
 
 ---
 
@@ -181,7 +204,7 @@ flowchart TB
 | **拦截粒度** | 整设备级（`seize` 会一并截断同设备的飞鼠/背面键盘） | 报告/按键级（驱动可只吞改键报告，同时把飞鼠或未映射按键原样放行给系统） |
 | **原生直通（`NativePassthrough`）** | `mode=monitored` 下的必要机制：避免既没拦住又重复注入 | 驱动层已精确决定吞/放行，应用层不需要该分支 |
 | **直接透传（`DirectPassthrough`）** | 方向键 + OK 截断后由 App 发 `KeyDown` + 定时器连发 + `KeyUp` | 与 macOS 对齐（`MainViewModel.DirectPassthrough.cs`） |
-| **系统音量键隔离** | `seize` 成功时完全隔离；监听模式下若系统音量键未被拦截，默认映射通过原生直通避免重复注入 | 驱动层直接吞掉原始 HID 报告，不存在漏给系统导致的双倍调节 |
+| **系统音量键隔离** | `seize` 成功时完全隔离；监控模式下若系统音量键未被拦截，默认映射通过原生直通避免重复注入 | 驱动层直接吞掉原始 HID 报告，不存在漏给系统导致的双倍调节 |
 
 ---
 

@@ -498,15 +498,12 @@ extension SettingsView {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize()
-            let accessHelp = access.map { localization.text(Self.hidAccessHelpKey(for: $0)) }
-            if let access, access.isNonExclusive, let accessHelp {
-                Image(systemName: access.seizeFailed ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.black, .yellow)
-                    .frame(width: 18, height: 18)
-                    .contentShape(Rectangle())
-                    .help(accessHelp)
-                    .accessibilityLabel(Text(accessHelp))
+            if let access, access.isNonExclusive {
+                ConnectionInputHelpButton(
+                    title: localization.text("connection.hid.monitored"),
+                    message: localization.text(Self.hidAccessHelpKey(for: access)),
+                    isWarning: access.seizeFailed
+                )
             }
             let value = sources.isEmpty
                 ? localization.text(model.isRemoteConnected(profile.id) ? "connection.sources.unseen" : "remote.device.disconnected")
@@ -515,12 +512,12 @@ extension SettingsView {
                 .font(.system(size: 12, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-                .help(accessHelp ?? value)
             if isBluetoothLogInactive {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .help(localization.text("connection.g9n9n.btle_log_inactive_warning"))
+                ConnectionInputHelpButton(
+                    title: localization.text("connection.hid.log_recovery"),
+                    message: localization.text("connection.g9n9n.btle_log_inactive_warning"),
+                    isWarning: true
+                )
             }
             Spacer(minLength: 0)
             Button(localization.text("connection.sources.details")) {
@@ -677,5 +674,37 @@ private struct ConnectionSubtleDestructiveButton: View {
         .opacity(isDisabled ? 0.45 : 1)
         .disabled(isDisabled)
         .onHover { isHovered = $0 }
+    }
+}
+
+private struct ConnectionInputHelpButton: View {
+    let title: String
+    let message: String
+    let isWarning: Bool
+    @State private var isPresented = false
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            Image(systemName: isWarning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.black, .yellow)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(message))
+        .popover(isPresented: $isPresented) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.headline)
+                Text(message)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(width: 300, alignment: .leading)
+            .padding()
+        }
     }
 }

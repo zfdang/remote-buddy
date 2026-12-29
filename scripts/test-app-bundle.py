@@ -43,13 +43,15 @@ class AppBundleTests(unittest.TestCase):
         self.script(self.toolbin / 'lipo', 'cp "$2" "${@: -1}"\n')
         self.script(self.toolbin / 'otool', "printf 'cmd LC_RPATH\\npath @executable_path/../Frameworks\\n'\n")
         self.script(self.toolbin / 'codesign', '[[ "${BUDDY_BUILD_FIXTURE_FAIL_SIGN:-0}" != 1 ]]\n')
+        self.strip_log = self.root / 'strip-calls.log'
+        self.script(self.toolbin / 'strip', 'printf "%s\\n" "$*" >> "$BUDDY_BUILD_FIXTURE_STRIP_LOG"\n')
         self.app = self.root / 'dist/Remote Buddy.app'
 
     def script(self, path, body):
         path.write_text('#!/bin/bash\nset -euo pipefail\n' + body)
         path.chmod(0o755)
 
-    def build(self, fail_sign=False):
+    def build(self, fail_sign=False, configuration=None):
         # CI exposes a job-level APP_BUILD_SCRATCH_PATH pointing at the runner workspace.
         # Inheriting it makes build-app.sh verify the CI's pre-populated Sparkle checkout
         # against this fixture root, where Package.resolved is not copied. Isolate the
@@ -59,9 +61,12 @@ class AppBundleTests(unittest.TestCase):
         env.update({
             'PATH': str(self.toolbin) + os.pathsep + os.environ['PATH'],
             'BUDDY_BUILD_FIXTURE_BIN': str(self.compilerbin),
+            'BUDDY_BUILD_FIXTURE_STRIP_LOG': str(self.strip_log),
             'BUILD_ARCH': 'arm64',
             'BUDDY_BUILD_FIXTURE_FAIL_SIGN': '1' if fail_sign else '0',
         })
+        if configuration is not None:
+            env['CONFIGURATION'] = configuration
         return subprocess.run(['bash', 'scripts/build-app.sh'], cwd=self.root,
             env=env, capture_output=True, text=True)
 
@@ -170,6 +175,19 @@ class AppBundleTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('No onboarding sources found', result.stderr)
         self.assertEqual(marker.read_text(), 'keep previous build')
+
+    def test_release_build_strips_local_symbols_and_debug_skips_strip(self):
+        result = self.build()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.strip_log.read_text().splitlines()
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[0].startswith('-x ') and calls[0].endswith('/Contents/MacOS/RemoteBuddy'))
+        self.assertTrue(calls[1].startswith('-x ') and calls[1].endswith('/Contents/MacOS/ClipboardSnapshotService'))
+
+        self.strip_log.unlink()
+        debug_result = self.build(configuration='debug')
+        self.assertEqual(debug_result.returncode, 0, debug_result.stderr)
+        self.assertFalse(self.strip_log.exists())
 
 if __name__ == '__main__':
     unittest.main()

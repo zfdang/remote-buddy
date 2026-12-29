@@ -66,6 +66,10 @@ if [[ -n "${RELEASE_BUNDLE_VERSION:-}" ]]; then
 fi
 /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://remote.zfdang.com/appcast-$RELEASE_ARCH_LABEL.xml" "$app/Contents/Info.plist"
 python3 scripts/verify-onboarding-resources.py "$app/Contents/Resources"
+if [[ "$configuration" == "release" ]]; then
+    strip -x "$app/Contents/MacOS/RemoteBuddy"
+    strip -x "$clipboard_service/MacOS/ClipboardSnapshotService"
+fi
 "$root/scripts/sign-bundle.sh" "$app"
 # Publish only after the fresh bundle passes resource validation and signing.
 # Failed builds leave the previous usable app untouched.

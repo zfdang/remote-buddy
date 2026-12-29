@@ -50,6 +50,7 @@ with open(path, 'wb') as f:
 PY
 pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --identifier com.zfdang.remote-buddy.installer --version "$RELEASE_PACKAGE_VERSION" \
+    --min-os-version 14.0 --compression latest \
     --scripts "$work/scripts" --install-location / \
     "$work/component.pkg"
 "$root/scripts/build-installer-product.sh" "$work/component.pkg" \

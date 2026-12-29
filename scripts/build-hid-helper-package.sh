@@ -40,7 +40,8 @@ with open(path, 'wb') as f:
 PY
 pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --identifier com.zfdang.remote-buddy.hid-helper.installer \
-    --version "$version" --scripts "$work/scripts" --install-location / \
+    --version "$version" --min-os-version 14.0 --compression latest \
+    --scripts "$work/scripts" --install-location / \
     "$work/component.pkg"
 pkgutil --expand "$work/component.pkg" "$work/expanded"
 python3 - "$work/expanded/PackageInfo" <<'PYTHON'

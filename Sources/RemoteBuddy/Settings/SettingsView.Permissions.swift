@@ -111,6 +111,16 @@ extension SettingsView {
                             NSWorkspace.shared.open(AppLinks.downloads(for: localization.locale))
                         }
                         .compatibilityButtonStyle(.standard)
+                    } else if case .ready = status {
+                        Button(localization.text("permission.action.open_settings")) {
+                            let urlString = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+                            if inputMonitoringGranted, let url = URL(string: urlString) {
+                                NSWorkspace.shared.open(url)
+                            } else {
+                                openSettingsURL(urlString)
+                            }
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
                 }
                 if case .needsInputMonitoring = status {

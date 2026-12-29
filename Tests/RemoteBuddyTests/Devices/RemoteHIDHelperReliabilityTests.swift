@@ -650,4 +650,102 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(await waitUntil { !client.isConnectedForTesting })
         #expect(transport.connections.first?.invalidated == true)
     }
+
+    @MainActor @Test func probeSuccessOnAnotherInterfaceDoesNotCancelPendingRetry() {
+        // Order 1: interface A fails first, then interface B succeeds.
+        let settings1 = AppSettings(defaults: EphemeralUserDefaults())
+        let scheduler1 = ControlledTestScheduler()
+        let monitor1 = HIDRemoteMonitor(
+            settings: settings1,
+            scheduler: scheduler1,
+            diagnosticLogger: { _ in }
+        )
+        var retryFired1 = 0
+        monitor1.helperReconnectHandler = { retryFired1 += 1 }
+        monitor1.recordProbeTransientFailure(entryID: 0xA)
+        #expect(monitor1.pendingProbeRetryEntryIDs == [0xA])
+        #expect(monitor1.helperReconnectAttempts == 1)
+        #expect(scheduler1.activeCount == 1)
+
+        monitor1.recordProbeSuccess(entryID: 0xB)
+        #expect(monitor1.pendingProbeRetryEntryIDs == [0xA])
+        #expect(monitor1.helperReconnectAttempts == 1)
+        #expect(scheduler1.activeCount == 1)
+
+        scheduler1.advance(to: 500)
+        #expect(retryFired1 == 1)
+
+        monitor1.recordProbeSuccess(entryID: 0xA)
+        #expect(monitor1.pendingProbeRetryEntryIDs.isEmpty)
+        #expect(monitor1.helperReconnectAttempts == 0)
+
+        // Order 2: interface B succeeds first, then interface A fails.
+        let settings2 = AppSettings(defaults: EphemeralUserDefaults())
+        let scheduler2 = ControlledTestScheduler()
+        let monitor2 = HIDRemoteMonitor(
+            settings: settings2,
+            scheduler: scheduler2,
+            diagnosticLogger: { _ in }
+        )
+        var retryFired2 = 0
+        monitor2.helperReconnectHandler = { retryFired2 += 1 }
+        monitor2.recordProbeSuccess(entryID: 0xB)
+        #expect(monitor2.pendingProbeRetryEntryIDs.isEmpty)
+        #expect(monitor2.helperReconnectAttempts == 0)
+
+        monitor2.recordProbeTransientFailure(entryID: 0xA)
+        #expect(monitor2.pendingProbeRetryEntryIDs == [0xA])
+        #expect(monitor2.helperReconnectAttempts == 1)
+        #expect(scheduler2.activeCount == 1)
+
+        scheduler2.advance(to: 500)
+        #expect(retryFired2 == 1)
+
+        monitor2.recordProbeSuccess(entryID: 0xA)
+        #expect(monitor2.pendingProbeRetryEntryIDs.isEmpty)
+        #expect(monitor2.helperReconnectAttempts == 0)
+    }
+
+    @Test func discoveryFallbackRestoresAllRemainingProbeCandidatesWhileTargetedTriesOneAtATime() {
+        struct MockCandidate: Equatable {
+            let entryID: UInt64
+            let eligible: Bool
+        }
+        let candidates = [
+            MockCandidate(entryID: 0xA, eligible: true),
+            MockCandidate(entryID: 0xB, eligible: true),
+            MockCandidate(entryID: 0xC, eligible: true),
+            MockCandidate(entryID: 0xD, eligible: false),
+        ]
+
+        let discoveryResult = HIDRemoteMonitor.fallbackCandidatesToAttempt(
+            candidates: candidates,
+            entryID: \.entryID,
+            failed: [0xA],
+            isEligible: \.eligible,
+            isDiscovery: true
+        )
+        #expect(discoveryResult == [
+            MockCandidate(entryID: 0xB, eligible: true),
+            MockCandidate(entryID: 0xC, eligible: true),
+        ])
+
+        let targetedFirst = HIDRemoteMonitor.fallbackCandidatesToAttempt(
+            candidates: candidates,
+            entryID: \.entryID,
+            failed: [0xA],
+            isEligible: \.eligible,
+            isDiscovery: false
+        )
+        #expect(targetedFirst == [MockCandidate(entryID: 0xB, eligible: true)])
+
+        let targetedAfterBFails = HIDRemoteMonitor.fallbackCandidatesToAttempt(
+            candidates: candidates,
+            entryID: \.entryID,
+            failed: [0xA, 0xB],
+            isEligible: \.eligible,
+            isDiscovery: false
+        )
+        #expect(targetedAfterBFails == [MockCandidate(entryID: 0xC, eligible: true)])
+    }
 }

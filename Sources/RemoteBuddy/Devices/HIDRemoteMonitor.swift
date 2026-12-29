@@ -313,6 +313,7 @@ final class HIDRemoteMonitor {
     }
     var pendingDiscoveryPromotion: PendingDiscoveryPromotion?
     var failedActivationEntryIDs = Set<UInt64>()
+    var pendingProbeRetryEntryIDs = Set<UInt64>()
     var probedHelperSessions: [UInt64: (device: IOHIDDevice, token: String)] = [:]
     var helperReconnectTask: HIDRemoteScheduledTask?
     var helperReconnectAttempts = 0
@@ -670,6 +671,7 @@ final class HIDRemoteMonitor {
         pendingActivateFingerprint = nil
         pendingDiscoveryPromotion = nil
         failedActivationEntryIDs.removeAll()
+        pendingProbeRetryEntryIDs.removeAll()
         activeDevice = nil
         activeDeviceFamily = nil
         deviceFingerprint = nil

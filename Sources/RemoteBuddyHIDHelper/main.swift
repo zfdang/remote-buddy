@@ -4,8 +4,20 @@ import IOKit
 import IOKit.hid
 import os
 import RemoteHIDHelperSupport
+import SystemConfiguration
 
 private let logger = Logger(subsystem: RemoteHIDHelper.helperBundleIdentifier, category: "daemon")
+
+private func isActiveConsoleUser(_ uid: uid_t) -> Bool {
+    var consoleUID: uid_t = 0
+    guard let name = SCDynamicStoreCopyConsoleUser(nil, &consoleUID, nil) as String?,
+          !name.isEmpty,
+          name != "loginwindow"
+    else {
+        return false
+    }
+    return consoleUID == uid
+}
 
 private func intProperty(_ device: IOHIDDevice, _ key: String) -> Int? {
     (IOHIDDeviceGetProperty(device, key as CFString) as? NSNumber)?.intValue
@@ -54,7 +66,7 @@ private func makeInterfaceInfo(for device: IOHIDDevice) -> RemoteHIDHelper.Inter
     )
 }
 
-private func enumerateAllowedDevices() -> [(device: IOHIDDevice, info: RemoteHIDHelper.InterfaceInfo)] {
+private func enumerateAllHIDDevices() -> [(device: IOHIDDevice, info: RemoteHIDHelper.InterfaceInfo)] {
     let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     IOHIDManagerSetDeviceMatching(manager, nil)
     guard let cfSet = IOHIDManagerCopyDevices(manager) else {
@@ -70,16 +82,20 @@ private func enumerateAllowedDevices() -> [(device: IOHIDDevice, info: RemoteHID
         guard let ptr else { continue }
         let device = Unmanaged<IOHIDDevice>.fromOpaque(ptr).takeUnretainedValue()
         let info = makeInterfaceInfo(for: device)
-        if RemoteHIDHelper.isAllowedDevice(
-            vendorID: info.vendorID,
-            productID: info.productID,
-            transport: info.transport
-        ) {
-            result.append((device, info))
-        }
+        result.append((device, info))
     }
     result.sort { $0.info.entryID < $1.info.entryID }
     return result
+}
+
+private func enumerateAllowedDevices() -> [(device: IOHIDDevice, info: RemoteHIDHelper.InterfaceInfo)] {
+    enumerateAllHIDDevices().filter {
+        RemoteHIDHelper.isAllowedDevice(
+            vendorID: $0.info.vendorID,
+            productID: $0.info.productID,
+            transport: $0.info.transport
+        )
+    }
 }
 
 private func currentPingResponse() -> RemoteHIDHelper.PingResponse {
@@ -255,19 +271,35 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
     func openInterface(
         entryID: UInt64,
         exclusive: Bool,
+        authorizedCustomVendorID: Int,
+        authorizedCustomProductID: Int,
         sessionToken: String,
         withReply reply: @escaping (Data?) -> Void
     ) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let access = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
-            guard let match = enumerateAllowedDevices().first(where: { $0.info.entryID == entryID }) else {
+            if let connection = self.connection, !isActiveConsoleUser(connection.effectiveUserIdentifier) {
+                logger.notice(
+                    "Rejected openInterface for inactive console user uid=\(connection.effectiveUserIdentifier)"
+                )
+                let resp = RemoteHIDHelper.OpenResponse(
+                    entryID: entryID,
+                    exclusive: exclusive,
+                    status: kIOReturnNotPrivileged,
+                    listenAccessRaw: access.rawValue,
+                    message: "inactive_console_user"
+                )
+                reply(RemoteHIDHelper.encode(resp))
+                return
+            }
+            guard let match = enumerateAllHIDDevices().first(where: { $0.info.entryID == entryID }) else {
                 let resp = RemoteHIDHelper.OpenResponse(
                     entryID: entryID,
                     exclusive: exclusive,
                     status: kIOReturnNoDevice,
                     listenAccessRaw: access.rawValue,
-                    message: "device_not_found_or_not_allowed"
+                    message: "device_not_found"
                 )
                 reply(RemoteHIDHelper.encode(resp))
                 return
@@ -275,14 +307,19 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
             guard RemoteHIDHelper.isAllowedDevice(
                 vendorID: match.info.vendorID,
                 productID: match.info.productID,
-                transport: match.info.transport
+                transport: match.info.transport,
+                authorizedCustomVendorID: authorizedCustomVendorID,
+                authorizedCustomProductID: authorizedCustomProductID
             ) else {
+                logger.notice(
+                    "Rejected openInterface entry_id=\(entryID, format: .hex) reason=device_not_in_allowlist vid=\(UInt32(truncatingIfNeeded: match.info.vendorID), format: .hex) pid=\(UInt32(truncatingIfNeeded: match.info.productID), format: .hex)"
+                )
                 let resp = RemoteHIDHelper.OpenResponse(
                     entryID: entryID,
                     exclusive: exclusive,
                     status: kIOReturnNotPrivileged,
                     listenAccessRaw: access.rawValue,
-                    message: "device_blocked"
+                    message: "device_not_in_allowlist"
                 )
                 reply(RemoteHIDHelper.encode(resp))
                 return
@@ -387,6 +424,10 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate {
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         guard let clientRequirement else {
             logger.error("missing leaf signing certificate; refusing XPC connection")
+            return false
+        }
+        guard isActiveConsoleUser(connection.effectiveUserIdentifier) else {
+            logger.notice("Refusing XPC connection from inactive console user uid=\(connection.effectiveUserIdentifier) pid=\(connection.processIdentifier)")
             return false
         }
         connection.setCodeSigningRequirement(clientRequirement)

@@ -290,6 +290,7 @@ final class HIDRemoteMonitor {
     }
 
     var activeDevice: IOHIDDevice?
+    var activeDeviceFamily: RemoteProtocolFamily?
     var probedDevices: [IOHIDDevice] = []
     let helperClient: RemoteHIDHelperClient
     let airMouseForwarder = AirMouseEventForwarder()
@@ -298,6 +299,9 @@ final class HIDRemoteMonitor {
     var pendingActivateEntryID: UInt64?
     var pendingActivateToken: String?
     var probedHelperSessions: [UInt64: (device: IOHIDDevice, token: String)] = [:]
+    var helperReconnectTask: HIDRemoteScheduledTask?
+    var helperReconnectAttempts = 0
+    var helperReconnectHandler: (() -> Void)?
     var cachedDeviceMetadata: [ObjectIdentifier: CachedDeviceMetadata] = [:]
     var deviceFingerprint: String?
     var profileID: UUID?
@@ -628,6 +632,9 @@ final class HIDRemoteMonitor {
         if hasIOKitResources {
             diagnosticLogger("HID TEARDOWN phase=begin devices=\(closingDeviceCount) manager=\(manager != nil)")
         }
+        helperReconnectTask?.cancel()
+        helperReconnectTask = nil
+        helperReconnectAttempts = 0
         airMouseForwarder.releaseAllButtons()
         for (entryID, session) in probedHelperSessions {
             helperClient.releaseInterface(entryID: entryID, sessionToken: session.token)
@@ -646,6 +653,7 @@ final class HIDRemoteMonitor {
         pendingActivateEntryID = nil
         pendingActivateToken = nil
         activeDevice = nil
+        activeDeviceFamily = nil
         deviceFingerprint = nil
         deviceAccessMode = nil
         guard let manager else { return }

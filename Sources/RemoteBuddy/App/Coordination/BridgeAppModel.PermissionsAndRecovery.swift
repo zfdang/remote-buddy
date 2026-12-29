@@ -116,15 +116,34 @@ extension BridgeAppModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
     }
 
-    func refreshHIDHelperStatus(restartIfDenied: Bool = false) {
+    nonisolated static func shouldPromptHIDHelperSetupOnLaunch(
+        isOnboardingComplete: Bool,
+        hasConfiguredRemotes: Bool,
+        status: RemoteHIDHelperStatus
+    ) -> Bool {
+        guard isOnboardingComplete, hasConfiguredRemotes else { return false }
+        switch status {
+        case .needsInputMonitoring, .notInstalled, .protocolMismatch:
+            return true
+        case .unknown, .unsignedBuild, .unreachable, .ready:
+            return false
+        }
+    }
+
+    func refreshHIDHelperStatus(
+        restartIfDenied: Bool = false,
+        forceRestart: Bool = false,
+        onResolved: (@MainActor (RemoteHIDHelperStatus) -> Void)? = nil
+    ) {
         let previous = hidHelperStatus
-        RemoteHIDHelperClient.shared.refreshStatus(restartIfDenied: restartIfDenied) { [weak self] status in
+        RemoteHIDHelperClient.shared.refreshStatus(restartIfDenied: restartIfDenied, forceRestart: forceRestart) { [weak self] status in
             guard let self else { return }
             self.hidHelperStatus = status
             if status.isReady, previous != .unknown, !previous.isReady, self.started {
                 AppLogger.shared.write("HID HELPER transitioned_ready=true recovery=apply_settings")
-                self.applyHIDSettings()
+                self.applyHIDSettings(forceRestartMonitors: true)
             }
+            onResolved?(status)
         }
     }
 

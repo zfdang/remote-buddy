@@ -11,6 +11,8 @@ public protocol RemoteHIDHelperService {
     func openInterface(
         entryID: UInt64,
         exclusive: Bool,
+        authorizedCustomVendorID: Int,
+        authorizedCustomProductID: Int,
         sessionToken: String,
         withReply reply: @escaping (Data?) -> Void
     )
@@ -35,7 +37,7 @@ public enum RemoteHIDHelper {
     public static let machServiceName = "com.zfdang.remote-buddy.hid-helper"
     public static let helperBundleIdentifier = "com.zfdang.remote-buddy.hid-helper"
     public static let mainAppBundleIdentifier = "com.zfdang.remote-buddy"
-    public static let protocolVersion = 2
+    public static let protocolVersion = 3
     public static let installedHelperBundlePath =
         "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"
     public static let installedLaunchDaemonPlistPath =
@@ -144,15 +146,59 @@ public enum RemoteHIDHelper {
         }
     }
 
-    public static func isAllowedDevice(vendorID: Int, productID: Int, transport: String) -> Bool {
-        if vendorID == 0x05AC || vendorID == 0x004C {
+    public struct SequenceTracker: Sendable {
+        public enum Verdict: Equatable, Sendable {
+            case accept
+            case stale
+            case gap(expected: UInt64, actual: UInt64)
+        }
+
+        public private(set) var lastSequence: UInt64 = 0
+
+        public init() {}
+
+        public mutating func observe(_ sequence: UInt64) -> Verdict {
+            guard sequence != 0 else { return .stale }
+            if lastSequence == 0 {
+                lastSequence = sequence
+                return .accept
+            }
+            if sequence <= lastSequence {
+                return .stale
+            }
+            let expected = lastSequence + 1
+            if sequence == expected {
+                lastSequence = sequence
+                return .accept
+            }
+            return .gap(expected: expected, actual: sequence)
+        }
+    }
+
+    public static func isAllowedDevice(
+        vendorID: Int,
+        productID: Int,
+        transport: String,
+        authorizedCustomVendorID: Int = 0,
+        authorizedCustomProductID: Int = 0
+    ) -> Bool {
+        if vendorID == 0 || vendorID == 0x05AC || vendorID == 0x004C {
             return false
         }
         let upperTransport = transport.uppercased()
         if upperTransport == "SPI" || upperTransport == "FIFO" || upperTransport == "AID" {
             return false
         }
-        return allowlistedDevices.contains { $0.vendorID == vendorID && $0.productID == productID }
+        if allowlistedDevices.contains(where: { $0.vendorID == vendorID && $0.productID == productID }) {
+            return true
+        }
+        if authorizedCustomVendorID != 0,
+           vendorID == authorizedCustomVendorID,
+           productID == authorizedCustomProductID,
+           transport.caseInsensitiveCompare("Bluetooth Low Energy") == .orderedSame {
+            return true
+        }
+        return false
     }
 
     public static func codeSigningRequirement(

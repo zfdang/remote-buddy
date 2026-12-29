@@ -226,6 +226,19 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
         ) {
             model.startIfNeeded()
         }
+        if !AppLogger.isTestProcess(), !SettingsVisualRenderingPolicy.isScreenshotHarness {
+            model.refreshHIDHelperStatus(restartIfDenied: false) { [weak self] status in
+                guard let self else { return }
+                guard BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                    isOnboardingComplete: self.model.settings.isOnboardingComplete,
+                    hasConfiguredRemotes: !self.model.settings.remoteDeviceProfiles.isEmpty,
+                    status: status
+                ) else { return }
+                AppLogger.shared.write("UI HID_HELPER_PROMPT reason=startup_setup_required")
+                self.model.requestedSettingsSection = .permissions
+                self.showSettings()
+            }
+        }
         if model.settings.isOnboardingComplete,
            BridgeAppModel.shouldRecoverHIDAfterCompletedUpdate(
             completedUpdate: completedUpdate

@@ -74,7 +74,7 @@ extension SettingsView {
                     }
                     Spacer()
                     Button(localization.text("settings.hid_helper.refresh")) {
-                        model.refreshHIDHelperStatus(restartIfDenied: true)
+                        model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
                     }
                     .compatibilityButtonStyle(.standard)
                 }

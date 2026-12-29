@@ -277,6 +277,8 @@ enum RemoteHIDHelperProbeCLI {
                     service.openInterface(
                         entryID: target.entryID,
                         exclusive: true,
+                        authorizedCustomVendorID: 0,
+                        authorizedCustomProductID: 0,
                         sessionToken: sessionToken,
                         withReply: $0
                     )

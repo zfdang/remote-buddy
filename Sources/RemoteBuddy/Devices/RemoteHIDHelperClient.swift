@@ -43,9 +43,12 @@ final class RemoteHIDHelperClient {
 
     private struct SessionHandlers {
         let sessionToken: String
-        let onReport: @MainActor (UInt32, Data, UInt64) -> Void
-        let onDisconnect: @MainActor () -> Void
+        var sequenceTracker = RemoteHIDHelper.SequenceTracker()
+        var onReport: @MainActor (UInt32, Data, UInt64) -> Void
+        var onDisconnect: @MainActor () -> Void
     }
+
+    static let automaticRestartCooldown: TimeInterval = 6.0
 
     private final class Receiver: NSObject, RemoteHIDHelperClientProtocolBox, @unchecked Sendable {
         weak var owner: RemoteHIDHelperClient?
@@ -63,6 +66,7 @@ final class RemoteHIDHelperClient {
                 self?.owner?.handleReport(
                     entryID: entryID,
                     sessionToken: sessionToken,
+                    sequence: sequence,
                     reportID: reportID,
                     data: capturedData,
                     monotonicNanos: monotonicNanos
@@ -80,6 +84,7 @@ final class RemoteHIDHelperClient {
     private var connection: NSXPCConnection?
     private var receiver: Receiver?
     private var sessions: [UInt64: SessionHandlers] = [:]
+    private var lastRestartAttemptAt: Date?
 
     private init() {}
 
@@ -90,12 +95,44 @@ final class RemoteHIDHelperClient {
     private func handleReport(
         entryID: UInt64,
         sessionToken: String,
+        sequence: UInt64,
         reportID: UInt32,
         data: Data,
         monotonicNanos: UInt64
     ) {
-        guard let session = sessions[entryID], session.sessionToken == sessionToken else { return }
-        session.onReport(reportID, data, monotonicNanos)
+        guard var session = sessions[entryID], session.sessionToken == sessionToken else { return }
+        switch session.sequenceTracker.observe(sequence) {
+        case .accept:
+            sessions[entryID] = session
+            session.onReport(reportID, data, monotonicNanos)
+        case .stale:
+            AppLogger.shared.write(
+                "HID HELPER stale_report entry_id=\(String(format: "0x%llx", entryID)) " +
+                    "seq=\(sequence) last=\(session.sequenceTracker.lastSequence)"
+            )
+        case let .gap(expected, actual):
+            AppLogger.shared.write(
+                "HID HELPER sequence_gap entry_id=\(String(format: "0x%llx", entryID)) " +
+                    "expected=\(expected) actual=\(actual)"
+            )
+            sessions.removeValue(forKey: entryID)
+            if let (_, service) = connectIfNeeded() {
+                service.releaseInterface(entryID: entryID) { _ in }
+            }
+            session.onDisconnect()
+        }
+    }
+
+    func updateSessionHandlers(
+        entryID: UInt64,
+        sessionToken: String,
+        onReport: @escaping @MainActor (UInt32, Data, UInt64) -> Void,
+        onDisconnect: @escaping @MainActor () -> Void
+    ) {
+        guard var session = sessions[entryID], session.sessionToken == sessionToken else { return }
+        session.onReport = onReport
+        session.onDisconnect = onDisconnect
+        sessions[entryID] = session
     }
 
     private func handleDisconnect(entryID: UInt64, sessionToken: String) {
@@ -200,6 +237,7 @@ final class RemoteHIDHelperClient {
 
     func refreshStatus(
         restartIfDenied: Bool = false,
+        forceRestart: Bool = false,
         completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
     ) {
         if let preflight = preflightFailureStatus() {
@@ -222,8 +260,15 @@ final class RemoteHIDHelperClient {
                 guard let self else { return }
                 let status = self.mapPingToStatus(data)
                 if restartIfDenied, case .needsInputMonitoring = status {
-                    self.restartAndReping(completion: completion)
-                    return
+                    let now = Date()
+                    let cooldownElapsed = self.lastRestartAttemptAt.map {
+                        now.timeIntervalSince($0) >= Self.automaticRestartCooldown
+                    } ?? true
+                    if forceRestart || cooldownElapsed {
+                        self.lastRestartAttemptAt = now
+                        self.restartAndReping(completion: completion)
+                        return
+                    }
                 }
                 completion(status)
             }
@@ -270,6 +315,8 @@ final class RemoteHIDHelperClient {
     func openInterface(
         entryID: UInt64,
         exclusive: Bool,
+        authorizedCustomVendorID: Int = 0,
+        authorizedCustomProductID: Int = 0,
         sessionToken: String,
         onReport: @escaping @MainActor (UInt32, Data, UInt64) -> Void,
         onDisconnect: @escaping @MainActor () -> Void,
@@ -298,7 +345,13 @@ final class RemoteHIDHelperClient {
             onReport: onReport,
             onDisconnect: onDisconnect
         )
-        service.openInterface(entryID: entryID, exclusive: exclusive, sessionToken: sessionToken) { [weak self] data in
+        service.openInterface(
+            entryID: entryID,
+            exclusive: exclusive,
+            authorizedCustomVendorID: authorizedCustomVendorID,
+            authorizedCustomProductID: authorizedCustomProductID,
+            sessionToken: sessionToken
+        ) { [weak self] data in
             if answered.withLock({ let prev = $0; $0 = true; return prev }) { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }

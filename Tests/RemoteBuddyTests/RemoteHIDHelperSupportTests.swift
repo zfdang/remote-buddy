@@ -64,6 +64,53 @@ struct RemoteHIDHelperSupportTests {
                 transport: "USB"
             )
         )
+        // Custom compatible BLE bindings are allowed only when explicitly authorized.
+        #expect(
+            RemoteHIDHelper.isAllowedDevice(
+                vendorID: 0x1234,
+                productID: 0x5678,
+                transport: "Bluetooth Low Energy",
+                authorizedCustomVendorID: 0x1234,
+                authorizedCustomProductID: 0x5678
+            )
+        )
+        #expect(
+            !RemoteHIDHelper.isAllowedDevice(
+                vendorID: 0x1234,
+                productID: 0x5678,
+                transport: "USB",
+                authorizedCustomVendorID: 0x1234,
+                authorizedCustomProductID: 0x5678
+            )
+        )
+        #expect(
+            !RemoteHIDHelper.isAllowedDevice(
+                vendorID: 0x05AC,
+                productID: 0x5678,
+                transport: "Bluetooth Low Energy",
+                authorizedCustomVendorID: 0x05AC,
+                authorizedCustomProductID: 0x5678
+            )
+        )
+        #expect(
+            !RemoteHIDHelper.isAllowedDevice(
+                vendorID: 0x1234,
+                productID: 0x5679,
+                transport: "Bluetooth Low Energy",
+                authorizedCustomVendorID: 0x1234,
+                authorizedCustomProductID: 0x5678
+            )
+        )
+    }
+
+    @Test func sequenceTrackerDetectsStaleAndGapFrames() {
+        var tracker = RemoteHIDHelper.SequenceTracker()
+        #expect(tracker.observe(0) == .stale)
+        #expect(tracker.observe(1) == .accept)
+        #expect(tracker.observe(2) == .accept)
+        #expect(tracker.observe(2) == .stale)
+        #expect(tracker.observe(1) == .stale)
+        #expect(tracker.observe(4) == .gap(expected: 3, actual: 4))
     }
 
     @Test func codeSigningRequirementValidatesIdentityAndLeafHash() {
@@ -129,36 +176,69 @@ struct RemoteHIDHelperSupportTests {
         #expect(G10SProBTProtocol.decodeMouseReport(reportID: 4, data: Data([0x04, 0x00])) == nil)
     }
 
-    @Test func airMouseStateClampsAndPreventsStuckLeftButton() {
+    @Test func airMouseStateClampsTracksClickCountAndPreventsStuckButton() {
         let displays = [CGRect(x: 0, y: 0, width: 100, height: 100)]
         var state = AirMouseState()
 
         let moved = state.actions(
             for: .init(buttons: 0, deltaX: 10, deltaY: -20, wheel: 0),
             currentLocation: CGPoint(x: 5, y: 5),
-            displays: displays
+            displays: displays,
+            now: 1.0,
+            doubleClickInterval: 0.5
         )
-        #expect(moved == [.move(CGPoint(x: 15, y: 0))])
+        #expect(moved == [.move(point: CGPoint(x: 15, y: 0), deltaX: 10, deltaY: -20)])
 
-        let down = state.actions(
+        let down1 = state.actions(
             for: .init(buttons: 1, deltaX: 0, deltaY: 0, wheel: 0),
             currentLocation: CGPoint(x: 15, y: 0),
-            displays: displays
+            displays: displays,
+            now: 1.1,
+            doubleClickInterval: 0.5
         )
-        #expect(down == [.leftDown(CGPoint(x: 15, y: 0))])
-        #expect(state.leftButtonPressed)
+        #expect(down1 == [.leftDown(point: CGPoint(x: 15, y: 0), clickCount: 1)])
+        let up1 = state.actions(
+            for: .init(buttons: 0, deltaX: 0, deltaY: 0, wheel: 0),
+            currentLocation: CGPoint(x: 15, y: 0),
+            displays: displays,
+            now: 1.2,
+            doubleClickInterval: 0.5
+        )
+        #expect(up1 == [.leftUp(point: CGPoint(x: 15, y: 0), clickCount: 1)])
+
+        // Second click within interval and distance becomes clickCount 2 (double click).
+        let down2 = state.actions(
+            for: .init(buttons: 1, deltaX: 0, deltaY: 0, wheel: 0),
+            currentLocation: CGPoint(x: 16, y: 1),
+            displays: displays,
+            now: 1.35,
+            doubleClickInterval: 0.5
+        )
+        #expect(down2 == [.leftDown(point: CGPoint(x: 16, y: 1), clickCount: 2)])
 
         let drag = state.actions(
             for: .init(buttons: 1, deltaX: 10, deltaY: 12, wheel: 0),
-            currentLocation: CGPoint(x: 15, y: 0),
-            displays: displays
+            currentLocation: CGPoint(x: 16, y: 1),
+            displays: displays,
+            now: 1.4,
+            doubleClickInterval: 0.5
         )
-        #expect(drag == [.leftDrag(CGPoint(x: 25, y: 12))])
+        #expect(drag == [.leftDrag(point: CGPoint(x: 26, y: 13), deltaX: 10, deltaY: 12, clickCount: 2)])
 
-        let releasedOnError = state.releaseActions(currentLocation: CGPoint(x: 25, y: 12))
-        #expect(releasedOnError == [.leftUp(CGPoint(x: 25, y: 12))])
+        let releasedOnError = state.releaseActions(currentLocation: CGPoint(x: 26, y: 13))
+        #expect(releasedOnError == [.leftUp(point: CGPoint(x: 26, y: 13), clickCount: 2)])
         #expect(!state.leftButtonPressed)
-        #expect(state.releaseActions(currentLocation: CGPoint(x: 25, y: 12)).isEmpty)
+        #expect(state.releaseActions(currentLocation: CGPoint(x: 26, y: 13)).isEmpty)
+
+        // Click after timeout resets clickCount back to 1.
+        let downAfterTimeout = state.actions(
+            for: .init(buttons: 1, deltaX: 0, deltaY: 0, wheel: 0),
+            currentLocation: CGPoint(x: 26, y: 13),
+            displays: displays,
+            now: 3.0,
+            doubleClickInterval: 0.5
+        )
+        #expect(downAfterTimeout == [.leftDown(point: CGPoint(x: 26, y: 13), clickCount: 1)])
     }
 
     @Test func seizurePolicyRequiresOutputReadyForG10S() {
@@ -167,5 +247,96 @@ struct RemoteHIDHelperSupportTests {
         #expect(!HIDRemoteMonitor.shouldAttemptSeizure(for: .t1Remote, outputReady: true))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .xiaomi, outputReady: false))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .googleATVV, outputReady: false))
+    }
+
+    @Test func startupPromptOnlyTriggersForConfiguredExistingUsersMissingHelper() {
+        #expect(
+            BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: true,
+                status: .needsInputMonitoring(bundleVersion: "26.12.29 (1253)")
+            )
+        )
+        #expect(
+            BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: true,
+                status: .notInstalled
+            )
+        )
+        #expect(
+            BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: true,
+                status: .protocolMismatch(expected: 3, actual: 2, bundleVersion: "26.12.29 (1253)")
+            )
+        )
+        #expect(
+            !BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: true,
+                status: .ready(bundleVersion: "26.12.29 (1253)")
+            )
+        )
+        #expect(
+            !BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: false,
+                hasConfiguredRemotes: true,
+                status: .needsInputMonitoring(bundleVersion: "26.12.29 (1253)")
+            )
+        )
+        #expect(
+            !BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: false,
+                status: .needsInputMonitoring(bundleVersion: "26.12.29 (1253)")
+            )
+        )
+        #expect(
+            !BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+                isOnboardingComplete: true,
+                hasConfiguredRemotes: true,
+                status: .unreachable("transient")
+            )
+        )
+    }
+
+    @MainActor @Test func helperDisconnectInterruptsSchedulesBackoffReconnectAndResetsOnStop() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let scheduler = ControlledTestScheduler()
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            scheduler: scheduler,
+            diagnosticLogger: { _ in }
+        )
+
+        var interruptedCount = 0
+        var reconnectCount = 0
+        monitor.onMonitoringInterrupted = { interruptedCount += 1 }
+        monitor.helperReconnectHandler = { reconnectCount += 1 }
+
+        monitor.handleActiveHelperDisconnect()
+        #expect(interruptedCount == 1)
+        #expect(monitor.helperReconnectAttempts == 1)
+        #expect(reconnectCount == 0)
+
+        scheduler.advance(to: 499)
+        #expect(reconnectCount == 0)
+
+        scheduler.advance(to: 500)
+        #expect(reconnectCount == 1)
+
+        // Second retry uses the next backoff delay (1,000 ms).
+        monitor.scheduleHelperReconnectIfNeeded()
+        #expect(monitor.helperReconnectAttempts == 2)
+        scheduler.advance(to: 1_499)
+        #expect(reconnectCount == 1)
+
+        // Stopping cancels pending retries and resets backoff attempts.
+        monitor.stop()
+        #expect(monitor.helperReconnectAttempts == 0)
+        #expect(monitor.helperReconnectTask == nil)
+        scheduler.advance(to: 2_000)
+        #expect(reconnectCount == 1)
     }
 }

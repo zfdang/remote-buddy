@@ -239,10 +239,8 @@ extension SettingsView {
     ) -> some View {
         let isPresented = Binding(
             get: { expandedSponsorQR == kind },
-            set: { newValue in
-                if newValue {
-                    expandedSponsorQR = kind
-                } else if expandedSponsorQR == kind {
+            set: { isShowing in
+                if !isShowing, expandedSponsorQR == kind {
                     expandedSponsorQR = nil
                 }
             }

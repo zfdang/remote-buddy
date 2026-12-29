@@ -697,6 +697,8 @@ final class RemoteHIDHelperClient {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
+        pingSequence &+= 1
+        let seq = pingSequence
         inFlightControlRequests += 1
         updateLifecycleTimers()
         let answered = OneShotFlag()
@@ -732,7 +734,7 @@ final class RemoteHIDHelperClient {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.finishControlRequest()
-                completionBox.value(self.mapPingToStatus(data, generation: gen))
+                completionBox.value(self.mapPingToStatus(data, generation: gen, pingSequence: seq))
             }
         }
     }

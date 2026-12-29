@@ -1584,7 +1584,7 @@
 "permission.drag_helper.hint.input_monitoring" = "将此卡片拖入「输入监控」列表";
 "permission.drag_helper.hint.input_monitoring_both" = "请按顺序依次拖入上方两项";
 "permission.drag_helper.item.hid_helper" = "1. 先拖入 · 按键独占助手";
-"permission.drag_helper.item.main_app" = "2. 再拖入 · 遥控搭子（拖入后将重启）";
+"permission.drag_helper.item.main_app" = "2. 再拖入 · 遥控搭子（可能需要重启）";
 "permission.drag_helper.hint.accessibility" = "将此卡片拖入「辅助功能」列表";
 "permission.drag_helper.checking" = "正在检测权限…";
 "permission.drag_helper.waiting" = "请在列表中打开开关";

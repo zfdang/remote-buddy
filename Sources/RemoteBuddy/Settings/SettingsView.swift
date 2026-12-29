@@ -67,7 +67,7 @@ struct SettingsView: View {
     @State var isShowingRestoreAllDefaultsAlert = false
     @State var isPermissionRelaunchConfirmationPresented = false
     @State var isNewRemoteProbePresented = false
-    @State var isShowingSponsorQRPopover = false
+    @State var expandedSponsorQR: AboutSponsorQRKind?
 
     init(
         model: BridgeAppModel,

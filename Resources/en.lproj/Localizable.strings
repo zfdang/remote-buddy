@@ -461,8 +461,10 @@
 "settings.diagnostics.title" = "Diagnostics & Logs";
 "about.app.description" = "Turn your remote into a voice typing buddy. Speak instead of typing, and keep everyday actions a button away.";
 "about.sponsor.wechat_pay" = "WeChat Pay";
-"about.sponsor.prompt" = "Enjoying this app? Tip the author some tokens via WeChat Pay.";
+"about.sponsor.alipay" = "Alipay";
+"about.sponsor.prompt" = "Enjoying this app? Support the author with some token costs.";
 "about.sponsor.qr_help" = "Click to enlarge the WeChat Pay QR code";
+"about.sponsor.alipay_qr_help" = "Click to enlarge the Alipay QR code";
 "about.preferences.appearance" = "Appearance";
 "about.preferences.appearance_help" = "Choose whether Remote Buddy follows macOS appearance or stays in Light or Dark mode.";
 "about.preferences.appearance.system" = "System";

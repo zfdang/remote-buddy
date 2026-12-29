@@ -74,19 +74,25 @@ struct AppBrandLogoTests {
         #expect(resolved === fallback)
     }
 
-    @Test @MainActor func loadsAndCachesWeChatSponsorQRAsset() throws {
+    @Test @MainActor func loadsAndCachesSponsorQRAssets() throws {
         defer { AppBrandLogo.clearCache() }
 
-        let qrImage = try #require(AppBrandLogo.sponsorQRImage(in: RemoteBuddyResourceBundle.mainOrDevelopment))
-        #expect(qrImage.size.width > 0)
-        #expect(qrImage.size.height > 0)
+        let weChat = try #require(AppBrandLogo.sponsorQRImage(in: RemoteBuddyResourceBundle.mainOrDevelopment))
+        let alipay = try #require(AppBrandLogo.alipaySponsorQRImage(in: RemoteBuddyResourceBundle.mainOrDevelopment))
+        #expect(weChat.size.width > 0 && weChat.size.height > 0)
+        #expect(alipay.size == weChat.size)
 
-        let first = try #require(AppBrandLogo.sponsorQRImage())
-        #expect(AppBrandLogo.sponsorQRImage() === first)
+        let firstWeChat = try #require(AppBrandLogo.sponsorQRImage())
+        let firstAlipay = try #require(AppBrandLogo.alipaySponsorQRImage())
+        #expect(AppBrandLogo.sponsorQRImage() === firstWeChat)
+        #expect(AppBrandLogo.alipaySponsorQRImage() === firstAlipay)
 
         AppBrandLogo.clearCache()
-        let reloaded = try #require(AppBrandLogo.sponsorQRImage())
-        #expect(reloaded !== first)
-        #expect(reloaded.size == first.size)
+        let reloadedWeChat = try #require(AppBrandLogo.sponsorQRImage())
+        let reloadedAlipay = try #require(AppBrandLogo.alipaySponsorQRImage())
+        #expect(reloadedWeChat !== firstWeChat)
+        #expect(reloadedAlipay !== firstAlipay)
+        #expect(reloadedWeChat.size == firstWeChat.size)
+        #expect(reloadedAlipay.size == firstAlipay.size)
     }
 }

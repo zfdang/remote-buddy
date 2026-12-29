@@ -163,7 +163,10 @@ extension SettingsView {
     }
 
     private var aboutHeroHeader: some View {
+        let weChatQR = AppBrandLogo.sponsorQRImage()
+        let alipayQR = AppBrandLogo.alipaySponsorQRImage()
         let weChatGreen = Color(red: 0.03, green: 0.72, blue: 0.36)
+        let alipayBlue = Color(red: 0.09, green: 0.47, blue: 1.00)
         return GlassPanel {
             HStack(alignment: .center, spacing: 20) {
                 HStack(alignment: .center, spacing: 16) {
@@ -186,79 +189,120 @@ extension SettingsView {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let qrImage = AppBrandLogo.sponsorQRImage() {
+                if weChatQR != nil || alipayQR != nil {
                     Divider()
-                        .frame(height: 112)
+                        .frame(height: 152)
 
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "qrcode")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(weChatGreen)
-                                Text(localization.text("about.sponsor.wechat_pay"))
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                            }
-
-                            Text(localization.text("about.sponsor.prompt"))
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: 176, alignment: .leading)
-
-                        Button {
-                            isShowingSponsorQRPopover.toggle()
-                        } label: {
-                            Image(nsImage: qrImage)
-                                .resizable()
-                                .interpolation(.high)
-                                .scaledToFit()
-                                .frame(width: 118, height: 136)
-                                .padding(4)
-                                .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                    VStack(alignment: .center, spacing: 8) {
+                        HStack(alignment: .top, spacing: 14) {
+                            if let weChatQR {
+                                sponsorQRCard(
+                                    kind: .weChat,
+                                    image: weChatQR,
+                                    titleKey: "about.sponsor.wechat_pay",
+                                    helpKey: "about.sponsor.qr_help",
+                                    accent: weChatGreen
                                 )
-                                .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
-                        }
-                        .buttonStyle(.plain)
-                        .help(localization.text("about.sponsor.qr_help"))
-                        .accessibilityLabel(localization.text("about.sponsor.qr_help"))
-                        .popover(isPresented: $isShowingSponsorQRPopover) {
-                            VStack(spacing: 12) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "qrcode")
-                                        .foregroundStyle(weChatGreen)
-                                    Text(localization.text("about.sponsor.wechat_pay"))
-                                        .font(.headline)
-                                }
-                                Image(nsImage: qrImage)
-                                    .resizable()
-                                    .interpolation(.high)
-                                    .scaledToFit()
-                                    .frame(width: 220, height: 254)
-                                    .padding(8)
-                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .stroke(Color.black.opacity(0.08), lineWidth: 1)
-                                    )
-                                Text(localization.text("about.sponsor.prompt"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.center)
-                                    .frame(maxWidth: 230)
-                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            .padding(18)
+                            if let alipayQR {
+                                sponsorQRCard(
+                                    kind: .alipay,
+                                    image: alipayQR,
+                                    titleKey: "about.sponsor.alipay",
+                                    helpKey: "about.sponsor.alipay_qr_help",
+                                    accent: alipayBlue
+                                )
+                            }
                         }
+
+                        Text(localization.text("about.sponsor.prompt"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 264)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .padding(.vertical, 2)
+        }
+    }
+
+    private func sponsorQRCard(
+        kind: AboutSponsorQRKind,
+        image: NSImage,
+        titleKey: String,
+        helpKey: String,
+        accent: Color
+    ) -> some View {
+        let isPresented = Binding(
+            get: { expandedSponsorQR == kind },
+            set: { newValue in
+                if newValue {
+                    expandedSponsorQR = kind
+                } else if expandedSponsorQR == kind {
+                    expandedSponsorQR = nil
+                }
+            }
+        )
+        return VStack(spacing: 5) {
+            Button {
+                expandedSponsorQR = expandedSponsorQR == kind ? nil : kind
+            } label: {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 112, height: 133)
+                    .padding(4)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+            }
+            .buttonStyle(.plain)
+            .help(localization.text(helpKey))
+            .accessibilityLabel(localization.text(helpKey))
+            .popover(isPresented: isPresented) {
+                VStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(accent)
+                            .frame(width: 7, height: 7)
+                        Text(localization.text(titleKey))
+                            .font(.headline)
+                    }
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: 220, height: 262)
+                        .padding(8)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                        )
+                    Text(localization.text("about.sponsor.prompt"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 230)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(18)
+            }
+
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 6, height: 6)
+                Text(localization.text(titleKey))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+            }
         }
     }
 
@@ -624,4 +668,9 @@ private struct GeneralPreferencesSectionsView: View {
     private func languageTitle(_ language: AppLanguage) -> String {
         language == .system ? localization.text("language.system") : language.nativeDisplayName
     }
+}
+
+enum AboutSponsorQRKind: Equatable {
+    case weChat
+    case alipay
 }

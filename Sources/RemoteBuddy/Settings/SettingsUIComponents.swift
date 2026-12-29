@@ -133,10 +133,15 @@ struct RemoteCatalogPhoto: View {
     @EnvironmentObject var localization: LocalizationStore
     let resourceName: String
 
+    static func image(named resourceName: String) -> NSImage? {
+        guard let url = RemoteBuddyResourceBundle.mainOrDevelopment.url(forResource: resourceName, withExtension: "png")
+        else { return nil }
+        return OnboardingImageCache.image(at: url)
+    }
+
     var body: some View {
         Group {
-            if let url = RemoteBuddyResourceBundle.mainOrDevelopment.url(forResource: resourceName, withExtension: "png"),
-               let photo = OnboardingImageCache.image(at: url) {
+            if let photo = Self.image(named: resourceName) {
                 Image(nsImage: photo)
                     .resizable()
                     .aspectRatio(contentMode: .fit)

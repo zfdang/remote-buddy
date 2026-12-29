@@ -1063,6 +1063,7 @@
 "connection.device.software" = "Software version";
 "connection.device.frame_size" = "Audio frame size";
 "connection.gain" = "Microphone Gain";
+"connection.photo.enlarge" = "Enlarge image of %@";
 "connection.actions" = "Device actions";
 "connection.expanded" = "Expanded";
 "connection.collapsed" = "Collapsed";

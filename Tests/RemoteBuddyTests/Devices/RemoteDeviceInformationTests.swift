@@ -81,6 +81,16 @@ struct RemoteDeviceInformationTests {
         #expect(readings.details.map(\.1) == ["ATVV 1.0", "16 kHz · IMA ADPCM", "120 字节"])
     }
 
+    @Test @MainActor func remotePreviewUsesAvailableCatalogPhotos() throws {
+        #expect(RemoteCatalog.photoResource(for: .unknown) == nil)
+        #expect(RemoteCatalogPhoto.image(named: "missing-remote-photo") == nil)
+        for model in RemoteModel.allCases where model != .unknown {
+            let resource = try #require(RemoteCatalog.photoResource(for: model))
+            let photo = try #require(RemoteCatalogPhoto.image(named: resource))
+            #expect(photo.size.width > 0 && photo.size.height > 0)
+        }
+    }
+
     @Test @MainActor func triggerControlMatchesRemoteCapabilities() {
         for model in RemoteModel.allCases {
             let key = SettingsView.fixedVoiceTriggerKey(for: model)

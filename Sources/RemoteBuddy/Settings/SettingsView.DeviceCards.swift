@@ -20,47 +20,54 @@ extension SettingsView {
             model: profile.model,
             level: batteryLevel
         )
-        return Button {
+        let toggleCard = {
             if expanded {
                 collapsedRemotes.insert(profile.id)
             } else {
                 collapsedRemotes.remove(profile.id)
                 model.selectRemoteProfile(profile.id)
             }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                    .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
-                    .frame(width: 14)
-                if let resource = RemoteCatalog.photoResource(for: profile.model) {
-                    RemoteCatalogPhoto(resourceName: resource).frame(width: 38, height: 68)
-                } else {
-                    Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(displayName)
-                        .help(displayName)
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(subtitle)
-                        .help(subtitleHelp)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                remoteConnectionStatusPill(state: connectionState).fixedSize()
-                if showsBattery {
-                    remoteBatteryLabel(level: batteryLevel, powerState: powerState)
-                        .font(.system(size: 12))
-                        .fixedSize()
-                }
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
+        return HStack(spacing: 12) {
+            Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
+                .frame(width: 14, height: 68)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: toggleCard)
+                .accessibilityHidden(true)
+            if let resource = RemoteCatalog.photoResource(for: profile.model),
+               let photo = RemoteCatalogPhoto.image(named: resource) {
+                RemotePhotoPreviewButton(photo: photo, name: displayName)
+            } else {
+                Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
+            }
+            Button(action: toggleCard) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(displayName)
+                            .help(displayName)
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(subtitle)
+                            .help(subtitleHelp)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    remoteConnectionStatusPill(state: connectionState).fixedSize()
+                    if showsBattery {
+                        remoteBatteryLabel(level: batteryLevel, powerState: powerState)
+                            .font(.system(size: 12))
+                            .fixedSize()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
+        }
     }
 
     private func remoteConnectionStatusPill(state: RemoteConnectionDisplayState) -> some View {
@@ -216,5 +223,47 @@ extension SettingsView {
     private func remoteSystemName(_ profile: RemoteDeviceProfile) -> String {
         model.systemDeviceName(for: profile)
             ?? localization.text("remote.device.system_name_unknown")
+    }
+}
+
+private struct RemotePhotoPreviewButton: View {
+    let photo: NSImage
+    let name: String
+    @EnvironmentObject private var localization: LocalizationStore
+    @State private var showingPreview = false
+
+    var body: some View {
+        let label = LocalizedMessage("connection.photo.enlarge", arguments: [name]).text(using: localization)
+        Button {
+            showingPreview = true
+        } label: {
+            Image(nsImage: photo)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 68)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+        .sheet(isPresented: $showingPreview) {
+            VStack(spacing: 16) {
+                Text(name)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                Image(nsImage: photo)
+                    .resizable()
+                    .scaledToFit()
+                    .accessibilityLabel(name)
+                    .frame(width: 280, height: min(540, (NSScreen.main?.visibleFrame.height ?? 720) * 0.65))
+                Button(localization.text("common.action.close")) {
+                    showingPreview = false
+                }
+                .keyboardShortcut(.cancelAction)
+            }
+            .frame(width: 280)
+            .padding(20)
+        }
     }
 }

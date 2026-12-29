@@ -186,6 +186,20 @@
       </div>
     </details>
 
+    <details class="troubleshooting-card" id="hid-helper">
+      <summary><span class="troubleshooting-question">按键独占助手（Remote Buddy HID Helper）有什么用？它是如何工作的？</span></summary>
+      <div class="troubleshooting-body">
+        <p>对于 G10S Pro BT、小米 RC003 等被 macOS 识别为键盘或复合外设的蓝牙遥控器，系统内核在独占打开（Seize）时要求进程同时具备系统级权限（root）与「输入监控」授权。普通权限的主程序无法完成独占，导致你改键或设为「不执行」时，macOS 仍会同步触发系统音量、静音或方向键。拆出这个极简助手后，遥控搭子主程序仍保持普通用户权限运行。</p>
+        <ul>
+          <li><strong>按需运行：</strong>随 macOS <code>.pkg</code> 安装包安装在 <code>/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app</code>，由 LaunchDaemon（<code>com.zfdang.remote-buddy.hid-helper</code>）按需启动，主程序断开连接后短时间内自动退出。</li>
+          <li><strong>本地安全校验：</strong>主程序与助手通过本地 XPC 通信，执行双向固定证书指纹校验与当前活跃桌面用户校验；助手只允许打开白名单内的蓝牙遥控器及用户显式绑定的兼容蓝牙遥控器，绝不访问 Mac 内置键盘、触控板或普通键鼠。</li>
+          <li><strong>独占转发与自动回退：</strong>助手独占读取遥控器的原始 HID 报文后实时转发给主程序执行映射；带飞鼠功能的遥控器（如 G10S Pro BT）仅在主程序已授「辅助功能」权限时才启用独占并转发飞鼠移动与点击。若设备已被 Karabiner-Elements 等其他工具占用导致无法独占，会自动回退到非独占监控模式，并在「遥控器连接」中标明与提示。</li>
+          <li><strong>边界说明：</strong>对于部分在进入 IOHID 之前就被 macOS <code>BTLEServer</code> 丢弃的按键（如部分 Chromecast G9N9N 特殊按键），助手同样收不到，仍需按需启用蓝牙日志恢复。</li>
+        </ul>
+        <p>首次安装后，只需在「权限与麦克风」中将 <code>Remote Buddy HID Helper.app</code> 拖入「系统设置 → 隐私与安全性 → 输入监控」并开启开关；后续通过 <code>.pkg</code> 或应用内更新升级时，由于使用同一固定签名证书，权限会自动保留，无需重复授权。卸载脚本会一并移除该助手与系统服务配置。</p>
+      </div>
+    </details>
+
     <details class="troubleshooting-card" id="virtual-microphone">
       <summary><span class="troubleshooting-question">找不到 Remote Buddy Mic，怎么办？它如何处理音频？</span></summary>
       <div class="troubleshooting-body">

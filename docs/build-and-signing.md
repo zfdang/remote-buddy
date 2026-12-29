@@ -32,8 +32,10 @@ scripts/build-driver.sh
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-  python3 scripts/build-local-signed.py
+  python3 scripts/build-local-signed.py --with-hid-helper
 ```
+
+由于 `Remote Buddy HID Helper.app` 与主程序之间通过固定证书叶指纹做双向 XPC 校验，普通 ad-hoc 构建（`scripts/build-app.sh`）无法连接已安装的后台服务，真机调试 HID 按键时需使用 `--with-hid-helper` 并通过 `dist/RemoteBuddy-HID-Helper.pkg` 安装配套 helper。
 
 此入口默认读取仓库外的 `~/Library/Application Support/RemoteBuddySigning/`
 中的 `release-signing.p12` 和 `password.txt`，也可以用 `--identity-directory` 指定

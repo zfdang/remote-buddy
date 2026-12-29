@@ -1372,4 +1372,48 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(pingCalls == 3)
         #expect(restartCalls == 1)
     }
+
+    @MainActor @Test func manualRestartCooldownIsAnchoredToRestartCompletion() async {
+        var pingCalls = 0
+        var restartCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            reply(makePingData(granted: false))
+        }
+        service.onRestart = { reply in
+            restartCalls += 1
+            reply()
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 1.0,
+                openInterface: 1.0,
+                requestAccess: 1.0,
+                restart: 5.0,
+                restartRepingDelay: 0.20,
+                manualRestartCooldown: 0.15,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let firstStatus: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: true, forceRestart: true) { continuation.resume(returning: $0) }
+        }
+        #expect(firstStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(pingCalls == 2)
+        #expect(restartCalls == 1)
+
+        // Because the restart cycle (0.20s) exceeded manualRestartCooldown (0.15s),
+        // an immediate follow-up still stays within the post-completion quiet window.
+        let secondStatus: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: true, forceRestart: true) { continuation.resume(returning: $0) }
+        }
+        #expect(secondStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(pingCalls == 3)
+        #expect(restartCalls == 1)
+    }
 }

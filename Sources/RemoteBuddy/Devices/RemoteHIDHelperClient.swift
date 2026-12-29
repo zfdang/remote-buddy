@@ -593,19 +593,20 @@ final class RemoteHIDHelperClient {
         priorStatus: RemoteHIDHelperStatus
     ) {
         isRestartingForPermissionRefresh = false
+        lastRestartAttemptAt = Date()
         let completions = pendingRestartRefreshCompletions
         pendingRestartRefreshCompletions.removeAll()
-        let finalStatus: RemoteHIDHelperStatus
-        if case let .unreachable(reason) = rawStatus {
-            AppLogger.shared.write(
-                "HID HELPER restart_reping_unreachable reason=\(AppLogger.stableToken(reason)) " +
-                    "preserving_status=needs_input_monitoring"
-            )
-            finalStatus = priorStatus
-        } else {
-            finalStatus = rawStatus
-        }
         if querySequence >= latestAppliedStatusSequence {
+            let finalStatus: RemoteHIDHelperStatus
+            if case let .unreachable(reason) = rawStatus {
+                AppLogger.shared.write(
+                    "HID HELPER restart_reping_unreachable reason=\(AppLogger.stableToken(reason)) " +
+                        "preserving_status=needs_input_monitoring"
+                )
+                finalStatus = priorStatus
+            } else {
+                finalStatus = rawStatus
+            }
             latestAppliedStatusSequence = querySequence
             latestAppliedStatus = finalStatus
         }

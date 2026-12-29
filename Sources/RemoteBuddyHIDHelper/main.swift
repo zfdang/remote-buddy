@@ -482,7 +482,8 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
     }
 
     func requestInputMonitoringAccess(withReply reply: @escaping (Data?) -> Void) {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            self?.markHandshakeCompleted()
             let requested = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
             logger.notice("IOHIDRequestAccess(ListenEvent) returned \(requested)")
             reply(RemoteHIDHelper.encode(currentPingResponse()))
@@ -491,7 +492,16 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
 
     func restartForPermissionRefresh(withReply reply: @escaping () -> Void) {
         DispatchQueue.main.async { [weak self] in
-            self?.releaseAllSync()
+            guard let self else {
+                reply()
+                return
+            }
+            guard ConsoleUserMonitor.shared.isActiveConsoleUser(self.clientUID) else {
+                logger.notice("Rejecting restartForPermissionRefresh from inactive console user uid=\(self.clientUID) pid=\(self.clientPID)")
+                reply()
+                return
+            }
+            self.releaseAllSync()
             reply()
             logger.notice("Restarting daemon process to refresh TCC Input Monitoring state")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {

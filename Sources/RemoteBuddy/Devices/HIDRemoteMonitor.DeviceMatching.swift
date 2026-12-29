@@ -109,12 +109,19 @@ extension HIDRemoteMonitor {
                 }
                 guard response.status == kIOReturnSuccess else {
                     self.probedHelperSessions.removeValue(forKey: entryID)
-                    self.updateDeviceOpenFailureStatus(
-                        result: response.status,
-                        context: "probe",
-                        helperMessage: response.message,
-                        daemonAccessRaw: response.listenAccessRaw
-                    )
+                    if response.status == kIOReturnNotPermitted {
+                        self.handleHelperUnavailable(
+                            .needsInputMonitoring(bundleVersion: "unknown"),
+                            context: "probe"
+                        )
+                    } else {
+                        self.updateDeviceOpenFailureStatus(
+                            result: response.status,
+                            context: "probe",
+                            helperMessage: response.message,
+                            daemonAccessRaw: response.listenAccessRaw
+                        )
+                    }
                     return
                 }
                 self.recordProbeSuccess(entryID: entryID)
@@ -651,6 +658,14 @@ extension HIDRemoteMonitor {
                 }
                 self.onDeviceConnected?(self.profileID, fingerprint)
                 if let pending = promotedPending, pending.entryID == entryID, self.runtimePermissionsAreValid() {
+                    let previousFamily = self.currentReportFamily
+                    let previousOrigin = self.currentReportOrigin
+                    self.currentReportFamily = family
+                    self.currentReportOrigin = .iohid
+                    defer {
+                        self.currentReportFamily = previousFamily
+                        self.currentReportOrigin = previousOrigin
+                    }
                     self.processParsedReport(
                         reportID: pending.reportID,
                         data: pending.data,

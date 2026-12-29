@@ -257,9 +257,8 @@ final class RemoteHIDHelperClient {
             )
             activeSessions.removeValue(forKey: entryID)
             updateLifecycleTimers()
-            if let (_, _, service) = connectIfNeeded() {
-                service.releaseInterface(entryID: entryID, sessionToken: sessionToken) { _ in }
-            }
+            connection?.proxy(errorHandler: { _ in })?
+                .releaseInterface(entryID: entryID, sessionToken: sessionToken) { _ in }
             session.onDisconnect()
         }
     }
@@ -482,7 +481,8 @@ final class RemoteHIDHelperClient {
     private func mapPingToStatus(
         _ data: Data?,
         generation: UInt64,
-        pingSequence: UInt64
+        pingSequence: UInt64,
+        recordsHandshake: Bool = true
     ) -> RemoteHIDHelperStatus {
         guard let ping = RemoteHIDHelper.decode(RemoteHIDHelper.PingResponse.self, from: data) else {
             return .unreachable("invalid_ping_response")
@@ -500,7 +500,7 @@ final class RemoteHIDHelperClient {
                 bundleVersion: ping.bundleVersion
             )
         }
-        if shouldUpdateCache {
+        if shouldUpdateCache && recordsHandshake {
             latestAppliedPingSequence = pingSequence
             verifiedProtocolGeneration = generation
             verifiedListenAccessGeneration = ping.listenAccessGranted ? generation : nil
@@ -734,7 +734,9 @@ final class RemoteHIDHelperClient {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.finishControlRequest()
-                completionBox.value(self.mapPingToStatus(data, generation: gen, pingSequence: seq))
+                completionBox.value(
+                    self.mapPingToStatus(data, generation: gen, pingSequence: seq, recordsHandshake: false)
+                )
             }
         }
     }
@@ -877,6 +879,9 @@ final class RemoteHIDHelperClient {
                     completionBox.value(response, nil)
                 } else {
                     if response?.status == kIOReturnNotPermitted {
+                        self.verifiedListenAccessGeneration = nil
+                    } else if response?.status == kIOReturnNotReady {
+                        self.verifiedProtocolGeneration = nil
                         self.verifiedListenAccessGeneration = nil
                     }
                     var releasedSession: SessionHandlers?

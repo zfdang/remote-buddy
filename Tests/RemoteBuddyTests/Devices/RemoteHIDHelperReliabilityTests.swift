@@ -1121,4 +1121,121 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(openCalls == 1)
         #expect(pingCalls == 2)
     }
+
+    @MainActor @Test func requestInputMonitoringAccessDoesNotBypassPingHandshakeForOpenInterface() async {
+        var pinged = false
+        var pingCalls = 0
+        var openCalls = 0
+        let service = FakeHelperService()
+        service.onRequestAccess = { reply in
+            reply(makePingData(granted: true))
+        }
+        service.onPing = { reply in
+            pinged = true
+            pingCalls += 1
+            reply(makePingData(granted: true))
+        }
+        service.onOpen = { entryID, exclusive, _, _, _, reply in
+            openCalls += 1
+            if !pinged {
+                reply(makeOpenData(entryID: entryID, status: kIOReturnNotReady, exclusive: exclusive, message: "handshake_required"))
+            } else {
+                reply(makeOpenData(entryID: entryID, status: kIOReturnSuccess, exclusive: exclusive))
+            }
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let accessStatus: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.requestInputMonitoringAccess { status in
+                continuation.resume(returning: status)
+            }
+        }
+        #expect(accessStatus == .ready(bundleVersion: "test (1)"))
+        #expect(pingCalls == 0)
+
+        let opened: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x44,
+                exclusive: true,
+                sessionToken: "after-access",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(pingCalls == 1)
+        #expect(openCalls == 1)
+        #expect(opened?.status == kIOReturnSuccess)
+    }
+
+    @MainActor @Test func notReadyOpenResponseClearsVerifiedProtocolFastPath() async {
+        var pingCalls = 0
+        var openCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            reply(makePingData(granted: true))
+        }
+        service.onOpen = { entryID, exclusive, _, _, _, reply in
+            openCalls += 1
+            if openCalls == 1 {
+                reply(makeOpenData(entryID: entryID, status: kIOReturnNotReady, exclusive: exclusive, message: "handshake_required"))
+            } else {
+                reply(makeOpenData(entryID: entryID, status: kIOReturnSuccess, exclusive: exclusive))
+            }
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let firstOpen: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x55,
+                exclusive: true,
+                sessionToken: "nr1",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(firstOpen?.status == kIOReturnNotReady)
+        #expect(pingCalls == 1)
+        #expect(openCalls == 1)
+
+        let secondOpen: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x55,
+                exclusive: true,
+                sessionToken: "nr2",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(secondOpen?.status == kIOReturnSuccess)
+        #expect(pingCalls == 2)
+        #expect(openCalls == 2)
+    }
 }

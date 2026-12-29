@@ -204,7 +204,10 @@ extension HIDRemoteMonitor {
         recognizesLongPress: Bool,
         applicationScope: ApplicationOverrideScope = .live
     ) -> Bool {
-        let hasDisqualifyingOverride = mappingDeliveryIsSafe
+        // The system can change volume before the filter sees an event. An override
+        // in another app must not cause us to inject a second volume step here.
+        let isVolume = button == .volumeUp || button == .volumeDown
+        let hasDisqualifyingOverride = !isVolume && mappingDeliveryIsSafe
             ? settings.hasAnyApplicationOverride(for: button, profileID: profileID)
             : settings.hasApplicationOverride(
                 for: button,

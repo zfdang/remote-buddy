@@ -786,6 +786,9 @@ struct MediaKeySuppressionTests {
             monitor.handleSimulatedReport(reportID: 1, data: Data([1, 0, 0, usage, 0, 0, 0]), source: "device")
         }
 
+        settings.frontmostApplicationBundleIdentifier = { "test.editor" }
+        settings.addApplicationButtonProfile(bundleID: "test.player", name: "Player")
+        settings.setApplicationScopedAction(.disabled, bundleID: "test.player", button: button, trigger: .singleClick)
         report(true)
         #expect(monitor.nativePassthroughUsages.contains(button.hidUsage))
         #expect(!filter.handle(type: systemDefined, event: try event(type: type, down: true)))
@@ -833,9 +836,9 @@ struct MediaKeySuppressionTests {
         let monitor = HIDRemoteMonitor(settings: settings, profileID: profile,
             nativeSuppressionAvailable: { true },
             frontmostBundleIdentifier: { PresetApplication.remoteBuddy.bundleIdentifier })
-        func passesThrough(double: Bool = false, long: Bool = false) -> Bool {
+        func passesThrough(in scope: ApplicationOverrideScope = .live, double: Bool = false, long: Bool = false) -> Bool {
             monitor.shouldUseNativePassthrough(button: .volumeUp, action: .volumeUp,
-                recognizesDoubleClick: double, recognizesLongPress: long)
+                recognizesDoubleClick: double, recognizesLongPress: long, applicationScope: scope)
         }
         monitor.currentReportOrigin = .gatt
         #expect(!passesThrough())
@@ -849,7 +852,9 @@ struct MediaKeySuppressionTests {
         #expect(!passesThrough(long: true))
         settings.addApplicationButtonProfile(bundleID: "test.editor", name: "Editor")
         settings.setApplicationScopedAction(.disabled, bundleID: "test.editor", button: .volumeUp, trigger: .singleClick)
-        #expect(!passesThrough())
+        #expect(!passesThrough(in: .fixed("test.editor")))
+        #expect(passesThrough(in: .fixed("test.player")))
+        #expect(passesThrough(in: .fixed(nil)))
     }
 
     @Test func mediaMappingDoesNotSwallowBrightnessKeys() throws {

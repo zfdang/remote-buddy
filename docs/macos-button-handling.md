@@ -135,6 +135,8 @@ Remote Buddy 通过 IOKit 的 [`IOHIDDeviceOpen(device, options)`](../Sources/Re
 | **核心代码** | `HIDRemoteMonitor.shouldUseNativePassthrough` | `HIDRemoteMonitor.ReportParsingAndUsage.swift:489-513` |
 | **适用按键** | 左、右、音量加、音量减（见第 6 节） | `RemoteButton.directPassthroughButtons`（`up`、`down`、`left`、`right`、`ok`） |
 
+音量加减只检查按下时所在应用的覆盖。例如只在 VLC 中改了音量加，其他应用中的默认音量加仍由 macOS 处理，避免重复调节。左右方向键保留原有规则，事件过滤可用时会检查所有应用的覆盖，以便在按住期间切换应用时停止连发。
+
 ### 4.3 安全门控（`mappingDeliveryIsSafe`）
 - 定义：`activeDeviceIsSeized || nativeSuppressionAvailable()`（`.gatt` 通道除外）。
 - 当设备处于 `mode=monitored` 且 `KeyboardEventSuppressor` 未就绪或被系统超时禁用时，Remote Buddy 会暂停动作注入（`pauseForUnavailableNativeFilter`），避免「既没拦住原生键、又叠加注入映射动作」造成双重误操作。

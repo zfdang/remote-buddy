@@ -544,6 +544,20 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
                 reply(RemoteHIDHelper.encode(resp))
                 return
             }
+            guard access == kIOHIDAccessTypeGranted else {
+                logger.notice(
+                    "Rejected openInterface entry_id=\(entryID, format: .hex) reason=input_monitoring_not_granted access=\(access.rawValue)"
+                )
+                let resp = RemoteHIDHelper.OpenResponse(
+                    entryID: entryID,
+                    exclusive: exclusive,
+                    status: kIOReturnNotPermitted,
+                    listenAccessRaw: access.rawValue,
+                    message: "input_monitoring_not_granted"
+                )
+                reply(RemoteHIDHelper.encode(resp))
+                return
+            }
             guard let match = enumerateAllHIDDevices().first(where: { $0.info.entryID == entryID }) else {
                 let resp = RemoteHIDHelper.OpenResponse(
                     entryID: entryID,

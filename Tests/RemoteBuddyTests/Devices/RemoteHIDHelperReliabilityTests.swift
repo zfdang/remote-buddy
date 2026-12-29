@@ -981,4 +981,84 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(client.latestAppliedStatus == .ready(bundleVersion: "test (1)"))
         #expect(restartCalls == 0)
     }
+
+    @MainActor @Test func deniedInputMonitoringNeverSendsOpenInterfaceAcrossRepeatedAttempts() async {
+        var granted = false
+        var pingCalls = 0
+        var openCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            reply(makePingData(granted: granted))
+        }
+        service.onOpen = { entryID, exclusive, _, _, _, reply in
+            openCalls += 1
+            reply(makeOpenData(entryID: entryID, status: kIOReturnSuccess, exclusive: exclusive))
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let firstFailure: RemoteHIDHelperStatus? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x10,
+                exclusive: true,
+                sessionToken: "t1",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { _, err in continuation.resume(returning: err) }
+            )
+        }
+        let secondFailure: RemoteHIDHelperStatus? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x20,
+                exclusive: true,
+                sessionToken: "t2",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { _, err in continuation.resume(returning: err) }
+            )
+        }
+        #expect(firstFailure == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(secondFailure == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(openCalls == 0)
+
+        // Once Input Monitoring is granted, handshake runs again and subsequent opens reuse the cached state.
+        granted = true
+        let pingsBeforeGrant = pingCalls
+        let firstOpen: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x10,
+                exclusive: true,
+                sessionToken: "t3",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        let secondOpen: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x20,
+                exclusive: true,
+                sessionToken: "t4",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(firstOpen?.status == kIOReturnSuccess)
+        #expect(secondOpen?.status == kIOReturnSuccess)
+        #expect(openCalls == 2)
+        #expect(pingCalls == pingsBeforeGrant + 1)
+    }
 }

@@ -205,6 +205,7 @@ final class RemoteHIDHelperClient {
     private var receiver: Receiver?
     private var connectionGeneration: UInt64 = 0
     private var verifiedProtocolGeneration: UInt64?
+    private var verifiedListenAccessGeneration: UInt64?
     private var activeSessions: [UInt64: SessionHandlers] = [:]
     private var pendingSessions: [String: SessionHandlers] = [:]
     private var inFlightControlRequests = 0
@@ -299,6 +300,7 @@ final class RemoteHIDHelperClient {
         activeSessions.removeAll()
         pendingSessions.removeAll()
         verifiedProtocolGeneration = nil
+        verifiedListenAccessGeneration = nil
         connection = nil
         receiver = nil
         updateLifecycleTimers()
@@ -316,6 +318,7 @@ final class RemoteHIDHelperClient {
         connection = nil
         receiver = nil
         verifiedProtocolGeneration = nil
+        verifiedListenAccessGeneration = nil
         let oldActive = Array(activeSessions.values)
         let oldPending = Array(pendingSessions.values)
         activeSessions.removeAll()
@@ -459,6 +462,7 @@ final class RemoteHIDHelperClient {
         connection = conn
         receiver = recv
         verifiedProtocolGeneration = nil
+        verifiedListenAccessGeneration = nil
         updateLifecycleTimers()
         return (gen, conn, service)
     }
@@ -480,6 +484,7 @@ final class RemoteHIDHelperClient {
         guard ping.protocolVersion == RemoteHIDHelper.protocolVersion else {
             if generation == connectionGeneration {
                 verifiedProtocolGeneration = nil
+                verifiedListenAccessGeneration = nil
             }
             return .protocolMismatch(
                 expected: RemoteHIDHelper.protocolVersion,
@@ -489,6 +494,7 @@ final class RemoteHIDHelperClient {
         }
         if generation == connectionGeneration {
             verifiedProtocolGeneration = generation
+            verifiedListenAccessGeneration = ping.listenAccessGranted ? generation : nil
         }
         return ping.listenAccessGranted
             ? .ready(bundleVersion: ping.bundleVersion)
@@ -749,8 +755,10 @@ final class RemoteHIDHelperClient {
             )
         }
         if let connectionGenerationVerified = verifiedProtocolGeneration,
+           let listenAccessVerified = verifiedListenAccessGeneration,
            connection != nil,
-           connectionGenerationVerified == connectionGeneration {
+           connectionGenerationVerified == connectionGeneration,
+           listenAccessVerified == connectionGeneration {
             proceed(connectionGenerationVerified)
             return
         }
@@ -855,6 +863,9 @@ final class RemoteHIDHelperClient {
                     }
                     completionBox.value(response, nil)
                 } else {
+                    if response?.status == kIOReturnNotPermitted {
+                        self.verifiedListenAccessGeneration = nil
+                    }
                     var releasedSession: SessionHandlers?
                     if let releasedToken = response?.releasedPreviousSessionToken,
                        self.activeSessions[entryID]?.sessionToken == releasedToken {

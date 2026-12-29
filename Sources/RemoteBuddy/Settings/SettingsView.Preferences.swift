@@ -168,32 +168,34 @@ extension SettingsView {
         let weChatGreen = Color(red: 0.03, green: 0.72, blue: 0.36)
         let alipayBlue = Color(red: 0.09, green: 0.47, blue: 1.00)
         return GlassPanel {
-            HStack(alignment: .center, spacing: 20) {
-                VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 24) {
+                VStack(alignment: .center, spacing: 12) {
                     Image(nsImage: AppBrandLogo.image())
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 76, height: 76)
+                        .frame(width: 84, height: 84)
                         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .center, spacing: 8) {
                         Text(localization.text("app.name"))
                             .font(.system(size: 22, weight: .bold))
 
                         Text(localization.text("about.app.description"))
                             .font(AppTheme.bodyFont)
                             .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 280)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
 
                 if weChatQR != nil || alipayQR != nil {
                     Divider()
-                        .frame(height: 152)
+                        .frame(height: 156)
 
-                    VStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .center, spacing: 10) {
                         HStack(alignment: .top, spacing: 32) {
                             if let weChatQR {
                                 sponsorQRCard(
@@ -224,7 +226,7 @@ extension SettingsView {
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 6)
         }
     }
 
@@ -245,7 +247,7 @@ extension SettingsView {
                 }
             }
         )
-        return VStack(spacing: 5) {
+        return VStack(spacing: 6) {
             Button {
                 expandedSponsorQR = expandedSponsorQR == kind ? nil : kind
             } label: {

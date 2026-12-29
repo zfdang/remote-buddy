@@ -1,4 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+if [[ "${3:-/}" != / ]]; then
+    exit 0
+fi
 /bin/launchctl bootout system/com.zfdang.remote-buddy.hid-helper 2>/dev/null || true
 exit 0

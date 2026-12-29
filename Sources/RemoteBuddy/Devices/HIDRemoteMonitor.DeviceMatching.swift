@@ -26,7 +26,7 @@ extension HIDRemoteMonitor {
         }
         switch Self.deviceMatchDecision(
             reportingFingerprint: deviceMetadata.fingerprint,
-            activeFingerprint: deviceFingerprint,
+            activeFingerprint: deviceFingerprint ?? pendingActivateFingerprint,
             targetFingerprint: targetFingerprint,
             excludedFingerprints: excludedFingerprints()
         ) {
@@ -243,6 +243,11 @@ extension HIDRemoteMonitor {
            deviceAccessMode == .seized,
            reportID == G10SProBTProtocol.mouseReportID,
            let mouseReport = G10SProBTProtocol.decodeMouseReport(reportID: reportID, data: data) {
+            guard runtimePermissionsAreValid() else {
+                diagnosticLogger("HID REPORT rejected reason=runtime_permission_revoked path=air_mouse")
+                releaseForRevokedPermissions()
+                return
+            }
             airMouseForwarder.process(report: mouseReport)
             return
         }
@@ -384,12 +389,19 @@ extension HIDRemoteMonitor {
         let shouldSeize = forceMonitoredAfterSeizeError == nil &&
             Self.shouldAttemptSeizure(for: family, outputReady: outputReady)
         let customID = authorizedCustomIdentity(for: device)
+        if forceMonitoredAfterSeizeError == nil, pendingActivateEntryID != nil {
+            diagnosticLogger(
+                "HID DEVICE activate_skipped reason=activation_in_flight entry_id=\(String(format: "0x%llx", entryID))"
+            )
+            return false
+        }
         if let prevEntry = pendingActivateEntryID, let prevToken = pendingActivateToken {
             helperClient.releaseInterface(entryID: prevEntry, sessionToken: prevToken)
         }
         let token = UUID().uuidString
         pendingActivateEntryID = entryID
         pendingActivateToken = token
+        pendingActivateFingerprint = fingerprint
         helperClient.openInterface(
             entryID: entryID,
             exclusive: shouldSeize,
@@ -426,18 +438,17 @@ extension HIDRemoteMonitor {
                 }
                 self.pendingActivateEntryID = nil
                 self.pendingActivateToken = nil
+                self.pendingActivateFingerprint = nil
                 if let helperFailure {
                     self.handleHelperUnavailable(helperFailure, context: "activate")
-                    if case .unreachable = helperFailure, self.helperReconnectAttempts > 0 {
+                    if case .unreachable = helperFailure {
                         self.scheduleHelperReconnectIfNeeded()
                     }
                     return
                 }
                 guard let response else {
                     self.handleHelperUnavailable(.unreachable("missing_open_response"), context: "activate")
-                    if self.helperReconnectAttempts > 0 {
-                        self.scheduleHelperReconnectIfNeeded()
-                    }
+                    self.scheduleHelperReconnectIfNeeded()
                     return
                 }
                 guard response.status == kIOReturnSuccess else {
@@ -534,6 +545,7 @@ extension HIDRemoteMonitor {
             helperClient.releaseInterface(entryID: pendingEntry, sessionToken: token)
             pendingActivateEntryID = nil
             pendingActivateToken = nil
+            pendingActivateFingerprint = nil
         }
         if let probeSession = probedHelperSessions.removeValue(forKey: entryID) {
             helperClient.releaseInterface(entryID: entryID, sessionToken: probeSession.token)
@@ -769,7 +781,7 @@ extension HIDRemoteMonitor {
         } else {
             discoveryReport = nil
         }
-        if deviceFingerprint == nil {
+        if deviceFingerprint == nil, pendingActivateFingerprint == nil {
             if !promoteProbedDevice(device, fingerprint: fingerprint) {
                 guard activateDevice(
                     device,

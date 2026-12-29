@@ -266,6 +266,7 @@ final class PermissionDragHelperController {
         panel = nil
         cardView = nil
         activePane = nil
+        customPermissionCheck = nil
         onPermissionGranted = nil
         windowFound = false
         isShown = false

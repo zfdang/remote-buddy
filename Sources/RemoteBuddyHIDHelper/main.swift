@@ -197,12 +197,60 @@ private let hidRemovalCallback: IOHIDCallback = { context, _, _ in
     ctx.owner?.handleRemoval(entryID: ctx.entryID, sessionToken: ctx.sessionToken)
 }
 
+/// Tracks active IOHIDDevice opens across all client sessions on the main queue
+/// so a fast reconnect never self-contends with an older session's pending close.
+private final class SeizedInterfaceRegistry {
+    struct Entry {
+        let ownerID: ObjectIdentifier
+        weak var owner: HelperClientSession?
+        let context: SeizedDeviceContext
+    }
+
+    static let shared = SeizedInterfaceRegistry()
+    private var entries: [UInt64: Entry] = [:]
+
+    func store(entryID: UInt64, owner: HelperClientSession, context: SeizedDeviceContext) {
+        entries[entryID] = Entry(ownerID: ObjectIdentifier(owner), owner: owner, context: context)
+    }
+
+    func releaseForReopen(entryID: UInt64, requester: HelperClientSession) {
+        guard let existing = entries.removeValue(forKey: entryID) else { return }
+        existing.context.close()
+        if existing.ownerID != ObjectIdentifier(requester) {
+            logger.notice("Released stale hold from prior session entry_id=\(entryID, format: .hex)")
+            existing.owner?.notifyDisconnected(entryID: entryID, sessionToken: existing.context.sessionToken)
+        }
+    }
+
+    func removeIfOwned(entryID: UInt64, owner: HelperClientSession, sessionToken: String? = nil) -> SeizedDeviceContext? {
+        guard let existing = entries[entryID], existing.ownerID == ObjectIdentifier(owner) else {
+            return nil
+        }
+        if let sessionToken, existing.context.sessionToken != sessionToken {
+            return nil
+        }
+        entries.removeValue(forKey: entryID)
+        return existing.context
+    }
+
+    func removeAll(owner: HelperClientSession) -> [SeizedDeviceContext] {
+        let ownerID = ObjectIdentifier(owner)
+        let ownedKeys = entries.compactMap { key, value in
+            value.ownerID == ownerID ? key : nil
+        }
+        return ownedKeys.compactMap { entries.removeValue(forKey: $0)?.context }
+    }
+}
+
 private final class HelperClientSession: NSObject, RemoteHIDHelperService {
     private weak var connection: NSXPCConnection?
-    private var seized: [UInt64: SeizedDeviceContext] = [:]
 
     init(connection: NSXPCConnection) {
         self.connection = connection
+    }
+
+    func notifyDisconnected(entryID: UInt64, sessionToken: String) {
+        clientProxy()?.didDisconnectInterface(entryID: entryID, sessionToken: sessionToken)
     }
 
     private func clientProxy() -> RemoteHIDHelperClient? {
@@ -230,10 +278,13 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
     }
 
     func handleRemoval(entryID: UInt64, sessionToken: String) {
-        guard let ctx = seized[entryID], ctx.sessionToken == sessionToken else { return }
-        seized.removeValue(forKey: entryID)
+        guard let ctx = SeizedInterfaceRegistry.shared.removeIfOwned(
+            entryID: entryID,
+            owner: self,
+            sessionToken: sessionToken
+        ) else { return }
         ctx.close()
-        clientProxy()?.didDisconnectInterface(entryID: entryID, sessionToken: sessionToken)
+        notifyDisconnected(entryID: entryID, sessionToken: sessionToken)
     }
 
     func ping(withReply reply: @escaping (Data?) -> Void) {
@@ -324,9 +375,7 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
                 reply(RemoteHIDHelper.encode(resp))
                 return
             }
-            if let existing = self.seized.removeValue(forKey: entryID) {
-                existing.close()
-            }
+            SeizedInterfaceRegistry.shared.releaseForReopen(entryID: entryID, requester: self)
             let options = IOOptionBits(exclusive ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone)
             let status = IOHIDDeviceOpen(match.device, options)
             let message = describeIOReturn(status)
@@ -352,7 +401,7 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
                     rawCtx
                 )
                 IOHIDDeviceRegisterRemovalCallback(match.device, hidRemovalCallback, rawCtx)
-                self.seized[entryID] = ctx
+                SeizedInterfaceRegistry.shared.store(entryID: entryID, owner: self, context: ctx)
             }
             let resp = RemoteHIDHelper.OpenResponse(
                 entryID: entryID,
@@ -367,7 +416,11 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
 
     func releaseInterface(entryID: UInt64, withReply reply: @escaping (Int32) -> Void) {
         DispatchQueue.main.async { [weak self] in
-            if let ctx = self?.seized.removeValue(forKey: entryID) {
+            guard let self else {
+                reply(kIOReturnNotOpen)
+                return
+            }
+            if let ctx = SeizedInterfaceRegistry.shared.removeIfOwned(entryID: entryID, owner: self) {
                 ctx.close()
                 reply(kIOReturnSuccess)
             } else {
@@ -384,8 +437,7 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
     }
 
     func releaseAllSync() {
-        let active = Array(seized.values)
-        seized.removeAll()
+        let active = SeizedInterfaceRegistry.shared.removeAll(owner: self)
         for ctx in active {
             ctx.close()
         }

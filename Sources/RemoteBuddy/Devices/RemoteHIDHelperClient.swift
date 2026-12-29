@@ -50,6 +50,18 @@ final class RemoteHIDHelperClient {
 
     static let automaticRestartCooldown: TimeInterval = 6.0
 
+    private final class OneShotFlag: @unchecked Sendable {
+        private let lock = OSAllocatedUnfairLock(initialState: false)
+
+        func claim() -> Bool {
+            lock.withLock {
+                if $0 { return false }
+                $0 = true
+                return true
+            }
+        }
+    }
+
     private final class Receiver: NSObject, RemoteHIDHelperClientProtocolBox, @unchecked Sendable {
         weak var owner: RemoteHIDHelperClient?
 
@@ -244,18 +256,24 @@ final class RemoteHIDHelperClient {
             completion(preflight)
             return
         }
-        guard let (_, service) = connectIfNeeded() else {
+        guard let (conn, _) = connectIfNeeded() else {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
-        let proxy = (connection?.remoteObjectProxyWithErrorHandler { [weak self] error in
+        let answered = OneShotFlag()
+        guard let proxy = conn.remoteObjectProxyWithErrorHandler({ [weak self] error in
+            guard answered.claim() else { return }
             Task { @MainActor [weak self] in
                 self?.handleConnectionLost()
                 completion(.unreachable(error.localizedDescription))
             }
-        } as? RemoteHIDHelperService) ?? service
+        }) as? RemoteHIDHelperService else {
+            completion(.unreachable("xpc_proxy_unavailable"))
+            return
+        }
 
         proxy.ping { [weak self] data in
+            guard answered.claim() else { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let status = self.mapPingToStatus(data)
@@ -276,20 +294,30 @@ final class RemoteHIDHelperClient {
     }
 
     private func restartAndReping(completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void) {
-        guard let (_, service) = connectIfNeeded() else {
+        guard let (conn, _) = connectIfNeeded() else {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
-        service.restartForPermissionRefresh { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.invalidateConnection()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.refreshStatus(restartIfDenied: false, completion: completion)
-                    }
+        let answered = OneShotFlag()
+        let finishRestart: @MainActor () -> Void = { [weak self] in
+            self?.invalidateConnection()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.refreshStatus(restartIfDenied: false, completion: completion)
                 }
             }
+        }
+        guard let service = conn.remoteObjectProxyWithErrorHandler({ _ in
+            guard answered.claim() else { return }
+            Task { @MainActor in finishRestart() }
+        }) as? RemoteHIDHelperService else {
+            completion(.unreachable("xpc_proxy_unavailable"))
+            return
+        }
+        service.restartForPermissionRefresh {
+            guard answered.claim() else { return }
+            Task { @MainActor in finishRestart() }
         }
     }
 
@@ -300,11 +328,23 @@ final class RemoteHIDHelperClient {
             completion(preflight)
             return
         }
-        guard let (_, service) = connectIfNeeded() else {
+        guard let (conn, _) = connectIfNeeded() else {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
+        let answered = OneShotFlag()
+        guard let service = conn.remoteObjectProxyWithErrorHandler({ [weak self] error in
+            guard answered.claim() else { return }
+            Task { @MainActor [weak self] in
+                self?.handleConnectionLost()
+                completion(.unreachable(error.localizedDescription))
+            }
+        }) as? RemoteHIDHelperService else {
+            completion(.unreachable("xpc_proxy_unavailable"))
+            return
+        }
         service.requestInputMonitoringAccess { [weak self] data in
+            guard answered.claim() else { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 completion(self.mapPingToStatus(data))
@@ -330,9 +370,9 @@ final class RemoteHIDHelperClient {
             completion(nil, .unreachable("xpc_connect_failed"))
             return
         }
-        let answered = OSAllocatedUnfairLock(initialState: false)
+        let answered = OneShotFlag()
         guard let service = conn.remoteObjectProxyWithErrorHandler({ error in
-            if answered.withLock({ let prev = $0; $0 = true; return prev }) { return }
+            guard answered.claim() else { return }
             Task { @MainActor in
                 completion(nil, .unreachable(error.localizedDescription))
             }
@@ -352,7 +392,7 @@ final class RemoteHIDHelperClient {
             authorizedCustomProductID: authorizedCustomProductID,
             sessionToken: sessionToken
         ) { [weak self] data in
-            if answered.withLock({ let prev = $0; $0 = true; return prev }) { return }
+            guard answered.claim() else { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let response = RemoteHIDHelper.decode(RemoteHIDHelper.OpenResponse.self, from: data)

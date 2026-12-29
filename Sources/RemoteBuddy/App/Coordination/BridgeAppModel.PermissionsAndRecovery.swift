@@ -123,9 +123,9 @@ extension BridgeAppModel {
     ) -> Bool {
         guard isOnboardingComplete, hasConfiguredRemotes else { return false }
         switch status {
-        case .needsInputMonitoring, .notInstalled, .protocolMismatch:
+        case .needsInputMonitoring, .notInstalled, .protocolMismatch, .unreachable:
             return true
-        case .unknown, .unsignedBuild, .unreachable, .ready:
+        case .unknown, .unsignedBuild, .ready:
             return false
         }
     }

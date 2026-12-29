@@ -298,6 +298,7 @@ final class HIDRemoteMonitor {
     var activeHelperSessionToken: String?
     var pendingActivateEntryID: UInt64?
     var pendingActivateToken: String?
+    var pendingActivateFingerprint: String?
     var probedHelperSessions: [UInt64: (device: IOHIDDevice, token: String)] = [:]
     var helperReconnectTask: HIDRemoteScheduledTask?
     var helperReconnectAttempts = 0
@@ -652,6 +653,7 @@ final class HIDRemoteMonitor {
         activeHelperSessionToken = nil
         pendingActivateEntryID = nil
         pendingActivateToken = nil
+        pendingActivateFingerprint = nil
         activeDevice = nil
         activeDeviceFamily = nil
         deviceFingerprint = nil

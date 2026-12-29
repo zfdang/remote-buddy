@@ -193,6 +193,7 @@ public enum RemoteHIDHelper {
             return true
         }
         if authorizedCustomVendorID != 0,
+           authorizedCustomProductID != 0,
            vendorID == authorizedCustomVendorID,
            productID == authorizedCustomProductID,
            transport.caseInsensitiveCompare("Bluetooth Low Energy") == .orderedSame {

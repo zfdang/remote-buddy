@@ -1233,6 +1233,10 @@ footer.wrap p {
   border-color: var(--color-win);
 }
 
+#windows-arm64-card:not([hidden]) + #windows-vbcable-card {
+  grid-column: 1 / -1;
+}
+
 .download-card.is-wide {
   flex-direction: row;
   flex-wrap: wrap;

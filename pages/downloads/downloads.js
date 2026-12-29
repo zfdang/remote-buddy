@@ -121,12 +121,30 @@
     if (statusNote) statusNote.hidden = true;
   }
 
+  function renderWindowsLinks(pkg, platform, meta, actions, websiteBaseUrl) {
+    var size = formatBytes(pkg.size);
+    var href = websiteBaseUrl + encodeURIComponent(pkg.name);
+    meta.innerHTML =
+      '<span><code>' + escapeHtml(pkg.name) + '</code></span>' +
+      (size ? '<span>' + escapeHtml(size) + '</span>' : '') +
+      '<span>' + escapeHtml(platform) + '</span>';
+    actions.innerHTML =
+      '<a class="button primary" href="' + escapeHtml(href) + '" download>' +
+        (english ? 'Download from Website ↓' : '从官网下载 ↓') +
+      '</a>' +
+      '<a class="button secondary" href="https://github.com/zfdang/remote-buddy-windows/releases" target="_blank" rel="noopener">' +
+        (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
+      '</a>';
+  }
+
   function renderWindowsPackage(manifest, websiteBaseUrl) {
     var tag = manifest && manifest.tag;
     var packages = manifest && manifest.packages;
-    var x64Pkg = packages && packages.x64;
-    if (!tag || !x64Pkg || !x64Pkg.name) {
-      throw new Error('Incomplete Windows download manifest');
+    var prefix = 'Remote_Buddy_Windows_' + tag + '_';
+    if (!/^v\d+-\d+-\d+\.\d+$/.test(tag) || !packages ||
+        !packages.x64 || packages.x64.name !== prefix + 'x64.zip' ||
+        ('arm64' in packages && (!packages.arm64 || packages.arm64.name !== prefix + 'arm64.zip'))) {
+      throw new Error('Invalid Windows download manifest');
     }
 
     if (winTagBadge) {
@@ -138,69 +156,16 @@
       winNavVersion.hidden = false;
     }
 
-    var githubHref = 'https://github.com/zfdang/remote-buddy-windows/releases';
-    var x64SizeText = formatBytes(x64Pkg.size);
-    if (winMeta) {
-      winMeta.innerHTML =
-        '<span><code>' + escapeHtml(x64Pkg.name) + '</code></span>' +
-        (x64SizeText ? '<span>' + escapeHtml(x64SizeText) + '</span>' : '') +
-        '<span>x64 · .zip · Windows 10 / 11</span>';
+    renderWindowsLinks(packages.x64, 'x64 · .zip · Windows 10 / 11', winMeta, winActions, websiteBaseUrl);
+    var armCard = document.getElementById('windows-arm64-card');
+    var armBadge = document.getElementById('windows-arm64-badge');
+    if (armCard && packages.arm64) {
+      renderWindowsLinks(packages.arm64, 'ARM64 · .zip · Windows 11',
+        document.getElementById('windows-arm64-meta'),
+        document.getElementById('windows-arm64-actions'), websiteBaseUrl);
     }
-
-    if (winActions) {
-      var x64Href = (websiteBaseUrl || '') + encodeURIComponent(x64Pkg.name);
-      winActions.innerHTML =
-        '<a class="button primary" href="' + escapeHtml(x64Href) + '" download>' +
-          (english ? 'Download from Website ↓' : '从官网下载 ↓') +
-        '</a>' +
-        '<a class="button secondary" href="' + escapeHtml(githubHref) + '" target="_blank" rel="noopener">' +
-          (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
-        '</a>';
-    }
-
-    var winGrid = document.getElementById('windows-downloads-grid');
-    var arm64Card = document.getElementById('windows-arm64-card');
-    var arm64Pkg = packages && packages.arm64;
-    if (arm64Pkg && arm64Pkg.name && winGrid) {
-      var arm64Href = (websiteBaseUrl || '') + encodeURIComponent(arm64Pkg.name);
-      var arm64SizeText = formatBytes(arm64Pkg.size);
-      if (!arm64Card) {
-        arm64Card = document.createElement('article');
-        arm64Card.id = 'windows-arm64-card';
-        arm64Card.className = 'download-card';
-        var vbcableCard = document.getElementById('windows-vbcable-card');
-        if (vbcableCard) {
-          winGrid.insertBefore(arm64Card, vbcableCard);
-        } else {
-          winGrid.appendChild(arm64Card);
-        }
-      }
-      arm64Card.innerHTML =
-        '<div class="download-card-body">' +
-          '<h2>' + (english ? 'Windows ARM64 Portable' : 'Windows ARM64 绿色版') +
-            '<span class="download-badge is-windows">' + (english ? 'Snapdragon / ARM' : '骁龙 / ARM 设备') + '</span>' +
-          '</h2>' +
-          '<p>' + (english
-            ? 'Native ARM64 build for Windows 11 on ARM PCs (such as Surface Pro and Snapdragon laptops). Unzip and run with built-in updates.'
-            : '面向 Windows 11 ARM 电脑（如 Surface Pro、骁龙本）的原生 ARM64 版本，解压即用，支持应用内一键更新。') +
-          '</p>' +
-          '<div class="download-meta">' +
-            '<span><code>' + escapeHtml(arm64Pkg.name) + '</code></span>' +
-            (arm64SizeText ? '<span>' + escapeHtml(arm64SizeText) + '</span>' : '') +
-            '<span>arm64 · .zip · Windows 11 ARM</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="download-actions">' +
-          '<a class="button primary" href="' + escapeHtml(arm64Href) + '" download>' +
-            (english ? 'Download from Website ↓' : '从官网下载 ↓') +
-          '</a>' +
-          '<a class="button secondary" href="' + escapeHtml(githubHref) + '" target="_blank" rel="noopener">' +
-            (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
-          '</a>' +
-        '</div>';
-    } else if (arm64Card && arm64Card.parentNode) {
-      arm64Card.parentNode.removeChild(arm64Card);
-    }
+    if (armCard) armCard.hidden = !packages.arm64;
+    if (armBadge) armBadge.hidden = !packages.arm64;
   }
 
   detectPlatformHint();

@@ -11,7 +11,7 @@
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/downloads/index.en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/downloads/">
   <link rel="icon" href="../assets/app-icon.png">
-  <link rel="stylesheet" href="../style.css?v=261203hallmark">
+  <link rel="stylesheet" href="../style.css?v=261230dual">
 </head>
 <body>
 <header class="nav wrap device-nav">
@@ -119,7 +119,7 @@
           <div class="platform-panel-title-row">
             <h2 id="windows-platform-title">Remote Buddy for Windows</h2>
             <span class="downloads-tag is-windows" id="windows-release-tag" hidden></span>
-            <span class="platform-sys-badge">Windows 10 / 11 · x64 / ARM64</span>
+            <span class="platform-sys-badge">Windows 10 / 11 · x64<span id="windows-arm64-badge" hidden> · Windows 11 ARM64</span></span>
           </div>
           <p class="platform-panel-summary">Native .NET 10 LTS (C# / WPF) self-contained portable edition—unzip and run with no runtime prerequisites. Uses VB-CABLE as its virtual microphone.</p>
         </div>
@@ -131,7 +131,7 @@
       <div class="downloads-grid" id="windows-downloads-grid">
         <article class="download-card is-windows-recommended">
           <div class="download-card-body">
-            <h2>Windows 64-bit Portable<span class="download-badge is-windows">Recommended · Unzip &amp; Run</span></h2>
+            <h2>Windows x64 Portable<span class="download-badge is-windows">Intel / AMD</span></h2>
             <p>Connects remotes over built-in Windows BLE for WeChat Input, Doubao, Tencent Chatterfly, Windows Dictation (Win+H), and Typeless, with in-app one-click updates. Runs 100% locally with zero telemetry.</p>
             <div class="download-meta" id="windows-meta">
               <span><code>Remote_Buddy_Windows_*_x64.zip</code></span>
@@ -143,6 +143,15 @@
             <a class="button primary" href="https://github.com/zfdang/remote-buddy-windows/releases" target="_blank" rel="noopener">GitHub Releases ↗</a>
             <a class="button secondary" href="https://github.com/zfdang/remote-buddy-windows" target="_blank" rel="noopener">Windows Source Repository ↗</a>
           </div>
+        </article>
+
+        <article class="download-card is-windows-recommended" id="windows-arm64-card" hidden>
+          <div class="download-card-body">
+            <h2>Windows ARM64 Portable<span class="download-badge is-windows">ARM64 · Snapdragon</span></h2>
+            <p>For Windows 11 PCs with an ARM64 processor. Check System type in Settings → System → About, then extract the ZIP and run Remote Buddy.</p>
+            <div class="download-meta" id="windows-arm64-meta"></div>
+          </div>
+          <div class="download-actions" id="windows-arm64-actions"></div>
         </article>
 
         <article class="download-card" id="windows-vbcable-card">
@@ -186,6 +195,6 @@
     <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
   </div>
 </footer>
-<script src="downloads.js?v=261229arm64"></script>
+<script src="downloads.js?v=261230dual"></script>
 </body>
 </html>

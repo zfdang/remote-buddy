@@ -456,7 +456,7 @@
 "settings.overview.open_section" = "打开%@设置";
 
 "settings.update_badge.accessibility_value" = "有新版本可用";
-"settings.permissions.title" = "主程序权限";
+"settings.permissions.title" = "系统权限";
 "settings.general.launch_behavior" = "启动行为";
 "settings.diagnostics.title" = "诊断与日志";
 "about.app.description" = "让遥控器成为你的语音输入助手，轻松说话打字，一键操作常用功能。";

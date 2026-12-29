@@ -456,7 +456,7 @@
 "settings.overview.open_section" = "Open %@ settings";
 
 "settings.update_badge.accessibility_value" = "New version available";
-"settings.permissions.title" = "Remote Buddy Permissions";
+"settings.permissions.title" = "System Permissions";
 "settings.general.launch_behavior" = "Launch Behavior";
 "settings.diagnostics.title" = "Diagnostics & Logs";
 "about.app.description" = "Turn your remote into a voice typing buddy. Speak instead of typing, and keep everyday actions a button away.";

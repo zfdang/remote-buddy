@@ -99,11 +99,15 @@ extension HIDRemoteMonitor {
                 if let helperFailure {
                     self.probedHelperSessions.removeValue(forKey: entryID)
                     self.handleHelperUnavailable(helperFailure, context: "probe")
+                    if case .unreachable = helperFailure {
+                        self.scheduleHelperReconnectIfNeeded()
+                    }
                     return
                 }
                 guard let response else {
                     self.probedHelperSessions.removeValue(forKey: entryID)
                     self.handleHelperUnavailable(.unreachable("missing_open_response"), context: "probe")
+                    self.scheduleHelperReconnectIfNeeded()
                     return
                 }
                 guard response.status == kIOReturnSuccess else {
@@ -116,6 +120,7 @@ extension HIDRemoteMonitor {
                     )
                     return
                 }
+                self.resetHelperReconnectState()
                 self.probedDevices.append(device)
                 self.diagnosticLogger("HID DEVICE probing mode=helper_monitored")
             }
@@ -369,20 +374,66 @@ extension HIDRemoteMonitor {
         candidates.first { $0 != 0 && !failed.contains($0) }
     }
 
+    nonisolated static func selectNextEligibleCandidate<Candidate>(
+        candidates: [Candidate],
+        entryID: (Candidate) -> UInt64,
+        failed: Set<UInt64>,
+        isEligible: (Candidate) -> Bool
+    ) -> Candidate? {
+        candidates.first { candidate in
+            let id = entryID(candidate)
+            return id != 0 && !failed.contains(id) && isEligible(candidate)
+        }
+    }
+
+    private func isCandidateEligibleForMatch(_ device: IOHIDDevice) -> Bool {
+        let deviceMetadata = metadata(for: device)
+        guard let resolvedFamily = resolvedReportFamily(for: device, metadata: deviceMetadata) else {
+            return false
+        }
+        guard resolvedFamily.family == .googleATVV || Self.isLocationAllowed(
+            locationID: deviceMetadata.locationID,
+            allowedLocationIDs: allowedLocationIDs
+        ) else {
+            return false
+        }
+        switch Self.deviceMatchDecision(
+            reportingFingerprint: deviceMetadata.fingerprint,
+            activeFingerprint: deviceFingerprint ?? pendingActivateFingerprint,
+            targetFingerprint: targetFingerprint,
+            excludedFingerprints: excludedFingerprints()
+        ) {
+        case .activate, .probe:
+            return true
+        case .rejected:
+            return false
+        }
+    }
+
     private func tryNextMatchedCandidateAfterActivationFailure() {
         guard let manager, activeDevice == nil, pendingActivateEntryID == nil else { return }
         guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !devices.isEmpty else {
             return
         }
         let sorted = devices.sorted { Self.registryEntryID(for: $0) < Self.registryEntryID(for: $1) }
-        guard let nextID = Self.nextCandidateEntryID(
-            candidates: sorted.map(Self.registryEntryID(for:)),
-            failed: failedActivationEntryIDs
-        ), let nextDevice = sorted.first(where: { Self.registryEntryID(for: $0) == nextID }) else {
-            return
+        var attempted = failedActivationEntryIDs
+        while activeDevice == nil, pendingActivateEntryID == nil {
+            guard let nextDevice = Self.selectNextEligibleCandidate(
+                candidates: sorted,
+                entryID: Self.registryEntryID(for:),
+                failed: attempted,
+                isEligible: { self.isCandidateEligibleForMatch($0) }
+            ) else {
+                return
+            }
+            let nextID = Self.registryEntryID(for: nextDevice)
+            attempted.insert(nextID)
+            AppLogger.shared.write("HID DEVICE fallback_candidate entry_id=\(String(format: "0x%llx", nextID))")
+            deviceDidMatch(result: kIOReturnSuccess, device: nextDevice)
+            if !probedHelperSessions.isEmpty {
+                return
+            }
         }
-        AppLogger.shared.write("HID DEVICE fallback_candidate entry_id=\(String(format: "0x%llx", nextID))")
-        deviceDidMatch(result: kIOReturnSuccess, device: nextDevice)
     }
 
     func handleActiveHelperDisconnect() {
@@ -559,6 +610,8 @@ extension HIDRemoteMonitor {
                         return
                     }
                     self.pendingDiscoveryPromotion = nil
+                    self.probedHelperSessions.removeValue(forKey: entryID)
+                    self.probedDevices.removeAll { Self.registryEntryID(for: $0) == entryID }
                     self.resetInputState()
                     if response.status == kIOReturnNotPermitted {
                         self.handleHelperUnavailable(
@@ -618,7 +671,12 @@ extension HIDRemoteMonitor {
                         parsed: pending.parsed
                     )
                     if pending.observedReleaseDuringActivation {
-                        self.process(usages: [])
+                        self.processParsedReport(
+                            reportID: pending.releaseReportID ?? pending.reportID,
+                            data: pending.releaseData ?? Data(),
+                            source: pending.source,
+                            parsed: ParsedHIDReport(mappedUsages: [], observedPassthroughUsages: [])
+                        )
                     }
                 }
             }
@@ -868,6 +926,8 @@ extension HIDRemoteMonitor {
             if let parsed = parseReport(reportID: reportID, data: data, source: reportSource),
                parsed.allObservedUsages.isEmpty {
                 pendingDiscoveryPromotion?.observedReleaseDuringActivation = true
+                pendingDiscoveryPromotion?.releaseReportID = reportID
+                pendingDiscoveryPromotion?.releaseData = data
                 diagnosticLogger("HID REPORT deferred reason=release_during_promotion")
             }
             return

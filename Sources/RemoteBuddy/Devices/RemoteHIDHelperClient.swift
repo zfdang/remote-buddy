@@ -821,10 +821,17 @@ final class RemoteHIDHelperClient {
                     if let previous, previous.sessionToken != sessionToken {
                         previous.onDisconnect()
                     }
+                    completionBox.value(response, nil)
                 } else {
+                    var releasedSession: SessionHandlers?
+                    if let releasedToken = response?.releasedPreviousSessionToken,
+                       self.activeSessions[entryID]?.sessionToken == releasedToken {
+                        releasedSession = self.activeSessions.removeValue(forKey: entryID)
+                    }
                     self.updateLifecycleTimers()
+                    completionBox.value(response, nil)
+                    releasedSession?.onDisconnect()
                 }
-                completionBox.value(response, nil)
             }
         }
     }

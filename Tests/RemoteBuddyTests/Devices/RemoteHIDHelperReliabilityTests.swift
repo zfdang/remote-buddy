@@ -104,14 +104,21 @@ private func makePingData(version: Int = RemoteHIDHelper.protocolVersion, grante
     )
 }
 
-private func makeOpenData(entryID: UInt64, status: Int32, exclusive: Bool = true, message: String = "ok") -> Data? {
+private func makeOpenData(
+    entryID: UInt64,
+    status: Int32,
+    exclusive: Bool = true,
+    message: String = "ok",
+    releasedPreviousSessionToken: String? = nil
+) -> Data? {
     RemoteHIDHelper.encode(
         RemoteHIDHelper.OpenResponse(
             entryID: entryID,
             exclusive: exclusive,
             status: status,
             listenAccessRaw: 0,
-            message: message
+            message: message,
+            releasedPreviousSessionToken: releasedPreviousSessionToken
         )
     )
 }
@@ -315,8 +322,17 @@ struct RemoteHIDHelperReliabilityTests {
             openCount += 1
             if openCount == 1 {
                 reply(makeOpenData(entryID: entryID, status: kIOReturnSuccess))
-            } else {
+            } else if openCount == 2 {
+                // Other live client rejected without releasing our active hold.
                 reply(makeOpenData(entryID: entryID, status: kIOReturnBusy, message: "owned_by_other_session"))
+            } else {
+                // Real same-owner reopen: daemon closed "active-token" before open failed.
+                reply(makeOpenData(
+                    entryID: entryID,
+                    status: kIOReturnExclusiveAccess,
+                    message: "kIOReturnExclusiveAccess",
+                    releasedPreviousSessionToken: "active-token"
+                ))
             }
         }
         var receiverBox: RemoteHIDHelperSupport.RemoteHIDHelperClient?
@@ -343,7 +359,7 @@ struct RemoteHIDHelperReliabilityTests {
         }
         #expect(client.activeSessionCountForTesting == 1)
 
-        let secondResponse: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+        let otherClientResponse: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
             client.openInterface(
                 entryID: 0x22,
                 exclusive: true,
@@ -353,12 +369,12 @@ struct RemoteHIDHelperReliabilityTests {
                 completion: { resp, _ in continuation.resume(returning: resp) }
             )
         }
-        #expect(secondResponse?.status == kIOReturnBusy)
+        #expect(otherClientResponse?.status == kIOReturnBusy)
         #expect(client.pendingSessionCountForTesting == 0)
         #expect(client.activeSessionCountForTesting == 1)
         #expect(!disconnected)
 
-        // Original active session still receives reports cleanly.
+        // Original active session still receives reports cleanly when it was NOT closed.
         receiverBox?.didReceiveReport(
             entryID: 0x22,
             sessionToken: "active-token",
@@ -368,6 +384,23 @@ struct RemoteHIDHelperReliabilityTests {
             data: Data([0x01, 0x00])
         )
         #expect(await waitUntil { receivedReports == 1 })
+
+        // Real same-owner reopen failure where daemon closed "active-token" clears the stale client session.
+        let closedResponse: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x22,
+                exclusive: true,
+                sessionToken: "upgrade-token",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(closedResponse?.status == kIOReturnExclusiveAccess)
+        #expect(closedResponse?.releasedPreviousSessionToken == "active-token")
+        #expect(client.activeSessionCountForTesting == 0)
+        #expect(client.pendingSessionCountForTesting == 0)
+        #expect(disconnected)
     }
 
     @Test func ownershipTableProtectsLiveOtherClientAndReplacesDeadClient() {
@@ -409,10 +442,12 @@ struct RemoteHIDHelperReliabilityTests {
             Issue.record("Expected same owner reopen to succeed")
         }
         table.store(entryID: 0x42, ownerID: "main-app", sessionToken: "tok2", context: "ctx2")
+        #expect(table.count(for: "main-app") == 1)
 
         // Release with wrong token fails safely.
         #expect(table.remove(entryID: 0x42, ownerID: "main-app", sessionToken: "tok1") == nil)
         #expect(table.hasEntries(for: "main-app"))
+        #expect(table.count(for: "main-app") == 1)
 
         // Once original owner dies, probe-cli may take over.
         liveClients.remove("main-app")
@@ -423,6 +458,7 @@ struct RemoteHIDHelperReliabilityTests {
         ) {
             #expect(replaced == "ctx2")
             #expect(diff)
+            #expect(table.count(for: "main-app") == 0)
         } else {
             Issue.record("Expected dead owner hold to be replaced")
         }
@@ -481,6 +517,45 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0x10, 0x20, 0x30], failed: [0x10]) == 0x20)
         #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0x10, 0x20], failed: [0x10, 0x20]) == nil)
         #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0, 0x20], failed: []) == 0x20)
+
+        struct MockCandidate: Equatable {
+            let entryID: UInt64
+            let eligible: Bool
+        }
+        let candidates = [
+            MockCandidate(entryID: 0x10, eligible: true),  // previously failed
+            MockCandidate(entryID: 0x20, eligible: false), // ineligible (wrong family / excluded)
+            MockCandidate(entryID: 0x30, eligible: true),  // valid fallback
+        ]
+        #expect(
+            HIDRemoteMonitor.selectNextEligibleCandidate(
+                candidates: candidates,
+                entryID: \.entryID,
+                failed: [0x10],
+                isEligible: \.eligible
+            ) == MockCandidate(entryID: 0x30, eligible: true)
+        )
+    }
+
+    @MainActor @Test func replayedReleaseClearsHIDActiveUsagesWhilePreservingGATTUsages() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            diagnosticLogger: { _ in }
+        )
+        monitor.gattActiveUsages = [RemoteButton.mute.hidUsage]
+        monitor.hidActiveUsages = [RemoteButton.ok.hidUsage]
+        monitor.activeUsages = [RemoteButton.mute.hidUsage, RemoteButton.ok.hidUsage]
+
+        monitor.processParsedReport(
+            reportID: 1,
+            data: Data([0x01, 0x00]),
+            source: "device",
+            parsed: .init(mappedUsages: [], observedPassthroughUsages: [])
+        )
+
+        #expect(monitor.hidActiveUsages.isEmpty)
+        #expect(monitor.gattActiveUsages == [RemoteButton.mute.hidUsage])
     }
 
     @MainActor @Test func g10sOutputReadinessRequiresAccessibilityAndPostEventAccess() {

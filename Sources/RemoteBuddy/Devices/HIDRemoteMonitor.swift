@@ -308,6 +308,8 @@ final class HIDRemoteMonitor {
         let source: String
         let parsed: ParsedHIDReport
         var observedReleaseDuringActivation = false
+        var releaseReportID: UInt32?
+        var releaseData: Data?
     }
     var pendingDiscoveryPromotion: PendingDiscoveryPromotion?
     var failedActivationEntryIDs = Set<UInt64>()

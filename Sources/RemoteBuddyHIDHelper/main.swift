@@ -287,10 +287,11 @@ private final class SeizedInterfaceRegistry {
             sessionToken: context.sessionToken,
             context: OwnedContext(owner: owner, context: context)
         )
+        owner.syncOpenInterfaceCount(table.count(for: ownerID))
     }
 
     enum PrepareResult {
-        case acquired(replacedDifferentOwner: Bool)
+        case acquired(replacedSameOwnerSessionToken: String?)
         case ownedByOtherSession
     }
 
@@ -304,25 +305,34 @@ private final class SeizedInterfaceRegistry {
         case let .acquired(replaced, replacedDifferentOwner):
             if let replaced {
                 replaced.context.close()
+                if let replacedOwner = replaced.owner {
+                    replacedOwner.syncOpenInterfaceCount(table.count(for: ObjectIdentifier(replacedOwner)))
+                }
                 if replacedDifferentOwner {
                     logger.notice("Released stale hold from inactive session entry_id=\(entryID, format: .hex)")
                     replaced.owner?.notifyDisconnected(entryID: entryID, sessionToken: replaced.context.sessionToken)
                 }
+                return .acquired(replacedSameOwnerSessionToken: replacedDifferentOwner ? nil : replaced.context.sessionToken)
             }
-            return .acquired(replacedDifferentOwner: replacedDifferentOwner)
+            return .acquired(replacedSameOwnerSessionToken: nil)
         case .ownedByOtherSession:
             return .ownedByOtherSession
         }
     }
 
     func removeIfOwned(entryID: UInt64, owner: HelperClientSession, sessionToken: String? = nil) -> SeizedDeviceContext? {
-        table.remove(entryID: entryID, ownerID: ObjectIdentifier(owner), sessionToken: sessionToken)?.context
+        let ownerID = ObjectIdentifier(owner)
+        let removed = table.remove(entryID: entryID, ownerID: ownerID, sessionToken: sessionToken)?.context
+        owner.syncOpenInterfaceCount(table.count(for: ownerID))
+        return removed
     }
 
     func removeAll(owner: HelperClientSession) -> [SeizedDeviceContext] {
         let ownerID = ObjectIdentifier(owner)
         owners.removeValue(forKey: ownerID)
-        return table.removeAll(ownerID: ownerID).map(\.context)
+        let removed = table.removeAll(ownerID: ownerID).map(\.context)
+        owner.syncOpenInterfaceCount(0)
+        return removed
     }
 }
 
@@ -360,6 +370,10 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
 
     func hasOpenInterfaces() -> Bool {
         openInterfaceCount.withLock { $0 > 0 }
+    }
+
+    func syncOpenInterfaceCount(_ count: Int) {
+        openInterfaceCount.withLock { $0 = max(0, count) }
     }
 
     func invalidateConnection() {
@@ -442,7 +456,6 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
             owner: self,
             sessionToken: sessionToken
         ) else { return }
-        openInterfaceCount.withLock { $0 = max(0, $0 - 1) }
         ctx.close()
         notifyDisconnected(entryID: entryID, sessionToken: sessionToken)
     }
@@ -541,6 +554,7 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
                 return
             }
             self.recordHeartbeat()
+            let releasedSameOwnerToken: String?
             switch SeizedInterfaceRegistry.shared.prepareOpen(entryID: entryID, requester: self) {
             case .ownedByOtherSession:
                 logger.notice(
@@ -555,8 +569,8 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
                 )
                 reply(RemoteHIDHelper.encode(resp))
                 return
-            case .acquired:
-                break
+            case let .acquired(replacedSameOwnerSessionToken):
+                releasedSameOwnerToken = replacedSameOwnerSessionToken
             }
             let options = IOOptionBits(exclusive ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone)
             let status = IOHIDDeviceOpen(match.device, options)
@@ -584,14 +598,14 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
                 )
                 IOHIDDeviceRegisterRemovalCallback(match.device, hidRemovalCallback, rawCtx)
                 SeizedInterfaceRegistry.shared.store(entryID: entryID, owner: self, context: ctx)
-                self.openInterfaceCount.withLock { $0 += 1 }
             }
             let resp = RemoteHIDHelper.OpenResponse(
                 entryID: entryID,
                 exclusive: exclusive,
                 status: status,
                 listenAccessRaw: access.rawValue,
-                message: message
+                message: message,
+                releasedPreviousSessionToken: releasedSameOwnerToken
             )
             reply(RemoteHIDHelper.encode(resp))
         }
@@ -612,7 +626,6 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
                 owner: self,
                 sessionToken: sessionToken
             ) {
-                self.openInterfaceCount.withLock { $0 = max(0, $0 - 1) }
                 ctx.close()
                 reply(kIOReturnSuccess)
             } else {

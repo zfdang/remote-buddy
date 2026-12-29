@@ -135,19 +135,22 @@ public enum RemoteHIDHelper {
         public let status: Int32
         public let listenAccessRaw: UInt32
         public let message: String
+        public let releasedPreviousSessionToken: String?
 
         public init(
             entryID: UInt64,
             exclusive: Bool,
             status: Int32,
             listenAccessRaw: UInt32,
-            message: String
+            message: String,
+            releasedPreviousSessionToken: String? = nil
         ) {
             self.entryID = entryID
             self.exclusive = exclusive
             self.status = status
             self.listenAccessRaw = listenAccessRaw
             self.message = message
+            self.releasedPreviousSessionToken = releasedPreviousSessionToken
         }
     }
 
@@ -254,6 +257,12 @@ public enum RemoteHIDHelper {
 
         public func hasEntries(for ownerID: OwnerID) -> Bool {
             entries.values.contains { $0.ownerID == ownerID }
+        }
+
+        public func count(for ownerID: OwnerID) -> Int {
+            entries.values.reduce(into: 0) { count, entry in
+                if entry.ownerID == ownerID { count += 1 }
+            }
         }
     }
 

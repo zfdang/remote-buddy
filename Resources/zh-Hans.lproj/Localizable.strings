@@ -1704,3 +1704,7 @@
 "settings.hid_helper.open_input_monitoring" = "打开输入监控并拖入助手";
 "settings.hid_helper.refresh" = "刷新状态";
 "settings.hid_helper.drag_help" = "点击按钮后，将浮窗中的 Remote Buddy HID Helper 拖进「输入监控」列表并打开开关。授权后会自动生效。";
+"settings.hid_helper.download_installer" = "下载最新安装包（.pkg）";
+"onboarding.recovery.permission.hid_helper_not_ready.title" = "还需要完成按键独占助手设置";
+"onboarding.recovery.permission.hid_helper_not_ready.detail" = "请使用最新 .pkg 安装包安装 Remote Buddy HID Helper，并在「输入监控」中授权，以便稳定接管遥控器按键。";
+"onboarding.recovery.permission.hid_helper_not_ready.action" = "设置按键助手";

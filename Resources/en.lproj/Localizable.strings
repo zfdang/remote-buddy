@@ -1702,3 +1702,7 @@
 "settings.hid_helper.open_input_monitoring" = "Open Input Monitoring & Drag Helper";
 "settings.hid_helper.refresh" = "Refresh Status";
 "settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on. It restarts automatically once granted.";
+"settings.hid_helper.download_installer" = "Download Latest Installer (.pkg)";
+"onboarding.recovery.permission.hid_helper_not_ready.title" = "Remote Buddy HID Helper still needs setup";
+"onboarding.recovery.permission.hid_helper_not_ready.detail" = "Install Remote Buddy HID Helper with the latest .pkg installer and grant it Input Monitoring permission so remote buttons can be captured reliably.";
+"onboarding.recovery.permission.hid_helper_not_ready.action" = "Set Up HID Helper";

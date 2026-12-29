@@ -54,12 +54,14 @@ struct SystemPermissionOverrides: Equatable, Sendable {
     var inputMonitoring: Bool?
     var accessibility: Bool?
     var postEventAccess: Bool? = nil
+    var hidHelperReady: Bool? = nil
 
     static let allGranted = SystemPermissionOverrides(
         bluetooth: .allowedAlways,
         inputMonitoring: true,
         accessibility: true,
-        postEventAccess: true
+        postEventAccess: true,
+        hidHelperReady: true
     )
 }
 

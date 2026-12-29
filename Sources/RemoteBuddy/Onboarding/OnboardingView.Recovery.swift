@@ -28,6 +28,7 @@ extension OnboardingView {
         case .voiceTrigger:
             break
         case .permissions:
+            model.refreshHIDHelperStatus(restartIfDenied: true)
             model.refreshAudioDevices()
         case .voiceTest:
             nonTextVoiceToolConfirmed = false
@@ -83,6 +84,15 @@ extension OnboardingView {
             requestBluetoothPermission()
         case .inputMonitoringPermissionDenied:
             requestInputMonitoringPermission()
+        case .hidHelperNotReady:
+            switch model.hidHelperStatus {
+            case .needsInputMonitoring:
+                openHIDHelperInputMonitoringSettings()
+            case .notInstalled, .protocolMismatch:
+                openOnboardingURL(AppLinks.downloads(for: localization.locale))
+            case .unknown, .unsignedBuild, .unreachable, .ready:
+                model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
+            }
         case .accessibilityPermissionDenied:
             requestAccessibilityPermission()
         case .permissionDesynced, .postEventAccessRestricted:

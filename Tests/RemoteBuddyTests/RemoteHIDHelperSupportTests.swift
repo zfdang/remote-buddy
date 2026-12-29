@@ -101,6 +101,15 @@ struct RemoteHIDHelperSupportTests {
                 authorizedCustomProductID: 0x5678
             )
         )
+        #expect(
+            !RemoteHIDHelper.isAllowedDevice(
+                vendorID: 0x1234,
+                productID: 0x0000,
+                transport: "Bluetooth Low Energy",
+                authorizedCustomVendorID: 0x1234,
+                authorizedCustomProductID: 0x0000
+            )
+        )
     }
 
     @Test func sequenceTrackerDetectsStaleAndGapFrames() {
@@ -293,10 +302,43 @@ struct RemoteHIDHelperSupportTests {
             )
         )
         #expect(
-            !BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
+            BridgeAppModel.shouldPromptHIDHelperSetupOnLaunch(
                 isOnboardingComplete: true,
                 hasConfiguredRemotes: true,
                 status: .unreachable("transient")
+            )
+        )
+    }
+
+    @Test func onboardingGatingRequiresHIDHelperReadyWhenControlSourceSelected() {
+        var capabilities = OnboardingCapabilities(
+            bluetoothGranted: true,
+            inputMonitoringGranted: true,
+            hidHelperReady: false,
+            accessibilityGranted: true,
+            postEventAccessGranted: true,
+            microphoneDriverInstalled: true,
+            audioReady: true,
+            audioOutputSelected: true
+        )
+        #expect(OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) == .hidHelperNotReady)
+        #expect(OnboardingFlowPolicy.missingRuntimePermission(hasSelectedControlSource: true, capabilities: capabilities) == .hidHelperNotReady)
+        #expect(OnboardingFlowPolicy.missingRuntimePermission(hasSelectedControlSource: false, capabilities: capabilities) == nil)
+        #expect(
+            !OnboardingFlowPolicy.canContinue(
+                from: .permissions,
+                voiceTool: .unselected,
+                capabilities: capabilities
+            )
+        )
+
+        capabilities.hidHelperReady = true
+        #expect(OnboardingFlowPolicy.missingSetupPermission(capabilities: capabilities) == nil)
+        #expect(
+            OnboardingFlowPolicy.canContinue(
+                from: .permissions,
+                voiceTool: .unselected,
+                capabilities: capabilities
             )
         )
     }

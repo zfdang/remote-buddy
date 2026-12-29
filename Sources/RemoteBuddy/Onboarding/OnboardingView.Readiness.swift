@@ -10,11 +10,16 @@ extension OnboardingView {
         }
     }
 
+    var hidHelperReady: Bool {
+        permissionOverrides?.hidHelperReady ?? model.hidHelperStatus.isReady
+    }
+
     var capabilities: OnboardingCapabilities {
         OnboardingCapabilities(
             systemFunctionKeyAvailable: systemFunctionKeyAvailable,
             bluetoothGranted: bluetoothAuthorization == .allowedAlways,
             inputMonitoringGranted: inputMonitoringGranted,
+            hidHelperReady: hidHelperReady,
             accessibilityGranted: accessibilityGranted,
             postEventAccessGranted: postEventAccessGranted,
             remoteConnected: selectedControlConnected,

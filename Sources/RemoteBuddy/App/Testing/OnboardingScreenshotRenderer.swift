@@ -127,7 +127,13 @@ enum OnboardingScreenshotRenderer {
         case "all_granted", "granted":
             .allGranted
         case "missing", "denied":
-            SystemPermissionOverrides(bluetooth: .denied, inputMonitoring: false, accessibility: false, postEventAccess: false)
+            SystemPermissionOverrides(
+                bluetooth: .denied,
+                inputMonitoring: false,
+                accessibility: false,
+                postEventAccess: false,
+                hidHelperReady: false
+            )
         default:
             nil
         }

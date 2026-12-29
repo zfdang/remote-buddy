@@ -291,6 +291,7 @@ struct OnboardingCapabilities: Equatable {
     var systemFunctionKeyAvailable = false
     var bluetoothGranted = false
     var inputMonitoringGranted = false
+    var hidHelperReady = true
     var accessibilityGranted = false
     var postEventAccessGranted = false
     var remoteConnected = false
@@ -514,6 +515,9 @@ enum OnboardingFlowPolicy {
         }
         if hasSelectedControlSource && !capabilities.inputMonitoringGranted {
             return .inputMonitoringPermissionDenied
+        }
+        if hasSelectedControlSource && !capabilities.hidHelperReady {
+            return .hidHelperNotReady
         }
         if !capabilities.accessibilityGranted { return .accessibilityPermissionDenied }
         return nil

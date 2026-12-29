@@ -4,6 +4,7 @@ import Foundation
 enum FirstUseFailureReason: String, Codable, Equatable {
     case bluetoothPermissionDenied = "permission.bluetooth_denied"
     case inputMonitoringPermissionDenied = "permission.input_monitoring_denied"
+    case hidHelperNotReady = "permission.hid_helper_not_ready"
     case accessibilityPermissionDenied = "permission.accessibility_denied"
     case postEventAccessRestricted = "permission.post_event_restricted"
     case permissionDesynced = "permission.desynced"
@@ -25,8 +26,8 @@ enum FirstUseFailureReason: String, Codable, Equatable {
 
     var isPermissionFailure: Bool {
         switch self {
-        case .bluetoothPermissionDenied, .inputMonitoringPermissionDenied, .accessibilityPermissionDenied,
-             .postEventAccessRestricted, .permissionDesynced:
+        case .bluetoothPermissionDenied, .inputMonitoringPermissionDenied, .hidHelperNotReady,
+             .accessibilityPermissionDenied, .postEventAccessRestricted, .permissionDesynced:
             return true
         default:
             return false

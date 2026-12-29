@@ -102,6 +102,16 @@ extension SettingsView {
                             )
                         }
                         .compatibilityButtonStyle(.standard)
+                    } else if case .notInstalled = status {
+                        Button(localization.text("settings.hid_helper.download_installer")) {
+                            NSWorkspace.shared.open(AppLinks.downloads(for: localization.locale))
+                        }
+                        .compatibilityButtonStyle(.standard)
+                    } else if case .protocolMismatch = status {
+                        Button(localization.text("settings.hid_helper.download_installer")) {
+                            NSWorkspace.shared.open(AppLinks.downloads(for: localization.locale))
+                        }
+                        .compatibilityButtonStyle(.standard)
                     }
                 }
                 if case .needsInputMonitoring = status {

@@ -78,11 +78,117 @@ extension OnboardingView {
                     }
                 }
             }
+            hidHelperSetupContent
             if needsMicrophone {
                 microphoneSetupContent
             }
 
         }
+    }
+
+    private var hidHelperStatusKey: String {
+        if let override = permissionOverrides?.hidHelperReady {
+            return override ? "settings.hid_helper.ready" : "settings.hid_helper.needs_input_monitoring"
+        }
+        switch model.hidHelperStatus {
+        case .unknown:
+            return "settings.hid_helper.checking"
+        case .ready:
+            return "settings.hid_helper.ready"
+        case .needsInputMonitoring:
+            return "settings.hid_helper.needs_input_monitoring"
+        case .notInstalled:
+            return "settings.hid_helper.not_installed"
+        case .unsignedBuild:
+            return "settings.hid_helper.unsigned_build"
+        case .protocolMismatch:
+            return "settings.hid_helper.version_mismatch"
+        case .unreachable:
+            return "settings.hid_helper.unreachable"
+        }
+    }
+
+    private var hidHelperNeedsInputMonitoringUI: Bool {
+        if permissionOverrides?.hidHelperReady == false {
+            return true
+        }
+        if case .needsInputMonitoring = model.hidHelperStatus {
+            return true
+        }
+        return false
+    }
+
+    private var hidHelperNeedsInstallerUI: Bool {
+        guard permissionOverrides?.hidHelperReady == nil else { return false }
+        switch model.hidHelperStatus {
+        case .notInstalled, .protocolMismatch:
+            return true
+        case .unknown, .unsignedBuild, .unreachable, .needsInputMonitoring, .ready:
+            return false
+        }
+    }
+
+    var hidHelperSetupContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            statusCard(
+                icon: "keyboard.badge.ellipsis",
+                title: localization.text("settings.hid_helper.title"),
+                detail: localization.text(hidHelperStatusKey),
+                isComplete: hidHelperReady
+            )
+            if !hidHelperReady {
+                if hidHelperNeedsInputMonitoringUI {
+                    Text(localization.text("settings.hid_helper.drag_help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button(localization.text("settings.hid_helper.open_input_monitoring")) {
+                            openHIDHelperInputMonitoringSettings()
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        Button(localization.text("settings.hid_helper.refresh")) {
+                            model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
+                        }
+                        .compatibilityButtonStyle(.standard)
+                    }
+                } else if hidHelperNeedsInstallerUI {
+                    HStack(spacing: 10) {
+                        Button(localization.text("settings.hid_helper.download_installer")) {
+                            openOnboardingURL(AppLinks.downloads(for: localization.locale))
+                        }
+                        .compatibilityButtonStyle(.standard)
+                        Button(localization.text("settings.hid_helper.refresh")) {
+                            model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
+                        }
+                        .compatibilityButtonStyle(.standard)
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        Button(localization.text("settings.hid_helper.refresh")) {
+                            model.refreshHIDHelperStatus(restartIfDenied: true, forceRestart: true)
+                        }
+                        .compatibilityButtonStyle(.standard)
+                    }
+                }
+            }
+        }
+    }
+
+    func openHIDHelperInputMonitoringSettings() {
+        guard interactionProbe == nil else {
+            interactionProbe?.recordOpenedURL(
+                URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
+            )
+            return
+        }
+        _ = PermissionDragHelperController.openSystemSettingsForHIDHelper(
+            source: .onboarding,
+            settings: settings,
+            onPermissionGranted: { [weak model] in
+                model?.refreshHIDHelperStatus(restartIfDenied: false)
+            }
+        )
     }
 
     func refreshPermissionStates() {
@@ -97,6 +203,7 @@ extension OnboardingView {
         let postEvent = permissionOverrides?.postEventAccess ?? snapshot?.postEventAccessGranted ?? KeyboardInjector.isPostEventAccessGranted
         if postEventAccessGranted != postEvent { postEventAccessGranted = postEvent }
         if permissionOverrides == nil {
+            model.refreshHIDHelperStatus(restartIfDenied: settings.onboardingStep == .permissions)
             model.refreshRuntimePermissionDiagnosis(
                 trigger: "onboarding_permission_refresh",
                 bluetoothGranted: bluetooth == .allowedAlways

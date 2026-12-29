@@ -126,18 +126,13 @@ extension SettingsView {
             VStack(alignment: .leading, spacing: 20) {
                 aboutHeroHeader
 
-                aboutSection(titleKey: "about.info.title") {
-                    VStack(spacing: 0) {
-                        aboutInfoRow(title: localization.text("about.version.current"), value: currentVersion)
-                        Divider()
-                        aboutInfoRow(title: localization.text("about.info.build"), value: (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? localization.text("common.value.unknown"))
-                        Divider()
-                        aboutInfoRow(title: localization.text("about.info.architecture"), value: FirstUseDiagnosticSnapshot.architecture)
-                    }
-                }
-
                 if Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
                     aboutSection(titleKey: "about.info.updates") { softwareUpdateSection }
+                } else {
+                    aboutSection(titleKey: "about.info.title") {
+                        aboutVersionMetadataRow
+                            .padding(.vertical, 4)
+                    }
                 }
 
                 aboutSection(titleKey: "settings.diagnostics.title") { inlineDiagnosticsSection }
@@ -168,13 +163,13 @@ extension SettingsView {
         let weChatGreen = Color(red: 0.03, green: 0.72, blue: 0.36)
         let alipayBlue = Color(red: 0.09, green: 0.47, blue: 1.00)
         return GlassPanel {
-            HStack(alignment: .center, spacing: 24) {
-                VStack(alignment: .center, spacing: 16) {
+            HStack(alignment: .center, spacing: 28) {
+                VStack(alignment: .center, spacing: 18) {
                     Image(nsImage: AppBrandLogo.image())
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 84, height: 84)
-                        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                        .frame(width: 96, height: 96)
+                        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
 
                     VStack(alignment: .center, spacing: 8) {
                         Text(localization.text("app.name"))
@@ -184,7 +179,7 @@ extension SettingsView {
                             .font(AppTheme.bodyFont)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .lineSpacing(3)
+                            .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: 360)
                     }
@@ -193,10 +188,10 @@ extension SettingsView {
 
                 if weChatQR != nil || alipayQR != nil {
                     Divider()
-                        .frame(height: 156)
+                        .frame(height: 180)
 
-                    VStack(alignment: .center, spacing: 10) {
-                        HStack(alignment: .top, spacing: 32) {
+                    VStack(alignment: .center, spacing: 12) {
+                        HStack(alignment: .top, spacing: 24) {
                             if let weChatQR {
                                 sponsorQRCard(
                                     kind: .weChat,
@@ -226,7 +221,8 @@ extension SettingsView {
                     }
                 }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 14)
+            .padding(.horizontal, 12)
         }
     }
 
@@ -245,7 +241,7 @@ extension SettingsView {
                 }
             }
         )
-        return VStack(spacing: 6) {
+        return VStack(spacing: 10) {
             Button {
                 expandedSponsorQR = expandedSponsorQR == kind ? nil : kind
             } label: {
@@ -254,13 +250,13 @@ extension SettingsView {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(width: 112, height: 133)
-                    .padding(4)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(6)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(Color.black.opacity(0.08), lineWidth: 1)
                     )
-                    .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+                    .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
             }
             .buttonStyle(.plain)
             .help(localization.text(helpKey))
@@ -289,22 +285,46 @@ extension SettingsView {
         SettingsTitledSection(title: localization.text(titleKey), content: content)
     }
 
-    private func aboutInfoRow(title: String, value: String) -> some View {
-        HStack {
-            Text(title).foregroundStyle(.secondary)
-            Spacer()
-            Text(value).textSelection(.enabled)
-        }
-        .padding(.vertical, 8)
+    private var aboutVersionMetadataRow: some View {
+        let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
+            ?? localization.text("common.value.unknown")
+        let summary = [
+            "\(localization.text("about.version.current")) \(currentVersion)",
+            "\(localization.text("about.info.build")) \(buildNumber)",
+            "\(localization.text("about.info.architecture")) \(FirstUseDiagnosticSnapshot.architecture)"
+        ].joined(separator: "  ·  ")
+        return Text(summary)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var softwareUpdateSection: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                aboutVersionMetadataRow
+
+                Spacer(minLength: 16)
+
+                Button(action: refreshUpdateInformation) {
+                    Label(
+                        localization.text("about.version.check_updates"),
+                        systemImage: "arrow.triangle.2.circlepath"
+                    )
+                }
+                .compatibilityButtonStyle(.standard)
+                .disabled(updateInformation.state == .checking)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+
+            Divider()
+
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 21, weight: .medium))
+                    .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 34)
+                    .frame(width: 28)
 
                 Text(localization.text("about.version.receive_update_notifications"))
                     .font(.subheadline.weight(.semibold))
@@ -316,16 +336,6 @@ extension SettingsView {
                     .accessibilityLabel(localization.text("about.version.receive_update_notifications"))
                     .toggleStyle(.switch)
                     .font(.system(size: 12))
-
-                Button(action: refreshUpdateInformation) {
-                    Label(
-                        localization.text("about.version.check_updates"),
-                        systemImage: "arrow.triangle.2.circlepath"
-                    )
-                }
-                .compatibilityButtonStyle(.standard)
-                .disabled(updateInformation.state == .checking)
-                .fixedSize(horizontal: true, vertical: false)
             }
 
             updateInformationContent

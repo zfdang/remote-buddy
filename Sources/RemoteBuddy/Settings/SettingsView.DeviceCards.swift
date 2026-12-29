@@ -25,7 +25,6 @@ extension SettingsView {
                 collapsedRemotes.insert(profile.id)
             } else {
                 collapsedRemotes.remove(profile.id)
-                model.selectRemoteProfile(profile.id)
             }
         }
         return HStack(spacing: 12) {
@@ -37,7 +36,7 @@ extension SettingsView {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(displayName)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("connection.remote.toggle.\(profile.id.uuidString)")
             .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
             if let resource = RemoteCatalog.photoResource(for: profile.model),
                let photo = RemoteCatalogPhoto.image(named: resource) {
@@ -45,17 +44,25 @@ extension SettingsView {
             } else {
                 Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
             }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(displayName)
-                    .help(displayName)
-                    .font(.system(size: 17, weight: .semibold))
-                Text(subtitle)
-                    .help(subtitleHelp)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+            Button {
+                model.selectRemoteProfile(profile.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(displayName)
+                        .help(displayName)
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(subtitle)
+                        .help(subtitleHelp)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
             }
-            .lineLimit(1)
-            .truncationMode(.middle)
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("\(displayName), \(subtitle)"))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("connection.remote.select.\(profile.id.uuidString)")
             .frame(maxWidth: .infinity, alignment: .leading)
             remoteConnectionStatusPill(state: connectionState).fixedSize()
             if showsBattery {

@@ -297,6 +297,12 @@ class InstallationActionsTests(unittest.TestCase):
         self.assertFalse(app.exists())
         self.assertFalse(driver.exists())
 
+    def test_hid_helper_launchd_plist_configures_short_throttle_interval(self):
+        plist_path = SCRIPTS.parent / 'Sources/RemoteBuddyHIDHelper/com.zfdang.remote-buddy.hid-helper.plist'
+        data = plistlib.loads(plist_path.read_bytes())
+        self.assertEqual(data.get('Label'), 'com.zfdang.remote-buddy.hid-helper')
+        self.assertEqual(data.get('ThrottleInterval'), 1)
+
 class DriverRestartTests(unittest.TestCase):
     """Run real signing checks on fixtures; never touch the system audio daemon."""
 

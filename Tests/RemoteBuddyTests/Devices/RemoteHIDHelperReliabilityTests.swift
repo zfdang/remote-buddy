@@ -1238,4 +1238,138 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(pingCalls == 2)
         #expect(openCalls == 2)
     }
+
+    @MainActor @Test func restartRepingTimeoutPreservesNeedsInputMonitoringInsteadOfUnreachable() async {
+        var pingCalls = 0
+        var restartCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            if pingCalls == 1 {
+                reply(makePingData(granted: false))
+            }
+            // Simulate a throttled daemon that never replies before the ping timeout.
+        }
+        service.onRestart = { reply in
+            restartCalls += 1
+            reply()
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 0.15,
+                openInterface: 1.0,
+                requestAccess: 1.0,
+                restart: 1.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let resolved: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: true) { status in
+                continuation.resume(returning: status)
+            }
+        }
+        #expect(restartCalls == 1)
+        #expect(pingCalls == 2)
+        #expect(resolved == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(client.latestAppliedStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+    }
+
+    @MainActor @Test func restartRepingTransitionsToReadyWhenPermissionIsGranted() async {
+        var pingCalls = 0
+        var restartCalls = 0
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            reply(makePingData(granted: pingCalls >= 2))
+        }
+        service.onRestart = { reply in
+            restartCalls += 1
+            reply()
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 1.0,
+                openInterface: 1.0,
+                requestAccess: 1.0,
+                restart: 1.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        let resolved: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: true) { status in
+                continuation.resume(returning: status)
+            }
+        }
+        #expect(restartCalls == 1)
+        #expect(pingCalls == 2)
+        #expect(resolved == .ready(bundleVersion: "test (1)"))
+        #expect(client.latestAppliedStatus == .ready(bundleVersion: "test (1)"))
+    }
+
+    @MainActor @Test func rapidForceRestartAndConcurrentRefreshAreCoalescedAndThrottled() async {
+        var pingCalls = 0
+        var restartCalls = 0
+        var deferredRestartReply: (() -> Void)?
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            reply(makePingData(granted: false))
+        }
+        service.onRestart = { reply in
+            restartCalls += 1
+            deferredRestartReply = reply
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 1.0,
+                openInterface: 1.0,
+                requestAccess: 1.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                manualRestartCooldown: 5.0,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        var firstStatus: RemoteHIDHelperStatus?
+        var secondStatus: RemoteHIDHelperStatus?
+        client.refreshStatus(restartIfDenied: true, forceRestart: true) { firstStatus = $0 }
+        #expect(await waitUntil { deferredRestartReply != nil })
+        #expect(pingCalls == 1)
+        #expect(restartCalls == 1)
+
+        // Coalesced while the first restart is still in flight.
+        client.refreshStatus(restartIfDenied: true, forceRestart: true) { secondStatus = $0 }
+        #expect(pingCalls == 1)
+        #expect(restartCalls == 1)
+        #expect(secondStatus == nil)
+
+        deferredRestartReply?()
+        #expect(await waitUntil { firstStatus != nil && secondStatus != nil })
+        #expect(firstStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(secondStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(pingCalls == 2)
+        #expect(restartCalls == 1)
+
+        // Rapid manual refresh inside manualRestartCooldown pings again without triggering another restart.
+        let thirdStatus: RemoteHIDHelperStatus = await withCheckedContinuation { continuation in
+            client.refreshStatus(restartIfDenied: true, forceRestart: true) { continuation.resume(returning: $0) }
+        }
+        #expect(thirdStatus == .needsInputMonitoring(bundleVersion: "test (1)"))
+        #expect(pingCalls == 3)
+        #expect(restartCalls == 1)
+    }
 }

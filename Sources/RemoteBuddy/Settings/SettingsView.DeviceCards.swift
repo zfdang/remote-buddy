@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    func remoteDeviceIdentityHeader(_ profile: RemoteDeviceProfile) -> some View {
+    func remoteDeviceIdentityHeader(_ profile: RemoteDeviceProfile, expanded: Bool) -> some View {
         let selected = settings.selectedRemoteProfileID == profile.id
         let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
@@ -20,56 +20,47 @@ extension SettingsView {
             model: profile.model,
             level: batteryLevel
         )
-        return VStack(alignment: .center, spacing: 6) {
-            HStack(alignment: .center, spacing: 4) {
-                Button {
-                    model.selectRemoteProfile(profile.id)
-                } label: {
+        return Button {
+            if expanded {
+                expandedRemotes.remove(profile.id)
+            } else {
+                expandedRemotes.insert(profile.id)
+                model.selectRemoteProfile(profile.id)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
+                    .frame(width: 14)
+                if let resource = RemoteCatalog.photoResource(for: profile.model) {
+                    RemoteCatalogPhoto(resourceName: resource).frame(width: 38, height: 68)
+                } else {
+                    Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
+                }
+                VStack(alignment: .leading, spacing: 5) {
                     Text(displayName)
                         .help(displayName)
-                        .font(.system(size: 15, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .minimumScaleFactor(0.85)
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(subtitle)
+                        .help(subtitleHelp)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(displayName), \(subtitle)"))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-
-                AliasEditIconButton(
-                    helpText: localization.text("remote.alias.edit"),
-                    accessibilityLabel: LocalizedMessage(
-                        "remote.alias.edit_for_device",
-                        arguments: [displayName]
-                    ).text(using: localization),
-                    accessibilityIdentifier: "connection.remote-alias.edit.\(profile.id.uuidString)"
-                ) {
-                    remoteAliasEditingProfile = profile
-                }
-            }
-
-            Text(subtitle)
-                .help(subtitleHelp)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-
-            HStack(spacing: 8) {
-                remoteConnectionStatusPill(state: connectionState)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                remoteConnectionStatusPill(state: connectionState).fixedSize()
                 if showsBattery {
                     remoteBatteryLabel(level: batteryLevel, powerState: powerState)
                         .font(.system(size: 12))
+                        .fixedSize()
                 }
             }
-            .lineLimit(1)
-            .padding(.top, 2)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            model.selectRemoteProfile(profile.id)
-        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
     }
 
     private func remoteConnectionStatusPill(state: RemoteConnectionDisplayState) -> some View {

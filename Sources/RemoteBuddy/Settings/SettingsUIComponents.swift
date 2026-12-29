@@ -160,22 +160,3 @@ struct RemoteCatalogPhoto: View {
 ///
 /// 关键：这里**不显示任何真机图**。App 内置每款遥控器的真机图与按键页，给未识别设备套上
 /// 别款的图，界面就等于声称一台从未验证过的设备「已连接、能用」。
-struct UnrecognizedRemotePhoto: View {
-    @EnvironmentObject var localization: LocalizationStore
-    var body: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(.quaternary)
-            .overlay {
-                VStack(spacing: 6) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                    Text(localization.text("remote.device.model.unrecognized"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(8)
-            }
-    }
-}

@@ -103,6 +103,8 @@ enum GoogleRemoteShared {
             )
         }
         return ConnectionDeviceUsageGuide(
+            summaryKey: voiceMode == .smartToggle
+                ? "connection.device_guide.summary.google_smart" : "connection.device_guide.summary.google",
             badgeKey: nil,
             badgeSymbol: nil,
             badgeTint: .blue,

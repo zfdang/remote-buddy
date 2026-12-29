@@ -79,6 +79,7 @@ struct ConnectionDeviceUsageGuideTests {
 
         var keys: Set<String> = ["connection.device_guide.title"]
         for guide in guides {
+            keys.insert(guide.summaryKey)
             if let badgeKey = guide.badgeKey {
                 keys.insert(badgeKey)
             }

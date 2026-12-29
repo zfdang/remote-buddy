@@ -58,19 +58,42 @@ struct RemoteDeviceInformationTests {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
         localization.select(.simplifiedChinese)
         let empty = SettingsView.connectionDeviceReadings(nil, localization: localization)
-        #expect(empty.first?.0 == "connection.device.group.identity")
-        #expect(empty.first?.1.first?.0 == "connection.device.manufacturer")
-        #expect(empty.first?.1.first?.1 == "待读取")
+        #expect(empty.summary == "暂无基本参数")
+        #expect(empty.details.first?.0 == "connection.device.manufacturer")
+        #expect(empty.details.first?.1 == "待读取")
 
         var info = RemoteDeviceInformation(modelNumber: "A0")
         #expect(info.manufacturerReading == .notRead)
         info.updateOptionalIdentityField(uuid: "2A29", data: nil)
-        let missing = SettingsView.connectionDeviceReadings(info, localization: localization).first?.1 ?? []
-        #expect(missing.map(\.1) == ["A0", "未提供"])
+        let missing = SettingsView.connectionDeviceReadings(info, localization: localization)
+        #expect(missing.summary == "型号 A0")
+        #expect(missing.details.map(\.1) == ["未提供"])
         info.updateOptionalIdentityField(uuid: "2A29", data: Data("Example Manufacturer".utf8))
-        let rows = SettingsView.connectionDeviceReadings(info, localization: localization).first?.1 ?? []
-        #expect(rows.map(\.0) == ["connection.device.model", "connection.device.manufacturer"])
-        #expect(rows.map(\.1) == ["A0", "Example Manufacturer"])
+        let rows = SettingsView.connectionDeviceReadings(info, localization: localization)
+        #expect(rows.details.map(\.0) == ["connection.device.manufacturer"])
+        #expect(rows.details.map(\.1) == ["Example Manufacturer"])
+    }
+
+    @Test @MainActor func collapsedSummaryKeepsBasicReadingsOutOfDetailGrid() throws {
+        let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
+        localization.select(.simplifiedChinese)
+        let capabilities = try #require(ATVVCapabilities.parse(Data([0x0B, 1, 0, 2, 3, 0, 120])))
+        let info = RemoteDeviceInformation(modelNumber: "A0", firmwareRevision: "26.2", capabilities: capabilities)
+        let readings = SettingsView.connectionDeviceReadings(info, localization: localization)
+        #expect(readings.summary == "型号 A0 · 固件 26.2 · ATVV 1.0 · 16 kHz · IMA ADPCM")
+        #expect(readings.details.map(\.1) == ["待读取", "120 字节"])
+    }
+
+    @Test @MainActor func triggerControlMatchesRemoteCapabilities() {
+        for model in RemoteModel.allCases {
+            let key = SettingsView.fixedVoiceTriggerKey(for: model)
+            switch model {
+            case .chromecastVoiceRemote, .googleStreamerVoiceRemote: #expect(key == nil)
+            case .rc001, .rc003: #expect(key == "connection.g9n9n.voice_button_mode.hold")
+            case .t1Remote, .g10sProBT: #expect(key == "connection.voice.toggle")
+            case .unknown: #expect(key == "connection.voice.unknown")
+            }
+        }
     }
 
     @Test func readsManufacturerAndSoftwareAsReportedByTheDevice() {

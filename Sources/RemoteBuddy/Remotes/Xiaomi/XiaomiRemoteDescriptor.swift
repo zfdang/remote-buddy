@@ -52,6 +52,7 @@ enum XiaomiRemoteDescriptor {
     )
 
     static let usageGuide = ConnectionDeviceUsageGuide(
+        summaryKey: "connection.device_guide.summary.xiaomi",
         badgeKey: "connection.device_guide.badge.xiaomi_hold_only",
         badgeSymbol: "hand.point.up.left.fill",
         badgeTint: .blue,

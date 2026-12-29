@@ -30,6 +30,7 @@ struct ConnectionDeviceUsageItem: Equatable, Identifiable, Sendable {
 /// Concise, user-facing hardware and voice usage notes rendered in each
 /// device's Connection detail panel.
 struct ConnectionDeviceUsageGuide: Equatable, Sendable {
+    let summaryKey: String
     let badgeKey: String?
     let badgeSymbol: String?
     let badgeTint: Color
@@ -135,13 +136,8 @@ struct ConnectionDeviceUsageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(localization.text("connection.device_guide.title"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                if let badgeKey = guide.badgeKey {
-                    badgePill(titleKey: badgeKey, symbol: guide.badgeSymbol, tint: guide.badgeTint)
-                }
+            if let badgeKey = guide.badgeKey {
+                badgePill(titleKey: badgeKey, symbol: guide.badgeSymbol, tint: guide.badgeTint)
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(guide.items) { item in

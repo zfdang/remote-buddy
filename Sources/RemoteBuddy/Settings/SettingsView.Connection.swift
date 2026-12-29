@@ -48,6 +48,11 @@ extension SettingsView {
                 }
             }
         }
+        .onChange(of: settings.selectedRemoteProfileID, initial: true) { _, selected in
+            if let id = selected ?? sortedRemoteProfiles.first?.id {
+                expandedRemotes.insert(id)
+            }
+        }
         .confirmationDialog(localization.text("remote.remove.confirm_title"),
                             isPresented: $isRemoteRemovalPresented,
                             presenting: remoteRemovalProfile) { profile in
@@ -197,18 +202,22 @@ extension SettingsView {
         let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let isSelectedMultiDevice = settings.remoteDeviceProfiles.count > 1 &&
             settings.selectedRemoteProfileID == profile.id
+        let expanded = expandedRemotes.contains(profile.id)
+        let descriptor = RemoteCatalog.descriptor(for: profile.model)
+        let supportMode = connectionState == .connected && descriptor.supportsBluetoothLogKeyRecovery
+            ? profile.effectiveHIDInputMode : nil
+        let access = model.hidAccessMode(for: profile)
         return GlassPanel {
-            HStack(alignment: .top, spacing: 24) {
-                VStack(spacing: 14) {
-                    connectionRemotePhotoStage(profile)
-                    remoteDeviceIdentityHeader(profile)
-                    Divider()
-                        .padding(.top, 2)
-                    connectionDeviceActions(profile, connectionState: connectionState)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    remoteDeviceIdentityHeader(profile, expanded: expanded)
+                    if !expanded {
+                        connectionInputWarnings(access: access, mode: supportMode)
+                    }
+                    connectionDeviceActions(profile)
                 }
-                .frame(width: 232)
-                Divider()
-                VStack(alignment: .leading, spacing: 12) {
+                if expanded {
+                    Divider()
                     if model.runtimePermissionIssue == nil {
                         if connectionState == .waitingForWake {
                             waitingForWakeNotice
@@ -216,28 +225,33 @@ extension SettingsView {
                             connectionFailedNoticePanel(for: profile)
                         }
                     }
-                    let descriptor = RemoteCatalog.descriptor(for: profile.model)
-                    connectionAudioSettingsCard(
-                        for: profile,
-                        supportsSmartToggleVoiceButton: descriptor.supportsSmartToggleVoiceButton
+                    connectionAudioSettingsCard(for: profile)
+                    Divider()
+                    let sources = Self.buttonInputSourceKeys(
+                        for: supportMode, access: access,
+                        vendorGATTButtonObserved: model.devicePresentation.buttonOrigins[profile.id]?.values
+                            .contains { $0.contains(.gatt) } == true
                     )
-                    let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
-                    let supportMode = connectionState == .connected && descriptor.supportsBluetoothLogKeyRecovery
-                        ? profile.effectiveHIDInputMode : nil
-                    connectionHardwareCard(
-                        profile: profile,
-                        information: hardwareInformation,
-                        supportMode: supportMode,
-                        accessMode: model.hidAccessMode(for: profile)
-                    )
-                    if let usageGuide = ConnectionDeviceUsageGuide.make(
-                        for: profile,
-                        voiceAutoStopDuration: settings.voiceAutoStopDuration
+                    connectionButtonInputRow(sources, profile: profile, access: access, mode: supportMode)
+                    Divider()
+                    let information = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
+                    let readings = Self.connectionDeviceReadings(information, localization: localization)
+                    connectionDisclosure("connection.device.specifications", summary: readings.summary,
+                                         id: profile.id, expanded: $expandedSpecifications) {
+                        connectionDeviceInformation(readings.details)
+                            .padding(14)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    if let guide = ConnectionDeviceUsageGuide.make(
+                        for: profile, voiceAutoStopDuration: settings.voiceAutoStopDuration
                     ) {
-                        ConnectionDeviceUsageSection(guide: usageGuide)
+                        Divider()
+                        connectionDisclosure("connection.device_guide.title", summary: localization.text(guide.summaryKey),
+                                             id: profile.id, expanded: $expandedGuides) {
+                            ConnectionDeviceUsageSection(guide: guide)
+                        }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
@@ -249,57 +263,94 @@ extension SettingsView {
         }
     }
 
-    private func connectionAudioSettingsCard(
-        for profile: RemoteDeviceProfile,
-        supportsSmartToggleVoiceButton: Bool
+    private var connectionLabelWidth: CGFloat {
+        localization.locale.language.languageCode == "zh" ? 138 : 188
+    }
+
+    private func connectionLabel(_ key: String) -> some View {
+        Text(localization.text(key))
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: connectionLabelWidth, alignment: .leading)
+    }
+
+    private func connectionDisclosure<Content: View>(
+        _ title: String, summary: String, id: UUID, expanded: Binding<Set<UUID>>,
+        @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(localization.text("audio.gain.title")).font(.headline)
-                HStack(spacing: 12) {
-                    Slider(value: Binding(get: { settings.gainDB(for: profile.id) },
-                        set: { settings.setGainDB($0, for: profile.id) }), in: 0...24, step: 1)
-                        .disabled(model.isStreaming)
-                    Text("\(Int(settings.gainDB(for: profile.id))) dB")
-                        .font(.system(.body, design: .monospaced)).frame(width: 54, alignment: .trailing)
+        let open = expanded.wrappedValue.contains(id)
+        return VStack(alignment: .leading, spacing: 12) {
+            Button {
+                if open { expanded.wrappedValue.remove(id) }
+                else { expanded.wrappedValue.insert(id) }
+            } label: {
+                HStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: open ? "chevron.down" : "chevron.right")
+                            .foregroundStyle(open ? Color.accentColor : Color.secondary)
+                            .frame(width: 14)
+                        Text(localization.text(title)).font(.headline)
+                    }
+                    .frame(width: connectionLabelWidth, alignment: .leading)
+                    Text(summary).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(localization.text("audio.gain.help"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            if supportsSmartToggleVoiceButton {
-                Divider()
-                let voiceMode = profile.effectiveVoiceButtonMode
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(localization.text("connection.g9n9n.voice_button_mode.title"))
-                            .font(.headline)
-                        Spacer(minLength: 12)
+            .buttonStyle(.plain)
+            .accessibilityValue(localization.text(open ? "connection.expanded" : "connection.collapsed"))
+            if open { content().padding(.leading, 22) }
+        }
+    }
+
+    private func connectionAudioSettingsCard(for profile: RemoteDeviceProfile) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                connectionLabel("connection.gain").padding(.top, 3)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 12) {
+                        Slider(value: Binding(get: { settings.gainDB(for: profile.id) },
+                            set: { settings.setGainDB($0, for: profile.id) }), in: 0...24, step: 1)
+                            .accessibilityLabel(localization.text("connection.gain"))
+                            .disabled(model.isStreaming)
+                        Text("\(Int(settings.gainDB(for: profile.id))) dB")
+                            .monospacedDigit().frame(width: 54, alignment: .trailing)
+                    }
+                    Text(localization.text("audio.gain.help"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(alignment: .top, spacing: 8) {
+                connectionLabel("connection.g9n9n.voice_button_mode.title")
+                if let fixed = Self.fixedVoiceTriggerKey(for: profile.model) {
+                    Text(localization.text(fixed))
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
                         RemoteVoiceButtonModeSelector(
                             selection: settings.voiceButtonMode(for: profile.id),
                             isDisabled: model.isVoiceConfigurationBusy
                         ) { selectedMode in
                             settings.setVoiceButtonMode(selectedMode, for: profile.id)
                         }
-                    }
-                    Text(localization.text(
-                        voiceMode == .smartToggle
+                        Text(localization.text(profile.effectiveVoiceButtonMode == .smartToggle
                             ? "connection.g9n9n.voice_button_mode.smart_toggle_help"
-                            : "connection.g9n9n.voice_button_mode.hold_help"
-                    ))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                            : "connection.g9n9n.voice_button_mode.hold_help"))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.secondary.opacity(0.14), lineWidth: 1)
+    }
+
+    static func fixedVoiceTriggerKey(for model: RemoteModel) -> String? {
+        if RemoteCatalog.descriptor(for: model).supportsSmartToggleVoiceButton { return nil }
+        switch model {
+        case .rc001, .rc003: return "connection.g9n9n.voice_button_mode.hold"
+        case .t1Remote, .g10sProBT: return "connection.voice.toggle"
+        default: return "connection.voice.unknown"
         }
     }
 
@@ -366,77 +417,39 @@ extension SettingsView {
         }
     }
 
-    private func connectionHardwareCard(
-        profile: RemoteDeviceProfile,
-        information: RemoteDeviceInformation?,
-        supportMode: RemoteHIDInputMode?,
-        accessMode: HIDDeviceAccessMode?
-    ) -> some View {
-        let groups = Self.connectionDeviceReadings(information, localization: localization)
-        return VStack(alignment: .leading, spacing: 12) {
-            ForEach(groups, id: \.0) { heading, readings in
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(localization.text(heading))
-                        .font(.subheadline.weight(.semibold))
-                    connectionDeviceInformation(readings)
-                }
-            }
-            let sources = Self.buttonInputSourceKeys(
-                for: supportMode, access: accessMode,
-                vendorGATTButtonObserved: model.devicePresentation.buttonOrigins[profile.id]?.values
-                    .contains { $0.contains(.gatt) } == true
-            )
-            Divider()
-            connectionButtonInputRow(sources, profile: profile, access: accessMode, mode: supportMode)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.secondary.opacity(0.14), lineWidth: 1)
-        }
-    }
-
     static func connectionDeviceReadings(
         _ information: RemoteDeviceInformation?,
         localization: LocalizationStore
-    ) -> [(String, [(String, String)])] {
+    ) -> (summary: String, details: [(String, String)]) {
         let manufacturer: String = switch information?.manufacturerReading ?? .notRead {
         case .notRead: localization.text("connection.device.manufacturer.unread")
         case .notFound: localization.text("connection.device.manufacturer.not_found")
         case let .value(name): name
         }
-        let groups: [(String, [(String, String?)])] = [
-            ("connection.device.group.identity", [
-                ("connection.device.model", information?.modelNumber),
-                ("connection.device.manufacturer", manufacturer),
-                ("connection.device.identity", information?.identityValue),
-            ]),
-            ("connection.device.group.versions", [
-                ("connection.device.firmware", information?.firmwareRevision),
-                ("connection.device.hardware", information?.hardwareRevision),
-                ("connection.device.software", information?.softwareRevision),
-                ("connection.device.hid_version", information?.hidVersionValue),
-            ]),
-            ("connection.device.group.voice", [
-                ("connection.device.protocol", information?.protocolVersion),
-                ("connection.device.audio", information?.audioFormat),
-                ("connection.device.frame_size", information?.capabilities.map { capabilities in
-                    LocalizedMessage("connection.device.frame_bytes", arguments: [String(capabilities.frameSize)])
-                        .text(using: localization)
-                }),
-            ]),
+        let summary = [
+            information?.modelNumber.map { localization.text("connection.device.model") + " " + $0 },
+            information?.firmwareRevision.map { localization.text("connection.device.firmware") + " " + $0 },
+            information?.protocolVersion,
+            information?.audioFormat,
+        ].compactMap { $0 }.joined(separator: " · ")
+        let details: [(String, String?)] = [
+            ("connection.device.manufacturer", manufacturer),
+            ("connection.device.identity", information?.identityValue),
+            ("connection.device.hardware", information?.hardwareRevision),
+            ("connection.device.software", information?.softwareRevision),
+            ("connection.device.hid_version", information?.hidVersionValue),
+            ("connection.device.frame_size", information?.capabilities.map { capabilities in
+                LocalizedMessage("connection.device.frame_bytes", arguments: [String(capabilities.frameSize)])
+                    .text(using: localization)
+            }),
         ]
-        return groups.compactMap { heading, rows in
-            let available = rows.compactMap { key, value in value.map { (key, $0) } }
-            return available.isEmpty ? nil : (heading, available)
-        }
+        return (summary.isEmpty ? localization.text("connection.device.no_summary") : summary,
+                details.compactMap { key, value in value.map { (key, $0) } })
     }
 
     private func connectionDeviceInformation(_ available: [(String, String)]) -> some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)],
+            columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3),
             alignment: .leading,
             spacing: 10
         ) {
@@ -486,25 +499,34 @@ extension SettingsView {
         }
     }
 
-    private func connectionButtonInputRow(
-        _ sources: [String], profile: RemoteDeviceProfile, access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
-    ) -> some View {
+    @ViewBuilder
+    private func connectionInputWarnings(access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?) -> some View {
         let isBluetoothLogInactive = mode == .bluetoothLogRecovery &&
             (!settings.g9n9nBluetoothLogRecoveryEnabled ||
                 model.bluetoothLoggingProfileStatus != .installed ||
                 model.btleServerLogRedactedObserved)
-        return HStack(alignment: .center, spacing: 8) {
-            Text(localization.text("connection.device.button_integration"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-            if let access, access.isNonExclusive {
-                ConnectionInputHelpButton(
-                    title: localization.text("connection.hid.monitored"),
-                    message: localization.text(Self.hidAccessHelpKey(for: access)),
-                    isWarning: access.seizeFailed
-                )
-            }
+        if let access, access.isNonExclusive {
+            ConnectionInputHelpButton(
+                title: localization.text("connection.hid.monitored"),
+                message: localization.text(Self.hidAccessHelpKey(for: access)),
+                isWarning: access.seizeFailed
+            )
+        }
+        if isBluetoothLogInactive {
+            ConnectionInputHelpButton(
+                title: localization.text("connection.hid.log_recovery"),
+                message: localization.text("connection.g9n9n.btle_log_inactive_warning"),
+                isWarning: true
+            )
+        }
+    }
+
+    private func connectionButtonInputRow(
+        _ sources: [String], profile: RemoteDeviceProfile, access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
+    ) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            connectionLabel("connection.device.button_integration")
+            connectionInputWarnings(access: access, mode: mode)
             let value = sources.isEmpty
                 ? localization.text(model.isRemoteConnected(profile.id) ? "connection.sources.unseen" : "remote.device.disconnected")
                 : sources.map { localization.text($0) }.joined(separator: " + ")
@@ -512,13 +534,6 @@ extension SettingsView {
                 .font(.system(size: 12, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            if isBluetoothLogInactive {
-                ConnectionInputHelpButton(
-                    title: localization.text("connection.hid.log_recovery"),
-                    message: localization.text("connection.g9n9n.btle_log_inactive_warning"),
-                    isWarning: true
-                )
-            }
             Spacer(minLength: 0)
             Button(localization.text("connection.sources.details")) {
                 buttonSourceProfile = profile
@@ -532,148 +547,34 @@ extension SettingsView {
     }
 
     @ViewBuilder
-    private func connectionDeviceActions(
-        _ profile: RemoteDeviceProfile,
-        connectionState: RemoteConnectionDisplayState
-    ) -> some View {
-        let emphasizeReconnect = connectionState == .connectionFailed || connectionState == .disconnected
-        let reconnectTint: Color = connectionState == .connectionFailed ? .orange : .accentColor
-        VStack(spacing: 8) {
-            if SettingsPageBehavior.showsReconnectAction(for: profile) {
-                ConnectionActionChipButton(
-                    title: localization.text("connection.action.reconnect"),
-                    systemImage: "arrow.clockwise",
-                    tint: reconnectTint,
-                    isEmphasized: emphasizeReconnect,
-                    isDisabled: model.isStreaming
-                ) {
-                    model.selectRemoteProfile(profile.id)
-                    model.reconnect(profileID: profile.id)
-                }
+    private func connectionDeviceActions(_ profile: RemoteDeviceProfile) -> some View {
+        if SettingsPageBehavior.showsReconnectAction(for: profile) {
+            Button {
+                model.selectRemoteProfile(profile.id)
+                model.reconnect(profileID: profile.id)
+            } label: {
+                Label(localization.text("connection.action.reconnect"), systemImage: "arrow.clockwise")
             }
-            ConnectionSubtleDestructiveButton(
-                title: localization.text("remote.remove.action"),
-                systemImage: "trash",
-                isDisabled: model.isVoiceConfigurationBusy
-            ) {
+            .compatibilityButtonStyle(.standard)
+            .disabled(model.isStreaming)
+            .fixedSize()
+        }
+        Menu {
+            Button(localization.text("remote.alias.edit")) {
+                remoteAliasEditingProfile = profile
+            }
+            .accessibilityIdentifier("connection.remote-alias.edit.\(profile.id.uuidString)")
+            Button(localization.text("remote.remove.action"), role: .destructive) {
                 remoteRemovalProfile = profile
                 isRemoteRemovalPresented = true
             }
+            .disabled(model.isVoiceConfigurationBusy)
+        } label: {
+            Image(systemName: "ellipsis")
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func connectionRemotePhotoStage(_ profile: RemoteDeviceProfile) -> some View {
-        VStack {
-            connectionRemotePhoto(profile)
-        }
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-        .background(
-            Color.primary.opacity(0.03),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.secondary.opacity(0.10), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .onTapGesture {
-            model.selectRemoteProfile(profile.id)
-        }
-    }
-
-    @ViewBuilder
-    private func connectionRemotePhoto(_ profile: RemoteDeviceProfile) -> some View {
-        if let resource = RemoteCatalog.photoResource(for: profile.model) {
-            RemoteCatalogPhoto(resourceName: resource).frame(width: 94, height: 184)
-        } else {
-            UnrecognizedRemotePhoto().frame(width: 94, height: 184)
-        }
-    }
-
-}
-
-private struct ConnectionActionChipButton: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-    let isEmphasized: Bool
-    let isDisabled: Bool
-    let action: () -> Void
-
-    @State private var isHovered = false
-
-    var body: some View {
-        let activeHover = isHovered && !isDisabled
-        let labelColor: Color = isEmphasized ? tint : .primary.opacity(activeHover ? 0.92 : 0.78)
-        let fillColor: Color = isEmphasized
-            ? tint.opacity(activeHover ? 0.16 : 0.09)
-            : Color.primary.opacity(activeHover ? 0.08 : 0.045)
-        let strokeColor: Color = isEmphasized
-            ? tint.opacity(activeHover ? 0.42 : 0.24)
-            : Color.secondary.opacity(activeHover ? 0.30 : 0.18)
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
-            }
-            .foregroundStyle(labelColor)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
-            .background(
-                fillColor,
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(strokeColor, lineWidth: 1)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .opacity(isDisabled ? 0.45 : 1)
-        .disabled(isDisabled)
-        .onHover { isHovered = $0 }
-    }
-}
-
-private struct ConnectionSubtleDestructiveButton: View {
-    let title: String
-    let systemImage: String
-    let isDisabled: Bool
-    let action: () -> Void
-
-    @State private var isHovered = false
-
-    var body: some View {
-        let activeHover = isHovered && !isDisabled
-        Button(role: .destructive, action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 11))
-                Text(title)
-                    .font(.system(size: 12))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(activeHover ? Color.red : Color.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                activeHover ? Color.red.opacity(0.08) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .opacity(isDisabled ? 0.45 : 1)
-        .disabled(isDisabled)
-        .onHover { isHovered = $0 }
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(localization.text("connection.actions") + " " + remoteDisplayName(profile))
     }
 }
 

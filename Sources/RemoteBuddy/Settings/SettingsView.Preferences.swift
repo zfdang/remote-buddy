@@ -266,33 +266,12 @@ extension SettingsView {
             .help(localization.text(helpKey))
             .accessibilityLabel(localization.text(helpKey))
             .popover(isPresented: isPresented) {
-                VStack(spacing: 12) {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(accent)
-                            .frame(width: 7, height: 7)
-                        Text(localization.text(titleKey))
-                            .font(.headline)
-                    }
-                    Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: 220, height: 262)
-                        .padding(8)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(Color.black.opacity(0.08), lineWidth: 1)
-                        )
-                    Text(localization.text("about.sponsor.prompt"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 230)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(18)
+                AboutSponsorQRPopoverContent(
+                    image: image,
+                    title: localization.text(titleKey),
+                    prompt: localization.text("about.sponsor.prompt"),
+                    accent: accent
+                )
             }
 
             HStack(spacing: 4) {
@@ -673,4 +652,43 @@ private struct GeneralPreferencesSectionsView: View {
 enum AboutSponsorQRKind: Equatable {
     case weChat
     case alipay
+}
+
+struct AboutSponsorQRPopoverContent: View {
+    let image: NSImage
+    let title: String
+    let prompt: String
+    let accent: Color
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 7, height: 7)
+                Text(title)
+                    .font(.headline)
+            }
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 220, height: 262)
+                .padding(8)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                )
+            Text(prompt)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                // Concrete width + fixedSize prevents NSPopover's zero-width min-size query from wrapping text into a tall column.
+                .frame(width: 236)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .fixedSize()
+    }
 }

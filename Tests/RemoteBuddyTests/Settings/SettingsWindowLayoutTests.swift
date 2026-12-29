@@ -259,4 +259,29 @@ struct SettingsWindowLayoutTests {
             settings.statusItemIconStyle == .waveform
         }
     }
+
+    @Test @MainActor func sponsorQRPopoverKeepsCompactHeightUnderZeroProposal() throws {
+        _ = NSApplication.shared
+        defer { AppBrandLogo.clearCache() }
+
+        let qrImage = try #require(AppBrandLogo.sponsorQRImage())
+        for language in [AppLanguage.simplifiedChinese, .english] {
+            let settings = AppSettings(defaults: EphemeralUserDefaults())
+            settings.applicationLanguage = language
+            let localization = LocalizationStore(settings: settings)
+            let controller = NSHostingController(
+                rootView: AboutSponsorQRPopoverContent(
+                    image: qrImage,
+                    title: localization.text("about.sponsor.wechat_pay"),
+                    prompt: localization.text("about.sponsor.prompt"),
+                    accent: .green
+                )
+            )
+            let fitting = controller.view.fittingSize
+            let minSize = controller.sizeThatFits(in: CGSize.zero)
+            #expect(minSize == fitting)
+            #expect(minSize.width == 272)
+            #expect(minSize.height < 420)
+        }
+    }
 }

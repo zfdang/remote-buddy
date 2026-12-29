@@ -462,7 +462,7 @@
 "about.app.description" = "让遥控器成为你的语音输入助手，轻松说话打字，一键操作常用功能。";
 "about.sponsor.wechat_pay" = "微信支付";
 "about.sponsor.alipay" = "支付宝";
-"about.sponsor.prompt" = "喜欢这个软件吗？支持作者一些 Token 费用吧。";
+"about.sponsor.prompt" = "喜欢这个软件吗？支持作者一些 Token 吧。";
 "about.sponsor.qr_help" = "点击放大微信收款码";
 "about.sponsor.alipay_qr_help" = "点击放大支付宝收款码";
 "about.preferences.appearance" = "外观模式";

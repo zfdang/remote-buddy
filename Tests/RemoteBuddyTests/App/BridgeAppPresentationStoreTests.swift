@@ -25,7 +25,7 @@ struct BridgeAppPresentationStoreTests {
         model.remoteSystemDeviceNames[profileID] = "Living Room Remote"
         model.bluetoothLoggingProfileStatus = .installed
         model.btleServerLogRedactedObserved = true
-        model.vendorGATTButtonObservedProfileIDs.insert(profileID)
+        model.devicePresentation.recordButtonOrigins([.input], from: .gatt, for: profileID)
 
         withExtendedLifetime((modelSub, deviceSub, audioSub)) {
             #expect(modelInvalidations == 0)
@@ -38,7 +38,7 @@ struct BridgeAppPresentationStoreTests {
             #expect(model.devicePresentation.remoteSystemDeviceNames[profileID] == "Living Room Remote")
             #expect(model.devicePresentation.bluetoothLoggingProfileStatus == .installed)
             #expect(model.devicePresentation.btleServerLogRedactedObserved)
-            #expect(model.devicePresentation.vendorGATTButtonObservedProfileIDs == [profileID])
+            #expect(model.devicePresentation.buttonOrigins[profileID] == [.input: [.gatt]])
         }
     }
 

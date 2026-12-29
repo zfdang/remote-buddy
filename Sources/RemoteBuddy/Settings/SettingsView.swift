@@ -37,6 +37,7 @@ struct SettingsView: View {
     @State var voiceModeToDelete: Int?
     @State var remoteRemovalProfile: RemoteDeviceProfile?
     @State var isRemoteRemovalPresented = false
+    @State var buttonSourceProfile: RemoteDeviceProfile?
     @State var remoteAliasEditingProfile: RemoteDeviceProfile?
     @State var selectedSection: SettingsSection
     @State var selectedRemoteButton: RemoteButton = .ok

@@ -8,7 +8,13 @@ import Foundation
 final class DeviceConnectionPresentation: ObservableObject {
     @Published var connectionStatus = LocalizedMessage("bluetooth.status.initializing")
     @Published var isConnected = false
-    @Published var connectedRemoteProfileIDs = Set<UUID>()
+    @Published var connectedRemoteProfileIDs = Set<UUID>() {
+        didSet {
+            for id in oldValue.subtracting(connectedRemoteProfileIDs) {
+                buttonOrigins.removeValue(forKey: id)
+            }
+        }
+    }
     @Published var remoteConnectionStates: [UUID: RemoteConnectionDisplayState] = [:]
     @Published var remoteBatteryLevels: [UUID: Int] = [:]
     @Published var remotePowerStates: [UUID: RemotePowerState] = [:]
@@ -16,7 +22,17 @@ final class DeviceConnectionPresentation: ObservableObject {
     @Published var remoteDeviceInformation: [UUID: RemoteDeviceInformation] = [:]
     @Published var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus = .unknown
     @Published var btleServerLogRedactedObserved = false
-    @Published var vendorGATTButtonObservedProfileIDs = Set<UUID>()
+    // Only distinct sources for the current connection. No event sequence or timestamps.
+    @Published private(set) var buttonOrigins: [UUID: [RemoteButton: Set<HIDReportOrigin>]] = [:]
+
+    func recordButtonOrigins(_ buttons: Set<RemoteButton>, from origin: HIDReportOrigin, for profileID: UUID) {
+        guard origin != .simulated, connectedRemoteProfileIDs.contains(profileID) else { return }
+        let newButtons = buttons.filter { buttonOrigins[profileID]?[$0]?.contains(origin) != true }
+        guard !newButtons.isEmpty else { return }
+        var origins = buttonOrigins[profileID] ?? [:]
+        for button in newButtons { origins[button, default: []].insert(origin) }
+        buttonOrigins[profileID] = origins
+    }
 }
 
 /// Virtual microphone device inventory and audio output readiness observed by

@@ -61,6 +61,19 @@ extension SettingsView {
         } message: { profile in
             Text(LocalizedMessage("remote.remove.confirm_detail", arguments: [remoteDisplayName(profile)]).text(using: localization))
         }
+        .sheet(item: $buttonSourceProfile) { selected in
+            SettingsObservedPresentation(store: model.devicePresentation) {
+                let profile = settings.remoteDeviceProfiles.first { $0.id == selected.id } ?? selected
+                ButtonInputSourcesSheet(
+                    name: remoteDisplayName(profile),
+                    descriptor: RemoteCatalog.descriptor(for: profile.model),
+                    connected: model.isRemoteConnected(profile.id),
+                    access: model.hidAccessMode(for: profile),
+                    origins: model.devicePresentation.buttonOrigins[profile.id] ?? [:]
+                )
+            }
+            .environmentObject(localization)
+        }
         .sheet(item: $remoteAliasEditingProfile) { profile in
             AliasEditorSheet(
                 subject: .remote, alias: profile.customName,
@@ -209,12 +222,13 @@ extension SettingsView {
                         supportsSmartToggleVoiceButton: descriptor.supportsSmartToggleVoiceButton
                     )
                     let hardwareInformation = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
-                    let supportMode = descriptor.supportsBluetoothLogKeyRecovery ? profile.effectiveHIDInputMode : nil
+                    let supportMode = connectionState == .connected && descriptor.supportsBluetoothLogKeyRecovery
+                        ? profile.effectiveHIDInputMode : nil
                     connectionHardwareCard(
+                        profile: profile,
                         information: hardwareInformation,
                         supportMode: supportMode,
-                        accessMode: model.hidAccessMode(for: profile),
-                        vendorGATTButtonObserved: model.vendorGATTButtonObservedProfileIDs.contains(profile.id)
+                        accessMode: model.hidAccessMode(for: profile)
                     )
                     if let usageGuide = ConnectionDeviceUsageGuide.make(
                         for: profile,
@@ -353,10 +367,10 @@ extension SettingsView {
     }
 
     private func connectionHardwareCard(
+        profile: RemoteDeviceProfile,
         information: RemoteDeviceInformation?,
         supportMode: RemoteHIDInputMode?,
-        accessMode: HIDDeviceAccessMode?,
-        vendorGATTButtonObserved: Bool = false
+        accessMode: HIDDeviceAccessMode?
     ) -> some View {
         let groups = Self.connectionDeviceReadings(information, localization: localization)
         return VStack(alignment: .leading, spacing: 12) {
@@ -368,12 +382,12 @@ extension SettingsView {
                 }
             }
             let sources = Self.buttonInputSourceKeys(
-                for: supportMode, access: accessMode, vendorGATTButtonObserved: vendorGATTButtonObserved
+                for: supportMode, access: accessMode,
+                vendorGATTButtonObserved: model.devicePresentation.buttonOrigins[profile.id]?.values
+                    .contains { $0.contains(.gatt) } == true
             )
-            if !sources.isEmpty {
-                Divider()
-                connectionButtonInputRow(sources, access: accessMode, mode: supportMode)
-            }
+            Divider()
+            connectionButtonInputRow(sources, profile: profile, access: accessMode, mode: supportMode)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -473,7 +487,7 @@ extension SettingsView {
     }
 
     private func connectionButtonInputRow(
-        _ sources: [String], access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
+        _ sources: [String], profile: RemoteDeviceProfile, access: HIDDeviceAccessMode?, mode: RemoteHIDInputMode?
     ) -> some View {
         let isBluetoothLogInactive = mode == .bluetoothLogRecovery &&
             (!settings.g9n9nBluetoothLogRecoveryEnabled ||
@@ -494,7 +508,9 @@ extension SettingsView {
                     .help(accessHelp)
                     .accessibilityLabel(Text(accessHelp))
             }
-            let value = sources.map { localization.text($0) }.joined(separator: " + ")
+            let value = sources.isEmpty
+                ? localization.text(model.isRemoteConnected(profile.id) ? "connection.sources.unseen" : "remote.device.disconnected")
+                : sources.map { localization.text($0) }.joined(separator: " + ")
             Text(value)
                 .font(.system(size: 12, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
@@ -506,6 +522,14 @@ extension SettingsView {
                     .foregroundStyle(.orange)
                     .help(localization.text("connection.g9n9n.btle_log_inactive_warning"))
             }
+            Spacer(minLength: 0)
+            Button(localization.text("connection.sources.details")) {
+                buttonSourceProfile = profile
+            }
+            .buttonStyle(.link)
+            .font(.callout)
+            .fixedSize()
+            .accessibilityIdentifier("connection.button-sources")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

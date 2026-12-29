@@ -329,6 +329,7 @@ final class HIDRemoteMonitor {
     private(set) var status = LocalizedMessage("button_mapping.status.disabled")
     var onStatus: ((LocalizedMessage) -> Void)?
     var onActiveButtons: ((UUID?, Set<RemoteButton>) -> Void)?
+    var onButtonOrigins: ((UUID, Set<RemoteButton>, HIDReportOrigin) -> Void)?
     var onObservedButtonReport: ((UUID?, Set<RemoteButton>) -> Void)?
     var onButtonPressed: ((UUID?, String?, RemoteButton) -> (profileID: UUID, shouldPerformAction: Bool)?)?
     var onPassthroughButtonObserved: ((UUID?, String, RemoteButton) -> UUID?)?

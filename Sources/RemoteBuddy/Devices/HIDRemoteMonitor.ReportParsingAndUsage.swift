@@ -262,7 +262,13 @@ extension HIDRemoteMonitor {
             refreshT1PassthroughExpiry(usage)
         }
         hidActiveUsages = usages
+        // Keep the source-specific report separate from held GATT buttons. Processing
+        // the first discovery press may bind this monitor to its profile.
+        let origin = currentReportOrigin
         process(usages: hidActiveUsages.union(gattActiveUsages))
+        if let profileID, !observedAll.isEmpty {
+            onButtonOrigins?(profileID, RemoteButton.buttons(for: observedAll), origin)
+        }
     }
 
     static func handlesAppSwitcherControl(_ button: RemoteButton) -> Bool {

@@ -262,7 +262,6 @@ extension BridgeAppModel {
         remotePowerStates.removeValue(forKey: profileID)
         remoteSystemDeviceNames.removeValue(forKey: profileID)
         hidStatusByProfileID.removeValue(forKey: profileID)
-        vendorGATTButtonObservedProfileIDs.remove(profileID)
         refreshBluetoothPresentation()
         syncSelectedHIDStatusForCurrentProfile()
         refreshVoiceKeyCompatibilityWarning()

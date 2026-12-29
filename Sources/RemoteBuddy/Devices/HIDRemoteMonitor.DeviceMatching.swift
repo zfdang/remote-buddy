@@ -317,7 +317,7 @@ extension HIDRemoteMonitor {
         isDown: Bool,
         model: RemoteModel? = nil
     ) {
-        guard profileID != nil else {
+        guard let profileID else {
             diagnosticLogger("HID GATT button_unrouted reason=unbound_monitor button=\(button.rawValue)")
             return
         }
@@ -339,6 +339,7 @@ extension HIDRemoteMonitor {
         currentReportOrigin = .gatt
         if isDown {
             gattActiveUsages.insert(button.hidUsage)
+            onButtonOrigins?(profileID, [button], .gatt)
         } else {
             gattActiveUsages.remove(button.hidUsage)
         }

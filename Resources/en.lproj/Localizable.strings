@@ -1068,7 +1068,7 @@
 "connection.hid.log_recovery" = "Bluetooth log recovery";
 "connection.hid.seized" = "System HID (exclusive access)";
 "connection.hid.seized.help" = "Only Remote Buddy receives the original button presses and applies your mappings.";
-"connection.hid.monitored" = "System HID (non-exclusive access)";
+"connection.hid.monitored" = "System HID (monitoring mode)";
 "connection.hid.monitored.help" = "macOS also receives button presses. Some buttons may still trigger their system actions.";
 "connection.device.hid_version" = "HID version";
 "connection.device.protocol" = "Voice protocol";
@@ -1361,7 +1361,15 @@
 "g9n9n.btle_log.action.recheck" = "Recheck";
 "g9n9n.btle_log.hid_binding_missing" = "This remote is not bound to an HID device yet. Select its HID device below before pressing OK.";
 "g9n9n.btle_log.privacy_note" = "Privacy & scope: This unsigned profile enables private logging only for com.apple.bluetooth so Remote Buddy can recover dropped reports from your configured Google remote (G9N9N or GY3LE). Other devices are ignored, system Bluetooth logs are not archived and nothing is uploaded; when app troubleshooting logging is enabled, local app logs record device IDs and raw button reports. You can remove the profile or turn off this toggle anytime.";
-"connection.device.button_integration" = "Button input source";
+"connection.sources.hint" = "Press a button to see its source. Its usual action will still run.";
+"connection.sources.header" = "Sources detected since connecting";
+"connection.sources.unseen" = "Not detected yet";
+"connection.sources.gatt" = "Bluetooth notification (GATT)";
+"connection.sources.voice" = "The voice button controls recording over a separate Bluetooth voice channel.";
+"connection.sources.offline" = "Remote disconnected. Reconnect and press a button to see its source.";
+"connection.sources.title" = "Button input sources";
+"connection.sources.details" = "View button details";
+"connection.device.button_integration" = "Button input method";
 "connection.g9n9n.integration.native_hid" = "System HID";
 "connection.g9n9n.integration.tv_gatt" = "TV controls (GATT)";
 "connection.g9n9n.integration.btle_log_profile" = "Bluetooth Logging Profile (.mobileconfig)";
@@ -1677,7 +1685,7 @@
 "mapping.removeSecond" = "Clear Step 2";
 "mapping.invalidDelay" = "Invalid delay";
 "mapping.key" = "Button";
-"mapping.key.nonExclusiveVolume" = "With non-exclusive access, macOS may still change the volume if you remap this button or choose No Action.";
+"mapping.key.nonExclusiveVolume" = "In monitoring mode, macOS may still change the volume if you remap this button or choose No Action.";
 "mapping.key.description" = "Choose what this button does for each gesture.";
 "mapping.key.singleClickDescription" = "Choose what a single press of this button does.";
 "mapping.behavior" = "Gesture behavior";

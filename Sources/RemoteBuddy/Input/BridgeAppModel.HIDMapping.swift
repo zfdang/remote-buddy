@@ -1184,6 +1184,9 @@ extension BridgeAppModel {
             guard let self, profileID == self.settings.selectedRemoteProfileID else { return }
             self.remoteInput.activeRemoteButtons = buttons
         }
+        monitor.onButtonOrigins = { [weak self] profileID, buttons, origin in
+            self?.devicePresentation.recordButtonOrigins(buttons, from: origin, for: profileID)
+        }
         monitor.onObservedButtonReport = { [weak self, weak monitor] profileID, buttons in
             guard let self, !buttons.isEmpty else { return }
             let origin = monitor?.currentReportOrigin ?? .iohid

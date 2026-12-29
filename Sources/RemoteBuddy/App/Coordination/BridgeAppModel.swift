@@ -121,10 +121,6 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         get { devicePresentation.btleServerLogRedactedObserved }
         set { devicePresentation.btleServerLogRedactedObserved = newValue }
     }
-    var vendorGATTButtonObservedProfileIDs: Set<UUID> {
-        get { devicePresentation.vendorGATTButtonObservedProfileIDs }
-        set { devicePresentation.vendorGATTButtonObservedProfileIDs = newValue }
-    }
     var btleServerReportLogSource: BTLEServerReportLogSource?
     var btleServerReportLogSourceFactory: (
         Set<UUID>,
@@ -613,7 +609,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         voiceTapSession.shutdown()
         connections.stopAll()
         remoteConnectionStates.removeAll()
-        vendorGATTButtonObservedProfileIDs.removeAll()
+        connectedRemoteProfileIDs.removeAll()
         voiceSession.end()
         releaseVoiceKeyIfNeeded()
         stopHIDMonitors()

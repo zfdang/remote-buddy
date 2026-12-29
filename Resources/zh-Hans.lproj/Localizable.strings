@@ -1070,7 +1070,7 @@
 "connection.hid.log_recovery" = "蓝牙日志恢复";
 "connection.hid.seized" = "系统 HID（独占访问）";
 "connection.hid.seized.help" = "只有遥控搭子接收原始按键，并按你的映射执行动作。";
-"connection.hid.monitored" = "系统 HID（非独占访问）";
+"connection.hid.monitored" = "系统 HID（监控模式）";
 "connection.hid.monitored.help" = "macOS 也会收到按键，部分按键可能同时触发系统原有操作。";
 "connection.device.hid_version" = "HID 版本";
 "connection.device.protocol" = "语音协议";
@@ -1363,7 +1363,15 @@
 "g9n9n.btle_log.action.recheck" = "重新检测";
 "g9n9n.btle_log.hid_binding_missing" = "当前尚未关联到该遥控器的 HID 设备，请先点击下方按钮选择对应的遥控器 HID 设备后，再按 OK 测试。";
 "g9n9n.btle_log.privacy_note" = "隐私与范围：描述文件未签名，仅对 com.apple.bluetooth 子系统开启私有日志，以便恢复你已配置的 Google 遥控器（G9N9N 或 GY3LE）丢弃按键；不会读取其他设备、不归档系统蓝牙日志且不上传。若开启应用排障日志，本地应用日志会记录设备标识与原始按键报文；随时可在「设备管理」中移除或关闭上方开关。";
-"connection.device.button_integration" = "按键输入来源";
+"connection.sources.hint" = "按下遥控器上的按键即可查看来源。按键仍会执行原有动作。";
+"connection.sources.header" = "本次连接检测到的来源";
+"connection.sources.unseen" = "尚未检测到";
+"connection.sources.gatt" = "蓝牙设备通知（GATT）";
+"connection.sources.voice" = "语音键通过独立的蓝牙语音通道控制收音。";
+"connection.sources.offline" = "遥控器已断开。重新连接后，按下按键即可查看来源。";
+"connection.sources.title" = "按键输入来源";
+"connection.sources.details" = "查看按键详情";
+"connection.device.button_integration" = "按键接入方式";
 "connection.g9n9n.integration.native_hid" = "系统 HID";
 "connection.g9n9n.integration.tv_gatt" = "电视控制键（GATT）";
 "connection.g9n9n.integration.btle_log_profile" = "蓝牙日志描述文件 (.mobileconfig)";
@@ -1679,7 +1687,7 @@
 "mapping.removeSecond" = "移除第二步";
 "mapping.invalidDelay" = "间隔无效";
 "mapping.key" = "按键";
-"mapping.key.nonExclusiveVolume" = "非独占访问时，即使改键或选择「不执行」，macOS 仍可能调节音量。";
+"mapping.key.nonExclusiveVolume" = "在监控模式下，即使改键或选择「不执行」，macOS 仍可能调节音量。";
 "mapping.key.description" = "设置单击、双击或长按此键时执行的动作";
 "mapping.key.singleClickDescription" = "设置单击此键时执行的动作";
 "mapping.behavior" = "手势行为";

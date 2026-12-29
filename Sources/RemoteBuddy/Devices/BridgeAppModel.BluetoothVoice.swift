@@ -869,7 +869,6 @@ extension BridgeAppModel {
         guard let profileID = remoteProfileID(for: bridge),
               let profile = settings.remoteDeviceProfiles.first(where: { $0.id == profileID })
         else { return }
-        vendorGATTButtonObservedProfileIDs.insert(profileID)
         let buttonKey = VendorGATTButtonKey(profileID: profileID, button: button)
         let targetMonitor: HIDRemoteMonitor
         if !isDown, let tracked = activeVendorGATTButtonMonitors.removeValue(forKey: buttonKey)?.monitor {

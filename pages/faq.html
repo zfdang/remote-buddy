@@ -505,7 +505,7 @@
       <div class="troubleshooting-body">
         <p>Windows 版采用自包含（Self-Contained）.NET 10 LTS 绿色包发布，无需单独安装 .NET 运行库。按以下步骤即可快速完成初次配置：</p>
         <ol>
-          <li><strong>下载并完整解压：</strong>在 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a> 下载 <code>Remote_Buddy_Windows_*_x64.zip</code>，将其完整解压到一个固定文件夹（例如 <code>D:\Tools\RemoteBuddy</code>）；请勿直接在压缩包预览窗口中双击运行。</li>
+          <li><strong>下载并完整解压：</strong>在 <a class="text-link" href="downloads/index.html#platform-windows">下载页 Windows 专区</a> 按系统类型下载对应的 ZIP（Windows 10/11 x64 选 x64，Windows 11 ARM 选 ARM64，如有提供），将其完整解压到一个固定文件夹（例如 <code>D:\Tools\RemoteBuddy</code>）；请勿直接在压缩包预览窗口中双击运行。</li>
           <li><strong>以管理员身份运行主程序：</strong>进入解压目录，右键点击 <code>RemoteBuddy.App.exe</code>，选择<strong>「以管理员身份运行」</strong>并在 UAC 弹窗中确认。首次运行如遇到 Windows SmartScreen 提示，可点击「更多信息 → 仍要运行」。</li>
           <li><strong>安装 VB-CABLE 虚拟麦克风并重启电脑：</strong>首次打开会进入配置向导。第 2 步「检查虚拟麦克风驱动」如果检测到未安装，直接点击<strong>「安装 VB-CABLE」</strong>，程序会从官网镜像下载 <code>VBCABLE_Driver_Pack46.zip</code>（失败时自动回退 VB-Audio 官网）并校验 SHA-256，随后弹出官方安装器；在安装器中点击 <strong>Install Driver</strong>，完成后<strong>重启 Windows</strong> 让系统音频服务注册虚拟端点。</li>
           <li><strong>蓝牙配对并在应用内点击“连接”：</strong>先在 Windows 系统蓝牙设置中配对遥控器（或进入向导「连接遥控器」步骤扫描）。<strong>重要：</strong>即使 Windows 蓝牙已显示“已配对/已连接”，仍需在向导或「设备」页面点击该遥控器右侧的<strong>「连接」</strong>按钮，才能建立 ATVV 语音通道并开始按键检测。</li>

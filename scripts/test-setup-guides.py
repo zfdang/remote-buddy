@@ -41,6 +41,7 @@ class SetupGuidesTests(unittest.TestCase):
             self.assertNotIn("Uninstaller", guide)
             links = re.findall(r"https://remote\.zfdang\.com/downloads/([^/)]+\.(?:pkg|zip))\)", guide)
             self.assertEqual(len(set(links)), 3)
+            self.assertNotIn("_arm64.zip", guide)
             self.assertTrue(all((self.downloads / name).is_file() for name in links))
             body = ROOT / f"skills/remote-buddy/references/guided-setup{suffix}.md"
             self.assertTrue(guide.endswith(body.read_text()))
@@ -114,8 +115,8 @@ class SetupGuidesTests(unittest.TestCase):
         generate(self.pages)
         for suffix in ("", ".en"):
             guide = (self.pages / f"AI-GUIDE{suffix}.md").read_text()
-            self.assertIn(f"x64 · [Remote_Buddy_Windows_v26-11-23.17_x64.zip](https://remote.zfdang.com/downloads/Remote_Buddy_Windows_v26-11-23.17_x64.zip)", guide)
-            self.assertIn(f"ARM64 · [{arm64_name}](https://remote.zfdang.com/downloads/{arm64_name})", guide)
+            self.assertIn(f"Windows 10/11 x64 · [Remote_Buddy_Windows_v26-11-23.17_x64.zip](https://remote.zfdang.com/downloads/Remote_Buddy_Windows_v26-11-23.17_x64.zip)", guide)
+            self.assertIn(f"Windows 11 ARM64 · [{arm64_name}](https://remote.zfdang.com/downloads/{arm64_name})", guide)
             links = re.findall(r"https://remote\.zfdang\.com/downloads/([^/)]+\.(?:pkg|zip))\)", guide)
             self.assertEqual(len(set(links)), 4)
 

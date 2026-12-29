@@ -10,7 +10,7 @@ REFERENCES = ROOT / "skills/remote-buddy/references"
 SITE = "https://remote.zfdang.com"
 
 
-def release(downloads, filename, packages):
+def release(downloads, filename, packages, *, optional=()):
     manifest = json.loads((downloads / filename).read_text(encoding="utf-8"))
     tag = manifest["tag"]
     if not re.fullmatch(r"v\d+-\d+-\d+\.\d+", tag):
@@ -27,6 +27,8 @@ def release(downloads, filename, packages):
     date = parsed.astimezone(timezone.utc).date()
     links = []
     for arch, pattern in packages.items():
+        if arch in optional and arch not in manifest["packages"]:
+            continue
         name = manifest["packages"][arch]["name"]
         if name != pattern.format(tag=tag) or not (downloads / name).is_file():
             raise ValueError(f"Missing or mismatched {arch} installer for {tag}")
@@ -40,15 +42,17 @@ def generate(pages):
         "arm64": "Remote_Buddy_{tag}_macOS_arm64.pkg",
         "intel": "Remote_Buddy_{tag}_macOS_intel.pkg",
     })
-    windows_manifest = json.loads((downloads / "windows-latest.json").read_text(encoding="utf-8"))
-    win_spec = {"x64": "Remote_Buddy_Windows_{tag}_x64.zip"}
-    has_win_arm64 = "arm64" in (windows_manifest.get("packages") or {})
-    if has_win_arm64:
-        win_spec["arm64"] = "Remote_Buddy_Windows_{tag}_arm64.zip"
-    windows, win_links = release(downloads, "windows-latest.json", win_spec)
-    if has_win_arm64:
+    windows, win_links = release(downloads, "windows-latest.json", {
+        "x64": "Remote_Buddy_Windows_{tag}_x64.zip",
+        "arm64": "Remote_Buddy_Windows_{tag}_arm64.zip",
+    }, optional=("arm64",))
+    if len(win_links) == 2:
         x64_link, win_arm64_link = win_links
-        windows_section = f"- Windows 10/11 · {windows}\n  - x64 · {x64_link}\n  - ARM64 · {win_arm64_link}"
+        windows_section = (
+            f"- Windows · {windows}\n"
+            f"  - Windows 10/11 x64 · {x64_link}\n"
+            f"  - Windows 11 ARM64 · {win_arm64_link}"
+        )
     else:
         (zip_link,) = win_links
         windows_section = f"- Windows 10/11 x64 · {windows}\n  - {zip_link}"

@@ -83,7 +83,7 @@ flowchart TB
 ### 2.2 单一路径、进程分工与四层安全边界
 
 - **单一打开路径**：主程序 `HIDRemoteMonitor` 不再直接调用 `IOHIDDeviceOpen`，仅保留只读 `IOHIDManager` 做热插拔发现与元数据读取；所有 HID 接口的打开、读取和释放统一经由 `Remote Buddy HID Helper.app`（`com.zfdang.remote-buddy.hid-helper`，`root:wheel`）。
-- **按需运行**：Helper 由 `/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist` 通过 `MachServices` 按需拉起；客户端在无活动会话、无待处理请求且无权限操作时于 **10 秒后主动断开 XPC**，Helper 在最后一个客户端断开 **5 秒后自动退出**。
+- **按需运行**：Helper 由 `/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist` 通过 `MachServices` 按需拉起；客户端在无活动会话、无待处理请求且无权限操作时于 **3 分钟（180 秒）后主动断开 XPC**，Helper 在最后一个客户端断开 **5 秒后自动退出**。
 - **职责拆分**：
   - **主程序**（普通用户权限）：设备选择、协议解析、手势与按键映射、`CGEvent` 飞鼠转发、UI 状态展示。
   - **HID Helper**（极简 root 守护进程）：仅打开、读取并转发允许范围内的遥控器原始 HID 报文，以及释放接口。

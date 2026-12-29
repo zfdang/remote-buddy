@@ -115,7 +115,7 @@ final class RemoteHIDHelperClient {
         var restart: TimeInterval = 3.0
         var restartRepingDelay: TimeInterval = 0.25
         var heartbeatInterval: TimeInterval = 2.0
-        var idleDisconnectDelay: TimeInterval = 10.0
+        var idleDisconnectDelay: TimeInterval = 180.0
 
         static let `default` = Timeouts()
     }

@@ -660,6 +660,7 @@ struct RemoteHIDHelperReliabilityTests {
     }
 
     @MainActor @Test func idleClientDisconnectsConnectionAfterDelayWhenNoSessionsRemain() async {
+        #expect(RemoteHIDHelperClient.Timeouts.default.idleDisconnectDelay == 180.0)
         let svc = FakeHelperService()
         svc.onPing = { reply in reply(makePingData()) }
         let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: svc) }

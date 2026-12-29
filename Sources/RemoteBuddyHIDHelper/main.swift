@@ -689,7 +689,6 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
 private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @unchecked Sendable {
     private let clientRequirement: String?
     private let idleExitDelay: TimeInterval = 5
-    private var activeConnections = 0
     private var idleExitWorkItem: DispatchWorkItem?
     private let sessionsLock = OSAllocatedUnfairLock(initialState: [ObjectIdentifier: HelperClientSession]())
     private let watchdogQueue = DispatchQueue(label: "com.zfdang.remote-buddy.hid-helper.watchdog")
@@ -718,20 +717,16 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @un
         watchdogTimer = timer
     }
 
-    private func connectionDidOpen(session: HelperClientSession) {
+    private func cancelIdleExit() {
         idleExitWorkItem?.cancel()
         idleExitWorkItem = nil
-        activeConnections += 1
-        sessionsLock.withLock { $0[ObjectIdentifier(session)] = session }
     }
 
-    private func connectionDidClose(session: HelperClientSession) {
-        _ = sessionsLock.withLock { $0.removeValue(forKey: ObjectIdentifier(session)) }
-        activeConnections = max(0, activeConnections - 1)
-        guard activeConnections == 0 else { return }
+    private func scheduleIdleExitIfNoClients() {
+        guard sessionsLock.withLock({ $0.isEmpty }) else { return }
         idleExitWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
-            guard let self, self.activeConnections == 0 else { return }
+            guard let self, self.sessionsLock.withLock({ $0.isEmpty }) else { return }
             logger.notice("No active XPC clients for \(self.idleExitDelay)s; exiting idle daemon")
             _exit(0)
         }
@@ -753,8 +748,9 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @un
         connection.remoteObjectInterface = NSXPCInterface(with: RemoteHIDHelperClient.self)
         let session = HelperClientSession(connection: connection)
         connection.exportedObject = session
+        sessionsLock.withLock { $0[ObjectIdentifier(session)] = session }
         DispatchQueue.main.async { [weak self] in
-            self?.connectionDidOpen(session: session)
+            self?.cancelIdleExit()
         }
         connection.interruptionHandler = {
             session.markInactive()
@@ -765,10 +761,11 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @un
         }
         connection.invalidationHandler = { [weak self] in
             session.markInactive()
+            _ = self?.sessionsLock.withLock { $0.removeValue(forKey: ObjectIdentifier(session)) }
             logger.notice("XPC client invalidated; releasing seized devices")
             DispatchQueue.main.async {
                 session.releaseAllSync()
-                self?.connectionDidClose(session: session)
+                self?.scheduleIdleExitIfNoClients()
             }
         }
         connection.resume()

@@ -236,11 +236,19 @@ extension SettingsView {
                     Divider()
                     let information = profile.bluetoothIdentifier.flatMap { model.remoteDeviceInformation[$0] }
                     let readings = Self.connectionDeviceReadings(information, localization: localization)
-                    connectionDisclosure("connection.device.specifications", summary: readings.summary,
-                                         id: profile.id, expanded: $expandedSpecifications) {
-                        connectionDeviceInformation(readings.details)
-                            .padding(14)
-                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+                    if readings.details.isEmpty {
+                        HStack(spacing: 8) {
+                            connectionLabel("connection.device.specifications")
+                            Text(readings.summary).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        connectionDisclosure("connection.device.specifications", summary: readings.summary,
+                                             id: profile.id, expanded: $expandedSpecifications) {
+                            connectionDeviceInformation(readings.details)
+                                .padding(14)
+                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+                        }
                     }
                     if let guide = ConnectionDeviceUsageGuide.make(
                         for: profile, voiceAutoStopDuration: settings.voiceAutoStopDuration
@@ -426,25 +434,27 @@ extension SettingsView {
         case .notFound: localization.text("connection.device.manufacturer.not_found")
         case let .value(name): name
         }
-        let summary = [
-            information?.modelNumber.map { localization.text("connection.device.model") + " " + $0 },
-            information?.firmwareRevision.map { localization.text("connection.device.firmware") + " " + $0 },
-            information?.protocolVersion,
-            information?.audioFormat,
-        ].compactMap { $0 }.joined(separator: " · ")
-        let details: [(String, String?)] = [
+        let basic: [(String, String?)] = [
             ("connection.device.manufacturer", manufacturer),
-            ("connection.device.identity", information?.identityValue),
+            ("connection.device.model", information?.modelNumber),
+            ("connection.device.firmware_version", information?.firmwareRevision),
             ("connection.device.hardware", information?.hardwareRevision),
+        ]
+        let summary = basic.map { key, value in
+            localization.text(key) + " " + (value ?? "—")
+        }.joined(separator: " · ")
+        let details: [(String, String?)] = [
+            ("connection.device.identity", information?.identityValue),
             ("connection.device.software", information?.softwareRevision),
             ("connection.device.hid_version", information?.hidVersionValue),
+            ("connection.device.protocol", information?.protocolVersion),
+            ("connection.device.audio", information?.audioFormat),
             ("connection.device.frame_size", information?.capabilities.map { capabilities in
                 LocalizedMessage("connection.device.frame_bytes", arguments: [String(capabilities.frameSize)])
                     .text(using: localization)
             }),
         ]
-        return (summary.isEmpty ? localization.text("connection.device.no_summary") : summary,
-                details.compactMap { key, value in value.map { (key, $0) } })
+        return (summary, details.compactMap { key, value in value.map { (key, $0) } })
     }
 
     private func connectionDeviceInformation(_ available: [(String, String)]) -> some View {

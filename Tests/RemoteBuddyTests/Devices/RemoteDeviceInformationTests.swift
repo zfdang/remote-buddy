@@ -58,30 +58,27 @@ struct RemoteDeviceInformationTests {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
         localization.select(.simplifiedChinese)
         let empty = SettingsView.connectionDeviceReadings(nil, localization: localization)
-        #expect(empty.summary == "暂无基本参数")
-        #expect(empty.details.first?.0 == "connection.device.manufacturer")
-        #expect(empty.details.first?.1 == "待读取")
+        #expect(empty.summary == "制造商 待读取 · 型号 — · 固件版本 — · 硬件版本 —")
+        #expect(empty.details.isEmpty)
 
         var info = RemoteDeviceInformation(modelNumber: "A0")
         #expect(info.manufacturerReading == .notRead)
         info.updateOptionalIdentityField(uuid: "2A29", data: nil)
         let missing = SettingsView.connectionDeviceReadings(info, localization: localization)
-        #expect(missing.summary == "型号 A0")
-        #expect(missing.details.map(\.1) == ["未提供"])
-        info.updateOptionalIdentityField(uuid: "2A29", data: Data("Example Manufacturer".utf8))
-        let rows = SettingsView.connectionDeviceReadings(info, localization: localization)
-        #expect(rows.details.map(\.0) == ["connection.device.manufacturer"])
-        #expect(rows.details.map(\.1) == ["Example Manufacturer"])
+        #expect(missing.summary == "制造商 未提供 · 型号 A0 · 固件版本 — · 硬件版本 —")
+        #expect(missing.details.isEmpty)
     }
 
     @Test @MainActor func collapsedSummaryKeepsBasicReadingsOutOfDetailGrid() throws {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
         localization.select(.simplifiedChinese)
         let capabilities = try #require(ATVVCapabilities.parse(Data([0x0B, 1, 0, 2, 3, 0, 120])))
-        let info = RemoteDeviceInformation(modelNumber: "A0", firmwareRevision: "26.2", capabilities: capabilities)
+        var info = RemoteDeviceInformation(modelNumber: "A0", firmwareRevision: "26.2",
+                                           capabilities: capabilities, hardwareRevision: "PVT/MP")
+        info.updateOptionalIdentityField(uuid: "2A29", data: Data("Google Inc.".utf8))
         let readings = SettingsView.connectionDeviceReadings(info, localization: localization)
-        #expect(readings.summary == "型号 A0 · 固件 26.2 · ATVV 1.0 · 16 kHz · IMA ADPCM")
-        #expect(readings.details.map(\.1) == ["待读取", "120 字节"])
+        #expect(readings.summary == "制造商 Google Inc. · 型号 A0 · 固件版本 26.2 · 硬件版本 PVT/MP")
+        #expect(readings.details.map(\.1) == ["ATVV 1.0", "16 kHz · IMA ADPCM", "120 字节"])
     }
 
     @Test @MainActor func triggerControlMatchesRemoteCapabilities() {

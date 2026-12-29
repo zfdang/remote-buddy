@@ -1069,7 +1069,9 @@
 "connection.voice.toggle" = "Tap to Toggle";
 "connection.voice.unknown" = "Unknown";
 "connection.device.specifications" = "Device Specifications";
-"connection.device.no_summary" = "Basic details unavailable";
+"connection.device.firmware_version" = "Firmware version";
+"connection.device.protocol" = "Voice protocol";
+"connection.device.audio" = "Audio format";
 "connection.device_guide.summary.google" = "Indicator light and recording duration";
 "connection.device_guide.summary.google_smart" = "Indicator light, recording duration and hands-free use";
 "connection.device_guide.summary.xiaomi" = "Hold to talk and recording duration";

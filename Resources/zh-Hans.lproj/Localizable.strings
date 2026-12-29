@@ -1071,7 +1071,9 @@
 "connection.voice.toggle" = "点按切换";
 "connection.voice.unknown" = "未知";
 "connection.device.specifications" = "设备技术参数";
-"connection.device.no_summary" = "暂无基本参数";
+"connection.device.firmware_version" = "固件版本";
+"connection.device.protocol" = "语音协议";
+"connection.device.audio" = "音频格式";
 "connection.device_guide.summary.google" = "指示灯与收音时长";
 "connection.device_guide.summary.google_smart" = "指示灯、收音时长与免提操作";
 "connection.device_guide.summary.xiaomi" = "按住说话与收音时长";

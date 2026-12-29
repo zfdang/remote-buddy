@@ -575,6 +575,10 @@ final class RemoteHIDHelperClient {
         let querySeq = statusQuerySequence
         performPingHandshake { [weak self] _, status in
             guard let self else { return }
+            guard querySeq >= self.latestAppliedStatusSequence else {
+                completion(self.latestAppliedStatus)
+                return
+            }
             if restartIfDenied, case .needsInputMonitoring = status {
                 let now = Date()
                 let cooldownElapsed = self.lastRestartAttemptAt.map {

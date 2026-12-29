@@ -39,6 +39,7 @@ class InstallerNoticeTests(unittest.TestCase):
             notice = (expanded / 'Resources/ReadMe.html').read_text()
             self.assertIn('all system playback and recording', notice)
             self.assertIn('系统全部播放和录音', notice)
+            self.assertLess(notice.index('安装前请确认'), notice.index('Before installing'))
             self.assertIn('not notarized', notice)
             intel_product = work / 'intel.pkg'
             subprocess.run([str(helper), str(component), str(intel_product)],

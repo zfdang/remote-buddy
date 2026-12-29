@@ -677,6 +677,17 @@ private struct ConnectionSubtleDestructiveButton: View {
     }
 }
 
+struct ConnectionInputStatusIcon: View {
+    let isWarning: Bool
+
+    var body: some View {
+        Image(systemName: isWarning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.black, .yellow)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct ConnectionInputHelpButton: View {
     let title: String
     let message: String
@@ -687,9 +698,7 @@ private struct ConnectionInputHelpButton: View {
         Button {
             isPresented.toggle()
         } label: {
-            Image(systemName: isWarning ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.black, .yellow)
+            ConnectionInputStatusIcon(isWarning: isWarning)
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }

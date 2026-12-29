@@ -36,8 +36,13 @@ struct ButtonInputSourcesSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let access {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(localization.text(access.isNonExclusive ? "connection.hid.monitored" : "connection.hid.seized"))
-                        .fontWeight(.semibold)
+                    HStack(spacing: 6) {
+                        if access.isNonExclusive {
+                            ConnectionInputStatusIcon(isWarning: access.seizeFailed)
+                        }
+                        Text(localization.text(access.isNonExclusive ? "connection.hid.monitored" : "connection.hid.seized"))
+                            .fontWeight(.semibold)
+                    }
                     Text(localization.text(SettingsView.hidAccessHelpKey(for: access)))
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

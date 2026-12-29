@@ -1,3 +1,4 @@
+#if DEBUG
 import Darwin
 import Foundation
 import IOKit
@@ -252,6 +253,20 @@ enum RemoteHIDHelperProbeCLI {
             guard let (connection, service) = makeConnection(receiver: receiver) else { exit(2) }
             defer { connection.invalidate() }
 
+            guard let pingData = waitForReply({ service.ping(withReply: $0) }),
+                  let ping = RemoteHIDHelper.decode(RemoteHIDHelper.PingResponse.self, from: pingData)
+            else {
+                log("HANDSHAKE_FAILED reason=ping_timeout_or_decode")
+                exit(1)
+            }
+            guard ping.protocolVersion == RemoteHIDHelper.protocolVersion else {
+                log(
+                    "HANDSHAKE_FAILED reason=protocol_mismatch " +
+                    "expected=\(RemoteHIDHelper.protocolVersion) actual=\(ping.protocolVersion)"
+                )
+                exit(1)
+            }
+
             guard let listData = waitForReply({ service.listRemoteInterfaces(withReply: $0) }),
                   let list = RemoteHIDHelper.decode([RemoteHIDHelper.InterfaceInfo].self, from: listData)
             else { exit(1) }
@@ -348,3 +363,4 @@ enum RemoteHIDHelperProbeCLI {
         }
     }
 }
+#endif

@@ -344,11 +344,20 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
     private let lastHeartbeatNanos = OSAllocatedUnfairLock<UInt64>(initialState: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
     private let openInterfaceCount = OSAllocatedUnfairLock(initialState: 0)
     private let releaseScheduled = OSAllocatedUnfairLock(initialState: false)
+    private let handshakeCompleted = OSAllocatedUnfairLock(initialState: false)
 
     init(connection: NSXPCConnection) {
         self.connection = connection
         self.clientUID = connection.effectiveUserIdentifier
         self.clientPID = connection.processIdentifier
+    }
+
+    func markHandshakeCompleted() {
+        handshakeCompleted.withLock { $0 = true }
+    }
+
+    func hasCompletedHandshake() -> Bool {
+        handshakeCompleted.withLock { $0 }
     }
 
     func isAlive() -> Bool {
@@ -466,7 +475,8 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
     }
 
     func ping(withReply reply: @escaping (Data?) -> Void) {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            self?.markHandshakeCompleted()
             reply(RemoteHIDHelper.encode(currentPingResponse()))
         }
     }
@@ -508,6 +518,18 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unch
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let access = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
+            guard self.hasCompletedHandshake() else {
+                logger.notice("Rejected openInterface entry_id=\(entryID, format: .hex) reason=handshake_required")
+                let resp = RemoteHIDHelper.OpenResponse(
+                    entryID: entryID,
+                    exclusive: exclusive,
+                    status: kIOReturnNotReady,
+                    listenAccessRaw: access.rawValue,
+                    message: "handshake_required"
+                )
+                reply(RemoteHIDHelper.encode(resp))
+                return
+            }
             if let connection = self.connection, !isActiveConsoleUser(connection.effectiveUserIdentifier) {
                 logger.notice(
                     "Rejected openInterface for inactive console user uid=\(connection.effectiveUserIdentifier)"

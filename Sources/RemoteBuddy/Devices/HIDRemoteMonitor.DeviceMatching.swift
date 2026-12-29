@@ -83,10 +83,7 @@ extension HIDRemoteMonitor {
                       let session = self.probedHelperSessions[entryID],
                       session.token == token
                 else { return }
-                self.probedHelperSessions.removeValue(forKey: entryID)
-                self.probedDevices.removeAll { CFEqual($0, session.device) }
-                self.diagnosticLogger("HID DEVICE probe_removed reason=helper_disconnected")
-                self.scheduleHelperReconnectIfNeeded()
+                self.handleProbeDisconnect(entryID: entryID, device: session.device)
             },
             completion: { [weak self] response, helperFailure in
                 guard let self else { return }
@@ -338,6 +335,15 @@ extension HIDRemoteMonitor {
         if pendingProbeRetryEntryIDs.isEmpty {
             resetHelperReconnectState()
         }
+    }
+
+    func handleProbeDisconnect(entryID: UInt64, device: IOHIDDevice? = nil) {
+        probedHelperSessions.removeValue(forKey: entryID)
+        if let device {
+            probedDevices.removeAll { CFEqual($0, device) }
+        }
+        diagnosticLogger("HID DEVICE probe_removed reason=helper_disconnected")
+        recordProbeTransientFailure(entryID: entryID)
     }
 
     func scheduleHelperReconnectIfNeeded() {

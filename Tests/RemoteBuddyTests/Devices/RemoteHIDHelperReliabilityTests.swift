@@ -758,4 +758,35 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(first == second)
         #expect(first == fromBackground)
     }
+
+    @MainActor @Test func probeDisconnectRetryIsNotCancelledByAnotherInterfaceSuccess() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let scheduler = ControlledTestScheduler()
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            scheduler: scheduler,
+            diagnosticLogger: { _ in }
+        )
+        var retryFired = 0
+        monitor.helperReconnectHandler = { retryFired += 1 }
+
+        // Interface A opened, then disconnected unexpectedly, then interface B opened.
+        monitor.recordProbeSuccess(entryID: 0xA)
+        monitor.handleProbeDisconnect(entryID: 0xA)
+        #expect(monitor.pendingProbeRetryEntryIDs == [0xA])
+        #expect(monitor.helperReconnectAttempts == 1)
+        #expect(scheduler.activeCount == 1)
+
+        monitor.recordProbeSuccess(entryID: 0xB)
+        #expect(monitor.pendingProbeRetryEntryIDs == [0xA])
+        #expect(monitor.helperReconnectAttempts == 1)
+        #expect(scheduler.activeCount == 1)
+
+        scheduler.advance(to: 500)
+        #expect(retryFired == 1)
+
+        monitor.recordProbeSuccess(entryID: 0xA)
+        #expect(monitor.pendingProbeRetryEntryIDs.isEmpty)
+        #expect(monitor.helperReconnectAttempts == 0)
+    }
 }

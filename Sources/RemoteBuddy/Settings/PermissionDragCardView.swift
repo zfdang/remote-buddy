@@ -12,18 +12,16 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         case fallback
     }
 
-    private let bundleURL: URL
+    private var items: [PermissionDragItem]
     private let copy: PermissionDragHelperCopy
     private let onClose: () -> Void
-    private let onDragStarted: () -> Void
-    private let onDragEnded: (Bool) -> Void
+    private let onDragStarted: (Int) -> Void
+    private let onDragEnded: (Int, Bool) -> Void
     private let onReopen: () -> Void
 
-    private let fileSlotView = PermissionDragFileSlotView()
-    private let iconView = NSImageView()
-    private let filenameLabel = NSTextField(labelWithString: "")
-    private let productLabel = NSTextField(labelWithString: "")
-    private let gripLabel = NSTextField(labelWithString: "⠿")
+    private var slotViews: [PermissionDragFileSlotView] = []
+    private var gripLabels: [NSTextField] = []
+    private var checkmarkViews: [NSImageView] = []
     let hintLabel = NSTextField(labelWithString: "")
     let closeButton = PermissionDragFirstMouseButton()
     private let statusDot = NSView()
@@ -34,10 +32,33 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     private var statusLabelLeadingWithoutDot: NSLayoutConstraint?
 
     private var dragStartPoint: NSPoint?
+    private var activeDragItemIndex: Int = 0
     private var dragStarted = false
     private(set) var phase: CardPhase = .idle
 
+    var itemBundleURLs: [URL] { items.map(\.bundleURL) }
+    var itemGrantedStates: [Bool] { items.map(\.isGranted) }
+
     init(
+        items: [PermissionDragItem],
+        copy: PermissionDragHelperCopy,
+        onClose: @escaping () -> Void,
+        onDragStarted: @escaping (Int) -> Void,
+        onDragEnded: @escaping (Int, Bool) -> Void,
+        onReopen: @escaping () -> Void
+    ) {
+        self.items = items
+        self.copy = copy
+        self.onClose = onClose
+        self.onDragStarted = onDragStarted
+        self.onDragEnded = onDragEnded
+        self.onReopen = onReopen
+        let size = PermissionDragHelperGeometry.cardSize(forItemCount: items.count)
+        super.init(frame: NSRect(origin: .zero, size: size))
+        setup()
+    }
+
+    convenience init(
         bundleURL: URL,
         copy: PermissionDragHelperCopy,
         onClose: @escaping () -> Void,
@@ -45,14 +66,21 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         onDragEnded: @escaping (Bool) -> Void,
         onReopen: @escaping () -> Void
     ) {
-        self.bundleURL = bundleURL
-        self.copy = copy
-        self.onClose = onClose
-        self.onDragStarted = onDragStarted
-        self.onDragEnded = onDragEnded
-        self.onReopen = onReopen
-        super.init(frame: NSRect(origin: .zero, size: PermissionDragHelperGeometry.cardSize))
-        setup()
+        self.init(
+            items: [
+                PermissionDragItem(
+                    id: "primary",
+                    bundleURL: bundleURL,
+                    subtitle: copy.product,
+                    isGranted: false
+                )
+            ],
+            copy: copy,
+            onClose: onClose,
+            onDragStarted: { _ in onDragStarted() },
+            onDragEnded: { _, accepted in onDragEnded(accepted) },
+            onReopen: onReopen
+        )
     }
 
     required init?(coder: NSCoder) {
@@ -79,10 +107,33 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         super.viewDidChangeEffectiveAppearance()
         closeButton.contentTintColor = .secondaryLabelColor
         reopenButton.contentTintColor = .controlAccentColor
-        gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
-        fileSlotView.needsDisplay = true
+        for gripLabel in gripLabels {
+            gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
+        }
+        for slotView in slotViews {
+            slotView.needsDisplay = true
+        }
         updateStatusAppearance()
         needsDisplay = true
+    }
+
+    func slotIndex(at localPoint: NSPoint) -> Int {
+        guard !slotViews.isEmpty else { return 0 }
+        let frames = slotViews.map { $0.convert($0.bounds, to: self) }
+        if let direct = frames.firstIndex(where: { $0.contains(localPoint) }) {
+            return direct
+        }
+        return frames.indices.min {
+            abs(frames[$0].midY - localPoint.y) < abs(frames[$1].midY - localPoint.y)
+        } ?? 0
+    }
+
+    func updateItemGranted(at index: Int, granted: Bool) {
+        guard items.indices.contains(index), items[index].isGranted != granted else { return }
+        items[index].isGranted = granted
+        gripLabels[index].isHidden = granted
+        checkmarkViews[index].isHidden = !granted
+        slotViews[index].isGranted = granted
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -98,19 +149,21 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     }
 
     override func mouseDown(with event: NSEvent) {
-        dragStartPoint = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
+        dragStartPoint = point
+        activeDragItemIndex = slotIndex(at: point)
         dragStarted = false
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !dragStarted, let dragStartPoint else { return }
+        guard !dragStarted, let dragStartPoint, items.indices.contains(activeDragItemIndex) else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard hypot(point.x - dragStartPoint.x, point.y - dragStartPoint.y) >= 4 else {
             return
         }
         dragStarted = true
-        onDragStarted()
-        startDrag(with: event)
+        onDragStarted(activeDragItemIndex)
+        startDrag(with: event, itemIndex: activeDragItemIndex)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -177,35 +230,6 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         setAccessibilityLabel(copy.accessibilityLabel)
         setAccessibilityHelp(copy.hint)
 
-        iconView.image = NSWorkspace.shared.icon(forFile: bundleURL.path)
-        iconView.imageScaling = .scaleProportionallyUpOrDown
-        iconView.wantsLayer = true
-        iconView.layer?.cornerRadius = 9
-        iconView.layer?.masksToBounds = true
-        iconView.setAccessibilityElement(false)
-
-        filenameLabel.stringValue = bundleURL.lastPathComponent
-        filenameLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
-        filenameLabel.textColor = .labelColor
-        filenameLabel.lineBreakMode = .byTruncatingMiddle
-        filenameLabel.maximumNumberOfLines = 1
-        filenameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        filenameLabel.setAccessibilityElement(false)
-
-        productLabel.stringValue = copy.product
-        productLabel.font = .systemFont(ofSize: 11)
-        productLabel.textColor = .secondaryLabelColor
-        productLabel.lineBreakMode = .byTruncatingTail
-        productLabel.maximumNumberOfLines = 1
-        productLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        productLabel.setAccessibilityElement(false)
-
-        gripLabel.font = .systemFont(ofSize: 14, weight: .semibold)
-        gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
-        gripLabel.setContentHuggingPriority(.required, for: .horizontal)
-        gripLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        gripLabel.setAccessibilityElement(false)
-
         hintLabel.stringValue = copy.hint
         hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = .secondaryLabelColor
@@ -229,18 +253,100 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         configureCloseButton()
         configureReopenButton()
 
-        let textStack = NSStackView(views: [filenameLabel, productLabel])
-        textStack.orientation = .vertical
-        textStack.alignment = .leading
-        textStack.spacing = 1
-        textStack.translatesAutoresizingMaskIntoConstraints = false
+        let slotsStack = NSStackView()
+        slotsStack.orientation = .vertical
+        slotsStack.alignment = .leading
+        slotsStack.spacing = PermissionDragHelperGeometry.slotSpacing
+        slotsStack.translatesAutoresizingMaskIntoConstraints = false
 
-        for view in [iconView, textStack, gripLabel] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            fileSlotView.addSubview(view)
+        var constraints: [NSLayoutConstraint] = []
+        for item in items {
+            let slotView = PermissionDragFileSlotView()
+            slotView.isGranted = item.isGranted
+            slotView.translatesAutoresizingMaskIntoConstraints = false
+
+            let iconView = NSImageView()
+            iconView.image = NSWorkspace.shared.icon(forFile: item.bundleURL.path)
+            iconView.imageScaling = .scaleProportionallyUpOrDown
+            iconView.wantsLayer = true
+            iconView.layer?.cornerRadius = 9
+            iconView.layer?.masksToBounds = true
+            iconView.setAccessibilityElement(false)
+
+            let filenameLabel = NSTextField(labelWithString: item.bundleURL.lastPathComponent)
+            filenameLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
+            filenameLabel.textColor = .labelColor
+            filenameLabel.lineBreakMode = .byTruncatingMiddle
+            filenameLabel.maximumNumberOfLines = 1
+            filenameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            filenameLabel.setAccessibilityElement(false)
+
+            let subtitleLabel = NSTextField(labelWithString: item.subtitle)
+            subtitleLabel.font = .systemFont(ofSize: 11)
+            subtitleLabel.textColor = .secondaryLabelColor
+            subtitleLabel.lineBreakMode = .byTruncatingTail
+            subtitleLabel.maximumNumberOfLines = 1
+            subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            subtitleLabel.setAccessibilityElement(false)
+
+            let gripLabel = NSTextField(labelWithString: "⠿")
+            gripLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+            gripLabel.textColor = NSColor.controlAccentColor.withAlphaComponent(0.85)
+            gripLabel.setContentHuggingPriority(.required, for: .horizontal)
+            gripLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+            gripLabel.setAccessibilityElement(false)
+            gripLabel.isHidden = item.isGranted
+
+            let checkmarkView = NSImageView()
+            checkmarkView.image = NSImage(
+                systemSymbolName: "checkmark.circle.fill",
+                accessibilityDescription: copy.added
+            )
+            checkmarkView.contentTintColor = .systemGreen
+            checkmarkView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+            checkmarkView.setAccessibilityElement(false)
+            checkmarkView.isHidden = !item.isGranted
+
+            let textStack = NSStackView(views: [filenameLabel, subtitleLabel])
+            textStack.orientation = .vertical
+            textStack.alignment = .leading
+            textStack.spacing = 1
+            textStack.translatesAutoresizingMaskIntoConstraints = false
+
+            for view in [iconView, textStack, gripLabel, checkmarkView] {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                slotView.addSubview(view)
+            }
+            slotsStack.addArrangedSubview(slotView)
+            slotViews.append(slotView)
+            gripLabels.append(gripLabel)
+            checkmarkViews.append(checkmarkView)
+
+            constraints.append(contentsOf: [
+                slotView.widthAnchor.constraint(equalTo: slotsStack.widthAnchor),
+                slotView.heightAnchor.constraint(equalToConstant: PermissionDragHelperGeometry.slotHeight),
+
+                iconView.leadingAnchor.constraint(equalTo: slotView.leadingAnchor, constant: 8),
+                iconView.centerYAnchor.constraint(equalTo: slotView.centerYAnchor),
+                iconView.widthAnchor.constraint(equalToConstant: 38),
+                iconView.heightAnchor.constraint(equalToConstant: 38),
+
+                gripLabel.trailingAnchor.constraint(equalTo: slotView.trailingAnchor, constant: -10),
+                gripLabel.centerYAnchor.constraint(equalTo: slotView.centerYAnchor),
+
+                checkmarkView.trailingAnchor.constraint(equalTo: slotView.trailingAnchor, constant: -10),
+                checkmarkView.centerYAnchor.constraint(equalTo: slotView.centerYAnchor),
+                checkmarkView.widthAnchor.constraint(equalToConstant: 18),
+                checkmarkView.heightAnchor.constraint(equalToConstant: 18),
+
+                textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
+                textStack.trailingAnchor.constraint(lessThanOrEqualTo: gripLabel.leadingAnchor, constant: -8),
+                textStack.trailingAnchor.constraint(lessThanOrEqualTo: checkmarkView.leadingAnchor, constant: -8),
+                textStack.centerYAnchor.constraint(equalTo: slotView.centerYAnchor),
+            ])
         }
 
-        for view in [fileSlotView, closeButton, hintLabel, statusDot, statusLabel, reopenButton] {
+        for view in [slotsStack, closeButton, hintLabel, statusDot, statusLabel, reopenButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -257,28 +363,15 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         statusLabelLeadingWithDot = leadingWithDot
         statusLabelLeadingWithoutDot = leadingWithoutDot
 
-        NSLayoutConstraint.activate([
+        constraints.append(contentsOf: [
             closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             closeButton.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             closeButton.widthAnchor.constraint(equalToConstant: 22),
             closeButton.heightAnchor.constraint(equalToConstant: 22),
 
-            fileSlotView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            fileSlotView.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
-            fileSlotView.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            fileSlotView.heightAnchor.constraint(equalToConstant: 54),
-
-            iconView.leadingAnchor.constraint(equalTo: fileSlotView.leadingAnchor, constant: 8),
-            iconView.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 38),
-            iconView.heightAnchor.constraint(equalToConstant: 38),
-
-            gripLabel.trailingAnchor.constraint(equalTo: fileSlotView.trailingAnchor, constant: -10),
-            gripLabel.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
-
-            textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
-            textStack.trailingAnchor.constraint(lessThanOrEqualTo: gripLabel.leadingAnchor, constant: -8),
-            textStack.centerYAnchor.constraint(equalTo: fileSlotView.centerYAnchor),
+            slotsStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            slotsStack.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
+            slotsStack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
 
             hintLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             hintLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
@@ -297,6 +390,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             reopenButton.centerYAnchor.constraint(equalTo: hintLabel.centerYAnchor),
             reopenButton.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
         ])
+        NSLayoutConstraint.activate(constraints)
     }
 
     private func configureCloseButton() {
@@ -348,9 +442,10 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         }
     }
 
-    private func startDrag(with event: NSEvent) {
+    private func startDrag(with event: NSEvent, itemIndex: Int) {
+        let bundleURL = items[itemIndex].bundleURL
         let item = NSDraggingItem(pasteboardWriter: bundleURL as NSURL)
-        let image = dragImage()
+        let image = dragImage(for: bundleURL)
         let point = convert(event.locationInWindow, from: nil)
         let frame = NSRect(
             x: point.x - 20,
@@ -362,13 +457,13 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         beginDraggingSession(with: [item], event: event, source: self)
     }
 
-    private func dragImage() -> NSImage {
+    private func dragImage(for bundleURL: URL) -> NSImage {
         let filename = bundleURL.lastPathComponent
         let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
         let measured = (filename as NSString).size(withAttributes: [.font: font]).width
         let textWidth = min(160, ceil(measured))
         let size = NSSize(width: 40 + 8 + textWidth + 10, height: 48)
-        return NSImage(size: size, flipped: false) { [bundleURL] rect in
+        return NSImage(size: size, flipped: false) { rect in
             let background = NSBezierPath(
                 roundedRect: rect.insetBy(dx: 0.5, dy: 0.5),
                 xRadius: 10,
@@ -416,7 +511,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         endedAt screenPoint: NSPoint,
         operation: NSDragOperation
     ) {
-        onDragEnded(operation.contains(.copy))
+        onDragEnded(activeDragItemIndex, operation.contains(.copy))
     }
 
     @objc private func closeTapped() {
@@ -430,6 +525,14 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
 
 @MainActor
 final class PermissionDragFileSlotView: NSView {
+    var isGranted = false {
+        didSet {
+            if oldValue != isGranted {
+                needsDisplay = true
+            }
+        }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -448,9 +551,14 @@ final class PermissionDragFileSlotView: NSView {
         )
         NSColor.controlBackgroundColor.withAlphaComponent(0.75).setFill()
         path.fill()
-        NSColor.controlAccentColor.withAlphaComponent(0.35).setStroke()
+        let strokeColor = isGranted
+            ? NSColor.systemGreen.withAlphaComponent(0.55)
+            : NSColor.controlAccentColor.withAlphaComponent(0.35)
+        strokeColor.setStroke()
         path.lineWidth = 1
-        path.setLineDash([3, 2], count: 2, phase: 0)
+        if !isGranted {
+            path.setLineDash([3, 2], count: 2, phase: 0)
+        }
         path.stroke()
     }
 

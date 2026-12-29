@@ -1581,6 +1581,9 @@
 
 // Permission drag helper floating card
 "permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";
+"permission.drag_helper.hint.input_monitoring_both" = "Drag 1 first, then 2 into Input Monitoring";
+"permission.drag_helper.item.hid_helper" = "1. Drag first · HID Helper";
+"permission.drag_helper.item.main_app" = "2. Drag second · Remote Buddy (restarts)";
 "permission.drag_helper.hint.accessibility" = "Drag into Accessibility";
 "permission.drag_helper.checking" = "Checking permission…";
 "permission.drag_helper.waiting" = "Turn on the switch in the list";

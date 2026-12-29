@@ -603,4 +603,146 @@ struct PermissionDragHelperTests {
         }
         #expect(controller.cardPhase == .fallback)
     }
+
+    @Test @MainActor func dualInputMonitoringCopyFitsAndOrdersHelperBeforeMainApp() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let localization = LocalizationStore(settings: settings)
+        let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
+        let mainURL = URL(fileURLWithPath: "/Applications/Remote Buddy.app")
+
+        for language in [AppLanguage.english, .simplifiedChinese] {
+            localization.select(language)
+            let copy = PermissionDragHelperCopy(
+                localization: localization,
+                pane: .inputMonitoring,
+                isDualInputMonitoring: true
+            )
+            let items = [
+                PermissionDragItem(
+                    id: "hid_helper",
+                    bundleURL: helperURL,
+                    subtitle: localization.text("permission.drag_helper.item.hid_helper"),
+                    isGranted: false
+                ),
+                PermissionDragItem(
+                    id: "main_app",
+                    bundleURL: mainURL,
+                    subtitle: localization.text("permission.drag_helper.item.main_app"),
+                    isGranted: false
+                ),
+            ]
+            let card = PermissionDragCardView(
+                items: items,
+                copy: copy,
+                onClose: {},
+                onDragStarted: { _ in },
+                onDragEnded: { _, _ in },
+                onReopen: {}
+            )
+            card.layoutSubtreeIfNeeded()
+            #expect(card.itemBundleURLs == [helperURL, mainURL])
+            #expect(card.slotIndex(at: NSPoint(x: 100, y: card.bounds.height - 25)) == 0)
+            #expect(card.slotIndex(at: NSPoint(x: 100, y: card.bounds.height - 90)) == 1)
+            let availableWidth = card.hintLabel.frame.width
+            let intrinsicWidth = card.hintLabel.intrinsicContentSize.width
+            #expect(availableWidth > 0)
+            #expect(
+                intrinsicWidth <= availableWidth + 0.5,
+                "Dual hint '\(copy.hint)' (\(intrinsicWidth)pt) overflows available width (\(availableWidth)pt)"
+            )
+        }
+    }
+
+    @Test @MainActor func dualCardPlacementRespectsTallerHeight() {
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
+        let dualSize = PermissionDragHelperGeometry.cardSize(forItemCount: 2)
+        #expect(dualSize.height == PermissionDragHelperGeometry.cardSize.height + PermissionDragHelperGeometry.slotHeight + PermissionDragHelperGeometry.slotSpacing)
+        let result = PermissionDragHelperPlacementCalculator.place(
+            windowFrame: windowFrame,
+            visibleFrame: visibleFrame,
+            pane: .inputMonitoring,
+            cardSize: dualSize
+        )
+        #expect(result.placement == .belowList)
+        #expect(
+            result.cardOrigin.y == windowFrame.maxY
+                - PermissionDragHelperGeometry.cardTopOffset
+                - dualSize.height
+        )
+    }
+
+    @Test @MainActor func dualInputMonitoringControllerRequiresBothPermissionsAndRestartsHelperOnceAfterDrag() async {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
+        let lock = NSLock()
+        var mainGranted = false
+        var helperReady = false
+        var restartFlags: [Bool] = []
+        var grantedCallbackCount = 0
+
+        let env = PermissionDragHelperEnvironment(
+            now: { Date() },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in
+                lock.withLock { mainGranted }
+            },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+                    hasModalWindow: false
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 5.0,
+            closeDelayAfterGrant: 5.0,
+            scheduleDelayed: { _, _ in },
+            hidHelperBundleURL: { helperURL },
+            checkHIDHelperReady: { restartIfDenied, completion in
+                restartFlags.append(restartIfDenied)
+                let ready = lock.withLock { helperReady }
+                completion(ready)
+            }
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(
+            pane: .inputMonitoring,
+            source: .onboarding,
+            settings: settings,
+            onPermissionGranted: { grantedCallbackCount += 1 }
+        )
+        #expect(controller.cardItemBundleURLs == [helperURL, Bundle.main.bundleURL])
+        #expect(controller.cardItemGrantedStates == [false, false])
+
+        // Dragging slot 0 (Helper) requests a single restart-checked refresh.
+        controller.handleDragStarted(itemIndex: 0)
+        controller.handleDragEnded(accepted: true, itemIndex: 0)
+        #expect(controller.cardPhase == .checking)
+
+        lock.withLock { helperReady = true }
+        controller.pollPermission()
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(restartFlags == [true])
+        #expect(controller.cardItemGrantedStates == [true, false])
+        #expect(grantedCallbackCount == 0)
+        #expect(controller.cardPhase == .idle)
+
+        // Subsequent poll does NOT request restart again, and once Remote Buddy is granted it completes.
+        lock.withLock { mainGranted = true }
+        controller.pollPermission()
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(restartFlags == [true, false])
+        #expect(controller.cardItemGrantedStates == [true, true])
+        #expect(grantedCallbackCount == 1)
+        #expect(controller.cardPhase == .added)
+    }
 }

@@ -59,10 +59,19 @@ enum PermissionDragHelperPlacement: String, Equatable, Sendable {
     case safeArea = "safe_area"
 }
 
+struct PermissionDragItem: Equatable, Sendable {
+    let id: String
+    let bundleURL: URL
+    let subtitle: String
+    var isGranted: Bool
+}
+
 enum PermissionDragHelperGeometry {
     static let cardSize = CGSize(width: 318, height: 98)
     static let panelSize = CGSize(width: 330, height: 110)
     static let panelInset: CGFloat = 6
+    static let slotHeight: CGFloat = 54
+    static let slotSpacing: CGFloat = 8
     static let listLeftOffset: CGFloat = 263
     static let listTopOffset: CGFloat = 105
     static let sidecarTopGap: CGFloat = 8
@@ -70,6 +79,22 @@ enum PermissionDragHelperGeometry {
     static let sidecarGap: CGFloat = 16
     static let safeAreaMargin: CGFloat = 16
     static let visibleMargin: CGFloat = 8
+
+    static func cardSize(forItemCount count: Int) -> CGSize {
+        let extraSlots = CGFloat(max(1, count) - 1)
+        return CGSize(
+            width: cardSize.width,
+            height: cardSize.height + extraSlots * (slotHeight + slotSpacing)
+        )
+    }
+
+    static func panelSize(forItemCount count: Int) -> CGSize {
+        let size = cardSize(forItemCount: count)
+        return CGSize(
+            width: size.width + panelInset * 2,
+            height: size.height + panelInset * 2
+        )
+    }
 }
 
 enum PermissionDragHelperTiming {
@@ -97,9 +122,9 @@ enum PermissionDragHelperPlacementCalculator {
     static func place(
         windowFrame: CGRect,
         visibleFrame: CGRect,
-        pane: PermissionDragHelperPane
+        pane: PermissionDragHelperPane,
+        cardSize: CGSize = PermissionDragHelperGeometry.cardSize
     ) -> PermissionDragHelperPlacementResult {
-        let cardSize = PermissionDragHelperGeometry.cardSize
         let safe = visibleFrame.insetBy(
             dx: PermissionDragHelperGeometry.visibleMargin,
             dy: PermissionDragHelperGeometry.visibleMargin
@@ -422,9 +447,17 @@ struct PermissionDragHelperCopy: Equatable {
     let accessibilityLabel: String
 
     @MainActor
-    init(localization: LocalizationStore, pane: PermissionDragHelperPane) {
+    init(
+        localization: LocalizationStore,
+        pane: PermissionDragHelperPane,
+        isDualInputMonitoring: Bool = false
+    ) {
         product = localization.text("app.name")
-        hint = localization.text(pane.hintLocalizationKey)
+        if pane == .inputMonitoring && isDualInputMonitoring {
+            hint = localization.text("permission.drag_helper.hint.input_monitoring_both")
+        } else {
+            hint = localization.text(pane.hintLocalizationKey)
+        }
         checking = localization.text("permission.drag_helper.checking")
         waiting = localization.text("permission.drag_helper.waiting")
         added = localization.text("permission.drag_helper.added")

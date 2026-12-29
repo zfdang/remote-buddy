@@ -348,9 +348,6 @@ struct CustomApplicationIntegrationTests {
 
         let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
         #expect(!model.requiresOrderedVoiceFn)
-        #expect(model.nextHIDPermissionRequest(
-            permissionSnapshot: HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
-        ) == .none)
 
         let id = try #require(
             settings.addCustomApplicationIntegration(
@@ -373,9 +370,6 @@ struct CustomApplicationIntegrationTests {
         )
         #expect(settings.hasAnyEnabledApplicationIntegration)
         #expect(model.requiresOrderedVoiceFn)
-        #expect(model.nextHIDPermissionRequest(
-            permissionSnapshot: HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: false)
-        ) == .accessibility)
 
         settings.setApplicationFocusMode(.off, for: AppIntegrationEntry.userID(for: id))
         #expect(!model.requiresOrderedVoiceFn)

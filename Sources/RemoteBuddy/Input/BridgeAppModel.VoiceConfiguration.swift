@@ -363,66 +363,6 @@ extension BridgeAppModel {
         applyHIDSettings()
     }
 
-    func nextHIDPermissionRequest(
-        permissionSnapshot: HIDPermissionSnapshot
-    ) -> HIDPermissionRequest {
-        let requiresInputMonitoring = settings.onboardingControlSource.isSelected
-            || !settings.remoteDeviceProfiles.isEmpty
-        let requiresAccessibility = settings.effectiveVoiceTapModeEnabled
-            || requiresOrderedVoiceFn
-            || settings.effectiveVoiceKeyMode.requiresAccessibility
-            || settings.hasAnyEnabledApplicationIntegration
-        return HIDPermissionGate.nextPermissionRequest(
-            requiresInputMonitoring: requiresInputMonitoring,
-            requiresAccessibility: requiresAccessibility,
-            inputMonitoringGranted: permissionSnapshot.inputMonitoringGranted,
-            accessibilityGranted: permissionSnapshot.accessibilityGranted
-        )
-    }
-
-    func requestNextHIDPermissionIfNeeded() {
-        let request = nextHIDPermissionRequest(permissionSnapshot: currentPermissionSnapshot())
-        guard request != .none else {
-            lastNotifiedMissingHIDPermission = nil
-            return
-        }
-        guard settings.isOnboardingComplete else { return }
-        guard lastNotifiedMissingHIDPermission != request else { return }
-        lastNotifiedMissingHIDPermission = request
-
-        let localization = LocalizationStore(settings: settings)
-        let contextOverride: String?
-        let detailKey: String
-        let actionID: String
-        switch request {
-        case .none:
-            return
-        case .inputMonitoring:
-            actionID = "hid_permission_input_monitoring"
-            contextOverride = localization.text("action_feedback.failure.input_monitoring_denied.context")
-            detailKey = "button_mapping.permission.input_monitoring_required"
-        case .accessibility:
-            actionID = "hid_permission_accessibility"
-            contextOverride = nil
-            detailKey = "button_mapping.permission.accessibility_required"
-        }
-        let event = ActionFeedbackEvent(
-            operationID: UUID().uuidString,
-            actionID: actionID,
-            actionName: localization.text("button_mapping.page.title"),
-            result: .failure(.permissionDenied),
-            elapsedMilliseconds: 0,
-            presentsSuccess: false,
-            presentsFailure: !settings.hideAllActionFeedback,
-            contextOverride: contextOverride,
-            detailOverride: localization.text(detailKey)
-        )
-        actionFeedbackCenter.record(
-            event,
-            strings: ActionFeedbackStrings(localization: localization)
-        )
-    }
-
     func requestInputMonitoringPermission() {
         openPrivacyPane("Privacy_ListenEvent")
     }

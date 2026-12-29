@@ -28,23 +28,4 @@ enum HIDPermissionGate {
     ) -> Bool {
         inputMonitoringGranted && accessibilityGranted && powerKeySuppressed
     }
-
-    static func nextPermissionRequest(
-        requiresInputMonitoring: Bool,
-        requiresAccessibility: Bool,
-        inputMonitoringGranted: Bool,
-        accessibilityGranted: Bool
-    ) -> HIDPermissionRequest {
-        if requiresInputMonitoring, !inputMonitoringGranted { return .inputMonitoring }
-        if (requiresInputMonitoring || requiresAccessibility), !accessibilityGranted {
-            return .accessibility
-        }
-        return .none
-    }
-}
-
-enum HIDPermissionRequest: Equatable {
-    case none
-    case inputMonitoring
-    case accessibility
 }

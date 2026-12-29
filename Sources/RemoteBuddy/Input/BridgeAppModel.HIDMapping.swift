@@ -58,7 +58,6 @@ extension BridgeAppModel {
             return
         }
         pendingHIDServiceMappingRefresh = false
-        requestNextHIDPermissionIfNeeded()
 
         let readyATVVRemote = hasReadyATVVRemote
         let configuredATVVRemote = hasConfiguredATVVRemote

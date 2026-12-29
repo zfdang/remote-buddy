@@ -106,7 +106,7 @@ buttonPassthroughKeyCodes:   { 按钮: macOS键码 }         // 可选，配合 
 
 ## 六、合法 `ButtonAction` 取值
 
-- **基础与编辑**：`disabled` `returnKey` `shiftReturn` `commandReturn` `escape` `space` `tab` `deleteBackward` `commandDelete` `commandCopy` `commandPaste` `commandCut` `commandSelectAll` `commandUndo` `commandRedo` `commandFind` `commandSave` `commandRefresh` `nextTab` `commandMinimize` `commandClose` `commandQuit`
+- **基础与编辑**：`disabled` `returnKey` `shiftReturn` `commandReturn` `escape` `space` `tab` `deleteBackward` `commandDelete` `commandCopy` `commandPaste` `commandCut` `commandSelectAll` `commandUndo` `commandRedo` `commandFind` `commandSave` `commandRefresh` `nextTab` `previousTab` `commandMinimize` `commandClose` `commandQuit`
 - **方向与滚动**：`arrowUp` `arrowDown` `arrowLeft` `arrowRight` `scrollUp` `scrollDown` `direct_passthrough`（仅支持 `up/down/left/right/ok` 单击）
 - **系统与媒体**：`appSwitcher` `missionControl` `showDesktop` `notificationCenter` `spotlight` `spaceLeft` `spaceRight` `lockScreen` `screenshot` `contextMenu` `playPause` `previousCommandLeft` `nextCommandRight` `volumeUp` `volumeDown` `volumeMute` `brightnessUp` `brightnessDown`
 - **常用语与自定义**：`openCommonPhrases` `textSnippet`（需 `phraseText`）`customShortcut`（需 `shortcut`）`openURL`（需 `urlString`）`toggleTemporaryVoiceShortcut`（循环切换向导已验证的语音集成模式，无需录入快捷键） `repeatSingleClick`（仅 `longPress`）

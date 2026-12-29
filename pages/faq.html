@@ -167,12 +167,13 @@
     <details class="troubleshooting-card" id="macos-permissions">
       <summary><span class="troubleshooting-question">遥控搭子需要哪些 macOS 权限？</span></summary>
       <div class="troubleshooting-body">
-        <p>在设置向导第一步，或在遥控搭子的「权限与麦克风」页面检查以下四项：</p>
+        <p>在设置向导第一步，或在遥控搭子的「权限与麦克风」页面检查以下五项：</p>
         <ul>
           <li><strong>蓝牙：</strong>连接遥控器，并接收遥控器麦克风传来的声音。</li>
           <li><strong>辅助功能（无障碍）：</strong>定位并聚焦当前 App 的输入框，以及操作界面控件。</li>
           <li><strong>输入监控：</strong>读取遥控器的实体按键。</li>
           <li><strong>发送全局快捷键：</strong>唤起语音输入和执行遥控器映射的快捷键。</li>
+          <li><strong>按键独占助手（Remote Buddy HID Helper）：</strong>也需要在「输入监控」中授权，用于独占打开遥控器 HID 接口并防止系统重复响应原键（详见<a class="text-link" href="#hid-helper">按键独占助手说明</a>）。</li>
         </ul>
         <p>旧版 macOS 中，「辅助功能」和「发送全局快捷键」共用同一个系统设置入口。使用 macOS 27.3 Beta 2 时，请按<a class="text-link" href="#macos-27-3-beta-2-shortcuts">系统范围授权步骤</a>操作。</p>
       </div>

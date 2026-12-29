@@ -355,7 +355,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     // Basic keys: window & app lifecycle
     case commandRefresh
     case nextTab
-    case previousTab = "previous_tab"
+    case previousTab
     case commandMinimize
     case commandClose
     case commandQuit

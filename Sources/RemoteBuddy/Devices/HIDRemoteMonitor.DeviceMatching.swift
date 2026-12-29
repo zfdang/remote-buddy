@@ -388,25 +388,6 @@ extension HIDRemoteMonitor {
         }
     }
 
-    nonisolated static func nextCandidateEntryID(
-        candidates: [UInt64],
-        failed: Set<UInt64>
-    ) -> UInt64? {
-        candidates.first { $0 != 0 && !failed.contains($0) }
-    }
-
-    nonisolated static func selectNextEligibleCandidate<Candidate>(
-        candidates: [Candidate],
-        entryID: (Candidate) -> UInt64,
-        failed: Set<UInt64>,
-        isEligible: (Candidate) -> Bool
-    ) -> Candidate? {
-        candidates.first { candidate in
-            let id = entryID(candidate)
-            return id != 0 && !failed.contains(id) && isEligible(candidate)
-        }
-    }
-
     nonisolated static func fallbackCandidatesToAttempt<Candidate>(
         candidates: [Candidate],
         entryID: (Candidate) -> UInt64,

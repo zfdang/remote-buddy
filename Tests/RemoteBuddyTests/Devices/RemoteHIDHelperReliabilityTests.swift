@@ -514,26 +514,42 @@ struct RemoteHIDHelperReliabilityTests {
     }
 
     @Test func multiInterfaceCandidateSelectionSkipsFailedEntryID() {
-        #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0x10, 0x20, 0x30], failed: [0x10]) == 0x20)
-        #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0x10, 0x20], failed: [0x10, 0x20]) == nil)
-        #expect(HIDRemoteMonitor.nextCandidateEntryID(candidates: [0, 0x20], failed: []) == 0x20)
-
         struct MockCandidate: Equatable {
             let entryID: UInt64
             let eligible: Bool
         }
         let candidates = [
+            MockCandidate(entryID: 0, eligible: true),     // invalid entryID
             MockCandidate(entryID: 0x10, eligible: true),  // previously failed
             MockCandidate(entryID: 0x20, eligible: false), // ineligible (wrong family / excluded)
             MockCandidate(entryID: 0x30, eligible: true),  // valid fallback
         ]
         #expect(
-            HIDRemoteMonitor.selectNextEligibleCandidate(
+            HIDRemoteMonitor.fallbackCandidatesToAttempt(
                 candidates: candidates,
                 entryID: \.entryID,
                 failed: [0x10],
-                isEligible: \.eligible
-            ) == MockCandidate(entryID: 0x30, eligible: true)
+                isEligible: \.eligible,
+                isDiscovery: false
+            ) == [MockCandidate(entryID: 0x30, eligible: true)]
+        )
+        #expect(
+            HIDRemoteMonitor.fallbackCandidatesToAttempt(
+                candidates: candidates,
+                entryID: \.entryID,
+                failed: [0x10, 0x30],
+                isEligible: \.eligible,
+                isDiscovery: false
+            ).isEmpty
+        )
+        #expect(
+            HIDRemoteMonitor.fallbackCandidatesToAttempt(
+                candidates: candidates,
+                entryID: \.entryID,
+                failed: [0x10, 0x30],
+                isEligible: \.eligible,
+                isDiscovery: true
+            ).isEmpty
         )
     }
 

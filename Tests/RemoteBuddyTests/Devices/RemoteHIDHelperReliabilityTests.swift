@@ -1062,4 +1062,63 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(openCalls == 2)
         #expect(pingCalls == pingsBeforeGrant + 1)
     }
+
+    @MainActor @Test func stalePingDoesNotClearVerifiedListenAccessFastPath() async {
+        var pingCalls = 0
+        var openCalls = 0
+        var deferredFirstReply: ((Data?) -> Void)?
+        let service = FakeHelperService()
+        service.onPing = { reply in
+            pingCalls += 1
+            if pingCalls == 1 {
+                deferredFirstReply = reply
+            } else {
+                reply(makePingData(granted: true))
+            }
+        }
+        service.onOpen = { entryID, exclusive, _, _, _, reply in
+            openCalls += 1
+            reply(makeOpenData(entryID: entryID, status: kIOReturnSuccess, exclusive: exclusive))
+        }
+        let transport = FakeHelperTransport { _, _, _ in FakeTransportConnection(service: service) }
+        let client = RemoteHIDHelperClient(
+            transport: transport,
+            timeouts: .init(
+                ping: 5.0,
+                openInterface: 5.0,
+                requestAccess: 5.0,
+                restart: 5.0,
+                restartRepingDelay: 0.05,
+                heartbeatInterval: 0,
+                idleDisconnectDelay: 0
+            )
+        )
+
+        var firstStatus: RemoteHIDHelperStatus?
+        var secondStatus: RemoteHIDHelperStatus?
+        client.refreshStatus(restartIfDenied: false) { firstStatus = $0 }
+        #expect(await waitUntil { deferredFirstReply != nil })
+
+        client.refreshStatus(restartIfDenied: false) { secondStatus = $0 }
+        #expect(await waitUntil { secondStatus == .ready(bundleVersion: "test (1)") })
+
+        // Late denied reply from ping 1 must NOT clear the fast-path grant recorded by ping 2.
+        deferredFirstReply?(makePingData(granted: false))
+        #expect(await waitUntil { firstStatus != nil })
+        #expect(firstStatus == .ready(bundleVersion: "test (1)"))
+
+        let opened: RemoteHIDHelper.OpenResponse? = await withCheckedContinuation { continuation in
+            client.openInterface(
+                entryID: 0x33,
+                exclusive: true,
+                sessionToken: "fast",
+                onReport: { _, _, _ in },
+                onDisconnect: {},
+                completion: { resp, _ in continuation.resume(returning: resp) }
+            )
+        }
+        #expect(opened?.status == kIOReturnSuccess)
+        #expect(openCalls == 1)
+        #expect(pingCalls == 2)
+    }
 }

@@ -211,6 +211,8 @@ final class RemoteHIDHelperClient {
     private var inFlightControlRequests = 0
     private var statusQuerySequence: UInt64 = 0
     private var latestAppliedStatusSequence: UInt64 = 0
+    private var pingSequence: UInt64 = 0
+    private var latestAppliedPingSequence: UInt64 = 0
     private(set) var latestAppliedStatus: RemoteHIDHelperStatus = .unknown
     private var lastRestartAttemptAt: Date?
     private var heartbeatTimer: Timer?
@@ -477,12 +479,18 @@ final class RemoteHIDHelperClient {
         return nil
     }
 
-    private func mapPingToStatus(_ data: Data?, generation: UInt64) -> RemoteHIDHelperStatus {
+    private func mapPingToStatus(
+        _ data: Data?,
+        generation: UInt64,
+        pingSequence: UInt64
+    ) -> RemoteHIDHelperStatus {
         guard let ping = RemoteHIDHelper.decode(RemoteHIDHelper.PingResponse.self, from: data) else {
             return .unreachable("invalid_ping_response")
         }
+        let shouldUpdateCache = generation == connectionGeneration && pingSequence >= latestAppliedPingSequence
         guard ping.protocolVersion == RemoteHIDHelper.protocolVersion else {
-            if generation == connectionGeneration {
+            if shouldUpdateCache {
+                latestAppliedPingSequence = pingSequence
                 verifiedProtocolGeneration = nil
                 verifiedListenAccessGeneration = nil
             }
@@ -492,7 +500,8 @@ final class RemoteHIDHelperClient {
                 bundleVersion: ping.bundleVersion
             )
         }
-        if generation == connectionGeneration {
+        if shouldUpdateCache {
+            latestAppliedPingSequence = pingSequence
             verifiedProtocolGeneration = generation
             verifiedListenAccessGeneration = ping.listenAccessGranted ? generation : nil
         }
@@ -512,6 +521,8 @@ final class RemoteHIDHelperClient {
             completion(nil, .unreachable("xpc_connect_failed"))
             return
         }
+        pingSequence &+= 1
+        let seq = pingSequence
         inFlightControlRequests += 1
         updateLifecycleTimers()
         let answered = OneShotFlag()
@@ -547,7 +558,7 @@ final class RemoteHIDHelperClient {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.finishControlRequest()
-                let status = self.mapPingToStatus(data, generation: gen)
+                let status = self.mapPingToStatus(data, generation: gen, pingSequence: seq)
                 completionBox.value(gen, status)
             }
         }

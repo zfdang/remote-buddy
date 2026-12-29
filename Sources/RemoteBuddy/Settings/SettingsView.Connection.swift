@@ -48,11 +48,6 @@ extension SettingsView {
                 }
             }
         }
-        .onChange(of: settings.selectedRemoteProfileID, initial: true) { _, selected in
-            if let id = selected ?? sortedRemoteProfiles.first?.id {
-                expandedRemotes.insert(id)
-            }
-        }
         .confirmationDialog(localization.text("remote.remove.confirm_title"),
                             isPresented: $isRemoteRemovalPresented,
                             presenting: remoteRemovalProfile) { profile in
@@ -202,7 +197,7 @@ extension SettingsView {
         let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let isSelectedMultiDevice = settings.remoteDeviceProfiles.count > 1 &&
             settings.selectedRemoteProfileID == profile.id
-        let expanded = expandedRemotes.contains(profile.id)
+        let expanded = !collapsedRemotes.contains(profile.id)
         let descriptor = RemoteCatalog.descriptor(for: profile.model)
         let supportMode = connectionState == .connected && descriptor.supportsBluetoothLogKeyRecovery
             ? profile.effectiveHIDInputMode : nil

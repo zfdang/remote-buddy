@@ -22,9 +22,9 @@ extension SettingsView {
         )
         return Button {
             if expanded {
-                expandedRemotes.remove(profile.id)
+                collapsedRemotes.insert(profile.id)
             } else {
-                expandedRemotes.insert(profile.id)
+                collapsedRemotes.remove(profile.id)
                 model.selectRemoteProfile(profile.id)
             }
         } label: {

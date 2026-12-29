@@ -38,7 +38,7 @@ struct SettingsView: View {
     @State var voiceModeEditingTarget: VoiceModeRenameTarget?
     @State var remoteRemovalProfile: RemoteDeviceProfile?
     @State var isRemoteRemovalPresented = false
-    @State var expandedRemotes: Set<UUID> = []
+    @State var collapsedRemotes: Set<UUID> = []
     @State var expandedSpecifications: Set<UUID> = []
     @State var expandedGuides: Set<UUID> = []
     @State var buttonSourceProfile: RemoteDeviceProfile?

@@ -186,7 +186,7 @@ extension SettingsView {
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 280)
+                            .frame(maxWidth: 360)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .center)

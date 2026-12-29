@@ -1365,7 +1365,7 @@
 "connection.sources.header" = "Sources detected since connecting";
 "connection.sources.unseen" = "Not detected yet";
 "connection.sources.gatt" = "Bluetooth notification (GATT)";
-"connection.sources.voice" = "The voice button controls recording over a separate Bluetooth voice channel.";
+"connection.sources.voice" = "The voice button is handled separately. The remote sends microphone audio over Bluetooth.";
 "connection.sources.offline" = "Remote disconnected. Reconnect and press a button to see its source.";
 "connection.sources.title" = "Button input sources";
 "connection.sources.details" = "View button details";

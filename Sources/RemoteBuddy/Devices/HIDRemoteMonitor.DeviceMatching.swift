@@ -721,6 +721,20 @@ extension HIDRemoteMonitor {
         case rejected(String)
     }
 
+    func handlePendingActivationRemoved(entryID: UInt64) {
+        guard let pendingEntry = pendingActivateEntryID, pendingEntry == entryID else { return }
+        if let token = pendingActivateToken {
+            helperClient.releaseInterface(entryID: pendingEntry, sessionToken: token)
+        }
+        pendingActivateEntryID = nil
+        pendingActivateToken = nil
+        pendingActivateFingerprint = nil
+        pendingDiscoveryPromotion = nil
+        resetInputState()
+        diagnosticLogger("HID DEVICE pending_activation_removed entry_id=\(String(format: "0x%llx", entryID))")
+        scheduleHelperReconnectIfNeeded()
+    }
+
     func deviceDidRemove(device: IOHIDDevice) {
         cachedDeviceMetadata.removeValue(forKey: ObjectIdentifier(device))
         let entryID = Self.registryEntryID(for: device)
@@ -741,13 +755,14 @@ extension HIDRemoteMonitor {
             AppLogger.shared.write("HID DISCONNECTED")
             return
         }
-        if let pendingEntry = pendingActivateEntryID, pendingEntry == entryID, let token = pendingActivateToken {
-            helperClient.releaseInterface(entryID: pendingEntry, sessionToken: token)
-            pendingActivateEntryID = nil
-            pendingActivateToken = nil
-            pendingActivateFingerprint = nil
-            pendingDiscoveryPromotion = nil
-            resetInputState()
+        if let pendingEntry = pendingActivateEntryID, pendingEntry == entryID {
+            if let probeSession = probedHelperSessions.removeValue(forKey: entryID) {
+                helperClient.releaseInterface(entryID: entryID, sessionToken: probeSession.token)
+            }
+            pendingProbeRetryEntryIDs.remove(entryID)
+            probedDevices.removeAll { CFEqual($0, device) }
+            handlePendingActivationRemoved(entryID: entryID)
+            return
         }
         if let probeSession = probedHelperSessions.removeValue(forKey: entryID) {
             helperClient.releaseInterface(entryID: entryID, sessionToken: probeSession.token)

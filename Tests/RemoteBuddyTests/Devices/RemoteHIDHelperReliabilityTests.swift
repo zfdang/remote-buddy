@@ -789,4 +789,30 @@ struct RemoteHIDHelperReliabilityTests {
         #expect(monitor.pendingProbeRetryEntryIDs.isEmpty)
         #expect(monitor.helperReconnectAttempts == 0)
     }
+
+    @MainActor @Test func removingPendingActivationSchedulesCandidateRecovery() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let scheduler = ControlledTestScheduler()
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            scheduler: scheduler,
+            diagnosticLogger: { _ in }
+        )
+        var recoveryFired = 0
+        monitor.helperReconnectHandler = { recoveryFired += 1 }
+        monitor.pendingActivateEntryID = 0xA
+        monitor.pendingActivateToken = "tok-a"
+        monitor.pendingActivateFingerprint = "fp-a"
+
+        monitor.handlePendingActivationRemoved(entryID: 0xA)
+
+        #expect(monitor.pendingActivateEntryID == nil)
+        #expect(monitor.pendingActivateToken == nil)
+        #expect(monitor.pendingActivateFingerprint == nil)
+        #expect(monitor.helperReconnectAttempts == 1)
+        #expect(scheduler.activeCount == 1)
+
+        scheduler.advance(to: 500)
+        #expect(recoveryFired == 1)
+    }
 }

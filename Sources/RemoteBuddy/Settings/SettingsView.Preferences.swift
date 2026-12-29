@@ -163,28 +163,103 @@ extension SettingsView {
     }
 
     private var aboutHeroHeader: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: AppBrandLogo.image())
-                .resizable()
-                .scaledToFit()
-                .frame(width: 80, height: 80)
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+        let weChatGreen = Color(red: 0.03, green: 0.72, blue: 0.36)
+        return GlassPanel {
+            HStack(alignment: .center, spacing: 20) {
+                HStack(alignment: .center, spacing: 16) {
+                    Image(nsImage: AppBrandLogo.image())
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 76, height: 76)
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
 
-            VStack(spacing: 12) {
-                Text(localization.text("app.name"))
-                    .font(.system(size: 22, weight: .bold))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(localization.text("app.name"))
+                            .font(.system(size: 22, weight: .bold))
 
-                Text(localization.text("about.app.description"))
-                    .font(AppTheme.bodyFont)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 520)
+                        Text(localization.text("about.app.description"))
+                            .font(AppTheme.bodyFont)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if let qrImage = AppBrandLogo.sponsorQRImage() {
+                    Divider()
+                        .frame(height: 112)
+
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "qrcode")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(weChatGreen)
+                                Text(localization.text("about.sponsor.wechat_pay"))
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                            }
+
+                            Text(localization.text("about.sponsor.prompt"))
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: 176, alignment: .leading)
+
+                        Button {
+                            isShowingSponsorQRPopover.toggle()
+                        } label: {
+                            Image(nsImage: qrImage)
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .frame(width: 118, height: 136)
+                                .padding(4)
+                                .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                                )
+                                .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+                        }
+                        .buttonStyle(.plain)
+                        .help(localization.text("about.sponsor.qr_help"))
+                        .accessibilityLabel(localization.text("about.sponsor.qr_help"))
+                        .popover(isPresented: $isShowingSponsorQRPopover) {
+                            VStack(spacing: 12) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "qrcode")
+                                        .foregroundStyle(weChatGreen)
+                                    Text(localization.text("about.sponsor.wechat_pay"))
+                                        .font(.headline)
+                                }
+                                Image(nsImage: qrImage)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .scaledToFit()
+                                    .frame(width: 220, height: 254)
+                                    .padding(8)
+                                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                                    )
+                                Text(localization.text("about.sponsor.prompt"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: 230)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(18)
+                        }
+                    }
+                }
             }
+            .padding(.vertical, 2)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
     }
 
     private func aboutSection<Content: View>(titleKey: String, @ViewBuilder content: () -> Content) -> some View {

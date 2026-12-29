@@ -73,4 +73,20 @@ struct AppBrandLogoTests {
         let resolved = AppBrandLogo.image(in: emptyBundle, fallback: { fallback })
         #expect(resolved === fallback)
     }
+
+    @Test @MainActor func loadsAndCachesWeChatSponsorQRAsset() throws {
+        defer { AppBrandLogo.clearCache() }
+
+        let qrImage = try #require(AppBrandLogo.sponsorQRImage(in: RemoteBuddyResourceBundle.mainOrDevelopment))
+        #expect(qrImage.size.width > 0)
+        #expect(qrImage.size.height > 0)
+
+        let first = try #require(AppBrandLogo.sponsorQRImage())
+        #expect(AppBrandLogo.sponsorQRImage() === first)
+
+        AppBrandLogo.clearCache()
+        let reloaded = try #require(AppBrandLogo.sponsorQRImage())
+        #expect(reloaded !== first)
+        #expect(reloaded.size == first.size)
+    }
 }

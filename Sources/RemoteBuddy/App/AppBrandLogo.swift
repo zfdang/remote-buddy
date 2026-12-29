@@ -3,9 +3,12 @@ import Foundation
 
 enum AppBrandLogo {
     static let resourceName = "AppBrandLogo"
+    static let sponsorQRResourceName = "WeChatSponsorQR"
 
     @MainActor
     private static var cachedImage: NSImage?
+    @MainActor
+    private static var cachedSponsorQRImage: NSImage?
 
     @MainActor
     static func image() -> NSImage {
@@ -18,8 +21,19 @@ enum AppBrandLogo {
     }
 
     @MainActor
+    static func sponsorQRImage() -> NSImage? {
+        if let cachedSponsorQRImage {
+            return cachedSponsorQRImage
+        }
+        let resolved = sponsorQRImage(in: RemoteBuddyResourceBundle.mainOrDevelopment)
+        cachedSponsorQRImage = resolved
+        return resolved
+    }
+
+    @MainActor
     static func clearCache() {
         cachedImage = nil
+        cachedSponsorQRImage = nil
     }
 
     @MainActor
@@ -35,5 +49,13 @@ enum AppBrandLogo {
             return fallback()
         }
         return image
+    }
+
+    @MainActor
+    static func sponsorQRImage(in resourceBundle: Bundle) -> NSImage? {
+        guard let url = resourceBundle.url(forResource: sponsorQRResourceName, withExtension: "png") else {
+            return nil
+        }
+        return NSImage(contentsOf: url)
     }
 }

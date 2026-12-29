@@ -164,11 +164,11 @@ extension SettingsView {
         let alipayBlue = Color(red: 0.09, green: 0.47, blue: 1.00)
         return GlassPanel {
             HStack(alignment: .center, spacing: 28) {
-                VStack(alignment: .center, spacing: 18) {
+                VStack(alignment: .center, spacing: 12) {
                     Image(nsImage: AppBrandLogo.image())
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 96, height: 96)
+                        .frame(width: 116, height: 116)
                         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
 
                     VStack(alignment: .center, spacing: 8) {

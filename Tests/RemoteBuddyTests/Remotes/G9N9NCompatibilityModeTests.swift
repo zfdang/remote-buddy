@@ -1551,6 +1551,7 @@ struct G9N9NCompatibilityModeTests {
     @Test func chromecastSwitcherInterceptsTriggerNavigationOKAndBackBeforeCustomBindings() throws {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
+        settings.frontmostApplicationBundleIdentifier = { "test.editor" }
 
         let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(profile)

@@ -37,11 +37,91 @@ enum RemoteHIDHelperStatus: Equatable, Sendable {
     }
 }
 
+protocol RemoteHIDHelperTransportConnection: AnyObject {
+    func proxy(errorHandler: @escaping @Sendable (Error) -> Void) -> RemoteHIDHelperService?
+    func invalidate()
+}
+
+@MainActor
+protocol RemoteHIDHelperTransport: AnyObject {
+    func isHelperBundleInstalled() -> Bool
+    func hasSigningRequirement() -> Bool
+    func makeConnection(
+        receiver: RemoteHIDHelperSupport.RemoteHIDHelperClient,
+        onInterruption: @escaping @Sendable () -> Void,
+        onInvalidation: @escaping @Sendable () -> Void
+    ) -> RemoteHIDHelperTransportConnection?
+}
+
+private final class XPCTransportConnection: RemoteHIDHelperTransportConnection {
+    private let connection: NSXPCConnection
+
+    init(connection: NSXPCConnection) {
+        self.connection = connection
+    }
+
+    func proxy(errorHandler: @escaping @Sendable (Error) -> Void) -> RemoteHIDHelperService? {
+        connection.remoteObjectProxyWithErrorHandler(errorHandler) as? RemoteHIDHelperService
+    }
+
+    func invalidate() {
+        connection.interruptionHandler = nil
+        connection.invalidationHandler = nil
+        connection.invalidate()
+    }
+}
+
+@MainActor
+private final class SystemXPCTransport: RemoteHIDHelperTransport {
+    func isHelperBundleInstalled() -> Bool {
+        FileManager.default.fileExists(atPath: RemoteHIDHelper.installedHelperBundlePath)
+    }
+
+    func hasSigningRequirement() -> Bool {
+        RemoteHIDHelper.helperRequirementForSelf() != nil
+    }
+
+    func makeConnection(
+        receiver: RemoteHIDHelperSupport.RemoteHIDHelperClient,
+        onInterruption: @escaping @Sendable () -> Void,
+        onInvalidation: @escaping @Sendable () -> Void
+    ) -> RemoteHIDHelperTransportConnection? {
+        guard let helperRequirement = RemoteHIDHelper.helperRequirementForSelf() else {
+            return nil
+        }
+        let conn = NSXPCConnection(
+            machServiceName: RemoteHIDHelper.machServiceName,
+            options: .privileged
+        )
+        conn.setCodeSigningRequirement(helperRequirement)
+        conn.remoteObjectInterface = NSXPCInterface(with: RemoteHIDHelperService.self)
+        conn.exportedInterface = NSXPCInterface(with: RemoteHIDHelperSupport.RemoteHIDHelperClient.self)
+        conn.exportedObject = receiver
+        conn.interruptionHandler = onInterruption
+        conn.invalidationHandler = onInvalidation
+        conn.resume()
+        return XPCTransportConnection(connection: conn)
+    }
+}
+
 @MainActor
 final class RemoteHIDHelperClient {
     static let shared = RemoteHIDHelperClient()
 
+    struct Timeouts: Sendable {
+        var ping: TimeInterval = 3.0
+        var openInterface: TimeInterval = 4.0
+        var requestAccess: TimeInterval = 5.0
+        var restart: TimeInterval = 3.0
+        var restartRepingDelay: TimeInterval = 0.25
+        var heartbeatInterval: TimeInterval = 2.0
+        var idleDisconnectDelay: TimeInterval = 10.0
+
+        static let `default` = Timeouts()
+    }
+
     private struct SessionHandlers {
+        let entryID: UInt64
         let sessionToken: String
         var sequenceTracker = RemoteHIDHelper.SequenceTracker()
         var onReport: @MainActor (UInt32, Data, UInt64) -> Void
@@ -62,8 +142,31 @@ final class RemoteHIDHelperClient {
         }
     }
 
+    private final class CancelableTimeout: Sendable {
+        private let cancelled = OSAllocatedUnfairLock(initialState: false)
+
+        func cancel() {
+            cancelled.withLock { $0 = true }
+        }
+
+        var isCancelled: Bool {
+            cancelled.withLock { $0 }
+        }
+    }
+
+    private final class MainActorBox<Value>: @unchecked Sendable {
+        let value: Value
+        init(_ value: Value) { self.value = value }
+    }
+
     private final class Receiver: NSObject, RemoteHIDHelperClientProtocolBox, @unchecked Sendable {
         weak var owner: RemoteHIDHelperClient?
+        let generation: UInt64
+
+        init(owner: RemoteHIDHelperClient, generation: UInt64) {
+            self.owner = owner
+            self.generation = generation
+        }
 
         func didReceiveReport(
             entryID: UInt64,
@@ -74,8 +177,10 @@ final class RemoteHIDHelperClient {
             data: Data
         ) {
             let capturedData = data
+            let gen = generation
             Task { @MainActor [weak self] in
                 self?.owner?.handleReport(
+                    generation: gen,
                     entryID: entryID,
                     sessionToken: sessionToken,
                     sequence: sequence,
@@ -87,24 +192,42 @@ final class RemoteHIDHelperClient {
         }
 
         func didDisconnectInterface(entryID: UInt64, sessionToken: String) {
+            let gen = generation
             Task { @MainActor [weak self] in
-                self?.owner?.handleDisconnect(entryID: entryID, sessionToken: sessionToken)
+                self?.owner?.handleDisconnect(generation: gen, entryID: entryID, sessionToken: sessionToken)
             }
         }
     }
 
-    private var connection: NSXPCConnection?
+    private let transport: RemoteHIDHelperTransport
+    private let timeouts: Timeouts
+    private var connection: RemoteHIDHelperTransportConnection?
     private var receiver: Receiver?
-    private var sessions: [UInt64: SessionHandlers] = [:]
+    private var connectionGeneration: UInt64 = 0
+    private var verifiedProtocolGeneration: UInt64?
+    private var activeSessions: [UInt64: SessionHandlers] = [:]
+    private var pendingSessions: [String: SessionHandlers] = [:]
+    private var inFlightControlRequests = 0
+    private var statusQuerySequence: UInt64 = 0
+    private var latestAppliedStatusSequence: UInt64 = 0
     private var lastRestartAttemptAt: Date?
+    private var heartbeatTimer: Timer?
+    private var idleDisconnectWorkItem: DispatchWorkItem?
 
-    private init() {}
+    init(
+        transport: RemoteHIDHelperTransport = SystemXPCTransport(),
+        timeouts: Timeouts = .default
+    ) {
+        self.transport = transport
+        self.timeouts = timeouts
+    }
 
     static func isHelperBundleInstalled() -> Bool {
         FileManager.default.fileExists(atPath: RemoteHIDHelper.installedHelperBundlePath)
     }
 
     private func handleReport(
+        generation: UInt64,
         entryID: UInt64,
         sessionToken: String,
         sequence: UInt64,
@@ -112,10 +235,11 @@ final class RemoteHIDHelperClient {
         data: Data,
         monotonicNanos: UInt64
     ) {
-        guard var session = sessions[entryID], session.sessionToken == sessionToken else { return }
+        guard generation == connectionGeneration else { return }
+        guard var session = activeSessions[entryID], session.sessionToken == sessionToken else { return }
         switch session.sequenceTracker.observe(sequence) {
         case .accept:
-            sessions[entryID] = session
+            activeSessions[entryID] = session
             session.onReport(reportID, data, monotonicNanos)
         case .stale:
             AppLogger.shared.write(
@@ -127,9 +251,10 @@ final class RemoteHIDHelperClient {
                 "HID HELPER sequence_gap entry_id=\(String(format: "0x%llx", entryID)) " +
                     "expected=\(expected) actual=\(actual)"
             )
-            sessions.removeValue(forKey: entryID)
-            if let (_, service) = connectIfNeeded() {
-                service.releaseInterface(entryID: entryID) { _ in }
+            activeSessions.removeValue(forKey: entryID)
+            updateLifecycleTimers()
+            if let (_, _, service) = connectIfNeeded() {
+                service.releaseInterface(entryID: entryID, sessionToken: sessionToken) { _ in }
             }
             session.onDisconnect()
         }
@@ -141,110 +266,289 @@ final class RemoteHIDHelperClient {
         onReport: @escaping @MainActor (UInt32, Data, UInt64) -> Void,
         onDisconnect: @escaping @MainActor () -> Void
     ) {
-        guard var session = sessions[entryID], session.sessionToken == sessionToken else { return }
-        session.onReport = onReport
-        session.onDisconnect = onDisconnect
-        sessions[entryID] = session
+        if var session = activeSessions[entryID], session.sessionToken == sessionToken {
+            session.onReport = onReport
+            session.onDisconnect = onDisconnect
+            activeSessions[entryID] = session
+        } else if var pending = pendingSessions[sessionToken], pending.entryID == entryID {
+            pending.onReport = onReport
+            pending.onDisconnect = onDisconnect
+            pendingSessions[sessionToken] = pending
+        }
     }
 
-    private func handleDisconnect(entryID: UInt64, sessionToken: String) {
-        guard let session = sessions[entryID], session.sessionToken == sessionToken else { return }
-        sessions.removeValue(forKey: entryID)
+    private func handleDisconnect(generation: UInt64, entryID: UInt64, sessionToken: String) {
+        guard generation == connectionGeneration else { return }
+        if let pending = pendingSessions[sessionToken], pending.entryID == entryID {
+            pendingSessions.removeValue(forKey: sessionToken)
+            updateLifecycleTimers()
+            pending.onDisconnect()
+            return
+        }
+        guard let session = activeSessions[entryID], session.sessionToken == sessionToken else { return }
+        activeSessions.removeValue(forKey: entryID)
+        updateLifecycleTimers()
         session.onDisconnect()
     }
 
-    private func handleConnectionLost() {
-        let activeSessions = Array(sessions.values)
-        sessions.removeAll()
+    private func handleConnectionLost(forGeneration generation: UInt64) {
+        guard generation == connectionGeneration else { return }
+        let oldActive = Array(activeSessions.values)
+        let oldPending = Array(pendingSessions.values)
+        activeSessions.removeAll()
+        pendingSessions.removeAll()
+        verifiedProtocolGeneration = nil
         connection = nil
         receiver = nil
-        for session in activeSessions {
+        updateLifecycleTimers()
+        for session in oldActive {
+            session.onDisconnect()
+        }
+        for session in oldPending {
             session.onDisconnect()
         }
     }
 
-    private func invalidateConnection() {
+    private func invalidateConnection(forGeneration generation: UInt64) {
+        guard generation == connectionGeneration else { return }
         let current = connection
         connection = nil
         receiver = nil
-        let activeSessions = Array(sessions.values)
-        sessions.removeAll()
-        current?.invalidationHandler = nil
-        current?.interruptionHandler = nil
+        verifiedProtocolGeneration = nil
+        let oldActive = Array(activeSessions.values)
+        let oldPending = Array(pendingSessions.values)
+        activeSessions.removeAll()
+        pendingSessions.removeAll()
+        updateLifecycleTimers()
         current?.invalidate()
-        for session in activeSessions {
+        for session in oldActive {
+            session.onDisconnect()
+        }
+        for session in oldPending {
             session.onDisconnect()
         }
     }
 
-    private func connectIfNeeded() -> (NSXPCConnection, RemoteHIDHelperService)? {
-        if let connection,
-           let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in }) as? RemoteHIDHelperService {
-            return (connection, proxy)
+    private func updateLifecycleTimers() {
+        if !activeSessions.isEmpty, connection != nil {
+            idleDisconnectWorkItem?.cancel()
+            idleDisconnectWorkItem = nil
+            startHeartbeatTimerIfNeeded()
+        } else {
+            stopHeartbeatTimer()
+            if activeSessions.isEmpty, pendingSessions.isEmpty, inFlightControlRequests == 0, connection != nil {
+                scheduleIdleDisconnect()
+            } else {
+                idleDisconnectWorkItem?.cancel()
+                idleDisconnectWorkItem = nil
+            }
         }
-        guard let helperRequirement = RemoteHIDHelper.helperRequirementForSelf() else {
+    }
+
+    private func startHeartbeatTimerIfNeeded() {
+        guard heartbeatTimer == nil, timeouts.heartbeatInterval > 0 else { return }
+        let interval = timeouts.heartbeatInterval
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.sendHeartbeat()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeatTimer = timer
+    }
+
+    private func stopHeartbeatTimer() {
+        heartbeatTimer?.invalidate()
+        heartbeatTimer = nil
+    }
+
+    private func sendHeartbeat() {
+        guard !activeSessions.isEmpty, let conn = connection else {
+            stopHeartbeatTimer()
+            return
+        }
+        let gen = connectionGeneration
+        guard let proxy = conn.proxy(errorHandler: { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleConnectionLost(forGeneration: gen)
+            }
+        }) else {
+            handleConnectionLost(forGeneration: gen)
+            return
+        }
+        proxy.heartbeat { _ in }
+    }
+
+    private func scheduleIdleDisconnect() {
+        guard idleDisconnectWorkItem == nil, timeouts.idleDisconnectDelay > 0 else { return }
+        let gen = connectionGeneration
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.idleDisconnectWorkItem = nil
+                guard self.connectionGeneration == gen,
+                      self.activeSessions.isEmpty,
+                      self.pendingSessions.isEmpty,
+                      self.inFlightControlRequests == 0,
+                      self.connection != nil
+                else { return }
+                AppLogger.shared.write("HID HELPER idle_disconnect gen=\(gen)")
+                self.invalidateConnection(forGeneration: gen)
+            }
+        }
+        idleDisconnectWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeouts.idleDisconnectDelay, execute: item)
+    }
+
+    private func scheduleTimeout(
+        seconds: TimeInterval,
+        operation: String,
+        generation: UInt64,
+        flag: OneShotFlag,
+        onTimeout: @escaping @MainActor () -> Void
+    ) -> CancelableTimeout {
+        let callbackBox = MainActorBox(onTimeout)
+        let timeout = CancelableTimeout()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard !timeout.isCancelled, flag.claim() else { return }
+            Task { @MainActor [weak self] in
+                AppLogger.shared.write("HID HELPER xpc_timeout op=\(operation) gen=\(generation)")
+                callbackBox.value()
+                self?.invalidateConnection(forGeneration: generation)
+            }
+        }
+        return timeout
+    }
+
+    private func connectIfNeeded() -> (UInt64, RemoteHIDHelperTransportConnection, RemoteHIDHelperService)? {
+        if let connection,
+           let service = connection.proxy(errorHandler: { error in
+               AppLogger.shared.write("HID HELPER xpc_error message=\(AppLogger.stableToken(error.localizedDescription))")
+           }) {
+            return (connectionGeneration, connection, service)
+        }
+        connectionGeneration &+= 1
+        let gen = connectionGeneration
+        let recv = Receiver(owner: self, generation: gen)
+        guard let conn = transport.makeConnection(
+            receiver: recv,
+            onInterruption: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.connectionGeneration == gen else { return }
+                    AppLogger.shared.write("HID HELPER xpc_interrupted gen=\(gen)")
+                    self.handleConnectionLost(forGeneration: gen)
+                }
+            },
+            onInvalidation: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.connectionGeneration == gen else { return }
+                    AppLogger.shared.write("HID HELPER xpc_invalidated gen=\(gen)")
+                    self.handleConnectionLost(forGeneration: gen)
+                }
+            }
+        ) else {
             return nil
         }
-        let conn = NSXPCConnection(
-            machServiceName: RemoteHIDHelper.machServiceName,
-            options: .privileged
-        )
-        conn.setCodeSigningRequirement(helperRequirement)
-        conn.remoteObjectInterface = NSXPCInterface(with: RemoteHIDHelperService.self)
-        conn.exportedInterface = NSXPCInterface(with: RemoteHIDHelperSupport.RemoteHIDHelperClient.self)
-        let recv = Receiver()
-        recv.owner = self
-        conn.exportedObject = recv
-        conn.interruptionHandler = { [weak self, weak conn] in
-            Task { @MainActor [weak self] in
-                guard let self, self.connection === conn else { return }
-                AppLogger.shared.write("HID HELPER xpc_interrupted")
-                self.handleConnectionLost()
-            }
-        }
-        conn.invalidationHandler = { [weak self, weak conn] in
-            Task { @MainActor [weak self] in
-                guard let self, self.connection === conn else { return }
-                AppLogger.shared.write("HID HELPER xpc_invalidated")
-                self.handleConnectionLost()
-            }
-        }
-        conn.resume()
-        guard let proxy = conn.remoteObjectProxyWithErrorHandler({ error in
+        guard let service = conn.proxy(errorHandler: { error in
             AppLogger.shared.write("HID HELPER xpc_error message=\(AppLogger.stableToken(error.localizedDescription))")
-        }) as? RemoteHIDHelperService else {
+        }) else {
             conn.invalidate()
             return nil
         }
         connection = conn
         receiver = recv
-        return (conn, proxy)
+        verifiedProtocolGeneration = nil
+        updateLifecycleTimers()
+        return (gen, conn, service)
     }
 
     private func preflightFailureStatus() -> RemoteHIDHelperStatus? {
-        if !Self.isHelperBundleInstalled() {
+        if !transport.isHelperBundleInstalled() {
             return .notInstalled
         }
-        if RemoteHIDHelper.helperRequirementForSelf() == nil {
+        if !transport.hasSigningRequirement() {
             return .unsignedBuild
         }
         return nil
     }
 
-    private func mapPingToStatus(_ data: Data?) -> RemoteHIDHelperStatus {
+    private func mapPingToStatus(_ data: Data?, generation: UInt64) -> RemoteHIDHelperStatus {
         guard let ping = RemoteHIDHelper.decode(RemoteHIDHelper.PingResponse.self, from: data) else {
             return .unreachable("invalid_ping_response")
         }
         guard ping.protocolVersion == RemoteHIDHelper.protocolVersion else {
+            if generation == connectionGeneration {
+                verifiedProtocolGeneration = nil
+            }
             return .protocolMismatch(
                 expected: RemoteHIDHelper.protocolVersion,
                 actual: ping.protocolVersion,
                 bundleVersion: ping.bundleVersion
             )
         }
+        if generation == connectionGeneration {
+            verifiedProtocolGeneration = generation
+        }
         return ping.listenAccessGranted
             ? .ready(bundleVersion: ping.bundleVersion)
             : .needsInputMonitoring(bundleVersion: ping.bundleVersion)
+    }
+
+    private func performPingHandshake(
+        completion: @escaping @MainActor (UInt64?, RemoteHIDHelperStatus) -> Void
+    ) {
+        if let preflight = preflightFailureStatus() {
+            completion(nil, preflight)
+            return
+        }
+        guard let (gen, conn, _) = connectIfNeeded() else {
+            completion(nil, .unreachable("xpc_connect_failed"))
+            return
+        }
+        inFlightControlRequests += 1
+        updateLifecycleTimers()
+        let answered = OneShotFlag()
+        let completionBox = MainActorBox(completion)
+        let timeoutItem = scheduleTimeout(
+            seconds: timeouts.ping,
+            operation: "ping",
+            generation: gen,
+            flag: answered
+        ) { [weak self] in
+            self?.finishControlRequest()
+            completionBox.value(nil, .unreachable("xpc_timeout_ping"))
+        }
+        guard let proxy = conn.proxy(errorHandler: { [weak self] error in
+            guard answered.claim() else { return }
+            timeoutItem.cancel()
+            Task { @MainActor [weak self] in
+                self?.finishControlRequest()
+                self?.handleConnectionLost(forGeneration: gen)
+                completionBox.value(nil, .unreachable(error.localizedDescription))
+            }
+        }) else {
+            if answered.claim() {
+                timeoutItem.cancel()
+                finishControlRequest()
+                completionBox.value(nil, .unreachable("xpc_proxy_unavailable"))
+            }
+            return
+        }
+        proxy.ping { [weak self] data in
+            guard answered.claim() else { return }
+            timeoutItem.cancel()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.finishControlRequest()
+                let status = self.mapPingToStatus(data, generation: gen)
+                completionBox.value(gen, status)
+            }
+        }
+    }
+
+    private func finishControlRequest() {
+        inFlightControlRequests = max(0, inFlightControlRequests - 1)
+        updateLifecycleTimers()
     }
 
     func refreshStatus(
@@ -252,72 +556,84 @@ final class RemoteHIDHelperClient {
         forceRestart: Bool = false,
         completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
     ) {
-        if let preflight = preflightFailureStatus() {
-            completion(preflight)
-            return
-        }
-        guard let (conn, _) = connectIfNeeded() else {
-            completion(.unreachable("xpc_connect_failed"))
-            return
-        }
-        let answered = OneShotFlag()
-        guard let proxy = conn.remoteObjectProxyWithErrorHandler({ [weak self] error in
-            guard answered.claim() else { return }
-            Task { @MainActor [weak self] in
-                self?.handleConnectionLost()
-                completion(.unreachable(error.localizedDescription))
-            }
-        }) as? RemoteHIDHelperService else {
-            completion(.unreachable("xpc_proxy_unavailable"))
-            return
-        }
-
-        proxy.ping { [weak self] data in
-            guard answered.claim() else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let status = self.mapPingToStatus(data)
-                if restartIfDenied, case .needsInputMonitoring = status {
-                    let now = Date()
-                    let cooldownElapsed = self.lastRestartAttemptAt.map {
-                        now.timeIntervalSince($0) >= Self.automaticRestartCooldown
-                    } ?? true
-                    if forceRestart || cooldownElapsed {
-                        self.lastRestartAttemptAt = now
-                        self.restartAndReping(completion: completion)
-                        return
-                    }
+        statusQuerySequence &+= 1
+        let querySeq = statusQuerySequence
+        performPingHandshake { [weak self] _, status in
+            guard let self else { return }
+            if restartIfDenied, case .needsInputMonitoring = status {
+                let now = Date()
+                let cooldownElapsed = self.lastRestartAttemptAt.map {
+                    now.timeIntervalSince($0) >= Self.automaticRestartCooldown
+                } ?? true
+                if forceRestart || cooldownElapsed {
+                    self.lastRestartAttemptAt = now
+                    self.restartAndReping(querySequence: querySeq, completion: completion)
+                    return
                 }
+            }
+            if querySeq >= self.latestAppliedStatusSequence {
+                self.latestAppliedStatusSequence = querySeq
+                completion(status)
+            } else {
                 completion(status)
             }
         }
     }
 
-    private func restartAndReping(completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void) {
-        guard let (conn, _) = connectIfNeeded() else {
+    private func restartAndReping(
+        querySequence: UInt64,
+        completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
+    ) {
+        guard let (gen, conn, _) = connectIfNeeded() else {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
+        inFlightControlRequests += 1
+        updateLifecycleTimers()
         let answered = OneShotFlag()
-        let finishRestart: @MainActor () -> Void = { [weak self] in
-            self?.invalidateConnection()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        let finishRestartBox = MainActorBox<@MainActor (Bool) -> Void> { [weak self] timedOut in
+            guard let self else { return }
+            self.finishControlRequest()
+            self.invalidateConnection(forGeneration: gen)
+            if timedOut {
+                completion(.unreachable("xpc_timeout_restart"))
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + self.timeouts.restartRepingDelay) {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    guard querySequence >= self.latestAppliedStatusSequence else {
+                        completion(.unreachable("superseded"))
+                        return
+                    }
                     self.refreshStatus(restartIfDenied: false, completion: completion)
                 }
             }
         }
-        guard let service = conn.remoteObjectProxyWithErrorHandler({ _ in
+        let timeoutItem = scheduleTimeout(
+            seconds: timeouts.restart,
+            operation: "restart",
+            generation: gen,
+            flag: answered
+        ) {
+            finishRestartBox.value(true)
+        }
+        guard let service = conn.proxy(errorHandler: { _ in
             guard answered.claim() else { return }
-            Task { @MainActor in finishRestart() }
-        }) as? RemoteHIDHelperService else {
-            completion(.unreachable("xpc_proxy_unavailable"))
+            timeoutItem.cancel()
+            Task { @MainActor in finishRestartBox.value(false) }
+        }) else {
+            if answered.claim() {
+                timeoutItem.cancel()
+                finishControlRequest()
+                completion(.unreachable("xpc_proxy_unavailable"))
+            }
             return
         }
         service.restartForPermissionRefresh {
             guard answered.claim() else { return }
-            Task { @MainActor in finishRestart() }
+            timeoutItem.cancel()
+            Task { @MainActor in finishRestartBox.value(false) }
         }
     }
 
@@ -328,26 +644,46 @@ final class RemoteHIDHelperClient {
             completion(preflight)
             return
         }
-        guard let (conn, _) = connectIfNeeded() else {
+        guard let (gen, conn, _) = connectIfNeeded() else {
             completion(.unreachable("xpc_connect_failed"))
             return
         }
+        inFlightControlRequests += 1
+        updateLifecycleTimers()
         let answered = OneShotFlag()
-        guard let service = conn.remoteObjectProxyWithErrorHandler({ [weak self] error in
+        let completionBox = MainActorBox(completion)
+        let timeoutItem = scheduleTimeout(
+            seconds: timeouts.requestAccess,
+            operation: "request_access",
+            generation: gen,
+            flag: answered
+        ) { [weak self] in
+            self?.finishControlRequest()
+            completionBox.value(.unreachable("xpc_timeout_request_access"))
+        }
+        guard let service = conn.proxy(errorHandler: { [weak self] error in
             guard answered.claim() else { return }
+            timeoutItem.cancel()
             Task { @MainActor [weak self] in
-                self?.handleConnectionLost()
-                completion(.unreachable(error.localizedDescription))
+                self?.finishControlRequest()
+                self?.handleConnectionLost(forGeneration: gen)
+                completionBox.value(.unreachable(error.localizedDescription))
             }
-        }) as? RemoteHIDHelperService else {
-            completion(.unreachable("xpc_proxy_unavailable"))
+        }) else {
+            if answered.claim() {
+                timeoutItem.cancel()
+                finishControlRequest()
+                completionBox.value(.unreachable("xpc_proxy_unavailable"))
+            }
             return
         }
         service.requestInputMonitoringAccess { [weak self] data in
             guard answered.claim() else { return }
+            timeoutItem.cancel()
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                completion(self.mapPingToStatus(data))
+                self.finishControlRequest()
+                completionBox.value(self.mapPingToStatus(data, generation: gen))
             }
         }
     }
@@ -366,25 +702,96 @@ final class RemoteHIDHelperClient {
             completion(nil, preflight)
             return
         }
-        guard let (conn, _) = connectIfNeeded() else {
-            completion(nil, .unreachable("xpc_connect_failed"))
+        let proceed: @MainActor (UInt64) -> Void = { [weak self] verifiedGen in
+            guard let self else { return }
+            self.sendOpenInterface(
+                expectedGeneration: verifiedGen,
+                entryID: entryID,
+                exclusive: exclusive,
+                authorizedCustomVendorID: authorizedCustomVendorID,
+                authorizedCustomProductID: authorizedCustomProductID,
+                sessionToken: sessionToken,
+                onReport: onReport,
+                onDisconnect: onDisconnect,
+                completion: completion
+            )
+        }
+        if let connectionGenerationVerified = verifiedProtocolGeneration,
+           connection != nil,
+           connectionGenerationVerified == connectionGeneration {
+            proceed(connectionGenerationVerified)
             return
         }
-        let answered = OneShotFlag()
-        guard let service = conn.remoteObjectProxyWithErrorHandler({ error in
-            guard answered.claim() else { return }
-            Task { @MainActor in
-                completion(nil, .unreachable(error.localizedDescription))
+        performPingHandshake { gen, status in
+            guard let gen else {
+                completion(nil, status)
+                return
             }
-        }) as? RemoteHIDHelperService else {
-            completion(nil, .unreachable("xpc_proxy_unavailable"))
+            switch status {
+            case .ready:
+                proceed(gen)
+            case .needsInputMonitoring:
+                completion(nil, status)
+            case .protocolMismatch, .notInstalled, .unsignedBuild, .unreachable, .unknown:
+                completion(nil, status)
+            }
+        }
+    }
+
+    private func sendOpenInterface(
+        expectedGeneration: UInt64,
+        entryID: UInt64,
+        exclusive: Bool,
+        authorizedCustomVendorID: Int,
+        authorizedCustomProductID: Int,
+        sessionToken: String,
+        onReport: @escaping @MainActor (UInt32, Data, UInt64) -> Void,
+        onDisconnect: @escaping @MainActor () -> Void,
+        completion: @escaping @MainActor (RemoteHIDHelper.OpenResponse?, RemoteHIDHelperStatus?) -> Void
+    ) {
+        guard let conn = connection, connectionGeneration == expectedGeneration else {
+            completion(nil, .unreachable("xpc_connection_changed"))
             return
         }
-        sessions[entryID] = SessionHandlers(
+        let handlers = SessionHandlers(
+            entryID: entryID,
             sessionToken: sessionToken,
             onReport: onReport,
             onDisconnect: onDisconnect
         )
+        pendingSessions[sessionToken] = handlers
+        updateLifecycleTimers()
+
+        let answered = OneShotFlag()
+        let completionBox = MainActorBox(completion)
+        let timeoutItem = scheduleTimeout(
+            seconds: timeouts.openInterface,
+            operation: "open_interface",
+            generation: expectedGeneration,
+            flag: answered
+        ) { [weak self] in
+            self?.pendingSessions.removeValue(forKey: sessionToken)
+            self?.updateLifecycleTimers()
+            completionBox.value(nil, .unreachable("xpc_timeout_open_interface"))
+        }
+        guard let service = conn.proxy(errorHandler: { [weak self] error in
+            guard answered.claim() else { return }
+            timeoutItem.cancel()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.pendingSessions.removeValue(forKey: sessionToken)
+                self.handleConnectionLost(forGeneration: expectedGeneration)
+                completionBox.value(nil, .unreachable(error.localizedDescription))
+            }
+        }) else {
+            if answered.claim() {
+                timeoutItem.cancel()
+                pendingSessions.removeValue(forKey: sessionToken)
+                updateLifecycleTimers()
+                completionBox.value(nil, .unreachable("xpc_proxy_unavailable"))
+            }
+            return
+        }
         service.openInterface(
             entryID: entryID,
             exclusive: exclusive,
@@ -393,30 +800,61 @@ final class RemoteHIDHelperClient {
             sessionToken: sessionToken
         ) { [weak self] data in
             guard answered.claim() else { return }
+            timeoutItem.cancel()
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let response = RemoteHIDHelper.decode(RemoteHIDHelper.OpenResponse.self, from: data)
-                if response?.status != kIOReturnSuccess,
-                   self.sessions[entryID]?.sessionToken == sessionToken {
-                    self.sessions.removeValue(forKey: entryID)
+                guard let pending = self.pendingSessions.removeValue(forKey: sessionToken) else {
+                    self.updateLifecycleTimers()
+                    completionBox.value(nil, .unreachable("session_cancelled"))
+                    return
                 }
-                completion(response, nil)
+                guard self.connectionGeneration == expectedGeneration else {
+                    self.updateLifecycleTimers()
+                    completionBox.value(nil, .unreachable("xpc_connection_changed"))
+                    return
+                }
+                let response = RemoteHIDHelper.decode(RemoteHIDHelper.OpenResponse.self, from: data)
+                if response?.status == kIOReturnSuccess {
+                    let previous = self.activeSessions[entryID]
+                    self.activeSessions[entryID] = pending
+                    self.updateLifecycleTimers()
+                    if let previous, previous.sessionToken != sessionToken {
+                        previous.onDisconnect()
+                    }
+                } else {
+                    self.updateLifecycleTimers()
+                }
+                completionBox.value(response, nil)
             }
         }
     }
 
     func releaseInterface(entryID: UInt64, sessionToken: String) {
-        guard sessions[entryID]?.sessionToken == sessionToken else { return }
-        sessions.removeValue(forKey: entryID)
-        guard let (_, service) = connectIfNeeded() else { return }
-        service.releaseInterface(entryID: entryID) { _ in }
+        let removedPending = pendingSessions[sessionToken]?.entryID == entryID
+            ? pendingSessions.removeValue(forKey: sessionToken)
+            : nil
+        let removedActive = activeSessions[entryID]?.sessionToken == sessionToken
+            ? activeSessions.removeValue(forKey: entryID)
+            : nil
+        guard removedPending != nil || removedActive != nil else { return }
+        updateLifecycleTimers()
+        guard let conn = connection else { return }
+        conn.proxy(errorHandler: { _ in })?
+            .releaseInterface(entryID: entryID, sessionToken: sessionToken) { _ in }
     }
 
     func releaseAll() {
-        sessions.removeAll()
-        guard let (_, service) = connectIfNeeded() else { return }
-        service.releaseAll {}
+        activeSessions.removeAll()
+        pendingSessions.removeAll()
+        updateLifecycleTimers()
+        guard let conn = connection else { return }
+        conn.proxy(errorHandler: { _ in })?.releaseAll {}
     }
+
+    var activeSessionCountForTesting: Int { activeSessions.count }
+    var pendingSessionCountForTesting: Int { pendingSessions.count }
+    var currentGenerationForTesting: UInt64 { connectionGeneration }
+    var isConnectedForTesting: Bool { connection != nil }
 }
 
 private typealias RemoteHIDHelperClientProtocolBox = RemoteHIDHelperSupport.RemoteHIDHelperClient

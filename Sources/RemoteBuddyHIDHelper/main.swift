@@ -8,15 +8,80 @@ import SystemConfiguration
 
 private let logger = Logger(subsystem: RemoteHIDHelper.helperBundleIdentifier, category: "daemon")
 
-private func isActiveConsoleUser(_ uid: uid_t) -> Bool {
+private func queryActiveConsoleUID() -> uid_t? {
     var consoleUID: uid_t = 0
     guard let name = SCDynamicStoreCopyConsoleUser(nil, &consoleUID, nil) as String?,
           !name.isEmpty,
           name != "loginwindow"
     else {
-        return false
+        return nil
     }
-    return consoleUID == uid
+    return consoleUID
+}
+
+private final class ConsoleUserMonitor: @unchecked Sendable {
+    static let shared = ConsoleUserMonitor()
+
+    private let cachedUID = OSAllocatedUnfairLock<uid_t?>(initialState: queryActiveConsoleUID())
+    private var dynamicStore: SCDynamicStore?
+
+    func start() {
+        refresh()
+        guard dynamicStore == nil else { return }
+        var context = SCDynamicStoreContext(
+            version: 0,
+            info: Unmanaged.passUnretained(self).toOpaque(),
+            retain: nil,
+            release: nil,
+            copyDescription: nil
+        )
+        let callback: SCDynamicStoreCallBack = { _, _, info in
+            guard let info else { return }
+            let monitor = Unmanaged<ConsoleUserMonitor>.fromOpaque(info).takeUnretainedValue()
+            monitor.refresh()
+        }
+        guard let store = SCDynamicStoreCreate(
+            nil,
+            RemoteHIDHelper.helperBundleIdentifier as CFString,
+            callback,
+            &context
+        ) else {
+            logger.error("Failed to create SCDynamicStore console user monitor")
+            return
+        }
+        let consoleKey = SCDynamicStoreKeyCreateConsoleUser(nil)
+        SCDynamicStoreSetNotificationKeys(store, [consoleKey] as CFArray, nil)
+        if let runLoopSource = SCDynamicStoreCreateRunLoopSource(nil, store, 0) {
+            CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, CFRunLoopMode.commonModes)
+        }
+        dynamicStore = store
+    }
+
+    @discardableResult
+    func refresh() -> uid_t? {
+        let uid = queryActiveConsoleUID()
+        let previous = cachedUID.withLock { current -> uid_t? in
+            let prev = current
+            current = uid
+            return prev
+        }
+        if previous != uid {
+            logger.notice("Console user changed from \(previous.map(String.init) ?? "none", privacy: .public) to \(uid.map(String.init) ?? "none", privacy: .public)")
+        }
+        return uid
+    }
+
+    func currentUID() -> uid_t? {
+        cachedUID.withLock { $0 }
+    }
+
+    func isActiveConsoleUser(_ uid: uid_t) -> Bool {
+        currentUID() == uid
+    }
+}
+
+private func isActiveConsoleUser(_ uid: uid_t) -> Bool {
+    ConsoleUserMonitor.shared.refresh() == uid
 }
 
 private func intProperty(_ device: IOHIDDevice, _ key: String) -> Int? {
@@ -198,59 +263,149 @@ private let hidRemovalCallback: IOHIDCallback = { context, _, _ in
 }
 
 /// Tracks active IOHIDDevice opens across all client sessions on the main queue
-/// so a fast reconnect never self-contends with an older session's pending close.
+/// so rapid reconnects replace stale holds without evicting other live clients.
 private final class SeizedInterfaceRegistry {
-    struct Entry {
-        let ownerID: ObjectIdentifier
+    struct OwnedContext {
         weak var owner: HelperClientSession?
         let context: SeizedDeviceContext
     }
 
     static let shared = SeizedInterfaceRegistry()
-    private var entries: [UInt64: Entry] = [:]
+    private var table = RemoteHIDHelper.SeizedOwnershipTable<ObjectIdentifier, OwnedContext>()
+    private var owners: [ObjectIdentifier: WeakSessionBox] = [:]
 
-    func store(entryID: UInt64, owner: HelperClientSession, context: SeizedDeviceContext) {
-        entries[entryID] = Entry(ownerID: ObjectIdentifier(owner), owner: owner, context: context)
+    private struct WeakSessionBox {
+        weak var session: HelperClientSession?
     }
 
-    func releaseForReopen(entryID: UInt64, requester: HelperClientSession) {
-        guard let existing = entries.removeValue(forKey: entryID) else { return }
-        existing.context.close()
-        if existing.ownerID != ObjectIdentifier(requester) {
-            logger.notice("Released stale hold from prior session entry_id=\(entryID, format: .hex)")
-            existing.owner?.notifyDisconnected(entryID: entryID, sessionToken: existing.context.sessionToken)
+    func store(entryID: UInt64, owner: HelperClientSession, context: SeizedDeviceContext) {
+        let ownerID = ObjectIdentifier(owner)
+        owners[ownerID] = WeakSessionBox(session: owner)
+        table.store(
+            entryID: entryID,
+            ownerID: ownerID,
+            sessionToken: context.sessionToken,
+            context: OwnedContext(owner: owner, context: context)
+        )
+    }
+
+    enum PrepareResult {
+        case acquired(replacedDifferentOwner: Bool)
+        case ownedByOtherSession
+    }
+
+    func prepareOpen(entryID: UInt64, requester: HelperClientSession) -> PrepareResult {
+        let requesterID = ObjectIdentifier(requester)
+        let decision = table.prepareOpen(entryID: entryID, requester: requesterID) { ownerID in
+            guard let owner = owners[ownerID]?.session else { return false }
+            return owner.isAlive()
+        }
+        switch decision {
+        case let .acquired(replaced, replacedDifferentOwner):
+            if let replaced {
+                replaced.context.close()
+                if replacedDifferentOwner {
+                    logger.notice("Released stale hold from inactive session entry_id=\(entryID, format: .hex)")
+                    replaced.owner?.notifyDisconnected(entryID: entryID, sessionToken: replaced.context.sessionToken)
+                }
+            }
+            return .acquired(replacedDifferentOwner: replacedDifferentOwner)
+        case .ownedByOtherSession:
+            return .ownedByOtherSession
         }
     }
 
     func removeIfOwned(entryID: UInt64, owner: HelperClientSession, sessionToken: String? = nil) -> SeizedDeviceContext? {
-        guard let existing = entries[entryID], existing.ownerID == ObjectIdentifier(owner) else {
-            return nil
-        }
-        if let sessionToken, existing.context.sessionToken != sessionToken {
-            return nil
-        }
-        entries.removeValue(forKey: entryID)
-        return existing.context
+        table.remove(entryID: entryID, ownerID: ObjectIdentifier(owner), sessionToken: sessionToken)?.context
     }
 
     func removeAll(owner: HelperClientSession) -> [SeizedDeviceContext] {
         let ownerID = ObjectIdentifier(owner)
-        let ownedKeys = entries.compactMap { key, value in
-            value.ownerID == ownerID ? key : nil
-        }
-        return ownedKeys.compactMap { entries.removeValue(forKey: $0)?.context }
+        owners.removeValue(forKey: ownerID)
+        return table.removeAll(ownerID: ownerID).map(\.context)
     }
 }
 
-private final class HelperClientSession: NSObject, RemoteHIDHelperService {
+private final class HelperClientSession: NSObject, RemoteHIDHelperService, @unchecked Sendable {
     private weak var connection: NSXPCConnection?
+    let clientUID: uid_t
+    let clientPID: pid_t
+    private let aliveState = OSAllocatedUnfairLock(initialState: true)
+    private let lastHeartbeatNanos = OSAllocatedUnfairLock<UInt64>(initialState: clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+    private let openInterfaceCount = OSAllocatedUnfairLock(initialState: 0)
+    private let releaseScheduled = OSAllocatedUnfairLock(initialState: false)
 
     init(connection: NSXPCConnection) {
         self.connection = connection
+        self.clientUID = connection.effectiveUserIdentifier
+        self.clientPID = connection.processIdentifier
+    }
+
+    func isAlive() -> Bool {
+        aliveState.withLock { $0 }
+    }
+
+    func markInactive() {
+        aliveState.withLock { $0 = false }
+    }
+
+    func recordHeartbeat() {
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        lastHeartbeatNanos.withLock { $0 = now }
+    }
+
+    func lastHeartbeat() -> UInt64 {
+        lastHeartbeatNanos.withLock { $0 }
+    }
+
+    func hasOpenInterfaces() -> Bool {
+        openInterfaceCount.withLock { $0 > 0 }
+    }
+
+    func invalidateConnection() {
+        connection?.invalidate()
     }
 
     func notifyDisconnected(entryID: UInt64, sessionToken: String) {
         clientProxy()?.didDisconnectInterface(entryID: entryID, sessionToken: sessionToken)
+    }
+
+    private func scheduleRevocationRelease(reason: RemoteHIDHelper.SessionRevocationReason) {
+        let shouldSchedule = releaseScheduled.withLock { pending -> Bool in
+            if pending { return false }
+            pending = true
+            return true
+        }
+        guard shouldSchedule else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.releaseScheduled.withLock { $0 = false }
+            let active = SeizedInterfaceRegistry.shared.removeAll(owner: self)
+            self.openInterfaceCount.withLock { $0 = 0 }
+            guard !active.isEmpty else { return }
+            for ctx in active {
+                ctx.close()
+                self.notifyDisconnected(entryID: ctx.entryID, sessionToken: ctx.sessionToken)
+            }
+            if reason == .heartbeatExpired {
+                logger.notice("Watchdog released \(active.count) interface(s) for unresponsive pid=\(self.clientPID)")
+                self.markInactive()
+                self.invalidateConnection()
+            } else {
+                logger.notice("Console user changed; released \(active.count) interface(s) for uid=\(self.clientUID) pid=\(self.clientPID)")
+            }
+        }
+    }
+
+    func checkLiveness(activeConsoleUID: uid_t?, nowNanos: UInt64) {
+        guard let reason = RemoteHIDHelper.SessionLivenessPolicy.evaluate(
+            hasOpenInterfaces: hasOpenInterfaces(),
+            sessionUID: clientUID,
+            activeConsoleUID: activeConsoleUID,
+            lastHeartbeatNanos: lastHeartbeat(),
+            nowNanos: nowNanos
+        ) else { return }
+        scheduleRevocationRelease(reason: reason)
     }
 
     private func clientProxy() -> RemoteHIDHelperClient? {
@@ -267,6 +422,10 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
         reportID: UInt32,
         data: Data
     ) {
+        guard ConsoleUserMonitor.shared.isActiveConsoleUser(clientUID) else {
+            scheduleRevocationRelease(reason: .consoleUserChanged)
+            return
+        }
         clientProxy()?.didReceiveReport(
             entryID: entryID,
             sessionToken: sessionToken,
@@ -283,8 +442,14 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
             owner: self,
             sessionToken: sessionToken
         ) else { return }
+        openInterfaceCount.withLock { $0 = max(0, $0 - 1) }
         ctx.close()
         notifyDisconnected(entryID: entryID, sessionToken: sessionToken)
+    }
+
+    func heartbeat(withReply reply: @escaping (Bool) -> Void) {
+        recordHeartbeat()
+        reply(true)
     }
 
     func ping(withReply reply: @escaping (Data?) -> Void) {
@@ -375,7 +540,24 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
                 reply(RemoteHIDHelper.encode(resp))
                 return
             }
-            SeizedInterfaceRegistry.shared.releaseForReopen(entryID: entryID, requester: self)
+            self.recordHeartbeat()
+            switch SeizedInterfaceRegistry.shared.prepareOpen(entryID: entryID, requester: self) {
+            case .ownedByOtherSession:
+                logger.notice(
+                    "Rejected openInterface entry_id=\(entryID, format: .hex) reason=owned_by_other_session pid=\(self.clientPID)"
+                )
+                let resp = RemoteHIDHelper.OpenResponse(
+                    entryID: entryID,
+                    exclusive: exclusive,
+                    status: kIOReturnBusy,
+                    listenAccessRaw: access.rawValue,
+                    message: "owned_by_other_session"
+                )
+                reply(RemoteHIDHelper.encode(resp))
+                return
+            case .acquired:
+                break
+            }
             let options = IOOptionBits(exclusive ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone)
             let status = IOHIDDeviceOpen(match.device, options)
             let message = describeIOReturn(status)
@@ -402,6 +584,7 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
                 )
                 IOHIDDeviceRegisterRemovalCallback(match.device, hidRemovalCallback, rawCtx)
                 SeizedInterfaceRegistry.shared.store(entryID: entryID, owner: self, context: ctx)
+                self.openInterfaceCount.withLock { $0 += 1 }
             }
             let resp = RemoteHIDHelper.OpenResponse(
                 entryID: entryID,
@@ -414,13 +597,22 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
         }
     }
 
-    func releaseInterface(entryID: UInt64, withReply reply: @escaping (Int32) -> Void) {
+    func releaseInterface(
+        entryID: UInt64,
+        sessionToken: String,
+        withReply reply: @escaping (Int32) -> Void
+    ) {
         DispatchQueue.main.async { [weak self] in
             guard let self else {
                 reply(kIOReturnNotOpen)
                 return
             }
-            if let ctx = SeizedInterfaceRegistry.shared.removeIfOwned(entryID: entryID, owner: self) {
+            if let ctx = SeizedInterfaceRegistry.shared.removeIfOwned(
+                entryID: entryID,
+                owner: self,
+                sessionToken: sessionToken
+            ) {
+                self.openInterfaceCount.withLock { $0 = max(0, $0 - 1) }
                 ctx.close()
                 reply(kIOReturnSuccess)
             } else {
@@ -438,29 +630,54 @@ private final class HelperClientSession: NSObject, RemoteHIDHelperService {
 
     func releaseAllSync() {
         let active = SeizedInterfaceRegistry.shared.removeAll(owner: self)
+        openInterfaceCount.withLock { $0 = 0 }
         for ctx in active {
             ctx.close()
         }
     }
 }
 
-private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate {
+private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @unchecked Sendable {
     private let clientRequirement: String?
     private let idleExitDelay: TimeInterval = 5
     private var activeConnections = 0
     private var idleExitWorkItem: DispatchWorkItem?
+    private let sessionsLock = OSAllocatedUnfairLock(initialState: [ObjectIdentifier: HelperClientSession]())
+    private let watchdogQueue = DispatchQueue(label: "com.zfdang.remote-buddy.hid-helper.watchdog")
+    private var watchdogTimer: DispatchSourceTimer?
 
     init(clientRequirement: String?) {
         self.clientRequirement = clientRequirement
+        super.init()
+        startWatchdog()
     }
 
-    private func connectionDidOpen() {
+    private func startWatchdog() {
+        let timer = DispatchSource.makeTimerSource(queue: watchdogQueue)
+        timer.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let snapshot = self.sessionsLock.withLock { Array($0.values) }
+            guard !snapshot.isEmpty else { return }
+            let consoleUID = ConsoleUserMonitor.shared.currentUID()
+            let nowNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            for session in snapshot {
+                session.checkLiveness(activeConsoleUID: consoleUID, nowNanos: nowNanos)
+            }
+        }
+        timer.resume()
+        watchdogTimer = timer
+    }
+
+    private func connectionDidOpen(session: HelperClientSession) {
         idleExitWorkItem?.cancel()
         idleExitWorkItem = nil
         activeConnections += 1
+        sessionsLock.withLock { $0[ObjectIdentifier(session)] = session }
     }
 
-    private func connectionDidClose() {
+    private func connectionDidClose(session: HelperClientSession) {
+        _ = sessionsLock.withLock { $0.removeValue(forKey: ObjectIdentifier(session)) }
         activeConnections = max(0, activeConnections - 1)
         guard activeConnections == 0 else { return }
         idleExitWorkItem?.cancel()
@@ -488,19 +705,21 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate {
         let session = HelperClientSession(connection: connection)
         connection.exportedObject = session
         DispatchQueue.main.async { [weak self] in
-            self?.connectionDidOpen()
+            self?.connectionDidOpen(session: session)
         }
         connection.interruptionHandler = {
+            session.markInactive()
             logger.notice("XPC client interrupted; releasing seized devices")
             DispatchQueue.main.async {
                 session.releaseAllSync()
             }
         }
         connection.invalidationHandler = { [weak self] in
+            session.markInactive()
             logger.notice("XPC client invalidated; releasing seized devices")
             DispatchQueue.main.async {
                 session.releaseAllSync()
-                self?.connectionDidClose()
+                self?.connectionDidClose(session: session)
             }
         }
         connection.resume()
@@ -509,6 +728,7 @@ private final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate {
     }
 }
 
+ConsoleUserMonitor.shared.start()
 let clientRequirement = RemoteHIDHelper.clientRequirementForSelf()
 logger.notice(
     "Starting \(RemoteHIDHelper.helperBundleIdentifier, privacy: .public) uid=\(getuid()) euid=\(geteuid()) pid=\(getpid()) has_req=\(clientRequirement != nil)"

@@ -291,6 +291,7 @@ enum RemoteHIDHelperProbeCLI {
                 }
                 log(
                     "SEIZE entry_id=\(entryHex) status=\(formatIOReturn(resp.status)) " +
+                    "message=\(resp.message) " +
                     "daemon_access=\(accessName(resp.listenAccessRaw))(\(resp.listenAccessRaw)) " +
                     "is_keyboard=\(target.isKeyboardUsage) is_pointing=\(target.isPointingUsage)"
                 )
@@ -313,9 +314,16 @@ enum RemoteHIDHelperProbeCLI {
                     log("SIGNAL SIGTERM; releasing")
                     done.signal()
                 }
+                let heartbeatTimer = DispatchSource.makeTimerSource(queue: .global())
+                heartbeatTimer.schedule(deadline: .now() + .seconds(2), repeating: .seconds(2))
+                heartbeatTimer.setEventHandler {
+                    service.heartbeat { _ in }
+                }
+                heartbeatTimer.resume()
                 sigint.resume()
                 sigterm.resume()
                 _ = done.wait(timeout: .now() + .seconds(duration))
+                heartbeatTimer.cancel()
                 sigint.cancel()
                 sigterm.cancel()
                 let _ = waitForReply { done in

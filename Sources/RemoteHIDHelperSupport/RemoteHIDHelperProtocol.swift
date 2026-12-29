@@ -16,8 +16,13 @@ public protocol RemoteHIDHelperService {
         sessionToken: String,
         withReply reply: @escaping (Data?) -> Void
     )
-    func releaseInterface(entryID: UInt64, withReply reply: @escaping (Int32) -> Void)
+    func releaseInterface(
+        entryID: UInt64,
+        sessionToken: String,
+        withReply reply: @escaping (Int32) -> Void
+    )
     func releaseAll(withReply reply: @escaping () -> Void)
+    func heartbeat(withReply reply: @escaping (Bool) -> Void)
 }
 
 @objc(RBRemoteHIDHelperClient)
@@ -37,7 +42,7 @@ public enum RemoteHIDHelper {
     public static let machServiceName = "com.zfdang.remote-buddy.hid-helper"
     public static let helperBundleIdentifier = "com.zfdang.remote-buddy.hid-helper"
     public static let mainAppBundleIdentifier = "com.zfdang.remote-buddy"
-    public static let protocolVersion = 3
+    public static let protocolVersion = 4
     public static let installedHelperBundlePath =
         "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"
     public static let installedLaunchDaemonPlistPath =
@@ -172,6 +177,110 @@ public enum RemoteHIDHelper {
                 return .accept
             }
             return .gap(expected: expected, actual: sequence)
+        }
+    }
+
+    public struct SeizedOwnershipTable<OwnerID: Hashable, Context> {
+        public struct Entry {
+            public let ownerID: OwnerID
+            public let sessionToken: String
+            public let context: Context
+
+            public init(ownerID: OwnerID, sessionToken: String, context: Context) {
+                self.ownerID = ownerID
+                self.sessionToken = sessionToken
+                self.context = context
+            }
+        }
+
+        public enum AcquireDecision {
+            case acquired(replacedContext: Context?, replacedDifferentOwner: Bool)
+            case ownedByOtherSession
+        }
+
+        private var entries: [UInt64: Entry] = [:]
+
+        public init() {}
+
+        public mutating func prepareOpen(
+            entryID: UInt64,
+            requester: OwnerID,
+            isOwnerAlive: (OwnerID) -> Bool
+        ) -> AcquireDecision {
+            guard let existing = entries[entryID] else {
+                return .acquired(replacedContext: nil, replacedDifferentOwner: false)
+            }
+            if existing.ownerID == requester {
+                entries.removeValue(forKey: entryID)
+                return .acquired(replacedContext: existing.context, replacedDifferentOwner: false)
+            }
+            if !isOwnerAlive(existing.ownerID) {
+                entries.removeValue(forKey: entryID)
+                return .acquired(replacedContext: existing.context, replacedDifferentOwner: true)
+            }
+            return .ownedByOtherSession
+        }
+
+        public mutating func store(
+            entryID: UInt64,
+            ownerID: OwnerID,
+            sessionToken: String,
+            context: Context
+        ) {
+            entries[entryID] = Entry(ownerID: ownerID, sessionToken: sessionToken, context: context)
+        }
+
+        public mutating func remove(
+            entryID: UInt64,
+            ownerID: OwnerID,
+            sessionToken: String? = nil
+        ) -> Context? {
+            guard let existing = entries[entryID], existing.ownerID == ownerID else {
+                return nil
+            }
+            if let sessionToken, existing.sessionToken != sessionToken {
+                return nil
+            }
+            entries.removeValue(forKey: entryID)
+            return existing.context
+        }
+
+        public mutating func removeAll(ownerID: OwnerID) -> [Context] {
+            let ownedKeys = entries.compactMap { key, value in
+                value.ownerID == ownerID ? key : nil
+            }
+            return ownedKeys.compactMap { entries.removeValue(forKey: $0)?.context }
+        }
+
+        public func hasEntries(for ownerID: OwnerID) -> Bool {
+            entries.values.contains { $0.ownerID == ownerID }
+        }
+    }
+
+    public enum SessionRevocationReason: Equatable, Sendable {
+        case heartbeatExpired
+        case consoleUserChanged
+    }
+
+    public enum SessionLivenessPolicy {
+        public static let defaultHeartbeatTimeoutNanos: UInt64 = 6_000_000_000
+
+        public static func evaluate(
+            hasOpenInterfaces: Bool,
+            sessionUID: UInt32,
+            activeConsoleUID: UInt32?,
+            lastHeartbeatNanos: UInt64,
+            nowNanos: UInt64,
+            timeoutNanos: UInt64 = defaultHeartbeatTimeoutNanos
+        ) -> SessionRevocationReason? {
+            guard hasOpenInterfaces else { return nil }
+            if activeConsoleUID != sessionUID {
+                return .consoleUserChanged
+            }
+            if nowNanos >= lastHeartbeatNanos, (nowNanos - lastHeartbeatNanos) > timeoutNanos {
+                return .heartbeatExpired
+            }
+            return nil
         }
     }
 

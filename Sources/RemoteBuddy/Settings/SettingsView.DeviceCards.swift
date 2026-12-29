@@ -29,44 +29,40 @@ extension SettingsView {
             }
         }
         return HStack(spacing: 12) {
-            Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
-                .frame(width: 14, height: 68)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: toggleCard)
-                .accessibilityHidden(true)
+            Button(action: toggleCard) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(displayName)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
             if let resource = RemoteCatalog.photoResource(for: profile.model),
                let photo = RemoteCatalogPhoto.image(named: resource) {
                 RemotePhotoPreviewButton(photo: photo, name: displayName)
             } else {
                 Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
             }
-            Button(action: toggleCard) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(displayName)
-                            .help(displayName)
-                            .font(.system(size: 17, weight: .semibold))
-                        Text(subtitle)
-                            .help(subtitleHelp)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    remoteConnectionStatusPill(state: connectionState).fixedSize()
-                    if showsBattery {
-                        remoteBatteryLabel(level: batteryLevel, powerState: powerState)
-                            .font(.system(size: 12))
-                            .fixedSize()
-                    }
-                }
-                .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 5) {
+                Text(displayName)
+                    .help(displayName)
+                    .font(.system(size: 17, weight: .semibold))
+                Text(subtitle)
+                    .help(subtitleHelp)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            remoteConnectionStatusPill(state: connectionState).fixedSize()
+            if showsBattery {
+                remoteBatteryLabel(level: batteryLevel, powerState: powerState)
+                    .font(.system(size: 12))
+                    .fixedSize()
+            }
         }
     }
 

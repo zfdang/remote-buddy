@@ -77,6 +77,7 @@ struct SettingsPolicyAndMappingsTests {
             inputMonitoringGranted: true,
             accessibilityGranted: true,
             postEventAccessGranted: true,
+            hidHelperReady: true,
             hasRuntimeIssue: false
         ))
         #expect(SettingsPermissionPollingPolicy.needsPolling(
@@ -84,6 +85,15 @@ struct SettingsPolicyAndMappingsTests {
             inputMonitoringGranted: true,
             accessibilityGranted: true,
             postEventAccessGranted: true,
+            hidHelperReady: false,
+            hasRuntimeIssue: false
+        ))
+        #expect(SettingsPermissionPollingPolicy.needsPolling(
+            bluetoothGranted: true,
+            inputMonitoringGranted: true,
+            accessibilityGranted: true,
+            postEventAccessGranted: true,
+            hidHelperReady: true,
             hasRuntimeIssue: true
         ))
         #expect(SettingsPermissionPollingPolicy.needsPolling(
@@ -91,6 +101,7 @@ struct SettingsPolicyAndMappingsTests {
             inputMonitoringGranted: false,
             accessibilityGranted: true,
             postEventAccessGranted: true,
+            hidHelperReady: true,
             hasRuntimeIssue: false
         ))
 

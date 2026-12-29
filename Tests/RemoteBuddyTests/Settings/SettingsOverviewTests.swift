@@ -6,12 +6,13 @@ import Testing
 @Suite("Settings overview")
 struct SettingsOverviewTests {
     private func state(bluetooth: Bool = true, input: Bool = true, accessibility: Bool = true,
-                       postEvent: Bool = true, driver: Bool = true, profiles: [RemoteDeviceProfile] = [], ids: Set<UUID> = [],
+                       postEvent: Bool = true, hidHelper: Bool = true, driver: Bool = true, profiles: [RemoteDeviceProfile] = [], ids: Set<UUID> = [],
                        remoteStates: [UUID: RemoteConnectionDisplayState] = [:],
                        tool: OnboardingVoiceTool = .unselected,
                        availability: OnboardingVoiceToolAvailability = .available) -> SettingsOverviewState {
         SettingsOverviewState(bluetoothGranted: bluetooth, inputMonitoringGranted: input,
             accessibilityGranted: accessibility, postEventAccessGranted: postEvent,
+            hidHelperReady: hidHelper,
             audioDevices: driver ? [AudioDeviceInfo(id: 111, uid: BuddyMicrophoneDevicePolicy.deviceUID,
                 name: BuddyMicrophoneDevicePolicy.deviceName)] : [],
             profiles: profiles, connectedIDs: ids,
@@ -23,9 +24,12 @@ struct SettingsOverviewTests {
         #expect(state().permissionsReady)
         #expect(state(driver: false).missingRequirementKeys == ["settings.driver.title"])
         #expect(!state(driver: false).permissionsReady)
-        #expect(state(bluetooth: false, input: false, accessibility: false, postEvent: false, driver: false)
+        #expect(state(hidHelper: false).missingRequirementKeys == ["onboarding.side.hid_helper"])
+        #expect(!state(hidHelper: false).permissionsReady)
+        #expect(state(bluetooth: false, input: false, accessibility: false, postEvent: false, hidHelper: false, driver: false)
             .missingRequirementKeys == ["permission.bluetooth.title", "permission.input_monitoring.title",
-                KeyboardPermissionSettings.current.accessibilityTitleKey, "permission.post_event.title", "settings.driver.title"])
+                KeyboardPermissionSettings.current.accessibilityTitleKey, "permission.post_event.title",
+                "onboarding.side.hid_helper", "settings.driver.title"])
         #expect(state(postEvent: false).missingRequirementKeys == ["permission.post_event.title"])
     }
 
@@ -63,6 +67,9 @@ struct SettingsOverviewTests {
             #expect(summary.contains(localization.text("permission.input_monitoring.title")))
             #expect(summary.contains(localization.text("settings.driver.title")))
             #expect(!summary.contains("%@"))
+            let helperSummary = state(hidHelper: false).permissionsSummary(using: localization)
+            #expect(helperSummary.contains(localization.text("onboarding.side.hid_helper")))
+            #expect(!helperSummary.contains("%@"))
             #expect(state().permissionsSummary(using: localization) == localization.text("settings.overview.ready"))
         }
     }

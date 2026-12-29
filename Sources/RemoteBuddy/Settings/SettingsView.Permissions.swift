@@ -35,7 +35,6 @@ extension SettingsView {
         }
         .onAppear {
             refreshPermissionStates()
-            model.refreshHIDHelperStatus(restartIfDenied: true)
             model.refreshAudioDevices()
         }
 

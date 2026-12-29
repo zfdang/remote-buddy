@@ -114,7 +114,7 @@ struct SettingsView: View {
             : .available)
     }
 
-    private var showsPermissionStatus: Bool {
+    var showsPermissionStatus: Bool {
         [.general, .connection, .permissions, .applicationIntegration].contains(selectedSection)
     }
 
@@ -125,6 +125,7 @@ struct SettingsView: View {
                 inputMonitoringGranted: inputMonitoringGranted,
                 accessibilityGranted: accessibilityGranted,
                 postEventAccessGranted: postEventAccessGranted,
+                hidHelperReady: hidHelperReady,
                 hasRuntimeIssue: model.runtimePermissionIssue != nil)
         else { return nil }
         return selectedSection

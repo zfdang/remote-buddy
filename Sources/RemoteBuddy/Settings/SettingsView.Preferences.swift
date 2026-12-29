@@ -59,12 +59,17 @@ extension SettingsView {
         }
     }
 
+    var hidHelperReady: Bool {
+        permissionOverrides?.hidHelperReady ?? model.hidHelperStatus.isReady
+    }
+
     var overviewState: SettingsOverviewState {
         SettingsOverviewState(
             bluetoothGranted: bluetoothAuthorization == .allowedAlways,
             inputMonitoringGranted: inputMonitoringGranted,
             accessibilityGranted: accessibilityGranted,
             postEventAccessGranted: postEventAccessGranted,
+            hidHelperReady: hidHelperReady,
             audioDevices: model.audioDevices, profiles: settings.remoteDeviceProfiles,
             connectedIDs: model.connectedRemoteProfileIDs,
             remoteConnectionStates: model.remoteConnectionStates,

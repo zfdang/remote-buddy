@@ -20,6 +20,7 @@ struct SettingsOverviewState: Equatable {
 
     init(bluetoothGranted: Bool, inputMonitoringGranted: Bool, accessibilityGranted: Bool,
          postEventAccessGranted: Bool,
+         hidHelperReady: Bool,
          audioDevices: [AudioDeviceInfo], profiles: [RemoteDeviceProfile], connectedIDs: Set<UUID>,
          remoteConnectionStates: [UUID: RemoteConnectionDisplayState] = [:],
          integrationTool: OnboardingVoiceTool,
@@ -30,6 +31,7 @@ struct SettingsOverviewState: Equatable {
         if !inputMonitoringGranted { missing.append("permission.input_monitoring.title") }
         if !accessibilityGranted { missing.append(KeyboardPermissionSettings.current.accessibilityTitleKey) }
         if !postEventAccessGranted { missing.append("permission.post_event.title") }
+        if !hidHelperReady { missing.append("onboarding.side.hid_helper") }
         if !audioDevices.contains(where: {
             OnboardingAudioSelectionPolicy.isSupportedDevice(uid: $0.uid, name: $0.name)
         }) { missing.append("settings.driver.title") }

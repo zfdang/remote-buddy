@@ -9,13 +9,24 @@ struct PermissionPollingTests {
     @Test func settingsPollOnlyWhilePermissionOrRecoveryIsPending() {
         #expect(!SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
             inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true,
-            hasRuntimeIssue: false))
+            hidHelperReady: true, hasRuntimeIssue: false))
         #expect(SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
             inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: false,
-            hasRuntimeIssue: false))
+            hidHelperReady: true, hasRuntimeIssue: false))
         #expect(SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
             inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true,
-            hasRuntimeIssue: true))
+            hidHelperReady: false, hasRuntimeIssue: false))
+        #expect(SettingsPermissionPollingPolicy.needsPolling(bluetoothGranted: true,
+            inputMonitoringGranted: true, accessibilityGranted: true, postEventAccessGranted: true,
+            hidHelperReady: true, hasRuntimeIssue: true))
+    }
+
+    @Test func settingsPermissionRefreshTriggersGateHelperRestart() {
+        #expect(SettingsPermissionRefreshTrigger.initialAppear.allowsHIDHelperRestartIfDenied)
+        #expect(SettingsPermissionRefreshTrigger.sectionChange.allowsHIDHelperRestartIfDenied)
+        #expect(SettingsPermissionRefreshTrigger.applicationDidBecomeActive.allowsHIDHelperRestartIfDenied)
+        #expect(!SettingsPermissionRefreshTrigger.polling.allowsHIDHelperRestartIfDenied)
+        #expect(!SettingsPermissionRefreshTrigger.voiceToolChange.allowsHIDHelperRestartIfDenied)
     }
 
     @Test func bluetoothPermissionRequestRetainsManagerOnlyWhileDecisionIsPending() {

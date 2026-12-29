@@ -28,6 +28,11 @@ extension SettingsView {
             postEventAccessGranted = nextPostEventAccessGranted
         }
         if permissionOverrides == nil {
+            if showsPermissionStatus {
+                let restartHelperIfDenied = trigger.allowsHIDHelperRestartIfDenied &&
+                    (selectedSection == .general || selectedSection == .permissions)
+                model.refreshHIDHelperStatus(restartIfDenied: restartHelperIfDenied)
+            }
             if trigger.includesIntegrationAvailability {
                 let nextIntegrationAvailability = model.voiceToolAvailabilityChecker(settings.onboardingVoiceTool)
                 if integrationToolAvailability != nextIntegrationAvailability {

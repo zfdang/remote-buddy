@@ -706,6 +706,15 @@ enum SettingsPermissionRefreshTrigger: Equatable {
     var includesIntegrationAvailability: Bool {
         self != .polling
     }
+
+    var allowsHIDHelperRestartIfDenied: Bool {
+        switch self {
+        case .initialAppear, .sectionChange, .applicationDidBecomeActive:
+            return true
+        case .voiceToolChange, .polling:
+            return false
+        }
+    }
 }
 
 enum SettingsPermissionPollingPolicy {
@@ -714,9 +723,10 @@ enum SettingsPermissionPollingPolicy {
         inputMonitoringGranted: Bool,
         accessibilityGranted: Bool,
         postEventAccessGranted: Bool,
+        hidHelperReady: Bool,
         hasRuntimeIssue: Bool
     ) -> Bool {
-        !(bluetoothGranted && inputMonitoringGranted && accessibilityGranted && postEventAccessGranted) ||
+        !(bluetoothGranted && inputMonitoringGranted && accessibilityGranted && postEventAccessGranted && hidHelperReady) ||
             hasRuntimeIssue
     }
 }

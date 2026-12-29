@@ -246,12 +246,6 @@ extension HIDRemoteMonitor {
         return .activatedSynchronously
     }
 
-    enum DeviceOpenResult: Equatable {
-        case seized
-        case monitored(seizeAttemptResult: IOReturn?)
-        case failed(seizeAttemptResult: IOReturn?, monitorResult: IOReturn)
-    }
-
     nonisolated static func shouldAttemptSeizure(for family: RemoteProtocolFamily) -> Bool {
         shouldAttemptSeizure(for: family, outputReady: true)
     }
@@ -264,26 +258,6 @@ extension HIDRemoteMonitor {
             return outputReady && RemoteCatalog.allowsHIDSeizure(for: family)
         }
         return RemoteCatalog.allowsHIDSeizure(for: family)
-    }
-
-    nonisolated static func openDevice(
-        for family: RemoteProtocolFamily,
-        openWithOptions: (IOOptionBits) -> IOReturn
-    ) -> DeviceOpenResult {
-        let shouldSeize = shouldAttemptSeizure(for: family)
-        var seizeAttemptResult: IOReturn?
-        if shouldSeize {
-            let seizeResult = openWithOptions(IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
-            if seizeResult == kIOReturnSuccess {
-                return .seized
-            }
-            seizeAttemptResult = seizeResult
-        }
-        let monitorResult = openWithOptions(IOOptionBits(kIOHIDOptionsTypeNone))
-        guard monitorResult == kIOReturnSuccess else {
-            return .failed(seizeAttemptResult: seizeAttemptResult, monitorResult: monitorResult)
-        }
-        return .monitored(seizeAttemptResult: seizeAttemptResult)
     }
 
     private func handleHelperReport(

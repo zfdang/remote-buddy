@@ -452,25 +452,8 @@ struct T1RemoteProtocolTests {
         #expect(!HIDRemoteMonitor.shouldAttemptSeizure(for: .t1Remote))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .xiaomi))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .googleATVV))
-
-        var t1OpenOptions: [IOOptionBits] = []
-        let t1Outcome = HIDRemoteMonitor.openDevice(for: .t1Remote) { option in
-            t1OpenOptions.append(option)
-            return kIOReturnSuccess
-        }
-        #expect(t1OpenOptions == [IOOptionBits(kIOHIDOptionsTypeNone)])
-        #expect(t1Outcome == .monitored(seizeAttemptResult: nil))
-
-        var otherOpenOptions: [IOOptionBits] = []
-        let fallbackOutcome = HIDRemoteMonitor.openDevice(for: .xiaomi) { option in
-            otherOpenOptions.append(option)
-            return option == IOOptionBits(kIOHIDOptionsTypeSeizeDevice) ? kIOReturnExclusiveAccess : kIOReturnSuccess
-        }
-        #expect(otherOpenOptions == [
-            IOOptionBits(kIOHIDOptionsTypeSeizeDevice),
-            IOOptionBits(kIOHIDOptionsTypeNone),
-        ])
-        #expect(fallbackOutcome == .monitored(seizeAttemptResult: kIOReturnExclusiveAccess))
+        #expect(!HIDRemoteMonitor.shouldAttemptSeizure(for: .g10sProBT, outputReady: false))
+        #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .g10sProBT, outputReady: true))
     }
 
     @Test @MainActor func t1ReportUsageStateTracksHeldButtonsIndependentlyPerReport() {

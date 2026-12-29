@@ -20,6 +20,11 @@ enum GoogleRemoteShared {
         )
         profile.setAction(
             ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
+            for: .ok,
+            trigger: .singleClick
+        )
+        profile.setAction(
+            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
             for: .left,
             trigger: .singleClick
         )
@@ -29,12 +34,12 @@ enum GoogleRemoteShared {
             trigger: .singleClick
         )
         profile.setAction(
-            ConfiguredButtonAction(action: .commandRefresh, shortcut: nil),
+            ConfiguredButtonAction(action: .previousTab, shortcut: nil),
             for: .youtube,
             trigger: .singleClick
         )
         profile.setAction(
-            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
+            ConfiguredButtonAction(action: .commandRefresh, shortcut: nil),
             for: .youtube,
             trigger: .longPress
         )
@@ -44,7 +49,7 @@ enum GoogleRemoteShared {
             trigger: .singleClick
         )
         profile.setAction(
-            ConfiguredButtonAction(action: .previousTab, shortcut: nil),
+            ConfiguredButtonAction(action: .commandClose, shortcut: nil),
             for: .netflix,
             trigger: .longPress
         )

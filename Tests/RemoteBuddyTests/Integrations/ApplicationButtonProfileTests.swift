@@ -826,14 +826,16 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .up, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
             #expect(settings.configuredAction(for: .down, trigger: .singleClick, profileID: g9n9nID).action == .scrollDown)
             #expect(settings.configuredAction(for: .down, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
+            #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
+            #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .left, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .right, trigger: .longPress, profileID: g9n9nID).action == .disabled)
-            #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .commandRefresh)
-            #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .commandClose)
+            #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .previousTab)
+            #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: g9n9nID).action == .commandRefresh)
             #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: g9n9nID).action == .nextTab)
-            #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .previousTab)
+            #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: g9n9nID).action == .commandClose)
             #expect(settings.configuredAction(for: .power, trigger: .singleClick, profileID: g9n9nID).action == .deleteBackward)
             #expect(settings.configuredAction(for: .power, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
             #expect(settings.configuredAction(for: .input, trigger: .singleClick, profileID: g9n9nID).action == .playPause)
@@ -844,6 +846,8 @@ struct ApplicationButtonProfileTests {
         front = notes
         #expect(settings.configuredAction(for: .up, trigger: .singleClick, profileID: g9n9nID).action == .arrowUp)
         #expect(settings.configuredAction(for: .down, trigger: .singleClick, profileID: g9n9nID).action == .arrowDown)
+        #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .returnKey)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: g9n9nID).action == .commandReturn)
         #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID).action == .arrowLeft)
         #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .arrowRight)
         #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: g9n9nID).action == .previousCommandLeft)
@@ -900,7 +904,7 @@ struct ApplicationButtonProfileTests {
         front = chrome
         tap(5) // left -> direct passthrough in Chrome
         tap(6) // right -> direct passthrough in Chrome
-        tap(14) // youtube -> reload in Chrome
+        tap(14) // youtube -> previous tab in Chrome
         tap(15) // netflix -> next tab in Chrome
         tap(1) // power -> delete in Chrome
         front = notes
@@ -910,10 +914,10 @@ struct ApplicationButtonProfileTests {
         try #require(performed.count == 10)
         #expect(performed[0].action == .scrollUp)
         #expect(performed[1].action == .scrollDown)
-        #expect(performed[2].action == .commandRefresh)
+        #expect(performed[2].action == .previousTab)
         #expect(performed[3].action == .nextTab)
         #expect(performed[4].action == .deleteBackward)
-        #expect(performed[5].action == .commandRefresh)
+        #expect(performed[5].action == .previousTab)
         #expect(performed[6].action == .nextTab)
         #expect(performed[7].action == .deleteBackward)
         #expect(performed[8].action == .arrowUp)
@@ -986,7 +990,7 @@ struct ApplicationButtonProfileTests {
         )
         #expect(performed.count == deleteCount)
 
-        // Holding YouTube in Safari closes the window; holding Netflix switches to the previous tab;
+        // Holding YouTube in Safari reloads the page; holding Netflix closes the window;
         // short-tapping Input keeps the play/pause click.
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(
@@ -996,13 +1000,13 @@ struct ApplicationButtonProfileTests {
         )
         #expect(performed.isEmpty)
         clock.advance(to: clock.now + HIDRemoteTiming.longPressMilliseconds + 50)
-        #expect(performed.map(\.action) == [.commandClose])
+        #expect(performed.map(\.action) == [.commandRefresh])
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 0, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
-        #expect(performed.map(\.action) == [.commandClose])
+        #expect(performed.map(\.action) == [.commandRefresh])
 
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(
@@ -1012,13 +1016,13 @@ struct ApplicationButtonProfileTests {
         )
         #expect(performed.isEmpty)
         clock.advance(to: clock.now + HIDRemoteTiming.longPressMilliseconds + 50)
-        #expect(performed.map(\.action) == [.previousTab])
+        #expect(performed.map(\.action) == [.commandClose])
         monitor.handleSimulatedGoogleReport(
             reportID: 1,
             data: Data([1, 0, 0]),
             descriptor: G9N9NProtocol.indexedConsumerDescriptor
         )
-        #expect(performed.map(\.action) == [.previousTab])
+        #expect(performed.map(\.action) == [.commandClose])
 
         performed.removeAll()
         monitor.handleSimulatedGoogleReport(
@@ -1176,6 +1180,7 @@ struct ApplicationButtonProfileTests {
             #expect(chromeProfile.action(for: button, trigger: .singleClick) == nil, "\(button) must stay the user's")
         }
         #expect(chromeProfile.action(for: .down, trigger: .singleClick)?.action == .scrollDown)
+        #expect(chromeProfile.action(for: .ok, trigger: .singleClick)?.action == .directPassthrough)
         #expect(chromeProfile.action(for: .netflix, trigger: .singleClick)?.action == .nextTab)
         // Untouched remotes still receive the complete preset.
         let pristine = RemoteDeviceProfile(

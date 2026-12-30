@@ -570,6 +570,11 @@ class WindowsDownloadsTests(unittest.TestCase):
                 {"name": arm_zip.name, "size": arm_zip.stat().st_size, "digest": arm_digest},
             ],
         }
+        signature_assets = [
+            {"name": f"Remote_Buddy_Windows_{self.tag}_{arch}.sig.json"}
+            for arch in win.SUPPORTED_ARCHES
+        ]
+        release["assets"].extend(signature_assets)
         blobs = {
             x64_zip.name: x64_zip.read_bytes(),
             arm_zip.name: arm_zip.read_bytes(),
@@ -589,6 +594,15 @@ class WindowsDownloadsTests(unittest.TestCase):
             )
             self.assertEqual(set(staged.keys()), {"x64", "arm64"})
             self.assertEqual(restored["packages"]["arm64"]["signature"], arm_sig)
+
+            for arch, asset in zip(win.SUPPORTED_ARCHES, signature_assets):
+                release["assets"].remove(asset)
+                with self.assertRaisesRegex(ValueError, f"Missing Windows {arch} signature for dual release"):
+                    win.stage_from_live_mirror(
+                        "https://example.invalid", self.root / "missing-sidecar",
+                        public_key=pub_b64, require_public_key=True,
+                    )
+                release["assets"].append(asset)
 
             for arch in win.SUPPORTED_ARCHES:
                 pkg = manifest["packages"][arch]

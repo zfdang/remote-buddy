@@ -222,6 +222,12 @@ def select_windows_signature_asset(release: dict, tag: str, arch: str = "x64") -
     return None
 
 
+def require_dual_release_signatures(release: dict, tag: str) -> None:
+    for arch in SUPPORTED_ARCHES:
+        if select_windows_signature_asset(release, tag, arch) is None:
+            raise ValueError(f"Missing Windows {arch} signature for dual release {tag}")
+
+
 def build_canonical_update_signature_payload(
     key_id: str,
     tag: str,
@@ -725,6 +731,9 @@ def stage_from_live_mirror(
     if ("arm64" in packages) != (trusted_arm64 is not None):
         raise ValueError("Live Windows architecture set does not match the published release")
 
+    if require_public_key and trusted_arm64 is not None:
+        require_dual_release_signatures(release, tag)
+
     # A live copy must not silently drop a signed update or one half of a dual release.
     expected_arches = SUPPORTED_ARCHES if trusted_arm64 else ("x64",)
     for arch in expected_arches:
@@ -862,9 +871,7 @@ def prepare_windows_downloads(
             tag, x64_asset = select_windows_asset(release, arch="x64")
             arm64_asset = select_optional_windows_asset(release, arch="arm64")
             if strict and arm64_asset is not None:
-                for arch in SUPPORTED_ARCHES:
-                    if select_windows_signature_asset(release, tag, arch) is None:
-                        raise ValueError(f"Missing Windows {arch} signature for dual release {tag}")
+                require_dual_release_signatures(release, tag)
             x64_pkg, x64_zip = _stage_and_verify_release_arch(
                 repo, release, tag, x64_asset, "x64", work / "github", effective_public_key, strict
             )

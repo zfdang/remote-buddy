@@ -19,8 +19,13 @@ REQUIRED_COMPONENT_PATHS = {
 
 
 def configure(path: Path, require_bundle_ids=()) -> None:
+    unknown = sorted(set(require_bundle_ids) - set(REQUIRED_COMPONENT_PATHS))
+    if unknown:
+        raise SystemExit(f"Unknown required bundle IDs: {unknown}")
     with path.open("rb") as handle:
         components = plistlib.load(handle)
+    if not components:
+        raise SystemExit("No component bundles found in component plist")
     configured_paths = set()
     for component in components:
         component["BundleIsRelocatable"] = False
@@ -46,7 +51,12 @@ def configure(path: Path, require_bundle_ids=()) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("components_plist", type=Path)
-    parser.add_argument("--require-bundle", action="append", default=[])
+    parser.add_argument(
+        "--require-bundle",
+        action="append",
+        choices=sorted(REQUIRED_COMPONENT_PATHS),
+        default=[],
+    )
     args = parser.parse_args()
     configure(args.components_plist, args.require_bundle)
 

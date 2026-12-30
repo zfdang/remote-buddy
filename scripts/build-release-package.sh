@@ -35,7 +35,7 @@ chmod 755 "$work/scripts/driver-postinstall"
 chmod 755 "$work/scripts/hid-helper-preinstall"
 chmod 755 "$work/scripts/hid-helper-postinstall"
 chmod 644 "$work/scripts/installation-common.sh"
-# Disable bundle relocation: always update the canonical /Applications copy.
+# Disable relocation and version-gating: atomically replace all bundled components.
 pkgbuild --analyze --root "$work/payload" "$work/components.plist"
 python3 "$root/scripts/configure-component-plist.py" "$work/components.plist" \
     --require-bundle com.zfdang.remote-buddy \

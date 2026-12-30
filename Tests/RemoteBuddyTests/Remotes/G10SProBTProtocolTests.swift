@@ -426,11 +426,11 @@ struct G10SProBTProtocolTests {
     @Test func addRemoteSetupDeviceOrderMatchesRequestedSequence() {
         #expect(RemoteSetupDevice.allCases == [
             .chromecastG9N9N,
+            .onnVoiceRemote,
             .g10sProBT,
             .xiaomi,
             .t1Remote,
             .googleStreamerGY3LE,
-            .onnVoiceRemote,
             .siriRemote,
         ])
     }

@@ -84,7 +84,7 @@ enum OnnVoiceRemoteDescriptor {
         setupDevice: .onnVoiceRemote,
         controlSource: .onnVoiceRemote,
         localizationKey: "remote.device.model.onn_voice_remote",
-        cardFamilyOrder: 4,
+        cardFamilyOrder: 3,
         photoResource: "OnnVoiceRemoteIllustration",
         setupIllustrationResource: "OnnVoiceRemoteIllustration",
         setupIconSystemName: "antenna.radiowaves.left.and.right",

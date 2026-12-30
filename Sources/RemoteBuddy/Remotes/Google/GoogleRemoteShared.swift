@@ -72,16 +72,19 @@ enum GoogleRemoteShared {
     }
 
     static func usageGuide(
-        voiceMode: RemoteVoiceButtonMode,
+        profile: RemoteDeviceProfile,
         voiceAutoStopDuration: VoiceAutoStopDuration
     ) -> ConnectionDeviceUsageGuide {
+        let voiceMode = profile.effectiveVoiceButtonMode
+        let isStreamer = profile.model == .googleStreamerVoiceRemote
+        let summaryKey = isStreamer ? "connection.device_guide.summary.streamer" : "connection.device_guide.summary.google"
         let minuteText = String(voiceAutoStopDuration.minutes)
         var items = [
             ConnectionDeviceUsageItem(
-                symbol: "record.circle.fill",
+                symbol: isStreamer ? "star.fill" : "record.circle.fill",
                 tint: .blue,
-                titleKey: "connection.device_guide.g9n9n.led.title",
-                detailKey: "connection.device_guide.g9n9n.led.detail"
+                titleKey: isStreamer ? "connection.device_guide.streamer.star.title" : "connection.device_guide.g9n9n.led.title",
+                detailKey: isStreamer ? "connection.device_guide.streamer.star.detail" : "connection.device_guide.g9n9n.led.detail"
             ),
             ConnectionDeviceUsageItem(
                 symbol: "timer",
@@ -103,8 +106,7 @@ enum GoogleRemoteShared {
             )
         }
         return ConnectionDeviceUsageGuide(
-            summaryKey: voiceMode == .smartToggle
-                ? "connection.device_guide.summary.google_smart" : "connection.device_guide.summary.google",
+            summaryKey: voiceMode == .smartToggle ? summaryKey + "_smart" : summaryKey,
             badgeKey: nil,
             badgeSymbol: nil,
             badgeTint: .blue,

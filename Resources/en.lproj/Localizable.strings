@@ -1073,6 +1073,10 @@
 "connection.device.firmware_version" = "Firmware version";
 "connection.device.protocol" = "Voice protocol";
 "connection.device.audio" = "Audio format";
+"connection.device_guide.summary.streamer" = "Star button and recording duration";
+"connection.device_guide.summary.streamer_smart" = "Star button, recording duration and hands-free use";
+"connection.device_guide.streamer.star.title" = "Customize the Star button (★)";
+"connection.device_guide.streamer.star.detail" = "Select the Star button in Button Mapping to assign actions for a single click, double click or long press.";
 "connection.device_guide.summary.google" = "Indicator light and recording duration";
 "connection.device_guide.summary.google_smart" = "Indicator light, recording duration and hands-free use";
 "connection.device_guide.summary.xiaomi" = "Hold to talk and recording duration";

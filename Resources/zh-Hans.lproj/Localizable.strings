@@ -1075,6 +1075,10 @@
 "connection.device.firmware_version" = "固件版本";
 "connection.device.protocol" = "语音协议";
 "connection.device.audio" = "音频格式";
+"connection.device_guide.summary.streamer" = "星号键与收音时长";
+"connection.device_guide.summary.streamer_smart" = "星号键、收音时长与免提操作";
+"connection.device_guide.streamer.star.title" = "自定义星号键（★）";
+"connection.device_guide.streamer.star.detail" = "在「按键映射」中选择星号键，即可设置单击、双击和长按时执行的动作。";
 "connection.device_guide.summary.google" = "指示灯与收音时长";
 "connection.device_guide.summary.google_smart" = "指示灯、收音时长与免提操作";
 "connection.device_guide.summary.xiaomi" = "按住说话与收音时长";

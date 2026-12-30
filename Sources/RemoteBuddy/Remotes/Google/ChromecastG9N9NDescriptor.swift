@@ -73,10 +73,7 @@ enum ChromecastG9N9NDescriptor {
         ),
         controlsDetailKey: "onboarding.controls.chromecast.detail",
         usageGuide: { profile, duration in
-            GoogleRemoteShared.usageGuide(
-                voiceMode: profile.effectiveVoiceButtonMode,
-                voiceAutoStopDuration: duration
-            )
+            GoogleRemoteShared.usageGuide(profile: profile, voiceAutoStopDuration: duration)
         },
         protocolFamily: .googleATVV,
         standardHIDIdentity: .chromecast,

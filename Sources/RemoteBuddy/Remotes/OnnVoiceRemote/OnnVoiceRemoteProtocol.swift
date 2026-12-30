@@ -141,10 +141,18 @@ struct OnnVoiceRemoteReadiness {
         return true
     }
 
-    mutating func acceptIdentity(_ identity: RemoteHIDIdentity) -> Bool {
-        guard identity == .onnVoiceRemote else { return false }
+    enum Admission: Equatable {
+        case accepted, wrongIdentity, unsupportedAudio
+    }
+
+    mutating func acceptIdentity(_ identity: RemoteHIDIdentity?, confirmedCapabilities: ATVVCapabilities?) -> Admission {
+        guard identity == .onnVoiceRemote else { return .wrongIdentity }
+        // A renamed remote may first be recognized by PnP after GET_CAPS_RESP.
+        if let confirmedCapabilities, !acceptCapabilities(confirmedCapabilities) {
+            return .unsupportedAudio
+        }
         matchedIdentity = true
-        return true
+        return .accepted
     }
 
     var isReady: Bool { capabilitiesAccepted && matchedIdentity }

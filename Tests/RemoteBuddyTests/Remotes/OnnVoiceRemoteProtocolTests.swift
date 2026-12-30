@@ -218,16 +218,32 @@ struct OnnVoiceRemoteProtocolTests {
         )
 
         let acceptedInvalidCaps = readiness.acceptCapabilities(invalidCaps)
-        let acceptedWrongIdentity = readiness.acceptIdentity(.chromecast)
+        let acceptedWrongIdentity = readiness.acceptIdentity(.chromecast, confirmedCapabilities: nil)
         #expect(!acceptedInvalidCaps)
-        #expect(!acceptedWrongIdentity)
+        #expect(acceptedWrongIdentity == .wrongIdentity)
         #expect(!readiness.isReady)
 
         let acceptedValidCaps = readiness.acceptCapabilities(validCaps)
         #expect(acceptedValidCaps)
         #expect(!readiness.isReady)
-        let acceptedOnnIdentity = readiness.acceptIdentity(.onnVoiceRemote)
-        #expect(acceptedOnnIdentity)
+        let acceptedOnnIdentity = readiness.acceptIdentity(.onnVoiceRemote, confirmedCapabilities: nil)
+        #expect(acceptedOnnIdentity == .accepted)
+        #expect(readiness.isReady)
+
+        var renamed = OnnVoiceRemoteReadiness()
+        let rejected = renamed.acceptIdentity(.onnVoiceRemote, confirmedCapabilities: invalidCaps)
+        #expect(rejected == .unsupportedAudio)
+        #expect(!renamed.isReady)
+        let admitted = renamed.acceptIdentity(.onnVoiceRemote, confirmedCapabilities: validCaps)
+        #expect(admitted == .accepted)
+        #expect(renamed.isReady)
+
+        readiness = OnnVoiceRemoteReadiness()
+        let first = readiness.acceptIdentity(.onnVoiceRemote, confirmedCapabilities: nil)
+        #expect(first == .accepted)
+        #expect(!readiness.isReady)
+        let later = readiness.acceptCapabilities(validCaps)
+        #expect(later)
         #expect(readiness.isReady)
 
         #expect(

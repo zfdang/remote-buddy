@@ -780,11 +780,20 @@ extension BluetoothRemoteBridge {
                 finishInitializationIfReady(generation: generation)
             } else if enabledFamilies.contains(.onnVoiceRemote),
                       candidateFamily == .onnVoiceRemote || reportedHIDIdentity == .onnVoiceRemote {
-                guard let identity = reportedHIDIdentity,
-                      onnReadiness.acceptIdentity(identity) else {
-                    AppLogger.shared.write("BLE PNP Onn identity_rejected")
+                switch onnReadiness.acceptIdentity(
+                    reportedHIDIdentity,
+                    confirmedCapabilities: capabilitiesConfirmed ? capabilities : nil
+                ) {
+                case .wrongIdentity:
+                    let fields = RemoteHIDIdentity.pnpLogFields(from: data)
+                    AppLogger.shared.write("BLE PNP Onn identity_rejected name=\(peripheral.name ?? "nil") \(fields)")
                     failInitialization(LocalizedMessage("onn.remote.unconfirmed_identity"))
                     return
+                case .unsupportedAudio:
+                    rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
+                    return
+                case .accepted:
+                    break
                 }
                 candidateFamily = .onnVoiceRemote
                 identifiedModel = .onnVoiceRemote

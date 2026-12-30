@@ -38,7 +38,7 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 ### 遥控器连接
 
-<img src="pages/assets/screenshots/connection-zh.jpg" alt="小米遥控器 2 Pro 和 G9N9N 的连接状态与麦克风增益" width="640">
+<img src="pages/assets/screenshots/connection-zh.jpg" alt="G9N9N 和 G10S Pro BT 的连接状态与麦克风增益" width="640">
 
 ---
 
@@ -50,7 +50,7 @@ npx skills add zfdang/remote-buddy --skill remote-buddy -g
 
 ### 按键映射
 
-<img src="pages/assets/screenshots/mapping-zh.jpg" alt="G9N9N 全局映射中的单击、双击和长按动作" width="640">
+<img src="pages/assets/screenshots/mapping-zh.jpg" alt="G9N9N 在 Chrome 中的应用专属映射与单击、双击和长按动作" width="640">
 
 选好遥控器和映射范围，点击按键图上的单击、双击或长按，进入单键设置。按 ⌘F 可跨分类查找动作或快捷键。回车、复制等动作点选即生效。自定义快捷键、连续快捷键、固定文本、网址和自选应用在点「应用」后才会替换原设置。
 

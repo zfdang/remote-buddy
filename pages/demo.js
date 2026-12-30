@@ -37,7 +37,7 @@ button.addEventListener('blur', stop);
         title: '通用设置',
         badge: '偏好设置',
         windowTitle: '通用设置 · Remote Buddy',
-        src: 'assets/screenshots/general-zh.jpg?v=261218screens',
+        src: 'assets/screenshots/general-zh.jpg?v=261230screens',
         alt: 'Remote Buddy 通用设置界面：三项状态概览、向导入口与分组偏好',
         desc: '查看权限与麦克风、遥控器连接和输入法集成三项状态，点击卡片直达对应设置。下方可重新运行向导，或调整应用显示、启动行为和语言。'
       },
@@ -45,32 +45,32 @@ button.addEventListener('blur', stop);
         title: '权限与麦克风',
         badge: '权限与驱动',
         windowTitle: '权限与麦克风 · Remote Buddy',
-        src: 'assets/screenshots/permissions-zh.jpg?v=261218screens',
-        alt: 'Remote Buddy 权限与麦克风界面：蓝牙、输入监控、辅助功能、发送全局快捷键与虚拟麦克风驱动状态',
-        desc: '检查蓝牙、输入监控、辅助功能和发送全局快捷键的权限，以及 Remote Buddy Mic 驱动状态。缺少权限或驱动时，按页面提示处理。'
+        src: 'assets/screenshots/permissions-zh.jpg?v=261230screens',
+        alt: 'Remote Buddy 权限与麦克风界面：主程序权限、Remote Buddy HID Helper 按键独占助手与虚拟麦克风驱动状态',
+        desc: '分别检查主程序权限（蓝牙、辅助功能、输入监控、发送全局快捷键）、Remote Buddy HID Helper 按键独占助手及 Remote Buddy Mic 虚拟麦克风驱动状态。缺少权限或驱动时，按页面提示处理。'
       },
       {
         title: '遥控器连接',
         badge: '多设备管理',
         windowTitle: '遥控器连接 · Remote Buddy',
-        src: 'assets/screenshots/connection-zh.jpg?v=261218screens',
-        alt: 'Remote Buddy 遥控器连接界面：小米遥控器 2 Pro 与 G9N9N 的连接状态、电量和麦克风增益',
-        desc: '可分别查看小米遥控器 2 Pro 和 G9N9N 的连接状态、电量与硬件信息，调整麦克风增益，或为 G9N9N 选择智能切换或按住说话。'
+        src: 'assets/screenshots/connection-zh.jpg?v=261230screens',
+        alt: 'Remote Buddy 遥控器连接界面：G9N9N 与 G10S Pro BT 的折叠卡片头部、连接状态、电量、麦克风增益与语音键触发方式',
+        desc: '可分别查看 G9N9N 和 G10S Pro BT 的连接状态、电量与硬件信息，调整麦克风增益，或为 G9N9N 选择智能切换或按住说话；卡片支持按需折叠，右侧菜单可重命名或移除设备。'
       },
       {
         title: '输入法集成',
         badge: '语音工具',
         windowTitle: '输入法与语音工具集成 · Remote Buddy',
-        src: 'assets/screenshots/integration-zh.jpg?v=261218screens',
-        alt: 'Remote Buddy 输入法与语音工具集成界面：当前工具为 Voice Buddy（语音搭子）',
-        desc: '查看 Voice Buddy 的语音快捷键和触发方式。打开设置向导，核对快捷键和麦克风，再试说一句。'
+        src: 'assets/screenshots/integration-zh.jpg?v=261230screens',
+        alt: 'Remote Buddy 输入法与语音工具集成界面：豆包语音与 Voice Buddy（语音搭子）多模式切换、快捷按键与操作菜单',
+        desc: '支持添加并管理多个语音集成模式（如豆包语音与 Voice Buddy 语音搭子），查看模式切换按键，并通过右侧操作菜单编辑、重命名或删除模式。'
       },
       {
         title: '按键映射',
         badge: '核心按键映射',
         windowTitle: '按键映射 · Remote Buddy',
-        src: 'assets/screenshots/mapping-zh.jpg?v=261218screens',
-        alt: 'Remote Buddy 按键映射设置界面：G9N9N 的所有应用默认映射，显示单击、双击和长按动作',
+        src: 'assets/screenshots/mapping-zh.jpg?v=261230screens',
+        alt: 'Remote Buddy 按键映射设置界面：G9N9N 在 Chrome 中的应用专属映射，显示单击、双击和长按动作',
         desc: '点击遥控器按键即可配置单击、双击或长按动作，并支持按“适用应用”单独覆盖按键（G9N9N 内置 Safari / Chrome 浏览器预设，其余按键沿用默认）。每台遥控器独立保存配置，也可锁定当前选中按键。'
       },
       {
@@ -85,17 +85,17 @@ button.addEventListener('blur', stop);
         title: '应用集成',
         badge: '可选自动聚焦',
         windowTitle: '应用集成 · Remote Buddy',
-        src: 'assets/screenshots/application-integration-zh.jpg?v=261218screens',
-        alt: '应用集成界面：微信、Antigravity、ChatGPT、Claude、DeepSeek Harness、Hermes 和 WorkBuddy 的开关与输入位置说明',
-        desc: '分别或批量开启集成，优先保留选中的输入框，需要时再定位对话输入框。聚焦失败仍可继续语音，必要时用 Command+V 粘贴结果。'
+        src: 'assets/screenshots/application-integration-zh.jpg?v=261230screens',
+        alt: '应用集成界面：自动聚焦输入框与可选应用原生语音模式（展开显示 ChatGPT 的原生语音快捷键与点按/按住设置）',
+        desc: '为各应用统一配置自动聚焦输入框与可选的应用原生语音模式（如图中 ChatGPT 展开项）。聚焦失败仍可继续语音，必要时用 Command+V 粘贴结果。'
       },
       {
         title: '关于搭子',
         badge: '版本与更新',
         windowTitle: '关于搭子 · Remote Buddy',
-        src: 'assets/screenshots/about-zh.jpg?v=261218screens',
-        alt: 'Remote Buddy 关于界面：应用版本、测试版更新开关、软件更新检查和诊断日志',
-        desc: '集中查看当前版本、切换测试版（Preview）接收开关、检查软件更新、复制诊断信息或打开本地日志，并提供官网与 GitHub Releases 双下载入口。'
+        src: 'assets/screenshots/about-zh.jpg?v=261230screens',
+        alt: 'Remote Buddy 关于界面：遥控搭子品牌区、赞赏码、当前版本、软件更新检查与排错应用日志',
+        desc: '集中展示遥控搭子品牌信息与赞赏码、查看当前版本并检查软件更新，或启用排错日志、在访达中打开本地日志及复制诊断信息。'
       }
     ],
     wizard: [
@@ -103,15 +103,15 @@ button.addEventListener('blur', stop);
         title: '权限与麦克风',
         badge: '向导 · 权限与驱动',
         windowTitle: '权限与麦克风 · 首次使用向导',
-        src: 'assets/screenshots/wizard-permissions-zh.jpg?v=261218screens',
-        alt: '首次使用向导：系统权限与虚拟麦克风驱动检查',
-        desc: '在这一步检查系统权限和 Remote Buddy Mic 虚拟麦克风驱动。左下角可切换中文或英文。也可跳过首次向导，之后在通用设置中重新运行。'
+        src: 'assets/screenshots/wizard-permissions-zh.jpg?v=261230screens',
+        alt: '首次使用向导：5 项系统权限（含按键独占助手）与虚拟麦克风驱动检查',
+        desc: '在这一步完成 5 项权限检查（含按键独占助手 Remote Buddy HID Helper）并确认 Remote Buddy Mic 虚拟麦克风驱动就绪。左下角可切换中文或英文。'
       },
       {
         title: '设备类型',
         badge: '向导 · 设备准备',
         windowTitle: '设备类型 · 首次使用向导',
-        src: 'assets/screenshots/wizard-source-zh.jpg?v=261218screens',
+        src: 'assets/screenshots/wizard-source-zh.jpg?v=261230screens',
         alt: '首次使用向导：遥控器型号列表与选中的 Chromecast Voice Remote（G9N9N）实拍图',
         desc: '选择遥控器型号，查看右侧的设备外观。各型号的适配进度见下方“支持范围”。'
       },
@@ -119,7 +119,7 @@ button.addEventListener('blur', stop);
         title: '连接遥控器',
         badge: '向导 · 蓝牙配对',
         windowTitle: '连接遥控器 · 首次使用向导',
-        src: 'assets/screenshots/wizard-remote-zh.jpg?v=261218screens',
+        src: 'assets/screenshots/wizard-remote-zh.jpg?v=261230screens',
         alt: '首次使用向导：连接遥控器步骤，图解配对按键与实时连接检测',
         desc: '按提示完成蓝牙配对，再按一个非语音键确认连接。G9N9N 可先试 OK 键，遇到短报文丢弃的批次时可展开蓝牙日志全键兼容选项。'
       },
@@ -127,23 +127,23 @@ button.addEventListener('blur', stop);
         title: '按键测试',
         badge: '向导 · 按键反馈',
         windowTitle: '按键测试 · 首次使用向导',
-        src: 'assets/screenshots/wizard-controls-zh.jpg?v=261218screens',
+        src: 'assets/screenshots/wizard-controls-zh.jpg?v=261230screens',
         alt: '首次使用向导：普通按键测试清单与实时检测状态',
         desc: '按三个不同的普通按键，确认向导收到输入。G9N9N 同样逐个测试普通按键。'
       },
       {
-        title: '语音热键',
+        title: '语音快捷键',
         badge: '向导 · 热键与模式',
-        windowTitle: '选择语音热键 · 首次使用向导',
-        src: 'assets/screenshots/wizard-driver-zh.jpg?v=261218screens',
-        alt: '首次使用向导：选择发送给输入工具的语音热键（Ctrl+Shift+R、Fn/地球键或自定义快捷键）及点按模式',
-        desc: '选择发送给输入工具的语音热键（默认推荐 Ctrl+Shift+R，也支持 Fn/地球键、预设与自定义快捷键），并设置按住说话或点按模式，通过后续语音测试后生效。'
+        windowTitle: '选择语音快捷键 · 首次使用向导',
+        src: 'assets/screenshots/wizard-driver-zh.jpg?v=261230screens',
+        alt: '首次使用向导：选择发送给输入工具的语音快捷键（左 Ctrl + 左 Shift + N）及点按模式说明',
+        desc: '选择发送给输入工具的语音快捷键（如左 Ctrl + 左 Shift + N，也支持 Fn/地球键、预设与自定义快捷键），并按输入工具支持情况设置点按模式，通过后续语音测试后生效。'
       },
       {
         title: '输入工具',
         badge: '向导 · 工具设置',
         windowTitle: '输入工具 · 首次使用向导',
-        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261218screens',
+        src: 'assets/screenshots/wizard-tool-zh.jpg?v=261230screens',
         alt: '首次使用向导：已选中 Voice Buddy（语音搭子），右侧展示快捷键和录音模式设置',
         desc: '在 Voice Buddy 中将快捷键和录音模式设为与向导一致。麦克风先试自动检测，收不到遥控器声音时再选 Remote Buddy Mic。'
       },
@@ -151,9 +151,17 @@ button.addEventListener('blur', stop);
         title: '语音测试',
         badge: '向导 · 语音测试',
         windowTitle: '语音测试 · 首次使用向导',
-        src: 'assets/screenshots/wizard-test-zh.jpg?v=261218screens',
-        alt: '首次使用向导：语音测试输入框、麦克风增益与检测状态',
-        desc: '按住语音键说一句话，松开后检查输入工具返回的文字。需要时调整麦克风增益。图中为等待试说的状态。'
+        src: 'assets/screenshots/wizard-test-zh.jpg?v=261230screens',
+        alt: '首次使用向导：语音测试输入框、识别结果、麦克风增益调节与右侧实时检查全部通过状态',
+        desc: '按住语音键说一句话，松开后查看输入工具返回的识别文字与右侧实时检查结果；需要时可直接调整麦克风增益。'
+      },
+      {
+        title: '完成',
+        badge: '向导 · 配置完成',
+        windowTitle: '完成 · 首次使用向导',
+        src: 'assets/screenshots/wizard-complete-zh.jpg?v=261230screens',
+        alt: '首次使用向导：配置完成摘要，显示遥控器 G9N9N 与语音集成模式状态',
+        desc: '核对遥控器、语音集成模式、快捷键与测试状态后，点击「打开遥控搭子」即可完成向导并开始使用。'
       }
     ]
   };

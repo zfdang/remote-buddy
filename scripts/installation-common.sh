@@ -51,8 +51,11 @@ buddy_check_install_target() {
 # external volumes are mounted under /Volumes and cannot host these services.
 buddy_check_startup_volume() {
     local volume="${1:-/}"
+    if [[ "$volume" -ef / ]]; then
+        return 0
+    fi
     case "$volume" in
-        /Volumes/*)
+        /Volumes|/Volumes/*)
             echo 'Remote Buddy must be installed on the built-in startup disk.' >&2
             echo 'System components (HID Helper, LaunchDaemon, microphone driver) cannot run from an external volume.' >&2
             echo 'Run the installer again and choose Macintosh HD, or use: sudo installer -pkg <package.pkg> -target /' >&2

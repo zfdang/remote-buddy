@@ -206,19 +206,31 @@ class InstallationActionsTests(unittest.TestCase):
         self.assertFalse((self.root / 'Library/Preferences/com.zfdang.remote-buddy.plist').exists())
 
     def test_preinstall_refuses_external_volume_and_allows_startup_volume(self):
-        staging = self.root / 'startup-volume'; staging.mkdir()
-        for source in [self.library, SCRIPTS / 'driver-package/preinstall']:
-            shutil.copy2(source, staging / source.name)
-        for target in ['/Volumes/External HD', '/Volumes/External HD/']:
-            with self.subTest(target=target):
-                result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', target],
+        for label, preinstall in [
+            ('driver', SCRIPTS / 'driver-package/preinstall'),
+            ('hid-helper', SCRIPTS / 'hid-helper-package/preinstall'),
+        ]:
+            staging = self.root / f'startup-volume-{label}'
+            staging.mkdir()
+            for source in [self.library, preinstall]:
+                shutil.copy2(source, staging / source.name)
+            for target in ['/Volumes', '/Volumes/External HD', '/Volumes/External HD/']:
+                with self.subTest(script=label, target=target):
+                    result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', target],
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('startup disk', result.stderr)
+                    self.assertIn('external volume', result.stderr)
+            with self.subTest(script=label, target='/'):
+                result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', '/'],
                                         capture_output=True, text=True)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn('startup disk', result.stderr)
-                self.assertIn('external volume', result.stderr)
-        result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', '/'],
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            macintosh_hd = Path('/Volumes/Macintosh HD')
+            if macintosh_hd.is_symlink() and macintosh_hd.samefile('/'):
+                with self.subTest(script=label, target=str(macintosh_hd)):
+                    result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', str(macintosh_hd)],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_preinstall_refuses_foreign_app_or_driver_before_overwriting(self):
         staging = self.root / 'package-scripts'; staging.mkdir()

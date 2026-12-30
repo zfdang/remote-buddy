@@ -20,6 +20,13 @@ options = root.find('options')
 if options is None:
     options = ET.SubElement(root, 'options')
 options.set('hostArchitectures', sys.argv[2])
+options.set('rootVolumeOnly', 'true')
+domains = root.find('domains')
+if domains is None:
+    domains = ET.SubElement(root, 'domains')
+domains.set('enable_localSystem', 'true')
+domains.set('enable_currentUserHome', 'false')
+domains.set('enable_anywhere', 'false')
 ET.SubElement(root, 'title').text = 'Remote Buddy'
 ET.SubElement(root, 'readme', {'file': 'ReadMe.html'})
 # Synthesized package URLs must resolve inside package-path, not a temp path.

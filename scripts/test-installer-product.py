@@ -35,6 +35,12 @@ class InstallerNoticeTests(unittest.TestCase):
             expanded = work / 'expanded'
             distribution = ET.parse(expanded / 'Distribution').getroot()
             self.assertEqual(distribution.find('options').get('hostArchitectures'), 'arm64')
+            self.assertEqual(distribution.find('options').get('rootVolumeOnly'), 'true')
+            domains = distribution.find('domains')
+            self.assertIsNotNone(domains)
+            self.assertEqual(domains.get('enable_localSystem'), 'true')
+            self.assertEqual(domains.get('enable_currentUserHome'), 'false')
+            self.assertEqual(domains.get('enable_anywhere'), 'false')
             self.assertEqual(distribution.find('readme').get('file'), 'ReadMe.html')
             notice = (expanded / 'Resources/ReadMe.html').read_text()
             self.assertIn('all system playback and recording', notice)

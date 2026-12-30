@@ -1104,6 +1104,16 @@ struct VoiceInputActivationTests {
         settings.selectRemoteProfile(profileID)
         let localization = LocalizationStore(settings: settings)
 
+        // Chromecast G9N9N defaults Home long press to cycling voice input modes.
+        #expect(settings.voiceModeShortcuts() == [
+            VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .cycle),
+        ])
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .disabled, shortcut: nil),
+            for: .home,
+            trigger: .longPress,
+            profileID: profileID
+        )
         #expect(settings.voiceModeShortcuts().isEmpty)
 
         // Assign Home long press on the base mapping.

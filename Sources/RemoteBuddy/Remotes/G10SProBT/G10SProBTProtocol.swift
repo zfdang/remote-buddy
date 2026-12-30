@@ -27,16 +27,8 @@ enum G10SProBTProtocol {
         0x2A: RemoteButton.delete.hidUsage,
     ]
 
-    private static let candidateNames: Set<String> = [
-        "g10_remote",
-        "g10-remote",
-        "g10 remote",
-        "g10s pro bt",
-        "g10s pro",
-        "g10s-pro-bt",
-        "g10s_pro_bt",
-    ]
-
+    // BLE broadcast names vary across batches (e.g. G10, G10_REMOTE, G10S Pro BT).
+    // Accept any name containing "g10" so compatible hardware is never rejected by name.
     static func isCandidateName(_ name: String?) -> Bool {
         guard let normalized = name?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,7 +36,7 @@ enum G10SProBTProtocol {
             .lowercased(),
               !normalized.isEmpty
         else { return false }
-        return candidateNames.contains(normalized)
+        return normalized.contains("g10")
     }
 
     struct MouseReport: Equatable, Sendable {

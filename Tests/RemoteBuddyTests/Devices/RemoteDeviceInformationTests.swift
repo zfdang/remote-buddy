@@ -262,4 +262,26 @@ struct RemoteDeviceInformationTests {
         )
         #expect(empty.logFields.isEmpty)
     }
+
+    @Test @MainActor func fixedVoiceTriggerKeyCoversAllRemoteModelsAndLocalizations() {
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .chromecastVoiceRemote) == nil)
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .googleStreamerVoiceRemote) == nil)
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .rc001) == "connection.g9n9n.voice_button_mode.hold")
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .rc003) == "connection.g9n9n.voice_button_mode.hold")
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .t1Remote) == "connection.voice.toggle")
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .g10sProBT) == "connection.voice.toggle")
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .unknown) == "connection.voice.unknown")
+
+        let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
+        let keys = Set(RemoteModel.allCases.compactMap { SettingsView.fixedVoiceTriggerKey(for: $0) })
+        for key in keys {
+            localization.select(.english)
+            let en = localization.text(key)
+            localization.select(.simplifiedChinese)
+            let zh = localization.text(key)
+            #expect(en != key)
+            #expect(zh != key)
+            #expect(en != zh)
+        }
+    }
 }

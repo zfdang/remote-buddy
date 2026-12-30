@@ -42,7 +42,11 @@ extension SettingsView {
                let photo = RemoteCatalogPhoto.image(named: resource) {
                 RemotePhotoPreviewButton(photo: photo, name: displayName)
             } else {
-                Image(systemName: "appletvremote").font(.largeTitle).frame(width: 38, height: 68)
+                Image(systemName: "appletvremote")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 38, height: 68)
+                    .accessibilityHidden(true)
             }
             Button {
                 model.selectRemoteProfile(profile.id)

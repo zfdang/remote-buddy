@@ -303,6 +303,7 @@ extension SettingsView {
                             .foregroundStyle(open ? Color.accentColor : Color.secondary)
                             .frame(width: 14)
                         Text(localization.text(title)).font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(width: connectionLabelWidth, alignment: .leading)
                     Text(summary).foregroundStyle(.secondary)
@@ -339,6 +340,7 @@ extension SettingsView {
                 connectionLabel("connection.g9n9n.voice_button_mode.title")
                 if let fixed = Self.fixedVoiceTriggerKey(for: profile.model) {
                     Text(localization.text(fixed))
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         RemoteVoiceButtonModeSelector(
@@ -361,9 +363,14 @@ extension SettingsView {
     static func fixedVoiceTriggerKey(for model: RemoteModel) -> String? {
         if RemoteCatalog.descriptor(for: model).supportsSmartToggleVoiceButton { return nil }
         switch model {
-        case .rc001, .rc003: return "connection.g9n9n.voice_button_mode.hold"
-        case .t1Remote, .g10sProBT: return "connection.voice.toggle"
-        default: return "connection.voice.unknown"
+        case .rc001, .rc003:
+            return "connection.g9n9n.voice_button_mode.hold"
+        case .t1Remote, .g10sProBT:
+            return "connection.voice.toggle"
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
+            return nil
+        case .unknown:
+            return "connection.voice.unknown"
         }
     }
 
@@ -569,6 +576,7 @@ extension SettingsView {
                 remoteAliasEditingProfile = profile
             }
             .accessibilityIdentifier("connection.remote-alias.edit.\(profile.id.uuidString)")
+            Divider()
             Button(localization.text("remote.remove.action"), role: .destructive) {
                 remoteRemovalProfile = profile
                 isRemoteRemovalPresented = true

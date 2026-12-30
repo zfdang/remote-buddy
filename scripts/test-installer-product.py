@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build and inspect an inert package; never install it or restart Core Audio."""
 from pathlib import Path
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -9,6 +10,11 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location(
+    'configure_component_plist', ROOT / 'scripts/configure-component-plist.py')
+configure_component_plist = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(configure_component_plist)
+configure = configure_component_plist.configure
 
 @unittest.skipUnless(all(shutil.which(t) for t in ('pkgbuild', 'productbuild', 'pkgutil')), 'macOS packaging tools required')
 class InstallerNoticeTests(unittest.TestCase):
@@ -49,6 +55,47 @@ class InstallerNoticeTests(unittest.TestCase):
             info = ET.parse(expanded / 'RemoteBuddyPayload.pkg/PackageInfo').getroot()
             self.assertEqual(info.get('identifier'), 'com.example.inert-test')
             self.assertEqual(info.get('version'), '1.0')
+
+    def test_components_replace_bundles_without_version_gating(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            bundle = work / 'root' / 'Applications' / 'Test.app'
+            (bundle / 'Contents/MacOS').mkdir(parents=True)
+            (bundle / 'Contents/MacOS/Test').write_text('binary')
+            (bundle / 'Contents/Info.plist').write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+                '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+                '<plist version="1.0"><dict>'
+                '<key>CFBundleIdentifier</key><string>com.example.Test</string>'
+                '<key>CFBundleVersion</key><string>1264</string>'
+                '<key>CFBundleShortVersionString</key><string>26.12.30</string>'
+                '</dict></plist>'
+            )
+            components = work / 'components.plist'
+            subprocess.run(['pkgbuild', '--analyze', '--root', str(work / 'root'), str(components)],
+                           check=True, capture_output=True)
+            with self.assertRaises(SystemExit):
+                configure(components, ['com.zfdang.remote-buddy'])
+            configure(components)
+            package, expanded = work / 'component.pkg', work / 'expanded'
+            subprocess.run(['pkgbuild', '--root', str(work / 'root'),
+                            '--component-plist', str(components),
+                            '--identifier', 'com.example.Test.installer',
+                            '--version', '1.0', str(package)],
+                           check=True, capture_output=True)
+            subprocess.run(['pkgutil', '--expand', str(package), str(expanded)],
+                           check=True, capture_output=True)
+            info = ET.parse(expanded / 'PackageInfo').getroot()
+            self.assertEqual(info.findall('./bundle-version/bundle'), [])
+            self.assertEqual(
+                {b.get('id') for b in info.findall('./upgrade-bundle/bundle')},
+                {'com.example.Test'},
+            )
+            self.assertEqual(
+                {b.get('id') for b in info.findall('./strict-identifier/bundle')},
+                {'com.example.Test'},
+            )
 
 if __name__ == '__main__':
     unittest.main()

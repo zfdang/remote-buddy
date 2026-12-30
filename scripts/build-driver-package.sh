@@ -11,7 +11,11 @@ mkdir -p "$work/payload/Library/Audio/Plug-Ins/HAL" "$work/scripts"
 cp "$root/scripts/driver-package/"{preinstall,postinstall} "$root/scripts/installation-common.sh" "$work/scripts/"
 chmod 755 "$work/scripts/"*
 cp -R "$root/dist/RemoteBuddyMic.driver" "$work/payload/Library/Audio/Plug-Ins/HAL/"
-pkgbuild --root "$work/payload" --identifier com.zfdang.remote-buddy.mic.installer \
+pkgbuild --analyze --root "$work/payload" "$work/components.plist"
+python3 "$root/scripts/configure-component-plist.py" "$work/components.plist" \
+    --require-bundle com.zfdang.remote-buddy.mic
+pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
+    --identifier com.zfdang.remote-buddy.mic.installer \
     --version 0.1.7 --scripts "$work/scripts" --install-location / "$work/component.pkg"
 pkgutil --expand "$work/component.pkg" "$work/expanded"
 python3 - "$work/expanded/PackageInfo" <<'PYTHON'

@@ -244,9 +244,11 @@
 "open_url.test_failed" = "macOS could not open this URL. Check the URL or scheme spelling and verify the target app is installed.";
 "action.open_remote_buddy" = "Open Remote Buddy";
 "action.open_codex" = "Open Codex";
+"action.open_antigravity" = "Open Antigravity";
 "action.open_claude" = "Open Claude";
 "action.open_chatgpt" = "Open ChatGPT";
 "action.open_deepseek_harness" = "Open DeepSeek Harness";
+"action.open_gemini" = "Open Gemini";
 "action.open_workbuddy" = "Open WorkBuddy";
 "action.open_hermes" = "Open Hermes";
 "action.open_wechat" = "Open WeChat";

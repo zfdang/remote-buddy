@@ -155,7 +155,7 @@ struct ButtonActionCatalogTests {
         for action: ButtonAction in [
             .commandRefresh, .nextTab, .previousTab, .commandMinimize, .missionControl, .notificationCenter, .spotlight, .spaceLeft, .spaceRight,
             .lockScreen, .screenshot, .brightnessUp, .brightnessDown,
-            .openDeepSeekHarness, .openWorkBuddy, .openHermes, .openChatGPT, .openVSCode,
+            .openAntigravity, .openDeepSeekHarness, .openGemini, .openWorkBuddy, .openHermes, .openChatGPT, .openVSCode,
             .openGhostty, .openITerm2, .openTerminal, .openFeishu, .openDingTalk,
             .openAppleMusic, .openSpotify, .openFinder,
         ] {
@@ -187,9 +187,13 @@ struct ButtonActionCatalogTests {
     }
 
     @Test func presetApplicationsSupportAlternateBundleIdentifiersAndNewEntries() {
+        #expect(PresetApplication.antigravity.bundleIdentifier == "com.google.antigravity")
         #expect(PresetApplication.deepSeekHarness.bundleIdentifier == "com.deepseek.dsh")
+        #expect(PresetApplication.gemini.bundleIdentifier == "com.google.GeminiMacOS")
         #expect(PresetApplication.workBuddy.bundleIdentifier == "com.tencent.workbuddy.mac")
         #expect(PresetApplication.hermes.bundleIdentifier == "com.nousresearch.hermes")
+        #expect(PresetApplication.antigravity.isInstalled(in: ["com.google.antigravity"]))
+        #expect(PresetApplication.gemini.isInstalled(in: ["com.google.GeminiMacOS"]))
         #expect(PresetApplication.workBuddy.isInstalled(in: ["com.tencent.workbuddy.mac"]))
         #expect(PresetApplication.workBuddy.isInstalled(in: ["com.workbuddy.workbuddy"]))
         #expect(PresetApplication.workBuddy.isInstalled(in: ["com.workbuddy.workbuddy-ai"]))
@@ -199,13 +203,17 @@ struct ButtonActionCatalogTests {
         #expect(PresetApplication.dingTalk.isInstalled(in: ["com.alibaba.DingTalkMac"]))
 
         let installed: Set<String> = [
+            "com.google.antigravity",
             "com.deepseek.dsh",
+            "com.google.GeminiMacOS",
             "com.workbuddy.workbuddy-ai",
             "com.nousresearch.hermes",
             "com.bytedance.macos.feishu",
         ]
         let picker = ButtonAction.pickerActions(installedBundleIdentifiers: installed, current: .disabled)
+        #expect(picker.contains(.openAntigravity))
         #expect(picker.contains(.openDeepSeekHarness))
+        #expect(picker.contains(.openGemini))
         #expect(picker.contains(.openWorkBuddy))
         #expect(picker.contains(.openHermes))
         #expect(picker.contains(.openFeishu))

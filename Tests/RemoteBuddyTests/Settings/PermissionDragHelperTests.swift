@@ -4,8 +4,24 @@ import Foundation
 import Testing
 @testable import RemoteBuddy
 
-@Suite("Permission drag helper")
+@Suite("Permission drag helper", .serialized)
 struct PermissionDragHelperTests {
+    private final class LockedFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Bool
+
+        init(_ value: Bool) {
+            self.value = value
+        }
+
+        func get() -> Bool {
+            lock.withLock { value }
+        }
+
+        func set(_ newValue: Bool) {
+            lock.withLock { value = newValue }
+        }
+    }
     @Test func paneParsesPrivacyPaneIdentifier() {
         #expect(PermissionDragHelperPane(privacyPane: "Privacy_ListenEvent") == .inputMonitoring)
         #expect(PermissionDragHelperPane(privacyPane: "Privacy_Accessibility") == .accessibility)
@@ -118,6 +134,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func localizedCopyIsPopulatedAndFitsHintLabelWidthInBothLanguages() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
 
@@ -156,6 +173,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func cardHitTestConvertsFromSuperviewCoordinatesAndRejectsOutsideCard() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
         let copy = PermissionDragHelperCopy(localization: localization, pane: .inputMonitoring)
@@ -207,6 +225,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func helperHidesWhenSystemSettingsLosesFocusAndRestoresOnReactivation() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
@@ -282,6 +301,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func presentingAlreadyGrantedPaneClosesPreviousHelperSession() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
@@ -319,6 +339,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func fallbackModeTimesOutAndCleansUpTimers() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
@@ -364,6 +385,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func consecutiveDragFailureIsNotOverwrittenByPreviousWaitingCallback() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 200, width: 715, height: 700)
@@ -412,6 +434,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func reopenInFallbackModeRestartsFallbackLifetimeInsteadOfDisablingTimeout() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
@@ -560,6 +583,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func cancelledDragInFallbackModeRestoresFallbackReopenButton() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         var currentTime = Date(timeIntervalSinceReferenceDate: 1_000)
@@ -605,6 +629,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func dualInputMonitoringCopyFitsAndOrdersHelperBeforeMainApp() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
         let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
@@ -671,6 +696,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func dualCardPlacementRespectsTallerHeight() {
+        _ = NSApplication.shared
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
         let dualSize = PermissionDragHelperGeometry.cardSize(forItemCount: 2)
@@ -690,22 +716,20 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func dualInputMonitoringControllerRequiresBothPermissionsAndRestartsHelperOnceAfterDrag() async {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
-        let lock = NSLock()
-        var mainGranted = false
-        var helperReady = false
+        let mainGranted = LockedFlag(false)
+        let helperReady = LockedFlag(false)
         var restartFlags: [Bool] = []
         var grantedCallbackCount = 0
 
         let env = PermissionDragHelperEnvironment(
             now: { Date() },
             isSuppressedEnvironment: { false },
-            isPermissionGranted: { _ in
-                lock.withLock { mainGranted }
-            },
+            isPermissionGranted: { _ in mainGranted.get() },
             windowSnapshot: {
                 PermissionDragHelperWindowSnapshot(
                     target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
@@ -722,8 +746,7 @@ struct PermissionDragHelperTests {
             hidHelperBundleURL: { helperURL },
             checkHIDHelperReady: { restartIfDenied, completion in
                 restartFlags.append(restartIfDenied)
-                let ready = lock.withLock { helperReady }
-                completion(ready)
+                completion(helperReady.get())
             }
         )
         let controller = PermissionDragHelperController(environment: env)
@@ -751,7 +774,7 @@ struct PermissionDragHelperTests {
         controller.handleDragEnded(accepted: true, itemIndex: 0)
         #expect(controller.cardPhase == .checking)
 
-        lock.withLock { helperReady = true }
+        helperReady.set(true)
         controller.pollPermission()
         try? await Task.sleep(for: .milliseconds(50))
 
@@ -761,7 +784,7 @@ struct PermissionDragHelperTests {
         #expect(controller.cardPhase == .idle)
 
         // Subsequent poll does NOT request restart again, and once Remote Buddy is granted it completes.
-        lock.withLock { mainGranted = true }
+        mainGranted.set(true)
         controller.pollPermission()
         try? await Task.sleep(for: .milliseconds(50))
 
@@ -772,6 +795,7 @@ struct PermissionDragHelperTests {
     }
 
     @Test @MainActor func failedHelperDropInFallbackModeKeepsFinderButtonAvailable() {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
@@ -822,7 +846,7 @@ struct PermissionDragHelperTests {
         #expect(scheduledWork.isEmpty)
 
         // Tapping the button in .helperDragFailed reveals the helper in Finder instead of reopening System Settings.
-        controller.performCardReopenButtonClickForTesting()
+        #expect(controller.performCardReopenButtonClickForTesting())
         #expect(revealedURLs == [helperURL])
         #expect(openedSettingsCount == 0)
 
@@ -836,22 +860,22 @@ struct PermissionDragHelperTests {
             work.perform()
         }
         #expect(controller.cardPhase == .fallback)
-        controller.performCardReopenButtonClickForTesting()
+        #expect(controller.performCardReopenButtonClickForTesting())
         #expect(openedSettingsCount == 1)
     }
 
     @Test @MainActor func dualInputMonitoringResetsCheckingToIdleWhenMainAppGrantedFirst() async {
+        _ = NSApplication.shared
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
-        let lock = NSLock()
-        var mainGranted = false
+        let mainGranted = LockedFlag(false)
 
         let env = PermissionDragHelperEnvironment(
             now: { Date() },
             isSuppressedEnvironment: { false },
-            isPermissionGranted: { _ in lock.withLock { mainGranted } },
+            isPermissionGranted: { _ in mainGranted.get() },
             windowSnapshot: {
                 PermissionDragHelperWindowSnapshot(
                     target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
@@ -877,7 +901,7 @@ struct PermissionDragHelperTests {
         #expect(controller.cardPhase == .checking)
 
         // Main app transitions false -> true while helper is still ungranted: reset to .idle to show helperOnly hint.
-        lock.withLock { mainGranted = true }
+        mainGranted.set(true)
         controller.pollPermission()
         try? await Task.sleep(for: .milliseconds(50))
         #expect(controller.cardItemGrantedStates == [false, true])

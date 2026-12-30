@@ -106,8 +106,11 @@ final class PermissionDragHelperController {
         cardView?.phase
     }
 
-    func performCardReopenButtonClickForTesting() {
-        cardView?.reopenButton.performClick(nil)
+    @discardableResult
+    func performCardReopenButtonClickForTesting() -> Bool {
+        guard let button = cardView?.reopenButton else { return false }
+        _ = NSApplication.shared
+        return button.sendAction(button.action, to: button.target)
     }
 
     var cardItemBundleURLs: [URL] {

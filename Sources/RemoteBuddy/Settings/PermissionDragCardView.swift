@@ -220,8 +220,12 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             reopenButton.isHidden = true
         case .helperDragFailed, .fallback:
             let title = newState == .helperDragFailed ? copy.showHelper : copy.reopen
-            reopenButton.title = title
-            reopenButton.toolTip = title
+            if reopenButton.title != title {
+                reopenButton.title = title
+            }
+            if reopenButton.toolTip != title {
+                reopenButton.toolTip = title
+            }
             reopenButton.setAccessibilityLabel(title)
             hintLabel.isHidden = true
             statusLabel.isHidden = true

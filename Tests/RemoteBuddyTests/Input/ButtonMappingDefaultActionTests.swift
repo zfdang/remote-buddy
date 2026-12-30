@@ -167,6 +167,25 @@ struct ButtonMappingDefaultActionTests {
         }
     }
 
+    @Test func g9n9nHomeLongPressCyclesVoiceInputMode() throws {
+        try withSettings { settings in
+            settings.frontmostApplicationBundleIdentifier = { nil }
+            let googleProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+            settings.selectRemoteProfile(googleProfile)
+            #expect(settings.action(for: .home) == .appSwitcher)
+            #expect(settings.configuredAction(for: .home, trigger: .longPress).action == .cycleVoiceInputMode)
+            #expect(settings.defaultAction(for: .home, trigger: .longPress).action == .cycleVoiceInputMode)
+
+            settings.setAction(.missionControl, for: .home, trigger: .longPress)
+            settings.resetBindings()
+            #expect(settings.configuredAction(for: .home, trigger: .longPress).action == .cycleVoiceInputMode)
+
+            let xiaomiProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+            settings.selectRemoteProfile(xiaomiProfile)
+            #expect(settings.configuredAction(for: .home, trigger: .longPress).action == .disabled)
+        }
+    }
+
     @Test func customShortcutSequenceDisablesDefaultHoldRepeatOnRepeatableButtons() throws {
         try withSettings { settings in
             let repeatableButtons: [RemoteButton] = [.up, .down, .left, .right, .power, .volumeUp, .volumeDown]

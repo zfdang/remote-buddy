@@ -65,20 +65,20 @@
     var specs = [
       {
         key: 'arm64',
-        title: english ? 'Mac with Apple Silicon' : 'Apple Silicon 芯片 Mac',
+        title: english ? 'Mac with Apple Silicon' : 'M 系列芯片 Mac',
         subtitle: english
           ? 'For M-series Apple Silicon Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
-          : '适用于 M 系列芯片（Apple Silicon）Mac，包含应用与虚拟麦克风驱动。',
+          : '适用于运行 macOS 14 及以上的 Apple 芯片（M 系列）Mac，内含主程序与虚拟麦克风驱动。',
         archLabel: 'arm64 · .pkg',
         recommended: true,
-        badge: english ? 'M-series · Recommended' : 'M 系列 · 推荐'
+        badge: english ? 'M-series · Recommended' : 'Apple 芯片 · 推荐'
       },
       {
         key: 'intel',
-        title: english ? 'Mac with Intel Processor' : 'Intel 处理器 Mac',
+        title: english ? 'Mac with Intel Processor' : 'Intel 芯片 Mac',
         subtitle: english
           ? 'For Intel-based Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
-          : '适用于运行 macOS 14 及以上的 Intel 芯片 Mac，包含应用与虚拟麦克风驱动。',
+          : '适用于运行 macOS 14 及以上的 Intel 芯片 Mac，内含主程序与虚拟麦克风驱动。',
         archLabel: 'x86_64 · .pkg'
       }
     ];

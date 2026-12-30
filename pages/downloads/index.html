@@ -79,7 +79,7 @@
             <span class="downloads-tag" id="release-tag" hidden></span>
             <span class="platform-sys-badge">macOS 14+</span>
           </div>
-          <p class="platform-panel-summary">macOS 原生应用，安装包内含主程序与 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，安装即用。</p>
+          <p class="platform-panel-summary">原生 Swift / AppKit 构建，安装包内含主程序与 <code>Remote Buddy Mic</code> 虚拟麦克风驱动，安装即用。</p>
         </div>
       </div>
       <a class="text-link platform-panel-guide" href="../faq.html">macOS 安装与常见问题 →</a>
@@ -92,7 +92,7 @@
 
       <div class="download-note" id="macos-gatekeeper-note" style="margin-bottom:20px">
         <strong>macOS 首次安装提示（未公证安装包）：</strong>
-        <p style="margin:6px 0 0">开源安装包未经过 Apple 公证，首次双击若提示“无法验证开发者”或“无法检查恶意软件”，属系统正常提醒。请在访达中<strong>右键安装包选择「打开」</strong>，或前往<strong>「系统设置 → 隐私与安全性」</strong>点击<strong>「仍要打开」</strong>放行（<a class="text-link" href="../faq.html#macos-gatekeeper">查看完整步骤 →</a>）。</p>
+        <p style="margin:6px 0 0">开源安装包未经过 Apple 公证，首次双击若提示“无法验证开发者”或“无法检查恶意软件”，属 macOS Gatekeeper 正常拦截。请在访达中<strong>右键安装包选择「打开」</strong>，或前往<strong>「系统设置 → 隐私与安全性」</strong>点击<strong>「仍要打开」</strong>放行（<a class="text-link" href="../faq.html#macos-gatekeeper">查看完整步骤 →</a>）。</p>
       </div>
 
       <section class="download-card is-wide" id="macos-github-releases">
@@ -119,7 +119,7 @@
             <span class="downloads-tag is-windows" id="windows-release-tag" hidden></span>
             <span class="platform-sys-badge">Windows 10 / 11 · x64<span id="windows-arm64-badge" hidden> · Windows 11 ARM64</span></span>
           </div>
-          <p class="platform-panel-summary">免安装绿色版，解压即用，无需额外安装运行库；语音输入需配合 VB-CABLE 虚拟麦克风使用。</p>
+          <p class="platform-panel-summary">原生 .NET 10 LTS（C# / WPF）免安装绿色版，解压即用，无需额外安装运行库；语音输入需配合 VB-CABLE 虚拟麦克风使用。</p>
         </div>
       </div>
       <a class="text-link platform-panel-guide" href="../faq.html#windows-guide">Windows 安装与常见问题 →</a>
@@ -172,7 +172,7 @@
       <div class="download-note is-windows" style="margin-top:20px">
         <strong>Windows 快速上手提示：</strong>
         <ul>
-          <li><strong>解压后以管理员身份运行：</strong>请完整解压到固定文件夹，右键 <code>RemoteBuddy.App.exe</code> 选择「以管理员身份运行」，以启用按键独占拦截、兼容豆包与腾讯 Chatterfly 等语音工具，并在管理员权限窗口中正常触发快捷键。</li>
+          <li><strong>解压后以管理员身份运行：</strong>请完整解压到固定文件夹，右键 <code>RemoteBuddy.App.exe</code> 选择「以管理员身份运行」，以启用 <code>WUDFHost</code> Frida Gadget 独占按键拦截、支持豆包与腾讯 Chatterfly（USB/IP 虚拟键盘）及向管理员窗口注入快捷键。</li>
           <li><strong>先装 VB-CABLE 驱动并重启：</strong>可在软件内向导一键安装，或解压上方驱动包后以管理员身份运行 <code>VBCABLE_Setup_x64.exe</code>。重启 Windows 后，语音工具通常会自动选用，也可手动选择 <code>CABLE Output (VB-Audio Virtual Cable)</code>。</li>
           <li><strong>详细教程与源码：</strong>完整配置与排障请参阅 <a class="text-link" href="../faq.html#windows-guide">Windows 安装与使用指南 →</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows" target="_blank" rel="noopener">Windows 开源仓库 ↗</a>。</li>
         </ul>

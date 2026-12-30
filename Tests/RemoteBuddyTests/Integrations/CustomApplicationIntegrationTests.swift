@@ -433,21 +433,38 @@ struct CustomApplicationIntegrationTests {
         let window = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let frame = CGRect(x: 100, y: 600, width: 700, height: 48)
         let roles = ["AXGroup", "AXWindow"]
-        let target = CustomIntegrationAccessibilityTarget(
-            role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
-            title: "有问题尽管问", description: "", help: "", placeholder: "Ask anything",
-            context: "", ancestorRoles: roles,
-            normalizedFrame: .from(elementFrame: frame, windowFrame: window)
-        )
-        func best(_ candidates: [KeyboardInjector.AccessibilityTextCandidate]) -> Int? {
-            KeyboardInjector.bestCustomRecordedCandidateIndex(candidates, target: target, windowFrame: window)
+        func recording(role: String = "AXTextArea", identifier: String = "") -> CustomIntegrationAccessibilityTarget {
+            CustomIntegrationAccessibilityTarget(
+                role: role, subrole: "", roleDescription: "", identifier: identifier,
+                title: "有问题尽管问", description: "", help: "", placeholder: "Ask anything",
+                context: "", ancestorRoles: roles,
+                normalizedFrame: .from(elementFrame: frame, windowFrame: window)
+            )
+        }
+        var result = ""
+        func best(_ candidates: [KeyboardInjector.AccessibilityTextCandidate],
+                  target: CustomIntegrationAccessibilityTarget? = nil) -> Int? {
+            KeyboardInjector.bestCustomRecordedCandidateIndex(
+                candidates, target: target ?? recording(), windowFrame: window, diagnose: { result = $0 }
+            )
         }
         let changed = candidate(title: "帮我总结", ancestorRoles: roles, frame: frame.offsetBy(dx: 2, dy: 1))
         let empty = candidate(ancestorRoles: roles, frame: frame)
+        let grown = CGRect(x: 100, y: 528, width: 700, height: 120)
+        #expect(best([candidate(ancestorRoles: roles, frame: grown)]) == 0)
+        #expect(result == "structural")
+        #expect(best([candidate(ancestorRoles: roles, frame: grown.offsetBy(dx: 0, dy: -24))]) == nil)
+        #expect(result == "unmatched")
+        #expect(best([changed], target: recording(identifier: "composer")) == nil)
+        #expect(best([candidate(role: "AXComboBox", ancestorRoles: roles, frame: frame)],
+                     target: recording(role: "AXComboBox")) == nil)
+        #expect(best([candidate(subrole: "AXOther", ancestorRoles: roles, frame: frame)]) == nil)
         #expect(best([changed]) == 0)
         #expect(best([empty]) == 0)
         #expect(best([changed, empty]) == nil)
+        #expect(result == "ambiguous")
         #expect(best([changed, candidate(title: "有问题尽管问", ancestorRoles: roles, frame: frame)]) == 1)
+        #expect(result == "semantic")
         #expect(best([candidate(title: "Search", ancestorRoles: roles, frame: frame)]) == nil)
         #expect(best([candidate(title: "Password", ancestorRoles: roles, frame: frame)]) == nil)
         #expect(best([candidate(ancestorRoles: ["AXToolbar", "AXWindow"], frame: frame)]) == nil)

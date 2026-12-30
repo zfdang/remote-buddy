@@ -120,6 +120,28 @@ extension KeyboardInjector {
         )
     }
 
+    private static let changedPromptScore = 160
+
+    private static func matchesPromptFrame(
+        _ recorded: NormalizedAccessibilityFrame, _ current: NormalizedAccessibilityFrame
+    ) -> Bool {
+        let horizontal = abs(recorded.x - current.x) + abs(recorded.width - current.width)
+        let centerX = abs((recorded.x + recorded.width / 2) - (current.x + current.width / 2))
+        guard centerX < min(recorded.width, current.width) / 2 else { return false }
+
+        let smallHeight = min(recorded.height, current.height)
+        let centerY = abs((recorded.y + recorded.height / 2) - (current.y + current.height / 2))
+        if let distance = recorded.manhattanDistance(to: current), distance < 0.12, centerY < smallHeight / 2 {
+            return true
+        }
+        // A bottom-anchored composer grows upwards. Bound both the size change
+        // and the bottom drift so an adjacent field cannot qualify.
+        let bottomDrift = abs((recorded.y + recorded.height) - (current.y + current.height))
+        return horizontal < 0.06 && bottomDrift < min(0.015, smallHeight / 4)
+            && max(recorded.height, current.height) <= 4 * smallHeight
+            && abs(recorded.height - current.height) <= 0.18
+    }
+
     static func customRecordedCandidateScore(
         _ candidate: AccessibilityTextCandidate,
         target: CustomIntegrationAccessibilityTarget,
@@ -186,13 +208,11 @@ extension KeyboardInjector {
                       customAncestorRoleScore(candidate: candidate.ancestorRoles, target: target.ancestorRoles) >= 60,
                       let recorded = target.normalizedFrame,
                       let current = NormalizedAccessibilityFrame.from(elementFrame: candidate.frame, windowFrame: windowFrame),
-                      let distance = recorded.manhattanDistance(to: current), distance < 0.12,
-                      abs(recorded.x + recorded.width / 2 - current.x - current.width / 2) < min(recorded.width, current.width) / 2,
-                      abs(recorded.y + recorded.height / 2 - current.y - current.height / 2) < min(recorded.height, current.height) / 2
+                      matchesPromptFrame(recorded, current)
                 else { return nil }
                 // Below every semantic match (180) by more than the ambiguity margin (15).
                 // Multiple structural matches tie and are rejected.
-                return 160
+                return changedPromptScore
             }
 
             if !candidate.subrole.isEmpty, candidate.subrole == target.subrole {
@@ -244,16 +264,25 @@ extension KeyboardInjector {
     static func bestCustomRecordedCandidateIndex(
         _ candidates: [AccessibilityTextCandidate],
         target: CustomIntegrationAccessibilityTarget,
-        windowFrame: CGRect?
+        windowFrame: CGRect?,
+        diagnose: (String) -> Void = { _ in }
     ) -> Int? {
         let ranked = candidates.indices.compactMap { index -> (index: Int, score: Int)? in
             customRecordedCandidateScore(candidates[index], target: target, windowFrame: windowFrame)
                 .map { (index, $0) }
         }.sorted { $0.score > $1.score }
-        guard let best = ranked.first else { return nil }
-        if ranked.count > 1 {
-            let minimumMargin = 15
-            guard best.score >= ranked[1].score + minimumMargin else { return nil }
+        guard let best = ranked.first else {
+            diagnose("unmatched")
+            return nil
+        }
+        if ranked.count > 1 && best.score < ranked[1].score + 15 {
+            diagnose("ambiguous")
+            return nil
+        }
+        if !target.hasOwnSemanticFingerprint {
+            diagnose("frame")
+        } else {
+            diagnose(best.score == changedPromptScore ? "structural" : "semantic")
         }
         return best.index
     }
@@ -608,7 +637,10 @@ extension KeyboardInjector {
         guard let bestIndex = bestCustomRecordedCandidateIndex(
             candidates.map(\.snapshot),
             target: target,
-            windowFrame: windowFrame
+            windowFrame: windowFrame,
+            diagnose: { result in
+                AppLogger.shared.write("CUSTOM INTEGRATION match bundle=\(bundleIdentifier) result=\(result) candidates=\(candidates.count)")
+            }
         ) else { return .unavailable }
 
         let match = candidates[bestIndex]

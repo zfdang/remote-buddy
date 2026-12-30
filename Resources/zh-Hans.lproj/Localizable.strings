@@ -1707,7 +1707,7 @@
 "settings.hid_helper.ready" = "已安装并已授权输入监控";
 "settings.hid_helper.checking" = "正在检查按键助手状态…";
 "settings.hid_helper.needs_input_monitoring" = "已安装，待授权输入监控";
-"settings.hid_helper.not_installed" = "未安装，请使用最新安装包（.pkg）重新安装";
+"settings.hid_helper.not_installed" = "未安装，请使用最新安装包（.pkg）重装到内置启动盘（不要选外置硬盘）";
 "settings.hid_helper.unsigned_build" = "当前构建未使用固定签名证书，无法连接按键助手";
 "settings.hid_helper.version_mismatch" = "已安装的按键助手版本与主程序不兼容，请使用最新安装包（.pkg）重新安装";
 "settings.hid_helper.unreachable" = "无法连接到按键助手服务";
@@ -1716,5 +1716,5 @@
 "settings.hid_helper.drag_help" = "点击按钮后，将浮窗中的 Remote Buddy HID Helper 拖进「输入监控」列表并打开开关。授权后会自动生效。";
 "settings.hid_helper.download_installer" = "下载最新安装包（.pkg）";
 "onboarding.recovery.permission.hid_helper_not_ready.title" = "还需要完成按键独占助手设置";
-"onboarding.recovery.permission.hid_helper_not_ready.detail" = "请使用最新 .pkg 安装包安装 Remote Buddy HID Helper，并在「输入监控」中授权，以便稳定接管遥控器按键。";
+"onboarding.recovery.permission.hid_helper_not_ready.detail" = "请使用最新 .pkg 安装包重装到内置启动盘（Macintosh HD，不要选外置硬盘），安装 Remote Buddy HID Helper 后在「输入监控」中授权，以便稳定接管遥控器按键。";
 "onboarding.recovery.permission.hid_helper_not_ready.action" = "设置按键助手";

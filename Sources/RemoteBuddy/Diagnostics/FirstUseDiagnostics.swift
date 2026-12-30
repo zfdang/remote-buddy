@@ -370,6 +370,32 @@ struct FirstUseEvent: Codable, Equatable {
 }
 
 struct FirstUseDiagnosticSnapshot {
+    struct StartupVolumeComponents {
+        let hidHelperInstalled: Bool
+        let launchDaemonInstalled: Bool
+        let microphoneDriverInstalled: Bool
+
+        static func detect() -> Self {
+            detect { FileManager.default.fileExists(atPath: $0) }
+        }
+
+        static func detect(pathExists: (String) -> Bool) -> Self {
+            Self(
+                hidHelperInstalled: pathExists("/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"),
+                launchDaemonInstalled: pathExists("/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist"),
+                microphoneDriverInstalled: pathExists("/Library/Audio/Plug-Ins/HAL/RemoteBuddyMic.driver")
+            )
+        }
+    }
+
+    // Non-sensitive install facts: system components only load from / on the
+    // startup volume, so an external-volume install leaves the wizard stuck.
+    static func installLocation(for bundlePath: String) -> String {
+        if bundlePath.hasPrefix("/Applications/") { return "startup_volume" }
+        if bundlePath.hasPrefix("/Volumes/") { return "external_volume" }
+        return "other"
+    }
+
     let appVersion: String
     let appBuild: String
     let systemMajorVersion: Int
@@ -391,6 +417,8 @@ struct FirstUseDiagnosticSnapshot {
     var g9n9nBluetoothLogRecoveryEnabled = false
     var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus = .unknown
     var btleServerLogRedactedObserved = false
+    var installLocation: String = FirstUseDiagnosticSnapshot.installLocation(for: Bundle.main.bundleURL.path)
+    var startupVolumeComponents: StartupVolumeComponents = .detect()
     let generatedAt = Date()
 
     var onboardingVoiceKeyPolicy: String {
@@ -413,10 +441,14 @@ struct FirstUseDiagnosticSnapshot {
         let capabilities = context.capabilities
         var lines = [
             "RemoteBuddy first-use diagnostics",
-            "diagnostic_schema=3",
+            "diagnostic_schema=4",
             "generated_at=\(Self.timestamp(generatedAt))",
             "app_version=\(appVersion)",
             "app_build=\(appBuild)",
+            "install_location=\(installLocation)",
+            "startup_hid_helper_installed=\(startupVolumeComponents.hidHelperInstalled)",
+            "startup_hid_launchd_daemon_installed=\(startupVolumeComponents.launchDaemonInstalled)",
+            "startup_microphone_driver_installed=\(startupVolumeComponents.microphoneDriverInstalled)",
             "bundle_id=\(Bundle.main.bundleIdentifier ?? "unknown")",
             "process_id=\(ProcessInfo.processInfo.processIdentifier)",
             "process_architecture=\(Self.architecture)",

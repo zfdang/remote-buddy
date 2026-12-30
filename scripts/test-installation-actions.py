@@ -205,6 +205,21 @@ class InstallationActionsTests(unittest.TestCase):
         self.assertFalse((self.root / 'Library/Logs/RemoteBuddy').exists())
         self.assertFalse((self.root / 'Library/Preferences/com.zfdang.remote-buddy.plist').exists())
 
+    def test_preinstall_refuses_external_volume_and_allows_startup_volume(self):
+        staging = self.root / 'startup-volume'; staging.mkdir()
+        for source in [self.library, SCRIPTS / 'driver-package/preinstall']:
+            shutil.copy2(source, staging / source.name)
+        for target in ['/Volumes/External HD', '/Volumes/External HD/']:
+            with self.subTest(target=target):
+                result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', target],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('startup disk', result.stderr)
+                self.assertIn('external volume', result.stderr)
+        result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', '/'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_preinstall_refuses_foreign_app_or_driver_before_overwriting(self):
         staging = self.root / 'package-scripts'; staging.mkdir()
         for source in [self.library, SCRIPTS / 'driver-package/preinstall']:

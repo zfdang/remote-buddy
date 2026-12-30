@@ -1705,7 +1705,7 @@
 "settings.hid_helper.ready" = "Installed and authorized for Input Monitoring";
 "settings.hid_helper.checking" = "Checking Remote Buddy HID Helper status…";
 "settings.hid_helper.needs_input_monitoring" = "Installed; waiting for Input Monitoring permission";
-"settings.hid_helper.not_installed" = "Not installed; reinstall with the latest .pkg installer";
+"settings.hid_helper.not_installed" = "Not installed; reinstall with the latest .pkg on the built-in startup disk (not an external volume)";
 "settings.hid_helper.unsigned_build" = "Current build is not signed with the pinned certificate";
 "settings.hid_helper.version_mismatch" = "Installed helper protocol version does not match the app; reinstall with the latest .pkg installer";
 "settings.hid_helper.unreachable" = "Unable to connect to Remote Buddy HID Helper";
@@ -1714,5 +1714,5 @@
 "settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on. It restarts automatically once granted.";
 "settings.hid_helper.download_installer" = "Download Latest Installer (.pkg)";
 "onboarding.recovery.permission.hid_helper_not_ready.title" = "Remote Buddy HID Helper still needs setup";
-"onboarding.recovery.permission.hid_helper_not_ready.detail" = "Install Remote Buddy HID Helper with the latest .pkg installer and grant it Input Monitoring permission so remote buttons can be captured reliably.";
+"onboarding.recovery.permission.hid_helper_not_ready.detail" = "Reinstall with the latest .pkg on the built-in startup disk (Macintosh HD, not an external volume), then grant Remote Buddy HID Helper Input Monitoring permission so remote buttons can be captured reliably.";
 "onboarding.recovery.permission.hid_helper_not_ready.action" = "Set Up HID Helper";

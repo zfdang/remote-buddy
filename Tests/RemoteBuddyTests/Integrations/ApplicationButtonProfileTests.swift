@@ -800,6 +800,35 @@ struct ApplicationButtonProfileTests {
         sendRC003(usage: nil)
     }
 
+    @Test func globalBadgeTracksBrowserOverridesOnlyOnSelectedRemote() {
+        let (settings, _) = makeSettings()
+        settings.frontmostApplicationBundleIdentifier = { nil }
+        let other = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let google = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(google)
+        #expect(settings.hasApplicationOverride(for: .youtube))
+        settings.selectRemoteProfile(other)
+        #expect(!settings.hasApplicationOverride(for: .youtube))
+        settings.selectRemoteProfile(google)
+        settings.removeApplicationButtonProfile(bundleID: GoogleRemoteShared.defaultSafariBundleID)
+        #expect(settings.hasApplicationOverride(for: .youtube))
+        settings.removeApplicationButtonProfile(bundleID: GoogleRemoteShared.defaultChromeBundleID)
+        #expect(!settings.hasApplicationOverride(for: .youtube))
+
+        settings.addApplicationButtonProfile(bundleID: claude, name: "Claude")
+        #expect(!settings.hasApplicationOverride(for: .youtube))
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .commandUndo, shortcut: nil),
+            bundleID: claude, button: .youtube, trigger: .doubleClick
+        )
+        #expect(settings.hasApplicationOverride(for: .youtube))
+        settings.setApplicationScopedAction(
+            settings.configuredBaseAction(for: .youtube, trigger: .doubleClick),
+            bundleID: claude, button: .youtube, trigger: .doubleClick
+        )
+        #expect(!settings.hasApplicationOverride(for: .youtube))
+    }
+
     @Test func newChromecastRemoteSeedsDefaultBrowserMappingsAndResolvesAtRuntime() throws {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete

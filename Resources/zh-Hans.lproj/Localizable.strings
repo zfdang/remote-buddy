@@ -1439,6 +1439,7 @@
 // 按应用独立按键配置作用域
 "button_mapping.app_scope.title" = "映射范围";
 "button_mapping.app_scope.all_apps" = "全局映射";
+"button_mapping.app_scope.override_help" = "部分应用为此按键设置了专属映射，会覆盖对应的全局映射。";
 "button_mapping.app_scope.all_apps_hint" = "应用未单独设置的按键，都会沿用这只遥控器的全局映射。";
 "button_mapping.app_scope.add" = "添加应用";
 "button_mapping.app_scope.choose_other" = "选择其他应用…";

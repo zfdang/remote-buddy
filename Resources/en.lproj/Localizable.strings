@@ -1437,6 +1437,7 @@
 // Per-application button mapping scope
 "button_mapping.app_scope.title" = "Mapping Scope";
 "button_mapping.app_scope.all_apps" = "Global Mapping";
+"button_mapping.app_scope.override_help" = "Some apps override the global mapping for this button.";
 "button_mapping.app_scope.all_apps_hint" = "Apps use this remote’s global mapping for any buttons they don’t override.";
 "button_mapping.app_scope.add" = "Add Application";
 "button_mapping.app_scope.choose_other" = "Choose Application…";

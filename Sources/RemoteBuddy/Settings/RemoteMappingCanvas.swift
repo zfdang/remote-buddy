@@ -47,6 +47,21 @@ enum RemoteMappingLayout {
     }
 }
 
+struct MappingOverrideBadge: View {
+    @EnvironmentObject private var localization: LocalizationStore
+
+    var body: some View {
+        let hint = localization.text("button_mapping.app_scope.override_help")
+        Image(systemName: "square.2.layers.3d")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.orange)
+            .frame(width: 18, height: 16)
+            .contentShape(Rectangle())
+            .help(hint)
+            .accessibilityLabel(hint)
+    }
+}
+
 struct RemoteMappingCanvas: View {
     @EnvironmentObject private var localization: LocalizationStore
     @Environment(\.colorScheme) private var colorScheme
@@ -60,6 +75,7 @@ struct RemoteMappingCanvas: View {
     let onEdit: (RemoteButton, ButtonTrigger) -> Void
     var onVoiceSettings: () -> Void = {}
     var remoteModel: RemoteModel = .rc003
+    var showsGlobalOverrideBadge: (RemoteButton) -> Bool = { _ in false }
     var isOverridden: ((RemoteButton, ButtonTrigger) -> Bool)? = nil
     private var layout: RemoteMappingLayoutSpec { RemoteCatalog.mappingLayout(for: remoteModel) }
     private var placements: [RemoteMappingPlacement] { layout.placements }
@@ -206,7 +222,9 @@ struct RemoteMappingCanvas: View {
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if hasOverride {
+                if showsGlobalOverrideBadge(button) {
+                    MappingOverrideBadge()
+                } else if hasOverride {
                     Circle()
                         .fill(Color.orange)
                         .frame(width: 7, height: 7)

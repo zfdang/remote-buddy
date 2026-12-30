@@ -47,17 +47,338 @@ enum RemoteMappingLayout {
     }
 }
 
+enum InstantTooltipLayout {
+    static func frame(
+        anchor: CGRect,
+        contentSize: CGSize,
+        visibleFrame: CGRect,
+        gap: CGFloat = 6,
+        margin: CGFloat = 8
+    ) -> CGRect {
+        let safeFrame = visibleFrame.insetBy(dx: margin, dy: margin)
+        let preferredX = anchor.midX - contentSize.width / 2
+        let minX = safeFrame.minX
+        let maxX = max(minX, safeFrame.maxX - contentSize.width)
+        let originX = min(max(preferredX, minX), maxX)
+
+        let aboveY = anchor.maxY + gap
+        let belowY = anchor.minY - gap - contentSize.height
+        let preferredY = aboveY + contentSize.height <= safeFrame.maxY ? aboveY : belowY
+        let minY = safeFrame.minY
+        let maxY = max(minY, safeFrame.maxY - contentSize.height)
+        let originY = min(max(preferredY, minY), maxY)
+
+        return CGRect(origin: CGPoint(x: originX, y: originY), size: contentSize)
+    }
+}
+
+@MainActor
+private final class InstantHoverTooltipPanel: NSPanel {
+    private let effectView = NSVisualEffectView()
+    private let label = NSTextField(wrappingLabelWithString: "")
+
+    init() {
+        super.init(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        ignoresMouseEvents = true
+        isFloatingPanel = true
+        hidesOnDeactivate = true
+        level = .popUpMenu
+        collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+
+        effectView.material = .popover
+        effectView.blendingMode = .withinWindow
+        effectView.state = .active
+        effectView.wantsLayer = true
+        effectView.layer?.cornerRadius = 6
+        effectView.layer?.masksToBounds = true
+        effectView.layer?.borderWidth = 1
+        effectView.layer?.borderColor = NSColor.separatorColor.cgColor
+
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .labelColor
+        label.lineBreakMode = .byWordWrapping
+        label.preferredMaxLayoutWidth = 260
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        effectView.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 9),
+            label.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -9),
+            label.topAnchor.constraint(equalTo: effectView.topAnchor, constant: 5),
+            label.bottomAnchor.constraint(equalTo: effectView.bottomAnchor, constant: -5),
+        ])
+
+        contentView = effectView
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    func update(text: String, appearance: NSAppearance) -> CGSize {
+        self.appearance = appearance
+        effectView.appearance = appearance
+        effectView.layer?.borderColor = NSColor.separatorColor.cgColor
+        label.stringValue = text
+        effectView.layoutSubtreeIfNeeded()
+        return effectView.fittingSize
+    }
+}
+
+@MainActor
+private final class InstantHoverTooltipController {
+    static let shared = InstantHoverTooltipController()
+
+    private let panel = InstantHoverTooltipPanel()
+    private weak var activeOwner: InstantHoverTooltipNSView?
+    private weak var activeParentWindow: NSWindow?
+    private var pendingShowWorkItem: DispatchWorkItem?
+    private weak var pendingOwner: InstantHoverTooltipNSView?
+
+    private init() {}
+
+    func scheduleShow(
+        owner: InstantHoverTooltipNSView,
+        text: String,
+        delay: TimeInterval
+    ) {
+        cancelPending(for: owner)
+        pendingOwner = owner
+        let workItem = DispatchWorkItem { [weak self, weak owner] in
+            MainActor.assumeIsolated {
+                guard let self, let owner, self.pendingOwner === owner else { return }
+                self.pendingShowWorkItem = nil
+                self.pendingOwner = nil
+                self.showNow(owner: owner, text: text)
+            }
+        }
+        pendingShowWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    func updateIfActive(owner: InstantHoverTooltipNSView, text: String) {
+        if activeOwner === owner {
+            showNow(owner: owner, text: text)
+        } else if pendingOwner === owner {
+            scheduleShow(owner: owner, text: text, delay: MappingOverrideBadge.hoverDelay)
+        }
+    }
+
+    func hide(for owner: InstantHoverTooltipNSView) {
+        cancelPending(for: owner)
+        guard activeOwner === owner else { return }
+        if let parent = activeParentWindow {
+            parent.removeChildWindow(panel)
+        }
+        panel.orderOut(nil)
+        activeOwner = nil
+        activeParentWindow = nil
+    }
+
+    private func cancelPending(for owner: InstantHoverTooltipNSView) {
+        guard pendingOwner === owner else { return }
+        pendingShowWorkItem?.cancel()
+        pendingShowWorkItem = nil
+        pendingOwner = nil
+    }
+
+    private func showNow(owner: InstantHoverTooltipNSView, text: String) {
+        guard let parentWindow = owner.window,
+              parentWindow.isVisible,
+              parentWindow.isKeyWindow,
+              !text.isEmpty
+        else {
+            hide(for: owner)
+            return
+        }
+
+        if let previousParent = activeParentWindow, previousParent !== parentWindow {
+            previousParent.removeChildWindow(panel)
+        }
+
+        let contentSize = panel.update(text: text, appearance: parentWindow.effectiveAppearance)
+        let anchorInWindow = owner.convert(owner.bounds, to: nil)
+        let anchorInScreen = parentWindow.convertToScreen(anchorInWindow)
+        let visibleFrame = (parentWindow.screen ?? NSScreen.main)?.visibleFrame
+            ?? anchorInScreen.insetBy(dx: -400, dy: -400)
+        let frame = InstantTooltipLayout.frame(
+            anchor: anchorInScreen,
+            contentSize: contentSize,
+            visibleFrame: visibleFrame
+        )
+        panel.setFrame(frame, display: true)
+
+        if panel.parent !== parentWindow {
+            parentWindow.addChildWindow(panel, ordered: .above)
+        }
+        panel.orderFront(nil)
+        activeOwner = owner
+        activeParentWindow = parentWindow
+    }
+}
+
+@MainActor
+private final class InstantHoverTooltipNSView: NSView {
+    var tooltipText: String = "" {
+        didSet {
+            guard tooltipText != oldValue, isHovered else { return }
+            InstantHoverTooltipController.shared.updateIfActive(owner: self, text: tooltipText)
+        }
+    }
+    var hoverDelay: TimeInterval = MappingOverrideBadge.hoverDelay
+    var onHoverChanged: ((Bool) -> Void)?
+
+    private var trackingArea: NSTrackingArea?
+    private var isHovered = false
+    private weak var observedWindow: NSWindow?
+    private var windowObservers: [NSObjectProtocol] = []
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        onHoverChanged?(true)
+        InstantHoverTooltipController.shared.scheduleShow(
+            owner: self,
+            text: tooltipText,
+            delay: hoverDelay
+        )
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        dismissHover()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow !== observedWindow {
+            detachWindowObservers()
+            dismissHover()
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        attachWindowObservers(to: window)
+    }
+
+    func dismantle() {
+        detachWindowObservers()
+        dismissHover()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+            self.trackingArea = nil
+        }
+    }
+
+    private func dismissHover() {
+        if isHovered {
+            isHovered = false
+            onHoverChanged?(false)
+        }
+        InstantHoverTooltipController.shared.hide(for: self)
+    }
+
+    private func attachWindowObservers(to newWindow: NSWindow?) {
+        guard let newWindow, observedWindow !== newWindow else { return }
+        observedWindow = newWindow
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSWindow.didResignKeyNotification,
+            NSWindow.willCloseNotification,
+            NSWindow.didMoveNotification,
+        ]
+        windowObservers = names.map { name in
+            center.addObserver(forName: name, object: newWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.dismissHover()
+                }
+            }
+        }
+    }
+
+    private func detachWindowObservers() {
+        let center = NotificationCenter.default
+        for observer in windowObservers {
+            center.removeObserver(observer)
+        }
+        windowObservers.removeAll()
+        observedWindow = nil
+    }
+}
+
+private struct InstantHoverTooltipAnchor: NSViewRepresentable {
+    let text: String
+    let delay: TimeInterval
+    let onHoverChanged: (Bool) -> Void
+
+    func makeNSView(context: Context) -> InstantHoverTooltipNSView {
+        let view = InstantHoverTooltipNSView()
+        view.tooltipText = text
+        view.hoverDelay = delay
+        view.onHoverChanged = onHoverChanged
+        return view
+    }
+
+    func updateNSView(_ nsView: InstantHoverTooltipNSView, context: Context) {
+        nsView.tooltipText = text
+        nsView.hoverDelay = delay
+        nsView.onHoverChanged = onHoverChanged
+    }
+
+    static func dismantleNSView(_ nsView: InstantHoverTooltipNSView, coordinator: ()) {
+        nsView.dismantle()
+    }
+}
+
 struct MappingOverrideBadge: View {
+    static let iconFrameSize = CGSize(width: 24, height: 16)
+    static let hitTargetSize = CGSize(width: 26, height: 24)
+    static let hoverDelay: TimeInterval = 0.05
+
     @EnvironmentObject private var localization: LocalizationStore
+    @State private var isHovered = false
 
     var body: some View {
         let hint = localization.text("button_mapping.app_scope.override_help")
         Image(systemName: "square.2.layers.3d")
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.orange)
-            .frame(width: 18, height: 16)
-            .contentShape(Rectangle())
-            .help(hint)
+            .frame(width: Self.iconFrameSize.width, height: Self.iconFrameSize.height)
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.orange.opacity(isHovered ? 0.14 : 0))
+                    .frame(width: Self.hitTargetSize.width, height: Self.hitTargetSize.height)
+                    .overlay {
+                        InstantHoverTooltipAnchor(
+                            text: hint,
+                            delay: Self.hoverDelay,
+                            onHoverChanged: { isHovered = $0 }
+                        )
+                    }
+            }
             .accessibilityLabel(hint)
     }
 }

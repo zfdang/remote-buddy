@@ -829,6 +829,46 @@ struct ApplicationButtonProfileTests {
         #expect(!settings.hasApplicationOverride(for: .youtube))
     }
 
+    @Test func overrideBadgeTooltipLayoutAndLegendStrings() throws {
+        let visible = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let content = CGSize(width: 240, height: 40)
+
+        let centeredAnchor = CGRect(x: 500, y: 300, width: 26, height: 24)
+        let above = InstantTooltipLayout.frame(anchor: centeredAnchor, contentSize: content, visibleFrame: visible)
+        #expect(above.minX == 393)
+        #expect(above.minY == 330)
+        #expect(above.size == content)
+
+        let topAnchor = CGRect(x: 500, y: 760, width: 26, height: 24)
+        let below = InstantTooltipLayout.frame(anchor: topAnchor, contentSize: content, visibleFrame: visible)
+        #expect(below.maxY == 754)
+
+        let leftAnchor = CGRect(x: 2, y: 300, width: 26, height: 24)
+        let clampedLeft = InstantTooltipLayout.frame(anchor: leftAnchor, contentSize: content, visibleFrame: visible)
+        #expect(clampedLeft.minX == 8)
+
+        let rightAnchor = CGRect(x: 1170, y: 300, width: 26, height: 24)
+        let clampedRight = InstantTooltipLayout.frame(anchor: rightAnchor, contentSize: content, visibleFrame: visible)
+        #expect(clampedRight.maxX == 1192)
+
+        #expect(MappingOverrideBadge.hitTargetSize.width >= 24)
+        #expect(MappingOverrideBadge.hitTargetSize.height >= 22)
+        #expect(MappingOverrideBadge.hoverDelay <= 0.1)
+
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for locale in ["en.lproj", "zh-Hans.lproj"] {
+            let url = repoRoot.appendingPathComponent("Resources/\(locale)/Localizable.strings")
+            let strings = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            #expect(!(strings["button_mapping.app_scope.override_legend_prefix"] ?? "").isEmpty)
+            #expect(!(strings["button_mapping.app_scope.override_legend_suffix"] ?? "").isEmpty)
+            #expect(!(strings["button_mapping.app_scope.override_help"] ?? "").isEmpty)
+        }
+    }
+
     @Test func newChromecastRemoteSeedsDefaultBrowserMappingsAndResolvesAtRuntime() throws {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete

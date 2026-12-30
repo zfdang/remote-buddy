@@ -37,17 +37,10 @@ chmod 755 "$work/scripts/hid-helper-postinstall"
 chmod 644 "$work/scripts/installation-common.sh"
 # Disable bundle relocation: always update the canonical /Applications copy.
 pkgbuild --analyze --root "$work/payload" "$work/components.plist"
-python3 - "$work/components.plist" <<'PY'
-import plistlib, sys
-path = sys.argv[1]
-with open(path, 'rb') as f:
-    components = plistlib.load(f)
-for component in components:
-    component['BundleIsRelocatable'] = False
-    component['BundleOverwriteAction'] = 'upgrade'
-with open(path, 'wb') as f:
-    plistlib.dump(components, f)
-PY
+python3 "$root/scripts/configure-component-plist.py" "$work/components.plist" \
+    --require-bundle com.zfdang.remote-buddy \
+    --require-bundle com.zfdang.remote-buddy.mic \
+    --require-bundle com.zfdang.remote-buddy.hid-helper
 pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --identifier com.zfdang.remote-buddy.installer --version "$RELEASE_PACKAGE_VERSION" \
     --min-os-version 14.0 --compression latest \

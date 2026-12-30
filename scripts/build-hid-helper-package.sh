@@ -27,17 +27,8 @@ cp "$root/scripts/installation-common.sh" "$work/scripts/installation-common.sh"
 chmod 755 "$work/scripts/preinstall" "$work/scripts/postinstall"
 chmod 644 "$work/scripts/installation-common.sh"
 pkgbuild --analyze --root "$work/payload" "$work/components.plist"
-python3 - "$work/components.plist" <<'PY'
-import plistlib, sys
-path = sys.argv[1]
-with open(path, 'rb') as f:
-    components = plistlib.load(f)
-for component in components:
-    component['BundleIsRelocatable'] = False
-    component['BundleOverwriteAction'] = 'upgrade'
-with open(path, 'wb') as f:
-    plistlib.dump(components, f)
-PY
+python3 "$root/scripts/configure-component-plist.py" "$work/components.plist" \
+    --require-bundle com.zfdang.remote-buddy.hid-helper
 pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --identifier com.zfdang.remote-buddy.hid-helper.installer \
     --version "$version" --min-os-version 14.0 --compression latest \
@@ -51,6 +42,11 @@ from xml.etree import ElementTree
 info = ElementTree.parse(sys.argv[1]).getroot()
 if info.get('relocatable') != 'false' or info.findall('.//relocate/bundle'):
     sys.exit('HID helper bundle must install at its fixed location')
+if info.findall('./bundle-version/bundle'):
+    sys.exit('HID helper bundle must not be version-gated')
+upgrade_ids = {b.get('id') for b in info.findall('./upgrade-bundle/bundle')}
+if 'com.zfdang.remote-buddy.hid-helper' not in upgrade_ids:
+    sys.exit('HID helper bundle must be atomically replaced on every install')
 PYTHON
 "$root/scripts/build-installer-product.sh" "$work/component.pkg" "$root/dist/RemoteBuddy-HID-Helper.pkg"
 echo 'Built unsigned, unnotarized experimental HID helper installer PKG.'

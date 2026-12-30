@@ -8,6 +8,7 @@ enum RemoteCatalog {
         GoogleStreamerGY3LEDescriptor.descriptor,
         T1RemoteDescriptor.descriptor,
         G10SProBTDescriptor.descriptor,
+        OnnVoiceRemoteDescriptor.descriptor,
         UnknownRemoteDescriptor.descriptor,
     ]
 
@@ -21,6 +22,7 @@ enum RemoteCatalog {
         .g10sProBT: G10SProBTDescriptor.descriptor,
         .xiaomi: XiaomiRemoteDescriptor.rc003,
         .googleStreamerGY3LE: GoogleStreamerGY3LEDescriptor.descriptor,
+        .onnVoiceRemote: OnnVoiceRemoteDescriptor.descriptor,
     ]
 
     private static let descriptorsByControlSource: [OnboardingControlSource: RemoteDescriptor] = [
@@ -29,6 +31,7 @@ enum RemoteCatalog {
         .g10sProBT: G10SProBTDescriptor.descriptor,
         .chromecastRemote: ChromecastG9N9NDescriptor.descriptor,
         .googleStreamerRemote: GoogleStreamerGY3LEDescriptor.descriptor,
+        .onnVoiceRemote: OnnVoiceRemoteDescriptor.descriptor,
     ]
 
     static func descriptor(for model: RemoteModel) -> RemoteDescriptor {
@@ -152,6 +155,11 @@ enum RemoteCatalog {
             matchesCandidateName: { T1RemoteProtocol.isCandidateName($0) }
         ),
         RemoteBluetoothAdmissionRule(
+            family: .onnVoiceRemote,
+            defaultRecognizedName: "TV BLE Remote",
+            matchesCandidateName: { OnnVoiceRemoteProtocol.isCandidateName($0) }
+        ),
+        RemoteBluetoothAdmissionRule(
             family: .xiaomi,
             defaultRecognizedName: "小米蓝牙语音遥控器",
             matchesCandidateName: { XiaomiVoiceRemoteNameMatcher.matches($0) }
@@ -180,6 +188,7 @@ enum RemoteCatalog {
             .googleATVV: GoogleATVVHIDAdapter(),
             .t1Remote: T1RemoteHIDAdapter(),
             .g10sProBT: G10SProBTHIDAdapter(),
+            .onnVoiceRemote: OnnVoiceRemoteHIDAdapter(),
         ]
     }
 

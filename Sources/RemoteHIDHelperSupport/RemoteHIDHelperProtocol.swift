@@ -53,6 +53,7 @@ public enum RemoteHIDHelper {
         (0x2717, 0x32B8), // Xiaomi RC001 / RC003
         (0x18D1, 0x9450), // Google G9N9N
         (0x18D1, 0x9451), // Google Streamer GY3LE
+        (0x1D5A, 0xC081), // Onn Voice Remote (TV BLE Remote)
     ]
 
     public struct PingResponse: Codable, Sendable, Equatable {

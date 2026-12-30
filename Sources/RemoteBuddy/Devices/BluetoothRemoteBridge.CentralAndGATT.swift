@@ -715,6 +715,11 @@ extension BluetoothRemoteBridge {
                     "BLE PNP G10S read_failed " + AppLogger.errorFields(error)
                 )
                 failInitialization(LocalizedMessage("g10s.remote.unconfirmed_identity"))
+            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .onnVoiceRemote {
+                AppLogger.shared.write(
+                    "BLE PNP Onn read_failed " + AppLogger.errorFields(error)
+                )
+                failInitialization(LocalizedMessage("onn.remote.unconfirmed_identity"))
             } else if characteristic.uuid == pnpIDUUID, candidateFamily == .t1Remote {
                 AppLogger.shared.write(
                     "BLE PNP T1 read_failed " + AppLogger.errorFields(error)
@@ -773,10 +778,23 @@ extension BluetoothRemoteBridge {
                 identifiedModel = .g10sProBT
                 delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .g10sProBT)
                 finishInitializationIfReady(generation: generation)
+            } else if enabledFamilies.contains(.onnVoiceRemote),
+                      candidateFamily == .onnVoiceRemote || reportedHIDIdentity == .onnVoiceRemote {
+                guard let identity = reportedHIDIdentity,
+                      onnReadiness.acceptIdentity(identity) else {
+                    AppLogger.shared.write("BLE PNP Onn identity_rejected")
+                    failInitialization(LocalizedMessage("onn.remote.unconfirmed_identity"))
+                    return
+                }
+                candidateFamily = .onnVoiceRemote
+                identifiedModel = .onnVoiceRemote
+                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .onnVoiceRemote)
+                finishInitializationIfReady(generation: generation)
             } else if enabledFamilies.contains(.t1Remote),
                       candidateFamily == .t1Remote ||
                           (reportedHIDIdentity == .t1Remote &&
                               candidateFamily != .g10sProBT &&
+                              candidateFamily != .onnVoiceRemote &&
                               !G10SProBTProtocol.isCandidateName(peripheral.name)) {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
                     $0.bluetoothIdentifier == peripheral.identifier
@@ -882,6 +900,14 @@ extension BluetoothRemoteBridge {
             if candidateFamily == .g10sProBT {
                 AppLogger.shared.write(
                     "BLE MODEL G10S observed modelNumber=\(normalizedModelNumber)"
+                )
+                modelFormatResolved = true
+                finishInitializationIfReady(generation: generation)
+                return
+            }
+            if candidateFamily == .onnVoiceRemote {
+                AppLogger.shared.write(
+                    "BLE MODEL Onn observed modelNumber=\(normalizedModelNumber)"
                 )
                 modelFormatResolved = true
                 finishInitializationIfReady(generation: generation)

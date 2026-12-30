@@ -6,6 +6,7 @@ enum RemoteSetupDevice: String, CaseIterable, Identifiable {
     case xiaomi
     case t1Remote
     case googleStreamerGY3LE
+    case onnVoiceRemote
     case siriRemote
 
     var id: String { rawValue }

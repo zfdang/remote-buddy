@@ -471,7 +471,9 @@ extension OnboardingView {
             return "onboarding.voice_test.audio_interrupted"
         }
         if failure == .voiceSessionNotEnded,
-           settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
+           settings.onboardingControlSource == .t1Remote ||
+            settings.onboardingControlSource == .g10sProBT ||
+            settings.onboardingControlSource == .onnVoiceRemote {
             return "onboarding.recovery.voice.session_not_ended.t1_title"
         }
         return "onboarding.recovery.\(failure.rawValue).title"
@@ -570,7 +572,9 @@ extension OnboardingView {
 
     private func recoveryVoiceGestureInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
         let loc = overrideLocalization ?? localization
-        if settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
+        if settings.onboardingControlSource == .t1Remote ||
+            settings.onboardingControlSource == .g10sProBT ||
+            settings.onboardingControlSource == .onnVoiceRemote {
             return loc.text("onboarding.recovery.voice.gesture.t1")
         }
         switch effectivePreferredGesture {
@@ -583,7 +587,9 @@ extension OnboardingView {
 
     func recoveryVoiceFinishInstruction(using overrideLocalization: LocalizationStore? = nil) -> String {
         let loc = overrideLocalization ?? localization
-        if settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
+        if settings.onboardingControlSource == .t1Remote ||
+            settings.onboardingControlSource == .g10sProBT ||
+            settings.onboardingControlSource == .onnVoiceRemote {
             return loc.text("onboarding.recovery.voice.finish.toggle")
         }
         switch effectivePreferredGesture {
@@ -596,7 +602,7 @@ extension OnboardingView {
 
     static func remoteNotFoundRecoveryDetailKey(for source: OnboardingControlSource) -> String {
         switch source {
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .onnVoiceRemote:
             return "onboarding.recovery.remote.not_found.physical_detail"
         case .unselected:
             return "onboarding.recovery.remote.not_found.detail"

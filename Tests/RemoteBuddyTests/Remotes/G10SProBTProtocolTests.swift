@@ -430,6 +430,7 @@ struct G10SProBTProtocolTests {
             .xiaomi,
             .t1Remote,
             .googleStreamerGY3LE,
+            .onnVoiceRemote,
             .siriRemote,
         ])
     }

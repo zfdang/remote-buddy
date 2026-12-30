@@ -127,6 +127,7 @@ final class BluetoothRemoteBridge: NSObject {
     var googleReadiness = G9N9NReadiness()
     var t1Readiness = T1RemoteReadiness()
     var g10Readiness = G10SProBTReadiness()
+    var onnReadiness = OnnVoiceRemoteReadiness()
     var g10VoiceSearchFallback: ScheduledOperation?
     var g10UnpairedVoiceSignalAt: TimeInterval?
     var voiceSessionGeneration: UInt64 = 0

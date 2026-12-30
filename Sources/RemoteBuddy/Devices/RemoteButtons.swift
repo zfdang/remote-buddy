@@ -83,6 +83,13 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
     case pageUp = "page_up"
     case pageDown = "page_down"
     case delete = "delete"
+    /// Onn Voice Remote (1D5A:C081) 专有按键。
+    case bookmark
+    case settings
+    case channelUp = "channel_up"
+    case channelDown = "channel_down"
+    case disneyPlus = "disney_plus"
+    case hboMax = "hbo_max"
 
     /// Buttons physically present on the Xiaomi RC001/RC003 layout.
     static let xiaomiCases: [RemoteButton] = [
@@ -240,6 +247,13 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .pageUp: return 0x1006
         case .pageDown: return 0x1007
         case .delete: return 0x1008
+        // Reserved values: decoded by the Onn Voice Remote adapter, never by Xiaomi discovery.
+        case .bookmark: return 0x1009
+        case .settings: return 0x100A
+        case .channelUp: return 0x100B
+        case .channelDown: return 0x100C
+        case .disneyPlus: return 0x100D
+        case .hboMax: return 0x100E
         }
     }
 
@@ -267,6 +281,12 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .pageUp: return localization.text("remote.button.short.page_up")
         case .pageDown: return localization.text("remote.button.short.page_down")
         case .delete: return localization.text("remote.button.short.delete")
+        case .bookmark: return localization.text("remote.button.short.bookmark")
+        case .settings: return localization.text("remote.button.short.settings")
+        case .channelUp: return localization.text("remote.button.short.channel_up")
+        case .channelDown: return localization.text("remote.button.short.channel_down")
+        case .disneyPlus: return "Disney+"
+        case .hboMax: return "HBO Max"
         }
     }
 
@@ -294,11 +314,21 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         case .pageUp: return localization.text("remote.button.full.page_up")
         case .pageDown: return localization.text("remote.button.full.page_down")
         case .delete: return localization.text("remote.button.full.delete")
+        case .bookmark: return localization.text("remote.button.full.bookmark")
+        case .settings: return localization.text("remote.button.full.settings")
+        case .channelUp: return localization.text("remote.button.full.channel_up")
+        case .channelDown: return localization.text("remote.button.full.channel_down")
+        case .disneyPlus: return localization.text("remote.button.full.disney_plus")
+        case .hboMax: return localization.text("remote.button.full.hbo_max")
         }
     }
 
     static let usageMap = Dictionary(
-        uniqueKeysWithValues: (xiaomiCases + [.playPause, .mute, .youtube, .netflix, .input, .star, .pageUp, .pageDown, .delete]).map { ($0.hidUsage, $0) }
+        uniqueKeysWithValues: (xiaomiCases + [
+            .playPause, .mute, .youtube, .netflix, .input, .star,
+            .pageUp, .pageDown, .delete,
+            .bookmark, .settings, .channelUp, .channelDown, .disneyPlus, .hboMax,
+        ]).map { ($0.hidUsage, $0) }
     )
 
     static func buttons(for usages: Set<UInt16>) -> Set<RemoteButton> {
@@ -328,6 +358,7 @@ enum RemoteButton: String, CaseIterable, Codable, Identifiable {
         // Chromecast / Google TV 的专有键在专属 HID 报告中读取，
         // 系统侧不会产生需要抑制的默认全局快捷键，因此无需拦截原生事件。
         case .youtube, .netflix, .input, .star: return nil
+        case .bookmark, .settings, .channelUp, .channelDown, .disneyPlus, .hboMax: return nil
         case .pageUp: return .keyboard(keyCode: 116)
         case .pageDown: return .keyboard(keyCode: 121)
         case .delete: return .keyboard(keyCode: 51)

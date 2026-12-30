@@ -72,6 +72,7 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
     case g10sProBT = "g10s_pro_bt"
     case chromecastRemote = "chromecast_remote"
     case googleStreamerRemote = "google_streamer_remote"
+    case onnVoiceRemote = "onn_voice_remote"
 
     var id: String { rawValue }
 
@@ -83,7 +84,7 @@ enum OnboardingControlSource: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .unselected:
             return []
-        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote:
+        case .xiaomiRemote, .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .onnVoiceRemote:
             // From the input-tool / macOS Fn output perspective, Remote Buddy holds the configured
             // voice key continuously until audio stops (even though T1's physical voice button
             // operates as press-and-release to start / second-press to stop).

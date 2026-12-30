@@ -11,6 +11,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     case t1Remote = "t1_remote"
     /// G10S Pro BT air-mouse ATVV remote (`G10_REMOTE`, shares VID/PID 620A:0407 with T1-Remote).
     case g10sProBT = "g10s_pro_bt"
+    /// Onn Voice Remote (`TV BLE Remote`, Simontek NB1.0.0, VID/PID 1D5A:C081).
+    case onnVoiceRemote = "onn_voice_remote"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -54,10 +56,14 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         RemoteCatalog.descriptor(for: self).protocolFamily == .g10sProBT
     }
 
+    var isOnnVoiceRemote: Bool {
+        RemoteCatalog.descriptor(for: self).protocolFamily == .onnVoiceRemote
+    }
+
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
         let family = RemoteCatalog.descriptor(for: self).protocolFamily
-        return family == .googleATVV || family == .t1Remote || family == .g10sProBT
+        return family == .googleATVV || family == .t1Remote || family == .g10sProBT || family == .onnVoiceRemote
     }
 
     /// The `RemoteHIDKeyMapper` native `UserKeyMapping` family required by this model,
@@ -68,7 +74,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
             return .xiaomi
         case .t1Remote, .g10sProBT:
             return .t1Remote
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .onnVoiceRemote:
             return nil
         }
     }

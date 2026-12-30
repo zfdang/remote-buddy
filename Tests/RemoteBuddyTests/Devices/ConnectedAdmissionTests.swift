@@ -15,8 +15,14 @@ struct ConnectedAdmissionTests {
     }
 
     @Test(arguments: ["Remote G10", "g10", "remoteg10"])
-    func unsupportedProductsRemainRejected(name: String) {
-        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: name, enabledFamilies: .allSupported))
+    func g10CandidatesPassWhenEnabledAndRemainRejectedInXiaomiOnlyMode(name: String) {
+        let identifier = UUID()
+        #expect(!VoiceRemoteAdmission.rejectsConnectedProduct(name: name, enabledFamilies: .allSupported))
+        #expect(VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: nil,
+            advertisesVoiceService: true, name: name, advertisedName: nil, enabledFamilies: .allSupported).isAdopted)
+        #expect(!VoiceRemoteAdmission.decide(identifier: identifier, targetIdentifier: UUID(),
+            advertisesVoiceService: true, name: name, advertisedName: nil, enabledFamilies: .allSupported).isAdopted)
+        #expect(VoiceRemoteAdmission.rejectsConnectedProduct(name: name, enabledFamilies: .xiaomiOnly))
     }
 
     @Test func xiaomiOnlyModeStillRejectsChromecast() {

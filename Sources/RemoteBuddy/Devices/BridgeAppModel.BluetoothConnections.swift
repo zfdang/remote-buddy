@@ -187,7 +187,8 @@ extension BridgeAppModel {
         refreshBluetoothPresentation()
         syncSelectedHIDStatusForCurrentProfile()
         refreshVoiceKeyCompatibilityWarning()
-        if !settings.isOnboardingComplete {
+        // After setup, selection still determines which unbound Chromecast can try recovery.
+        if !settings.isOnboardingComplete || settings.g9n9nBluetoothLogRecoveryEnabled {
             synchronizeBTLEServerLogSource()
         }
     }

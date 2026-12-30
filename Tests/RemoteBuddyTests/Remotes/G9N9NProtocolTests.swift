@@ -142,11 +142,14 @@ struct G9N9NProtocolTests {
                 advertisesVoiceService: true, name: name, advertisedName: nil,
                 enabledFamilies: .allSupported).isAdopted)
         }
-        for name in ["RemoteG10", "Google TV Streamer", "Unrelated microphone"] {
+        for name in ["Fire TV Remote", "Google TV Streamer", "Unrelated microphone"] {
             #expect(!VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
                 advertisesVoiceService: true, name: name, advertisedName: nil,
                 enabledFamilies: .allSupported).isAdopted)
         }
+        #expect(!VoiceRemoteAdmission.decide(identifier: id, targetIdentifier: nil,
+            advertisesVoiceService: true, name: "RemoteG10", advertisedName: nil,
+            enabledFamilies: [.googleATVV]).isAdopted)
     }
 
     @Test func googleStreamerIdentityAndCapabilitiesBecomeReadyAsGY3LE() throws {

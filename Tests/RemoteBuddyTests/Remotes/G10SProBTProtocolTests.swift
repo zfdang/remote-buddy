@@ -7,6 +7,9 @@ struct G10SProBTProtocolTests {
         #expect(G10SProBTProtocol.isCandidateName("G10_REMOTE"))
         #expect(G10SProBTProtocol.isCandidateName("g10-remote"))
         #expect(G10SProBTProtocol.isCandidateName("G10S Pro BT"))
+        #expect(G10SProBTProtocol.isCandidateName("G10"))
+        #expect(G10SProBTProtocol.isCandidateName("  g10  "))
+        #expect(G10SProBTProtocol.isCandidateName("My G10 Voice Remote"))
         #expect(!G10SProBTProtocol.isCandidateName("T1-Remote"))
         #expect(!G10SProBTProtocol.isCandidateName("Chromecast Remote"))
         #expect(!G10SProBTProtocol.isCandidateName(nil))
@@ -14,6 +17,7 @@ struct G10SProBTProtocolTests {
         #expect(T1RemoteProtocol.isCandidateName("T1-Remote"))
         #expect(!T1RemoteProtocol.isCandidateName("G10_REMOTE"))
         #expect(ForeignVoiceRemoteProduct.isExcludedFromT1CloneFallback("G10_REMOTE"))
+        #expect(ForeignVoiceRemoteProduct.isExcludedFromT1CloneFallback("G10"))
     }
 
     @Test func sharedVidPidDisambiguatesByProductNameAndSavedProfile() {
@@ -25,6 +29,12 @@ struct G10SProBTProtocolTests {
         ))
         #expect(!HIDRemoteMonitor.matchesProtocolFamily(
             .t1Remote, identity: shared, fingerprint: "fp-g10", productName: "G10_REMOTE", profiles: []
+        ))
+        #expect(HIDRemoteMonitor.matchesProtocolFamily(
+            .g10sProBT, identity: shared, fingerprint: "fp-g10", productName: "G10", profiles: []
+        ))
+        #expect(!HIDRemoteMonitor.matchesProtocolFamily(
+            .t1Remote, identity: shared, fingerprint: "fp-g10", productName: "G10", profiles: []
         ))
         #expect(HIDRemoteMonitor.matchesProtocolFamily(
             .t1Remote, identity: shared, fingerprint: "fp-t1", productName: "T1-Remote", profiles: []

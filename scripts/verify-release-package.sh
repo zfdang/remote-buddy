@@ -50,6 +50,8 @@ expected = {
 version_gated = {b.get('id') for b in info.findall('./bundle-version/bundle')}
 upgraded = {b.get('id') for b in info.findall('./upgrade-bundle/bundle')}
 strict_ids = {b.get('id') for b in info.findall('./strict-identifier/bundle')}
+assert info.get('relocatable') == 'false' and not info.findall('.//relocate/bundle'), \
+    'Bundled components must not be relocatable'
 assert not version_gated, f'Version-gated bundles must be disabled: {sorted(version_gated)}'
 assert expected <= upgraded, f'Missing atomic replacement: {sorted(expected - upgraded)}'
 assert expected <= strict_ids, f'Missing strict identifier check: {sorted(expected - strict_ids)}'

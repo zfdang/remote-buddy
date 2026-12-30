@@ -46,6 +46,28 @@ buddy_check_install_target() {
         echo "Repairing damaged bundle metadata: $path" >&2
     fi
 }
+# HID Helper, its LaunchDaemon and the HAL microphone driver are loaded only
+# from the startup volume. Installer passes the chosen destination volume as $3;
+# external volumes are mounted under /Volumes and cannot host these services.
+buddy_is_startup_volume() {
+    local volume="${1:-/}"
+    [[ "${volume%/}" == "" || "$volume" == "/" || "$volume" -ef / ]]
+}
+buddy_check_startup_volume() {
+    local volume="${1:-/}"
+    if buddy_is_startup_volume "$volume"; then
+        return 0
+    fi
+    case "$volume" in
+        /Volumes|/Volumes/*)
+            echo 'Remote Buddy must be installed on the built-in startup disk.' >&2
+            echo 'System components (HID Helper, LaunchDaemon, microphone driver) cannot run from an external volume.' >&2
+            echo 'Run the installer again and choose Macintosh HD, or use: sudo installer -pkg <package.pkg> -target /' >&2
+            return 1
+            ;;
+    esac
+    return 0
+}
 buddy_remove_bundle() {
     buddy_check_bundle "$1" "$2" || return 1
     [[ -e "$1" ]] || return 0

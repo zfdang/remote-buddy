@@ -57,6 +57,7 @@ enum OnnVoiceRemoteDescriptor {
     static func usageGuide(voiceAutoStopDuration: VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide {
         let minuteText = String(voiceAutoStopDuration.minutes)
         return ConnectionDeviceUsageGuide(
+            summaryKey: "connection.device_guide.summary.onn",
             badgeKey: "connection.device_guide.badge.onn_toggle",
             badgeSymbol: "waveform",
             badgeTint: .indigo,

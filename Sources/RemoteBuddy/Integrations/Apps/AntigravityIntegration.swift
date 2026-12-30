@@ -4,6 +4,7 @@ import Foundation
 enum AntigravityIntegration {
     static let definition = AppIntegrationDefinition(
         integration: .antigravity,
+        presetApplication: .antigravity,
         bundleIdentifier: "com.google.antigravity",
         title: "Antigravity",
         detailKey: "application_integration.antigravity.detail",

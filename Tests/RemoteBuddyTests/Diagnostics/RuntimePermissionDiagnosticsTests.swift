@@ -266,6 +266,24 @@ struct RuntimePermissionDiagnosticsTests {
         #expect(snapshot.redactedText.contains("voice_shortcut=Fn/Globe"))
         #expect(snapshot.redactedText.contains("failure=permission.desynced"))
         #expect(snapshot.redactedText.contains("runtime_permission_issue=permission_desynced(bluetooth_unauthorized)"))
+        #expect(snapshot.redactedText.contains("install_location="))
+        #expect(snapshot.redactedText.contains("startup_hid_helper_installed="))
+        #expect(snapshot.redactedText.contains("startup_hid_launchd_daemon_installed="))
+        #expect(snapshot.redactedText.contains("startup_microphone_driver_installed="))
+    }
+
+    @Test func firstUseDiagnosticsClassifyInstallLocationAndStartupVolumeComponents() {
+        #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Applications/Remote Buddy.app") == "startup_volume")
+        #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/System/Volumes/Data/Applications/Remote Buddy.app") == "startup_volume")
+        #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Volumes/External/Remote Buddy.app") == "external_volume")
+        #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Users/example/Remote Buddy.app") == "other")
+
+        let components = FirstUseDiagnosticSnapshot.StartupVolumeComponents.detect { path in
+            path == "/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist"
+        }
+        #expect(!components.hidHelperInstalled)
+        #expect(components.launchDaemonInstalled)
+        #expect(!components.microphoneDriverInstalled)
     }
 
     @Test func relaunchApplicationValidatesBundleTerminationAndProcessLaunch() throws {

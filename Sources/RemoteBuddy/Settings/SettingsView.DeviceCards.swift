@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension SettingsView {
-    func remoteDeviceIdentityHeader(_ profile: RemoteDeviceProfile) -> some View {
+    func remoteDeviceIdentityHeader(_ profile: RemoteDeviceProfile, expanded: Bool) -> some View {
         let selected = settings.selectedRemoteProfileID == profile.id
         let connectionState = model.remoteConnectionDisplayState(for: profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
@@ -20,55 +20,60 @@ extension SettingsView {
             model: profile.model,
             level: batteryLevel
         )
-        return VStack(alignment: .center, spacing: 6) {
-            HStack(alignment: .center, spacing: 4) {
-                Button {
-                    model.selectRemoteProfile(profile.id)
-                } label: {
+        let toggleCard = {
+            if expanded {
+                collapsedRemotes.insert(profile.id)
+            } else {
+                collapsedRemotes.remove(profile.id)
+            }
+        }
+        return HStack(spacing: 12) {
+            Button(action: toggleCard) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .foregroundStyle(expanded ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(displayName)
+            .accessibilityIdentifier("connection.remote.toggle.\(profile.id.uuidString)")
+            .accessibilityValue(localization.text(expanded ? "connection.expanded" : "connection.collapsed"))
+            if let resource = RemoteCatalog.photoResource(for: profile.model),
+               let photo = RemoteCatalogPhoto.image(named: resource) {
+                RemotePhotoPreviewButton(photo: photo, name: displayName)
+            } else {
+                Image(systemName: "appletvremote")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 38, height: 68)
+                    .accessibilityHidden(true)
+            }
+            Button {
+                model.selectRemoteProfile(profile.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(displayName)
                         .help(displayName)
-                        .font(.system(size: 15, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .minimumScaleFactor(0.85)
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(subtitle)
+                        .help(subtitleHelp)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(displayName), \(subtitle)"))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-
-                AliasEditIconButton(
-                    helpText: localization.text("remote.alias.edit"),
-                    accessibilityLabel: LocalizedMessage(
-                        "remote.alias.edit_for_device",
-                        arguments: [displayName]
-                    ).text(using: localization),
-                    accessibilityIdentifier: "connection.remote-alias.edit.\(profile.id.uuidString)"
-                ) {
-                    remoteAliasEditingProfile = profile
-                }
-            }
-
-            Text(subtitle)
-                .help(subtitleHelp)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-
-            HStack(spacing: 8) {
-                remoteConnectionStatusPill(state: connectionState)
-                if showsBattery {
-                    remoteBatteryLabel(level: batteryLevel, powerState: powerState)
-                        .font(.system(size: 12))
-                }
             }
-            .lineLimit(1)
-            .padding(.top, 2)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            model.selectRemoteProfile(profile.id)
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("\(displayName), \(subtitle)"))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("connection.remote.select.\(profile.id.uuidString)")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            remoteConnectionStatusPill(state: connectionState).fixedSize()
+            if showsBattery {
+                remoteBatteryLabel(level: batteryLevel, powerState: powerState)
+                    .font(.system(size: 12))
+                    .fixedSize()
+            }
         }
     }
 
@@ -225,5 +230,47 @@ extension SettingsView {
     private func remoteSystemName(_ profile: RemoteDeviceProfile) -> String {
         model.systemDeviceName(for: profile)
             ?? localization.text("remote.device.system_name_unknown")
+    }
+}
+
+private struct RemotePhotoPreviewButton: View {
+    let photo: NSImage
+    let name: String
+    @EnvironmentObject private var localization: LocalizationStore
+    @State private var showingPreview = false
+
+    var body: some View {
+        let label = LocalizedMessage("connection.photo.enlarge", arguments: [name]).text(using: localization)
+        Button {
+            showingPreview = true
+        } label: {
+            Image(nsImage: photo)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 68)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+        .sheet(isPresented: $showingPreview) {
+            VStack(spacing: 16) {
+                Text(name)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                Image(nsImage: photo)
+                    .resizable()
+                    .scaledToFit()
+                    .accessibilityLabel(name)
+                    .frame(width: 280, height: min(540, (NSScreen.main?.visibleFrame.height ?? 720) * 0.65))
+                Button(localization.text("common.action.close")) {
+                    showingPreview = false
+                }
+                .keyboardShortcut(.cancelAction)
+            }
+            .frame(width: 280)
+            .padding(20)
+        }
     }
 }

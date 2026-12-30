@@ -1,12 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 source "$(dirname "$0")/installation-common.sh"
+buddy_check_startup_volume "${3:-/}"
 volume="${3:-/}"
 buddy_check_install_target "${volume%/}/Applications/Remote Buddy.app" com.zfdang.remote-buddy
 buddy_check_install_target "${volume%/}/Library/Audio/Plug-Ins/HAL/RemoteBuddyMic.driver" com.zfdang.remote-buddy.mic
 if [[ -f "$(dirname "$0")/hid-helper-preinstall" ]]; then
     buddy_check_install_target "${volume%/}/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app" com.zfdang.remote-buddy.hid-helper
-    if [[ "${volume%/}" == "" || "${volume%/}" == "/" ]]; then
+    if buddy_is_startup_volume "$volume"; then
         /bin/bash "$(dirname "$0")/hid-helper-preinstall" "$@"
     fi
 fi

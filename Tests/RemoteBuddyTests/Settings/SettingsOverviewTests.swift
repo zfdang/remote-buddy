@@ -193,6 +193,7 @@ struct SettingsOverviewTests {
             let detail = SettingsPageBehavior.waitingForWakeDetail(using: localization)
             #expect(detail.contains(language == .english ? "automatically" : "自动"))
             #expect(detail.contains(localization.text("connection.action.reconnect")))
+            #expect(!detail.contains(language == .english ? "on the left" : "左侧"))
             #expect(!detail.contains("%@"))
             #expect(disconnected.remoteSummary(using: localization) == localization.text("settings.overview.disconnected"))
         }

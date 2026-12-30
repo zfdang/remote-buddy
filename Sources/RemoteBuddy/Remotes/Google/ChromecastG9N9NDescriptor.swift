@@ -61,6 +61,7 @@ enum ChromecastG9N9NDescriptor {
             .input: .playPause,
         ],
         defaultSecondaryBindingOverrides: [
+            .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
             .mute: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
         ],
         defaultApplicationProfiles: GoogleRemoteShared.defaultApplicationProfiles,
@@ -73,10 +74,7 @@ enum ChromecastG9N9NDescriptor {
         ),
         controlsDetailKey: "onboarding.controls.chromecast.detail",
         usageGuide: { profile, duration in
-            GoogleRemoteShared.usageGuide(
-                voiceMode: profile.effectiveVoiceButtonMode,
-                voiceAutoStopDuration: duration
-            )
+            GoogleRemoteShared.usageGuide(profile: profile, voiceAutoStopDuration: duration)
         },
         protocolFamily: .googleATVV,
         standardHIDIdentity: .chromecast,

@@ -65,11 +65,25 @@ struct ConnectionDeviceUsageGuideTests {
         #expect(ConnectionDeviceUsageGuide.make(for: makeProfile(model: .unknown, customName: "Unknown")) == nil)
     }
 
+    @Test func streamerGuideMatchesItsButtonsAndVoiceMode() throws {
+        for mode in [RemoteVoiceButtonMode.smartToggle, .holdToTalk] {
+            let profile = makeProfile(model: .googleStreamerVoiceRemote, customName: "GY3LE", voiceButtonMode: mode)
+            let guide = try #require(ConnectionDeviceUsageGuide.make(for: profile))
+            let smart = mode == .smartToggle
+            #expect(guide.summaryKey == (smart ? "connection.device_guide.summary.streamer_smart" : "connection.device_guide.summary.streamer"))
+            #expect(guide.items.first?.titleKey == "connection.device_guide.streamer.star.title")
+            #expect(guide.items.contains { $0.titleKey == "connection.device_guide.g9n9n.other_key_stops.title" } == smart)
+        }
+    }
+
     @Test @MainActor func allGuideKeysResolveInEnglishAndSimplifiedChinese() throws {
         let defaults = EphemeralUserDefaults()
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
 
         let guides = [
+            makeProfile(model: .googleStreamerVoiceRemote, customName: "GY3LE", voiceButtonMode: .smartToggle),
+            makeProfile(model: .googleStreamerVoiceRemote, customName: "GY3LE", voiceButtonMode: .holdToTalk),
+            makeProfile(model: .g10sProBT, customName: "G10S"),
             makeProfile(model: .rc001, customName: "Xiaomi 2"),
             makeProfile(model: .rc003, customName: "Xiaomi 2 Pro"),
             makeProfile(model: .t1Remote, customName: "T1"),
@@ -79,6 +93,7 @@ struct ConnectionDeviceUsageGuideTests {
 
         var keys: Set<String> = ["connection.device_guide.title"]
         for guide in guides {
+            keys.insert(guide.summaryKey)
             if let badgeKey = guide.badgeKey {
                 keys.insert(badgeKey)
             }

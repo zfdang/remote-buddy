@@ -31,7 +31,8 @@ python3 "$root/scripts/configure-component-plist.py" "$work/components.plist" \
     --require-bundle com.zfdang.remote-buddy.hid-helper
 pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --identifier com.zfdang.remote-buddy.hid-helper.installer \
-    --version "$version" --scripts "$work/scripts" --install-location / \
+    --version "$version" --min-os-version 14.0 --compression latest \
+    --scripts "$work/scripts" --install-location / \
     "$work/component.pkg"
 /usr/sbin/pkgutil --expand "$work/component.pkg" "$work/expanded"
 python3 - "$work/expanded/PackageInfo" <<'PYTHON'
@@ -46,6 +47,9 @@ if info.findall('./bundle-version/bundle'):
 upgrade_ids = {b.get('id') for b in info.findall('./upgrade-bundle/bundle')}
 if 'com.zfdang.remote-buddy.hid-helper' not in upgrade_ids:
     sys.exit('HID helper bundle must be atomically replaced on every install')
+strict_ids = {b.get('id') for b in info.findall('./strict-identifier/bundle')}
+if 'com.zfdang.remote-buddy.hid-helper' not in strict_ids:
+    sys.exit('HID helper bundle must enforce strict bundle identifier matching')
 PYTHON
 "$root/scripts/build-installer-product.sh" "$work/component.pkg" "$root/dist/RemoteBuddy-HID-Helper.pkg"
 echo 'Built unsigned, unnotarized experimental HID helper installer PKG.'

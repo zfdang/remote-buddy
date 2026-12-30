@@ -31,6 +31,7 @@ enum T1RemoteDescriptor {
     static func usageGuide(voiceAutoStopDuration: VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide {
         let minuteText = String(voiceAutoStopDuration.minutes)
         return ConnectionDeviceUsageGuide(
+            summaryKey: "connection.device_guide.summary.t1",
             badgeKey: "connection.device_guide.badge.t1_toggle",
             badgeSymbol: "waveform",
             badgeTint: .indigo,

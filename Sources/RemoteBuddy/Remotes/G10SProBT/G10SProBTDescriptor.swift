@@ -50,6 +50,7 @@ enum G10SProBTDescriptor {
     static func usageGuide(voiceAutoStopDuration: VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide {
         let minuteText = String(voiceAutoStopDuration.minutes)
         return ConnectionDeviceUsageGuide(
+            summaryKey: "connection.device_guide.summary.g10s",
             badgeKey: "connection.device_guide.badge.g10s_toggle",
             badgeSymbol: "waveform",
             badgeTint: .indigo,

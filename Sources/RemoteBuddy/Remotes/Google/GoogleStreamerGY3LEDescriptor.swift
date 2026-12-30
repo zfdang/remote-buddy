@@ -74,10 +74,7 @@ enum GoogleStreamerGY3LEDescriptor {
         ),
         controlsDetailKey: "onboarding.controls.google_streamer.detail",
         usageGuide: { profile, duration in
-            GoogleRemoteShared.usageGuide(
-                voiceMode: profile.effectiveVoiceButtonMode,
-                voiceAutoStopDuration: duration
-            )
+            GoogleRemoteShared.usageGuide(profile: profile, voiceAutoStopDuration: duration)
         },
         protocolFamily: .googleATVV,
         standardHIDIdentity: .googleStreamer,

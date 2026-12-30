@@ -220,6 +220,8 @@
 "voice_mode.title" = "Voice Integration Modes";
 "voice_mode.add" = "Add Mode";
 "voice_mode.edit" = "Edit in Guide";
+"voice_mode.rename" = "Rename";
+"voice_mode.actions" = "Mode actions";
 "voice_mode.activate" = "Activate";
 "voice_mode.remove_title" = "Delete this voice integration mode?";
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
@@ -242,9 +244,11 @@
 "open_url.test_failed" = "macOS could not open this URL. Check the URL or scheme spelling and verify the target app is installed.";
 "action.open_remote_buddy" = "Open Remote Buddy";
 "action.open_codex" = "Open Codex";
+"action.open_antigravity" = "Open Antigravity";
 "action.open_claude" = "Open Claude";
 "action.open_chatgpt" = "Open ChatGPT";
 "action.open_deepseek_harness" = "Open DeepSeek Harness";
+"action.open_gemini" = "Open Gemini";
 "action.open_workbuddy" = "Open WorkBuddy";
 "action.open_hermes" = "Open Hermes";
 "action.open_wechat" = "Open WeChat";
@@ -287,7 +291,6 @@
 "remote.device.selector" = "Remote";
 "remote.device.model.rc001" = "Xiaomi Remote 2";
 "remote.device.model.rc003" = "Xiaomi Remote 2 Pro";
-"remote.device.model.unrecognized" = "Unrecognized Remote";
 "remote.device.model.chromecast_voice_remote" = "G9N9N";
 "remote.device.model.google_streamer_voice_remote" = "GY3LE";
 "remote.device.model.t1_remote" = "T1-Remote";
@@ -1069,9 +1072,27 @@
 "connection.device.hardware" = "Hardware version";
 "connection.device.software" = "Software version";
 "connection.device.frame_size" = "Audio frame size";
-"connection.device.group.identity" = "Hardware identity";
-"connection.device.group.versions" = "Version information";
-"connection.device.group.voice" = "Voice and audio";
+"connection.gain" = "Microphone Gain";
+"connection.photo.enlarge" = "Enlarge image of %@";
+"connection.actions" = "Device actions";
+"connection.expanded" = "Expanded";
+"connection.collapsed" = "Collapsed";
+"connection.voice.toggle" = "Tap to Toggle (Press the voice button to start speaking, then press it again to finish.)";
+"connection.voice.unknown" = "Unknown";
+"connection.device.specifications" = "Device Specifications";
+"connection.device.firmware_version" = "Firmware version";
+"connection.device.protocol" = "Voice protocol";
+"connection.device.audio" = "Audio format";
+"connection.device_guide.summary.streamer" = "Star button and recording duration";
+"connection.device_guide.summary.streamer_smart" = "Star button, recording duration and hands-free use";
+"connection.device_guide.streamer.star.title" = "Customize the Star button (★)";
+"connection.device_guide.streamer.star.detail" = "Select the Star button in Button Mapping to assign actions for a single click, double click or long press.";
+"connection.device_guide.summary.google" = "Indicator light and recording duration";
+"connection.device_guide.summary.google_smart" = "Indicator light, recording duration and hands-free use";
+"connection.device_guide.summary.xiaomi" = "Hold to talk and recording duration";
+"connection.device_guide.summary.t1" = "Hands-free recording and voice tool compatibility";
+"connection.device_guide.summary.onn" = "Hands-free recording and exclusive button access";
+"connection.device_guide.summary.g10s" = "Hands-free recording, shared buttons and air mouse";
 "connection.device.model" = "Model";
 "connection.device.identity" = "Vendor / Product ID";
 "connection.hid.seize_denied" = "macOS denied exclusive access. Check Remote Buddy in System Settings → Privacy & Security → Input Monitoring. If already allowed, check whether Karabiner-Elements or another tool controls this remote, then reconnect it.";
@@ -1083,12 +1104,10 @@
 "connection.hid.monitored" = "System HID (monitoring mode)";
 "connection.hid.monitored.help" = "macOS also receives button presses. Some buttons may still trigger their system actions.";
 "connection.device.hid_version" = "HID version";
-"connection.device.protocol" = "Voice protocol";
-"connection.device.audio" = "Audio format";
 "connection.device.frame_bytes" = "%@ bytes";
 "connection.device.waiting_for_wake.title" = "Waiting for the remote to wake";
 "connection.device.connection_failed.title" = "Unable to connect to this remote";
-"connection.device.waiting_for_wake.detail" = "The remote may be asleep. Press any button on the remote and Remote Buddy will try to reconnect automatically. If nothing happens, click %@ on the left.";
+"connection.device.waiting_for_wake.detail" = "The remote may be asleep. Press any button on the remote and Remote Buddy will try to reconnect automatically. If nothing happens, click %@.";
 "connection.device.connection_failed.detail" = "Repeated connection attempts timed out. Press any button on the remote to wake it and click Reconnect Now. If it still won’t connect, forget and re-pair the remote in Bluetooth Settings, or replace the batteries.";
 "onboarding.remote.chromecast_pairing.third" = "Select the remote in your Mac’s Bluetooth list and connect. Then press a button other than Voice to check input. When pairing again, forget the device in Bluetooth settings first if needed.";
 
@@ -1395,7 +1414,7 @@
 
 // Opt-in G9N9N Bluetooth logging profile compatibility
 "g9n9n.btle_log.toggle" = "Enable Bluetooth log key recovery (requires .mobileconfig profile)";
-"g9n9n.btle_log.subtitle" = "Off by default. Optional workaround for Google remotes (such as G9N9N batches 0x011B / FW 26.7 / 26.0 or GY3LE) whose short HID reports are dropped by macOS BTLEServer, unlocking all 14 ordinary buttons.";
+"g9n9n.btle_log.subtitle" = "Off by default. If voice works but other buttons do not, install the profile and enable recovery for your configured Google remote. Supports short reports and padded G9N9N reports without native HID.";
 "g9n9n.btle_log.status.installed" = "Bluetooth logging profile installed";
 "g9n9n.btle_log.status.not_installed" = "Bluetooth logging profile not detected";
 "g9n9n.btle_log.status.unknown" = "Unable to confirm system logging profile status (possibly due to query permissions); log reading stays disabled until confirmed. Click Recheck after installing.";
@@ -1473,7 +1492,9 @@
 // Per-application button mapping scope
 "button_mapping.app_scope.title" = "Mapping Scope";
 "button_mapping.app_scope.all_apps" = "Global Mapping";
-"button_mapping.app_scope.all_apps_hint" = "Apps use this remote’s global mapping for any buttons they don’t override.";
+"button_mapping.app_scope.override_help" = "Some apps override the global mapping for this button.";
+"button_mapping.app_scope.override_legend_prefix" = "A ";
+"button_mapping.app_scope.override_legend_suffix" = " badge in the top-right corner means that button is overridden in some apps.";
 "button_mapping.app_scope.add" = "Add Application";
 "button_mapping.app_scope.choose_other" = "Choose Application…";
 "button_mapping.app_scope.running_apps" = "Running Applications";
@@ -1623,12 +1644,15 @@
 // Permission drag helper floating card
 "permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";
 "permission.drag_helper.hint.input_monitoring_both" = "Drag 1 first, then 2 into Input Monitoring";
-"permission.drag_helper.item.hid_helper" = "1. Drag first · HID Helper";
-"permission.drag_helper.item.main_app" = "2. Drag second · Remote Buddy (may restart)";
+"permission.drag_helper.item.hid_helper" = "1. HID Helper";
+"permission.drag_helper.item.main_app" = "2. Remote Buddy (may restart)";
 "permission.drag_helper.hint.accessibility" = "Drag into Accessibility";
 "permission.drag_helper.checking" = "Checking permission…";
 "permission.drag_helper.waiting" = "Turn on the switch in the list";
 "permission.drag_helper.added" = "Permission granted";
+"permission.drag_helper.finder" = "Drop failed? Show Helper in Finder";
+"permission.drag_helper.hint.helper_only" = "Only drag the HID Helper (item 1)";
+"permission.drag_helper.hint.app_only" = "Only drag Remote Buddy (item 2)";
 "permission.drag_helper.drag_failed" = "Drop into the permission list";
 "permission.drag_helper.reopen" = "Open System Settings";
 "permission.drag_helper.accessibility_label" = "Drag Remote Buddy to System Settings";
@@ -1741,14 +1765,19 @@
 "settings.hid_helper.ready" = "Installed and authorized for Input Monitoring";
 "settings.hid_helper.checking" = "Checking Remote Buddy HID Helper status…";
 "settings.hid_helper.needs_input_monitoring" = "Installed; waiting for Input Monitoring permission";
-"settings.hid_helper.not_installed" = "Not installed; reinstall with the latest .pkg installer";
+"settings.hid_helper.not_installed" = "Not installed; reinstall with the latest .pkg on the built-in startup disk (not an external volume)";
 "settings.hid_helper.unsigned_build" = "Current build is not signed with the pinned certificate";
 "settings.hid_helper.version_mismatch" = "Installed helper protocol version does not match the app; reinstall with the latest .pkg installer";
 "settings.hid_helper.unreachable" = "Unable to connect to Remote Buddy HID Helper";
 "settings.hid_helper.open_input_monitoring" = "Open Input Monitoring & Drag Helper";
 "settings.hid_helper.refresh" = "Refresh Status";
-"settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on. It restarts automatically once granted.";
+"settings.hid_helper.finder" = "Show Helper in Finder";
+"settings.hid_helper.manual" = "Can’t drag the helper? Add it manually";
+"settings.hid_helper.manual.open" = "1. Click + below the Input Monitoring list. Press ⇧⌘G, paste the folder path below and press Return.";
+"settings.hid_helper.manual.finish" = "2. Select Remote Buddy HID Helper.app, click Open and turn it on. If it’s already listed, just turn it on.\n3. Return to Remote Buddy and click Refresh Status.";
+"settings.hid_helper.copy_path" = "Copy Path";
+"settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on.";
 "settings.hid_helper.download_installer" = "Download Latest Installer (.pkg)";
 "onboarding.recovery.permission.hid_helper_not_ready.title" = "Remote Buddy HID Helper still needs setup";
-"onboarding.recovery.permission.hid_helper_not_ready.detail" = "Install Remote Buddy HID Helper with the latest .pkg installer and grant it Input Monitoring permission so remote buttons can be captured reliably.";
+"onboarding.recovery.permission.hid_helper_not_ready.detail" = "Reinstall with the latest .pkg on the built-in startup disk (Macintosh HD, not an external volume), then grant Remote Buddy HID Helper Input Monitoring permission so remote buttons can be captured reliably.";
 "onboarding.recovery.permission.hid_helper_not_ready.action" = "Set Up HID Helper";

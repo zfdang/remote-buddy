@@ -41,6 +41,12 @@ class InstallerNoticeTests(unittest.TestCase):
             expanded = work / 'expanded'
             distribution = ET.parse(expanded / 'Distribution').getroot()
             self.assertEqual(distribution.find('options').get('hostArchitectures'), 'arm64')
+            self.assertEqual(distribution.find('options').get('rootVolumeOnly'), 'true')
+            domains = distribution.find('domains')
+            self.assertIsNotNone(domains)
+            self.assertEqual(domains.get('enable_localSystem'), 'true')
+            self.assertEqual(domains.get('enable_currentUserHome'), 'false')
+            self.assertEqual(domains.get('enable_anywhere'), 'false')
             self.assertEqual(distribution.find('readme').get('file'), 'ReadMe.html')
             notice = (expanded / 'Resources/ReadMe.html').read_text()
             self.assertIn('all system playback and recording', notice)
@@ -87,6 +93,8 @@ class InstallerNoticeTests(unittest.TestCase):
             subprocess.run(['pkgutil', '--expand', str(package), str(expanded)],
                            check=True, capture_output=True)
             info = ET.parse(expanded / 'PackageInfo').getroot()
+            self.assertEqual(info.get('relocatable'), 'false')
+            self.assertEqual(info.findall('.//relocate/bundle'), [])
             self.assertEqual(info.findall('./bundle-version/bundle'), [])
             self.assertEqual(
                 {b.get('id') for b in info.findall('./upgrade-bundle/bundle')},
@@ -96,6 +104,34 @@ class InstallerNoticeTests(unittest.TestCase):
                 {b.get('id') for b in info.findall('./strict-identifier/bundle')},
                 {'com.example.Test'},
             )
+
+    def test_configure_component_plist_rejects_empty_and_unknown_bundles(self):
+        import plistlib
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            empty_plist = work / 'empty.plist'
+            with empty_plist.open('wb') as handle:
+                plistlib.dump([], handle)
+            with self.assertRaises(SystemExit):
+                configure(empty_plist)
+
+            valid_plist = work / 'valid.plist'
+            with valid_plist.open('wb') as handle:
+                plistlib.dump([
+                    {'RootRelativeBundlePath': 'Applications/Remote Buddy.app'}
+                ], handle)
+            with self.assertRaises(SystemExit):
+                configure(valid_plist, ['com.example.unknown'])
+            configure(valid_plist, ['com.zfdang.remote-buddy'])
+            with valid_plist.open('rb') as handle:
+                updated = plistlib.load(handle)
+            self.assertEqual(updated, [{
+                'RootRelativeBundlePath': 'Applications/Remote Buddy.app',
+                'BundleIsRelocatable': False,
+                'BundleIsVersionChecked': False,
+                'BundleHasStrictIdentifier': True,
+                'BundleOverwriteAction': 'upgrade',
+            }])
 
 if __name__ == '__main__':
     unittest.main()

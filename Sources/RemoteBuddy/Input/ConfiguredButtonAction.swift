@@ -392,10 +392,12 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case textSnippet
     // Applications
     case openRemoteBuddy
+    case openAntigravity
     case openCodex
     case openClaude
     case openChatGPT
     case openDeepSeekHarness
+    case openGemini
     case openWorkBuddy
     case openHermes
     case openCursor
@@ -492,10 +494,12 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .textSnippet: return localization.text("action.text_snippet")
         case .openRemoteBuddy: return localization.text("action.open_remote_buddy")
+        case .openAntigravity: return localization.text("action.open_antigravity")
         case .openCodex: return localization.text("action.open_codex")
         case .openClaude: return localization.text("action.open_claude")
         case .openChatGPT: return localization.text("action.open_chatgpt")
         case .openDeepSeekHarness: return localization.text("action.open_deepseek_harness")
+        case .openGemini: return localization.text("action.open_gemini")
         case .openWorkBuddy: return localization.text("action.open_workbuddy")
         case .openHermes: return localization.text("action.open_hermes")
         case .openCursor: return localization.text("action.open_cursor")
@@ -571,10 +575,12 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     var presetApplication: PresetApplication? {
         switch self {
         case .openRemoteBuddy: return .remoteBuddy
+        case .openAntigravity: return .antigravity
         case .openCodex: return .codex
         case .openClaude: return .claude
         case .openChatGPT: return .chatGPT
         case .openDeepSeekHarness: return .deepSeekHarness
+        case .openGemini: return .gemini
         case .openWorkBuddy: return .workBuddy
         case .openHermes: return .hermes
         case .openCursor: return .cursor

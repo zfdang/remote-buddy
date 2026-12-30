@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="nav wrap device-nav">
-  <a class="brand" href="index.en.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>Voice within reach</small></span></a>
+  <a class="brand" href="index.en.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>遥控搭子</small></span></a>
   <nav aria-label="Page navigation">
     <a class="nav-home" href="index.en.html">Home</a>
     <span class="language-switch" aria-label="Language"><a href="faq.html" hreflang="zh-CN" lang="zh-CN" title="中文">中</a><b aria-current="page" title="English">En</b></span>
@@ -198,6 +198,7 @@
           <li><strong>Known boundary:</strong> Button reports dropped by macOS <code>BTLEServer</code> before reaching IOHID (such as certain Chromecast G9N9N keys) still cannot be seen by the helper and continue to rely on opt-in Bluetooth log recovery.</li>
         </ul>
         <p>After initial installation, drag <code>Remote Buddy HID Helper.app</code> into <strong>System Settings &gt; Privacy &amp; Security &gt; Input Monitoring</strong> and turn it on from the Permissions &amp; Microphone page. Because future <code>.pkg</code> and in-app updates share the same pinned signing certificate, that permission persists automatically without re-authorization. The uninstall script removes both the helper bundle and its LaunchDaemon configuration.</p>
+        <p>If dragging fails, click + below the Input Monitoring list, press ⇧⌘G, paste <code>/Library/Application Support/RemoteBuddy/</code> and press Return. Select <code>Remote Buddy HID Helper.app</code> and click Open. Turn on the helper in the list, then click Refresh Status in Remote Buddy.</p>
       </div>
     </details>
 

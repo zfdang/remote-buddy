@@ -101,7 +101,10 @@ extension HIDRemoteMonitor {
                $0.id == profileID && RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery
            }),
            profile.effectiveHIDInputMode == .full {
-            return "native_full_mode"
+            guard settings.g9n9nBluetoothLogRecoveryEnabled,
+                  profile.canTryChromecastLogRecovery(selectedProfileID: settings.selectedRemoteProfileID),
+                  currentReportDescriptor == nil, deviceFingerprint == nil, targetFingerprint == nil
+            else { return "native_full_mode" }
         }
         if let descriptor = currentReportDescriptor {
             if let layout = G9N9NProtocol.parseIndexedConsumerLayout(descriptor) {

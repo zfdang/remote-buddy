@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Download Remote Buddy for macOS and Windows</title>
-  <meta name="description" content="Download Remote Buddy for macOS installers, Windows 64-bit portable edition, and VB-CABLE virtual microphone driver from remote.zfdang.com or GitHub Releases.">
+  <meta name="description" content="Download Remote Buddy macOS installers, Windows portable editions (x64 / ARM64), and the VB-CABLE virtual microphone driver.">
   <meta name="theme-color" content="#203a68">
   <link rel="canonical" href="https://remote.zfdang.com/downloads/index.en.html">
   <link rel="alternate" hreflang="zh-CN" href="https://remote.zfdang.com/downloads/">
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="nav wrap device-nav">
-  <a class="brand" href="../index.en.html"><img src="../assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>Voice within reach</small></span></a>
+  <a class="brand" href="../index.en.html"><img src="../assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>遥控搭子</small></span></a>
   <nav aria-label="Page navigation">
     <a href="#platform-macos">macOS</a>
     <a href="#platform-windows">Windows</a>
@@ -27,9 +27,9 @@
 
 <main class="wrap downloads-wrap">
   <div class="downloads-head">
-    <p class="eyebrow">DOWNLOAD · MACOS &amp; WINDOWS</p>
+    <p class="eyebrow">DOWNLOAD · macOS / Windows</p>
     <h1 class="section-title">Download Remote Buddy</h1>
-    <p class="lead-sub">Available for macOS 14+ and Windows 10 / 11 (64-bit), with both direct website mirror and GitHub Releases downloads.</p>
+    <p class="lead-sub">Available for macOS 14+ and Windows 10 / 11 (64-bit). Download directly below, or open GitHub Releases for earlier versions.</p>
     <a class="text-link" href="../index.en.html#setup">Set up with an AI assistant</a>
   </div>
 
@@ -39,7 +39,7 @@
       <span class="platform-jump-main">
         <span class="platform-jump-title">
           <strong>macOS</strong>
-          <span class="download-badge">Primary · Built-in Driver</span>
+          <span class="download-badge">Installer · Built-in Driver</span>
           <span class="platform-os-pill" id="macos-os-hint" hidden>This device</span>
         </span>
         <span class="platform-jump-meta">
@@ -61,7 +61,7 @@
           <span class="platform-os-pill is-windows" id="windows-os-hint" hidden>This device</span>
         </span>
         <span class="platform-jump-meta">
-          <span>Windows 10 / 11 · 64-bit</span>
+          <span>Windows 10 / 11 · x64 / ARM64</span>
           <span class="downloads-tag is-windows" id="windows-nav-version" hidden></span>
         </span>
       </span>
@@ -79,7 +79,7 @@
             <span class="downloads-tag" id="release-tag" hidden></span>
             <span class="platform-sys-badge">macOS 14+</span>
           </div>
-          <p class="platform-panel-summary">Built natively with Swift / AppKit. Each installer includes the app and the <code>Remote Buddy Mic</code> virtual driver—ready out of the box.</p>
+          <p class="platform-panel-summary">Built natively with Swift / AppKit. Each installer includes the app, the <code>Remote Buddy Mic</code> virtual driver, and the <code>HID Helper</code> for exclusive button capture—ready out of the box.</p>
         </div>
       </div>
       <a class="text-link platform-panel-guide" href="../faq_en.html">macOS FAQ &amp; Troubleshooting →</a>
@@ -100,7 +100,7 @@
       <section class="download-card is-wide" id="macos-github-releases">
         <div class="download-card-body">
           <h2>Download via GitHub Releases</h2>
-          <p>Open the macOS repository's GitHub Releases page to pick the Apple Silicon (<code>*_macOS_arm64.pkg</code>), Intel (<code>*_macOS_intel.pkg</code>), or earlier releases.</p>
+          <p>Open the project's GitHub Releases page to pick the Apple Silicon (<code>*_macOS_arm64.pkg</code>), Intel (<code>*_macOS_intel.pkg</code>), or earlier releases.</p>
         </div>
         <div class="download-actions">
           <a class="button secondary" href="https://github.com/zfdang/remote-buddy/releases" target="_blank" rel="noopener">Open GitHub Releases ↗</a>
@@ -131,8 +131,8 @@
       <div class="downloads-grid" id="windows-downloads-grid">
         <article class="download-card is-windows-recommended">
           <div class="download-card-body">
-            <h2>Windows x64 Portable<span class="download-badge is-windows">Intel / AMD</span></h2>
-            <p>Connects remotes over built-in Windows BLE for WeChat Input, Doubao, Tencent Chatterfly, Windows Dictation (Win+H), and Typeless, with in-app one-click updates. Runs 100% locally with zero telemetry.</p>
+            <h2>Windows x64 Portable<span class="download-badge is-windows">Intel / AMD · Recommended</span></h2>
+            <p>For most Intel / AMD Windows 10 / 11 (64-bit) PCs—extract the ZIP and run. Includes in-app one-click updates, runs 100% locally with zero telemetry.</p>
             <div class="download-meta" id="windows-meta">
               <span><code>Remote_Buddy_Windows_*_x64.zip</code></span>
               <span>x64 · .zip</span>
@@ -165,7 +165,7 @@
             </div>
           </div>
           <div class="download-actions">
-            <a class="button secondary" href="drivers/VBCABLE_Driver_Pack46.zip" download>Download Driver Mirror ↓</a>
+            <a class="button secondary" href="drivers/VBCABLE_Driver_Pack46.zip" download>Download Driver ↓</a>
             <a class="button secondary" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Official Site ↗</a>
           </div>
         </article>
@@ -179,6 +179,16 @@
           <li><strong>Full Guide &amp; Source:</strong> See the <a class="text-link" href="../faq_en.html#windows-guide">Windows Installation &amp; Usage Guide (FAQ) →</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows" target="_blank" rel="noopener">Windows Repository ↗</a>.</li>
         </ul>
       </div>
+
+      <section class="download-card is-wide" id="windows-github-releases">
+        <div class="download-card-body">
+          <h2>Download via GitHub Releases</h2>
+          <p>Open the project's GitHub Releases page to pick Windows x64 (<code>*_x64.zip</code>), ARM64 (<code>*_arm64.zip</code>), or earlier releases.</p>
+        </div>
+        <div class="download-actions">
+          <a class="button secondary" href="https://github.com/zfdang/remote-buddy-windows/releases" target="_blank" rel="noopener">Open GitHub Releases ↗</a>
+        </div>
+      </section>
     </div>
   </section>
 </main>
@@ -195,6 +205,6 @@
     <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
   </div>
 </footer>
-<script src="downloads.js?v=261230dual"></script>
+<script src="downloads.js?v=261230copy"></script>
 </body>
 </html>

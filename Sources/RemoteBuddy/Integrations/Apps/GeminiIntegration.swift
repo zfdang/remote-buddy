@@ -3,6 +3,7 @@ import Foundation
 enum GeminiIntegration {
     static let definition = AppIntegrationDefinition(
         integration: .gemini,
+        presetApplication: .gemini,
         bundleIdentifier: "com.google.GeminiMacOS",
         title: "Gemini",
         detailKey: "application_integration.gemini.detail",

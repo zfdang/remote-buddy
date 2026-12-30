@@ -316,6 +316,9 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 mappingKeyTitle(target)
+                if showsGlobalOverrideBadge(for: target.button) {
+                    MappingOverrideBadge()
+                }
                 SettingsObservedPresentation(store: model.devicePresentation) {
                     let access = settings.selectedRemoteProfile.flatMap { model.hidAccessMode(for: $0) }
                     Text(localization.text(Self.mappingKeyDescription(

@@ -109,6 +109,7 @@ struct RemoteMappingIndependenceTests {
     @Test func newDevicesUseModelDefaultsAndKeepCustomizationsSeparate() throws {
         let values = EphemeralUserDefaults()
         let settings = AppSettings(defaults: values)
+        settings.frontmostApplicationBundleIdentifier = { nil }
         let xiaomi = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         settings.selectRemoteProfile(xiaomi)
         settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil), for: .ok,
@@ -127,6 +128,7 @@ struct RemoteMappingIndependenceTests {
         #expect(secondGoogle != thirdGoogle)
         #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: thirdGoogle).action == .commandReturn)
         let restored = AppSettings(defaults: values)
+        restored.frontmostApplicationBundleIdentifier = { nil }
         #expect(restored.configuredAction(for: .ok, trigger: .longPress, profileID: google).action == .escape)
         #expect(restored.configuredAction(for: .ok, trigger: .longPress, profileID: xiaomi).action == .commandCopy)
         restored.selectRemoteProfile(google)
@@ -138,6 +140,7 @@ struct RemoteMappingIndependenceTests {
     @Test func preDeviceBindingsDoNotOverrideNewDeviceDefaults() throws {
         let values = EphemeralUserDefaults()
         let settings = AppSettings(defaults: values)
+        settings.frontmostApplicationBundleIdentifier = { nil }
         settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil), for: .ok,
             trigger: .longPress, profileID: nil)
         let device = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)

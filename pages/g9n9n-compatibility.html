@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="nav wrap device-nav">
-  <a class="brand" href="index.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>遥控搭子</small></span></a>
+  <a class="brand" href="index.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>遥控搭子<small>Remote Buddy</small></span></a>
   <nav aria-label="页面导航">
     <a href="#batches">实测版本总览</a>
     <a href="#setup-and-modes">向导与接入通道</a>
@@ -30,11 +30,12 @@
   <section id="batches" aria-labelledby="batches-title">
     <div class="downloads-head">
       <h1 class="section-title" id="batches-title">G9N9N / Google ATVV 遥控器硬件版本实测汇总</h1>
-      <p class="lead-sub">更新日期：2026-12-21。下表按实测样本列出身份字段、普通键通道、ATVV 语音支持、时长上限与来源。</p>
+      <p class="lead-sub">更新日期：2026-12-30。下表将硬件上报字段与系统检测特征（IOHID 注册状态、BTLEServer 日志格式）组合，按确定的行为唯一标记每个硬件版本。</p>
       <ul class="device-specs">
+        <li><strong>版本唯一标识原则</strong>：一个硬件版本对应一种确定的行为。仅靠硬件上报的身份字段（<code>VID:PID</code>、<code>HID</code>、<code>Model</code>、<code>FW</code>、<code>SW</code>、<code>HW</code>）不足以唯一区分批次（例如同为 <code>A0 / 26.2</code>，存在已注册 <code>IOHID</code> 与未注册 <code>IOHIDDevice</code> 两种不同行为），因此需结合<strong>系统检测特征</strong>（是否注册 <code>IOHIDDevice</code>、注册的 HID 信息、<code>BTLEServer</code> 侧日志报文格式）共同唯一标记。</li>
         <li><strong>身份字段</strong>：对应 App「设置 &gt; 遥控器连接 &gt; 硬件信息」；固件（FW）、软件（SW）、硬件（HW）为三个独立字段，<code>—</code> 表示该样本未采集到对应值。</li>
-        <li><strong>普通键 — <code>IOHID</code></strong>：HID 报告实际长度与描述符声明一致（如 <code>Report ID 1</code> 完整 3B），由 macOS 公开系统 HID 直接上送，无需额外配置。</li>
-        <li><strong>普通键 — <code>BTLEServer 日志</code></strong>：实际报文短于描述符声明（如 <code>Report ID 1</code> 实发 1B 或 <code>Report ID 2</code> 实发 2B），进入公开 <code>IOHID</code> 前即被系统 <code>BTLEServer</code> 丢弃；需用户主动开启「蓝牙日志全键兼容」并安装仅限定 <code>com.apple.bluetooth</code> 子系统的 <code>.mobileconfig</code>（默认关闭），在内存中恢复报文。</li>
+        <li><strong>普通键 — <code>IOHID</code></strong>：系统已注册公开 <code>IOHIDDevice</code>，且 HID 报告实际长度与描述符声明一致（如 <code>Report ID 1</code> 完整 3B），由 macOS 公开系统 HID 直接上送，无需额外配置。</li>
+        <li><strong>普通键 — <code>BTLEServer 日志</code></strong>：适用于两种原生 <code>IOHID</code> 收不到单键的场景——（1）已注册 <code>IOHID</code> 但实际报文短于描述符声明（如 <code>Report ID 1</code> 实发 1B 或 <code>Report ID 2</code> 实发 2B）被系统 <code>BTLEServer</code> 丢弃；（2）系统未注册公开 <code>IOHIDDevice</code>（如 <code>A0 / 26.2</code> 仅 BLE 样本的 <code>Report ID 1</code> 8B 补零报文，或 <code>18D1:9451 / ZTKA-IR57</code>）。需用户主动开启「蓝牙日志全键兼容」并安装仅限定 <code>com.apple.bluetooth</code> 子系统的 <code>.mobileconfig</code>（默认关闭），在内存中恢复报文。</li>
         <li><strong>语音链路</strong>：全部走 BLE GATT 的 ATVV 协议，与普通键 HID 通道相互独立；按住说话、点按免提（<code>MIC_OPEN 0x0C</code>）与长时保活（<code>MIC_EXTEND 0x0E</code>）的实际表现取决于具体固件。</li>
       </ul>
     </div>
@@ -47,8 +48,10 @@
       <table class="devices-table">
         <thead>
           <tr>
+            <th scope="col">版本</th>
             <th scope="col">VID:PID / HID</th>
             <th scope="col">Model / FW / SW / HW</th>
+            <th scope="col">系统检测特征（IOHID / BTLEServer 报文）</th>
             <th scope="col">普通键</th>
             <th scope="col">长按语音</th>
             <th scope="col">点按免提</th>
@@ -58,9 +61,12 @@
           </tr>
         </thead>
         <tbody>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 1 · <code>18D1:9450</code> / <code>HID 0x0110</code> / <code>A0</code> / <code>FW 26.2</code>（硬件上报参数相同，按 IOHID 注册与报文行为拆分为独立版本）</th></tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
+            <th scope="row"><strong>V1a</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
             <td><code>A0</code> / <code>26.2</code> / <code>26.2</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><code>IOHID</code> 已注册（描述符声明 3B）；Report ID <code>1</code> 完整 3B（直通）</td>
             <td><span class="device-status is-supported">IOHID（14 键）</span></td>
             <td>支持</td>
             <td>支持</td>
@@ -69,48 +75,23 @@
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/367">#367</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/98">windows#98</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">抓包记录</a></td>
           </tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
-            <td><code>A3</code> / <code>26.5</code> / <code>26.5-GLOBAL</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code></span></td>
-            <td><span class="device-status is-supported">IOHID（单键可用，未逐键 probe）</span></td>
-            <td>支持（<strong>~15s</strong> 硬上限）</td>
-            <td><span class="device-status is-supported">支持</span>（需 capture-mode <code>0C 01</code> 回退）</td>
-            <td>长按 <strong>~15s</strong>（14.77–15.0s）；点按免提 <strong>53.7s</strong>（Windows 单样本）</td>
-            <td>Report ID <code>1</code> 索引格式；长按到上限由设备发 <code>00 02</code> 终止、<code>MIC_EXTEND</code> 无效；点按时 playback <code>0C 00</code> 无 <code>AUDIO_START</code>，回退 capture <code>0C 01</code> 后开麦成功，需关闭 USB 选择性暂停。</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/370">#370</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/122">windows#122</a></td>
-          </tr>
-          <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
-            <td><code>A3</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer 日志 / Windows Frida Hook（早期抓包已测 <code>home</code>）</span></td>
-            <td>支持</td>
+            <th scope="row"><strong>V1b</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
+            <td><code>A0</code> / <code>26.2</code> / <code>—</code> / <code>—</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><strong>未注册 <code>IOHIDDevice</code></strong>（仅 BLE）；<code>BTLEServer</code> 日志 Report ID <code>1</code> <strong>8B 补零</strong>（首字节按键码 + 7×<code>00</code>）</td>
+            <td><span class="device-status is-supported">BTLEServer 日志（14 键通过模拟测试，实机全键待验证）</span></td>
             <td>支持</td>
             <td>待测</td>
-            <td>早期抓包 <code>attr=0x0046</code> 实测 <code>home</code> 1B (<code>0A</code>/<code>00</code>)；16 kHz / 240B 帧；短按跳过 <code>0x08</code> 直接发 <code>04 03 02 &lt;sid&gt; → 00 02</code>。</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/118">windows#118</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/402">PR #402</a></td>
-          </tr>
-          <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
-            <td><code>—</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
-            <td>支持</td>
-            <td>支持</td>
             <td>待测</td>
-            <td><code>MaxInputReportSize=3B</code>，单键事件未送达公开 <code>IOHID</code>（未抓 BLE 原始包）。</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/256">#256</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">调试记录</a></td>
+            <td>macOS 26.5.1 (Apple Silicon) 实测无 <code>IOHIDDevice</code>，语音键走 BLE ATVV；与 <code>V1a</code> 同为 <code>A0 / 26.2</code> 且原始 ATT 载荷同为 8B（例：音量+ <code>0C 00 00 00 00 00 00 00</code>、松开全零），但须经 <code>BTLEServer</code> 日志恢复普通键。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/369">#369</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/602">PR #602</a></td>
           </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 2 · <code>18D1:9450</code> / <code>HID 0x0110</code> / <code>A0</code> / <code>FW 26.6</code></th></tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>—</code></span></th>
-            <td><code>A0</code> / <code>26.7</code> / <code>—</code> / <code>—</code><br><span class="device-model-code"><code>Google Inc.</code></span></td>
-            <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
-            <td>支持</td>
-            <td>支持</td>
-            <td>待测</td>
-            <td>Report ID <code>1</code> 声明 3B，实发单键/松开仅 1B (<code>03</code>/<code>00</code>) 被 <code>BTLEServer</code> 丢弃。</td>
-            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">PacketLogger 抓包</a></td>
-          </tr>
-          <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
+            <th scope="row"><strong>V2</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
             <td><code>A0</code> / <code>26.6</code> / <code>26.6-GLOBAL</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><code>IOHID</code> 已注册（描述符声明 3B，单键被丢弃）；<code>BTLEServer</code> 日志 Report ID <code>1</code> <strong>1B 短包</strong></td>
             <td><span class="device-status is-supported">BTLEServer 日志（12 键实测）</span></td>
             <td><span class="device-status is-planned">异常</span>（~32.4 帧/秒，丢约 1/3 帧）</td>
             <td><span class="device-status is-planned">异常</span>（<code>0C 00</code> 可开麦，同样 ~32.2 帧/秒）</td>
@@ -118,9 +99,24 @@
             <td>Report ID <code>1</code> 声明 3B、实发 1B 短包；ATVV v1.0 16 kHz / 160B 帧，编码端 <code>0A 02</code> 帧号按 ~50 帧/秒递增，但 macOS <code>ci=12 (15ms)</code> 下实收间隔卡在 ~30.05 ms（~32–33 帧/秒），人声断续失真，独立 CoreBluetooth 客户端可复现（不推荐）。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/492">#492</a></td>
           </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 3 · <code>18D1:9450</code> / <code>HID 0x0110</code>（或 <code>—</code>）/ <code>A0</code> / <code>FW 26.7</code>（硬件上报参数相同，按点按免提与平台实测行为拆行）</th></tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></th>
+            <th scope="row"><strong>V3a</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
             <td><code>A0</code> / <code>26.7</code> / <code>26.7-GLOBAL</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><code>IOHID</code> 已注册（单键被丢弃）；<code>BTLEServer</code> 日志 Report ID <code>1</code> <strong>1B 短包</strong>（macOS 样本）</td>
+            <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
+            <td>支持</td>
+            <td><span class="device-status is-supported">支持</span>（<code>0C 00</code> 可开麦）</td>
+            <td>待测</td>
+            <td>16 kHz (<code>0x02</code>) / 160B 帧；macOS 样本接受 <code>0C 00</code>（应答 <code>04 00 02 00</code>），且在主机 <code>MIC_CLOSE</code> 后下一按仅上报 <code>0x08</code>，未应答约 3s 后上报 <code>0C 01 0F</code>。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/551">#551</a></td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>V3b</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
+            <td><code>A0</code> / <code>26.7</code> / <code>26.7-GLOBAL</code> / <code>PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td>Windows 样本（macOS <code>IOHID</code> 未测）；ETW / Frida <strong>1B 短包</strong>（<code>attr=0x0046</code>）</td>
             <td><span class="device-status is-supported">Windows Frida Hook（历史抓包 1B 短包，<code>attr=0x0046</code>）</span></td>
             <td>支持（probe）</td>
             <td><span class="device-status is-planned">不支持</span></td>
@@ -129,8 +125,61 @@
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/169">windows#169</a></td>
           </tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x011B</code></span></th>
+            <th scope="row"><strong>V3c</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>—</code></span></td>
+            <td><code>A0</code> / <code>26.7</code> / <code>—</code> / <code>—</code><br><span class="device-model-code"><code>Google Inc.</code></span></td>
+            <td><code>IOHID</code> 已注册（描述符声明 3B，单键被丢弃）；<code>BTLEServer</code> 日志 Report ID <code>1</code> <strong>1B 短包</strong>（<code>03</code>/<code>00</code>）</td>
+            <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
+            <td>支持</td>
+            <td>支持</td>
+            <td>待测</td>
+            <td>Report ID <code>1</code> 声明 3B，实发单键/松开仅 1B (<code>03</code>/<code>00</code>) 被 <code>BTLEServer</code> 丢弃（早期抓包未记录 <code>HID</code>/<code>SW</code>/<code>HW</code>）。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">PacketLogger 抓包</a></td>
+          </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 4 · <code>18D1:9450</code> / <code>HID 0x0110</code> / <code>A3</code>（或 <code>—</code>）/ <code>FW 26.0</code> / <code>CR PVT/MP</code></th></tr>
+          <tr>
+            <th scope="row"><strong>V4a</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
+            <td><code>A3</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><code>IOHID</code> 未送达单键（描述符声明 3B）；Report ID <code>1</code> <strong>1B 短包</strong>（<code>attr=0x0046</code>: <code>0A</code>/<code>00</code>）</td>
+            <td><span class="device-status is-supported">BTLEServer 日志 / Windows Frida Hook（早期抓包已测 <code>home</code>）</span></td>
+            <td>支持</td>
+            <td>支持</td>
+            <td>待测</td>
+            <td>早期抓包 <code>attr=0x0046</code> 实测 <code>home</code> 1B (<code>0A</code>/<code>00</code>)；16 kHz / 240B 帧；短按跳过 <code>0x08</code> 直接发 <code>04 03 02 &lt;sid&gt; → 00 02</code>。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/118">windows#118</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/pull/402">PR #402</a></td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>V4b</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
+            <td><code>—</code> / <code>26.0</code> / <code>—</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code> / <code>Chromecast Remote</code></span></td>
+            <td><code>IOHID</code> 已注册（<code>MaxInputReportSize=3B</code>，单键未送达）；<code>BTLEServer</code> 日志恢复（未抓 BLE 原始包）</td>
+            <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
+            <td>支持</td>
+            <td>支持</td>
+            <td>待测</td>
+            <td><code>MaxInputReportSize=3B</code>，单键事件未送达公开 <code>IOHID</code>（未抓 BLE 原始包，待确认是否与 <code>V4a</code> 同一固件）。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/256">#256</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">调试记录</a></td>
+          </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 5 · <code>18D1:9450</code> / <code>HID 0x0110</code> / <code>A3</code> / <code>FW 26.5</code></th></tr>
+          <tr>
+            <th scope="row"><strong>V5</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x0110</code></span></td>
+            <td><code>A3</code> / <code>26.5</code> / <code>26.5-GLOBAL</code> / <code>CR PVT/MP</code><br><span class="device-model-code"><code>Google Inc.</code></span></td>
+            <td><code>IOHID</code> 已注册；Report ID <code>1</code> 索引格式（直通）</td>
+            <td><span class="device-status is-supported">IOHID（单键可用，未逐键 probe）</span></td>
+            <td>支持（<strong>~15s</strong> 硬上限）</td>
+            <td><span class="device-status is-supported">支持</span>（需 capture-mode <code>0C 01</code> 回退）</td>
+            <td>长按 <strong>~15s</strong>（14.77–15.0s）；点按免提 <strong>53.7s</strong>（Windows 单样本）</td>
+            <td>Report ID <code>1</code> 索引格式；长按到上限由设备发 <code>00 02</code> 终止、<code>MIC_EXTEND</code> 无效；点按时 playback <code>0C 00</code> 无 <code>AUDIO_START</code>，回退 capture <code>0C 01</code> 后开麦成功，需关闭 USB 选择性暂停。</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/370">#370</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/122">windows#122</a></td>
+          </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 6 · <code>18D1:9450</code> / <code>HID 0x011B</code>（或 <code>—</code>）/ <code>FW 0.0.1</code></th></tr>
+          <tr>
+            <th scope="row"><strong>V6a</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>0x011B</code></span></td>
             <td><code>HID_MOUSE</code> / <code>0.0.1</code> / <code>0.0.1</code> / <code>CR PVT/MP0.0.1</code><br><span class="device-model-code"><code>zhuhai_jieli</code></span></td>
+            <td><code>IOHID</code> 已注册（描述符声明 3B，单键全被丢弃）；<code>BTLEServer</code> 日志 Report ID <code>2</code> <strong>2B 小端</strong>（<code>42 00</code>/<code>00 00</code>）</td>
             <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
             <td>支持</td>
             <td>支持</td>
@@ -139,8 +188,10 @@
             <td><a class="text-link" href="https://github.com/brightac/remote-buddy/issues/7">brightac#7</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a> · <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/377">#377</a></td>
           </tr>
           <tr>
-            <th scope="row"><code>18D1:9450</code><br><span class="device-model-code">HID <code>—</code></span></th>
+            <th scope="row"><strong>V6b</strong></th>
+            <td><code>18D1:9450</code><br><span class="device-model-code">HID <code>—</code></span></td>
             <td><code>—</code> / <code>0.0.1</code> / <code>—</code> / <code>—</code><br><span class="device-model-code"><code>Chromecast Remote</code></span></td>
+            <td>未采集（仅 Device Summary，缺 <code>IOHID</code> 与 <code>BTLEServer</code> 日志）</td>
             <td>probe 12 键（通道未记录）</td>
             <td>支持（probe）</td>
             <td>待实测（probe <code>host_open</code> 通过）</td>
@@ -148,9 +199,12 @@
             <td>16 kHz (<code>0x02</code>)；仅有 Device Summary，缺少 <code>2A24</code>、HID 版本与完整日志。</td>
             <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/378">#378</a></td>
           </tr>
+          <tr class="device-group-row"><th colspan="10" scope="colgroup">组 7 · <code>18D1:9451</code> / <code>HID 0x0105</code> / <code>ZTKA-IR57</code> / <code>FW V3.4.2.1</code></th></tr>
           <tr>
-            <th scope="row"><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></th>
+            <th scope="row"><strong>V7</strong></th>
+            <td><code>18D1:9451</code><br><span class="device-model-code">HID <code>0x0105</code></span></td>
             <td><code>ZTKA-IR57</code> / <code>V3.4.2.1</code> / <code>V1.04</code> / <code>PVT</code><br><span class="device-model-code"><code>Google TV Remote</code></span></td>
+            <td><strong>未注册公开 <code>IOHIDDevice</code></strong>；<code>BTLEServer</code> 日志 Report ID <code>2</code> (<strong>2B 紧凑码</strong> <code>01</code>–<code>0D</code>) + ID <code>1</code> (<strong>6B 音量</strong>)</td>
             <td><span class="device-status is-supported">BTLEServer 日志（14 键）</span></td>
             <td>支持</td>
             <td>支持</td>
@@ -164,7 +218,7 @@
 
     <div class="download-note" id="notice">
       <strong>判别要点：</strong>
-      同为 <code>18D1:9450</code> 或同为 <code>HID 0x0110</code> 的设备，实际报文与语音上限仍可能完全不同。连上 Mac 后可在<strong>设置 &gt; 遥控器连接 &gt; 硬件信息</strong>查看当前设备的「按键接入方式」、<code>HID 版本</code>、固件、软件与硬件版本，并结合 15 秒 / 60 秒长按实测确认；已验证样本来源链接见上表及 <a class="text-link" href="device.html">支持设备页面</a>。
+      即使 <code>VID:PID</code>、<code>HID</code>、<code>Model</code>、<code>FW</code> 等硬件上报参数完全一致，不同批次在是否注册 <code>IOHIDDevice</code>、<code>BTLEServer</code> 报文格式与语音上限上仍可能完全不同。连上 Mac 后可在<strong>设置 &gt; 遥控器连接 &gt; 硬件信息</strong>查看「按键接入方式」、<code>HID 版本</code>与固件/软件/硬件版本，并结合系统检测特征与 15 秒 / 60 秒长按实测确认；已验证样本来源见上表及 <a class="text-link" href="device.html">支持设备页面</a>。
     </div>
   </section>
 
@@ -234,7 +288,7 @@
           <span class="device-status is-planned">设计边界</span>
         </div>
         <ul class="device-specs">
-          <li><strong>默认不读系统日志，确认安装才启动</strong>：仅当用户主动开启「蓝牙日志全键兼容」、设备完成 HID 指纹绑定且检测到限定 <code>com.apple.bluetooth</code> 的 <code>.mobileconfig</code> 已安装时，才启动内存日志流；状态未知、未安装或检测到已归属的 <code>&lt;private&gt;</code> 脱敏时保持停止或立即暂停。</li>
+          <li><strong>默认不读系统日志，确认安装才启动</strong>：仅当用户主动开启「蓝牙日志全键兼容」、设备完成 HID 指纹绑定（或已确认兼容的仅 BLE 遥控器）且检测到限定 <code>com.apple.bluetooth</code> 的 <code>.mobileconfig</code> 已安装时，才启动内存日志流；状态未知、未安装或检测到已归属的 <code>&lt;private&gt;</code> 脱敏时保持停止或立即暂停。</li>
           <li><strong>已测对照与抓包</strong>：详见 <a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">G9N9N 真机测试记录</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/blob/main/docs/probe-detected-remotes.md">Probe 检测台账</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/367">#367</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/370">#370</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/256">#256</a>、<a class="text-link" href="https://github.com/brightac/remote-buddy/issues/7">brightac#7</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/280">#280</a>、<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/374">#374</a> 与 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows/issues/118">windows#118</a>。</li>
         </ul>
       </article>

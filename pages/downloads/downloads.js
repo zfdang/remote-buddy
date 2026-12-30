@@ -131,9 +131,6 @@
     actions.innerHTML =
       '<a class="button primary" href="' + escapeHtml(href) + '" download>' +
         (english ? 'Download ↓' : '下载 ↓') +
-      '</a>' +
-      '<a class="button secondary" href="https://github.com/zfdang/remote-buddy-windows/releases" target="_blank" rel="noopener">' +
-        (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
       '</a>';
   }
 

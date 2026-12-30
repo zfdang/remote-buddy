@@ -770,4 +770,60 @@ struct PermissionDragHelperTests {
         #expect(grantedCallbackCount == 1)
         #expect(controller.cardPhase == .added)
     }
+
+    @Test @MainActor func failedHelperDropInFallbackModeKeepsFinderButtonAvailable() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        var currentTime = Date(timeIntervalSince1970: 2_000)
+        var scheduledWork: [DispatchWorkItem] = []
+
+        let env = PermissionDragHelperEnvironment(
+            now: { currentTime },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in false },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: nil,
+                    hasModalWindow: false,
+                    isSystemSettingsRunning: false,
+                    isSystemSettingsFrontmost: false,
+                    isOwnAppFrontmost: true
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 0.05,
+            closeDelayAfterGrant: 0.05,
+            scheduleDelayed: { _, work in scheduledWork.append(work) },
+            hidHelperBundleURL: { helperURL },
+            checkHIDHelperReady: { _, completion in completion(false) }
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        currentTime = currentTime.addingTimeInterval(PermissionDragHelperTiming.fallbackDelay + 0.1)
+        controller.pollWindow()
+        #expect(controller.cardPhase == .fallback)
+
+        // Slot 0 (Helper) drop failure keeps .helperDragFailed ("Show Helper in Finder") without scheduling revert.
+        controller.handleDragStarted(itemIndex: 0)
+        controller.handleDragEnded(accepted: false, itemIndex: 0)
+        #expect(controller.cardPhase == .helperDragFailed)
+        #expect(scheduledWork.isEmpty)
+
+        // Slot 1 (main app) drop failure in fallback mode still schedules revert to .fallback.
+        controller.handleDragStarted(itemIndex: 1)
+        controller.handleDragEnded(accepted: false, itemIndex: 1)
+        #expect(controller.cardPhase == .dragFailed)
+        #expect(scheduledWork.count == 1)
+
+        for work in scheduledWork where !work.isCancelled {
+            work.perform()
+        }
+        #expect(controller.cardPhase == .fallback)
+    }
 }

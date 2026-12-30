@@ -715,7 +715,7 @@ final class PermissionDragHelperController {
             )
             let helperDrop = isDualInputMonitoringSession && itemIndex == 0
             cardView?.setState(helperDrop ? .helperDragFailed : .dragFailed)
-            if fallback {
+            if fallback && !helperDrop {
                 let waitGeneration = generation
                 let work = DispatchWorkItem { [weak self] in
                     guard let self,

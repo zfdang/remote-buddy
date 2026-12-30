@@ -220,6 +220,8 @@
 "voice_mode.title" = "语音集成模式";
 "voice_mode.add" = "添加模式";
 "voice_mode.edit" = "通过向导编辑";
+"voice_mode.rename" = "重命名";
+"voice_mode.actions" = "模式操作";
 "voice_mode.activate" = "启用";
 "voice_mode.remove_title" = "删除这个语音集成模式？";
 "voice_mode.remove_detail" = "将删除「%@」。如果它正在使用，将自动启用下一项（删除最后一项时回到第一项）。";

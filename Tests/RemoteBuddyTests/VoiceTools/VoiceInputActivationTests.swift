@@ -1083,6 +1083,19 @@ struct VoiceInputActivationTests {
         #expect(settings.voiceInputModes.entries.count == 2)
     }
 
+    @Test func voiceModeActionMenuLocalizationKeysResolveInBothLanguages() {
+        let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
+        for key in ["voice_mode.rename", "voice_mode.actions", "voice_mode.edit", "voice_mode.activate"] {
+            localization.select(.english)
+            let en = localization.text(key)
+            localization.select(.simplifiedChinese)
+            let zh = localization.text(key)
+            #expect(en != key)
+            #expect(zh != key)
+            #expect(en != zh)
+        }
+    }
+
     @Test func voiceModeShortcutsListDirectAndCycleMappingsAcrossScopes() throws {
         let (model, _) = makeModel()
         let settings = model.settings

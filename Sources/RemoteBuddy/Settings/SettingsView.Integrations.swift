@@ -123,20 +123,11 @@ extension SettingsView {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 9) {
-                        HStack(spacing: 4) {
-                            Text(mode.displayName(using: localization))
-                                .font(.system(size: 15, weight: .semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                                .help(mode.displayName(using: localization))
-                                .accessibilityAddTraits(active ? .isSelected : [])
-                            AliasEditIconButton(
-                                helpText: localization.text("voice_mode.edit_name"),
-                                accessibilityLabel: localization.text("voice_mode.edit_name"),
-                                accessibilityIdentifier: "integration.rename-mode.\(index)"
-                            ) {
-                                voiceModeEditingTarget = VoiceModeRenameTarget(index: index)
-                            }
-                        }
+                        Text(mode.displayName(using: localization))
+                            .font(.system(size: 15, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .help(mode.displayName(using: localization))
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         if active {
                             Text(localization.text("settings.integration.active_badge"))
                                 .font(.caption.weight(.bold))
@@ -160,26 +151,7 @@ extension SettingsView {
                     .accessibilityElement(children: .combine)
                 }
                 Spacer(minLength: 4)
-                if !active {
-                    Button(localization.text("voice_mode.activate")) {
-                        model.switchVoiceInputMode(to: index)
-                    }
-                    .accessibilityIdentifier("integration.activate-mode.\(index)")
-                }
-                Button(localization.text("voice_mode.edit")) {
-                    SettingsPageBehavior.beginIntegrationSetup(
-                        tool: binding.tool, settings: settings, voiceModeIndex: index
-                    )
-                }
-                .accessibilityIdentifier("integration.edit-mode.\(index)")
-                if settings.voiceInputModes.entries.count > 1 {
-                    Button(role: .destructive) { voiceModeToDelete = index } label: {
-                        Label(localization.text("common.action.delete"), systemImage: "trash")
-                            .labelStyle(.iconOnly)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(localization.text("common.action.delete"))
-                }
+                voiceInputModeActions(mode, index: index, active: active)
             }
             .fixedSize(horizontal: false, vertical: true)
             .disabled(model.isVoiceConfigurationBusy)
@@ -206,6 +178,43 @@ extension SettingsView {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .background(active ? accent.opacity(0.08) : Color.clear, in: shape)
+    }
+
+    @ViewBuilder
+    private func voiceInputModeActions(_ mode: VoiceInputMode, index: Int, active: Bool) -> some View {
+        if !active {
+            Button(localization.text("voice_mode.activate")) {
+                model.switchVoiceInputMode(to: index)
+            }
+            .compatibilityButtonStyle(.standard)
+            .fixedSize()
+            .accessibilityIdentifier("integration.activate-mode.\(index)")
+        }
+        Menu {
+            Button(localization.text("voice_mode.edit")) {
+                SettingsPageBehavior.beginIntegrationSetup(
+                    tool: mode.binding.tool, settings: settings, voiceModeIndex: index
+                )
+            }
+            .accessibilityIdentifier("integration.edit-mode.\(index)")
+            Button(localization.text("voice_mode.rename")) {
+                voiceModeEditingTarget = VoiceModeRenameTarget(index: index)
+            }
+            .accessibilityIdentifier("integration.rename-mode.\(index)")
+            if settings.voiceInputModes.entries.count > 1 {
+                Divider()
+                Button(localization.text("common.action.delete"), role: .destructive) {
+                    voiceModeToDelete = index
+                }
+                .accessibilityIdentifier("integration.delete-mode.\(index)")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(localization.text("voice_mode.actions") + " " + mode.displayName(using: localization))
+        .accessibilityIdentifier("integration.mode-actions.\(index)")
     }
 
     @ViewBuilder

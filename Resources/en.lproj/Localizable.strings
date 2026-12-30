@@ -220,6 +220,8 @@
 "voice_mode.title" = "Voice Integration Modes";
 "voice_mode.add" = "Add Mode";
 "voice_mode.edit" = "Edit in Guide";
+"voice_mode.rename" = "Rename";
+"voice_mode.actions" = "Mode actions";
 "voice_mode.activate" = "Activate";
 "voice_mode.remove_title" = "Delete this voice integration mode?";
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";

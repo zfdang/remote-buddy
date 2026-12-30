@@ -478,5 +478,225 @@ struct ApplicationIntegrationTests {
         #expect(buffer.drain() == [7, 8, 9, 10])
     }
 
+    @Test func builtInFocusUnavailableShowsNonBlockingFailureHudAndSuppressesSuccess() throws {
+        try withSettings { settings, _ in
+            settings.applicationLanguage = .english
+            settings.setAllApplicationIntegrations(enabled: true)
+            let center = ActionFeedbackCenter(
+                successDuration: 1.3,
+                failureDuration: 8,
+                mergeWindow: 2,
+                log: { _ in },
+                pasteboardWriter: { _ in true }
+            )
+            var openedIntegrations = 0
+            center.configureStandardActions(
+                openSystemSettings: {},
+                reselectAction: {},
+                openApplicationIntegrations: { openedIntegrations += 1 }
+            )
+            let model = BridgeAppModel(settings: settings)
+            model.actionFeedbackCenter = center
+            let controller = ApplicationIntegrationController(
+                settings: settings,
+                notifications: NotificationCenter(),
+                frontmost: { (ApplicationIntegration.weChat.bundleIdentifier, 42) },
+                focus: { _, _, done in
+                    done(.unavailable)
+                    return ScheduledOperation {}
+                },
+                onStateChange: { model.recordApplicationIntegrationStatus($0) },
+                onFocusFailure: { target, state, elapsedMs in
+                    model.recordApplicationFocusFailureFeedback(
+                        target: target,
+                        state: state,
+                        elapsedMilliseconds: elapsedMs
+                    )
+                }
+            )
+            model.applicationIntegrationController = controller
+            controller.start()
+            defer { controller.stop() }
+
+            var waitResult: VoiceInputDestinationWaitResult?
+            let wait = controller.prepareForVoiceInput { waitResult = $0 }
+            #expect(waitResult == .ready)
+            if case .cancelled = wait { Issue.record("Expected non-blocking continuation") }
+
+            let presentation = try #require(center.presentation)
+            #expect(presentation.kind == .failure)
+            #expect(presentation.diagnostics?.contains("action app_focus") == true)
+            #expect(presentation.detail?.contains("WeChat") == true)
+            #expect(presentation.detail?.contains("record a custom target") == true)
+            #expect(presentation.action == .openApplicationIntegrations)
+
+            // Subsequent routine success must remain suppressed by the failure HUD.
+            let strings = ActionFeedbackStrings(localization: LocalizationStore(settings: settings))
+            center.record(
+                ActionFeedbackEvent(
+                    operationID: "op-success",
+                    actionID: "voice_input",
+                    actionName: "Voice Input",
+                    result: .success,
+                    elapsedMilliseconds: 5
+                ),
+                strings: strings
+            )
+            #expect(center.presentation?.id == presentation.id)
+
+            center.perform(.openApplicationIntegrations)
+            #expect(openedIntegrations == 1)
+            #expect(center.presentation == nil)
+        }
+    }
+
+    @Test func customTargetFocusUnavailableUsesCustomCopyAndLocalizedCatalogName() throws {
+        try withSettings { settings, _ in
+            settings.applicationLanguage = .simplifiedChinese
+            let weChatEntryID = AppIntegrationEntry.catalogID(for: .weChat)
+            let customTarget = CustomIntegrationInputTarget.windowCoordinate(
+                CustomIntegrationCoordinateTarget(
+                    horizontalRatio: 0.5,
+                    verticalRatio: 0.9,
+                    bottomInset: 48,
+                    minimumWindowWidth: 300,
+                    minimumWindowHeight: 200
+                )
+            )
+            #expect(settings.saveRecordedCustomFocusTarget(customTarget, for: weChatEntryID))
+
+            let center = ActionFeedbackCenter(log: { _ in }, pasteboardWriter: { _ in true })
+            center.configureStandardActions(
+                openSystemSettings: {},
+                reselectAction: {},
+                openApplicationIntegrations: {}
+            )
+            let model = BridgeAppModel(settings: settings)
+            model.actionFeedbackCenter = center
+            let controller = ApplicationIntegrationController(
+                settings: settings,
+                notifications: NotificationCenter(),
+                frontmost: { (ApplicationIntegration.weChat.bundleIdentifier, 77) },
+                focusCustom: { _, _, _, done in
+                    done(.unavailable)
+                    return ScheduledOperation {}
+                },
+                onStateChange: { model.recordApplicationIntegrationStatus($0) },
+                onFocusFailure: { target, state, elapsedMs in
+                    model.recordApplicationFocusFailureFeedback(
+                        target: target,
+                        state: state,
+                        elapsedMilliseconds: elapsedMs
+                    )
+                }
+            )
+            controller.start()
+            defer { controller.stop() }
+
+            var waitResult: VoiceInputDestinationWaitResult?
+            _ = controller.prepareForVoiceInput { waitResult = $0 }
+            #expect(waitResult == .ready)
+
+            let presentation = try #require(center.presentation)
+            let localizedName = ApplicationIntegration.weChat.displayName(using: LocalizationStore(settings: settings))
+            #expect(presentation.kind == .failure)
+            #expect(presentation.detail?.contains(localizedName) == true)
+            #expect(presentation.detail?.contains("重新录制") == true)
+            #expect(presentation.action == .openApplicationIntegrations)
+        }
+    }
+
+    @Test func focusTimeoutShowsTimeoutHudWithoutTenSecondCopyOrAction() throws {
+        try withSettings { settings, _ in
+            settings.applicationLanguage = .english
+            settings.setAllApplicationIntegrations(enabled: true)
+            let clock = ControlledTestScheduler()
+            let center = ActionFeedbackCenter(log: { _ in }, pasteboardWriter: { _ in true })
+            center.configureStandardActions(
+                openSystemSettings: {},
+                reselectAction: {},
+                openApplicationIntegrations: {}
+            )
+            let model = BridgeAppModel(settings: settings)
+            model.actionFeedbackCenter = center
+            let controller = ApplicationIntegrationController(
+                settings: settings,
+                notifications: NotificationCenter(),
+                frontmost: { (ApplicationIntegration.weChat.bundleIdentifier, 42) },
+                focus: { _, _, _ in ScheduledOperation {} },
+                schedule: clock.voiceSchedule,
+                onStateChange: { model.recordApplicationIntegrationStatus($0) },
+                onFocusFailure: { target, state, elapsedMs in
+                    model.recordApplicationFocusFailureFeedback(
+                        target: target,
+                        state: state,
+                        elapsedMilliseconds: elapsedMs
+                    )
+                }
+            )
+            controller.start()
+            defer { controller.stop() }
+
+            var waitResult: VoiceInputDestinationWaitResult?
+            _ = controller.prepareForVoiceInput { waitResult = $0 }
+            clock.advance(to: 3000)
+            #expect(waitResult == .ready)
+
+            let presentation = try #require(center.presentation)
+            #expect(presentation.kind == .failure)
+            #expect(presentation.diagnostics?.contains("category timed_out") == true)
+            #expect(presentation.context == "Auto-focus timed out")
+            #expect(presentation.context?.contains("10 seconds") == false)
+            #expect(presentation.detail?.contains("Auto-focus timed out in WeChat") == true)
+            #expect(presentation.action == nil)
+        }
+    }
+
+    @Test func focusFailureHudRespectsOffSettingAndIgnoresSuccessOrCancellation() throws {
+        try withSettings { settings, _ in
+            settings.setAllApplicationIntegrations(enabled: true)
+            let notifications = NotificationCenter()
+            let center = ActionFeedbackCenter(log: { _ in }, pasteboardWriter: { _ in true })
+            let model = BridgeAppModel(settings: settings)
+            model.actionFeedbackCenter = center
+            var pendingDone: ((ApplicationFocusResult) -> Void)?
+            let controller = ApplicationIntegrationController(
+                settings: settings,
+                notifications: notifications,
+                frontmost: { (ApplicationIntegration.weChat.bundleIdentifier, 42) },
+                focus: { _, _, done in
+                    pendingDone = done
+                    return ScheduledOperation {}
+                },
+                onStateChange: { model.recordApplicationIntegrationStatus($0) },
+                onFocusFailure: { target, state, elapsedMs in
+                    model.recordApplicationFocusFailureFeedback(
+                        target: target,
+                        state: state,
+                        elapsedMilliseconds: elapsedMs
+                    )
+                }
+            )
+            controller.start()
+            defer { controller.stop() }
+
+            // Focused, preserved, aborted, and app-switched cancellations must not emit failure HUDs.
+            for outcome in [ApplicationFocusResult.focused, .preserved, .aborted] {
+                _ = controller.prepareForVoiceInput { _ in }
+                pendingDone?(outcome)
+                #expect(center.presentation == nil)
+            }
+            _ = controller.prepareForVoiceInput { _ in }
+            notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+            #expect(center.presentation == nil)
+
+            // When all action feedback is disabled, focus failures stay silent in the HUD.
+            settings.hideAllActionFeedback = true
+            _ = controller.prepareForVoiceInput { _ in }
+            pendingDone?(.unavailable)
+            #expect(center.presentation == nil)
+        }
+    }
+
     let window = CGRect(x: 0, y: 0, width: 1000, height: 800)
 }

@@ -54,6 +54,7 @@ enum ActionFeedbackAction: String, CaseIterable, Hashable, Sendable {
     case openSystemSettings = "open_system_settings"
     case openApplication = "open_application"
     case reselectAction = "reselect_action"
+    case openApplicationIntegrations = "open_application_integrations"
     case retry
 }
 
@@ -68,7 +69,7 @@ struct ActionFeedbackActionHandlers: @unchecked Sendable {
         case .openApplication: return openApplication
         case .reselectAction: return reselectAction
         case .retry: return retry
-        case .openSystemSettings: return nil
+        case .openSystemSettings, .openApplicationIntegrations: return nil
         }
     }
 }
@@ -192,6 +193,7 @@ struct ActionFeedbackStrings: Sendable {
             .openSystemSettings: text("notice.action.open_system_settings"),
             .openApplication: text("action_feedback.action.open_application"),
             .reselectAction: text("action_feedback.action.reselect"),
+            .openApplicationIntegrations: text("action_feedback.action.open_app_integrations"),
             .retry: text("notice.action.retry"),
         ]
         copyDiagnosticsTitle = text("action_feedback.action.copy_diagnostics")
@@ -307,10 +309,12 @@ final class ActionFeedbackCenter: ObservableObject {
 
     func configureStandardActions(
         openSystemSettings: @escaping @MainActor () -> Void,
-        reselectAction: @escaping @MainActor () -> Void
+        reselectAction: @escaping @MainActor () -> Void,
+        openApplicationIntegrations: (@MainActor () -> Void)? = nil
     ) {
         standardHandlers[.openSystemSettings] = openSystemSettings
         standardHandlers[.reselectAction] = reselectAction
+        standardHandlers[.openApplicationIntegrations] = openApplicationIntegrations
     }
 
     func record(

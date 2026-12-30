@@ -23,7 +23,9 @@ extension OnboardingView {
 
     func tapExplanationText(fallbackKey: String) -> String {
         let descriptor = settings.onboardingVoiceTool.descriptor
-        if settings.onboardingControlSource == .t1Remote || settings.onboardingControlSource == .g10sProBT {
+        if settings.onboardingControlSource == .t1Remote ||
+            settings.onboardingControlSource == .g10sProBT ||
+            settings.onboardingControlSource == .onnVoiceRemote {
             return voiceToolGuideText(
                 descriptor.t1TapExplanationKey ?? "onboarding.voice_test.t1_tap_explanation"
             )

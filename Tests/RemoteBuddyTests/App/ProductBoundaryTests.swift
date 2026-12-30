@@ -539,7 +539,7 @@ struct ProductBoundaryTests {
         let resources = try testRepositoryRootURL().appendingPathComponent("Resources")
         let bundle = try #require(Bundle(path: resources.path))
         let planned = RemoteSetupDevice.allCases.filter { $0 != .xiaomi }
-        #expect(Set(planned.map(\.illustrationResource)).count == 5)
+        #expect(Set(planned.map(\.illustrationResource)).count == 6)
         for device in planned {
             #expect(device.illustrationResource != RemoteSetupDevice.xiaomi.illustrationResource)
             let url = try #require(bundle.url(forResource: device.illustrationResource, withExtension: "png"))
@@ -548,14 +548,14 @@ struct ProductBoundaryTests {
         }
     }
 
-    @Test func deviceScopeKeepsAllFiveRemotesOrderedAndDistinct() {
+    @Test func deviceScopeKeepsAllRemotesOrderedAndDistinct() {
         #expect(RemoteSetupDevice.allCases == [
-            .chromecastG9N9N, .g10sProBT, .xiaomi, .t1Remote, .googleStreamerGY3LE, .siriRemote,
+            .chromecastG9N9N, .g10sProBT, .xiaomi, .onnVoiceRemote, .t1Remote, .googleStreamerGY3LE, .siriRemote,
         ])
         #expect(RemoteSetupDevice.chromecastG9N9N.googleHardwareModelNumber == "G9N9N")
         #expect(RemoteSetupDevice.googleStreamerGY3LE.googleHardwareModelNumber == "GY3LE")
         #expect(RemoteSetupDevice.allCases.filter(\.canStartSetup) == [
-            .chromecastG9N9N, .g10sProBT, .xiaomi, .t1Remote, .googleStreamerGY3LE,
+            .chromecastG9N9N, .g10sProBT, .xiaomi, .onnVoiceRemote, .t1Remote, .googleStreamerGY3LE,
         ])
         // Listing non-Xiaomi devices must not admit them through the Xiaomi hardware bridge.
         #expect(RemoteCatalog.model(matchingDISModelNumber: "G9N9N") == nil)
@@ -754,7 +754,7 @@ struct ProductBoundaryTests {
     }
 
     @Test func wizardRequiresEachPermissionAndKeepsRemoteControl() {
-        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .g10sProBT, .xiaomiRemote, .t1Remote, .googleStreamerRemote])
+        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .g10sProBT, .xiaomiRemote, .onnVoiceRemote, .t1Remote, .googleStreamerRemote])
         let ready = OnboardingCapabilities(
             bluetoothGranted: true,
             inputMonitoringGranted: true,
@@ -869,6 +869,6 @@ struct RetiredRuntimeBoundaryTests {
         for value in ["apple_companion", "web_remote", "iphone_app"] {
             #expect(OnboardingControlSource(rawValue: value) == nil)
         }
-        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .g10sProBT, .xiaomiRemote, .t1Remote, .googleStreamerRemote])
+        #expect(OnboardingBuildCapabilities.availableControlSources == [.chromecastRemote, .g10sProBT, .xiaomiRemote, .onnVoiceRemote, .t1Remote, .googleStreamerRemote])
     }
 }

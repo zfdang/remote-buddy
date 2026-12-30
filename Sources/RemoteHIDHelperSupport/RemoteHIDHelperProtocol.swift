@@ -42,7 +42,9 @@ public enum RemoteHIDHelper {
     public static let machServiceName = "com.zfdang.remote-buddy.hid-helper"
     public static let helperBundleIdentifier = "com.zfdang.remote-buddy.hid-helper"
     public static let mainAppBundleIdentifier = "com.zfdang.remote-buddy"
-    public static let protocolVersion = 4
+    // Bumped to 5 when Onn Voice Remote (1D5A:C081) was added to allowlistedDevices so older
+    // helpers surface .protocolMismatch immediately instead of failing with device_not_in_allowlist.
+    public static let protocolVersion = 5
     public static let installedHelperBundlePath =
         "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"
     public static let installedLaunchDaemonPlistPath =
@@ -53,6 +55,7 @@ public enum RemoteHIDHelper {
         (0x2717, 0x32B8), // Xiaomi RC001 / RC003
         (0x18D1, 0x9450), // Google G9N9N
         (0x18D1, 0x9451), // Google Streamer GY3LE
+        (0x1D5A, 0xC081), // Onn Voice Remote (TV BLE Remote)
     ]
 
     public struct PingResponse: Codable, Sendable, Equatable {

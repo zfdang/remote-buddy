@@ -1006,6 +1006,7 @@ extension HIDRemoteMonitor {
             case .failed:
                 t1Adapter?.resetReportState()
                 g10sAdapter?.resetReportState()
+                onnAdapter?.resetReportState()
                 clearT1PassthroughTracking()
                 diagnosticLogger("HID REPORT rejected reason=device_promotion_failed path=\(path.logName)")
                 return
@@ -1013,6 +1014,7 @@ extension HIDRemoteMonitor {
                 guard activateDevice(device, fingerprint: fingerprint) else {
                     t1Adapter?.resetReportState()
                     g10sAdapter?.resetReportState()
+                    onnAdapter?.resetReportState()
                     clearT1PassthroughTracking()
                     diagnosticLogger("HID REPORT rejected reason=device_activation_failed path=\(path.logName)")
                     return
@@ -1199,11 +1201,15 @@ extension HIDRemoteMonitor {
         if enabledFamilies.contains(.g10sProBT), isG10SProBTDevice(device, metadata: metadata) {
             return (.g10sProBT, nil)
         }
+        if enabledFamilies.contains(.onnVoiceRemote), isOnnVoiceRemoteDevice(device, metadata: metadata) {
+            return (.onnVoiceRemote, nil)
+        }
         if enabledFamilies.contains(.t1Remote), isT1Device(device, metadata: metadata) {
             return (.t1Remote, nil)
         }
         guard !isT1CandidateIdentity(device, metadata: metadata),
-              !isG10SProBTCandidateIdentity(device, metadata: metadata) else { return nil }
+              !isG10SProBTCandidateIdentity(device, metadata: metadata),
+              !isOnnVoiceRemoteCandidateIdentity(device, metadata: metadata) else { return nil }
         return (.xiaomi, nil)
     }
 
@@ -1256,6 +1262,24 @@ extension HIDRemoteMonitor {
             fingerprint: fingerprint,
             productName: resolved.productName,
             setupFamily: settings.sharedHIDSetupFamily,
+            profiles: settings.remoteDeviceProfiles
+        )
+    }
+
+    func isOnnVoiceRemoteCandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+        guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
+        return identity == .onnVoiceRemote || settings.compatibleHIDIdentities(for: [.onnVoiceRemote]).contains(identity)
+    }
+
+    func isOnnVoiceRemoteDevice(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+        let resolved = metadata ?? self.metadata(for: device)
+        guard let fingerprint = resolved.fingerprint,
+              let identity = resolved.identity else { return false }
+        return Self.matchesProtocolFamily(
+            .onnVoiceRemote,
+            identity: identity,
+            fingerprint: fingerprint,
+            productName: resolved.productName,
             profiles: settings.remoteDeviceProfiles
         )
     }

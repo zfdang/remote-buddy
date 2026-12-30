@@ -21,7 +21,7 @@ def build(identity_directory, configuration, with_hid_helper=False):
     temporary = Path(tempfile.mkdtemp(prefix='remote-buddy-local-signing-'))
     environment_file = temporary / 'environment'
     # Use Apple's PKCS#12-compatible tools rather than an unrelated Python env's OpenSSL.
-    local_environment = dict(os.environ, PATH='/usr/bin:' + os.environ.get('PATH', ''))
+    local_environment = dict(os.environ, PATH='/usr/bin:/usr/sbin:/bin:' + os.environ.get('PATH', ''))
     for key in ('MACOS_SIGNING_P12_BASE64', 'MACOS_SIGNING_P12_PASSWORD'):
         local_environment.pop(key, None)
     setup_environment = dict(local_environment,

@@ -221,6 +221,9 @@ final class HIDRemoteMonitor {
     var g10sAdapter: G10SProBTHIDAdapter? {
         protocolAdapters[.g10sProBT] as? G10SProBTHIDAdapter
     }
+    var onnAdapter: OnnVoiceRemoteHIDAdapter? {
+        protocolAdapters[.onnVoiceRemote] as? OnnVoiceRemoteHIDAdapter
+    }
     var currentReportFamily: RemoteProtocolFamily = .xiaomi
     var currentReportGoogleModel: RemoteModel?
     /// Reports recovered from the BTLEServer log never reached macOS, so no native key event follows them.
@@ -250,6 +253,8 @@ final class HIDRemoteMonitor {
             return .t1Remote
         case .g10sProBT:
             return .g10sProBT
+        case .onnVoiceRemote:
+            return .onnVoiceRemote
         case .xiaomi:
             return .unknown
         }
@@ -509,6 +514,7 @@ final class HIDRemoteMonitor {
         }
         self.g10sAdapter?.onVoiceSearchPressed = emitVoiceSearchPressed
         self.t1Adapter?.onVoiceSearchPressed = emitVoiceSearchPressed
+        self.onnAdapter?.onVoiceSearchPressed = emitVoiceSearchPressed
     }
 
     func assignProfileID(_ profileID: UUID) {

@@ -1328,7 +1328,7 @@ extension BridgeAppModel {
             // AC Search can arrive while probing, before any button has established ownership.
             guard let self, let profileID, let fingerprint = monitor?.deviceFingerprint,
                   let profile = self.settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-                  profile.model == .g10sProBT || profile.model == .t1Remote,
+                  profile.model == .g10sProBT || profile.model == .t1Remote || profile.model == .onnVoiceRemote,
                   profile.hidFingerprint == fingerprint,
                   let identifier = profile.bluetoothIdentifier,
                   let bridge = self.connections.bridges[identifier],

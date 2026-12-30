@@ -34,7 +34,7 @@ pkgbuild --root "$work/payload" --component-plist "$work/components.plist" \
     --version "$version" --min-os-version 14.0 --compression latest \
     --scripts "$work/scripts" --install-location / \
     "$work/component.pkg"
-pkgutil --expand "$work/component.pkg" "$work/expanded"
+/usr/sbin/pkgutil --expand "$work/component.pkg" "$work/expanded"
 python3 - "$work/expanded/PackageInfo" <<'PYTHON'
 import sys
 from xml.etree import ElementTree

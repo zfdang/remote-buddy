@@ -61,7 +61,8 @@ enum ForeignVoiceRemoteProduct {
         guard let normalized = normalized(name) else { return false }
         if rejectedNames.contains(normalized) ||
             G9N9NProtocol.isCandidateName(name) ||
-            G10SProBTProtocol.isCandidateName(name) {
+            G10SProBTProtocol.isCandidateName(name) ||
+            OnnVoiceRemoteProtocol.isCandidateName(name) {
             return true
         }
         return nonT1ProductKeywords.contains { normalized.contains($0) }
@@ -716,6 +717,8 @@ enum ATVVSessionGate {
         t1Ready: Bool = false,
         isG10SCandidate: Bool = false,
         g10sReady: Bool = false,
+        isOnnCandidate: Bool = false,
+        onnReady: Bool = false,
         modelFormatResolved: Bool
     ) -> Bool {
         guard capabilitiesConfirmed else { return false }
@@ -724,6 +727,9 @@ enum ATVVSessionGate {
         }
         if isG10SCandidate {
             return g10sReady && modelFormatResolved
+        }
+        if isOnnCandidate {
+            return onnReady && modelFormatResolved
         }
         if isT1Candidate {
             return t1Ready && modelFormatResolved

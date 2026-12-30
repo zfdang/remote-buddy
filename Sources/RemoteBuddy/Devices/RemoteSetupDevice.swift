@@ -4,6 +4,7 @@ enum RemoteSetupDevice: String, CaseIterable, Identifiable {
     case chromecastG9N9N
     case g10sProBT
     case xiaomi
+    case onnVoiceRemote
     case t1Remote
     case googleStreamerGY3LE
     case siriRemote

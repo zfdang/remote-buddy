@@ -365,7 +365,7 @@ extension SettingsView {
         switch model {
         case .rc001, .rc003:
             return "connection.g9n9n.voice_button_mode.hold"
-        case .t1Remote, .g10sProBT:
+        case .t1Remote, .g10sProBT, .onnVoiceRemote:
             return "connection.voice.toggle"
         case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
             return nil

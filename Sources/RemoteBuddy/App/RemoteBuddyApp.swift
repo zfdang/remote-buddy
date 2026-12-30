@@ -184,7 +184,8 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
                 "arch=\(FirstUseDiagnosticSnapshot.architecture) " +
                 "language=\(model.settings.applicationLanguage.rawValue) " +
                 "appearance=\(model.settings.appearanceMode.rawValue) " +
-                "audio=\(audioKind) voice_tool=\(model.settings.onboardingVoiceTool.rawValue)"
+                "audio=\(audioKind) voice_tool=\(model.settings.onboardingVoiceTool.rawValue) " +
+                "install_location=\(FirstUseDiagnosticSnapshot.installLocation(for: Bundle.main.bundleURL.resolvingSymlinksInPath().path))"
         )
         applyAppearanceMode(model.settings.appearanceMode)
         let currentBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""

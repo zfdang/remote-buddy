@@ -274,6 +274,7 @@ struct RuntimePermissionDiagnosticsTests {
 
     @Test func firstUseDiagnosticsClassifyInstallLocationAndStartupVolumeComponents() {
         #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Applications/Remote Buddy.app") == "startup_volume")
+        #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/System/Volumes/Data/Applications/Remote Buddy.app") == "startup_volume")
         #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Volumes/External/Remote Buddy.app") == "external_volume")
         #expect(FirstUseDiagnosticSnapshot.installLocation(for: "/Users/example/Remote Buddy.app") == "other")
 

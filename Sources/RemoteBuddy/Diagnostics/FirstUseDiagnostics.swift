@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import RemoteHIDHelperSupport
 
 enum FirstUseFailureReason: String, Codable, Equatable {
     case bluetoothPermissionDenied = "permission.bluetooth_denied"
@@ -381,8 +382,8 @@ struct FirstUseDiagnosticSnapshot {
 
         static func detect(pathExists: (String) -> Bool) -> Self {
             Self(
-                hidHelperInstalled: pathExists("/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app"),
-                launchDaemonInstalled: pathExists("/Library/LaunchDaemons/com.zfdang.remote-buddy.hid-helper.plist"),
+                hidHelperInstalled: pathExists(RemoteHIDHelper.installedHelperBundlePath),
+                launchDaemonInstalled: pathExists(RemoteHIDHelper.installedLaunchDaemonPlistPath),
                 microphoneDriverInstalled: pathExists("/Library/Audio/Plug-Ins/HAL/RemoteBuddyMic.driver")
             )
         }
@@ -391,7 +392,9 @@ struct FirstUseDiagnosticSnapshot {
     // Non-sensitive install facts: system components only load from / on the
     // startup volume, so an external-volume install leaves the wizard stuck.
     static func installLocation(for bundlePath: String) -> String {
-        if bundlePath.hasPrefix("/Applications/") { return "startup_volume" }
+        if bundlePath.hasPrefix("/Applications/") || bundlePath.hasPrefix("/System/Volumes/Data/Applications/") {
+            return "startup_volume"
+        }
         if bundlePath.hasPrefix("/Volumes/") { return "external_volume" }
         return "other"
     }
@@ -417,7 +420,9 @@ struct FirstUseDiagnosticSnapshot {
     var g9n9nBluetoothLogRecoveryEnabled = false
     var bluetoothLoggingProfileStatus: BluetoothLoggingProfileStatus = .unknown
     var btleServerLogRedactedObserved = false
-    var installLocation: String = FirstUseDiagnosticSnapshot.installLocation(for: Bundle.main.bundleURL.path)
+    var installLocation: String = FirstUseDiagnosticSnapshot.installLocation(
+        for: Bundle.main.bundleURL.resolvingSymlinksInPath().path
+    )
     var startupVolumeComponents: StartupVolumeComponents = .detect()
     let generatedAt = Date()
 

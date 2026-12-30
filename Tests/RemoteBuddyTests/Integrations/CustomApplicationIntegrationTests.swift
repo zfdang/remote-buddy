@@ -429,6 +429,32 @@ struct CustomApplicationIntegrationTests {
         ])
     }
 
+    @Test func dynamicPromptRequiresUniqueMatchingStructure() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let frame = CGRect(x: 100, y: 600, width: 700, height: 48)
+        let roles = ["AXGroup", "AXWindow"]
+        let target = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
+            title: "有问题尽管问", description: "", help: "", placeholder: "Ask anything",
+            context: "", ancestorRoles: roles,
+            normalizedFrame: .from(elementFrame: frame, windowFrame: window)
+        )
+        func best(_ candidates: [KeyboardInjector.AccessibilityTextCandidate]) -> Int? {
+            KeyboardInjector.bestCustomRecordedCandidateIndex(candidates, target: target, windowFrame: window)
+        }
+        let changed = candidate(title: "帮我总结", ancestorRoles: roles, frame: frame.offsetBy(dx: 2, dy: 1))
+        let empty = candidate(ancestorRoles: roles, frame: frame)
+        #expect(best([changed]) == 0)
+        #expect(best([empty]) == 0)
+        #expect(best([changed, empty]) == nil)
+        #expect(best([changed, candidate(title: "有问题尽管问", ancestorRoles: roles, frame: frame)]) == 1)
+        #expect(best([candidate(title: "Search", ancestorRoles: roles, frame: frame)]) == nil)
+        #expect(best([candidate(title: "Password", ancestorRoles: roles, frame: frame)]) == nil)
+        #expect(best([candidate(ancestorRoles: ["AXToolbar", "AXWindow"], frame: frame)]) == nil)
+        #expect(best([candidate(ancestorRoles: roles, frame: frame.offsetBy(dx: 0, dy: 50))]) == nil)
+        #expect(best([candidate(ancestorRoles: roles, frame: nil)]) == nil)
+    }
+
     @Test func recordedComposerRejectsSearchBoxSharingWindowContext() {
         let windowFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
         let recordedComposer = CustomIntegrationAccessibilityTarget(

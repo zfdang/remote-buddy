@@ -175,8 +175,25 @@ extension KeyboardInjector {
                 score += 100
                 ownStrongMatches += 1
             }
-            // Control own semantics are required; window context and hierarchy are strictly auxiliary.
-            guard ownStrongMatches > 0 else { return nil }
+            if ownStrongMatches == 0 {
+                // Electron can expose a changing prompt as the title, description or placeholder.
+                // Require the same hierarchy and substantial overlap even for adjacent small fields.
+                guard targetIdentifier.isEmpty,
+                      candidate.role == "AXTextArea" || candidate.role == "AXTextField",
+                      candidate.subrole == target.subrole, candidate.subrole != "AXSearchField",
+                      !AppIntegrationCatalog.isExcludedComposerText(ownText),
+                      target.ancestorRoles.count >= 2,
+                      customAncestorRoleScore(candidate: candidate.ancestorRoles, target: target.ancestorRoles) >= 60,
+                      let recorded = target.normalizedFrame,
+                      let current = NormalizedAccessibilityFrame.from(elementFrame: candidate.frame, windowFrame: windowFrame),
+                      let distance = recorded.manhattanDistance(to: current), distance < 0.12,
+                      abs(recorded.x + recorded.width / 2 - current.x - current.width / 2) < min(recorded.width, current.width) / 2,
+                      abs(recorded.y + recorded.height / 2 - current.y - current.height / 2) < min(recorded.height, current.height) / 2
+                else { return nil }
+                // Below every semantic match (180) by more than the ambiguity margin (15).
+                // Multiple structural matches tie and are rejected.
+                return 160
+            }
 
             if !candidate.subrole.isEmpty, candidate.subrole == target.subrole {
                 score += 40

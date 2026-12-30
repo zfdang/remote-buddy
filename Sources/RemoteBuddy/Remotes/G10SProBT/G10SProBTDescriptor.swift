@@ -103,6 +103,7 @@ enum G10SProBTDescriptor {
             .delete: .deleteBackward,
         ],
         defaultSecondaryBindingOverrides: [
+            .mute: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
             .power: [.longPress: .disabled],
             .delete: [.longPress: ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)],
         ],

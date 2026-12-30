@@ -104,6 +104,7 @@ enum OnnVoiceRemoteDescriptor {
             .channelDown: .scrollDown,
         ],
         defaultSecondaryBindingOverrides: [
+            .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
             .mute: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
         ],
         defaultApplicationProfiles: GoogleRemoteShared.defaultApplicationProfiles,

@@ -75,7 +75,8 @@ extension BridgeAppModel {
                 presentsFailure: !settings.hideAllActionFeedback,
                 actionOverride: isTimeout ? nil : .openApplicationIntegrations,
                 contextOverride: localization.text(contextKey),
-                detailOverride: detail
+                detailOverride: detail,
+                failureMergeKey: target.bundleIdentifier + (isCustomTarget ? ":custom" : ":builtIn")
             ),
             strings: ActionFeedbackStrings(localization: localization)
         )

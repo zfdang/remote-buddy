@@ -550,6 +550,25 @@ struct ApplicationIntegrationTests {
         }
     }
 
+    @Test func focusFailuresMergeOnlyForTheSameApplication() throws {
+        try withSettings { settings, _ in
+            let center = ActionFeedbackCenter(now: { Date(timeIntervalSince1970: 1) }, log: { _ in })
+            let model = BridgeAppModel(settings: settings)
+            model.actionFeedbackCenter = center
+            defer { center.dismiss() }
+            for (app, expectedCount) in [(ApplicationIntegration.weChat, 1), (.weChat, 2), (.chatGPT, 1)] {
+                model.recordApplicationFocusFailureFeedback(
+                    target: .builtIn(app), state: .unavailable, elapsedMilliseconds: 1
+                )
+                #expect(center.presentation?.count == expectedCount)
+            }
+            let other = try #require(center.presentation)
+            #expect(other.count == 1)
+            #expect(other.announces)
+            #expect(other.diagnostics?.contains(ApplicationIntegration.chatGPT.bundleIdentifier) == false)
+        }
+    }
+
     @Test func customTargetFocusUnavailableUsesCustomCopyAndLocalizedCatalogName() throws {
         try withSettings { settings, _ in
             settings.applicationLanguage = .simplifiedChinese

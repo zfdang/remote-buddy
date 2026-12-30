@@ -90,6 +90,8 @@ struct ActionFeedbackEvent: Sendable {
     let actionOverride: ActionFeedbackAction?
     let contextOverride: String?
     let detailOverride: String?
+    // Used only for in-memory grouping, never for logs or copied diagnostics.
+    let failureMergeKey: String?
 
     init(
         operationID: String,
@@ -104,7 +106,8 @@ struct ActionFeedbackEvent: Sendable {
         presentsFailure: Bool = true,
         actionOverride: ActionFeedbackAction? = nil,
         contextOverride: String? = nil,
-        detailOverride: String? = nil
+        detailOverride: String? = nil,
+        failureMergeKey: String? = nil
     ) {
         self.operationID = operationID
         self.actionID = actionID
@@ -119,6 +122,7 @@ struct ActionFeedbackEvent: Sendable {
         self.actionOverride = actionOverride
         self.contextOverride = contextOverride
         self.detailOverride = detailOverride
+        self.failureMergeKey = failureMergeKey
     }
 }
 
@@ -260,6 +264,7 @@ final class ActionFeedbackCenter: ObservableObject {
         let actionID: String
         let actionName: String
         let failureKind: ActionFeedbackFailureKind?
+        let failureMergeKey: String?
         let timedOut: Bool
         let multipleActions: Bool
         let count: Int
@@ -359,6 +364,7 @@ final class ActionFeedbackCenter: ObservableObject {
                 actionID: event.actionID,
                 actionName: event.actionName,
                 failureKind: nil,
+                failureMergeKey: nil,
                 timedOut: false,
                 multipleActions: merged.multipleActions,
                 count: merged.count,
@@ -391,6 +397,7 @@ final class ActionFeedbackCenter: ObservableObject {
                 actionID: event.actionID,
                 actionName: event.actionName,
                 failureKind: event.result.failureKind,
+                failureMergeKey: event.failureMergeKey,
                 timedOut: event.result == .timedOut,
                 multipleActions: false,
                 count: mergedCount,
@@ -506,6 +513,7 @@ final class ActionFeedbackCenter: ObservableObject {
               timestamp.timeIntervalSince(lastPresented.at) <= mergeWindow,
               lastPresented.actionID == event.actionID,
               lastPresented.failureKind == event.result.failureKind,
+              lastPresented.failureMergeKey == event.failureMergeKey,
               lastPresented.timedOut == (event.result == .timedOut)
         else { return 1 }
         return lastPresented.count + 1

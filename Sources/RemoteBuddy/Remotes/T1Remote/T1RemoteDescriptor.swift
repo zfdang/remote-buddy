@@ -75,6 +75,7 @@ enum T1RemoteDescriptor {
         defaultSecondaryBindingOverrides: [
             .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
         ],
+        defaultApplicationProfiles: BrowserMappingDefaults.t1.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: RemotePairingGuideSpec(
             titleKey: "onboarding.remote.t1_pairing.title",

@@ -92,6 +92,7 @@ enum XiaomiRemoteDescriptor {
         defaultSecondaryBindingOverrides: [
             .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
         ],
+        defaultApplicationProfiles: BrowserMappingDefaults.xiaomi.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",
@@ -122,6 +123,7 @@ enum XiaomiRemoteDescriptor {
         defaultSecondaryBindingOverrides: [
             .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
         ],
+        defaultApplicationProfiles: BrowserMappingDefaults.xiaomi.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",

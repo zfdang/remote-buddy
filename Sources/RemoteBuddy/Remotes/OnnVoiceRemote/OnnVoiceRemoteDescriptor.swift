@@ -107,7 +107,7 @@ enum OnnVoiceRemoteDescriptor {
             .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
             .mute: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
         ],
-        defaultApplicationProfiles: GoogleRemoteShared.defaultApplicationProfiles,
+        defaultApplicationProfiles: BrowserMappingDefaults.onn.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: RemotePairingGuideSpec(
             titleKey: "onboarding.remote.onn_pairing.title",

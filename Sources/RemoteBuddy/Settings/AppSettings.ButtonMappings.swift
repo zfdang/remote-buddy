@@ -1055,9 +1055,13 @@ extension AppSettings {
     static func seedDefaultApplicationProfilesIfNeeded(in profile: inout RemoteDeviceProfile) -> Bool {
         let defaults = defaultApplicationButtonProfiles(for: profile.model)
         guard !defaults.isEmpty else { return false }
-        let customizedButtons = profile.userCustomizedButtons(
+        var customizedButtons = profile.userCustomizedButtons(
             deviceDefaults: defaultMappings(for: profile.model)
         )
+        // Onn can spare OK for Space only while Mute still provides Return and Send.
+        if profile.model == .onnVoiceRemote && customizedButtons.contains(.mute) {
+            customizedButtons.insert(.ok)
+        }
 
         var seeded = Set(profile.seededDefaultApplicationProfiles ?? [])
         var appProfiles = profile.mappings.parsedApplicationButtonProfiles

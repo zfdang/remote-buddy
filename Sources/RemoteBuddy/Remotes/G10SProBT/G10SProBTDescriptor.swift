@@ -107,6 +107,7 @@ enum G10SProBTDescriptor {
             .power: [.longPress: .disabled],
             .delete: [.longPress: ConfiguredButtonAction(action: .repeatSingleClick, shortcut: nil)],
         ],
+        defaultApplicationProfiles: BrowserMappingDefaults.g10s.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: RemotePairingGuideSpec(
             titleKey: "onboarding.remote.g10s_pairing.title",

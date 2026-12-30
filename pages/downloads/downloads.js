@@ -104,7 +104,7 @@
         '</div>' +
         '<div class="download-actions">' +
           '<a class="button primary" href="' + escapeHtml(websiteHref) + '" download>' +
-            (english ? 'Download from Website ↓' : '从官网下载 ↓') +
+            (english ? 'Download ↓' : '下载 ↓') +
           '</a>' +
         '</div>';
 
@@ -130,7 +130,7 @@
       '<span>' + escapeHtml(platform) + '</span>';
     actions.innerHTML =
       '<a class="button primary" href="' + escapeHtml(href) + '" download>' +
-        (english ? 'Download from Website ↓' : '从官网下载 ↓') +
+        (english ? 'Download ↓' : '下载 ↓') +
       '</a>' +
       '<a class="button secondary" href="https://github.com/zfdang/remote-buddy-windows/releases" target="_blank" rel="noopener">' +
         (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +

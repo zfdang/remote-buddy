@@ -49,9 +49,13 @@ buddy_check_install_target() {
 # HID Helper, its LaunchDaemon and the HAL microphone driver are loaded only
 # from the startup volume. Installer passes the chosen destination volume as $3;
 # external volumes are mounted under /Volumes and cannot host these services.
+buddy_is_startup_volume() {
+    local volume="${1:-/}"
+    [[ "${volume%/}" == "" || "$volume" == "/" || "$volume" -ef / ]]
+}
 buddy_check_startup_volume() {
     local volume="${1:-/}"
-    if [[ "$volume" -ef / ]]; then
+    if buddy_is_startup_volume "$volume"; then
         return 0
     fi
     case "$volume" in

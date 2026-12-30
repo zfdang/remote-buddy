@@ -216,6 +216,7 @@ final class RemoteHIDHelperClient {
     private var pingSequence: UInt64 = 0
     private var latestAppliedPingSequence: UInt64 = 0
     private(set) var latestAppliedStatus: RemoteHIDHelperStatus = .unknown
+    private var lastLoggedAccess: String?
     private var lastRestartAttemptAt: Date?
     private var isRestartingForPermissionRefresh = false
     private var pendingRestartRefreshCompletions: [@MainActor (RemoteHIDHelperStatus) -> Void] = []
@@ -505,6 +506,11 @@ final class RemoteHIDHelperClient {
             )
         }
         if shouldUpdateCache && recordsHandshake {
+            let access = "helper_pid=\(ping.pid) listen_access=\(ping.listenAccessRaw) granted=\(ping.listenAccessGranted)"
+            if access != lastLoggedAccess {
+                lastLoggedAccess = access
+                AppLogger.shared.write("HID HELPER input_monitoring \(access)")
+            }
             latestAppliedPingSequence = pingSequence
             verifiedProtocolGeneration = generation
             verifiedListenAccessGeneration = ping.listenAccessGranted ? generation : nil
@@ -649,9 +655,11 @@ final class RemoteHIDHelperClient {
                     self.latestAppliedStatus = status
                     self.isRestartingForPermissionRefresh = true
                     self.pendingRestartRefreshCompletions.append(completion)
+                    AppLogger.shared.write("HID HELPER permission_restart requested force=\(forceRestart)")
                     self.restartAndReping(querySequence: querySeq, priorStatus: status)
                     return
                 }
+                AppLogger.shared.write("HID HELPER permission_restart skipped reason=cooldown")
             }
             self.finishStatusQuery(querySequence: querySeq, status: status, completion: completion)
         }

@@ -33,10 +33,12 @@ struct CustomApplicationProfile: Codable, Equatable, Identifiable {
 
 enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
     case remoteBuddy
+    case antigravity
     case codex
     case claude
     case chatGPT
     case deepSeekHarness
+    case gemini
     case workBuddy
     case hermes
     case cursor
@@ -85,7 +87,7 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         case .appleMusic: return localization.text("application.apple_music")
         case .spotify: return "Spotify"
         case .finder: return localization.text("application.finder")
-        case .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
+        case .antigravity, .claude, .chatGPT, .deepSeekHarness, .gemini, .workBuddy, .hermes, .weChat:
             preconditionFailure("Integrated apps must be resolved from AppIntegrationCatalog.")
         }
     }
@@ -114,7 +116,7 @@ enum PresetApplication: String, CaseIterable, Identifiable, Sendable {
         case .appleMusic: return "com.apple.Music"
         case .spotify: return "com.spotify.client"
         case .finder: return "com.apple.finder"
-        case .claude, .chatGPT, .deepSeekHarness, .workBuddy, .hermes, .weChat:
+        case .antigravity, .claude, .chatGPT, .deepSeekHarness, .gemini, .workBuddy, .hermes, .weChat:
             preconditionFailure("Integrated apps must be resolved from AppIntegrationCatalog.")
         }
     }

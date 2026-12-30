@@ -9,6 +9,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         case waiting
         case added
         case dragFailed
+        case helperDragFailed
         case fallback
     }
 
@@ -134,6 +135,16 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         gripLabels[index].isHidden = granted
         checkmarkViews[index].isHidden = !granted
         slotViews[index].isGranted = granted
+        updateHint()
+    }
+
+    private func updateHint() {
+        var hint = copy.hint
+        if items.count == 2, items[0].id == "hid_helper", items[0].isGranted != items[1].isGranted {
+            hint = items[0].isGranted ? copy.appOnly : copy.helperOnly
+        }
+        hintLabel.stringValue = hint
+        setAccessibilityHelp(hint)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -204,7 +215,11 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             statusLabel.isHidden = false
             statusDot.isHidden = false
             reopenButton.isHidden = true
-        case .fallback:
+        case .helperDragFailed, .fallback:
+            let title = newState == .helperDragFailed ? copy.showHelper : copy.reopen
+            reopenButton.title = title
+            reopenButton.toolTip = title
+            reopenButton.setAccessibilityLabel(title)
             hintLabel.isHidden = true
             statusLabel.isHidden = true
             statusDot.isHidden = true
@@ -228,9 +243,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(copy.accessibilityLabel)
-        setAccessibilityHelp(copy.hint)
-
-        hintLabel.stringValue = copy.hint
+        updateHint()
         hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = .secondaryLabelColor
         hintLabel.lineBreakMode = .byTruncatingTail
@@ -431,7 +444,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             color = .controlAccentColor
         case .added:
             color = .systemGreen
-        case .dragFailed:
+        case .dragFailed, .helperDragFailed:
             color = .systemRed
         case .idle, .waiting, .fallback:
             color = .secondaryLabelColor
@@ -461,7 +474,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         let filename = bundleURL.lastPathComponent
         let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
         let measured = (filename as NSString).size(withAttributes: [.font: font]).width
-        let textWidth = min(160, ceil(measured))
+        let textWidth = min(240, ceil(measured) + 4)
         let size = NSSize(width: 40 + 8 + textWidth + 10, height: 48)
         return NSImage(size: size, flipped: false) { rect in
             let background = NSBezierPath(
@@ -519,7 +532,11 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     }
 
     @objc private func reopenTapped() {
-        onReopen()
+        if phase == .helperDragFailed, let helper = items.first, helper.id == "hid_helper" {
+            NSWorkspace.shared.activateFileViewerSelecting([helper.bundleURL])
+        } else {
+            onReopen()
+        }
     }
 }
 

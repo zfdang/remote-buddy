@@ -441,6 +441,9 @@ struct PermissionDragHelperCopy: Equatable {
     let checking: String
     let waiting: String
     let added: String
+    let helperOnly: String
+    let appOnly: String
+    let showHelper: String
     let dragFailed: String
     let reopen: String
     let close: String
@@ -461,6 +464,9 @@ struct PermissionDragHelperCopy: Equatable {
         checking = localization.text("permission.drag_helper.checking")
         waiting = localization.text("permission.drag_helper.waiting")
         added = localization.text("permission.drag_helper.added")
+        helperOnly = localization.text("permission.drag_helper.hint.helper_only")
+        appOnly = localization.text("permission.drag_helper.hint.app_only")
+        showHelper = localization.text("permission.drag_helper.finder")
         dragFailed = localization.text("permission.drag_helper.drag_failed")
         reopen = localization.text("permission.drag_helper.reopen")
         close = localization.text("common.action.close")

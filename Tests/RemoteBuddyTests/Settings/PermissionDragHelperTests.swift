@@ -650,6 +650,23 @@ struct PermissionDragHelperTests {
                 intrinsicWidth <= availableWidth + 0.5,
                 "Dual hint '\(copy.hint)' (\(intrinsicWidth)pt) overflows available width (\(availableWidth)pt)"
             )
+            #expect(HIDHelperAuthorizationHelp.helperURL == helperURL)
+            #expect(HIDHelperAuthorizationHelp.directoryPath == "/Library/Application Support/RemoteBuddy/")
+            card.updateItemGranted(at: 1, granted: true)
+            #expect(card.hintLabel.stringValue == copy.helperOnly)
+            #expect(card.hintLabel.intrinsicContentSize.width <= availableWidth + 0.5)
+            card.setState(.helperDragFailed)
+            card.layoutSubtreeIfNeeded()
+            #expect(!card.reopenButton.isHidden)
+            #expect(card.reopenButton.title == copy.showHelper)
+            #expect(card.reopenButton.intrinsicContentSize.width <= availableWidth + 0.5)
+            card.setState(.fallback)
+            #expect(card.reopenButton.title == copy.reopen)
+            card.setState(.idle)
+            card.updateItemGranted(at: 1, granted: false)
+            card.updateItemGranted(at: 0, granted: true)
+            #expect(card.hintLabel.stringValue == copy.appOnly)
+            #expect(card.hintLabel.intrinsicContentSize.width <= availableWidth + 0.5)
         }
     }
 
@@ -720,6 +737,14 @@ struct PermissionDragHelperTests {
         )
         #expect(controller.cardItemBundleURLs == [helperURL, Bundle.main.bundleURL])
         #expect(controller.cardItemGrantedStates == [false, false])
+
+        controller.handleDragStarted(itemIndex: 1)
+        controller.handleDragEnded(accepted: false, itemIndex: 1)
+        #expect(controller.cardPhase == .dragFailed)
+        controller.handleDragStarted(itemIndex: 0)
+        controller.handleDragEnded(accepted: false, itemIndex: 0)
+        #expect(controller.cardPhase == .helperDragFailed)
+        #expect(restartFlags.isEmpty)
 
         // Dragging slot 0 (Helper) requests a single restart-checked refresh.
         controller.handleDragStarted(itemIndex: 0)

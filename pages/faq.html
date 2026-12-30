@@ -198,6 +198,7 @@
           <li><strong>边界说明：</strong>对于部分在进入 IOHID 之前就被 macOS <code>BTLEServer</code> 丢弃的按键（如部分 Chromecast G9N9N 特殊按键），助手同样收不到，仍需按需启用蓝牙日志恢复。</li>
         </ul>
         <p>首次安装后，只需在「权限与麦克风」中将 <code>Remote Buddy HID Helper.app</code> 拖入「系统设置 → 隐私与安全性 → 输入监控」并开启开关；后续通过 <code>.pkg</code> 或应用内更新升级时，由于使用同一固定签名证书，权限会自动保留，无需重复授权。卸载脚本会一并移除该助手与系统服务配置。</p>
+        <p>如果拖不进去，在「输入监控」列表下方点「＋」，按 ⇧⌘G，粘贴 <code>/Library/Application Support/RemoteBuddy/</code> 并按回车。选择 <code>Remote Buddy HID Helper.app</code> 并点「打开」，然后在列表中开启助手的开关。回到遥控搭子，点「刷新状态」。</p>
       </div>
     </details>
 

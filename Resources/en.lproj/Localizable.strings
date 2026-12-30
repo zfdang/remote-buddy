@@ -1587,12 +1587,15 @@
 // Permission drag helper floating card
 "permission.drag_helper.hint.input_monitoring" = "Drag into Input Monitoring";
 "permission.drag_helper.hint.input_monitoring_both" = "Drag 1 first, then 2 into Input Monitoring";
-"permission.drag_helper.item.hid_helper" = "1. Drag first · HID Helper";
-"permission.drag_helper.item.main_app" = "2. Drag second · Remote Buddy (may restart)";
+"permission.drag_helper.item.hid_helper" = "1. HID Helper";
+"permission.drag_helper.item.main_app" = "2. Remote Buddy (may restart)";
 "permission.drag_helper.hint.accessibility" = "Drag into Accessibility";
 "permission.drag_helper.checking" = "Checking permission…";
 "permission.drag_helper.waiting" = "Turn on the switch in the list";
 "permission.drag_helper.added" = "Permission granted";
+"permission.drag_helper.finder" = "Drop failed? Show Helper in Finder";
+"permission.drag_helper.hint.helper_only" = "Only drag the HID Helper (item 1)";
+"permission.drag_helper.hint.app_only" = "Only drag Remote Buddy (item 2)";
 "permission.drag_helper.drag_failed" = "Drop into the permission list";
 "permission.drag_helper.reopen" = "Open System Settings";
 "permission.drag_helper.accessibility_label" = "Drag Remote Buddy to System Settings";
@@ -1711,7 +1714,12 @@
 "settings.hid_helper.unreachable" = "Unable to connect to Remote Buddy HID Helper";
 "settings.hid_helper.open_input_monitoring" = "Open Input Monitoring & Drag Helper";
 "settings.hid_helper.refresh" = "Refresh Status";
-"settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on. It restarts automatically once granted.";
+"settings.hid_helper.finder" = "Show Helper in Finder";
+"settings.hid_helper.manual" = "Can’t drag the helper? Add it manually";
+"settings.hid_helper.manual.open" = "1. Click + below the Input Monitoring list. Press ⇧⌘G, paste the folder path below and press Return.";
+"settings.hid_helper.manual.finish" = "2. Select Remote Buddy HID Helper.app, click Open and turn it on. If it’s already listed, just turn it on.\n3. Return to Remote Buddy and click Refresh Status.";
+"settings.hid_helper.copy_path" = "Copy Path";
+"settings.hid_helper.drag_help" = "Click the button, drag Remote Buddy HID Helper from the helper card into Input Monitoring, and turn it on.";
 "settings.hid_helper.download_installer" = "Download Latest Installer (.pkg)";
 "onboarding.recovery.permission.hid_helper_not_ready.title" = "Remote Buddy HID Helper still needs setup";
 "onboarding.recovery.permission.hid_helper_not_ready.detail" = "Reinstall with the latest .pkg on the built-in startup disk (Macintosh HD, not an external volume), then grant Remote Buddy HID Helper Input Monitoring permission so remote buttons can be captured reliably.";

@@ -616,7 +616,8 @@ final class PermissionDragHelperController {
                         if helperReady && mainGranted {
                             self.handleGranted()
                         } else if helperReady && !mainGranted,
-                                  self.cardView?.phase == .checking || self.cardView?.phase == .waiting {
+                                  let phase = self.cardView?.phase,
+                                  [.checking, .waiting, .helperDragFailed].contains(phase) {
                             self.waitingWorkItem?.cancel()
                             self.waitingWorkItem = nil
                             self.cardView?.setState(.idle)
@@ -709,10 +710,11 @@ final class PermissionDragHelperController {
             let currentDragGeneration = UUID()
             dragGeneration = currentDragGeneration
             log(
-                "action=drag_failed reason=drop_cancelled pane=\(pane.rawValue) "
+                "action=drag_failed reason=drop_cancelled item=\(itemIndex) pane=\(pane.rawValue) "
                     + "source=\(source.rawValue)"
             )
-            cardView?.setState(.dragFailed)
+            let helperDrop = isDualInputMonitoringSession && itemIndex == 0
+            cardView?.setState(helperDrop ? .helperDragFailed : .dragFailed)
             if fallback {
                 let waitGeneration = generation
                 let work = DispatchWorkItem { [weak self] in

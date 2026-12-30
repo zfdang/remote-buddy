@@ -1589,12 +1589,15 @@
 // 权限拖拽授权浮窗
 "permission.drag_helper.hint.input_monitoring" = "将此卡片拖入「输入监控」列表";
 "permission.drag_helper.hint.input_monitoring_both" = "请按顺序依次拖入上方两项";
-"permission.drag_helper.item.hid_helper" = "1. 先拖入 · 按键独占助手";
-"permission.drag_helper.item.main_app" = "2. 再拖入 · 遥控搭子（可能需要重启）";
+"permission.drag_helper.item.hid_helper" = "1. 按键独占助手";
+"permission.drag_helper.item.main_app" = "2. 遥控搭子（可能需要重启）";
 "permission.drag_helper.hint.accessibility" = "将此卡片拖入「辅助功能」列表";
 "permission.drag_helper.checking" = "正在检测权限…";
 "permission.drag_helper.waiting" = "请在列表中打开开关";
 "permission.drag_helper.added" = "已获得权限";
+"permission.drag_helper.finder" = "拖入失败？在访达中显示助手";
+"permission.drag_helper.hint.helper_only" = "主程序已授权，只需拖入上方的按键独占助手";
+"permission.drag_helper.hint.app_only" = "助手已授权，只需拖入下方的遥控搭子";
 "permission.drag_helper.drag_failed" = "请重新拖入权限列表";
 "permission.drag_helper.reopen" = "打开系统设置";
 "permission.drag_helper.accessibility_label" = "将遥控搭子拖入系统设置";
@@ -1713,7 +1716,12 @@
 "settings.hid_helper.unreachable" = "无法连接到按键助手服务";
 "settings.hid_helper.open_input_monitoring" = "打开输入监控并拖入助手";
 "settings.hid_helper.refresh" = "刷新状态";
-"settings.hid_helper.drag_help" = "点击按钮后，将浮窗中的 Remote Buddy HID Helper 拖进「输入监控」列表并打开开关。授权后会自动生效。";
+"settings.hid_helper.finder" = "在访达中显示助手";
+"settings.hid_helper.manual" = "无法拖入？查看手动添加步骤";
+"settings.hid_helper.manual.open" = "1. 在「输入监控」列表下方点「＋」，按 ⇧⌘G，粘贴下方文件夹路径并按回车。";
+"settings.hid_helper.manual.finish" = "2. 选择 Remote Buddy HID Helper.app，点「打开」并开启助手的开关。若列表中已有助手，直接开启即可。\n3. 回到遥控搭子，点「刷新状态」。";
+"settings.hid_helper.copy_path" = "复制路径";
+"settings.hid_helper.drag_help" = "点击按钮后，将浮窗中的 Remote Buddy HID Helper 拖进「输入监控」列表并打开开关。";
 "settings.hid_helper.download_installer" = "下载最新安装包（.pkg）";
 "onboarding.recovery.permission.hid_helper_not_ready.title" = "还需要完成按键独占助手设置";
 "onboarding.recovery.permission.hid_helper_not_ready.detail" = "请使用最新 .pkg 安装包重装到内置启动盘（Macintosh HD，不要选外置硬盘），安装 Remote Buddy HID Helper 后在「输入监控」中授权，以便稳定接管遥控器按键。";

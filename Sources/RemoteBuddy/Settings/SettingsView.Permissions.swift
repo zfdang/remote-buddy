@@ -128,6 +128,7 @@ extension SettingsView {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    HIDHelperAuthorizationHelp()
                 }
             }
         }

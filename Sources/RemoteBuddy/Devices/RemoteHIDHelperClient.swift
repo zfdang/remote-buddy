@@ -655,6 +655,7 @@ final class RemoteHIDHelperClient {
                     self.latestAppliedStatus = status
                     self.isRestartingForPermissionRefresh = true
                     self.pendingRestartRefreshCompletions.append(completion)
+                    self.lastLoggedAccess = nil
                     AppLogger.shared.write("HID HELPER permission_restart requested force=\(forceRestart)")
                     self.restartAndReping(querySequence: querySeq, priorStatus: status)
                     return

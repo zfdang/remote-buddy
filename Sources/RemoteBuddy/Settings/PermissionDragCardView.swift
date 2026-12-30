@@ -19,6 +19,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
     private let onDragStarted: (Int) -> Void
     private let onDragEnded: (Int, Bool) -> Void
     private let onReopen: () -> Void
+    private let onRevealHelper: ((URL) -> Void)?
 
     private var slotViews: [PermissionDragFileSlotView] = []
     private var gripLabels: [NSTextField] = []
@@ -46,7 +47,8 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         onClose: @escaping () -> Void,
         onDragStarted: @escaping (Int) -> Void,
         onDragEnded: @escaping (Int, Bool) -> Void,
-        onReopen: @escaping () -> Void
+        onReopen: @escaping () -> Void,
+        onRevealHelper: ((URL) -> Void)? = nil
     ) {
         self.items = items
         self.copy = copy
@@ -54,6 +56,7 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
         self.onDragStarted = onDragStarted
         self.onDragEnded = onDragEnded
         self.onReopen = onReopen
+        self.onRevealHelper = onRevealHelper
         let size = PermissionDragHelperGeometry.cardSize(forItemCount: items.count)
         super.init(frame: NSRect(origin: .zero, size: size))
         setup()
@@ -444,9 +447,9 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
             color = .controlAccentColor
         case .added:
             color = .systemGreen
-        case .dragFailed, .helperDragFailed:
+        case .dragFailed:
             color = .systemRed
-        case .idle, .waiting, .fallback:
+        case .idle, .waiting, .helperDragFailed, .fallback:
             color = .secondaryLabelColor
         }
         statusLabel.textColor = color
@@ -533,7 +536,11 @@ final class PermissionDragCardView: NSVisualEffectView, NSDraggingSource {
 
     @objc private func reopenTapped() {
         if phase == .helperDragFailed, let helper = items.first, helper.id == "hid_helper" {
-            NSWorkspace.shared.activateFileViewerSelecting([helper.bundleURL])
+            if let onRevealHelper {
+                onRevealHelper(helper.bundleURL)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([helper.bundleURL])
+            }
         } else {
             onReopen()
         }

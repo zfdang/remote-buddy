@@ -12,6 +12,7 @@ struct HIDHelperAuthorizationHelp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(localization.text("settings.hid_helper.finder")) {
+                AppLogger.shared.write("PERMISSION_HELPER action=reveal_helper_in_finder source=inline_help")
                 NSWorkspace.shared.activateFileViewerSelecting([Self.helperURL])
             }
             .buttonStyle(.link)

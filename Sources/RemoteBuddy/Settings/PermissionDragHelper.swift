@@ -21,6 +21,9 @@ struct PermissionDragHelperEnvironment {
     var checkHIDHelperReady: @MainActor (_ restartIfDenied: Bool, _ completion: @escaping @MainActor (Bool) -> Void) -> Void = { _, completion in
         completion(true)
     }
+    var revealInFinder: @MainActor (URL) -> Void = { url in
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
 
     @MainActor
     static let live = PermissionDragHelperEnvironment(
@@ -101,6 +104,10 @@ final class PermissionDragHelperController {
 
     var cardPhase: PermissionDragCardView.CardPhase? {
         cardView?.phase
+    }
+
+    func performCardReopenButtonClickForTesting() {
+        cardView?.reopenButton.performClick(nil)
     }
 
     var cardItemBundleURLs: [URL] {
@@ -281,6 +288,10 @@ final class PermissionDragHelperController {
             onReopen: { [weak self] in
                 guard let self, self.generation == newGeneration else { return }
                 self.reopenSettings()
+            },
+            onRevealHelper: { [weak self] url in
+                guard let self, self.generation == newGeneration else { return }
+                self.revealHelperInFinder(url)
             }
         )
         let panel = makePanel(cardView: card, itemCount: items.count)
@@ -611,6 +622,8 @@ final class PermissionDragHelperController {
                     Task { @MainActor [weak self] in
                         guard let self, self.generation == queryGeneration else { return }
                         self.permissionQueryInFlight = false
+                        let previouslyMainGranted = self.cardView?.itemGrantedStates.count == 2
+                            && self.cardView?.itemGrantedStates[1] == true
                         self.cardView?.updateItemGranted(at: 0, granted: helperReady)
                         self.cardView?.updateItemGranted(at: 1, granted: mainGranted)
                         if helperReady && mainGranted {
@@ -618,6 +631,12 @@ final class PermissionDragHelperController {
                         } else if helperReady && !mainGranted,
                                   let phase = self.cardView?.phase,
                                   [.checking, .waiting, .helperDragFailed].contains(phase) {
+                            self.waitingWorkItem?.cancel()
+                            self.waitingWorkItem = nil
+                            self.cardView?.setState(.idle)
+                        } else if !helperReady && mainGranted && !previouslyMainGranted,
+                                  let phase = self.cardView?.phase,
+                                  [.checking, .waiting].contains(phase) {
                             self.waitingWorkItem?.cancel()
                             self.waitingWorkItem = nil
                             self.cardView?.setState(.idle)
@@ -750,6 +769,12 @@ final class PermissionDragHelperController {
             fallbackEnteredAt = fallback ? now : nil
             missingWindowPolls = 0
         }
+    }
+
+    private func revealHelperInFinder(_ url: URL) {
+        guard let pane = activePane else { return }
+        log("action=reveal_helper_in_finder pane=\(pane.rawValue) source=\(source.rawValue)")
+        environment.revealInFinder(url)
     }
 
     private func log(_ message: String) {

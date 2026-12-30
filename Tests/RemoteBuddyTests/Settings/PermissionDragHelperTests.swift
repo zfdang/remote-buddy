@@ -777,6 +777,8 @@ struct PermissionDragHelperTests {
         let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
         var currentTime = Date(timeIntervalSince1970: 2_000)
         var scheduledWork: [DispatchWorkItem] = []
+        var openedSettingsCount = 0
+        var revealedURLs: [URL] = []
 
         let env = PermissionDragHelperEnvironment(
             now: { currentTime },
@@ -792,14 +794,18 @@ struct PermissionDragHelperTests {
                 )
             },
             fallbackVisibleFrame: { visibleFrame },
-            openSettingsURL: { _ in true },
+            openSettingsURL: { _ in
+                openedSettingsCount += 1
+                return true
+            },
             observeWorkspaceNotifications: false,
             scheduleTimers: false,
             waitingDelayAfterDrag: 0.05,
             closeDelayAfterGrant: 0.05,
             scheduleDelayed: { _, work in scheduledWork.append(work) },
             hidHelperBundleURL: { helperURL },
-            checkHIDHelperReady: { _, completion in completion(false) }
+            checkHIDHelperReady: { _, completion in completion(false) },
+            revealInFinder: { url in revealedURLs.append(url) }
         )
         let controller = PermissionDragHelperController(environment: env)
         defer { controller.close(reason: "test_cleanup") }
@@ -815,6 +821,11 @@ struct PermissionDragHelperTests {
         #expect(controller.cardPhase == .helperDragFailed)
         #expect(scheduledWork.isEmpty)
 
+        // Tapping the button in .helperDragFailed reveals the helper in Finder instead of reopening System Settings.
+        controller.performCardReopenButtonClickForTesting()
+        #expect(revealedURLs == [helperURL])
+        #expect(openedSettingsCount == 0)
+
         // Slot 1 (main app) drop failure in fallback mode still schedules revert to .fallback.
         controller.handleDragStarted(itemIndex: 1)
         controller.handleDragEnded(accepted: false, itemIndex: 1)
@@ -825,5 +836,59 @@ struct PermissionDragHelperTests {
             work.perform()
         }
         #expect(controller.cardPhase == .fallback)
+        controller.performCardReopenButtonClickForTesting()
+        #expect(openedSettingsCount == 1)
+    }
+
+    @Test @MainActor func dualInputMonitoringResetsCheckingToIdleWhenMainAppGrantedFirst() async {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let helperURL = URL(fileURLWithPath: "/Library/Application Support/RemoteBuddy/Remote Buddy HID Helper.app")
+        let visibleFrame = CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        let windowFrame = CGRect(x: 400, y: 300, width: 715, height: 700)
+        let lock = NSLock()
+        var mainGranted = false
+
+        let env = PermissionDragHelperEnvironment(
+            now: { Date() },
+            isSuppressedEnvironment: { false },
+            isPermissionGranted: { _ in lock.withLock { mainGranted } },
+            windowSnapshot: {
+                PermissionDragHelperWindowSnapshot(
+                    target: PermissionDragHelperTarget(windowFrame: windowFrame, visibleFrame: visibleFrame),
+                    hasModalWindow: false
+                )
+            },
+            fallbackVisibleFrame: { visibleFrame },
+            openSettingsURL: { _ in true },
+            observeWorkspaceNotifications: false,
+            scheduleTimers: false,
+            waitingDelayAfterDrag: 5.0,
+            closeDelayAfterGrant: 5.0,
+            scheduleDelayed: { _, _ in },
+            hidHelperBundleURL: { helperURL },
+            checkHIDHelperReady: { _, completion in completion(false) }
+        )
+        let controller = PermissionDragHelperController(environment: env)
+        defer { controller.close(reason: "test_cleanup") }
+
+        controller.present(pane: .inputMonitoring, source: .settings, settings: settings)
+        controller.handleDragStarted(itemIndex: 1)
+        controller.handleDragEnded(accepted: true, itemIndex: 1)
+        #expect(controller.cardPhase == .checking)
+
+        // Main app transitions false -> true while helper is still ungranted: reset to .idle to show helperOnly hint.
+        lock.withLock { mainGranted = true }
+        controller.pollPermission()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(controller.cardItemGrantedStates == [false, true])
+        #expect(controller.cardPhase == .idle)
+
+        // Subsequent helper drag while main app stays granted must remain in .checking.
+        controller.handleDragStarted(itemIndex: 0)
+        controller.handleDragEnded(accepted: true, itemIndex: 0)
+        #expect(controller.cardPhase == .checking)
+        controller.pollPermission()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(controller.cardPhase == .checking)
     }
 }

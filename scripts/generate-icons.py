@@ -14,9 +14,9 @@ def generate_app_icon():
     iconset = resources / 'AppIcon.iconset'
     iconset.mkdir(exist_ok=True)
 
-    app = Image.open(artwork / 'app.png')
+    app = Image.open(artwork / 'app.png').convert('RGBA')
     app_1024 = app.resize((1024, 1024), Image.Resampling.LANCZOS)
-    app_1024.save(resources / 'AppIcon.png')
+    app_1024.save(resources / 'AppIcon.png', optimize=True, compress_level=9)
     pages_app_icon = root / 'pages' / 'assets' / 'app-icon.png'
     if pages_app_icon.parent.exists():
         app_1024.save(pages_app_icon)
@@ -24,7 +24,13 @@ def generate_app_icon():
     for size in (16, 32, 128, 256, 512):
         for scale in (1, 2):
             suffix = '@2x' if scale == 2 else ''
-            app.resize((size * scale, size * scale), Image.Resampling.LANCZOS).save(iconset / f'icon_{size}x{size}{suffix}.png')
+            icon = app.resize((size * scale, size * scale), Image.Resampling.LANCZOS)
+            quantized = icon.quantize(
+                colors=256,
+                method=Image.Quantize.FASTOCTREE,
+                dither=Image.Dither.FLOYDSTEINBERG,
+            )
+            quantized.save(iconset / f'icon_{size}x{size}{suffix}.png', optimize=True, compress_level=9)
     subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources / 'AppIcon.icns')], check=True)
 
 

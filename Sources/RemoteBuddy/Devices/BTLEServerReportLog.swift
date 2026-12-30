@@ -2,10 +2,8 @@ import Darwin
 import Foundation
 import os
 
-/// Some G9N9N hardware/firmware batches send shortened BLE HID reports whose length
-/// is shorter than their HID descriptor expects (for example 0x011B sending 2-byte
-/// report 2 instead of 3 bytes, or FW 26.7 sending 1-byte report 1 instead of 2 bytes).
-/// macOS BTLEServer logs the received payload before dropping it prior to IOHID.
+/// Some G9N9N remotes send short reports (0x011B or FW 26.7) or zero-padded
+/// Report 1 payloads (FW 26.2). BTLEServer can log these even without IOHID.
 ///
 /// When the user explicitly enables this compatibility option and manually installs
 /// the `com.apple.bluetooth` logging configuration profile, this source reads those
@@ -185,11 +183,16 @@ enum BTLEServerReportLog {
     ///
     /// - Interleaved dispatch lines from multiple BLE peripherals within
     ///   `attributionWindow` make the following report ambiguous and are dropped.
-    /// - Dispatch-less all-zero release reports are only accepted when strictly
+    /// - Padded reports require a dispatch for both edges. An anonymous padded
+    ///   release may only cancel a single matching, untainted interaction.
+    /// - Other dispatch-less all-zero release reports are only accepted when strictly
     ///   one target remote is held, no other BLE peripheral has emitted any
     ///   indication since that press, and the release arrives within
     ///   `maxMissingDispatchReleaseWindow`.
     struct Attributor: Sendable {
+        // Only BLE-only G9N9N profiles can consume padded reports.
+        var paddedPeripherals: Set<UUID> = []
+
         static let maxMissingDispatchReleaseWindow: TimeInterval = 10.0
 
         private struct HeldState: Sendable {
@@ -197,6 +200,13 @@ enum BTLEServerReportLog {
             var maxLength: Int
             var pressedAt: TimeInterval
             var taintedByOtherPeripheral: Bool
+
+            var isPadded: Bool { maxLength == G9N9NProtocol.paddedLogReportLength }
+
+            func matchesRelease(_ report: Report) -> Bool {
+                guard reportID == report.reportID else { return false }
+                return isPadded ? report.data.count == maxLength : (1...maxLength).contains(report.data.count)
+            }
         }
 
         private var pendingIndications: [(peripheral: UUID, timestamp: TimeInterval)] = []
@@ -215,6 +225,7 @@ enum BTLEServerReportLog {
             }
             heldByPeripheral = heldByPeripheral.filter { peripheral, held in
                 peripherals.contains(peripheral) &&
+                    (!held.isPadded || paddedPeripherals.contains(peripheral)) &&
                     timestamp >= held.pressedAt &&
                     timestamp - held.pressedAt <= Self.maxMissingDispatchReleaseWindow
             }
@@ -298,7 +309,14 @@ enum BTLEServerReportLog {
                     return delta >= -0.005 && delta <= BTLEServerReportLog.attributionWindow
                 }
                 let isRelease = report.data.allSatisfy { $0 == 0 }
-                guard BTLEServerReportLog.isValidG9N9NShortReport(report) else {
+                // Keep the original length until dispatch to a BLE-only Chromecast.
+                // Eight zeroes are also a common keyboard release. Never infer their
+                // sender from held state, nor use a short anonymous release for this format.
+                let padded = report.data.count == G9N9NProtocol.paddedLogReportLength
+                let validPayload = padded
+                    ? G9N9NProtocol.unpadBluetoothLogReport(reportID: report.reportID, data: report.data) != nil
+                    : BTLEServerReportLog.isValidG9N9NShortReport(report)
+                guard validPayload else {
                     if valid.count == 1, !peripherals.contains(valid[0].peripheral) {
                         if let removeIndex = pendingIndications.firstIndex(where: {
                             $0.peripheral == valid[0].peripheral && $0.timestamp == valid[0].timestamp
@@ -322,8 +340,7 @@ enum BTLEServerReportLog {
                                 guard peripherals.contains(peripheral),
                                       let held = heldByPeripheral[peripheral]
                                 else { return false }
-                                return held.reportID == report.reportID &&
-                                    (1...held.maxLength).contains(report.data.count)
+                                return held.matchesRelease(report)
                             }
                             if matchingHeldTargets.count == 1, let target = matchingHeldTargets.first {
                                 heldByPeripheral.removeValue(forKey: target)
@@ -349,6 +366,12 @@ enum BTLEServerReportLog {
                     guard peripherals.contains(matched.peripheral) else {
                         return nil
                     }
+                    // Consume the dispatch but never overwrite a short hold with a
+                    // report that the destination monitor would reject.
+                    if padded && !paddedPeripherals.contains(matched.peripheral) {
+                        onDrop?("padded_report_ineligible", report)
+                        return nil
+                    }
                     let hasOtherActivity = hasConcurrentActivity(fromOtherThan: matched.peripheral, around: timestamp)
                     let hasUnattributedTaint = lastUnattributedReportAt.map {
                         abs(timestamp - $0) <= BTLEServerReportLog.attributionWindow
@@ -356,8 +379,7 @@ enum BTLEServerReportLog {
                     if hasOtherActivity || hasUnattributedTaint {
                         if isRelease,
                            let held = heldByPeripheral[matched.peripheral],
-                           held.reportID == report.reportID,
-                           (1...held.maxLength).contains(report.data.count) {
+                           held.matchesRelease(report) {
                             heldByPeripheral.removeValue(forKey: matched.peripheral)
                             return .report(AttributedReport(
                                 peripheral: matched.peripheral,
@@ -367,6 +389,10 @@ enum BTLEServerReportLog {
                             ))
                         }
                         onDrop?(hasOtherActivity ? "concurrent_peripheral_activity" : "unattributed_report_taint", report)
+                        return nil
+                    }
+                    if isRelease, let held = heldByPeripheral[matched.peripheral], held.isPadded != padded {
+                        onDrop?("release_format_mismatch", report)
                         return nil
                     }
                     track(report, for: matched.peripheral, at: timestamp)
@@ -383,6 +409,11 @@ enum BTLEServerReportLog {
                     }
                     return nil
                 }
+                // Even when we cancel a stuck gesture, an anonymous keyboard
+                // release must still taint subsequent attribution.
+                defer {
+                    if padded { recordUnattributedReportTaint(at: timestamp) }
+                }
                 guard heldByPeripheral.count == 1,
                       let (candidate, held) = heldByPeripheral.first,
                       peripherals.contains(candidate)
@@ -396,8 +427,7 @@ enum BTLEServerReportLog {
                     onDrop?("tainted_by_other_peripheral", report)
                     return nil
                 }
-                guard held.reportID == report.reportID,
-                      (1...held.maxLength).contains(report.data.count),
+                guard held.matchesRelease(report),
                       timestamp >= held.pressedAt,
                       timestamp - held.pressedAt <= Self.maxMissingDispatchReleaseWindow
                 else {
@@ -408,7 +438,8 @@ enum BTLEServerReportLog {
                 return .report(AttributedReport(
                     peripheral: candidate,
                     reportID: report.reportID,
-                    data: report.data
+                    data: report.data,
+                    isAmbiguousReleaseCancellation: padded
                 ))
             }
         }
@@ -418,7 +449,8 @@ enum BTLEServerReportLog {
                 heldByPeripheral.removeValue(forKey: peripheral)
             } else {
                 let existing = heldByPeripheral[peripheral]
-                let previousMax = existing?.reportID == report.reportID ? (existing?.maxLength ?? 0) : 0
+                let previousMax = existing?.reportID == report.reportID && existing?.isPadded == false
+                    ? (existing?.maxLength ?? 0) : 0
                 heldByPeripheral[peripheral] = HeldState(
                     reportID: report.reportID,
                     maxLength: max(previousMax, report.data.count),
@@ -474,7 +506,11 @@ enum BTLEServerReportLog {
 
 /// Streams attributed reports from `/usr/bin/log stream`. Callbacks arrive on the main queue.
 final class BTLEServerReportLogSource: @unchecked Sendable {
-    private let targetPeripherals: OSAllocatedUnfairLock<Set<UUID>>
+    private struct Targets: Sendable {
+        let all: Set<UUID>
+        var padded: Set<UUID> = []
+    }
+    private let targetPeripherals: OSAllocatedUnfairLock<Targets>
     private struct StreamState {
         var requested = false
         var id: UUID?
@@ -514,7 +550,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         callbackQueue: DispatchQueue = .main
     ) {
-        self.targetPeripherals = OSAllocatedUnfairLock(initialState: peripherals)
+        self.targetPeripherals = OSAllocatedUnfairLock(initialState: Targets(all: peripherals))
         self.diagnosticLogger = diagnosticLogger
         self.callbackQueue = callbackQueue
         self.onReport = onReport
@@ -530,10 +566,10 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         Self.release(process: process, output: output, readSource: readSource, queue: queue)
     }
 
-    func updatePeripherals(_ peripherals: Set<UUID>) {
+    func updatePeripherals(_ peripherals: Set<UUID>, padded: Set<UUID> = []) {
         let previous = targetPeripherals.withLock { current in
-            let old = current
-            current = peripherals
+            let old = current.all
+            current = Targets(all: peripherals, padded: padded)
             return old
         }
         let hasAddedPeripheral = !peripherals.subtracting(previous).isEmpty
@@ -547,7 +583,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     }
 
     func notifyPeripheralReconnected(_ identifier: UUID) {
-        guard targetPeripherals.withLock({ $0.contains(identifier) }) else { return }
+        guard targetPeripherals.withLock({ $0.all.contains(identifier) }) else { return }
         queue.async { [weak self] in
             self?.resetCircuitAndRelaunchIfOpen()
         }
@@ -747,7 +783,8 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
                       let parsed = BTLEServerReportLog.parse(ndjsonLine: line)
                 else { return }
                 let targets = targetPeripherals.withLock { $0 }
-                guard let event = attributor.accept(parsed, peripherals: targets, onDrop: { reason, report in
+                attributor.paddedPeripherals = targets.padded
+                guard let event = attributor.accept(parsed, peripherals: targets.all, onDrop: { reason, report in
                     let isRelease = report.data.allSatisfy { $0 == 0 }
                     self.diagnosticLogger(
                         "HID BTLE_LOG report_dropped reason=\(reason) id=\(report.reportID) " +

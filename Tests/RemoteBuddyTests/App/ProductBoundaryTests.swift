@@ -24,7 +24,7 @@ struct ProductBoundaryTests {
             let image = try #require(NSImage(contentsOf: url))
             #expect(image.size.width > 0 && image.size.height > 0)
             let dark = try #require(RemoteBuddyResourceBundle.onboardingImageURL(named: name, isDark: true, in: bundle))
-            #expect(dark.lastPathComponent == "\(name)-\(paired.contains(name) ? "dark.png" : "light.jpg")")
+            #expect(dark.lastPathComponent == "\(name)-\(paired.contains(name) ? "dark.jpg" : "light.jpg")")
         }
         for name in ["typeless-settings", "typeless-input-microphone"] {
             for (language, suffix) in [(AppLanguage.simplifiedChinese, "zh"), (.english, "en")] {

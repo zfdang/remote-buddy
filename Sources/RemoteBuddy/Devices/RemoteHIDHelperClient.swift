@@ -114,6 +114,8 @@ final class RemoteHIDHelperClient {
         var requestAccess: TimeInterval = 5.0
         var restart: TimeInterval = 3.0
         var restartRepingDelay: TimeInterval = 0.25
+        var automaticRestartCooldown: TimeInterval = RemoteHIDHelperClient.automaticRestartCooldown
+        var manualRestartCooldown: TimeInterval = 2.0
         var heartbeatInterval: TimeInterval = 2.0
         var idleDisconnectDelay: TimeInterval = 180.0
 
@@ -128,7 +130,7 @@ final class RemoteHIDHelperClient {
         var onDisconnect: @MainActor () -> Void
     }
 
-    static let automaticRestartCooldown: TimeInterval = 6.0
+    nonisolated static let automaticRestartCooldown: TimeInterval = 6.0
 
     private final class OneShotFlag: @unchecked Sendable {
         private let lock = OSAllocatedUnfairLock(initialState: false)
@@ -214,7 +216,10 @@ final class RemoteHIDHelperClient {
     private var pingSequence: UInt64 = 0
     private var latestAppliedPingSequence: UInt64 = 0
     private(set) var latestAppliedStatus: RemoteHIDHelperStatus = .unknown
+    private var lastLoggedAccess: String?
     private var lastRestartAttemptAt: Date?
+    private var isRestartingForPermissionRefresh = false
+    private var pendingRestartRefreshCompletions: [@MainActor (RemoteHIDHelperStatus) -> Void] = []
     private var heartbeatTimer: Timer?
     private var idleDisconnectWorkItem: DispatchWorkItem?
 
@@ -501,6 +506,11 @@ final class RemoteHIDHelperClient {
             )
         }
         if shouldUpdateCache && recordsHandshake {
+            let access = "helper_pid=\(ping.pid) listen_access=\(ping.listenAccessRaw) granted=\(ping.listenAccessGranted)"
+            if access != lastLoggedAccess {
+                lastLoggedAccess = access
+                AppLogger.shared.write("HID HELPER input_monitoring \(access)")
+            }
             latestAppliedPingSequence = pingSequence
             verifiedProtocolGeneration = generation
             verifiedListenAccessGeneration = ping.listenAccessGranted ? generation : nil
@@ -583,11 +593,44 @@ final class RemoteHIDHelperClient {
         }
     }
 
+    private func completeRestartRefresh(
+        querySequence: UInt64,
+        rawStatus: RemoteHIDHelperStatus,
+        priorStatus: RemoteHIDHelperStatus
+    ) {
+        isRestartingForPermissionRefresh = false
+        lastRestartAttemptAt = Date()
+        let completions = pendingRestartRefreshCompletions
+        pendingRestartRefreshCompletions.removeAll()
+        if querySequence >= latestAppliedStatusSequence {
+            let finalStatus: RemoteHIDHelperStatus
+            if case let .unreachable(reason) = rawStatus {
+                AppLogger.shared.write(
+                    "HID HELPER restart_reping_unreachable reason=\(AppLogger.stableToken(reason)) " +
+                        "preserving_status=needs_input_monitoring"
+                )
+                finalStatus = priorStatus
+            } else {
+                finalStatus = rawStatus
+            }
+            latestAppliedStatusSequence = querySequence
+            latestAppliedStatus = finalStatus
+        }
+        let resolvedStatus = latestAppliedStatus
+        for completion in completions {
+            completion(resolvedStatus)
+        }
+    }
+
     func refreshStatus(
         restartIfDenied: Bool = false,
         forceRestart: Bool = false,
         completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
     ) {
+        if isRestartingForPermissionRefresh {
+            pendingRestartRefreshCompletions.append(completion)
+            return
+        }
         statusQuerySequence &+= 1
         let querySeq = statusQuerySequence
         performPingHandshake { [weak self] _, status in
@@ -596,16 +639,28 @@ final class RemoteHIDHelperClient {
                 completion(self.latestAppliedStatus)
                 return
             }
+            if self.isRestartingForPermissionRefresh {
+                self.pendingRestartRefreshCompletions.append(completion)
+                return
+            }
             if restartIfDenied, case .needsInputMonitoring = status {
                 let now = Date()
+                let cooldown = forceRestart ? self.timeouts.manualRestartCooldown : self.timeouts.automaticRestartCooldown
                 let cooldownElapsed = self.lastRestartAttemptAt.map {
-                    now.timeIntervalSince($0) >= Self.automaticRestartCooldown
+                    now.timeIntervalSince($0) >= cooldown
                 } ?? true
-                if forceRestart || cooldownElapsed {
+                if cooldownElapsed {
                     self.lastRestartAttemptAt = now
-                    self.restartAndReping(querySequence: querySeq, completion: completion)
+                    self.latestAppliedStatusSequence = querySeq
+                    self.latestAppliedStatus = status
+                    self.isRestartingForPermissionRefresh = true
+                    self.pendingRestartRefreshCompletions.append(completion)
+                    self.lastLoggedAccess = nil
+                    AppLogger.shared.write("HID HELPER permission_restart requested force=\(forceRestart)")
+                    self.restartAndReping(querySequence: querySeq, priorStatus: status)
                     return
                 }
+                AppLogger.shared.write("HID HELPER permission_restart skipped reason=cooldown")
             }
             self.finishStatusQuery(querySequence: querySeq, status: status, completion: completion)
         }
@@ -613,13 +668,13 @@ final class RemoteHIDHelperClient {
 
     private func restartAndReping(
         querySequence: UInt64,
-        completion: @escaping @MainActor (RemoteHIDHelperStatus) -> Void
+        priorStatus: RemoteHIDHelperStatus
     ) {
         guard let (gen, conn, _) = connectIfNeeded() else {
-            finishStatusQuery(
+            completeRestartRefresh(
                 querySequence: querySequence,
-                status: .unreachable("xpc_connect_failed"),
-                completion: completion
+                rawStatus: .unreachable("xpc_connect_failed"),
+                priorStatus: priorStatus
             )
             return
         }
@@ -631,10 +686,10 @@ final class RemoteHIDHelperClient {
             self.finishControlRequest()
             self.invalidateConnection(forGeneration: gen)
             if timedOut {
-                self.finishStatusQuery(
+                self.completeRestartRefresh(
                     querySequence: querySequence,
-                    status: .unreachable("xpc_timeout_restart"),
-                    completion: completion
+                    rawStatus: .unreachable("xpc_timeout_restart"),
+                    priorStatus: priorStatus
                 )
                 return
             }
@@ -642,14 +697,18 @@ final class RemoteHIDHelperClient {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard querySequence >= self.latestAppliedStatusSequence else {
-                        completion(self.latestAppliedStatus)
+                        self.completeRestartRefresh(
+                            querySequence: querySequence,
+                            rawStatus: self.latestAppliedStatus,
+                            priorStatus: priorStatus
+                        )
                         return
                     }
                     self.performPingHandshake { [weak self] _, status in
-                        self?.finishStatusQuery(
+                        self?.completeRestartRefresh(
                             querySequence: querySequence,
-                            status: status,
-                            completion: completion
+                            rawStatus: status,
+                            priorStatus: priorStatus
                         )
                     }
                 }
@@ -671,10 +730,10 @@ final class RemoteHIDHelperClient {
             if answered.claim() {
                 timeoutItem.cancel()
                 finishControlRequest()
-                finishStatusQuery(
+                completeRestartRefresh(
                     querySequence: querySequence,
-                    status: .unreachable("xpc_proxy_unavailable"),
-                    completion: completion
+                    rawStatus: .unreachable("xpc_proxy_unavailable"),
+                    priorStatus: priorStatus
                 )
             }
             return

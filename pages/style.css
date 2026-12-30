@@ -1233,6 +1233,10 @@ footer.wrap p {
   border-color: var(--color-win);
 }
 
+#windows-arm64-card:not([hidden]) + #windows-vbcable-card {
+  grid-column: 1 / -1;
+}
+
 .download-card.is-wide {
   flex-direction: row;
   flex-wrap: wrap;
@@ -1389,6 +1393,14 @@ footer.wrap p {
 .devices-table tbody tr:last-child th,
 .devices-table tbody tr:last-child td {
   border-bottom: 0;
+}
+.devices-table tbody tr.device-group-row th {
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: var(--space-sm) var(--space-md);
 }
 
 .device-model-code {

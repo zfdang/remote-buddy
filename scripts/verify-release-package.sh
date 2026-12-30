@@ -38,4 +38,22 @@ codesign --verify --deep --strict "$hid_helper"
 [[ "$(lipo -archs "$hid_helper/Contents/MacOS/RemoteBuddyHIDHelper")" == "$BUILD_ARCH" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" == "$RELEASE_COMMIT_COUNT" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :BuddyReleaseVersion' "$app/Contents/Info.plist")" == "$RELEASE_TAG" ]]
+python3 - "$component/PackageInfo" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+info = ET.parse(sys.argv[1]).getroot()
+expected = {
+    'com.zfdang.remote-buddy',
+    'com.zfdang.remote-buddy.mic',
+    'com.zfdang.remote-buddy.hid-helper',
+}
+version_gated = {b.get('id') for b in info.findall('./bundle-version/bundle')}
+upgraded = {b.get('id') for b in info.findall('./upgrade-bundle/bundle')}
+strict_ids = {b.get('id') for b in info.findall('./strict-identifier/bundle')}
+assert info.get('relocatable') == 'false' and not info.findall('.//relocate/bundle'), \
+    'Bundled components must not be relocatable'
+assert not version_gated, f'Version-gated bundles must be disabled: {sorted(version_gated)}'
+assert expected <= upgraded, f'Missing atomic replacement: {sorted(expected - upgraded)}'
+assert expected <= strict_ids, f'Missing strict identifier check: {sorted(expected - strict_ids)}'
+PYTHON
 echo 'Verified architecture-specific app, HAL driver, HID helper, version and installation scripts.'

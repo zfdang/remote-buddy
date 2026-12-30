@@ -64,6 +64,29 @@ class WindowsDownloadsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "100 MB limit"):
             win.select_windows_asset(oversized)
 
+    def test_partial_or_wrong_version_arm_release_is_rejected(self):
+        for name in (f"Remote_Buddy_Windows_{self.tag}_arm64.sig.json",
+                     "Remote_Buddy_Windows_v26-11-22.99_arm64.zip"):
+            release = {**self.release, "assets": [*self.release["assets"], {"name": name}]}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "arm64"):
+                win.select_optional_windows_asset(release, "arm64")
+
+    def test_dual_release_requires_both_signatures_before_download(self):
+        for missing in win.SUPPORTED_ARCHES:
+            assets = [*self.release["assets"], {"name": f"Remote_Buddy_Windows_{self.tag}_arm64.zip"}]
+            assets.extend({"name": f"Remote_Buddy_Windows_{self.tag}_{arch}.sig.json"}
+                          for arch in win.SUPPORTED_ARCHES if arch != missing)
+            release = {**self.release, "assets": assets}
+            with (
+                self.subTest(missing=missing),
+                mock.patch.object(win, "fetch_release_metadata", return_value=release),
+                mock.patch.object(win, "download_release_asset") as download,
+                mock.patch.object(win, "stage_from_live_mirror", side_effect=RuntimeError("live unavailable")),
+                self.assertRaisesRegex(RuntimeError, "live unavailable"),
+            ):
+                win.prepare_windows_downloads(self.root, strict=True)
+            download.assert_not_called()
+
     def test_verify_downloaded_asset_checks_size_and_digest(self):
         zip_path = self.root / f"Remote_Buddy_Windows_{self.tag}_x64.zip"
         zip_path.write_bytes(self.payload)
@@ -404,6 +427,196 @@ class WindowsDownloadsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "verification failed"):
                 win.stage_from_live_mirror(
                     "https://example.invalid", self.root / "live-bad", public_key=pub_b64
+                )
+
+    def _create_signed_windows_bundle_for_arch(
+        self, arch: str, priv_pem: Path, exe_bytes: bytes, dll_bytes: bytes
+    ):
+        zip_name = f"Remote_Buddy_Windows_{self.tag}_{arch}.zip"
+        zip_path = self.root / zip_name
+        with zipfile.ZipFile(zip_path, "w") as archive:
+            archive.writestr("RemoteBuddy.App.exe", exe_bytes)
+            archive.writestr("RemoteBuddyHidTap.dll", dll_bytes)
+        zip_bytes = zip_path.read_bytes()
+        zip_sha = hashlib.sha256(zip_bytes).hexdigest()
+        files = {
+            "RemoteBuddy.App.exe": hashlib.sha256(exe_bytes).hexdigest(),
+            "RemoteBuddyHidTap.dll": hashlib.sha256(dll_bytes).hexdigest(),
+        }
+        payload = win.build_canonical_update_signature_payload(
+            "v1", self.tag, zip_name, len(zip_bytes), zip_sha, files
+        )
+        payload_path = self.root / f"payload-{arch}.txt"
+        sig_der = self.root / f"sig-{arch}.der"
+        payload_path.write_bytes(payload)
+        subprocess.run(
+            ["openssl", "dgst", "-sha256", "-sign", str(priv_pem), "-out", str(sig_der), str(payload_path)],
+            check=True,
+            capture_output=True,
+        )
+        sig_b64 = base64.b64encode(sig_der.read_bytes()).decode("ascii")
+        sig_doc = {
+            "version": 1,
+            "algorithm": "ecdsa-p256-sha256",
+            "keyId": "v1",
+            "tag": self.tag,
+            "package": {"name": zip_name, "size": len(zip_bytes), "sha256": zip_sha},
+            "files": files,
+            "signature": sig_b64,
+        }
+        sig_path = self.root / f"Remote_Buddy_Windows_{self.tag}_{arch}.sig.json"
+        sig_path.write_text(json.dumps(sig_doc), encoding="utf-8")
+        return zip_path, f"sha256:{zip_sha}", sig_path, sig_doc
+
+    def test_prepare_windows_downloads_mirrors_dual_arch_and_cleans_stale_arm64(self):
+        key_dir = self.root / "dual-keys"
+        key_dir.mkdir(exist_ok=True)
+        priv_pem = key_dir / "priv.pem"
+        pub_der = key_dir / "pub.der"
+        subprocess.run(
+            ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(priv_pem)],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["openssl", "pkey", "-in", str(priv_pem), "-pubout", "-outform", "DER", "-out", str(pub_der)],
+            check=True,
+            capture_output=True,
+        )
+        pub_b64 = base64.b64encode(pub_der.read_bytes()).decode("ascii")
+
+        x64_zip, x64_digest, x64_sig, x64_doc = self._create_signed_windows_bundle_for_arch(
+            "x64", priv_pem, b"x64-exe", b"x64-dll"
+        )
+        arm_zip, arm_digest, arm_sig, arm_doc = self._create_signed_windows_bundle_for_arch(
+            "arm64", priv_pem, b"arm64-exe", b"arm64-dll"
+        )
+        release = {
+            "tagName": self.tag,
+            "publishedAt": "2026-12-29T15:00:00Z",
+            "assets": [
+                {"name": x64_zip.name, "size": x64_zip.stat().st_size, "digest": x64_digest},
+                {"name": x64_sig.name, "size": x64_sig.stat().st_size},
+                {"name": arm_zip.name, "size": arm_zip.stat().st_size, "digest": arm_digest},
+                {"name": arm_sig.name, "size": arm_sig.stat().st_size},
+            ],
+        }
+        paths_by_name = {
+            x64_zip.name: x64_zip,
+            x64_sig.name: x64_sig,
+            arm_zip.name: arm_zip,
+            arm_sig.name: arm_sig,
+        }
+
+        pages_dir = self.root / "pages-dual"
+        downloads_dir = pages_dir / "downloads"
+        downloads_dir.mkdir(parents=True)
+        stale_x64 = downloads_dir / "Remote_Buddy_Windows_v26-11-22.001_x64.zip"
+        stale_arm = downloads_dir / "Remote_Buddy_Windows_v26-11-22.001_arm64.zip"
+        stale_x64.write_bytes(b"old-x64")
+        stale_arm.write_bytes(b"old-arm64")
+
+        with mock.patch.object(win, "fetch_release_metadata", return_value=release), \
+             mock.patch.object(win, "download_release_asset", side_effect=lambda _r, _t, a, _d: paths_by_name[a["name"]]), \
+             mock.patch.object(win, "fetch_recent_releases", return_value=[]):
+            self.assertTrue(win.prepare_windows_downloads(pages_dir, strict=True, public_key=pub_b64))
+
+        self.assertFalse(stale_x64.exists())
+        self.assertFalse(stale_arm.exists())
+        self.assertEqual((downloads_dir / x64_zip.name).read_bytes(), x64_zip.read_bytes())
+        self.assertEqual((downloads_dir / arm_zip.name).read_bytes(), arm_zip.read_bytes())
+
+        written = json.loads((downloads_dir / "windows-latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(written["packages"].keys()), {"x64", "arm64"})
+        self.assertEqual(written["packages"]["x64"]["digest"], x64_digest)
+        self.assertEqual(written["packages"]["x64"]["signature"]["files"], x64_doc["files"])
+        self.assertEqual(written["packages"]["arm64"]["digest"], arm_digest)
+        self.assertEqual(written["packages"]["arm64"]["signature"]["files"], arm_doc["files"])
+
+    def test_live_mirror_recovers_dual_arch_packages(self):
+        key_dir = self.root / "live-dual-keys"
+        key_dir.mkdir(exist_ok=True)
+        priv_pem = key_dir / "priv.pem"
+        pub_der = key_dir / "pub.der"
+        subprocess.run(
+            ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(priv_pem)],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["openssl", "pkey", "-in", str(priv_pem), "-pubout", "-outform", "DER", "-out", str(pub_der)],
+            check=True,
+            capture_output=True,
+        )
+        pub_b64 = base64.b64encode(pub_der.read_bytes()).decode("ascii")
+
+        x64_zip, x64_digest, _, x64_doc = self._create_signed_windows_bundle_for_arch(
+            "x64", priv_pem, b"x64-exe", b"x64-dll"
+        )
+        arm_zip, arm_digest, _, arm_doc = self._create_signed_windows_bundle_for_arch(
+            "arm64", priv_pem, b"arm64-exe", b"arm64-dll"
+        )
+        x64_sig = {"version": 1, "algorithm": "ecdsa-p256-sha256", "keyId": "v1", "files": x64_doc["files"], "value": x64_doc["signature"]}
+        arm_sig = {"version": 1, "algorithm": "ecdsa-p256-sha256", "keyId": "v1", "files": arm_doc["files"], "value": arm_doc["signature"]}
+        arm_pkg = {"name": arm_zip.name, "size": arm_zip.stat().st_size, "digest": arm_digest, "signature": arm_sig}
+        manifest = win.build_manifest(
+            self.tag, x64_zip.name, x64_zip.stat().st_size, x64_digest, signature=x64_sig, arm64_package=arm_pkg
+        )
+        release = {
+            "tagName": self.tag,
+            "publishedAt": "2026-12-29T15:00:00Z",
+            "assets": [
+                {"name": x64_zip.name, "size": x64_zip.stat().st_size, "digest": x64_digest},
+                {"name": arm_zip.name, "size": arm_zip.stat().st_size, "digest": arm_digest},
+            ],
+        }
+        signature_assets = [
+            {"name": f"Remote_Buddy_Windows_{self.tag}_{arch}.sig.json"}
+            for arch in win.SUPPORTED_ARCHES
+        ]
+        release["assets"].extend(signature_assets)
+        blobs = {
+            x64_zip.name: x64_zip.read_bytes(),
+            arm_zip.name: arm_zip.read_bytes(),
+        }
+
+        def download(url, path, **kwargs):
+            if url.endswith(".json"):
+                path.write_bytes(json.dumps(manifest).encode("utf-8"))
+            else:
+                name = url.rsplit("/", 1)[-1]
+                path.write_bytes(blobs[name])
+
+        with mock.patch.object(win, "download_url_to_file", side_effect=download), \
+             mock.patch.object(win, "fetch_release_metadata", return_value=release):
+            restored, staged = win.stage_from_live_mirror(
+                "https://example.invalid", self.root / "live-dual", public_key=pub_b64, require_public_key=True
+            )
+            self.assertEqual(set(staged.keys()), {"x64", "arm64"})
+            self.assertEqual(restored["packages"]["arm64"]["signature"], arm_sig)
+
+            for arch, asset in zip(win.SUPPORTED_ARCHES, signature_assets):
+                release["assets"].remove(asset)
+                with self.assertRaisesRegex(ValueError, f"Missing Windows {arch} signature for dual release"):
+                    win.stage_from_live_mirror(
+                        "https://example.invalid", self.root / "missing-sidecar",
+                        public_key=pub_b64, require_public_key=True,
+                    )
+                release["assets"].append(asset)
+
+            for arch in win.SUPPORTED_ARCHES:
+                pkg = manifest["packages"][arch]
+                signature = pkg.pop("signature")
+                with self.assertRaisesRegex(ValueError, f"Missing live Windows {arch} signature"):
+                    win.stage_from_live_mirror(
+                        "https://example.invalid", self.root / "unsigned", public_key=pub_b64, require_public_key=True
+                    )
+                pkg["signature"] = signature
+
+            del manifest["packages"]["arm64"]
+            with self.assertRaisesRegex(ValueError, "architecture set"):
+                win.stage_from_live_mirror(
+                    "https://example.invalid", self.root / "incomplete", public_key=pub_b64, require_public_key=True
                 )
 
 

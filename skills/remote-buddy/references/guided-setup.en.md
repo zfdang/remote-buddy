@@ -14,7 +14,7 @@ Leave permissions, administrator approvals and profile installation to the user.
 
 ### Windows
 
-1. Check Settings → System → About for Windows 10/11 x64. Download the portable ZIP, extract everything to a permanent folder and run `RemoteBuddy.App.exe`.
+1. Check System type in Settings → System → About. Choose x64 for Windows 10/11 on x64 or ARM64 for Windows 11 on ARM. If the matching ZIP is missing, pause setup and explain why. Extract the entire ZIP to a permanent folder and run `RemoteBuddy.App.exe`.
 2. If the wizard cannot find VB-CABLE, choose Install VB-CABLE and restart Windows after installation. Check that CABLE Output appears as a recording device. If playback goes silent, check that the default playback device is still the speakers or headphones.
 3. Check microphone privacy settings to make sure desktop apps can access the microphone.
 

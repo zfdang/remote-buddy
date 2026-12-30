@@ -45,4 +45,4 @@ dist/videos/venv/bin/python scripts/demo-video/render.py
 
 - GitHub Pages 单个仓库与发布站点推荐及规范上限为 1 GB，且单文件需控制在仓库/发布限制内。
 - macOS 发布工作流会将 `arm64`、`intel` 安装包与通用卸载包镜像至官网 `downloads/` 目录，目前单个 `.pkg` 约 12–17 MB；`scripts/verify-pages-update-feeds.py` 会在部署前校验单个 macOS 镜像文件不超过 25 MB。
-- Windows 镜像脚本 `scripts/prepare-pages-windows-downloads.py` 会将 `Remote_Buddy_Windows_*_x64.zip`（当前约 73 MB 自包含单文件绿色版）与 `windows-latest.json` 镜像至 `pages/downloads/`，并校验单文件不超过 100 MB。新增资源时需关注整体站点体量，避免接近 1 GB 限制。
+- Windows 镜像脚本 `scripts/prepare-pages-windows-downloads.py` 将 x64 ZIP、可选的 ARM64 ZIP 和 `windows-latest.json` 镜像至 `pages/downloads/`，每个 ZIP 上限为 100 MB。双架构发布时，严格模式要求 GitHub Release 同时包含 `_x64.sig.json` 和 `_arm64.sig.json`。回退到线上镜像时，按镜像版本核对对应 Release 的架构和签名文件，并逐包校验摘要及签名。新增资源时需关注整体站点体量，避免接近 1 GB 限制。

@@ -348,6 +348,15 @@ extension AppSettings {
         }
     }
 
+    func hasApplicationOverride(for button: RemoteButton) -> Bool {
+        let triggers = RemoteCatalog.descriptor(for: selectedRemoteProfile?.model ?? .unknown)
+            .supportedTriggers(for: button)
+        return applicationButtonProfiles.contains { bundleID, profile in
+            guard profile.buttons[button.rawValue] != nil else { return false }
+            return triggers.contains { isApplicationOverride(bundleID: bundleID, button: button, trigger: $0) }
+        }
+    }
+
     func isApplicationOverride(
         bundleID: String,
         button: RemoteButton,

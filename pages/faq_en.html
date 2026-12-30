@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="nav wrap device-nav">
-  <a class="brand" href="index.en.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>Voice within reach</small></span></a>
+  <a class="brand" href="index.en.html"><img src="assets/app-icon.png" alt="" width="38" height="38"><span>Remote Buddy<small>遥控搭子</small></span></a>
   <nav aria-label="Page navigation">
     <a class="nav-home" href="index.en.html">Home</a>
     <span class="language-switch" aria-label="Language"><a href="faq.html" hreflang="zh-CN" lang="zh-CN" title="中文">中</a><b aria-current="page" title="English">En</b></span>
@@ -198,6 +198,7 @@
           <li><strong>Known boundary:</strong> Button reports dropped by macOS <code>BTLEServer</code> before reaching IOHID (such as certain Chromecast G9N9N keys) still cannot be seen by the helper and continue to rely on opt-in Bluetooth log recovery.</li>
         </ul>
         <p>After initial installation, drag <code>Remote Buddy HID Helper.app</code> into <strong>System Settings &gt; Privacy &amp; Security &gt; Input Monitoring</strong> and turn it on from the Permissions &amp; Microphone page. Because future <code>.pkg</code> and in-app updates share the same pinned signing certificate, that permission persists automatically without re-authorization. The uninstall script removes both the helper bundle and its LaunchDaemon configuration.</p>
+        <p>If dragging fails, click + below the Input Monitoring list, press ⇧⌘G, paste <code>/Library/Application Support/RemoteBuddy/</code> and press Return. Select <code>Remote Buddy HID Helper.app</code> and click Open. Turn on the helper in the list, then click Refresh Status in Remote Buddy.</p>
       </div>
     </details>
 
@@ -505,7 +506,7 @@
       <div class="troubleshooting-body">
         <p>The Windows edition is published as a self-contained .NET 10 LTS portable archive: no separate .NET runtime installation is required. Follow these steps to set everything up:</p>
         <ol>
-          <li><strong>Download and extract completely:</strong> Download <code>Remote_Buddy_Windows_*_x64.zip</code> from the <a class="text-link" href="downloads/index.en.html#platform-windows">Windows section of the Downloads page</a> and extract it to a permanent folder (for example, <code>D:\Tools\RemoteBuddy</code>). Do not launch the app directly from inside a zip preview window.</li>
+          <li><strong>Download and extract completely:</strong> Download the matching ZIP (x64 for Windows 10/11 on x64 or ARM64 for Windows 11 on ARM when available) from the <a class="text-link" href="downloads/index.en.html#platform-windows">Windows section of the Downloads page</a> and extract it to a permanent folder (for example, <code>D:\Tools\RemoteBuddy</code>). Do not launch the app directly from inside a zip preview window.</li>
           <li><strong>Launch as Administrator:</strong> Open the extracted folder, right-click <code>RemoteBuddy.App.exe</code>, choose <strong>Run as administrator</strong>, and accept the UAC prompt. If Windows SmartScreen appears on first launch, click <strong>More info &gt; Run anyway</strong>.</li>
           <li><strong>Install VB-CABLE and reboot Windows:</strong> On Step 2 of the setup wizard (<em>Virtual Audio Driver Check</em>), if VB-CABLE is not detected, click <strong>Install VB-CABLE</strong> (<code>安装 VB-CABLE</code>). Remote Buddy downloads <code>VBCABLE_Driver_Pack46.zip</code> from our website mirror (falling back to VB-Audio if needed), verifies its SHA-256 hash, and launches the official installer: click <strong>Install Driver</strong>, then <strong>reboot Windows</strong> so the audio service registers the virtual endpoints.</li>
           <li><strong>Pair via Bluetooth and click Connect inside the app:</strong> Pair your remote in Windows Bluetooth settings (or scan in Step 3 of the wizard). <strong>Important:</strong> Even after Windows shows the remote as Paired or Connected, click <strong>Connect</strong> inside Remote Buddy's wizard or Devices page to open the ATVV voice link.</li>

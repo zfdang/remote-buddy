@@ -35,6 +35,9 @@ elif [[ -n "${RELEASE_BUNDLE_VERSION:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $RELEASE_BUNDLE_VERSION" "$helper/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $RELEASE_COMMIT_COUNT" "$helper/Contents/Info.plist"
 fi
+if [[ "$configuration" == "release" ]]; then
+    strip -x "$helper/Contents/MacOS/RemoteBuddyHIDHelper"
+fi
 "$root/scripts/sign-bundle.sh" "$helper"
 rm -rf "$destination"
 mv "$helper" "$destination"

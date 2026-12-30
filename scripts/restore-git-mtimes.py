@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -95,6 +96,66 @@ def changed_since_marker(repo: Path, cached_sha: str) -> set[str]:
     return {p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p}
 
 
+def changed_source_targets(changed_paths: set[str]) -> set[str]:
+    targets: set[str] = set()
+    for rel_path in changed_paths:
+        parts = Path(rel_path).parts
+        if len(parts) >= 3 and parts[0] == "Sources" and rel_path.endswith(".swift"):
+            targets.add(parts[1])
+    return targets
+
+
+def all_source_targets(repo: Path) -> set[str]:
+    sources_dir = repo / "Sources"
+    if not sources_dir.is_dir():
+        return set()
+    return {p.name for p in sources_dir.iterdir() if p.is_dir()}
+
+
+def purge_target_build_dirs(build_dir: Path, targets: set[str]) -> list[str]:
+    if not targets or not build_dir.is_dir():
+        return []
+    purged: set[str] = set()
+    for triple_dir in sorted(build_dir.iterdir()):
+        if not triple_dir.is_dir() or triple_dir.name.startswith("."):
+            continue
+        for config_name in ("debug", "release"):
+            config_dir = triple_dir / config_name
+            if not config_dir.is_dir():
+                continue
+            modules_dir = config_dir / "Modules"
+            for target in sorted(targets):
+                target_build = config_dir / f"{target}.build"
+                if target_build.is_dir():
+                    shutil.rmtree(target_build)
+                    purged.add(target)
+                if modules_dir.is_dir():
+                    for ext in ("swiftmodule", "swiftdoc", "swiftsourceinfo", "abi.json"):
+                        artifact = modules_dir / f"{target}.{ext}"
+                        if artifact.is_file() or artifact.is_symlink():
+                            artifact.unlink()
+                            purged.add(target)
+    return sorted(purged)
+
+
+def invalidate_stale_source_targets(repo: Path, marker_file: Path | None) -> list[str]:
+    # Swift 6.2 swift-driver incremental compilation can miss intra-module opaque
+    # return type (e.g. `some View`) layout changes across extension files,
+    # leaving stale .o artifacts linked against newly compiled ones (SIGSEGV).
+    if marker_file is None or not marker_file.is_file():
+        return []
+    cached_sha = marker_file.read_text(encoding="utf-8").strip()
+    if not cached_sha:
+        return []
+    cached_ts = commit_timestamp(repo, cached_sha)
+    if cached_ts is None:
+        targets = all_source_targets(repo)
+    else:
+        changed_all = changed_since_marker(repo, cached_sha)
+        targets = changed_source_targets(changed_all)
+    return purge_target_build_dirs(marker_file.parent, targets)
+
+
 def restore_mtimes(repo: Path, marker_file: Path | None = None, now: int | None = None) -> tuple[int, int]:
     tracked = git_tracked_files(repo)
     timestamps = git_commit_timestamps(repo, tracked)
@@ -144,7 +205,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote build cache marker {sha} -> {marker}")
         return 0
     updated, bumped = restore_mtimes(repo, marker_file=marker)
+    purged = invalidate_stale_source_targets(repo, marker_file=marker)
     print(f"Restored Git commit timestamps for {updated} tracked files ({bumped} bumped against cache marker).")
+    if purged:
+        print(f"Cleared incremental Swift build cache for modified source target(s): {', '.join(purged)}.")
     return 0
 
 

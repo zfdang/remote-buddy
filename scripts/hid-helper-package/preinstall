@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-if [[ "${3:-/}" != / ]]; then
+source "$(dirname "$0")/installation-common.sh"
+buddy_check_startup_volume "${3:-/}"
+if ! buddy_is_startup_volume "${3:-/}"; then
     exit 0
 fi
 /bin/launchctl bootout system/com.zfdang.remote-buddy.hid-helper 2>/dev/null || true

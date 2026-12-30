@@ -65,20 +65,20 @@
     var specs = [
       {
         key: 'arm64',
-        title: english ? 'Mac with Apple Silicon' : 'Apple Silicon 芯片 Mac',
+        title: english ? 'Mac with Apple Silicon' : 'M 系列芯片 Mac',
         subtitle: english
-          ? 'For M-series Apple Silicon Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
-          : '适用于 M 系列芯片（Apple Silicon）Mac，包含应用与虚拟麦克风驱动。',
+          ? 'For M-series Apple Silicon Macs running macOS 14 or later. Includes the app, virtual microphone driver, and HID Helper.'
+          : '适用于运行 macOS 14 及以上的 Apple 芯片（M 系列）Mac，内含主程序、虚拟麦克风驱动与 HID Helper。',
         archLabel: 'arm64 · .pkg',
         recommended: true,
-        badge: english ? 'M-series · Recommended' : 'M 系列 · 推荐'
+        badge: english ? 'M-series · Recommended' : 'Apple 芯片 · 推荐'
       },
       {
         key: 'intel',
-        title: english ? 'Mac with Intel Processor' : 'Intel 处理器 Mac',
+        title: english ? 'Mac with Intel Processor' : 'Intel 芯片 Mac',
         subtitle: english
-          ? 'For Intel-based Macs running macOS 14 or later. Includes the app and virtual microphone driver.'
-          : '适用于运行 macOS 14 及以上的 Intel 芯片 Mac，包含应用与虚拟麦克风驱动。',
+          ? 'For Intel-based Macs running macOS 14 or later. Includes the app, virtual microphone driver, and HID Helper.'
+          : '适用于运行 macOS 14 及以上的 Intel 芯片 Mac，内含主程序、虚拟麦克风驱动与 HID Helper。',
         archLabel: 'x86_64 · .pkg'
       }
     ];
@@ -104,7 +104,7 @@
         '</div>' +
         '<div class="download-actions">' +
           '<a class="button primary" href="' + escapeHtml(websiteHref) + '" download>' +
-            (english ? 'Download from Website ↓' : '从官网下载 ↓') +
+            (english ? 'Download ↓' : '下载 ↓') +
           '</a>' +
         '</div>';
 
@@ -121,11 +121,27 @@
     if (statusNote) statusNote.hidden = true;
   }
 
+  function renderWindowsLinks(pkg, platform, meta, actions, websiteBaseUrl) {
+    var size = formatBytes(pkg.size);
+    var href = websiteBaseUrl + encodeURIComponent(pkg.name);
+    meta.innerHTML =
+      '<span><code>' + escapeHtml(pkg.name) + '</code></span>' +
+      (size ? '<span>' + escapeHtml(size) + '</span>' : '') +
+      '<span>' + escapeHtml(platform) + '</span>';
+    actions.innerHTML =
+      '<a class="button primary" href="' + escapeHtml(href) + '" download>' +
+        (english ? 'Download ↓' : '下载 ↓') +
+      '</a>';
+  }
+
   function renderWindowsPackage(manifest, websiteBaseUrl) {
     var tag = manifest && manifest.tag;
-    var pkg = manifest && manifest.packages && manifest.packages.x64;
-    if (!tag || !pkg || !pkg.name) {
-      throw new Error('Incomplete Windows download manifest');
+    var packages = manifest && manifest.packages;
+    var prefix = 'Remote_Buddy_Windows_' + tag + '_';
+    if (!/^v\d+-\d+-\d+\.\d+$/.test(tag) || !packages ||
+        !packages.x64 || packages.x64.name !== prefix + 'x64.zip' ||
+        ('arm64' in packages && (!packages.arm64 || packages.arm64.name !== prefix + 'arm64.zip'))) {
+      throw new Error('Invalid Windows download manifest');
     }
 
     if (winTagBadge) {
@@ -137,25 +153,16 @@
       winNavVersion.hidden = false;
     }
 
-    var sizeText = formatBytes(pkg.size);
-    if (winMeta) {
-      winMeta.innerHTML =
-        '<span><code>' + escapeHtml(pkg.name) + '</code></span>' +
-        (sizeText ? '<span>' + escapeHtml(sizeText) + '</span>' : '') +
-        '<span>x64 · .zip · Windows 10 / 11</span>';
+    renderWindowsLinks(packages.x64, 'x64 · .zip · Windows 10 / 11', winMeta, winActions, websiteBaseUrl);
+    var armCard = document.getElementById('windows-arm64-card');
+    var armBadge = document.getElementById('windows-arm64-badge');
+    if (armCard && packages.arm64) {
+      renderWindowsLinks(packages.arm64, 'ARM64 · .zip · Windows 11',
+        document.getElementById('windows-arm64-meta'),
+        document.getElementById('windows-arm64-actions'), websiteBaseUrl);
     }
-
-    if (winActions) {
-      var websiteHref = (websiteBaseUrl || '') + encodeURIComponent(pkg.name);
-      var githubHref = 'https://github.com/zfdang/remote-buddy-windows/releases';
-      winActions.innerHTML =
-        '<a class="button primary" href="' + escapeHtml(websiteHref) + '" download>' +
-          (english ? 'Download from Website ↓' : '从官网下载 ↓') +
-        '</a>' +
-        '<a class="button secondary" href="' + escapeHtml(githubHref) + '" target="_blank" rel="noopener">' +
-          (english ? 'GitHub Releases ↗' : '前往 GitHub Releases ↗') +
-        '</a>';
-    }
+    if (armCard) armCard.hidden = !packages.arm64;
+    if (armBadge) armBadge.hidden = !packages.arm64;
   }
 
   detectPlatformHint();

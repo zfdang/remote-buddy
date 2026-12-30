@@ -112,6 +112,22 @@ enum G9N9NProtocol {
         0x0041, 0x0042, 0x0043, 0x0044, 0x0045,
     ]
 
+    static let paddedLogReportLength = 8
+
+    // A0 / 0110 with FW 26.2 can pad a single Report 1 index to eight bytes.
+    // Only use this on attributed BLE logs. Reject voice and unassigned indices.
+    static func unpadBluetoothLogReport(reportID: UInt32, data: Data) -> Data? {
+        guard reportID == 1, data.count == paddedLogReportLength, let index = data.first,
+              data.dropFirst().allSatisfy({ $0 == 0 }) else { return nil }
+        if index != 0 {
+            let offset = Int(index) - 1
+            guard indexedConsumerUsages.indices.contains(offset),
+                  consumerButton(for: indexedConsumerUsages[offset], model: .chromecastVoiceRemote) != nil
+            else { return nil }
+        }
+        return Data([index, 0])
+    }
+
     static func parseIndexedConsumerLayout(_ descriptor: Data?) -> IndexedConsumerLayout? {
         guard let descriptor, !descriptor.isEmpty else { return nil }
         if descriptor.starts(with: indexedConsumerDescriptor) {

@@ -14,6 +14,10 @@ extension SettingsView {
         return bundleID
     }
 
+    func showsGlobalOverrideBadge(for button: RemoteButton) -> Bool {
+        editingApplicationBundleID == nil && settings.hasApplicationOverride(for: button)
+    }
+
     func mappingConfiguration(for button: RemoteButton, trigger: ButtonTrigger) -> ConfiguredButtonAction {
         if let bundleID = editingApplicationBundleID {
             return settings.applicationScopedAction(bundleID: bundleID, button: button, trigger: trigger)
@@ -92,6 +96,7 @@ extension SettingsView {
                 },
                 onVoiceSettings: { selectSection(.integration) },
                 remoteModel: settings.selectedRemoteProfile?.model ?? .unknown,
+                showsGlobalOverrideBadge: showsGlobalOverrideBadge(for:),
                 isOverridden: { button, trigger in
                     guard let bundleID = editingApplicationBundleID else { return false }
                     return settings.isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger)

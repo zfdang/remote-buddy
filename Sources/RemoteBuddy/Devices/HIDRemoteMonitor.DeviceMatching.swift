@@ -835,7 +835,14 @@ extension HIDRemoteMonitor {
         currentReportGoogleModel = model
         currentReportDescriptor = nil
         currentReportOrigin = .btleServerLog
-        parseAndProcess(reportID: reportID, data: data, source: "btle_log")
+        if data.count == G9N9NProtocol.paddedLogReportLength {
+            guard model == .chromecastVoiceRemote, deviceFingerprint == nil, targetFingerprint == nil,
+                  let payload = G9N9NProtocol.unpadBluetoothLogReport(reportID: reportID, data: data)
+            else { return }
+            parseAndProcess(reportID: reportID, data: payload, source: "btle_log")
+        } else {
+            parseAndProcess(reportID: reportID, data: data, source: "btle_log")
+        }
     }
 
     /// Feeds a single vendor GATT button press/release (e.g. G9N9N D343BFC5 TV-control keys)

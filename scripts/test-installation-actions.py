@@ -205,6 +205,78 @@ class InstallationActionsTests(unittest.TestCase):
         self.assertFalse((self.root / 'Library/Logs/RemoteBuddy').exists())
         self.assertFalse((self.root / 'Library/Preferences/com.zfdang.remote-buddy.plist').exists())
 
+    def test_preinstall_refuses_external_volume_and_allows_startup_volume(self):
+        for label, preinstall in [
+            ('driver', SCRIPTS / 'driver-package/preinstall'),
+            ('hid-helper', SCRIPTS / 'hid-helper-package/preinstall'),
+        ]:
+            staging = self.root / f'startup-volume-{label}'
+            staging.mkdir()
+            for source in [self.library, preinstall]:
+                shutil.copy2(source, staging / source.name)
+            for target in ['/Volumes', '/Volumes/External HD', '/Volumes/External HD/']:
+                with self.subTest(script=label, target=target):
+                    result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', target],
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('startup disk', result.stderr)
+                    self.assertIn('external volume', result.stderr)
+            with self.subTest(script=label, target='/'):
+                result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', '/'],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            macintosh_hd = Path('/Volumes/Macintosh HD')
+            if macintosh_hd.is_symlink() and macintosh_hd.samefile('/'):
+                with self.subTest(script=label, target=str(macintosh_hd)):
+                    result = subprocess.run(['bash', str(staging / 'preinstall'), 'package.pkg', '/', str(macintosh_hd)],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_buddy_is_startup_volume_and_helper_preinstall_symlink_consistency(self):
+        for volume in ['', '/', '///']:
+            with self.subTest(startup=volume):
+                result = subprocess.run(
+                    ['bash', '-c', 'source "$1"; buddy_is_startup_volume "$2"', 'test', str(self.library), volume],
+                    capture_output=True, text=True
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+        offline = self.root / 'offline-volume'
+        offline.mkdir()
+        for volume in ['/Volumes', '/Volumes/External HD', str(offline)]:
+            with self.subTest(non_startup=volume):
+                result = subprocess.run(
+                    ['bash', '-c', 'source "$1"; buddy_is_startup_volume "$2"', 'test', str(self.library), volume],
+                    capture_output=True, text=True
+                )
+                self.assertNotEqual(result.returncode, 0)
+
+        macintosh_hd = Path('/Volumes/Macintosh HD')
+        if macintosh_hd.is_symlink() and macintosh_hd.samefile('/'):
+            result = subprocess.run(
+                ['bash', '-c', 'source "$1"; buddy_is_startup_volume "$2"', 'test', str(self.library), str(macintosh_hd)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            staging = self.root / 'helper-preinstall-symlink'
+            staging.mkdir()
+            shutil.copy2(self.library, staging / self.library.name)
+            log_file = staging / 'launchctl.log'
+            fake_launchctl = staging / 'launchctl'
+            fake_launchctl.write_text(f'#!/bin/bash\nprintf "%s\\n" "$*" >> "{log_file}"\nexit 0\n')
+            fake_launchctl.chmod(0o755)
+            source = (SCRIPTS / 'hid-helper-package/preinstall').read_text().replace(
+                '/bin/launchctl', str(fake_launchctl)
+            )
+            script = staging / 'preinstall'
+            script.write_text(source)
+            script.chmod(0o755)
+            run = subprocess.run(['bash', str(script), 'package.pkg', '/', str(macintosh_hd)],
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertTrue(log_file.exists())
+            self.assertIn('bootout system/com.zfdang.remote-buddy.hid-helper', log_file.read_text())
+
     def test_preinstall_refuses_foreign_app_or_driver_before_overwriting(self):
         staging = self.root / 'package-scripts'; staging.mkdir()
         for source in [self.library, SCRIPTS / 'driver-package/preinstall']:
@@ -296,6 +368,12 @@ class InstallationActionsTests(unittest.TestCase):
         self.assertIn('restart your Mac', result.stderr)
         self.assertFalse(app.exists())
         self.assertFalse(driver.exists())
+
+    def test_hid_helper_launchd_plist_configures_short_throttle_interval(self):
+        plist_path = SCRIPTS.parent / 'Sources/RemoteBuddyHIDHelper/com.zfdang.remote-buddy.hid-helper.plist'
+        data = plistlib.loads(plist_path.read_bytes())
+        self.assertEqual(data.get('Label'), 'com.zfdang.remote-buddy.hid-helper')
+        self.assertEqual(data.get('ThrottleInterval'), 1)
 
 class DriverRestartTests(unittest.TestCase):
     """Run real signing checks on fixtures; never touch the system audio daemon."""

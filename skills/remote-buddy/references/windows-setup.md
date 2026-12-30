@@ -6,7 +6,7 @@ Windows 10/11 使用同源开源项目 **[Remote Buddy for Windows](https://gith
 
 ### 1. 检查基础环境与虚拟驱动（PowerShell）
 
-官方 Release（`Remote_Buddy_Windows_*_x64.zip`）为自包含单文件绿色压缩包，**无需另装 .NET 运行库**（仅当用户自行从源码构建时才需要 .NET 10 SDK）。
+官方 Release 中的 Windows ZIP为自包含单文件绿色压缩包，**无需另装 .NET 运行库**（仅当用户自行从源码构建时才需要 .NET 10 SDK）。
 
 ```powershell
 # 检查系统架构与版本
@@ -22,7 +22,7 @@ Get-PnpDevice -Class AudioEndpoint -Status OK 2>$null |
 ### 2. 下载与安装步骤
 
 1. **下载并完整解压 Remote Buddy for Windows**：
-   - 前往 [官网下载页](https://remote.zfdang.com/downloads/index.html#platform-windows) 或 [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) 下载最新 `Remote_Buddy_Windows_*_x64.zip`。
+   - 前往 [官网下载页](https://remote.zfdang.com/downloads/index.html#platform-windows) 或 [GitHub Releases](https://github.com/zfdang/remote-buddy-windows/releases/latest) 按系统类型选择 ZIP。Windows 10/11 x64 选 `_x64.zip`，Windows 11 ARM 选 `_arm64.zip`。若没有对应的安装包，请暂停安装。
    - **完整解压**到固定目录（例如 `D:\Tools\RemoteBuddy`）；如果打算启用管理员权限开机自启，建议放到仅管理员可写的受控目录（如 `C:\Program Files\RemoteBuddy`）。
 2. **以管理员身份运行 `RemoteBuddy.App.exe`**：
    - 首次运行若触发 Windows Defender SmartScreen，点击「更多信息 → 仍要运行」继续。

@@ -3,20 +3,20 @@ set -euo pipefail
 source "$(dirname "$0")/installation-common.sh"
 
 app='/Applications/Remote Buddy.app'
-if [[ "${3:-/}" == / ]]; then
+if buddy_is_startup_volume "${3:-/}"; then
     buddy_check_bundle "$app" com.zfdang.remote-buddy
 fi
 
 # Keep driver fingerprinting and conditional Core Audio restart in one place.
 /bin/bash "$(dirname "$0")/driver-postinstall" "$@"
 
-if [[ "${3:-/}" == / && -f "$(dirname "$0")/hid-helper-postinstall" ]]; then
+if buddy_is_startup_volume "${3:-/}" && [[ -f "$(dirname "$0")/hid-helper-postinstall" ]]; then
     /bin/bash "$(dirname "$0")/hid-helper-postinstall" "$@"
 fi
 
 # Clear download quarantine and lock down privileged files while root still owns the bundle.
 # HAL drivers remain system-owned; an offline volume or login window has no local desktop owner.
-if [[ "${3:-/}" == / ]]; then
+if buddy_is_startup_volume "${3:-/}"; then
     buddy_check_bundle "$app" com.zfdang.remote-buddy
     if [[ -d "$app" ]]; then
         # Act on symlinks themselves so recursion cannot change files outside this App.

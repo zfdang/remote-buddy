@@ -154,6 +154,7 @@ extension OnboardingView {
                         }
                         .compatibilityButtonStyle(.standard)
                     }
+                    HIDHelperAuthorizationHelp()
                 } else if hidHelperNeedsInstallerUI {
                     HStack(spacing: 10) {
                         Button(localization.text("settings.hid_helper.download_installer")) {

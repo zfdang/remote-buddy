@@ -143,7 +143,9 @@ extension SettingsView {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text(localization.text("button_mapping.app_scope.all_apps_hint"))
+                    (Text(localization.text("button_mapping.app_scope.override_legend_prefix"))
+                        + Text(Image(systemName: "square.2.layers.3d")).foregroundColor(.orange)
+                        + Text(localization.text("button_mapping.app_scope.override_legend_suffix")))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

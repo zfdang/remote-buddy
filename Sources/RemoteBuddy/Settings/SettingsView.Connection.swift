@@ -45,6 +45,16 @@ extension SettingsView {
                     ForEach(profiles) { profile in
                         connectionDeviceGroup(profile)
                     }
+                    if Self.showsBluetoothLogRecoverySection(
+                        profiles: profiles,
+                        selectedProfileID: settings.selectedRemoteProfileID,
+                        recoveryEnabled: settings.g9n9nBluetoothLogRecoveryEnabled
+                    ) {
+                        GlassPanel {
+                            G9N9NBluetoothLoggingSection(model: model, settings: settings)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
             }
         }
@@ -570,6 +580,21 @@ extension SettingsView {
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(localization.text("connection.actions") + " " + remoteDisplayName(profile))
+    }
+
+    static func showsBluetoothLogRecoverySection(
+        profiles: [RemoteDeviceProfile],
+        selectedProfileID: UUID?,
+        recoveryEnabled: Bool
+    ) -> Bool {
+        profiles.contains { profile in
+            guard RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery else {
+                return false
+            }
+            return profile.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID) ||
+                profile.effectiveHIDInputMode == .bluetoothLogRecovery ||
+                recoveryEnabled
+        }
     }
 }
 

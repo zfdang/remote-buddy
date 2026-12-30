@@ -28,7 +28,8 @@ MAX_RECENT_ENTRY_NOTES_CHARS = 2000
 SIGNATURE_VERSION = 1
 SIGNATURE_ALGORITHM = "ecdsa-p256-sha256"
 REQUIRED_SIGNED_FILES = ("RemoteBuddy.App.exe", "RemoteBuddyHidTap.dll")
-ASSET_NAME_RE = re.compile(r"^Remote_Buddy_Windows_.*_x64\.zip$")
+SUPPORTED_ARCHES = ("x64", "arm64")
+ASSET_NAME_RE = re.compile(r"^Remote_Buddy_Windows_.*_(?:x64|arm64)\.zip$")
 SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SHA256_DIGEST_RE = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
 KEY_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,32}$")
@@ -112,10 +113,13 @@ def _validate_safe_basename(name: str) -> None:
         raise ValueError(f"Unsafe asset filename: {name!r}")
 
 
-def select_windows_asset(release: dict) -> tuple[str, dict]:
-    """Select the Windows x64 zip asset from release metadata."""
+def select_optional_windows_asset(release: dict, arch: str = "x64") -> dict | None:
+    """Select the Windows zip asset for the given architecture from release metadata, if present."""
+    if arch not in SUPPORTED_ARCHES:
+        raise ValueError(f"Unsupported Windows architecture: {arch!r}")
+
     tag = (release.get("tagName") or "").strip()
-    if not tag or "/" in tag or "\\" in tag or tag in (".", ".."):
+    if not WINDOWS_TAG_RE.fullmatch(tag):
         raise ValueError(f"Invalid or missing release tagName: {tag!r}")
 
     raw_assets = release.get("assets") or []
@@ -125,12 +129,14 @@ def select_windows_asset(release: dict) -> tuple[str, dict]:
         if isinstance(asset, dict) and isinstance(asset.get("name"), str)
     ]
 
-    exact_name = f"Remote_Buddy_Windows_{tag}_x64.zip"
+    exact_name = f"Remote_Buddy_Windows_{tag}_{arch}.zip"
     selected = next((a for a in assets if a["name"] == exact_name), None)
     if selected is None:
-        selected = next((a for a in assets if ASSET_NAME_RE.match(a["name"])), None)
-    if selected is None:
-        raise ValueError(f"Release {tag} has no matching Windows x64 zip asset")
+        if any(ASSET_NAME_RE.fullmatch(a["name"]) and a["name"].endswith(f"_{arch}.zip") for a in assets):
+            raise ValueError(f"Windows {arch} zip does not match release tag {tag}")
+        if select_windows_signature_asset(release, tag, arch) is not None:
+            raise ValueError(f"Windows {arch} signature has no matching zip")
+        return None
 
     _validate_safe_basename(selected["name"])
     if selected.get("size") is not None:
@@ -140,6 +146,15 @@ def select_windows_asset(release: dict) -> tuple[str, dict]:
                 f"Windows asset {selected['name']} size {size} exceeds 100 MB limit"
             )
 
+    return selected
+
+
+def select_windows_asset(release: dict, arch: str = "x64") -> tuple[str, dict]:
+    """Select the required Windows zip asset for the given architecture from release metadata."""
+    tag = (release.get("tagName") or "").strip()
+    selected = select_optional_windows_asset(release, arch=arch)
+    if selected is None:
+        raise ValueError(f"Release {tag} has no matching Windows {arch} zip asset")
     return tag, selected
 
 
@@ -186,9 +201,11 @@ def verify_downloaded_asset(path: Path, asset: dict) -> int:
     return actual_size
 
 
-def select_windows_signature_asset(release: dict, tag: str) -> dict | None:
+def select_windows_signature_asset(release: dict, tag: str, arch: str = "x64") -> dict | None:
     """Select the sibling ECDSA signature manifest asset for a Windows release, if present."""
-    expected_name = f"Remote_Buddy_Windows_{tag}_x64.sig.json"
+    if arch not in SUPPORTED_ARCHES:
+        raise ValueError(f"Unsupported Windows architecture: {arch!r}")
+    expected_name = f"Remote_Buddy_Windows_{tag}_{arch}.sig.json"
     for asset in release.get("assets") or []:
         if not isinstance(asset, dict):
             continue
@@ -203,6 +220,12 @@ def select_windows_signature_asset(release: dict, tag: str) -> dict | None:
                 )
         return asset
     return None
+
+
+def require_dual_release_signatures(release: dict, tag: str) -> None:
+    for arch in SUPPORTED_ARCHES:
+        if select_windows_signature_asset(release, tag, arch) is None:
+            raise ValueError(f"Missing Windows {arch} signature for dual release {tag}")
 
 
 def build_canonical_update_signature_payload(
@@ -406,6 +429,7 @@ def build_manifest(
     notes: str | None = None,
     recent_releases: list[dict] | None = None,
     signature: dict | None = None,
+    arm64_package: dict | None = None,
 ) -> dict:
     """Build pages/downloads/windows-latest.json manifest payload."""
     _validate_safe_basename(asset_name)
@@ -416,12 +440,24 @@ def build_manifest(
     }
     if signature is not None:
         x64_pkg["signature"] = signature
+    packages: dict = {
+        "x64": x64_pkg,
+    }
+    if arm64_package is not None:
+        arm64_name = arm64_package["name"]
+        _validate_safe_basename(arm64_name)
+        entry: dict = {
+            "name": arm64_name,
+            "size": int(arm64_package["size"]),
+            "digest": arm64_package["digest"],
+        }
+        if arm64_package.get("signature") is not None:
+            entry["signature"] = arm64_package["signature"]
+        packages["arm64"] = entry
     manifest: dict = {
         "tag": tag,
         "releasesUrl": f"https://github.com/{repo}/releases/tag/{tag}",
-        "packages": {
-            "x64": x64_pkg,
-        },
+        "packages": packages,
     }
     if notes:
         manifest["notes"] = notes
@@ -622,41 +658,31 @@ def download_release_asset(repo: str, tag: str, asset: dict, dest_dir: Path) -> 
     return dest_path
 
 
-def stage_from_live_mirror(
-    live_base_url: str,
+def _verify_live_arch_package(
+    base: str,
     dest_dir: Path,
-    repo: str = DEFAULT_WINDOWS_REPO,
-    public_key: str | None = None,
-    require_public_key: bool = False,
-) -> tuple[dict, Path]:
-    """Download and verify existing Windows release files from the live Pages mirror."""
-    base = live_base_url.rstrip("/")
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    manifest_tmp = dest_dir / "windows-latest.json"
-    download_url_to_file(f"{base}/windows-latest.json", manifest_tmp, max_bytes=1024 * 1024)
-
-    manifest = json.loads(manifest_tmp.read_text(encoding="utf-8"))
-    tag = (manifest.get("tag") or "").strip()
-    if not tag:
-        raise ValueError("Live Windows manifest is missing tag")
-
-    pkg = (manifest.get("packages") or {}).get("x64") or {}
+    tag: str,
+    pkg: dict,
+    trusted_asset: dict,
+    arch: str,
+    public_key: str | None,
+    require_public_key: bool,
+) -> tuple[str, int, str, dict | None, Path]:
     name = pkg.get("name") or ""
     _validate_safe_basename(name)
-    if not ASSET_NAME_RE.match(name):
-        raise ValueError(f"Unexpected Windows zip name in live manifest: {name!r}")
+    if name != f"Remote_Buddy_Windows_{tag}_{arch}.zip":
+        raise ValueError(f"Unexpected Windows {arch} zip name in live manifest: {name!r}")
 
     if pkg.get("size") is not None:
         size = int(pkg["size"])
         if size <= 0 or size > MAX_WINDOWS_PACKAGE_BYTES:
             raise ValueError(f"Live manifest Windows asset size {size} exceeds 100 MB limit")
 
-    release = fetch_release_metadata(repo, tag)
-    trusted_tag, trusted_asset = select_windows_asset(release)
-    if trusted_tag != tag or trusted_asset["name"] != name:
-        raise ValueError("Live mirror does not match the published Windows release")
+    if trusted_asset["name"] != name:
+        raise ValueError(f"Live mirror {arch} asset does not match the published Windows release")
     if pkg.get("digest") and pkg["digest"] != trusted_asset.get("digest"):
-        raise ValueError("Live mirror digest does not match the published Windows release")
+        raise ValueError(f"Live mirror {arch} digest does not match the published Windows release")
+
     zip_path = dest_dir / name
     download_url_to_file(f"{base}/{name}", zip_path, max_bytes=MAX_WINDOWS_PACKAGE_BYTES)
     actual_size = verify_downloaded_asset(zip_path, trusted_asset)
@@ -673,29 +699,104 @@ def stage_from_live_mirror(
             is_release_asset=False,
             require_public_key=require_public_key,
         )
+    return name, actual_size, trusted_asset["digest"], signature, zip_path
+
+
+def stage_from_live_mirror(
+    live_base_url: str,
+    dest_dir: Path,
+    repo: str = DEFAULT_WINDOWS_REPO,
+    public_key: str | None = None,
+    require_public_key: bool = False,
+) -> tuple[dict, dict[str, Path]]:
+    """Download and verify existing Windows release files from the live Pages mirror."""
+    base = live_base_url.rstrip("/")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    manifest_tmp = dest_dir / "windows-latest.json"
+    download_url_to_file(f"{base}/windows-latest.json", manifest_tmp, max_bytes=1024 * 1024)
+
+    manifest = json.loads(manifest_tmp.read_text(encoding="utf-8"))
+    tag = (manifest.get("tag") or "").strip()
+    if not tag:
+        raise ValueError("Live Windows manifest is missing tag")
+
+    packages = manifest.get("packages") or {}
+    x64_pkg = packages.get("x64") or {}
+    release = fetch_release_metadata(repo, tag)
+    trusted_tag, trusted_x64 = select_windows_asset(release, arch="x64")
+    if trusted_tag != tag:
+        raise ValueError("Live mirror does not match the published Windows release")
+
+    trusted_arm64 = select_optional_windows_asset(release, arch="arm64")
+    if ("arm64" in packages) != (trusted_arm64 is not None):
+        raise ValueError("Live Windows architecture set does not match the published release")
+
+    if require_public_key and trusted_arm64 is not None:
+        require_dual_release_signatures(release, tag)
+
+    # A live copy must not silently drop a signed update or one half of a dual release.
+    expected_arches = SUPPORTED_ARCHES if trusted_arm64 else ("x64",)
+    for arch in expected_arches:
+        pkg = packages.get(arch)
+        if not isinstance(pkg, dict) or not pkg.get("name"):
+            raise ValueError(f"Invalid live Windows {arch} package")
+        if require_public_key and not pkg.get("signature") and (
+            trusted_arm64 or select_windows_signature_asset(release, tag, arch)
+        ):
+            raise ValueError(f"Missing live Windows {arch} signature")
+
+    x64_name, x64_size, x64_digest, x64_sig, x64_path = _verify_live_arch_package(
+        base, dest_dir, tag, x64_pkg, trusted_x64, "x64", public_key, require_public_key
+    )
+    staged_paths: dict[str, Path] = {"x64": x64_path}
+
+    arm64_package: dict | None = None
+    if trusted_arm64 is not None:
+        arm64_pkg = packages["arm64"]
+        a_name, a_size, a_digest, a_sig, a_path = _verify_live_arch_package(
+            base, dest_dir, tag, arm64_pkg, trusted_arm64, "arm64", public_key, require_public_key
+        )
+        arm64_package = {"name": a_name, "size": a_size, "digest": a_digest}
+        if a_sig is not None:
+            arm64_package["signature"] = a_sig
+        staged_paths["arm64"] = a_path
+
     notes = normalize_release_notes(release.get("body"))
     normalized = build_manifest(
         tag,
-        name,
-        actual_size,
-        trusted_asset["digest"],
+        x64_name,
+        x64_size,
+        x64_digest,
         repo=repo,
         notes=notes,
-        signature=signature,
+        signature=x64_sig,
+        arm64_package=arm64_package,
     )
     normalized["publishedAt"] = release.get("publishedAt")
-    return normalized, zip_path
+    return normalized, staged_paths
 
 
-def publish_to_pages(pages_dir: Path, manifest: dict, zip_path: Path) -> None:
-    """Publish Windows zip and windows-latest.json without touching macOS or driver files."""
+def publish_to_pages(pages_dir: Path, manifest: dict, zip_paths: Path | dict[str, Path]) -> None:
+    """Publish Windows zip(s) and windows-latest.json without touching macOS or driver files."""
     downloads_dir = pages_dir / "downloads"
     downloads_dir.mkdir(parents=True, exist_ok=True)
 
-    asset_name = manifest["packages"]["x64"]["name"]
-    _validate_safe_basename(asset_name)
-    if not ASSET_NAME_RE.match(asset_name):
-        raise ValueError(f"Refusing to publish unexpected filename: {asset_name!r}")
+    packages = manifest.get("packages") or {}
+    if "x64" not in packages:
+        raise ValueError("Manifest is missing required x64 package")
+    staged_map = {"x64": zip_paths} if isinstance(zip_paths, Path) else zip_paths
+    to_copy: list[tuple[str, Path]] = []
+    for arch, pkg in packages.items():
+        if arch not in SUPPORTED_ARCHES:
+            raise ValueError(f"Unsupported Windows package architecture in manifest: {arch!r}")
+        asset_name = pkg["name"]
+        _validate_safe_basename(asset_name)
+        if asset_name != f"Remote_Buddy_Windows_{manifest['tag']}_{arch}.zip":
+            raise ValueError(f"Refusing to publish unexpected {arch} filename: {asset_name!r}")
+        src = staged_map.get(arch)
+        if src is None or not src.is_file():
+            raise FileNotFoundError(f"Missing staged {arch} Windows package: {asset_name}")
+        to_copy.append((asset_name, src))
 
     for existing in list(downloads_dir.iterdir()):
         if not existing.is_file():
@@ -703,9 +804,53 @@ def publish_to_pages(pages_dir: Path, manifest: dict, zip_path: Path) -> None:
         if existing.name == "windows-latest.json" or ASSET_NAME_RE.match(existing.name):
             existing.unlink()
 
-    shutil.copy2(zip_path, downloads_dir / asset_name)
+    for asset_name, src in to_copy:
+        shutil.copy2(src, downloads_dir / asset_name)
     manifest_path = downloads_dir / "windows-latest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
+def _stage_and_verify_release_arch(
+    repo: str,
+    release: dict,
+    tag: str,
+    asset: dict,
+    arch: str,
+    dest_dir: Path,
+    effective_public_key: str | None,
+    strict: bool,
+) -> tuple[dict, Path]:
+    zip_path = download_release_asset(repo, tag, asset, dest_dir)
+    actual_size = verify_downloaded_asset(zip_path, asset)
+    signature: dict | None = None
+    sig_asset = select_windows_signature_asset(release, tag, arch=arch)
+    if sig_asset is not None:
+        sig_path = download_release_asset(repo, tag, sig_asset, dest_dir)
+        sig_doc = json.loads(sig_path.read_text(encoding="utf-8"))
+        signature = verify_and_normalize_signature(
+            sig_doc,
+            tag,
+            asset["name"],
+            actual_size,
+            asset["digest"],
+            zip_path,
+            public_key=effective_public_key,
+            is_release_asset=True,
+            require_public_key=strict,
+        )
+    elif effective_public_key:
+        print(
+            f"Warning: Windows release {tag} ({arch}) has no sibling .sig.json asset yet; publishing unsigned manifest entry.",
+            file=sys.stderr,
+        )
+    pkg: dict = {
+        "name": asset["name"],
+        "size": actual_size,
+        "digest": asset["digest"],
+    }
+    if signature is not None:
+        pkg["signature"] = signature
+    return pkg, zip_path
 
 
 def prepare_windows_downloads(
@@ -715,7 +860,7 @@ def prepare_windows_downloads(
     strict: bool = False,
     public_key: str | None = None,
 ) -> bool:
-    """Mirror latest Windows release into pages/downloads/, falling back gracefully."""
+    """Mirror latest Windows release (x64, plus arm64 when published) into pages/downloads/."""
     effective_public_key = (
         public_key if public_key is not None else os.environ.get("WINDOWS_UPDATE_SIGNING_PUBLIC_KEY", "")
     ).strip() or None
@@ -723,30 +868,22 @@ def prepare_windows_downloads(
         work = Path(tmp)
         try:
             release = fetch_release_metadata(repo)
-            tag, asset = select_windows_asset(release)
-            zip_path = download_release_asset(repo, tag, asset, work / "github")
-            actual_size = verify_downloaded_asset(zip_path, asset)
-            signature: dict | None = None
-            sig_asset = select_windows_signature_asset(release, tag)
-            if sig_asset is not None:
-                sig_path = download_release_asset(repo, tag, sig_asset, work / "github")
-                sig_doc = json.loads(sig_path.read_text(encoding="utf-8"))
-                signature = verify_and_normalize_signature(
-                    sig_doc,
-                    tag,
-                    asset["name"],
-                    actual_size,
-                    asset["digest"],
-                    zip_path,
-                    public_key=effective_public_key,
-                    is_release_asset=True,
-                    require_public_key=strict,
+            tag, x64_asset = select_windows_asset(release, arch="x64")
+            arm64_asset = select_optional_windows_asset(release, arch="arm64")
+            if strict and arm64_asset is not None:
+                require_dual_release_signatures(release, tag)
+            x64_pkg, x64_zip = _stage_and_verify_release_arch(
+                repo, release, tag, x64_asset, "x64", work / "github", effective_public_key, strict
+            )
+            staged_paths: dict[str, Path] = {"x64": x64_zip}
+
+            arm64_pkg: dict | None = None
+            if arm64_asset is not None:
+                arm64_pkg, arm64_zip = _stage_and_verify_release_arch(
+                    repo, release, tag, arm64_asset, "arm64", work / "github", effective_public_key, strict
                 )
-            elif effective_public_key:
-                print(
-                    f"Warning: Windows release {tag} has no sibling .sig.json asset yet; publishing unsigned manifest.",
-                    file=sys.stderr,
-                )
+                staged_paths["arm64"] = arm64_zip
+
             notes = normalize_release_notes(release.get("body"))
             recent_releases = fetch_recent_releases(repo)
             if notes and not any(
@@ -764,19 +901,21 @@ def prepare_windows_downloads(
                 recent_releases = [current_entry, *recent_releases][:MAX_RECENT_RELEASES]
             manifest = build_manifest(
                 tag,
-                asset["name"],
-                actual_size,
-                asset["digest"],
+                x64_pkg["name"],
+                x64_pkg["size"],
+                x64_pkg["digest"],
                 repo=repo,
                 notes=notes,
                 recent_releases=recent_releases,
-                signature=signature,
+                signature=x64_pkg.get("signature"),
+                arm64_package=arm64_pkg,
             )
             manifest["publishedAt"] = release.get("publishedAt")
-            publish_to_pages(pages_dir, manifest, zip_path)
-            print(
-                f"Mirrored Windows release {tag} ({asset['name']}, {actual_size} bytes) into {pages_dir / 'downloads'}."
-            )
+            publish_to_pages(pages_dir, manifest, staged_paths)
+            summary = f"{x64_pkg['name']}, {x64_pkg['size']} bytes"
+            if arm64_pkg is not None:
+                summary += f"; {arm64_pkg['name']}, {arm64_pkg['size']} bytes"
+            print(f"Mirrored Windows release {tag} ({summary}) into {pages_dir / 'downloads'}.")
             return True
         except Exception as github_err:
             print(
@@ -785,14 +924,14 @@ def prepare_windows_downloads(
             )
 
         try:
-            manifest, zip_path = stage_from_live_mirror(
+            manifest, staged_paths = stage_from_live_mirror(
                 live_base_url,
                 work / "live",
                 repo=repo,
                 public_key=effective_public_key,
                 require_public_key=strict,
             )
-            publish_to_pages(pages_dir, manifest, zip_path)
+            publish_to_pages(pages_dir, manifest, staged_paths)
             print(
                 f"Recovered Windows release {manifest['tag']} from live Pages mirror.",
                 file=sys.stderr,

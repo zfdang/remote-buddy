@@ -14,7 +14,7 @@ if [[ -n "$before" && "$before" == "$after" ]]; then
     echo 'Microphone driver unchanged; leaving Core Audio running.'
     exit 0
 fi
-if [[ "$volume" != / ]]; then
+if ! buddy_is_startup_volume "$volume"; then
     echo 'Microphone installed on offline volume; leaving Core Audio running.'
     exit 0
 fi

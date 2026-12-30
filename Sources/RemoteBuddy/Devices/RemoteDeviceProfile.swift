@@ -304,6 +304,14 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
     var mappings: RemoteDeviceMappings
 
     var displayNameFallbackKey: String { model.localizationKey }
+
+    // A completed BLE-only profile may never have received a native HID callback.
+    // Allow a first attributed key to confirm recovery after explicit opt-in.
+    func canTryChromecastLogRecovery(selectedProfileID: UUID?) -> Bool {
+        id == selectedProfileID && model == .chromecastVoiceRemote && bluetoothIdentifier != nil &&
+            hidFingerprint == nil && compatibleHIDBinding == nil && hidInputMode == nil
+    }
+
     var effectiveHIDInputMode: RemoteHIDInputMode {
         RemoteCatalog.descriptor(for: model).supportsBluetoothLogKeyRecovery
             ? (hidInputMode ?? .full)

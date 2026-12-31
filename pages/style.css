@@ -434,56 +434,6 @@
   font-size: var(--text-lead);
 }
 
-/* Guided setup */
-.setup-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  align-items: center;
-  gap: var(--space-xl);
-}
-
-.setup-grid p {
-  margin-top: var(--space-md);
-}
-
-.setup-message {
-  min-width: 0;
-}
-
-.setup-message label {
-  font-weight: 600;
-}
-
-.setup-message textarea {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-xs);
-  padding: var(--space-md);
-  color: var(--color-ink-2);
-  background: var(--color-paper-pure);
-  border: var(--rule-hair) solid var(--color-rule-strong);
-  border-radius: var(--radius-card);
-  field-sizing: content;
-  max-height: 22rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.setup-message .actions {
-  margin-top: var(--space-sm);
-}
-
-#setup-status {
-  margin-top: 0;
-}
-
-@media (max-width: 800px) {
-  .setup-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-lg);
-  }
-}
-
 /* Cathedral 3D interface gallery */
 .interface-head {
   display: flex;

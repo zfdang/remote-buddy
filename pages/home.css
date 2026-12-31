@@ -52,9 +52,7 @@
   list-style: none;
 }
 .how-num {
-  display: block;
   margin-bottom: 18px;
-  font-family: var(--font-outlier);
 }
 .how-step h3,
 .surface h3 {
@@ -153,12 +151,14 @@
   gap: 10px;
 }
 .apps .options button {
-  border-radius: 32px;
+  border-radius: 12px;
   padding: 10px 20px;
   font-size: 0.94rem;
 }
 .apps .split {
-  grid-template-columns: 1fr 1.65fr;
+  grid-template-columns: 1fr 2fr;
+  align-items: start;
+  gap: 24px;
 }
 .apps dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -186,17 +186,7 @@
 #modes .tools {
   margin: 26px 0 12px;
 }
-#setup .setup-message {
-  background: white;
-  border-radius: 16px;
-  padding: 20px;
-  border: 1px solid var(--color-rule);
-}
 @media (max-width: 64rem) {
-  .nav {
-    flex-direction: column;
-    gap: 10px;
-  }
   .nav nav {
     justify-content: center;
   }
@@ -244,4 +234,314 @@
   max-width: none;
   font-size: clamp(1.65rem, 3.55vw, 2.85rem);
   line-height: 1.2;
+}
+
+:root {
+  --amber: #b94706;
+  --sky: #036f9f;
+  --green: #037555;
+  --violet: #7042bc;
+  --color-paper: #f8fafc;
+  --color-paper-2: #f1f5f9;
+  --color-paper-pure: #fff;
+}
+.nav-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+.nav-actions .button {
+  min-height: 38px;
+  padding: 8px 14px;
+}
+.nav-actions .secondary,
+.hero .secondary {
+  background: white;
+  color: var(--color-ink);
+  border-color: var(--color-rule);
+}
+:is(.hero, .nav-actions, #setup) .primary {
+  background: #d54d05;
+  border-color: transparent;
+  box-shadow: 0 5px 12px #ea580c24;
+}
+:is(.hero, .nav-actions, #setup) .primary:hover {
+  background: var(--amber);
+}
+:is(.hero, .nav-actions, #setup) .button {
+  border-radius: 12px;
+  font-weight: 700;
+}
+.hero .secondary:hover,
+.nav-actions .secondary:hover {
+  border-color: #fb923c;
+}
+main {
+  background: radial-gradient(
+    ellipse 560px 390px at 15% 60px,
+    #ffedde,
+    transparent
+  );
+}
+.platform,
+.how-num,
+.scenario {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #ffeddc;
+  color: var(--amber);
+}
+.platform {
+  border-radius: 40px;
+  border: 1px solid #fdba86;
+  margin-bottom: 24px;
+}
+.platform:before {
+  content: "";
+  display: inline-block;
+  background: #f97316;
+  width: 0.66em;
+  height: 0.66em;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.hero h1 span {
+  background: linear-gradient(105deg, #eb650e, #c98a00 50%, #079abb);
+  background-clip: text;
+  color: transparent;
+}
+.hero .lead {
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+.hero .actions {
+  margin-top: 28px;
+}
+.repo-link {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  font-weight: 600;
+  text-decoration: none;
+  padding: 10px;
+}
+.repo-link:hover {
+  text-decoration: underline;
+}
+#how .kicker,
+#setup .kicker,
+.principle {
+  color: var(--amber);
+}
+#keymap .kicker,
+.apps dt,
+.privacy-card:nth-child(2) .principle {
+  color: var(--sky);
+}
+#modes .kicker,
+.privacy-card:nth-child(3) .principle {
+  color: var(--violet);
+}
+#privacy .kicker,
+.privacy-card:last-child .principle,
+.focus-tip strong {
+  color: var(--green);
+}
+.how-step {
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid #f97316;
+}
+.how-step:nth-child(2) {
+  border: 1px solid #fdba86;
+  box-shadow: 0 8px 18px #10243e10;
+}
+.how-step:nth-child(2) .how-num {
+  background: linear-gradient(90deg, #ffe4cf, #cfedfc);
+}
+.how-step:last-child {
+  border-top-color: #38bdf8;
+}
+.how-step:last-child .how-num,
+.scenario {
+  color: var(--sky);
+  background: #e0f2fe;
+}
+.how-step p {
+  margin-bottom: 22px;
+}
+.how-step ul {
+  list-style: none;
+  border-top: 1px solid var(--color-rule);
+  margin: auto 0 0;
+  padding: 14px 0 0;
+  font-weight: 500;
+  font-size: 0.84rem;
+  color: var(--amber);
+}
+.how-step li + li {
+  color: var(--sky);
+  margin-top: 5px;
+}
+.apps .options button[aria-pressed="true"] {
+  color: white;
+  background: #067eaf;
+  border-color: transparent;
+  box-shadow: 0 4px 8px #036f9f25;
+}
+.apps .options button:hover {
+  border-color: var(--sky);
+}
+.scenario {
+  border-radius: 30px;
+  margin-bottom: 14px;
+}
+.apps .focus-tip {
+  font-size: 0.84rem;
+  background: #ecfbf6;
+  border: 1px solid #ace7d5;
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 14px;
+}
+.apps dl > div {
+  border: 1px solid var(--color-rule);
+  padding-block: 20px;
+}
+.apps dt,
+.principle {
+  font-weight: 700;
+}
+.principle {
+  font-size: 0.8rem;
+}
+.privacy-card:last-child {
+  border-color: #94e1c9;
+}
+.setup-message {
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 40px);
+  background: white;
+  border: 1px solid #fdc399;
+}
+.setup-message header,
+.setup-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.setup-message h2 {
+  max-width: none;
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  line-height: 1.25;
+  margin-top: 10px;
+}
+.setup-message header > div {
+  flex: 1 1 360px;
+}
+.setup-message textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  margin: 22px 0 16px;
+  padding: 18px;
+  resize: vertical;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  color: var(--color-ink-2);
+  font: 0.92rem/1.6 var(--font-outlier);
+}
+#setup-status:not(:empty) {
+  display: block;
+  color: var(--green);
+  margin-top: 8px;
+}
+.setup-links {
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+.setup-links a:first-child {
+  color: var(--amber);
+}
+.setup-links span {
+  flex: 1 1 22rem;
+  text-align: end;
+}
+@media (max-width: 72rem) {
+  .nav {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .nav nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 50rem) {
+  .setup-links span {
+    text-align: start;
+  }
+  .hero-copy h1 {
+    font-size: clamp(1.35rem, 6.9vw, 2.6rem);
+  }
+  .apps .options {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .apps dl > div {
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .hero .button {
+    padding: 11px;
+  }
+}
+@media (max-width: 32rem) {
+  .brand small {
+    display: none;
+  }
+  .brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .brand {
+    gap: 4px;
+  }
+  .nav-actions .button {
+    padding: 7px 9px;
+    font-size: 0.81rem;
+  }
+  .nav-actions {
+    gap: 5px;
+  }
+  .platform {
+    font-size: 0.72rem;
+  }
+  .repo-link {
+    padding: 5px 0;
+  }
+  .hero .actions {
+    gap: 8px;
+  }
+}
+@media (max-width: 23rem) {
+  .brand span {
+    display: none;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (forced-colors: active) {
+  .hero h1 span {
+    color: CanvasText;
+  }
 }

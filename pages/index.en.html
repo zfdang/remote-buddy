@@ -15,13 +15,13 @@
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/index.en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="style.css?v=261231home">
-  <link rel="stylesheet" href="home.css?v=261231">
+  <link rel="stylesheet" href="style.css?v=261231b">
+  <link rel="stylesheet" href="home.css?v=261231b">
 </head>
 <body>
 <header class="nav wrap">
-  <a class="brand" href="#">
-    <img src="assets/app-icon.png" alt="" width="38" height="38">
+  <a class="brand" href="#" aria-label="Remote Buddy">
+    <img src="assets/app-icon.png" alt="Remote Buddy" width="38" height="38">
     <span>Remote Buddy<small>遥控搭子</small></span>
   </a>
   <nav aria-label="Main navigation">
@@ -33,29 +33,24 @@
     <a href="#privacy">Privacy</a>
     <a href="#setup">AI setup</a>
     <a href="faq_en.html">FAQ</a>
-    <a href="https://github.com/zfdang/remote-buddy">GitHub</a>
-    <span class="language-switch" role="group" aria-label="Language">
-      <a href="index.html" lang="zh-CN" title="中文">中</a>
-      <b aria-current="page" title="English">En</b>
-    </span>
   </nav>
+  <div class="nav-actions">
+    <a class="button secondary" href="index.html" lang="zh-CN" hreflang="zh-CN">中文</a>
+    <a class="button primary" href="downloads/index.en.html">Download latest</a>
+  </div>
 </header>
 
 <main>
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1>Turn your Bluetooth remote into an AI voice controller.</h1>
-      <p class="lead">Stop leaning toward your laptop mic or reaching for complex hotkeys. Pick up a pocket Bluetooth remote to dictate comfortably from your chair, scroll pages, paste snippets, and send in one click.</p>
+      <span class="platform">Free &amp; open source · macOS 14+ &amp; Windows 10/11</span>
+      <h1>Turn your Bluetooth remote<br><span>into an AI voice controller.</span></h1>
+      <p class="lead">Pair a Bluetooth voice remote to dictate coding prompts, scroll through documents and send messages without leaning into your microphone or reaching for the keyboard.</p>
       <div class="actions">
-        <a class="button primary" href="downloads/index.en.html">Download Latest</a>
-        <a class="button secondary" href="#remotes">Compare remotes</a>
+        <a class="button primary" href="downloads/index.en.html">Download for free</a>
+        <a class="button secondary" href="#setup">Get AI setup help</a>
+        <a class="repo-link" href="https://github.com/zfdang/remote-buddy">GitHub ↗</a>
       </div>
-      <div class="actions">
-        <a class="text-link" href="#interface">Explore App UI</a>
-        <a class="text-link" href="device_en.html">Buying guide</a>
-        <a class="text-link" href="#setup">AI setup help</a>
-      </div>
-      <p class="small">For macOS 14+ and Windows 10/11, open source, local-only audio bridging, private and reliable.</p>
     </div>
 
     <div class="hero-art" role="group" aria-label="Interactive illustration of a remote sending voice to a computer">
@@ -93,22 +88,37 @@
   <section class="section-band is-soft" id="how" aria-labelledby="how-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">How it works</span>
-        <h2 id="how-title">Your voice goes to a dictation tool. Buttons control the active app.</h2>
-        <p>Remote Buddy handles Bluetooth audio and button presses locally. You choose the tool that transcribes your speech.</p>
+        <span class="kicker">How it works · Voice and buttons</span>
+        <h2 id="how-title">One remote, two paths for voice and buttons</h2>
+        <p>Remote Buddy routes audio to your preferred dictation tool and button presses to the active app. Your input tool handles speech recognition.</p>
       </header>
       <ol class="how-grid">
         <li class="how-step">
-          <h3><span class="how-num num">01</span>Your remote</h3>
-          <p>Streams Bluetooth mic audio alongside dedicated voice and ordinary button events.</p>
+          <span class="how-num">01 · HARDWARE</span>
+          <h3>Bluetooth voice remote</h3>
+          <p>Speak softly into the remote. On the G9N9N, tap once for hands-free dictation and again to stop, or hold the button and release to finish.</p>
+          <ul>
+            <li>●　ATVV carries microphone audio</li>
+            <li>●　Bluetooth HID carries button presses</li>
+          </ul>
         </li>
         <li class="how-step">
-          <h3><span class="how-num num">02</span>Remote Buddy</h3>
-          <p>Decodes voice audio in local memory and resolves single, double, long-press, or per-app mappings.</p>
+          <span class="how-num">02 · LOCAL BRIDGE</span>
+          <h3>Remote Buddy</h3>
+          <p>Remote Buddy decodes audio in memory and routes it to Remote Buddy Mic on macOS or VB-CABLE on Windows. Button mappings follow the active app.</p>
+          <ul>
+            <li>→　Local audio processing, no recordings</li>
+            <li>→　Tap, double-tap and hold gestures</li>
+          </ul>
         </li>
         <li class="how-step">
-          <h3><span class="how-num num">03</span>Input tool and active app</h3>
-          <p>Your speech tool types transcribed text while button actions send shortcuts, scrolling, or snippets straight to the frontmost app.</p>
+          <span class="how-num">03 · INPUT &amp; APPS</span>
+          <h3>Voice tools and desktop apps</h3>
+          <p>Transcribe with Doubao, WeType or Chatterfly, or use Voice Buddy offline. Other buttons control your browser, code editor or chat app directly.</p>
+          <ul>
+            <li>✓　Switch between up to five voice modes</li>
+            <li>✓　Scroll, insert snippets and send messages</li>
+          </ul>
         </li>
       </ol>
     </div>
@@ -117,7 +127,7 @@
   <section class="section-band" id="remotes" aria-labelledby="remotes-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">Remote guide</span>
+        <span class="kicker">01 · Remote guide</span>
         <h2 id="remotes-title">Which remote fits your desk?</h2>
         <p>Select a remote for buying tips and try its gain slider. Each device gets its own setting.</p>
       </header>
@@ -162,41 +172,56 @@
   <section class="section-band is-soft" id="keymap" aria-labelledby="keymap-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">App-specific mappings</span>
-        <h2 id="keymap-title">Same buttons, different shortcuts.</h2>
-        <p>Compare three example profiles for the G9N9N. Assign separate actions to a tap, double tap or long press.</p>
+        <span class="kicker">02 · App-specific mappings</span>
+        <h2 id="keymap-title">One button, a different action in each app</h2>
+        <p>Assign actions to taps, double taps and long presses. Switch between these example G9N9N profiles to compare the same remote across apps.</p>
       </header>
       <div class="choices apps" id="highlights">
         <div class="options">
           <button type="button" aria-controls="browser">Chrome / Safari</button>
-          <button type="button" aria-controls="coding">ChatGPT / Claude</button>
-          <button type="button" aria-controls="chat">WeChat / Lark</button>
+          <button type="button" aria-controls="coding">ChatGPT / Claude / AI IDE</button>
+          <button type="button" aria-controls="chat">WeChat / Lark / Slack</button>
         </div>
         <div class="surface split" id="browser">
-          <div><h3>Read without reaching for the trackpad</h3><p>Scroll with the directional pad and put frequent browser actions on physical buttons.</p></div>
+          <div>
+            <span class="scenario">Web browsing</span>
+            <h3>Read long articles from your chair</h3>
+            <p>Use the directional pad to scroll and the two app buttons to reload a page or close a tab.</p>
+            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+          </div>
           <dl>
-            <div><dt>D-pad ↑ ↓</dt><dd>Scroll</dd></div>
-            <div><dt>OK</dt><dd>Play or pause</dd></div>
-            <div><dt>YouTube</dt><dd>Reload page</dd></div>
-            <div><dt>Netflix</dt><dd>Close tab</dd></div>
+            <div><dt>D-pad up / down</dt><dd>Scroll up or down</dd></div>
+            <div><dt>D-pad left / right</dt><dd>Pass through for seeking or navigation</dd></div>
+            <div><dt>YouTube button</dt><dd>Reload page (⌘R / F5)</dd></div>
+            <div><dt>Netflix button</dt><dd>Close tab (⌘W / Ctrl+W)</dd></div>
           </dl>
         </div>
         <div class="surface split" id="coding">
-          <div><h3>Dictate a request and insert a prompt</h3><p>With auto-focus enabled, Remote Buddy can locate the message field in supported apps before you speak.</p></div>
+          <div>
+            <span class="scenario">Voice coding</span>
+            <h3>Speak your request and press OK</h3>
+            <p>Dictate the task, double-tap Mute to insert a saved instruction, then review and send.</p>
+            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+          </div>
           <dl>
-            <div><dt>D-pad ↑ ↓</dt><dd>Move cursor</dd></div>
-            <div><dt>OK</dt><dd>Send message</dd></div>
-            <div><dt>YouTube</dt><dd>Insert prompt</dd></div>
-            <div><dt>Netflix</dt><dd>Cancel generation</dd></div>
+            <div><dt>Voice button</dt><dd>Focus the composer and dictate</dd></div>
+            <div><dt>OK</dt><dd>Submit prompt (Enter)</dd></div>
+            <div><dt>Back</dt><dd>Dismiss dialog (Esc)</dd></div>
+            <div><dt>Double-tap Mute</dt><dd>Insert “Please add unit tests”</dd></div>
           </dl>
         </div>
         <div class="surface split" id="chat">
-          <div><h3>Mix dictation with quick replies</h3><p>Assign a quick reply to a spare key and match the send shortcut to your chat app.</p></div>
+          <div>
+            <span class="scenario">Messaging</span>
+            <h3>Reply with your voice or a saved phrase</h3>
+            <p>Map frequent replies to a spare button. Match the send and line break shortcuts to your chat settings.</p>
+            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+          </div>
           <dl>
-            <div><dt>D-pad ↑ ↓</dt><dd>Move cursor</dd></div>
-            <div><dt>OK</dt><dd>New line</dd></div>
-            <div><dt>YouTube</dt><dd>Insert reply</dd></div>
-            <div><dt>Netflix</dt><dd>Send message</dd></div>
+            <div><dt>Voice button</dt><dd>Dictate a reply</dd></div>
+            <div><dt>OK</dt><dd>Send message</dd></div>
+            <div><dt>Hold OK</dt><dd>Insert line break</dd></div>
+            <div><dt>Double-tap Mute</dt><dd>Insert “Got it, thanks!”</dd></div>
           </dl>
         </div>
       </div>
@@ -206,7 +231,7 @@
   <section class="section-band" id="modes" aria-labelledby="modes-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">Voice modes</span>
+        <span class="kicker">03 · Voice modes</span>
         <h2 id="modes-title">Switch between up to five voice modes.</h2>
         <p>Select an example mode or cycle through the list. You can map either action to a remote button.</p>
       </header>
@@ -244,7 +269,7 @@
     </div>
   </section>
 
-  <section class="section-band is-soft" id="interface" aria-labelledby="interface-title">
+  <section class="section-band" id="interface" aria-labelledby="interface-title">
     <div class="wrap">
       <div class="interface-head">
         <h2 id="interface-title">App Interface</h2>
@@ -281,22 +306,25 @@
     </dialog>
   </section>
 
-  <section class="section-band" id="privacy" aria-labelledby="privacy-title">
+  <section class="section-band is-soft" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Privacy and open source</span>
-        <h2 id="privacy-title">Where does your audio go?</h2>
+        <h2 id="privacy-title">Local processing. No telemetry, recordings or transcript history.</h2>
       </div>
       <div class="privacy-cards">
         <article class="privacy-card">
+          <span class="principle">01 · ZERO RETENTION</span>
           <h3>Local audio processing</h3>
           <p>Remote Buddy decodes Bluetooth audio in memory and sends it to a virtual microphone. It keeps no recordings or transcript history.</p>
         </article>
         <article class="privacy-card">
+          <span class="principle">02 · ZERO TELEMETRY</span>
           <h3>No telemetry</h3>
           <p>Remote Buddy collects no usage statistics, uploads no button logs and includes no third-party analytics SDKs.</p>
         </article>
         <article class="privacy-card">
+          <span class="principle">03 · OPEN SOURCE</span>
           <h3>Open source</h3>
           <p>Remote Buddy is licensed under GPL-3.0-only. View the <a class="text-link" href="https://github.com/zfdang/remote-buddy">macOS</a> and <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">Windows</a> source code.</p>
           <div class="privacy-badge">
@@ -304,36 +332,39 @@
           </div>
         </article>
         <article class="privacy-card">
-          <h3>Your choice of transcription tool</h3>
+          <span class="principle">04 · FULL OFFLINE OPTION</span>
+          <h3>Optional offline transcription</h3>
           <p>Your input tool may use a cloud service. On an Apple silicon Mac, <a class="text-link" href="https://myvoicebuddy.com/en.html">Voice Buddy</a> can transcribe offline.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <section class="section-band is-soft" id="setup" aria-labelledby="setup-title">
-    <div class="wrap setup-grid">
-      <div>
-        <h2 id="setup-title">Set up with an AI assistant</h2>
-        <p>Paste this message into your preferred AI chat. Your assistant will check the versions and walk you through installation, pairing and a voice test for your computer and remote.</p>
-        <p><a class="text-link" href="AI-GUIDE.en.md">Read the setup guide</a> · <a class="text-link" href="AI-GUIDE.en.md" download>Download the guide</a></p>
-        <p class="small">If your assistant can’t open the link, attach the downloaded guide to your chat.</p>
-        <p class="small"><strong>macOS installation and signing notes:</strong> Installing or updating the virtual microphone driver requires administrator authorization. The PKG installer is currently unsigned/unnotarized; allow it once in System Settings under Privacy and Security if Gatekeeper prompts.</p>
-      </div>
+  <section class="section-band" id="setup" aria-labelledby="setup-title">
+    <div class="wrap">
       <div class="setup-message">
-        <label for="setup-prompt">Message for your assistant</label>
-        <textarea id="setup-prompt" rows="11" readonly>Help me set up Remote Buddy. Read the full guide at
+        <header>
+          <div>
+            <span class="kicker">Getting started · AI setup</span>
+            <h2 id="setup-title">Send this prompt to your AI assistant for step-by-step setup</h2>
+          </div>
+          <button class="button primary" id="copy-setup" type="button" hidden
+            data-copied="Copied. Paste it into your chat."
+            data-manual="Copy the selected text manually.">Copy prompt</button>
+        </header>
+        <span id="setup-status" role="status"></span>
+        <textarea id="setup-prompt" rows="6" aria-labelledby="setup-title" readonly>Help me set up Remote Buddy. Read the full guide at
 https://remote.zfdang.com/AI-GUIDE.en.md
 If you can’t open it, ask for the file. Don’t guess.
 
 Report both macOS and Windows versions. Check my OS, chip and remote model. Guide me through setup, pairing, voice tests or mapping. Give one checkable step and wait for my reply each time.
 
 I’ll handle permissions and approvals. Don’t collect or upload key histories, audio, logs, full settings or personal paths.</textarea>
-        <div class="actions">
-          <button class="button primary" id="copy-setup" type="button" hidden
-            data-copied="Copied. Paste it into your chat."
-            data-manual="Copy the selected text manually.">Copy message</button>
-          <span class="small" id="setup-status" role="status"></span>
+        <div class="setup-links">
+          <a href="AI-GUIDE.en.md">Setup guide ↗</a>
+          <a href="AI-GUIDE.en.md" download>Download guide ↓</a>
+          <a href="faq_en.html">FAQ ↗</a>
+          <span>The macOS installer is unsigned and not notarized. Driver installation requires administrator approval. If blocked, check System Settings → Privacy &amp; Security.</span>
         </div>
       </div>
     </div>

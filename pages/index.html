@@ -16,7 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
   <link rel="stylesheet" href="style.css?v=261231c">
-  <link rel="stylesheet" href="home.css?v=261231e">
+  <link rel="stylesheet" href="home.css?v=261231f">
 </head>
 <body>
 <header class="nav wrap">
@@ -28,7 +28,7 @@
     <a href="#how">原理</a>
     <a href="#remotes">遥控器</a>
     <a href="#keymap">按键映射</a>
-    <a href="#modes">语音模式</a>
+    <a href="#modes">语音集成模式</a>
     <a href="#privacy">隐私</a>
     <a href="#setup">AI 安装</a>
     <a href="faq.html">常见问答</a>
@@ -115,7 +115,7 @@
           <h3>语音输入工具与前台应用</h3>
           <p>用豆包、微信输入法或 Chatterfly 转写语音，也可以用 Voice Buddy 离线输入。遥控器上的其他按键可以直接操作浏览器、编辑器和聊天应用。</p>
           <ul>
-            <li>✓　最多配置五种语音模式</li>
+            <li>✓　最多配置五种语音集成模式</li>
             <li>✓　翻页、插入常用语、一键发送</li>
           </ul>
         </li>
@@ -186,14 +186,14 @@
           <div>
             <span class="scenario">全局映射</span>
             <h3>先设置各个应用通用的动作</h3>
-            <p>例如，单击 YouTube 键切到上一曲，单击 Netflix 键切到下一曲。长按主页键可以循环切换语音模式。</p>
+            <p>例如，单击 YouTube 键切到上一曲，单击 Netflix 键切到下一曲。长按主页键可以循环切换语音集成模式。</p>
             <p class="focus-tip">选择上方任一应用，看看同一个按键的动作有哪些变化。</p>
           </div>
           <dl>
             <div><dt>YouTube 键 · 单击</dt><dd>上一曲</dd></div>
             <div><dt>Netflix 键 · 单击</dt><dd>下一曲</dd></div>
             <div><dt>静音键 · 单击</dt><dd>回车</dd></div>
-            <div><dt>主页键 · 长按</dt><dd>循环切换语音模式</dd></div>
+            <div><dt>主页键 · 长按</dt><dd>循环切换语音集成模式</dd></div>
           </dl>
         </div>
         <div class="surface split" id="chrome">
@@ -207,7 +207,7 @@
             <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>上一个标签页</dd></div>
             <div><dt>Netflix 键 · 单击<small>应用专属</small></dt><dd>下一个标签页</dd></div>
             <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
-            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
           </dl>
         </div>
         <div class="surface split" id="chatgpt">
@@ -221,7 +221,7 @@
             <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「请补充单元测试」</dd></div>
             <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
             <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
-            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
           </dl>
         </div>
         <div class="surface split" id="wechat">
@@ -235,7 +235,7 @@
             <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「收到，谢谢！」</dd></div>
             <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
             <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
-            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
           </dl>
         </div>
       </div>
@@ -247,7 +247,7 @@
       <header class="section-head">
         <span class="kicker">重点三 · 语音集成模式</span>
         <h2 id="modes-title">最多 5 种语音集成模式，一键切换</h2>
-        <p>同一个语音工具可以配置多个模式。以 macOS 为例，给 Chatterfly 的语音输入、指令和翻译分别绑定快捷键，就能用遥控器直接切换或依次循环。</p>
+        <p>同一个语音工具可以配置多个语音集成模式。以 macOS 为例，给 Chatterfly 的语音输入、指令和翻译分别绑定快捷键，就能用遥控器直接切换或依次循环。</p>
       </header>
       <div class="choices modes">
         <div class="options">
@@ -277,10 +277,10 @@
               <p>快捷键示例　<code>Ctrl + Shift + T</code></p>
             </div>
           </div>
-          <button type="button" class="button primary" id="cycle" hidden>↻　循环切换模式</button>
+          <button type="button" class="button primary" id="cycle" hidden>↻　循环切换语音集成模式</button>
         </div>
       </div>
-      <a class="text-link guide" href="faq.html#chatterfly-multi-mode">如何在 macOS 上配置 Chatterfly 的三种模式 →</a>
+      <a class="text-link guide" href="faq.html#chatterfly-multi-mode">如何在 macOS 上配置 Chatterfly 的三种语音集成模式 →</a>
       <div class="tools">
         <span><a href="https://z.weixin.qq.com/">微信输入法</a></span>
         <span><a href="https://shurufa.doubao.com/">豆包输入法</a></span>

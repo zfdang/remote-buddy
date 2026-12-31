@@ -7,6 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PER_LINE = 6
+START_MARKER = '<!-- contributors:start -->'
+END_MARKER = '<!-- contributors:end -->'
 
 # README file -> heading of the contributor section that holds the list.
 SECTIONS = {
@@ -38,25 +40,42 @@ def fetch_contributors(repo):
 
 
 def render_list(logins, per_line=PER_LINE):
-    """Render one line per `per_line` contributors, separated by a middle dot."""
-    entries = [f'[@{login}](https://github.com/{login})' for login in logins]
-    return [' · '.join(entries[i:i + per_line])
-            for i in range(0, len(entries), per_line)]
+    """Render an avatar + @id grid as a GitHub-compatible HTML table."""
+    lines = ['<table align="center">']
+    for i in range(0, len(logins), per_line):
+        lines.append('  <tr>')
+        for login in logins[i:i + per_line]:
+            lines.append(
+                f'    <td align="center" width="120">'
+                f'<a href="https://github.com/{login}">'
+                f'<img src="https://github.com/{login}.png?size=80" '
+                f'width="56" height="56" alt="@{login}" style="border-radius:50%;" />'
+                f'<br />@{login}</a></td>'
+            )
+        lines.append('  </tr>')
+    lines.append('</table>')
+    return lines
 
 
 def replace_list(text, heading, new_lines):
-    """Replace only the contributor lines inside the section; keep prose intact."""
+    """Replace only the contributor grid inside the section; keep prose intact."""
     lines = text.splitlines(keepends=True)
     start = next(i for i, line in enumerate(lines) if line.strip() == heading)
+    start_marker = next((i for i in range(start + 1, len(lines))
+                         if lines[i].strip() == START_MARKER), None)
+    end_marker = next((i for i in range(start + 1, len(lines))
+                       if lines[i].strip() == END_MARKER), None)
+    block = [line + '\n' for line in new_lines]
+    if start_marker is not None and end_marker is not None and start_marker < end_marker:
+        return ''.join(lines[:start_marker + 1] + block + lines[end_marker:])
+    if start_marker is not None or end_marker is not None:
+        raise ValueError(f'Incomplete contributor markers under {heading!r}')
     indexes = [i for i in range(start + 1, len(lines))
                if lines[i].lstrip().startswith('[@')]
     if not indexes:
         raise ValueError(f'No contributor list found under {heading!r}')
-    block = []
-    for i, line in enumerate(new_lines):
-        block.append(line + '\n')
-        if i != len(new_lines) - 1:
-            block.append('\n')
+    # Migrate legacy plain-text list to the marked avatar grid.
+    block = [START_MARKER + '\n'] + block + [END_MARKER + '\n']
     return ''.join(lines[:indexes[0]] + block + lines[indexes[-1] + 1:])
 
 

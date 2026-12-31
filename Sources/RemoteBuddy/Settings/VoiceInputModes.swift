@@ -64,6 +64,12 @@ struct VoiceInputModes: Codable, Equatable {
     private(set) var activeIndex = 0
     var active: VoiceInputMode? { entries.isEmpty ? nil : entries[activeIndex] }
     var canAdd: Bool { entries.count < Self.limit }
+    var fullWizardSaveTarget: (index: Int, replacesLast: Bool) {
+        if canAdd {
+            return (entries.count, false)
+        }
+        return (Self.limit - 1, true)
+    }
 
     init() {}
 
@@ -81,13 +87,17 @@ struct VoiceInputModes: Codable, Equatable {
         }
     }
 
-    mutating func save(_ mode: VoiceInputMode, at index: Int) {
-        guard mode.binding.validationState == .verified, mode.binding.tool != .unselected else { return }
+    @discardableResult
+    mutating func save(_ mode: VoiceInputMode, at index: Int) -> Bool {
+        guard mode.binding.validationState == .verified, mode.binding.tool != .unselected else { return false }
         if entries.indices.contains(index) {
             entries[index] = mode
+            return true
         } else if index == entries.count, canAdd {
             entries.append(mode)
+            return true
         }
+        return false
     }
 
     mutating func updateBypass(_ enabled: Bool) {
@@ -110,10 +120,15 @@ struct VoiceInputModes: Codable, Equatable {
     }
 
     mutating func remove(at index: Int) {
-        guard entries.count > 1, entries.indices.contains(index) else { return }
+        guard entries.indices.contains(index) else { return }
         entries.remove(at: index)
-        if index < activeIndex { activeIndex -= 1 }
-        if activeIndex == entries.count { activeIndex = 0 }
+        if entries.isEmpty {
+            activeIndex = 0
+        } else if index < activeIndex {
+            activeIndex -= 1
+        } else if activeIndex == entries.count {
+            activeIndex = 0
+        }
     }
 }
 
@@ -129,10 +144,21 @@ extension AppSettings {
         bypassInputSourceSwitching = mode.bypassInputSourceSwitching
     }
 
-    func saveVerifiedVoiceMode(at index: Int) {
+    func clearVoiceInputModeConfiguration() {
+        onboardingVoiceTrigger = nil
+        onboardingVoiceTool = .unselected
+        verifiedVoiceToolBinding = nil
+        onboardingPreferredGesture = nil
+        voiceKeyMode = .suggestedShortcut
+        voiceTapModeEnabled = false
+        bypassInputSourceSwitching = false
+    }
+
+    @discardableResult
+    func saveVerifiedVoiceMode(at index: Int) -> Bool {
         guard let binding = verifiedVoiceToolBinding, binding.tool == onboardingVoiceTool,
-              binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return }
-        voiceInputModes.save(VoiceInputMode(
+              binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return false }
+        return voiceInputModes.save(VoiceInputMode(
             binding: binding, bypassInputSourceSwitching: bypassInputSourceSwitching,
             name: RemoteDeviceNamePolicy.normalizedAlias(draftVoiceModeName) ?? ""
         ), at: index)
@@ -145,12 +171,17 @@ extension AppSettings {
     }
 
     func removeVoiceInputMode(at index: Int) {
-        guard isOnboardingComplete, voiceInputModes.entries.count > 1,
-              voiceInputModes.entries.indices.contains(index) else { return }
+        guard isOnboardingComplete, voiceInputModes.entries.indices.contains(index) else { return }
         cancelPendingVoiceModeChange?()
         let removedActive = voiceInputModes.activeIndex == index
         voiceInputModes.remove(at: index)
-        if removedActive, let active = voiceInputModes.active { applyVoiceInputMode(active) }
+        if removedActive {
+            if let active = voiceInputModes.active {
+                applyVoiceInputMode(active)
+            } else {
+                clearVoiceInputModeConfiguration()
+            }
+        }
     }
 
     func setBypassInputSourceSwitching(_ enabled: Bool, forVoiceModeAt index: Int) {

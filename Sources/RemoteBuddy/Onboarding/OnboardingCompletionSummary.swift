@@ -11,6 +11,7 @@ struct OnboardingCompletionSummary {
     let voiceTool: OnboardingVoiceTool?
     let voiceVerified: Bool?
     let hidInputMode: RemoteHIDInputMode?
+    let replacedVoiceModeName: String?
 
     var showsRemoteSection: Bool { remoteName != nil }
     var showsIntegrationModeSection: Bool { voiceTool != nil && voiceKeyMode != nil }
@@ -18,7 +19,7 @@ struct OnboardingCompletionSummary {
     init(purpose: OnboardingPurpose, remoteName: String, remoteModelName: String? = nil,
          buttonsVerified: Bool, microphoneReady: Bool, voiceKeyMode: VoiceKeyMode,
          tapModeEnabled: Bool, voiceTool: OnboardingVoiceTool, binding: VoiceToolUserBinding?,
-         hidInputMode: RemoteHIDInputMode? = nil) {
+         hidInputMode: RemoteHIDInputMode? = nil, replacedVoiceModeName: String? = nil) {
         self.remoteName = purpose == .integration ? nil : remoteName
         self.remoteModelName = purpose == .integration ? nil : remoteModelName
         self.buttonsVerified = purpose == .integration ? nil : buttonsVerified
@@ -31,5 +32,6 @@ struct OnboardingCompletionSummary {
             binding?.validationState == .verified && binding?.tool == voiceTool &&
             binding?.shortcut == voiceKeyMode && binding?.gestureMode == (tapModeEnabled ? .toggle : .hold)
         )
+        self.replacedVoiceModeName = purpose == .addDevice ? nil : replacedVoiceModeName
     }
 }

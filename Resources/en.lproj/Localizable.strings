@@ -225,6 +225,7 @@
 "voice_mode.activate" = "Activate";
 "voice_mode.remove_title" = "Delete this voice integration mode?";
 "voice_mode.remove_detail" = "This removes “%@”. If it is active, the next mode becomes active (or the first mode if you remove the last one).";
+"voice_mode.remove_last_detail" = "This removes “%@”. No voice integration mode will remain active until you add one again.";
 "voice_mode.empty" = "Use the guide to set up and test your first voice integration mode.";
 "voice_mode.hint" = "Assign a button to cycle through modes or switch directly to a numbered mode.";
 "voice_mode.shortcuts" = "Mode shortcuts:";
@@ -1257,6 +1258,7 @@
 "onboarding.summary.detail" = "Review this configuration, then click Open Remote Buddy to finish.";
 "onboarding.summary.remote" = "Remote";
 "onboarding.summary.integration_mode" = "Voice integration mode";
+"onboarding.summary.replace_last_voice_mode_hint" = "You already have 5 voice integration modes. Completing this guide will replace mode 5 (%@).";
 "onboarding.summary.remote_missing" = "No remote selected";
 "onboarding.summary.buttons" = "Button detection";
 "onboarding.summary.passed" = "Passed";

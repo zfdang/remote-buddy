@@ -79,7 +79,10 @@ extension SettingsView {
             Button(localization.text("common.action.cancel"), role: .cancel) {}
         } message: { index in
             if modes.entries.indices.contains(index) {
-                Text(LocalizedMessage("voice_mode.remove_detail", arguments: [
+                let messageKey = modes.entries.count == 1
+                    ? "voice_mode.remove_last_detail"
+                    : "voice_mode.remove_detail"
+                Text(LocalizedMessage(messageKey, arguments: [
                     modes.entries[index].displayName(using: localization),
                 ]).text(using: localization))
             }
@@ -201,13 +204,11 @@ extension SettingsView {
                 voiceModeEditingTarget = VoiceModeRenameTarget(index: index)
             }
             .accessibilityIdentifier("integration.rename-mode.\(index)")
-            if settings.voiceInputModes.entries.count > 1 {
-                Divider()
-                Button(localization.text("common.action.delete"), role: .destructive) {
-                    voiceModeToDelete = index
-                }
-                .accessibilityIdentifier("integration.delete-mode.\(index)")
+            Divider()
+            Button(localization.text("common.action.delete"), role: .destructive) {
+                voiceModeToDelete = index
             }
+            .accessibilityIdentifier("integration.delete-mode.\(index)")
         } label: {
             Image(systemName: "ellipsis")
         }

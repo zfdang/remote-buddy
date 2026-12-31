@@ -802,7 +802,105 @@ struct VoiceInputActivationTests {
         #expect(restored.onboardingVoiceTool == .macosDictation)
         #expect(restored.effectiveVoiceTapModeEnabled)
         restored.removeVoiceInputMode(at: 0)
-        #expect(AppSettings(defaults: defaults).voiceInputModes.entries.count == 1)
+        #expect(restored.voiceInputModes.entries.isEmpty)
+        #expect(restored.voiceInputModes.activeIndex == 0)
+        #expect(restored.voiceInputModes.active == nil)
+        #expect(restored.onboardingVoiceTool == .unselected)
+        #expect(restored.verifiedVoiceToolBinding == nil)
+        #expect(!restored.voiceTapModeEnabled)
+        #expect(!restored.bypassInputSourceSwitching)
+        let emptied = AppSettings(defaults: defaults)
+        #expect(emptied.voiceInputModes.entries.isEmpty)
+        #expect(emptied.voiceInputModes.active == nil)
+        #expect(emptied.onboardingVoiceTool == .unselected)
+        #expect(emptied.verifiedVoiceToolBinding == nil)
+        try addMode(emptied, tool: .weixin)
+        #expect(emptied.voiceInputModes.entries.count == 1)
+        #expect(emptied.voiceInputModes.activeIndex == 0)
+        #expect(emptied.onboardingVoiceTool == .weixin)
+    }
+
+    @Test func fullWizardAddsModeUntilFullThenReplacesFifthAsFreshMode() throws {
+        let (model, defaults) = makeModel()
+        let settings = model.settings
+        settings.applicationLanguage = .simplifiedChinese
+        let localization = LocalizationStore(settings: settings)
+        let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(profile)
+
+        settings.draftVoiceModeName = "初始模式"
+        try finishMode(settings, tool: .weixin)
+        #expect(settings.voiceInputModes.entries.count == 1)
+        #expect(settings.voiceInputModes.activeIndex == 0)
+
+        // Fewer than 5 modes: full wizard adds a new mode as fresh and activates it.
+        settings.restartOnboarding()
+        #expect(settings.draftVoiceModeName.isEmpty)
+        #expect(settings.replacedVoiceModeOnCompletion == nil)
+        try finishMode(settings, tool: .doubao, shortcut: .rightOption)
+        #expect(settings.voiceInputModes.entries.count == 2)
+        #expect(settings.voiceInputModes.activeIndex == 1)
+        #expect(settings.voiceInputModes.entries[0].name == "初始模式")
+        #expect(settings.voiceInputModes.entries[0].binding.tool == .weixin)
+        #expect(settings.voiceInputModes.entries[1].name.isEmpty)
+        #expect(settings.voiceInputModes.entries[1].binding.tool == .doubao)
+        #expect(settings.voiceInputModes.entries[1].binding.shortcut == .rightOption)
+        #expect(settings.onboardingVoiceTool == .doubao)
+
+        // Fill up to 5 modes, with a custom name on mode 5.
+        try addMode(settings, tool: .macosDictation)
+        try addMode(settings, tool: .weixin)
+        SettingsPageBehavior.beginIntegrationSetup(tool: .unselected, settings: settings, voiceModeIndex: 4)
+        settings.draftVoiceModeName = "第五个模式"
+        try finishMode(settings, tool: .doubao, shortcut: .suggestedShortcut)
+        settings.selectVoiceInputMode(0)
+        #expect(settings.voiceInputModes.entries.count == 5)
+        #expect(settings.voiceInputModes.activeIndex == 0)
+        let originalFifth = settings.voiceInputModes.entries[4]
+        #expect(originalFifth.name == "第五个模式")
+
+        // At 5 modes: full wizard targets mode 5 with a fresh default name and reports replacement.
+        settings.restartOnboarding()
+        #expect(settings.draftVoiceModeName.isEmpty)
+        #expect(settings.replacedVoiceModeOnCompletion == originalFifth)
+        let resumed = AppSettings(defaults: defaults)
+        #expect(resumed.draftVoiceModeName.isEmpty)
+        #expect(resumed.replacedVoiceModeOnCompletion == originalFifth)
+
+        // Dismissing keeps all 5 modes and active selection untouched.
+        resumed.dismissOnboarding()
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 0)
+        #expect(resumed.voiceInputModes.entries[4] == originalFifth)
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+
+        // Completing without renaming replaces mode 5 with a default-named entry and activates it.
+        resumed.restartOnboarding()
+        #expect(resumed.draftVoiceModeName.isEmpty)
+        #expect(resumed.replacedVoiceModeOnCompletion == originalFifth)
+        try finishMode(resumed, tool: .typeless, shortcut: .leftCommand)
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 4)
+        #expect(resumed.voiceInputModes.entries[0].name == "初始模式")
+        #expect(resumed.voiceInputModes.entries[4].name.isEmpty)
+        #expect(resumed.voiceInputModes.entries[4].displayName(using: localization)
+            == VoiceInputMode.defaultName(tool: .typeless, shortcut: .leftCommand, using: localization))
+        #expect(resumed.onboardingVoiceTool == .typeless)
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+
+        // Completing at 5 modes with a new custom name saves that new name on mode 5.
+        resumed.restartOnboarding()
+        resumed.draftVoiceModeName = "  新五号  "
+        try finishMode(resumed, tool: .weixin, shortcut: .leftOption)
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 4)
+        #expect(resumed.voiceInputModes.entries[4].name == "新五号")
+
+        // Explicit edit in guide for mode 5 still pre-fills its name and does not mark replacement.
+        SettingsPageBehavior.beginIntegrationSetup(tool: .weixin, settings: resumed, voiceModeIndex: 4)
+        #expect(resumed.draftVoiceModeName == "新五号")
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+        resumed.dismissOnboarding()
     }
 
     @Test func defaultVoiceModeNameFollowsVerifiedShortcutUntilRenamed() throws {
@@ -1085,7 +1183,14 @@ struct VoiceInputActivationTests {
 
     @Test func voiceModeActionMenuLocalizationKeysResolveInBothLanguages() {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
-        for key in ["voice_mode.rename", "voice_mode.actions", "voice_mode.edit", "voice_mode.activate"] {
+        for key in [
+            "voice_mode.rename",
+            "voice_mode.actions",
+            "voice_mode.edit",
+            "voice_mode.activate",
+            "voice_mode.remove_last_detail",
+            "onboarding.summary.replace_last_voice_mode_hint",
+        ] {
             localization.select(.english)
             let en = localization.text(key)
             localization.select(.simplifiedChinese)

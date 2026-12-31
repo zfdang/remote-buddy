@@ -18,6 +18,8 @@ private struct OnboardingReturnConfiguration: Codable {
     let bypassInputSourceSwitching: Bool?
     let returnSection: SettingsSection?
     let voiceModeIndex: Int?
+    let replacesLastVoiceMode: Bool?
+    let activatesSavedVoiceMode: Bool?
 }
 
 extension AppSettings {
@@ -54,12 +56,33 @@ extension AppSettings {
         return configuration.completedVersion >= Self.currentOnboardingVersion
     }
 
-    func preserveCompletedOnboarding(returnSection: SettingsSection? = nil, voiceModeIndex: Int? = nil) {
+    var replacedVoiceModeOnCompletion: VoiceInputMode? {
+        guard !isOnboardingComplete,
+              onboardingPurpose != .addDevice,
+              let saved = onboardingReturnConfiguration,
+              saved.replacesLastVoiceMode == true,
+              let index = saved.voiceModeIndex,
+              voiceInputModes.entries.indices.contains(index)
+        else { return nil }
+        return voiceInputModes.entries[index]
+    }
+
+    func preserveCompletedOnboarding(
+        returnSection: SettingsSection? = nil,
+        voiceModeIndex: Int? = nil,
+        treatAsNewVoiceMode: Bool = false,
+        replacesLastVoiceMode: Bool = false,
+        activatesSavedVoiceMode: Bool = false
+    ) {
         guard isOnboardingComplete, onboardingReturnConfiguration == nil else { return }
         discardOnboardingVoiceTrial()
         cancelPendingVoiceModeChange?()
-        let index = voiceModeIndex ?? voiceInputModes.activeIndex
-        draftVoiceModeName = voiceInputModes.entries.indices.contains(index) ? voiceInputModes.entries[index].name : ""
+        if treatAsNewVoiceMode {
+            draftVoiceModeName = ""
+        } else {
+            let index = voiceModeIndex ?? voiceInputModes.activeIndex
+            draftVoiceModeName = voiceInputModes.entries.indices.contains(index) ? voiceInputModes.entries[index].name : ""
+        }
         let configuration = OnboardingReturnConfiguration(
             completedVersion: onboardingCompletedVersion,
             step: onboardingStep,
@@ -81,7 +104,9 @@ extension AppSettings {
             ),
             bypassInputSourceSwitching: bypassInputSourceSwitching,
             returnSection: returnSection,
-            voiceModeIndex: voiceModeIndex
+            voiceModeIndex: voiceModeIndex,
+            replacesLastVoiceMode: replacesLastVoiceMode ? true : nil,
+            activatesSavedVoiceMode: activatesSavedVoiceMode ? true : nil
         )
         if let data = try? JSONEncoder().encode(configuration) {
             defaults.set(data, forKey: Self.onboardingReturnConfigurationKey)
@@ -368,7 +393,11 @@ extension AppSettings {
             bypassInputSourceSwitching = false
         }
         if !isDeviceSetup {
-            saveVerifiedVoiceMode(at: saved?.voiceModeIndex ?? voiceInputModes.activeIndex)
+            let targetIndex = saved?.voiceModeIndex ?? voiceInputModes.activeIndex
+            let didSave = saveVerifiedVoiceMode(at: targetIndex)
+            if didSave, saved?.activatesSavedVoiceMode == true {
+                voiceInputModes.select(targetIndex)
+            }
             if let active = voiceInputModes.active { applyVoiceInputMode(active) }
         }
         draftVoiceModeName = ""
@@ -416,7 +445,14 @@ extension AppSettings {
         cancelPendingVoiceModeChange?()
         onboardingVoiceTrigger = nil
         confirmedOnboardingCandidateProfileID = nil
-        preserveCompletedOnboarding()
+        let voiceModeTarget = voiceInputModes.fullWizardSaveTarget
+        preserveCompletedOnboarding(
+            voiceModeIndex: voiceModeTarget.index,
+            treatAsNewVoiceMode: true,
+            replacesLastVoiceMode: voiceModeTarget.replacesLast,
+            activatesSavedVoiceMode: true
+        )
+        draftVoiceModeName = ""
         onboardingPurpose = .initialSetup
         discardOnboardingVoiceTrial()
         verifiedVoiceToolBinding = nil

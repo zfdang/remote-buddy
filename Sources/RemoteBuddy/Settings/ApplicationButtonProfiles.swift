@@ -360,21 +360,37 @@ extension AppSettings {
     func isApplicationOverride(
         bundleID: String,
         button: RemoteButton,
-        trigger: ButtonTrigger
+        trigger: ButtonTrigger,
+        profileID: UUID? = nil
     ) -> Bool {
+        let resolvedProfileID = profileID ?? selectedRemoteProfileID
+        let targetModel = resolvedProfileID
+            .flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }?.model
         if trigger != .singleClick,
-           let model = selectedRemoteProfile?.model,
-           !RemoteCatalog.descriptor(for: model).supportedTriggers(for: button).contains(trigger) {
+           let targetModel,
+           !RemoteCatalog.descriptor(for: targetModel).supportedTriggers(for: button).contains(trigger) {
             return false
         }
         if trigger != .singleClick,
-           applicationScopedAction(bundleID: bundleID, button: button, trigger: .singleClick).action == .directPassthrough {
+           configuredAction(
+               for: button,
+               trigger: .singleClick,
+               profileID: resolvedProfileID,
+               applicationScope: .fixed(bundleID)
+           ).action == .directPassthrough {
             return false
         }
-        guard let override = applicationButtonProfiles[bundleID]?.action(for: button, trigger: trigger) else {
+        guard let override = applicationButtonProfiles(for: resolvedProfileID)[bundleID]?
+            .action(for: button, trigger: trigger)
+        else {
             return false
         }
-        let inherited = applicationInheritedAction(bundleID: bundleID, button: button, trigger: trigger)
+        let inherited = inheritedBaseAction(
+            for: button,
+            trigger: trigger,
+            profileID: resolvedProfileID,
+            applicationScope: .fixed(bundleID)
+        )
         return override.normalizedForAction() != inherited.normalizedForAction()
     }
 
@@ -504,7 +520,11 @@ extension AppSettings {
     }
 
     var sortedApplicationButtonProfiles: [(bundleID: String, profile: ApplicationButtonProfile)] {
-        applicationButtonProfiles
+        sortedApplicationButtonProfiles(for: nil)
+    }
+
+    func sortedApplicationButtonProfiles(for profileID: UUID?) -> [(bundleID: String, profile: ApplicationButtonProfile)] {
+        applicationButtonProfiles(for: profileID)
             .map { (bundleID: $0.key, profile: $0.value) }
             .sorted { left, right in
                 let leftName = ApplicationButtonProfiles.displayName(bundleID: left.bundleID, profile: left.profile)

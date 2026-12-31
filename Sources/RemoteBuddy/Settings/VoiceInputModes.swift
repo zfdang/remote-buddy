@@ -31,11 +31,15 @@ struct VoiceModeShortcut: Identifiable, Equatable, Hashable {
 
     var id: String { "\(bundleID ?? ""):\(button.rawValue):\(trigger.rawValue)" }
 
-    @MainActor func scopeTitle(using settings: AppSettings, localization: LocalizationStore) -> String {
+    @MainActor func scopeTitle(
+        using settings: AppSettings,
+        profileID: UUID? = nil,
+        localization: LocalizationStore
+    ) -> String {
         guard let bundleID else {
             return localization.text("button_mapping.app_scope.all_apps")
         }
-        guard let profile = settings.applicationButtonProfiles[bundleID] else {
+        guard let profile = settings.applicationButtonProfiles(for: profileID)[bundleID] else {
             return bundleID
         }
         return ApplicationButtonProfiles.displayName(bundleID: bundleID, profile: profile)
@@ -58,12 +62,25 @@ struct VoiceModeShortcut: Identifiable, Equatable, Hashable {
     }
 }
 
+struct RemoteVoiceModeShortcuts: Identifiable, Equatable {
+    let profile: RemoteDeviceProfile
+    let shortcuts: [VoiceModeShortcut]
+
+    var id: UUID { profile.id }
+}
+
 struct VoiceInputModes: Codable, Equatable {
     static let limit = 5
     private(set) var entries: [VoiceInputMode] = []
     private(set) var activeIndex = 0
     var active: VoiceInputMode? { entries.isEmpty ? nil : entries[activeIndex] }
     var canAdd: Bool { entries.count < Self.limit }
+    var fullWizardSaveTarget: (index: Int, replacesLast: Bool) {
+        if canAdd {
+            return (entries.count, false)
+        }
+        return (Self.limit - 1, true)
+    }
 
     init() {}
 
@@ -81,13 +98,17 @@ struct VoiceInputModes: Codable, Equatable {
         }
     }
 
-    mutating func save(_ mode: VoiceInputMode, at index: Int) {
-        guard mode.binding.validationState == .verified, mode.binding.tool != .unselected else { return }
+    @discardableResult
+    mutating func save(_ mode: VoiceInputMode, at index: Int) -> Bool {
+        guard mode.binding.validationState == .verified, mode.binding.tool != .unselected else { return false }
         if entries.indices.contains(index) {
             entries[index] = mode
+            return true
         } else if index == entries.count, canAdd {
             entries.append(mode)
+            return true
         }
+        return false
     }
 
     mutating func updateBypass(_ enabled: Bool) {
@@ -110,10 +131,15 @@ struct VoiceInputModes: Codable, Equatable {
     }
 
     mutating func remove(at index: Int) {
-        guard entries.count > 1, entries.indices.contains(index) else { return }
+        guard entries.indices.contains(index) else { return }
         entries.remove(at: index)
-        if index < activeIndex { activeIndex -= 1 }
-        if activeIndex == entries.count { activeIndex = 0 }
+        if entries.isEmpty {
+            activeIndex = 0
+        } else if index < activeIndex {
+            activeIndex -= 1
+        } else if activeIndex == entries.count {
+            activeIndex = 0
+        }
     }
 }
 
@@ -129,10 +155,21 @@ extension AppSettings {
         bypassInputSourceSwitching = mode.bypassInputSourceSwitching
     }
 
-    func saveVerifiedVoiceMode(at index: Int) {
+    func clearVoiceInputModeConfiguration() {
+        onboardingVoiceTrigger = nil
+        onboardingVoiceTool = .unselected
+        verifiedVoiceToolBinding = nil
+        onboardingPreferredGesture = nil
+        voiceKeyMode = .suggestedShortcut
+        voiceTapModeEnabled = false
+        bypassInputSourceSwitching = false
+    }
+
+    @discardableResult
+    func saveVerifiedVoiceMode(at index: Int) -> Bool {
         guard let binding = verifiedVoiceToolBinding, binding.tool == onboardingVoiceTool,
-              binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return }
-        voiceInputModes.save(VoiceInputMode(
+              binding.shortcut == voiceKeyMode, (binding.gestureMode == .toggle) == voiceTapModeEnabled else { return false }
+        return voiceInputModes.save(VoiceInputMode(
             binding: binding, bypassInputSourceSwitching: bypassInputSourceSwitching,
             name: RemoteDeviceNamePolicy.normalizedAlias(draftVoiceModeName) ?? ""
         ), at: index)
@@ -145,12 +182,17 @@ extension AppSettings {
     }
 
     func removeVoiceInputMode(at index: Int) {
-        guard isOnboardingComplete, voiceInputModes.entries.count > 1,
-              voiceInputModes.entries.indices.contains(index) else { return }
+        guard isOnboardingComplete, voiceInputModes.entries.indices.contains(index) else { return }
         cancelPendingVoiceModeChange?()
         let removedActive = voiceInputModes.activeIndex == index
         voiceInputModes.remove(at: index)
-        if removedActive, let active = voiceInputModes.active { applyVoiceInputMode(active) }
+        if removedActive {
+            if let active = voiceInputModes.active {
+                applyVoiceInputMode(active)
+            } else {
+                clearVoiceInputModeConfiguration()
+            }
+        }
     }
 
     func setBypassInputSourceSwitching(_ enabled: Bool, forVoiceModeAt index: Int) {
@@ -170,10 +212,13 @@ extension AppSettings {
         voiceInputModes.updateName(normalized, at: index)
     }
 
-    func voiceModeShortcuts() -> [VoiceModeShortcut] {
-        guard let remote = selectedRemoteProfile else { return [] }
+    func voiceModeShortcuts(for profileID: UUID? = nil) -> [VoiceModeShortcut] {
+        let resolvedProfileID = profileID ?? selectedRemoteProfileID
+        guard let remote = resolvedProfileID.flatMap({ id in remoteDeviceProfiles.first(where: { $0.id == id }) })
+        else { return [] }
         let descriptor = RemoteCatalog.descriptor(for: remote.model)
-        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles.map(\.bundleID)
+        let appProfiles = applicationButtonProfiles(for: remote.id)
+        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles(for: remote.id).map(\.bundleID)
         var result: [VoiceModeShortcut] = []
         for bundleID in scopes {
             var matches: [VoiceModeShortcut] = []
@@ -181,8 +226,8 @@ extension AppSettings {
                 for trigger in descriptor.supportedTriggers(for: button) {
                     // Inherited gestures are already listed under Global Mapping.
                     if let bundleID {
-                        guard applicationButtonProfiles[bundleID]?.action(for: button, trigger: trigger)?.action.changesVoiceMode == true,
-                              isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger) else { continue }
+                        guard appProfiles[bundleID]?.action(for: button, trigger: trigger)?.action.changesVoiceMode == true,
+                              isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger, profileID: remote.id) else { continue }
                     }
                     let action = configuredAction(
                         for: button, trigger: trigger, profileID: remote.id,
@@ -199,6 +244,14 @@ extension AppSettings {
             result.append(contentsOf: matches.sorted { $0.destination.sortOrder < $1.destination.sortOrder })
         }
         return result
+    }
+
+    func voiceModeShortcutsByRemote(for profiles: [RemoteDeviceProfile]? = nil) -> [RemoteVoiceModeShortcuts] {
+        (profiles ?? remoteDeviceProfiles).compactMap { profile in
+            let shortcuts = voiceModeShortcuts(for: profile.id)
+            guard !shortcuts.isEmpty else { return nil }
+            return RemoteVoiceModeShortcuts(profile: profile, shortcuts: shortcuts)
+        }
     }
 }
 

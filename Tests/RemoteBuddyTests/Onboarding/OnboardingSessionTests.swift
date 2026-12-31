@@ -274,13 +274,15 @@ struct OnboardingCompletionSummaryTests {
         for purpose in [OnboardingPurpose.initialSetup, .addDevice, .integration] {
             let summary = OnboardingCompletionSummary(purpose: purpose, remoteName: "Study T1",
                 remoteModelName: "T1-Remote", buttonsVerified: true, microphoneReady: false,
-                voiceKeyMode: .rightOption, tapModeEnabled: false, voiceTool: .weixin, binding: nil)
+                voiceKeyMode: .rightOption, tapModeEnabled: false, voiceTool: .weixin, binding: nil,
+                replacedVoiceModeName: "Mode 5")
             #expect(summary.remoteName == (purpose == .integration ? nil : "Study T1"))
             #expect(summary.remoteModelName == (purpose == .integration ? nil : "T1-Remote"))
             #expect(summary.buttonsVerified == (purpose == .integration ? nil : true))
             #expect(summary.microphoneReady == (purpose == .initialSetup ? false : nil))
             #expect(summary.voiceKeyMode == (purpose == .addDevice ? nil : .rightOption))
             #expect(summary.voiceVerified == (purpose == .addDevice ? nil : false))
+            #expect(summary.replacedVoiceModeName == (purpose == .addDevice ? nil : "Mode 5"))
             #expect(summary.showsRemoteSection == (purpose != .integration))
             #expect(summary.showsIntegrationModeSection == (purpose != .addDevice))
         }

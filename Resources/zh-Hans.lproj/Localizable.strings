@@ -225,6 +225,7 @@
 "voice_mode.activate" = "启用";
 "voice_mode.remove_title" = "删除这个语音集成模式？";
 "voice_mode.remove_detail" = "将删除「%@」。如果它正在使用，将自动启用下一项（删除最后一项时回到第一项）。";
+"voice_mode.remove_last_detail" = "将删除「%@」。删除后将不再有已启用的语音集成模式，可随时点击「添加模式」重新设置。";
 "voice_mode.empty" = "通过向导设置第一种语音集成模式，完成试说后即可使用。";
 "voice_mode.hint" = "可在「按键映射」中设置循环切换，或按序号直接切换到指定模式。";
 "voice_mode.shortcuts" = "模式切换按键：";
@@ -1259,6 +1260,7 @@
 "onboarding.summary.detail" = "请核对本次配置，点击「打开遥控搭子」完成设置。";
 "onboarding.summary.remote" = "遥控器";
 "onboarding.summary.integration_mode" = "语音集成模式";
+"onboarding.summary.replace_last_voice_mode_hint" = "已达到 5 个语音集成模式上限，完成本次向导将覆盖第 5 个模式（%@）。";
 "onboarding.summary.remote_missing" = "未选择遥控器";
 "onboarding.summary.buttons" = "按键检测";
 "onboarding.summary.passed" = "已通过";
@@ -1478,13 +1480,6 @@
 "action_feedback.failure.not_started.detail" = "动作可能正在执行，或当前不可用。稍后再试。";
 "action_feedback.action.open_application" = "打开应用";
 "action_feedback.action.reselect" = "重新选择";
-"action_feedback.action.open_app_integrations" = "打开应用集成";
-"action_feedback.app_focus.title" = "自动聚焦输入框";
-"action_feedback.app_focus.unavailable.context" = "未能定位输入框";
-"action_feedback.app_focus.unavailable.detail" = "未能自动聚焦 %@ 的输入框，请手动点击输入框，或在「应用集成」中录制自定义位置。";
-"action_feedback.app_focus.unavailable_custom.detail" = "未能自动聚焦 %@ 的自定义输入框，请手动点击输入框，或在「应用集成」中重新录制。";
-"action_feedback.app_focus.timed_out.context" = "自动聚焦响应超时";
-"action_feedback.app_focus.timed_out.detail" = "%@ 自动聚焦超时，请手动点击输入框后继续输入。";
 "action_feedback.action.copy_diagnostics" = "复制诊断";
 "action_feedback.action.copied" = "已复制";
 "action_feedback.diagnostics.note" = "不含动作名称、快捷键内容、URL、输入内容或第三方应用内容。";

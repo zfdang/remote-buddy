@@ -802,7 +802,112 @@ struct VoiceInputActivationTests {
         #expect(restored.onboardingVoiceTool == .macosDictation)
         #expect(restored.effectiveVoiceTapModeEnabled)
         restored.removeVoiceInputMode(at: 0)
-        #expect(AppSettings(defaults: defaults).voiceInputModes.entries.count == 1)
+        #expect(restored.voiceInputModes.entries.isEmpty)
+        #expect(restored.voiceInputModes.activeIndex == 0)
+        #expect(restored.voiceInputModes.active == nil)
+        #expect(restored.onboardingVoiceTool == .unselected)
+        #expect(restored.verifiedVoiceToolBinding == nil)
+        #expect(!restored.voiceTapModeEnabled)
+        #expect(!restored.bypassInputSourceSwitching)
+        let emptied = AppSettings(defaults: defaults)
+        #expect(emptied.voiceInputModes.entries.isEmpty)
+        #expect(emptied.voiceInputModes.active == nil)
+        #expect(emptied.onboardingVoiceTool == .unselected)
+        #expect(emptied.verifiedVoiceToolBinding == nil)
+        try addMode(emptied, tool: .weixin)
+        #expect(emptied.voiceInputModes.entries.count == 1)
+        #expect(emptied.voiceInputModes.activeIndex == 0)
+        #expect(emptied.onboardingVoiceTool == .weixin)
+        emptied.removeVoiceInputMode(at: 0)
+        emptied.restartOnboarding()
+        #expect(emptied.replacedVoiceModeOnCompletion == nil)
+        try finishMode(emptied, tool: .doubao, shortcut: .rightOption)
+        #expect(emptied.voiceInputModes.entries.count == 1)
+        #expect(emptied.voiceInputModes.activeIndex == 0)
+        #expect(emptied.onboardingVoiceTool == .doubao)
+    }
+
+    @Test func fullWizardAddsModeUntilFullThenReplacesFifthAsFreshMode() throws {
+        let (model, defaults) = makeModel()
+        let settings = model.settings
+        settings.applicationLanguage = .simplifiedChinese
+        let localization = LocalizationStore(settings: settings)
+        let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(profile)
+
+        settings.draftVoiceModeName = "初始模式"
+        try finishMode(settings, tool: .weixin)
+        #expect(settings.voiceInputModes.entries.count == 1)
+        #expect(settings.voiceInputModes.activeIndex == 0)
+
+        // Fewer than 5 modes: full wizard adds a new mode as fresh and activates it.
+        settings.restartOnboarding()
+        #expect(settings.draftVoiceModeName.isEmpty)
+        #expect(settings.replacedVoiceModeOnCompletion == nil)
+        try finishMode(settings, tool: .doubao, shortcut: .rightOption)
+        #expect(settings.voiceInputModes.entries.count == 2)
+        #expect(settings.voiceInputModes.activeIndex == 1)
+        #expect(settings.voiceInputModes.entries[0].name == "初始模式")
+        #expect(settings.voiceInputModes.entries[0].binding.tool == .weixin)
+        #expect(settings.voiceInputModes.entries[1].name.isEmpty)
+        #expect(settings.voiceInputModes.entries[1].binding.tool == .doubao)
+        #expect(settings.voiceInputModes.entries[1].binding.shortcut == .rightOption)
+        #expect(settings.onboardingVoiceTool == .doubao)
+
+        // Fill up to 5 modes, with a custom name on mode 5.
+        try addMode(settings, tool: .macosDictation)
+        try addMode(settings, tool: .weixin)
+        SettingsPageBehavior.beginIntegrationSetup(tool: .unselected, settings: settings, voiceModeIndex: 4)
+        settings.draftVoiceModeName = "第五个模式"
+        try finishMode(settings, tool: .doubao, shortcut: .suggestedShortcut)
+        settings.selectVoiceInputMode(0)
+        #expect(settings.voiceInputModes.entries.count == 5)
+        #expect(settings.voiceInputModes.activeIndex == 0)
+        let originalFifth = settings.voiceInputModes.entries[4]
+        #expect(originalFifth.name == "第五个模式")
+
+        // At 5 modes: full wizard targets mode 5 with a fresh default name and reports replacement.
+        settings.restartOnboarding()
+        #expect(settings.draftVoiceModeName.isEmpty)
+        #expect(settings.replacedVoiceModeOnCompletion == originalFifth)
+        let resumed = AppSettings(defaults: defaults)
+        #expect(resumed.draftVoiceModeName.isEmpty)
+        #expect(resumed.replacedVoiceModeOnCompletion == originalFifth)
+
+        // Dismissing keeps all 5 modes and active selection untouched.
+        resumed.dismissOnboarding()
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 0)
+        #expect(resumed.voiceInputModes.entries[4] == originalFifth)
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+
+        // Completing without renaming replaces mode 5 with a default-named entry and activates it.
+        resumed.restartOnboarding()
+        #expect(resumed.draftVoiceModeName.isEmpty)
+        #expect(resumed.replacedVoiceModeOnCompletion == originalFifth)
+        try finishMode(resumed, tool: .typeless, shortcut: .leftCommand)
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 4)
+        #expect(resumed.voiceInputModes.entries[0].name == "初始模式")
+        #expect(resumed.voiceInputModes.entries[4].name.isEmpty)
+        #expect(resumed.voiceInputModes.entries[4].displayName(using: localization)
+            == VoiceInputMode.defaultName(tool: .typeless, shortcut: .leftCommand, using: localization))
+        #expect(resumed.onboardingVoiceTool == .typeless)
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+
+        // Completing at 5 modes with a new custom name saves that new name on mode 5.
+        resumed.restartOnboarding()
+        resumed.draftVoiceModeName = "  新五号  "
+        try finishMode(resumed, tool: .weixin, shortcut: .leftOption)
+        #expect(resumed.voiceInputModes.entries.count == 5)
+        #expect(resumed.voiceInputModes.activeIndex == 4)
+        #expect(resumed.voiceInputModes.entries[4].name == "新五号")
+
+        // Explicit edit in guide for mode 5 still pre-fills its name and does not mark replacement.
+        SettingsPageBehavior.beginIntegrationSetup(tool: .weixin, settings: resumed, voiceModeIndex: 4)
+        #expect(resumed.draftVoiceModeName == "新五号")
+        #expect(resumed.replacedVoiceModeOnCompletion == nil)
+        resumed.dismissOnboarding()
     }
 
     @Test func defaultVoiceModeNameFollowsVerifiedShortcutUntilRenamed() throws {
@@ -1085,7 +1190,14 @@ struct VoiceInputActivationTests {
 
     @Test func voiceModeActionMenuLocalizationKeysResolveInBothLanguages() {
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))
-        for key in ["voice_mode.rename", "voice_mode.actions", "voice_mode.edit", "voice_mode.activate"] {
+        for key in [
+            "voice_mode.rename",
+            "voice_mode.actions",
+            "voice_mode.edit",
+            "voice_mode.activate",
+            "voice_mode.remove_last_detail",
+            "onboarding.summary.replace_last_voice_mode_hint",
+        ] {
             localization.select(.english)
             let en = localization.text(key)
             localization.select(.simplifiedChinese)
@@ -1169,6 +1281,108 @@ struct VoiceInputActivationTests {
             #expect(VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .mode(VoiceInputModes.limit + 1))
                 .targetTitle(using: localization) == actionName)
         }
+    }
+
+    @Test func voiceModeShortcutsByRemoteListsEveryConfiguredRemoteIncludingAppOverrides() throws {
+        let (model, _) = makeModel()
+        let settings = model.settings
+        try finishMode(settings, tool: .weixin)
+        let remote1ID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        let remote2ID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        let localization = LocalizationStore(settings: settings)
+        let selectMode0 = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 0)
+
+        let remote1BundleID = "com.example.remote1-app"
+        settings.selectRemoteProfile(remote1ID)
+        settings.addApplicationButtonProfile(bundleID: remote1BundleID, name: "Remote One App")
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote1BundleID,
+            button: .back,
+            trigger: .doubleClick
+        )
+        // Secondary override hidden by single-click direct passthrough on non-selected remote.
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote1BundleID,
+            button: .up,
+            trigger: .longPress
+        )
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
+            bundleID: remote1BundleID,
+            button: .up,
+            trigger: .singleClick
+        )
+
+        let remote2BundleID = "com.example.remote2-app"
+        settings.selectRemoteProfile(remote2ID)
+        settings.addApplicationButtonProfile(bundleID: remote2BundleID, name: "Remote Two App")
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote2BundleID,
+            button: .ok,
+            trigger: .longPress
+        )
+
+        let expectedRemote1Shortcuts = [
+            VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .cycle),
+            VoiceModeShortcut(bundleID: remote1BundleID, button: .back, trigger: .doubleClick, destination: .mode(0)),
+        ]
+        let expectedRemote2Shortcuts = [
+            VoiceModeShortcut(bundleID: nil, button: .mute, trigger: .longPress, destination: .cycle),
+            VoiceModeShortcut(bundleID: remote2BundleID, button: .ok, trigger: .longPress, destination: .mode(0)),
+        ]
+
+        let rows = settings.voiceModeShortcutsByRemote()
+        #expect(rows.map(\.id) == [remote1ID, remote2ID])
+        #expect(rows[0].shortcuts == expectedRemote1Shortcuts)
+        #expect(rows[1].shortcuts == expectedRemote2Shortcuts)
+        #expect(rows[0].shortcuts[1].scopeTitle(using: settings, profileID: remote1ID, localization: localization)
+            == "Remote One App")
+        #expect(rows[1].shortcuts[1].scopeTitle(using: settings, profileID: remote2ID, localization: localization)
+            == "Remote Two App")
+        #expect(!settings.isApplicationOverride(
+            bundleID: remote1BundleID, button: .up, trigger: .longPress, profileID: remote1ID
+        ))
+        #expect(settings.isApplicationOverride(
+            bundleID: remote1BundleID, button: .back, trigger: .doubleClick, profileID: remote1ID
+        ))
+        let unknownID = UUID()
+        #expect(settings.voiceModeShortcuts(for: unknownID).isEmpty)
+        #expect(!settings.isApplicationOverride(
+            bundleID: remote2BundleID, button: .ok, trigger: .longPress, profileID: unknownID
+        ))
+
+        let remote1Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote1ID }))
+        let remote2Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote2ID }))
+        let reordered = settings.voiceModeShortcutsByRemote(for: [remote2Profile, remote1Profile])
+        #expect(reordered.map(\.id) == [remote2ID, remote1ID])
+        #expect(reordered[0].shortcuts == expectedRemote2Shortcuts)
+        #expect(reordered[1].shortcuts == expectedRemote1Shortcuts)
+
+        // Clearing all voice mode shortcuts on remote 2 omits it while keeping remote 1.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .disabled, shortcut: nil),
+            for: .mute,
+            trigger: .longPress,
+            profileID: remote2ID
+        )
+        settings.removeApplicationButtonProfile(bundleID: remote2BundleID)
+        let afterRemote2Cleared = settings.voiceModeShortcutsByRemote()
+        #expect(afterRemote2Cleared.map(\.id) == [remote1ID])
+        #expect(afterRemote2Cleared[0].shortcuts == expectedRemote1Shortcuts)
+
+        // Clearing all voice mode shortcuts on remote 1 leaves the list empty.
+        settings.selectRemoteProfile(remote1ID)
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .disabled, shortcut: nil),
+            for: .home,
+            trigger: .longPress,
+            profileID: remote1ID
+        )
+        settings.removeApplicationButtonProfile(bundleID: remote1BundleID)
+        #expect(settings.voiceModeShortcutsByRemote().isEmpty)
     }
 
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {

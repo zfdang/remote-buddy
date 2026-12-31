@@ -141,7 +141,8 @@ extension OnboardingView {
             binding: settings.verifiedVoiceToolBinding,
             hidInputMode: profile.map { RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery } == true
                 ? profile?.effectiveHIDInputMode
-                : nil)
+                : nil,
+            replacedVoiceModeName: settings.replacedVoiceModeOnCompletion?.displayName(using: localization))
     }
 
     var completeContent: some View {
@@ -305,6 +306,26 @@ extension OnboardingView {
                 if let verified = summary.voiceVerified {
                     completionSummaryLine("checkmark.bubble", "onboarding.step.voiceTest",
                         value: localization.text(verified ? "onboarding.summary.passed" : "onboarding.summary.not_tested"))
+                }
+                if let replacedName = summary.replacedVoiceModeName {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.orange)
+                            .padding(.top, 1)
+                        Text(LocalizedMessage(
+                            "onboarding.summary.replace_last_voice_mode_hint",
+                            arguments: [replacedName]
+                        ).text(using: localization))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityIdentifier("onboarding.complete.replace-last-voice-mode-hint")
                 }
             }
         }

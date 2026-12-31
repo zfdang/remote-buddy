@@ -218,11 +218,6 @@ final class RemoteBuddyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDeleg
                 guard let self else { return }
                 self.model.requestedSettingsSection = .mapping
                 self.showSettings()
-            },
-            openApplicationIntegrations: { [weak self] in
-                guard let self else { return }
-                self.model.requestedSettingsSection = .applicationIntegration
-                self.showSettings()
             }
         )
         actionFeedbackWindowCoordinator.start()

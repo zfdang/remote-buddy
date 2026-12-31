@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-PER_LINE = 6
+PER_LINE = 5
 START_MARKER = '<!-- contributors:start -->'
 END_MARKER = '<!-- contributors:end -->'
 
@@ -46,7 +46,7 @@ def render_list(logins, per_line=PER_LINE):
         lines.append('  <tr>')
         for login in logins[i:i + per_line]:
             lines.append(
-                f'    <td align="center" width="120">'
+                f'    <td align="center">'
                 f'<a href="https://github.com/{login}">'
                 f'<img src="https://github.com/{login}.png?size=80" '
                 f'width="56" height="56" alt="@{login}" style="border-radius:50%;" />'

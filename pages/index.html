@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -15,7 +15,8 @@
   <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/index.en.html">
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="style.css?v=261222setup">
+  <link rel="stylesheet" href="style.css?v=261231r2">
+  <link rel="stylesheet" href="home.css?v=261231r2">
 </head>
 <body>
 <header class="nav wrap">
@@ -24,52 +25,38 @@
     <span>遥控搭子<small>Remote Buddy</small></span>
   </a>
   <nav aria-label="主导航">
-    <a href="#highlights">亮点</a>
     <a href="#how">原理</a>
-    <a href="#interface">界面</a>
-    <a href="#compatibility">支持</a>
+    <a href="#remotes">遥控器</a>
+    <a href="#keymap">按键映射</a>
+    <a href="#modes">语音集成模式</a>
     <a href="#privacy">隐私</a>
-    <span class="nav-sep" aria-hidden="true"></span>
-    <a href="device.html">设备选购</a>
+    <a href="#setup">AI 安装</a>
     <a href="faq.html">常见问答</a>
-    <a href="https://github.com/zfdang/remote-buddy">GitHub</a>
-    <span class="language-switch" aria-label="语言">
-      <b aria-current="page" title="中文">中</b>
-      <a href="index.en.html" lang="en" title="English">En</a>
-    </span>
   </nav>
+  <div class="nav-actions">
+    <a class="button secondary" href="index.en.html" lang="en" hreflang="en" aria-label="English">EN</a>
+    <a class="button primary" href="downloads/index.html">下载最新版</a>
+  </div>
 </header>
 
 <main>
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1>把语音输入，<br>放到手边。</h1>
-      <p class="lead">不用凑近笔记本麦克风，也不用反复按组合键。配一只迷你蓝牙遥控器，靠在椅背上就能语音打字、切应用、刷网页、一键发送。</p>
+      <span class="platform">开源免费 · macOS 14+ &amp; Windows 10/11</span>
+      <h1>把蓝牙遥控器，<br><span>变成手边的 AI 语音手柄。</span></h1>
+      <p class="lead">不用凑近电脑麦克风，也不必死记组合键。配一只十几元的蓝牙语音遥控器，靠在椅背上就能口述编程需求、输入文字、滚动网页，一键发送。</p>
       <div class="actions">
-        <a class="button primary" href="downloads/index.html">下载最新版</a>
-        <a class="button secondary" href="#highlights">了解亮点与场景</a>
+        <a class="button primary" href="downloads/index.html">免费下载最新版</a>
+        <a class="button secondary" href="#setup">让 AI 一步步带我装</a>
+        <a class="repo-link" href="https://github.com/zfdang/remote-buddy">GitHub ↗</a>
       </div>
-      <div class="actions">
-        <a class="text-link" href="#interface">查看软件界面</a>
-        <a class="text-link" href="device.html">选购遥控器</a>
-        <a class="text-link" href="#setup">AI 安装助手</a>
-      </div>
-      <p class="small">支持 macOS 14+ 与 Windows 10/11，开源免费，纯本地音频桥接，隐私无忧、安全可靠。</p>
+      <p class="small">免登录、零遥测，纯本地音频桥接，不上传录音与按键记录，安全透明、放心使用。</p>
     </div>
 
-    <div class="hero-art" aria-label="遥控器将声音传递给电脑的交互演示">
+    <div class="hero-art" role="group" aria-label="遥控器将声音传递给电脑的交互演示">
       <div class="remote">
-        <i class="power" aria-hidden="true"></i>
-        <button id="talk" class="talk-trigger" type="button" aria-label="按住按钮，预览语音触发效果" aria-describedby="demo-note">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="2" width="6" height="11" rx="3"/>
-            <path d="M5 10a7 7 0 0 0 14 0"/>
-            <line x1="12" y1="17" x2="12" y2="22"/>
-            <line x1="8" y1="22" x2="16" y2="22"/>
-          </svg>
-        </button>
-        <div class="dpad" aria-hidden="true"><span>＋</span></div>
-        <div class="remote-small" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img src="assets/devices/g9n9n.png" width="145" height="420" alt="Chromecast G9N9N 遥控器" draggable="false">
+        <button id="talk" class="talk-trigger" type="button" aria-label="按住按钮，预览语音触发效果" aria-describedby="demo-note"></button>
       </div>
 
       <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -77,7 +64,7 @@
       <div class="editor-card">
         <div class="editor-head">
           <span class="editor-title">本地语音桥接状态</span>
-          <span class="editor-status" id="demo-status">等待语音触发</span>
+          <span class="editor-status" id="demo-status" role="status">等待语音触发</span>
         </div>
         <div class="editor-body">
           <p class="editor-sample" id="demo-text">今天的想法，从开口说出一句话开始。</p>
@@ -85,214 +72,282 @@
         </div>
       </div>
 
-      <p class="remote-hint" id="demo-note">按住麦克风按钮预览状态</p>
+      <p class="remote-hint" id="demo-note">按住图中圈出的语音键，预览收音状态</p>
     </div>
   </section>
 
-  <section class="section-band is-soft" id="highlights" aria-labelledby="highlights-title">
+  <section class="section-band is-soft" id="how" aria-labelledby="how-title">
     <div class="wrap">
-      <div class="section-head">
-        <h2 id="highlights-title">不只是把遥控器当麦克风，<br>更是手边的效率控制器。</h2>
-        <p>面向长期口述、多应用切换与桌面高频操作设计的细节能力。</p>
-      </div>
-      <div class="highlights-grid">
-        <article class="highlight">
-          <div class="highlight-top">
-            <span class="icon-badge" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-            </span>
-            <h3>拿到嘴边低声说也清楚，短按免提或长按松手停</h3>
-          </div>
-          <p>不必对着电脑大声喊，拿到嘴边轻声讲话也能清晰收音，靠着或走动都能说。G9N9N 默认支持<strong>智能切换</strong>：轻按一下免提长段口述（可突破 60 秒限制），再按停麦；长按超过 0.7 秒松手即停。</p>
-        </article>
-        <article class="highlight">
-          <div class="highlight-top">
-            <span class="icon-badge" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10"/><path d="M7 12h6"/></svg>
-            </span>
-            <h3>切进网页自动翻页滚动，回聊天一键发送</h3>
-          </div>
-          <p>14 颗实体键支持单击、双击、长按与<strong>常用语</strong>，并可按当前应用自动切换：Safari 与 Chrome 下上下方向键滚动、左右方向键原样透传、专有键刷新或关标签；聊天时静音或确定键直接回车或 <code>Command+Return</code> 发送。</p>
-        </article>
-        <article class="highlight">
-          <div class="highlight-top">
-            <span class="icon-badge" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg>
-            </span>
-            <h3>自动定位聊天框，不抢已有光标</h3>
-          </div>
-          <p>可按需开启微信、Antigravity、ChatGPT、Claude、DeepSeek 和 WorkBuddy 集成：说话前若未点进输入区会自动聚焦对话框，已选中某文本框时则原样保留；支持各种主流输入法与离线语音工具。</p>
-        </article>
-        <article class="highlight">
-          <div class="highlight-top">
-            <span class="icon-badge" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            </span>
-            <h3>¥15 起入门、支持多遥控，零录音留存</h3>
-          </div>
-          <p>G9N9N 十几元起即可入手，支持配对多只遥控器（各自备注名称与调节 0 至 24 dB 增益）。纯本地音频解码、零遥测零历史留存、GPL-3.0-only 开源，Mac 与 Windows 都能用。</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="how-band" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="how-title">语音交给输入工具，<br>普通按键直达当前应用。</h2>
-        <p>语音与普通按键分路协作，全链路均在本地设备内存与系统公开 API 内完成。</p>
-      </div>
+      <header class="section-head">
+        <span class="kicker">整体思路 · 一图看懂原理</span>
+        <h2 id="how-title">遥控器负责收音与按键，Remote Buddy 同时处理两路信号</h2>
+        <p>遥控搭子在本机把声音送给你选择的语音输入工具，把按键送给当前应用。语音识别由输入工具完成。</p>
+      </header>
       <ol class="how-grid">
         <li class="how-step">
-          <h3><span class="how-num num">01</span>遥控器</h3>
-          <p>经蓝牙传输麦克风音频流、物理语音键触发事件与普通控制键事件。</p>
+          <span class="how-num">01 · 硬件设备</span>
+          <h3>蓝牙语音遥控器</h3>
+          <p>拿到嘴边轻声说话，声音通过蓝牙传到电脑。以 G9N9N 为例，短按一次就能免提口述，再按一次停止。长按则松手即停。</p>
+          <ul>
+            <li><span aria-hidden="true">●</span><span>通过蓝牙音频协议（ATVV）传输麦克风声音</span></li>
+            <li><span aria-hidden="true">●</span><span>蓝牙 HID 传输普通按键</span></li>
+          </ul>
         </li>
         <li class="how-step">
-          <h3><span class="how-num num">02</span>遥控搭子 (Remote Buddy)</h3>
-          <p>本地实时解码蓝牙音频流，并识别单双长按与当前前台应用预设规则。</p>
+          <span class="how-num">02 · 本地桥接</span>
+          <h3>Remote Buddy（遥控搭子）</h3>
+          <p>遥控搭子在内存里解码音频，送入系统虚拟麦克风。macOS 使用 Remote Buddy Mic，Windows 使用 VB-CABLE。按键映射随前台应用切换。</p>
+          <ul>
+            <li><span aria-hidden="true">→</span><span>本地处理音频，不保存录音</span></li>
+            <li><span aria-hidden="true">→</span><span>识别单击、双击和长按</span></li>
+          </ul>
         </li>
         <li class="how-step">
-          <h3><span class="how-num num">03</span>输入工具与当前应用</h3>
-          <p>由输入工具转写上屏文字，普通按键向目标应用直接发送快捷键、滚动或常用语。</p>
+          <span class="how-num">03 · 输入与办公应用</span>
+          <h3>语音输入工具与前台应用</h3>
+          <p>用豆包、微信输入法或 Chatterfly 转写语音，也可以用 Voice Buddy 离线输入。遥控器上的其他按键可以直接操作浏览器、编辑器和聊天应用。</p>
+          <ul>
+            <li><span aria-hidden="true">✓</span><span>最多配置五种语音集成模式</span></li>
+            <li><span aria-hidden="true">✓</span><span>翻页、插入常用语、一键发送</span></li>
+          </ul>
         </li>
       </ol>
     </div>
   </section>
 
-  <section class="section-band is-soft" id="setup" aria-labelledby="setup-title">
-    <div class="wrap setup-grid">
-      <div>
-        <h2 id="setup-title">让 AI 一步步带你安装</h2>
-        <p>把这段话发给你常用的 AI 助手。它会先核对版本，再根据你的电脑和遥控器，带你完成安装、配对和语音测试。</p>
-        <p><a class="text-link" href="AI-GUIDE.md">查看安装指南</a> · <a class="text-link" href="AI-GUIDE.md" download>下载指南文件</a></p>
-        <p class="small">如果助手打不开链接，下载指南后直接发给它即可。</p>
+  <section class="section-band" id="remotes" aria-labelledby="remotes-title">
+    <div class="wrap" id="compatibility">
+      <header class="section-head">
+        <span class="kicker">重点一 · 兼容遥控器推荐</span>
+        <h2 id="remotes-title">纯软件方案，自备兼容的蓝牙遥控器即可使用</h2>
+        <p>遥控搭子本身不提供硬件，也不负责遥控器的销售与售后。下方展示的是几款当前推荐的常用型号，支持列表仍在持续增加。选中一款可查看选购与使用建议。</p>
+      </header>
+      <div class="choices devices">
+        <div class="options">
+          <button type="button" aria-controls="g9n9n-tip">
+            <img src="assets/devices/g9n9n.png" width="145" height="420" loading="lazy" alt="">
+            <strong>Chromecast G9N9N</strong><span>轻巧便携 · 约 ¥15 起</span>
+          </button>
+          <button type="button" aria-controls="g10s-tip">
+            <img src="assets/devices/g10s.png" width="132" height="420" loading="lazy" alt="">
+            <strong>G10S Pro BT</strong><span>背光按键 · 空中飞鼠</span>
+          </button>
+          <button type="button" aria-controls="xiaomi-tip">
+            <img src="assets/devices/xiaomi.png" width="107" height="420" loading="lazy" alt="">
+            <strong>小米遥控器 2 / 2 Pro</strong><span>金属机身 · 电视布局</span>
+          </button>
+          <button type="button" aria-controls="t1-tip">
+            <img src="assets/devices/t1.png" width="279" height="420" loading="lazy" alt="">
+            <strong>T1 飞鼠键盘</strong><span>双面设计 · 实体键盘</span>
+          </button>
+        </div>
+        <div class="surface">
+          <div aria-live="polite">
+            <div id="g9n9n-tip"><h3>Chromecast G9N9N</h3><p>适合日常口述。轻按一次开始免提收音，再按一次停止。按住超过 0.7 秒，松手即停。</p></div>
+            <div id="g10s-tip"><h3>G10S Pro BT</h3><p>适合远距离控制鼠标。选购时确认型号同时带有 Pro 和 BT。开启飞鼠后，确定键变成鼠标左键。</p></div>
+            <div id="xiaomi-tip"><h3>小米遥控器 2 / 2 Pro</h3><p>喜欢传统电视按键布局可以选这款。购买前请对照选购指南核实蓝牙型号和按键布局。</p></div>
+            <div id="t1-tip"><h3>T1 飞鼠键盘</h3><p>适合在口述中补充英文、数字或符号。翻到背面就能用迷你键盘修改文字。</p></div>
+          </div>
+        </div>
       </div>
+      <a class="text-link guide" href="device.html">查看完整兼容列表、实拍与选购指南 →</a>
+    </div>
+  </section>
+
+  <section class="section-band is-soft" id="keymap" aria-labelledby="keymap-title">
+    <div class="wrap" id="highlights">
+      <header class="section-head">
+        <span class="kicker">重点二 · 全局映射与应用专属映射</span>
+        <h2 id="keymap-title">先设全局映射，再为单个应用调整按键</h2>
+        <p>每个应用都可以单独设置按键的单击、双击和长按动作。切到该应用时，专属映射自动生效，未单独设置的手势沿用全局映射。以下以 G9N9N 为例。</p>
+      </header>
+      <div class="choices apps">
+        <div class="options">
+          <button type="button" aria-controls="global">全局映射</button>
+          <button type="button" aria-controls="chrome">Chrome</button>
+          <button type="button" aria-controls="chatgpt">ChatGPT</button>
+          <button type="button" aria-controls="wechat">微信</button>
+        </div>
+        <div aria-live="polite">
+        <div class="surface split" id="global">
+          <div>
+            <span class="scenario">全局映射</span>
+            <h3>先设置各个应用通用的动作</h3>
+            <p>例如，单击 YouTube 键切到上一曲，单击 Netflix 键切到下一曲。长按主页键可以循环切换语音集成模式。</p>
+            <p class="focus-tip">选择上方任一应用，看看同一个按键的动作有哪些变化。</p>
+          </div>
+          <dl>
+            <div><dt>YouTube 键 · 单击</dt><dd>上一曲</dd></div>
+            <div><dt>Netflix 键 · 单击</dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击</dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按</dt><dd>循环切换语音集成模式</dd></div>
+          </dl>
+        </div>
+        <div class="surface split" id="chrome">
+          <div>
+            <span class="scenario">Chrome 专属映射</span>
+            <h3>用两个影音键切换标签页</h3>
+            <p>Chrome 在前台时，单击 YouTube 键和 Netflix 键可以切换标签页。长按这两个键则分别刷新页面和关闭标签页。</p>
+            <p class="focus-tip">静音键单击和主页键长按都沿用全局映射。</p>
+          </div>
+          <dl>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>上一个标签页</dd></div>
+            <div><dt>Netflix 键 · 单击<small>应用专属</small></dt><dd>下一个标签页</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
+          </dl>
+        </div>
+        <div class="surface split" id="chatgpt">
+          <div>
+            <span class="scenario">ChatGPT 自定义示例</span>
+            <h3>一键插入常用提示词</h3>
+            <p>为 ChatGPT 单独设置 YouTube 键来插入提示词，检查内容后再按静音键发送。</p>
+            <p class="focus-tip">只改了 YouTube 键的单击动作，其他三个动作沿用全局映射。</p>
+          </div>
+          <dl>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「请补充单元测试」</dd></div>
+            <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
+          </dl>
+        </div>
+        <div class="surface split" id="wechat">
+          <div>
+            <span class="scenario">微信自定义示例</span>
+            <h3>常用回复，按一下就能输入</h3>
+            <p>把微信里常用的回复绑定到 YouTube 键。同一个键在微信里输入回复，在 ChatGPT 里插入提示词。</p>
+            <p class="focus-tip">启用微信的自动聚焦后，语音输入前可以自动定位聊天框。</p>
+          </div>
+          <dl>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「收到，谢谢！」</dd></div>
+            <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音集成模式</dd></div>
+          </dl>
+        </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band" id="modes" aria-labelledby="modes-title">
+    <div class="wrap">
+      <header class="section-head">
+        <span class="kicker">重点三 · 语音集成模式</span>
+        <h2 id="modes-title">最多 5 种语音集成模式，一键切换</h2>
+        <p>同一个语音工具可以配置多个语音集成模式。以 macOS 为例，给 Chatterfly 的语音输入、指令和翻译分别绑定快捷键，就能用遥控器直接切换或依次循环。</p>
+      </header>
+      <div class="choices modes">
+        <div class="options">
+          <button type="button" aria-controls="mode-1"><span>01</span>豆包输入法</button>
+          <button type="button" aria-controls="mode-2"><span>02</span>Voice Buddy</button>
+          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly 语音输入</button>
+          <button type="button" aria-controls="mode-4"><span>04</span>Chatterfly 指令</button>
+          <button type="button" aria-controls="mode-5"><span>05</span>Chatterfly 翻译</button>
+        </div>
+        <div class="surface split">
+          <div aria-live="polite">
+            <div id="mode-1"><h3>豆包输入法</h3><p>用豆包输入法口述长段文字，让输入法处理断句和标点。</p></div>
+            <div id="mode-2"><h3>Voice Buddy</h3><p>在搭载 Apple 芯片的 Mac 上，用 Voice Buddy 离线转写和润色，语音与文字留在本机。</p></div>
+            <div id="mode-3">
+              <h3>Chatterfly · 语音输入</h3>
+              <p>说出「明天下午三点开会」，Chatterfly 将这句话转成文字，填入当前输入框。</p>
+              <p>快捷键示例 <code>Ctrl + Shift + V</code></p>
+            </div>
+            <div id="mode-4">
+              <h3>Chatterfly · 指令</h3>
+              <p>选中「明天下午三点开会」，说「改成征求意见的语气」，得到「明天下午三点开会，大家方便吗？」</p>
+              <p>快捷键示例 <code>Ctrl + Shift + C</code></p>
+            </div>
+            <div id="mode-5">
+              <h3>Chatterfly · 翻译</h3>
+              <p>将目标语言设为英语，说「明天下午三点开会，大家方便吗？」，得到 “Does 3 PM tomorrow work for everyone?”</p>
+              <p>快捷键示例 <code>Ctrl + Shift + T</code></p>
+            </div>
+          </div>
+          <button type="button" class="button primary" id="cycle" hidden>↻ 循环切换语音集成模式</button>
+        </div>
+      </div>
+      <a class="text-link guide" href="faq.html#chatterfly-multi-mode">如何在 macOS 上配置 Chatterfly 的三种语音集成模式 →</a>
+      <div class="tools">
+        <span><a href="https://z.weixin.qq.com/">微信输入法</a></span>
+        <span><a href="https://shurufa.doubao.com/">豆包输入法</a></span>
+        <span><a href="https://chatterfly.tencent.com/">腾讯 Chatterfly</a></span>
+        <span><a href="https://myvoicebuddy.com/">Voice Buddy（语音搭子）</a></span>
+        <span><a href="https://bug.youdao.com/">网易叭哥说</a></span>
+        <span>Typeless</span>
+        <span>Wispr Flow</span>
+        <span>macOS 听写</span>
+        <span>其他工具</span>
+      </div>
+      <p>优先使用自动选麦，按设置向导配置语音快捷键并试说一句。可用工具因平台而异。</p>
+    </div>
+  </section>
+
+  <section class="section-band is-soft" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">隐私与开源</span>
+        <h2 id="privacy-title">本地处理，零遥测，不保存录音或转写历史</h2>
+      </div>
+      <div class="privacy-cards">
+        <article class="privacy-card">
+          <span class="principle">01 · 不留存数据</span>
+          <h3>本地处理音频</h3>
+          <p>遥控搭子在本机内存中解码蓝牙音频，送入虚拟麦克风。它不保存录音或转写历史。</p>
+        </article>
+        <article class="privacy-card">
+          <span class="principle">02 · 零遥测统计</span>
+          <h3>零遥测</h3>
+          <p>遥控搭子不收集使用统计，不上传按键记录，也没有内置第三方分析 SDK。</p>
+        </article>
+        <article class="privacy-card">
+          <span class="principle">03 · 完全开源</span>
+          <h3>主程序与 macOS 虚拟麦克风驱动开源</h3>
+          <p>遥控搭子采用 GPL-3.0-only 许可。查看 <a class="text-link" href="https://github.com/zfdang/remote-buddy">macOS</a> 和 <a class="text-link" href="https://github.com/zfdang/remote-buddy-windows">Windows</a> 源码。</p>
+          <div class="privacy-badge">
+            <a href="https://macnative.io/apps/remote-buddy?utm_source=macnative-badge&utm_medium=referral" target="_blank" rel="noopener"><img src="https://macnative.io/badge?kind=listed&theme=default&slug=remote-buddy&small=1" alt="Listed on MacNative" width="168" height="44"></a>
+          </div>
+        </article>
+        <article class="privacy-card">
+          <span class="principle">04 · 支持离线转写</span>
+          <h3>可选全程离线转写</h3>
+          <p>语音交给输入工具后，由它决定是否联网转写。在 Apple Silicon Mac 上可使用 <a class="text-link" href="https://myvoicebuddy.com/">Voice Buddy</a> 离线转写。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band" id="setup" aria-labelledby="setup-title">
+    <div class="wrap">
       <div class="setup-message">
-        <label for="setup-prompt">发给 AI 助手的消息</label>
-        <textarea id="setup-prompt" rows="11" readonly>请帮我配置遥控搭子（Remote Buddy）。先完整阅读官方指南
+        <header>
+          <div>
+            <span class="kicker">轻松上手 · AI 安装助手</span>
+            <h2 id="setup-title">把这段话发给你的 AI 助手，一步步带你装好</h2>
+          </div>
+          <button class="button primary" id="copy-setup" type="button" hidden
+            data-copied="已复制，粘贴到 AI 对话中即可。"
+            data-manual="请手动复制上方选中的文字。">一键复制提示词</button>
+        </header>
+        <span id="setup-status" role="status"></span>
+        <textarea id="setup-prompt" rows="9" aria-labelledby="setup-title" readonly>请帮我配置遥控搭子（Remote Buddy）。先完整阅读官方指南
 https://remote.zfdang.com/AI-GUIDE.md
 若打不开，请我提供文件，不要猜测。
 
 先报出指南中的 macOS 和 Windows 版本号，确认我的系统、芯片和遥控器型号，再按需指导安装、配对、语音测试或配键。每次只给一个可验证的步骤，等我反馈。
 
 权限和管理员确认由我操作。不要收集或上传按键记录、语音、日志、完整配置或个人路径。</textarea>
-        <div class="actions">
-          <button class="button primary" id="copy-setup" type="button" hidden
-            data-copied="已复制，粘贴到 AI 对话中即可。"
-            data-manual="请手动复制上方选中的文字。">一键复制</button>
-          <span class="small" id="setup-status" role="status"></span>
+        <div class="setup-links">
+          <a href="AI-GUIDE.md">查看安装指南 ↗</a>
+          <a href="AI-GUIDE.md" download>下载指南文件 ↓</a>
+          <a href="faq.html">常见问答 ↗</a>
+          <span>macOS 安装包未签名、未公证，安装驱动需要管理员授权。如遇拦截，请查看「系统设置 → 隐私与安全性」。</span>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section-band" id="interface" aria-labelledby="interface-title">
-    <div class="wrap">
-      <div class="interface-head">
-        <h2 id="interface-title">软件界面</h2>
-        <div class="gallery-tabs" role="tablist" aria-label="界面展示分类">
-          <button id="gallery-tab-settings" class="category-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="gallery-panel" data-track="settings">应用设置 (8)</button>
-          <button id="gallery-tab-wizard" class="category-btn" type="button" role="tab" aria-selected="false" aria-controls="gallery-panel" data-track="wizard">设置向导 (8)</button>
-        </div>
-      </div>
-      <div class="gallery-stage-wrap" id="gallery-panel" role="tabpanel" aria-labelledby="gallery-tab-settings">
-        <button class="stage-nav stage-prev" type="button" aria-label="上一张界面截图">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <div class="gallery-stage" id="gallery-stage" tabindex="0" role="region" aria-label="界面展示舞台">
-          <div class="stage-slide slide-active" role="group" aria-label="通用设置 (1/8)">
-            <img src="assets/screenshots/general-zh.jpg?v=261230screens" alt="Remote Buddy 通用设置界面：三项状态概览、向导入口与分组偏好" width="1380" height="1044" loading="eager">
-          </div>
-        </div>
-        <button class="stage-nav stage-next" type="button" aria-label="下一张界面截图">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-      </div>
-      <div class="gallery-indicators" id="gallery-indicators" role="group" aria-label="截图快速选择"></div>
-    </div>
-    <dialog id="gallery-lightbox" class="lightbox" closedby="any" aria-label="高清截图查看">
-      <div class="lightbox-panel">
-        <div class="lightbox-head">
-          <span class="slide-title" id="lightbox-title">界面预览</span>
-          <button class="lightbox-close" type="button" aria-label="关闭">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-        <img id="lightbox-img" src="assets/screenshots/general-zh.jpg?v=261230screens" alt="界面大图预览" width="1380" height="1044">
-      </div>
-    </dialog>
-  </section>
-
-  <section class="section-band is-soft" id="compatibility" aria-labelledby="compat-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="compat-title">看看支持哪些遥控器与输入工具。</h2>
-      </div>
-      <div class="compat-grid">
-        <article>
-          <h3>遥控器</h3>
-          <div class="tools hardware">
-            <span>Chromecast Voice Remote（G9N9N）</span>
-            <span>G10S Pro BT 语音飞鼠遥控器</span>
-            <span>T1 飞鼠键盘语音遥控器</span>
-            <span>小米蓝牙遥控器 2 / 2 Pro</span>
-            <span>Google TV Streamer Voice Remote（GY3LE）</span>
-            <span>Apple Siri Remote</span>
-          </div>
-          <p>日常语音首选 <strong>Chromecast G9N9N</strong>（约 ¥15 起，点按免提与长按双模式）；需要更多按键且国内外易购选 <strong>G10S Pro BT</strong>（约 ¥20–¥50，做工不错、弧面背壳握感舒适，16 键背光与 6 轴飞鼠、点按突破 60 秒，须认准同时带 Pro 和 BT）；需要迷你键盘选 <strong>T1 飞鼠键盘遥控器</strong>；偏好金属质感再看 <strong>小米遥控器 2 / 2 Pro</strong>。GY3LE 与 Siri Remote 已列入后续支持计划。</p>
-          <a class="text-link" href="device.html">查看各型号支持与选购指南</a>
-        </article>
-
-        <article>
-          <h3>输入工具</h3>
-          <div class="tools">
-            <span><a href="https://z.weixin.qq.com/">微信输入法</a></span>
-            <span><a href="https://shurufa.doubao.com/">豆包输入法</a></span>
-            <span><a href="https://chatterfly.tencent.com/">腾讯 Chatterfly</a></span>
-            <span><a href="https://myvoicebuddy.com/">Voice Buddy（语音搭子）</a></span>
-            <span><a href="https://bug.youdao.com/">网易叭哥说</a></span>
-            <span>Typeless</span>
-            <span>Wispr Flow</span>
-            <span>macOS 听写</span>
-            <span>其他工具</span>
-          </div>
-          <p>支持系统输入法与全局快捷键语音工具：麦克风优先自动选择，没有自动选项时选 <code>Remote Buddy Mic</code>。按向导配置语音热键与触发模式（按住或点按），再实际试说一句确认。</p>
-          <p class="muted">输入工具需支持选择麦克风并配置语音快捷键。具体设置随工具版本而异，请通过向导试说确认。</p>
-          <div class="companion-box">
-            <div class="companion-head">
-              <span class="companion-badge">同系列自研工具</span>
-              <strong class="companion-name">Voice Buddy（语音搭子）</strong>
-            </div>
-            <p>基于 Apple Silicon 的 100% 本地离线 AI 语音输入与文本润色工具，声音与文字全程不上传云端。支持按住说话与点按切换，配合自动选麦（或 <code>Remote Buddy Mic</code>）和语音快捷键开箱即用。</p>
-            <a class="text-link" href="https://myvoicebuddy.com/">了解并下载 Voice Buddy</a>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section-band" id="privacy" aria-labelledby="privacy-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="privacy-title">完全开源、纯本地运行，绝不留存你的任何声音或文字。</h2>
-      </div>
-      <div class="privacy-cards">
-        <article class="privacy-card is-safe">
-          <h3>关于遥控搭子（Remote Buddy）本身</h3>
-          <p><strong>不保存录音与文字：</strong>所有蓝牙语音仅在本地内存实时解码并送入虚拟麦克风，软件本身不做语音识别，也不记录录音文件或转录文本历史。</p>
-          <p><strong>零遥测与开源可审计：</strong>不采集使用统计、不植入第三方分析 SDK，主程序与内嵌 <code>Remote Buddy Mic</code> 虚拟麦克风驱动均以 GPL-3.0-only 开源，仅使用 macOS 公开系统接口与辅助功能权限。</p>
-          <div class="privacy-badge">
-            <a href="https://macnative.io/apps/remote-buddy?utm_source=macnative-badge&utm_medium=referral" target="_blank" rel="noopener"><img src="https://macnative.io/badge?kind=listed&theme=default&slug=remote-buddy&small=1" alt="Listed on MacNative" width="168" height="44" /></a>
-          </div>
-        </article>
-        <article class="privacy-card is-boundary">
-          <h3>关于你选择的输入法与语音工具（独立边界）</h3>
-          <p>语音经 <code>Remote Buddy Mic</code> 交给输入工具后，识别与文本上屏由该工具独立完成。若希望整条链路始终保持在本地设备内，可搭配 100% 本地离线运行的 <a class="text-link" href="https://myvoicebuddy.com/">Voice Buddy（语音搭子）</a>。</p>
-          <p><strong>安装与签名说明：</strong>安装包内含 <code>Remote Buddy Mic</code> 虚拟驱动，首次安装或驱动更新需管理员授权；PKG 安装包当前尚未经过 Apple Developer ID 公证，首次安装若被系统拦阻，可在 macOS「系统设置」的「隐私与安全性」中点击允许打开。</p>
-        </article>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer class="wrap">
@@ -310,7 +365,8 @@ https://remote.zfdang.com/AI-GUIDE.md
     <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
   </div>
 </footer>
+<script src="home.js?v=261231r2"></script>
 <script src="setup.js?v=261222setup"></script>
-<script src="demo.js?v=261230screens"></script>
+<script src="demo.js?v=261231r2"></script>
 </body>
 </html>

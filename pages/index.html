@@ -16,7 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
   <link rel="stylesheet" href="style.css?v=261231c">
-  <link rel="stylesheet" href="home.css?v=261231b">
+  <link rel="stylesheet" href="home.css?v=261231d">
 </head>
 <body>
 <header class="nav wrap">
@@ -171,56 +171,71 @@
   <section class="section-band is-soft" id="keymap" aria-labelledby="keymap-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">重点二 · 按应用自动切换按键映射</span>
-        <h2 id="keymap-title">同一颗按键，在不同 App 里自动变身</h2>
-        <p>为单击、双击和长按设置不同动作。切换下方应用标签，看看同一只 G9N9N 在三种场景下的配置示例。</p>
+        <span class="kicker">重点二 · 全局映射与应用专属映射</span>
+        <h2 id="keymap-title">先设全局映射，再为单个应用调整按键</h2>
+        <p>每个应用都可以单独设置按键的单击、双击和长按动作。切到该应用时，专属映射自动生效，未单独设置的手势沿用全局映射。以下以 G9N9N 为例。</p>
       </header>
       <div class="choices apps" id="highlights">
         <div class="options">
-          <button type="button" aria-controls="browser">Chrome / Safari 浏览器</button>
-          <button type="button" aria-controls="coding">ChatGPT / Claude / AI IDE</button>
-          <button type="button" aria-controls="chat">微信 / 飞书 / Slack 聊天</button>
+          <button type="button" aria-controls="global">全局映射</button>
+          <button type="button" aria-controls="chrome">Chrome</button>
+          <button type="button" aria-controls="chatgpt">ChatGPT</button>
+          <button type="button" aria-controls="wechat">微信</button>
         </div>
-        <div class="surface split" id="browser">
+        <div class="surface split" id="global">
           <div>
-            <span class="scenario">网页浏览</span>
-            <h3>浏览文档与长文，手不离遥控器</h3>
-            <p>切到浏览器后，用方向键平滑滚动页面。两个专有键可以刷新网页或关闭标签页。</p>
-            <p class="focus-tip"><strong>智能聚焦聊天框</strong>　启用后，微信、ChatGPT、Claude 等应用可自动定位聊天框。已有输入光标时保留原位置。</p>
+            <span class="scenario">全局映射</span>
+            <h3>先设置各个应用通用的动作</h3>
+            <p>例如，单击 YouTube 键切到上一曲，单击 Netflix 键切到下一曲。长按主页键可以循环切换语音模式。</p>
+            <p class="focus-tip">选择上方任一应用，看看同一个按键的动作有哪些变化。</p>
           </div>
           <dl>
-            <div><dt>方向键 上 / 下</dt><dd>平滑向上 / 向下滚动</dd></div>
-            <div><dt>方向键 左 / 右</dt><dd>原样透传，快进或切换选项</dd></div>
-            <div><dt>专有键（YouTube）</dt><dd>刷新当前网页（⌘R / F5）</dd></div>
-            <div><dt>专有键（Netflix）</dt><dd>关闭当前标签页（⌘W / Ctrl+W）</dd></div>
+            <div><dt>YouTube 键 · 单击</dt><dd>上一曲</dd></div>
+            <div><dt>Netflix 键 · 单击</dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击</dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按</dt><dd>循环切换语音模式</dd></div>
           </dl>
         </div>
-        <div class="surface split" id="coding">
+        <div class="surface split" id="chrome">
           <div>
-            <span class="scenario">语音编程</span>
-            <h3>说出需求，按确定键发送</h3>
-            <p>口述需求后，双击静音键插入常用提示词，检查内容再发送。</p>
-            <p class="focus-tip"><strong>智能聚焦聊天框</strong>　启用后，微信、ChatGPT、Claude 等应用可自动定位聊天框。已有输入光标时保留原位置。</p>
+            <span class="scenario">Chrome 专属映射</span>
+            <h3>用两个影音键切换标签页</h3>
+            <p>Chrome 在前台时，单击 YouTube 键和 Netflix 键可以切换标签页。长按这两个键则分别刷新页面和关闭标签页。</p>
+            <p class="focus-tip">静音键单击和主页键长按都沿用全局映射。</p>
           </div>
           <dl>
-            <div><dt>语音键</dt><dd>聚焦输入框并开始口述</dd></div>
-            <div><dt>确定键</dt><dd>发送提示词（回车）</dd></div>
-            <div><dt>返回键</dt><dd>关闭弹窗（Esc）</dd></div>
-            <div><dt>静音键 · 双击</dt><dd>插入「请补充单元测试」</dd></div>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>上一个标签页</dd></div>
+            <div><dt>Netflix 键 · 单击<small>应用专属</small></dt><dd>下一个标签页</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
           </dl>
         </div>
-        <div class="surface split" id="chat">
+        <div class="surface split" id="chatgpt">
           <div>
-            <span class="scenario">即时沟通</span>
-            <h3>语音回复，常用语随手可用</h3>
-            <p>把常用回复绑定到顺手的按键。根据聊天应用的设置，分别为换行和发送指定快捷键。</p>
-            <p class="focus-tip"><strong>智能聚焦聊天框</strong>　启用后，微信、ChatGPT、Claude 等应用可自动定位聊天框。已有输入光标时保留原位置。</p>
+            <span class="scenario">ChatGPT 自定义示例</span>
+            <h3>一键插入常用提示词</h3>
+            <p>为 ChatGPT 单独设置 YouTube 键来插入提示词，检查内容后再按静音键发送。</p>
+            <p class="focus-tip">只改了 YouTube 键的单击动作，其他三个动作沿用全局映射。</p>
           </div>
           <dl>
-            <div><dt>语音键</dt><dd>口述回复</dd></div>
-            <div><dt>确定键</dt><dd>发送消息</dd></div>
-            <div><dt>确定键 · 长按</dt><dd>插入换行</dd></div>
-            <div><dt>静音键 · 双击</dt><dd>插入「收到，谢谢！」</dd></div>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「请补充单元测试」</dd></div>
+            <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
+          </dl>
+        </div>
+        <div class="surface split" id="wechat">
+          <div>
+            <span class="scenario">微信自定义示例</span>
+            <h3>常用回复，按一下就能输入</h3>
+            <p>把微信里常用的回复绑定到 YouTube 键。同一个键在微信里输入回复，在 ChatGPT 里插入提示词。</p>
+            <p class="focus-tip">启用微信的自动聚焦后，语音输入前可以自动定位聊天框。</p>
+          </div>
+          <dl>
+            <div><dt>YouTube 键 · 单击<small>应用专属</small></dt><dd>插入「收到，谢谢！」</dd></div>
+            <div><dt>Netflix 键 · 单击<small>沿用全局</small></dt><dd>下一曲</dd></div>
+            <div><dt>静音键 · 单击<small>沿用全局</small></dt><dd>回车</dd></div>
+            <div><dt>主页键 · 长按<small>沿用全局</small></dt><dd>循环切换语音模式</dd></div>
           </dl>
         </div>
       </div>

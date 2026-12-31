@@ -16,7 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/">
   <link rel="icon" href="assets/app-icon.png">
   <link rel="stylesheet" href="style.css?v=261231c">
-  <link rel="stylesheet" href="home.css?v=261231b">
+  <link rel="stylesheet" href="home.css?v=261231d">
 </head>
 <body>
 <header class="nav wrap">
@@ -171,56 +171,71 @@
   <section class="section-band is-soft" id="keymap" aria-labelledby="keymap-title">
     <div class="wrap">
       <header class="section-head">
-        <span class="kicker">02 · App-specific mappings</span>
-        <h2 id="keymap-title">One button, a different action in each app</h2>
-        <p>Assign actions to taps, double taps and long presses. Switch between these example G9N9N profiles to compare the same remote across apps.</p>
+        <span class="kicker">02 · Global and app-specific mappings</span>
+        <h2 id="keymap-title">Set global actions, then customize each app</h2>
+        <p>Customize taps, double taps and long presses for each app. When that app is active, its settings take effect. All other gestures keep their global actions. Try these G9N9N examples.</p>
       </header>
       <div class="choices apps" id="highlights">
         <div class="options">
-          <button type="button" aria-controls="browser">Chrome / Safari</button>
-          <button type="button" aria-controls="coding">ChatGPT / Claude / AI IDE</button>
-          <button type="button" aria-controls="chat">WeChat / Lark / Slack</button>
+          <button type="button" aria-controls="global">Global</button>
+          <button type="button" aria-controls="chrome">Chrome</button>
+          <button type="button" aria-controls="chatgpt">ChatGPT</button>
+          <button type="button" aria-controls="wechat">WeChat</button>
         </div>
-        <div class="surface split" id="browser">
+        <div class="surface split" id="global">
           <div>
-            <span class="scenario">Web browsing</span>
-            <h3>Read long articles from your chair</h3>
-            <p>Use the directional pad to scroll and the two app buttons to reload a page or close a tab.</p>
-            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+            <span class="scenario">Global mappings</span>
+            <h3>Start with actions that work across apps</h3>
+            <p>Tap YouTube or Netflix to skip tracks. Hold Home to cycle through your voice modes.</p>
+            <p class="focus-tip">Select an app above to see which actions change.</p>
           </div>
           <dl>
-            <div><dt>D-pad up / down</dt><dd>Scroll up or down</dd></div>
-            <div><dt>D-pad left / right</dt><dd>Pass through for seeking or navigation</dd></div>
-            <div><dt>YouTube button</dt><dd>Reload page (⌘R / F5)</dd></div>
-            <div><dt>Netflix button</dt><dd>Close tab (⌘W / Ctrl+W)</dd></div>
+            <div><dt>YouTube · Tap</dt><dd>Previous track</dd></div>
+            <div><dt>Netflix · Tap</dt><dd>Next track</dd></div>
+            <div><dt>Mute · Tap</dt><dd>Enter</dd></div>
+            <div><dt>Home · Hold</dt><dd>Cycle voice modes</dd></div>
           </dl>
         </div>
-        <div class="surface split" id="coding">
+        <div class="surface split" id="chrome">
           <div>
-            <span class="scenario">Voice coding</span>
-            <h3>Speak your request and press OK</h3>
-            <p>Dictate the task, double-tap Mute to insert a saved instruction, then review and send.</p>
-            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+            <span class="scenario">Chrome mappings</span>
+            <h3>Switch tabs with the media buttons</h3>
+            <p>With Chrome active, tap YouTube or Netflix to switch tabs. Hold YouTube to reload the page or Netflix to close the tab.</p>
+            <p class="focus-tip">Tapping Mute and holding Home still use the global actions.</p>
           </div>
           <dl>
-            <div><dt>Voice button</dt><dd>Focus the composer and dictate</dd></div>
-            <div><dt>OK</dt><dd>Submit prompt (Enter)</dd></div>
-            <div><dt>Back</dt><dd>Dismiss dialog (Esc)</dd></div>
-            <div><dt>Double-tap Mute</dt><dd>Insert “Please add unit tests”</dd></div>
+            <div><dt>YouTube · Tap<small>App-specific</small></dt><dd>Previous tab</dd></div>
+            <div><dt>Netflix · Tap<small>App-specific</small></dt><dd>Next tab</dd></div>
+            <div><dt>Mute · Tap<small>Global</small></dt><dd>Enter</dd></div>
+            <div><dt>Home · Hold<small>Global</small></dt><dd>Cycle voice modes</dd></div>
           </dl>
         </div>
-        <div class="surface split" id="chat">
+        <div class="surface split" id="chatgpt">
           <div>
-            <span class="scenario">Messaging</span>
-            <h3>Reply with your voice or a saved phrase</h3>
-            <p>Map frequent replies to a spare button. Match the send and line break shortcuts to your chat settings.</p>
-            <p class="focus-tip"><strong>Auto-focus</strong>　Enable it in supported apps such as WeChat, ChatGPT and Claude to find the chat box without moving an existing text cursor.</p>
+            <span class="scenario">Custom ChatGPT example</span>
+            <h3>Insert a saved prompt</h3>
+            <p>Assign a saved prompt to YouTube in ChatGPT. Review it, then tap Mute to send it.</p>
+            <p class="focus-tip">Only the YouTube tap changes. The other three gestures keep their global actions.</p>
           </div>
           <dl>
-            <div><dt>Voice button</dt><dd>Dictate a reply</dd></div>
-            <div><dt>OK</dt><dd>Send message</dd></div>
-            <div><dt>Hold OK</dt><dd>Insert line break</dd></div>
-            <div><dt>Double-tap Mute</dt><dd>Insert “Got it, thanks!”</dd></div>
+            <div><dt>YouTube · Tap<small>App-specific</small></dt><dd>Insert “Please add unit tests”</dd></div>
+            <div><dt>Netflix · Tap<small>Global</small></dt><dd>Next track</dd></div>
+            <div><dt>Mute · Tap<small>Global</small></dt><dd>Enter</dd></div>
+            <div><dt>Home · Hold<small>Global</small></dt><dd>Cycle voice modes</dd></div>
+          </dl>
+        </div>
+        <div class="surface split" id="wechat">
+          <div>
+            <span class="scenario">Custom WeChat example</span>
+            <h3>Insert a quick reply</h3>
+            <p>Assign a quick reply to YouTube in WeChat. The same button still inserts your prompt in ChatGPT.</p>
+            <p class="focus-tip">Enable auto-focus for WeChat to locate the chat box before dictating.</p>
+          </div>
+          <dl>
+            <div><dt>YouTube · Tap<small>App-specific</small></dt><dd>Insert “Got it, thanks!”</dd></div>
+            <div><dt>Netflix · Tap<small>Global</small></dt><dd>Next track</dd></div>
+            <div><dt>Mute · Tap<small>Global</small></dt><dd>Enter</dd></div>
+            <div><dt>Home · Hold<small>Global</small></dt><dd>Cycle voice modes</dd></div>
           </dl>
         </div>
       </div>

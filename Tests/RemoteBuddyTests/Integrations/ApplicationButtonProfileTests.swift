@@ -924,9 +924,10 @@ struct ApplicationButtonProfileTests {
         }
     }
 
-    @Test func onnKeepsReturnOnOKWhenMuteIsCustomizedBeforeSeeding() {
+    @Test(arguments: [ButtonAction.volumeMute, .returnKey])
+    func onnKeepsReturnOnOKWhenMuteCannotSendBeforeSeeding(mute: ButtonAction) {
         var bindings = AppSettings.defaultMappings(for: .onnVoiceRemote).parsedButtonBindings
-        bindings[.mute] = .volumeMute
+        bindings[.mute] = mute
         var profile = RemoteDeviceProfile(
             model: .onnVoiceRemote,
             bluetoothIdentifier: UUID(),

@@ -19,16 +19,16 @@ struct MappingStorageConsistencyTests {
         settings.setBaseBinding(.init(action: .commandPaste, shortcut: nil), for: .right, trigger: .singleClick, profileID: second)
         let restored = AppSettings(defaults: values)
         for trigger in ButtonTrigger.allCases {
-            #expect(restored.configuredAction(for: .right, trigger: trigger, profileID: first).action == .commandCopy)
-            #expect(restored.configuredAction(for: .left, trigger: trigger, profileID: first).action == .escape)
+            #expect(restored.configuredAction(for: .right, trigger: trigger, profileID: first, applicationScope: .disabled).action == .commandCopy)
+            #expect(restored.configuredAction(for: .left, trigger: trigger, profileID: first, applicationScope: .disabled).action == .escape)
         }
         restored.selectRemoteProfile(first)
         restored.resetBindings()
-        #expect(restored.action(for: .right, profileID: second) == .commandPaste)
+        #expect(restored.action(for: .right, profileID: second, applicationScope: .disabled) == .commandPaste)
         #expect(restored.action(for: .right) == .arrowRight)
         let final = AppSettings(defaults: values)
         #expect(final.action(for: .right) == .arrowRight)
-        #expect(final.action(for: .right, profileID: second) == .commandPaste)
+        #expect(final.action(for: .right, profileID: second, applicationScope: .disabled) == .commandPaste)
     }
 
     @Test(arguments: ButtonTrigger.allCases)
@@ -52,20 +52,20 @@ struct MappingStorageConsistencyTests {
         settings.setBaseBinding(configuredShortcut, for: .left, trigger: trigger, profileID: background)
         #expect(settings.selectedRemoteProfileID == selected)
         #expect(settings.configuredAction(for: .right, trigger: trigger) == selectedBefore)
-        #expect(settings.configuredAction(for: .right, trigger: trigger, profileID: background) == configured)
-        #expect(settings.configuredAction(for: .left, trigger: trigger, profileID: background) == configuredShortcut)
+        #expect(settings.configuredAction(for: .right, trigger: trigger, profileID: background, applicationScope: .disabled) == configured)
+        #expect(settings.configuredAction(for: .left, trigger: trigger, profileID: background, applicationScope: .disabled) == configuredShortcut)
         let restored = AppSettings(defaults: values)
         #expect(restored.selectedRemoteProfileID == selected)
         #expect(restored.configuredAction(for: .right, trigger: trigger) == selectedBefore)
-        #expect(restored.configuredAction(for: .right, trigger: trigger, profileID: background) == configured)
-        #expect(restored.configuredAction(for: .left, trigger: trigger, profileID: background) == configuredShortcut)
+        #expect(restored.configuredAction(for: .right, trigger: trigger, profileID: background, applicationScope: .disabled) == configured)
+        #expect(restored.configuredAction(for: .left, trigger: trigger, profileID: background, applicationScope: .disabled) == configuredShortcut)
         restored.selectRemoteProfile(background)
         #expect(restored.configuredAction(for: .right, trigger: trigger) == configured)
         #expect(restored.configuredAction(for: .left, trigger: trigger) == configuredShortcut)
         restored.setBaseBinding(.disabled, for: .right, trigger: trigger, profileID: background)
         let cleared = AppSettings(defaults: values)
         #expect(cleared.configuredAction(for: .right, trigger: trigger) == .disabled)
-        #expect(cleared.configuredAction(for: .right, trigger: trigger, profileID: selected) == selectedBefore)
+        #expect(cleared.configuredAction(for: .right, trigger: trigger, profileID: selected, applicationScope: .disabled) == selectedBefore)
     }
 
     @Test func mixedSetterPathsReadTheLatestSavedValue() throws {
@@ -125,7 +125,7 @@ struct MappingStorageConsistencyTests {
         // Copy base mappings preserves secondary shortcut and delay.
         let targetProfile = restored.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         restored.copyBaseButtonMappings(from: profile, to: targetProfile)
-        let copied = restored.configuredAction(for: .right, trigger: trigger, profileID: targetProfile)
+        let copied = restored.configuredAction(for: .right, trigger: trigger, profileID: targetProfile, applicationScope: .disabled)
         #expect(copied.action == .customShortcutSequence)
         #expect(copied.shortcut == first)
         #expect(copied.secondaryShortcut == second)
@@ -201,7 +201,7 @@ struct ProfileBindingResetIsolationTests {
             for: .left, trigger: .singleClick, profileID: first)
         settings.resetBindings()
         let restored = AppSettings(defaults: defaults)
-        #expect(restored.configuredBaseAction(for: .left, trigger: .singleClick, profileID: first).action == .arrowLeft)
+        #expect(restored.configuredBaseAction(for: .left, trigger: .singleClick, profileID: first, applicationScope: .disabled).action == .arrowLeft)
         restored.selectRemoteProfile(second)
         #expect(restored.configuredAction(for: .left, trigger: .singleClick).action == .commandCopy)
     }

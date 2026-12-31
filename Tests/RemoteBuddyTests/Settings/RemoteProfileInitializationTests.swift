@@ -114,7 +114,7 @@ struct RemoteProfileInitializationTests {
             #expect(saves.first?.parsedButtonShortcuts[.right] == shortcut)
         }
         let reloaded = AppSettings(defaults: defaults)
-        #expect(reloaded.configuredBaseAction(for: .right, trigger: .singleClick, profileID: id).shortcut == shortcut)
+        #expect(reloaded.configuredBaseAction(for: .right, trigger: .singleClick, profileID: id, applicationScope: .disabled).shortcut == shortcut)
     }
 
     @Test func emptyOrCorruptProfileStorageDoesNotInventADevice() throws {

@@ -303,6 +303,7 @@ struct SettingsPolicyAndMappingsTests {
 
     @Test func switchingSingleClickToShortcutSequenceClearsStoredLongPressRepeat() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.frontmostApplicationBundleIdentifier = { nil }
         let firstProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         let secondProfileID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
         settings.selectRemoteProfile(firstProfileID)

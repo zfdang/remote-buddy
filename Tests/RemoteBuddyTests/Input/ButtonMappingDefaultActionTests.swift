@@ -182,7 +182,7 @@ struct ButtonMappingDefaultActionTests {
 
             let xiaomiProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(xiaomiProfile)
-            #expect(settings.configuredAction(for: .home, trigger: .longPress).action == .disabled)
+            #expect(settings.configuredAction(for: .home, trigger: .longPress).action == .cycleVoiceInputMode)
         }
     }
 

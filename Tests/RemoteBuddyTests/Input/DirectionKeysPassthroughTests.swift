@@ -877,6 +877,9 @@ struct NativePassthroughResetTests {
         let settings = AppSettings(defaults: values)
         let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         settings.selectRemoteProfile(profile)
+        // Exercise native passthrough without browser direction overrides.
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.chrome.bundleIdentifier)
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.safari.bundleIdentifier)
         let clock = ControlledTestScheduler()
         var keyUps = 0
         let monitor = HIDRemoteMonitor(settings: settings, profileID: profile,

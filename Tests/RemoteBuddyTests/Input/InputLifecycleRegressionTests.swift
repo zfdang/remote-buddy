@@ -521,6 +521,10 @@ struct InputLifecycleRegressionTests {
         let settings = AppSettings(defaults: values)
         let remoteAProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         let remoteBProfile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        // Exercise native passthrough without browser direction overrides.
+        settings.selectRemoteProfile(remoteBProfile)
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.chrome.bundleIdentifier)
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.safari.bundleIdentifier)
         settings.setBaseBinding(
             .init(action: .appSwitcher, shortcut: nil),
             for: .home,

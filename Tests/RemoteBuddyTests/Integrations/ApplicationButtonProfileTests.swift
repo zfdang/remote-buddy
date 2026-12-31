@@ -716,6 +716,9 @@ struct ApplicationButtonProfileTests {
         settings.onboardingStep = .complete
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
         settings.selectRemoteProfile(profileID)
+        // Exercise native passthrough without browser direction overrides.
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.chrome.bundleIdentifier)
+        settings.removeApplicationButtonProfile(bundleID: PresetApplication.safari.bundleIdentifier)
 
         var front: String? = notes
         settings.frontmostApplicationBundleIdentifier = { front }
@@ -869,6 +872,73 @@ struct ApplicationButtonProfileTests {
         }
     }
 
+    @Test func browserAndVoiceDefaultsRespectEachRemoteLayout() throws {
+        let (settings, _) = makeSettings()
+        settings.onboardingStep = .complete
+        let browsers = ["com.apple.Safari", "com.google.Chrome"]
+        for model in [RemoteModel.g10sProBT, .rc001, .rc003, .onnVoiceRemote, .t1Remote] {
+            let id = settings.registerBluetoothRemote(identifier: UUID(), model: model)
+            let profiles = settings.applicationButtonProfiles(for: id)
+            #expect(Set(profiles.keys) == Set(browsers))
+            let cycleKey: RemoteButton = model == .g10sProBT ? .mute : .home
+            for browser in browsers {
+                settings.frontmostApplicationBundleIdentifier = { browser }
+                let profile = try #require(profiles[browser])
+                func action(_ button: RemoteButton, _ trigger: ButtonTrigger = .singleClick) -> ButtonAction {
+                    settings.configuredAction(for: button, trigger: trigger, profileID: id).action
+                }
+                #expect(action(cycleKey, .longPress) == .cycleVoiceInputMode)
+                if model == .t1Remote {
+                    #expect(Set(profile.buttons.keys) == [RemoteButton.menu.rawValue])
+                    #expect(action(.menu) == .contextMenu)
+                    #expect(action(.menu, .doubleClick) == .previousTab)
+                    #expect(action(.menu, .longPress) == .nextTab)
+                    continue
+                }
+                #expect(action(.up) == .scrollUp)
+                #expect(action(.down) == .scrollDown)
+                #expect(action(.left) == .directPassthrough)
+                #expect(action(.right) == .directPassthrough)
+                if model == .onnVoiceRemote {
+                    #expect(action(.ok) == .directPassthrough)
+                    #expect(action(.mute) == .returnKey)
+                    #expect(action(.mute, .longPress) == .commandReturn)
+                    #expect(action(.bookmark) == .customShortcut)
+                    #expect(action(.youtube) == .previousTab)
+                    #expect(action(.netflix) == .nextTab)
+                } else {
+                    #expect(action(.ok) == .returnKey)
+                    #expect(action(.ok, .longPress) == .commandReturn)
+                    #expect(profile.action(for: .ok, trigger: .singleClick) == nil)
+                    if model == .g10sProBT {
+                        #expect(action(.mute) == .volumeMute)
+                        #expect(action(.home, .longPress) == .disabled)
+                    } else {
+                        #expect(action(.menu) == .contextMenu)
+                        #expect(action(.tv) == .playPause)
+                        #expect(action(.menu, .longPress) == .previousTab)
+                        #expect(action(.tv, .longPress) == .nextTab)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func onnKeepsReturnOnOKWhenMuteIsCustomizedBeforeSeeding() {
+        var bindings = AppSettings.defaultMappings(for: .onnVoiceRemote).parsedButtonBindings
+        bindings[.mute] = .volumeMute
+        var profile = RemoteDeviceProfile(
+            model: .onnVoiceRemote,
+            bluetoothIdentifier: UUID(),
+            mappings: RemoteDeviceMappings(buttonBindings: bindings, buttonShortcuts: [:], secondaryButtonBindings: [:])
+        )
+        #expect(AppSettings.seedDefaultApplicationProfilesIfNeeded(in: &profile))
+        #expect(profile.mappings.parsedApplicationButtonProfiles.count == 2)
+        for browser in profile.mappings.parsedApplicationButtonProfiles.values {
+            #expect(browser.action(for: .ok, trigger: .singleClick) == nil)
+        }
+    }
+
     @Test func newChromecastRemoteSeedsDefaultBrowserMappingsAndResolvesAtRuntime() throws {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete
@@ -877,8 +947,8 @@ struct ApplicationButtonProfileTests {
         let t1ID = settings.registerBluetoothRemote(identifier: UUID(), model: .t1Remote)
         let g9n9nID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
 
-        #expect(settings.applicationButtonProfiles(for: xiaomiID).isEmpty)
-        #expect(settings.applicationButtonProfiles(for: t1ID).isEmpty)
+        #expect(settings.applicationButtonProfiles(for: xiaomiID).count == 2)
+        #expect(settings.applicationButtonProfiles(for: t1ID).count == 2)
 
         settings.selectRemoteProfile(g9n9nID)
         let safari = GoogleRemoteShared.defaultSafariBundleID
@@ -1145,7 +1215,7 @@ struct ApplicationButtonProfileTests {
         defaults.set(encoded, forKey: AppSettings.Keys.remoteDeviceProfiles)
         defaults.set(unseededGoogle.id.uuidString, forKey: AppSettings.Keys.selectedRemoteProfileID)
 
-        // First launch after upgrade seeds Safari & Chrome on unseededGoogle, preserves custom Safari while adding Chrome on customGoogle, and skips Xiaomi.
+        // First launch after upgrade seeds Safari & Chrome on unseededGoogle, preserves custom Safari while adding Chrome on customGoogle, and preserves Xiaomi presets.
         let migrated = AppSettings(defaults: defaults)
         #expect(migrated.applicationButtonProfiles[safari] == GoogleRemoteShared.defaultSafariApplicationProfile)
         #expect(migrated.applicationButtonProfiles[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
@@ -1154,7 +1224,7 @@ struct ApplicationButtonProfileTests {
         #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[chrome] == GoogleRemoteShared.defaultChromeApplicationProfile)
         #expect(migrated.applicationButtonProfiles(for: customGoogle.id)[claude] != nil)
         #expect(migrated.remoteDeviceProfiles[1].seededDefaultApplicationProfiles == expectedSeeded)
-        #expect(migrated.applicationButtonProfiles(for: xiaomi.id).isEmpty)
+        #expect(migrated.applicationButtonProfiles(for: xiaomi.id).count == 2)
 
         // User explicitly deletes Safari and Chrome from unseededGoogle; subsequent launches must NOT re-add either.
         migrated.removeApplicationButtonProfile(bundleID: safari)

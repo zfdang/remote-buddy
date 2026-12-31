@@ -89,6 +89,10 @@ enum XiaomiRemoteDescriptor {
         mappingLayout: mappingLayout,
         customizableButtons: RemoteButton.xiaomiCases,
         onboardingTestButtons: RemoteButton.xiaomiCases,
+        defaultSecondaryBindingOverrides: [
+            .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
+        ],
+        defaultApplicationProfiles: BrowserMappingDefaults.xiaomi.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",
@@ -116,6 +120,10 @@ enum XiaomiRemoteDescriptor {
         mappingLayout: mappingLayout,
         customizableButtons: RemoteButton.xiaomiCases,
         onboardingTestButtons: RemoteButton.xiaomiCases,
+        defaultSecondaryBindingOverrides: [
+            .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
+        ],
+        defaultApplicationProfiles: BrowserMappingDefaults.xiaomi.profiles,
         commonPhraseExtraRows: commonPhraseExtraRows,
         pairingGuide: pairingGuide,
         controlsDetailKey: "onboarding.controls.xiaomi.detail",

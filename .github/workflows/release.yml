@@ -148,14 +148,13 @@ jobs:
               write_output(True, f"unexpected file count ({len(files)}); failing open")
               sys.exit(0)
 
-          # Files read by Swift tests (Tests/RemoteBuddyTests) MUST still trigger macOS build/tests:
+          # Files read by Swift tests (Tests/RemoteBuddyTests) that still trigger macOS build/tests:
           # - docs/testing-fixtures/** (SettingsBackupTests, ApplicationComposerDiscoveryTests)
-          # - pages/faq.html, pages/faq_en.html (GeneralAppTipsTests)
-          # Files read only by Python tests in this Ubuntu lint job (README*.md, pages/index*.html,
-          # skills/remote-buddy/**, docs/source-code.md, docs/development.md, docs/provenance.md)
-          # are already verified above without needing a macOS runner.
+          # All pages/** files (including pages/faq*.html) and files read only by Python tests in this
+          # Ubuntu lint job (README*.md, skills/remote-buddy/**, docs/source-code.md,
+          # docs/development.md, docs/provenance.md) do not require a macOS runner.
           def requires_macos(path: str) -> bool:
-              if path.startswith("docs/testing-fixtures/") or path in ("pages/faq.html", "pages/faq_en.html"):
+              if path.startswith("docs/testing-fixtures/"):
                   return True
               non_macos_exact = {
                   "README.md",

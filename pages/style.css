@@ -259,78 +259,47 @@
 }
 
 .remote {
-  width: 100px;
-  height: 292px;
+  position: relative;
+  width: 104px;
   margin-inline: auto;
-  padding-top: var(--space-md);
-  border-radius: 38px;
-  background: var(--color-navy);
-  box-shadow: 12px 15px 0 color-mix(in oklab, var(--color-navy) 10%, transparent);
-  transform: rotate(-9deg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: var(--color-navy-ink);
+  transform: rotate(-12deg);
 }
 
-.power {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in oklab, var(--color-navy-ink) 65%, transparent);
-  margin-bottom: var(--space-lg);
+.remote img {
+  width: 100%;
+  filter: drop-shadow(6px 10px 7px #10243e26);
+  user-select: none;
 }
 
+/* Center the touch target on the voice key at (104, 152) in the 145 × 420 image. */
 .talk-trigger {
-  width: 45px;
-  height: 45px;
+  position: absolute;
+  left: 71.72%;
+  top: 36.19%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--color-mint);
-  color: var(--color-navy-3);
-  display: grid;
-  place-items: center;
+  background: transparent;
   cursor: pointer;
   touch-action: none;
-  user-select: none;
-  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
 }
 
-.talk-trigger:hover {
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-mint) 28%, transparent);
-}
-
-.talk-trigger:active,
-.hero-art.is-listening .talk-trigger {
-  transform: scale(0.93);
-  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-mint) 36%, transparent);
-}
-
-.dpad {
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  margin-top: var(--space-lg);
+.talk-trigger::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid var(--color-accent);
   border-radius: 50%;
-  background: color-mix(in oklab, var(--color-navy-ink) 8%, transparent);
-  border: var(--rule-hair) solid color-mix(in oklab, var(--color-navy-ink) 22%, transparent);
-  color: color-mix(in oklab, var(--color-navy-ink) 68%, transparent);
-  font-size: var(--text-2xl);
-  line-height: 1;
+  box-shadow: 0 0 0 4px #14b8a62b;
 }
 
-.remote-small {
-  display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg);
-}
-
-.remote-small i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: color-mix(in oklab, var(--color-navy-ink) 40%, transparent);
+.talk-trigger:hover::after,
+.hero-art.is-listening .talk-trigger::after {
+  border-color: var(--color-mint);
+  box-shadow: 0 0 0 6px #14b8a65c;
 }
 
 .signal {

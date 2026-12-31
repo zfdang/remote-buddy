@@ -2,11 +2,16 @@
 :root {
   color-scheme: light;
 }
+.nav {
+  --text-md: 1.125rem;
+  --text-sm: 1rem;
+  --text-xs: 0.875rem;
+}
 .nav nav {
   gap: 4px;
 }
 .nav nav a {
-  padding-inline: 10px;
+  padding-inline: 8px;
 }
 .section-head {
   gap: 10px;
@@ -235,7 +240,7 @@
     padding-block: 44px;
   }
   .nav nav a {
-    font-size: 0.82rem;
+    font-size: 0.9375rem;
     padding: 6px;
   }
 }
@@ -260,6 +265,7 @@
   white-space: nowrap;
 }
 .nav-actions .button {
+  font-size: 0.9375rem;
   min-height: 38px;
   padding: 8px 14px;
 }

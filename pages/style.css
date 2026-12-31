@@ -149,21 +149,9 @@
   color: var(--color-ink);
   border-color: var(--color-rule);
 }
-:is(.hero, .nav-actions, #setup) .primary {
-  background: #d54d05;
-  border-color: transparent;
-  box-shadow: 0 5px 12px #ea580c24;
-}
-:is(.hero, .nav-actions, #setup) .primary:hover {
-  background: #b94706;
-}
-:is(.hero, .nav-actions, #setup) .button {
+.nav-actions .button {
   border-radius: 12px;
   font-weight: 700;
-}
-.hero .secondary:hover,
-.nav-actions .secondary:hover {
-  border-color: #fb923c;
 }
 
 @media (max-width: 72rem) {
@@ -211,7 +199,7 @@
     height: 34px;
   }
 }
-@media (min-width: 72rem) {
+@media (min-width: 72.01rem) {
   :lang(en).nav {
     gap: 12px;
   }

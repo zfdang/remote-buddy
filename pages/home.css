@@ -1,6 +1,12 @@
 /* Home only. Keep the existing light palette and tactile remote. */
 :root {
   color-scheme: light;
+  --amber: #b94706;
+  --amber-cta: #c2410c;
+  --amber-cta-hover: #9a3412;
+  --color-paper: #f8fafc;
+  --color-paper-2: #f1f5f9;
+  --color-paper-pure: #fff;
 }
 .section-head {
   gap: 10px;
@@ -110,30 +116,6 @@
   padding: clamp(18px, 2.4vw, 32px);
   gap: clamp(18px, 4vw, 56px);
 }
-.gain {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-.gain output {
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-.gain input,
-.gain small {
-  grid-column: 1/-1;
-}
-.gain input {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--color-accent);
-}
-.gain small {
-  font-weight: 400;
-  color: var(--color-muted);
-}
 .guide {
   display: inline-block;
   margin-top: 20px;
@@ -179,6 +161,9 @@
   margin: 4px 0 0;
   font-weight: 600;
 }
+.apps .surface + .surface {
+  margin-top: 16px;
+}
 .modes .options {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -215,30 +200,34 @@
     font-size: 0.9rem;
     padding: 10px 6px;
   }
+  .apps .options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .apps .options button {
     padding: 10px 14px;
   }
   .apps dl > div {
     padding: 12px;
+    overflow-wrap: anywhere;
   }
   .section-band {
     padding-block: 44px;
+  }
+  .setup-links span {
+    text-align: start;
+  }
+  .hero-copy h1 {
+    font-size: clamp(1.35rem, 6.9vw, 2.6rem);
+  }
+  .hero .button {
+    padding: 11px 16px;
   }
 }
 .hero-copy h1 {
   max-width: none;
   font-size: clamp(1.65rem, 3.55vw, 2.85rem);
   line-height: 1.2;
-}
-
-:root {
-  --amber: #b94706;
-  --sky: #036f9f;
-  --green: #037555;
-  --violet: #7042bc;
-  --color-paper: #f8fafc;
-  --color-paper-2: #f1f5f9;
-  --color-paper-pure: #fff;
 }
 main {
   background: radial-gradient(
@@ -281,9 +270,26 @@ main {
 .hero .lead {
   font-size: 1.08rem;
   line-height: 1.7;
+  max-width: none;
 }
 .hero .actions {
   margin-top: 28px;
+}
+:is(.nav-actions, .hero, #modes, #setup) .primary {
+  background: var(--amber-cta);
+  border-color: transparent;
+  box-shadow: 0 5px 12px #c2410c24;
+}
+:is(.nav-actions, .hero, #modes, #setup) .primary:hover {
+  background: var(--amber-cta-hover);
+}
+:is(.hero, #modes, #setup) .button {
+  border-radius: 12px;
+  font-weight: 700;
+}
+.hero .secondary:hover,
+.nav-actions .secondary:hover {
+  border-color: var(--amber-cta);
 }
 .repo-link {
   font-size: 0.9rem;
@@ -296,23 +302,13 @@ main {
   text-decoration: underline;
 }
 #how .kicker,
-#setup .kicker,
-.principle {
+#setup .kicker {
   color: var(--amber);
 }
-#keymap .kicker,
 .apps dt,
-.privacy-card:nth-child(2) .principle {
-  color: var(--sky);
-}
-#modes .kicker,
-.privacy-card:nth-child(3) .principle {
-  color: var(--violet);
-}
-#privacy .kicker,
-.privacy-card:last-child .principle,
+.principle,
 .focus-tip strong {
-  color: var(--green);
+  color: var(--color-accent);
 }
 .how-step {
   display: flex;
@@ -324,15 +320,15 @@ main {
   box-shadow: 0 8px 18px #10243e10;
 }
 .how-step:nth-child(2) .how-num {
-  background: linear-gradient(90deg, #ffe4cf, #cfedfc);
+  background: linear-gradient(90deg, #ffe4cf, var(--color-accent-soft));
 }
 .how-step:last-child {
-  border-top-color: #38bdf8;
+  border-top-color: var(--color-accent);
 }
 .how-step:last-child .how-num,
 .scenario {
-  color: var(--sky);
-  background: #e0f2fe;
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 .how-step p {
   margin-bottom: 22px;
@@ -346,18 +342,23 @@ main {
   font-size: 0.84rem;
   color: var(--amber);
 }
+.how-step li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
 .how-step li + li {
-  color: var(--sky);
+  color: var(--color-accent);
   margin-top: 5px;
 }
 .apps .options button[aria-pressed="true"] {
-  color: white;
-  background: #067eaf;
+  color: var(--color-accent-ink);
+  background: var(--color-accent);
   border-color: transparent;
-  box-shadow: 0 4px 8px #036f9f25;
+  box-shadow: 0 4px 8px #0d746d25;
 }
 .apps .options button:hover {
-  border-color: var(--sky);
+  border-color: var(--color-accent);
 }
 .scenario {
   border-radius: 30px;
@@ -365,8 +366,8 @@ main {
 }
 .apps .focus-tip {
   font-size: 0.84rem;
-  background: #ecfbf6;
-  border: 1px solid #ace7d5;
+  background: var(--color-accent-soft);
+  border: 1px solid color-mix(in oklab, var(--color-accent) 30%, transparent);
   border-radius: 12px;
   padding: 14px;
   margin-top: 14px;
@@ -383,7 +384,7 @@ main {
   font-size: 0.8rem;
 }
 .privacy-card:last-child {
-  border-color: #94e1c9;
+  border-color: var(--color-accent);
 }
 .setup-message {
   border-radius: 20px;
@@ -436,25 +437,6 @@ main {
 .setup-links span {
   flex: 1 1 22rem;
   text-align: end;
-}
-@media (max-width: 50rem) {
-  .setup-links span {
-    text-align: start;
-  }
-  .hero-copy h1 {
-    font-size: clamp(1.35rem, 6.9vw, 2.6rem);
-  }
-  .apps .options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .apps dl > div {
-    padding: 12px;
-    overflow-wrap: anywhere;
-  }
-  .hero .button {
-    padding: 11px;
-  }
 }
 @media (max-width: 32rem) {
   .platform {

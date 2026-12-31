@@ -1,5 +1,4 @@
 // Local illustration only: no microphone, network requests or text collection.
-document.documentElement.classList.add('js');
 const button = document.querySelector('#talk');
 const art = document.querySelector('.hero-art');
 const status = document.querySelector('#demo-status');

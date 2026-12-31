@@ -54,6 +54,7 @@ enum ActionFeedbackAction: String, CaseIterable, Hashable, Sendable {
     case openSystemSettings = "open_system_settings"
     case openApplication = "open_application"
     case reselectAction = "reselect_action"
+    case openApplicationIntegrations = "open_application_integrations"
     case retry
 }
 
@@ -68,7 +69,7 @@ struct ActionFeedbackActionHandlers: @unchecked Sendable {
         case .openApplication: return openApplication
         case .reselectAction: return reselectAction
         case .retry: return retry
-        case .openSystemSettings: return nil
+        case .openSystemSettings, .openApplicationIntegrations: return nil
         }
     }
 }
@@ -89,6 +90,8 @@ struct ActionFeedbackEvent: Sendable {
     let actionOverride: ActionFeedbackAction?
     let contextOverride: String?
     let detailOverride: String?
+    // Used only for in-memory grouping, never for logs or copied diagnostics.
+    let failureMergeKey: String?
 
     init(
         operationID: String,
@@ -103,7 +106,8 @@ struct ActionFeedbackEvent: Sendable {
         presentsFailure: Bool = true,
         actionOverride: ActionFeedbackAction? = nil,
         contextOverride: String? = nil,
-        detailOverride: String? = nil
+        detailOverride: String? = nil,
+        failureMergeKey: String? = nil
     ) {
         self.operationID = operationID
         self.actionID = actionID
@@ -118,6 +122,7 @@ struct ActionFeedbackEvent: Sendable {
         self.actionOverride = actionOverride
         self.contextOverride = contextOverride
         self.detailOverride = detailOverride
+        self.failureMergeKey = failureMergeKey
     }
 }
 
@@ -192,6 +197,7 @@ struct ActionFeedbackStrings: Sendable {
             .openSystemSettings: text("notice.action.open_system_settings"),
             .openApplication: text("action_feedback.action.open_application"),
             .reselectAction: text("action_feedback.action.reselect"),
+            .openApplicationIntegrations: text("action_feedback.action.open_app_integrations"),
             .retry: text("notice.action.retry"),
         ]
         copyDiagnosticsTitle = text("action_feedback.action.copy_diagnostics")
@@ -258,6 +264,7 @@ final class ActionFeedbackCenter: ObservableObject {
         let actionID: String
         let actionName: String
         let failureKind: ActionFeedbackFailureKind?
+        let failureMergeKey: String?
         let timedOut: Bool
         let multipleActions: Bool
         let count: Int
@@ -307,10 +314,12 @@ final class ActionFeedbackCenter: ObservableObject {
 
     func configureStandardActions(
         openSystemSettings: @escaping @MainActor () -> Void,
-        reselectAction: @escaping @MainActor () -> Void
+        reselectAction: @escaping @MainActor () -> Void,
+        openApplicationIntegrations: (@MainActor () -> Void)? = nil
     ) {
         standardHandlers[.openSystemSettings] = openSystemSettings
         standardHandlers[.reselectAction] = reselectAction
+        standardHandlers[.openApplicationIntegrations] = openApplicationIntegrations
     }
 
     func record(
@@ -355,6 +364,7 @@ final class ActionFeedbackCenter: ObservableObject {
                 actionID: event.actionID,
                 actionName: event.actionName,
                 failureKind: nil,
+                failureMergeKey: nil,
                 timedOut: false,
                 multipleActions: merged.multipleActions,
                 count: merged.count,
@@ -387,6 +397,7 @@ final class ActionFeedbackCenter: ObservableObject {
                 actionID: event.actionID,
                 actionName: event.actionName,
                 failureKind: event.result.failureKind,
+                failureMergeKey: event.failureMergeKey,
                 timedOut: event.result == .timedOut,
                 multipleActions: false,
                 count: mergedCount,
@@ -502,6 +513,7 @@ final class ActionFeedbackCenter: ObservableObject {
               timestamp.timeIntervalSince(lastPresented.at) <= mergeWindow,
               lastPresented.actionID == event.actionID,
               lastPresented.failureKind == event.result.failureKind,
+              lastPresented.failureMergeKey == event.failureMergeKey,
               lastPresented.timedOut == (event.result == .timedOut)
         else { return 1 }
         return lastPresented.count + 1

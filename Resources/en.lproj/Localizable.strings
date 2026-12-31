@@ -1478,13 +1478,6 @@
 "action_feedback.failure.not_started.detail" = "The action may already be running or is currently unavailable. Try again later.";
 "action_feedback.action.open_application" = "Open App";
 "action_feedback.action.reselect" = "Choose Again";
-"action_feedback.action.open_app_integrations" = "Open App Integrations";
-"action_feedback.app_focus.title" = "Auto-Focus Input";
-"action_feedback.app_focus.unavailable.context" = "Could not locate input box";
-"action_feedback.app_focus.unavailable.detail" = "Could not auto-focus the input box in %@. Click it manually or record a custom target in App Integrations.";
-"action_feedback.app_focus.unavailable_custom.detail" = "Could not auto-focus the custom input box in %@. Click it manually or re-record it in App Integrations.";
-"action_feedback.app_focus.timed_out.context" = "Auto-focus timed out";
-"action_feedback.app_focus.timed_out.detail" = "Auto-focus timed out in %@. Click the input box manually to continue.";
 "action_feedback.action.copy_diagnostics" = "Copy Diagnostics";
 "action_feedback.action.copied" = "Copied";
 "action_feedback.diagnostics.note" = "No action name, shortcut, URL, input, or third-party app content is included.";

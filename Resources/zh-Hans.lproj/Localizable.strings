@@ -1480,13 +1480,6 @@
 "action_feedback.failure.not_started.detail" = "动作可能正在执行，或当前不可用。稍后再试。";
 "action_feedback.action.open_application" = "打开应用";
 "action_feedback.action.reselect" = "重新选择";
-"action_feedback.action.open_app_integrations" = "打开应用集成";
-"action_feedback.app_focus.title" = "自动聚焦输入框";
-"action_feedback.app_focus.unavailable.context" = "未能定位输入框";
-"action_feedback.app_focus.unavailable.detail" = "未能自动聚焦 %@ 的输入框，请手动点击输入框，或在「应用集成」中录制自定义位置。";
-"action_feedback.app_focus.unavailable_custom.detail" = "未能自动聚焦 %@ 的自定义输入框，请手动点击输入框，或在「应用集成」中重新录制。";
-"action_feedback.app_focus.timed_out.context" = "自动聚焦响应超时";
-"action_feedback.app_focus.timed_out.detail" = "%@ 自动聚焦超时，请手动点击输入框后继续输入。";
 "action_feedback.action.copy_diagnostics" = "复制诊断";
 "action_feedback.action.copied" = "已复制";
 "action_feedback.diagnostics.note" = "不含动作名称、快捷键内容、URL、输入内容或第三方应用内容。";

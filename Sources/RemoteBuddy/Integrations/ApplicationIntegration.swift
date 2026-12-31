@@ -61,7 +61,6 @@ final class ApplicationIntegrationController {
     private let focus: DetailedFocuser
     private let focusCustom: CustomFocuser
     private let onStateChange: (ApplicationIntegrationPreparationState) -> Void
-    private let onFocusFailure: (ApplicationIntegrationTarget, ApplicationIntegrationPreparationState, Int) -> Void
     private var observers: [NSObjectProtocol] = []
     private var settingsSubscription: AnyCancellable?
     private var customSettingsSubscription: AnyCancellable?
@@ -72,8 +71,6 @@ final class ApplicationIntegrationController {
     private var pendingCompletion: ((VoiceInputDestinationWaitResult) -> Void)?
     private var deadline: ScheduledOperation?
     private var pendingBundleIdentifier: String?
-    private var pendingTarget: ApplicationIntegrationTarget?
-    private var pendingStartUptime: TimeInterval?
 
     init(settings: AppSettings,
          notifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
@@ -84,8 +81,7 @@ final class ApplicationIntegrationController {
          focusWithResync: DetailedFocuser? = nil,
          focusCustom: CustomFocuser? = nil,
          schedule: @escaping OperationScheduler = ScheduledOperation.mainQueue,
-         onStateChange: @escaping (ApplicationIntegrationPreparationState) -> Void = { _ in },
-         onFocusFailure: @escaping (ApplicationIntegrationTarget, ApplicationIntegrationPreparationState, Int) -> Void = { _, _, _ in }) {
+         onStateChange: @escaping (ApplicationIntegrationPreparationState) -> Void = { _ in }) {
         self.settings = settings
         self.notifications = notifications
         self.frontmost = frontmost
@@ -113,7 +109,6 @@ final class ApplicationIntegrationController {
         }
         self.schedule = schedule
         self.onStateChange = onStateChange
-        self.onFocusFailure = onFocusFailure
     }
 
     func start() {
@@ -159,8 +154,6 @@ final class ApplicationIntegrationController {
         let requestID = generation
         pendingCompletion = completion
         pendingBundleIdentifier = target.bundleIdentifier
-        pendingTarget = integrationTarget
-        pendingStartUptime = ProcessInfo.processInfo.systemUptime
         onStateChange(.waiting)
         let finishFocus: (ApplicationFocusResult, Bool) -> Void = { [weak self] focusResult, timedOut in
             guard let self, self.generation == requestID, self.pendingCompletion != nil else { return }
@@ -219,10 +212,6 @@ final class ApplicationIntegrationController {
         guard let completion else { return }
         let bundle = pendingBundleIdentifier ?? "unknown"
         pendingBundleIdentifier = nil
-        let target = pendingTarget
-        pendingTarget = nil
-        let startUptime = pendingStartUptime
-        pendingStartUptime = nil
         switch result {
         case .ready:
             let state = focusStatus ?? .ready
@@ -231,10 +220,6 @@ final class ApplicationIntegrationController {
                 AppLogger.shared.write("APP INTEGRATION continuing bundle=\(bundle) focus=\(reason)")
             }
             onStateChange(state)
-            if state == .unavailable || state == .focusTimedOut, let target {
-                let elapsedMs = startUptime.map { max(0, Int((ProcessInfo.processInfo.systemUptime - $0) * 1000)) } ?? 0
-                onFocusFailure(target, state, elapsedMs)
-            }
         case let .cancelled(reason):
             AppLogger.shared.write("APP INTEGRATION cancelled bundle=\(bundle) reason=\(reason.rawValue)")
             onStateChange(.cancelled(reason))

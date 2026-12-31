@@ -221,19 +221,10 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     }
 
     let voiceFunctionMapper: RemoteHIDKeyMapper
-    lazy var applicationIntegrationController = ApplicationIntegrationController(
-        settings: settings,
+    lazy var applicationIntegrationController = ApplicationIntegrationController(settings: settings,
         onStateChange: { [weak self] state in
             self?.recordApplicationIntegrationStatus(state)
-        },
-        onFocusFailure: { [weak self] target, state, elapsedMilliseconds in
-            self?.recordApplicationFocusFailureFeedback(
-                target: target,
-                state: state,
-                elapsedMilliseconds: elapsedMilliseconds
-            )
-        }
-    )
+        })
     lazy var customIntegrationCaptureCoordinator = CustomIntegrationCaptureCoordinator(settings: settings)
     lazy var preferredInputSourceMonitor = PreferredInputSourceMonitor(
         voiceTool: { [weak self] in

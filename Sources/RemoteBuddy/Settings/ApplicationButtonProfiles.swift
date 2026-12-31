@@ -364,8 +364,8 @@ extension AppSettings {
         profileID: UUID? = nil
     ) -> Bool {
         let resolvedProfileID = profileID ?? selectedRemoteProfileID
-        let targetModel = (resolvedProfileID.flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }
-            ?? selectedRemoteProfile)?.model
+        let targetModel = resolvedProfileID
+            .flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }?.model
         if trigger != .singleClick,
            let targetModel,
            !RemoteCatalog.descriptor(for: targetModel).supportedTriggers(for: button).contains(trigger) {

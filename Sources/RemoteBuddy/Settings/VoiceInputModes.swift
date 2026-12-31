@@ -213,9 +213,9 @@ extension AppSettings {
     }
 
     func voiceModeShortcuts(for profileID: UUID? = nil) -> [VoiceModeShortcut] {
-        let remote = profileID.flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }
-            ?? (profileID == nil ? selectedRemoteProfile : nil)
-        guard let remote else { return [] }
+        let resolvedProfileID = profileID ?? selectedRemoteProfileID
+        guard let remote = resolvedProfileID.flatMap({ id in remoteDeviceProfiles.first(where: { $0.id == id }) })
+        else { return [] }
         let descriptor = RemoteCatalog.descriptor(for: remote.model)
         let appProfiles = applicationButtonProfiles(for: remote.id)
         let scopes: [String?] = [nil] + sortedApplicationButtonProfiles(for: remote.id).map(\.bundleID)

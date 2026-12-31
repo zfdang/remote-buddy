@@ -818,6 +818,13 @@ struct VoiceInputActivationTests {
         #expect(emptied.voiceInputModes.entries.count == 1)
         #expect(emptied.voiceInputModes.activeIndex == 0)
         #expect(emptied.onboardingVoiceTool == .weixin)
+        emptied.removeVoiceInputMode(at: 0)
+        emptied.restartOnboarding()
+        #expect(emptied.replacedVoiceModeOnCompletion == nil)
+        try finishMode(emptied, tool: .doubao, shortcut: .rightOption)
+        #expect(emptied.voiceInputModes.entries.count == 1)
+        #expect(emptied.voiceInputModes.activeIndex == 0)
+        #expect(emptied.onboardingVoiceTool == .doubao)
     }
 
     @Test func fullWizardAddsModeUntilFullThenReplacesFifthAsFreshMode() throws {
@@ -1294,6 +1301,19 @@ struct VoiceInputActivationTests {
             button: .back,
             trigger: .doubleClick
         )
+        // Secondary override hidden by single-click direct passthrough on non-selected remote.
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote1BundleID,
+            button: .up,
+            trigger: .longPress
+        )
+        settings.setApplicationScopedAction(
+            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
+            bundleID: remote1BundleID,
+            button: .up,
+            trigger: .singleClick
+        )
 
         let remote2BundleID = "com.example.remote2-app"
         settings.selectRemoteProfile(remote2ID)
@@ -1322,6 +1342,17 @@ struct VoiceInputActivationTests {
             == "Remote One App")
         #expect(rows[1].shortcuts[1].scopeTitle(using: settings, profileID: remote2ID, localization: localization)
             == "Remote Two App")
+        #expect(!settings.isApplicationOverride(
+            bundleID: remote1BundleID, button: .up, trigger: .longPress, profileID: remote1ID
+        ))
+        #expect(settings.isApplicationOverride(
+            bundleID: remote1BundleID, button: .back, trigger: .doubleClick, profileID: remote1ID
+        ))
+        let unknownID = UUID()
+        #expect(settings.voiceModeShortcuts(for: unknownID).isEmpty)
+        #expect(!settings.isApplicationOverride(
+            bundleID: remote2BundleID, button: .ok, trigger: .longPress, profileID: unknownID
+        ))
 
         let remote1Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote1ID }))
         let remote2Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote2ID }))

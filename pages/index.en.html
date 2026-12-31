@@ -246,36 +246,36 @@
     <div class="wrap">
       <header class="section-head">
         <span class="kicker">03 · Voice modes</span>
-        <h2 id="modes-title">Switch between up to five voice modes.</h2>
+        <h2 id="modes-title">Switch between up to 5 voice integration modes</h2>
         <p>One voice tool can have several modes. In this macOS example, Chatterfly uses separate shortcuts for voice input, commands and translation. Select a mode or cycle through all five.</p>
       </header>
       <div class="choices modes">
         <div class="options">
-          <button type="button" aria-controls="mode-1"><span>01</span>Chatterfly Voice Input</button>
-          <button type="button" aria-controls="mode-2"><span>02</span>Chatterfly Command</button>
-          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly Translation</button>
-          <button type="button" aria-controls="mode-4"><span>04</span>WeType</button>
-          <button type="button" aria-controls="mode-5"><span>05</span>Doubao</button>
+          <button type="button" aria-controls="mode-1"><span>01</span>Doubao</button>
+          <button type="button" aria-controls="mode-2"><span>02</span>Voice Buddy</button>
+          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly Voice Input</button>
+          <button type="button" aria-controls="mode-4"><span>04</span>Chatterfly Command</button>
+          <button type="button" aria-controls="mode-5"><span>05</span>Chatterfly Translation</button>
         </div>
         <div class="surface split">
           <div aria-live="polite">
-            <div id="mode-1">
+            <div id="mode-1"><h3>Doubao</h3><p>Dictate a longer draft and let Doubao handle punctuation.</p></div>
+            <div id="mode-2"><h3>Voice Buddy</h3><p>Transcribe and polish text offline on an Apple silicon Mac with Voice Buddy.</p></div>
+            <div id="mode-3">
               <h3>Chatterfly · Voice Input</h3>
               <p>Dictate a message and insert it as text. “Let’s move the meeting to 3 PM tomorrow.”</p>
               <p>Example shortcut　<code>Ctrl + Shift + V</code></p>
             </div>
-            <div id="mode-2">
+            <div id="mode-4">
               <h3>Chatterfly · Command</h3>
               <p>Select the message and say “Make it more polite.” → “Could we move the meeting to 3 PM tomorrow?”</p>
               <p>Example shortcut　<code>Ctrl + Shift + C</code></p>
             </div>
-            <div id="mode-3">
+            <div id="mode-5">
               <h3>Chatterfly · Translation</h3>
               <p>With Chinese as the target language, say “Could we move the meeting to 3 PM tomorrow?” → “可以把会议改到明天下午三点吗？”</p>
               <p>Example shortcut　<code>Ctrl + Shift + T</code></p>
             </div>
-            <div id="mode-4"><h3>WeType</h3><p>Dictate a reply with WeType and review it before sending.</p></div>
-            <div id="mode-5"><h3>Doubao</h3><p>Dictate a longer draft and let Doubao handle punctuation.</p></div>
           </div>
           <button type="button" class="button primary" id="cycle" hidden>↻　Cycle modes</button>
         </div>

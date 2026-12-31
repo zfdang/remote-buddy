@@ -246,36 +246,36 @@
     <div class="wrap">
       <header class="section-head">
         <span class="kicker">重点三 · 语音集成模式</span>
-        <h2 id="modes-title">最多五种语音模式，一键切换。</h2>
+        <h2 id="modes-title">最多 5 种语音集成模式，一键切换</h2>
         <p>同一个语音工具可以配置多个模式。以 macOS 为例，给 Chatterfly 的语音输入、指令和翻译分别绑定快捷键，就能用遥控器直接切换或依次循环。</p>
       </header>
       <div class="choices modes">
         <div class="options">
-          <button type="button" aria-controls="mode-1"><span>01</span>Chatterfly 语音输入</button>
-          <button type="button" aria-controls="mode-2"><span>02</span>Chatterfly 指令</button>
-          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly 翻译</button>
-          <button type="button" aria-controls="mode-4"><span>04</span>微信输入法</button>
-          <button type="button" aria-controls="mode-5"><span>05</span>豆包输入法</button>
+          <button type="button" aria-controls="mode-1"><span>01</span>豆包输入法</button>
+          <button type="button" aria-controls="mode-2"><span>02</span>Voice Buddy</button>
+          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly 语音输入</button>
+          <button type="button" aria-controls="mode-4"><span>04</span>Chatterfly 指令</button>
+          <button type="button" aria-controls="mode-5"><span>05</span>Chatterfly 翻译</button>
         </div>
         <div class="surface split">
           <div aria-live="polite">
-            <div id="mode-1">
+            <div id="mode-1"><h3>豆包输入法</h3><p>用豆包输入法口述长段文字，让输入法处理断句和标点。</p></div>
+            <div id="mode-2"><h3>Voice Buddy</h3><p>在搭载 Apple 芯片的 Mac 上，用 Voice Buddy 离线转写和润色，语音与文字留在本机。</p></div>
+            <div id="mode-3">
               <h3>Chatterfly · 语音输入</h3>
               <p>说出「明天下午三点开会」，Chatterfly 将这句话转成文字，填入当前输入框。</p>
               <p>快捷键示例　<code>Ctrl + Shift + V</code></p>
             </div>
-            <div id="mode-2">
+            <div id="mode-4">
               <h3>Chatterfly · 指令</h3>
               <p>选中「明天下午三点开会」，说「改成征求意见的语气」，得到「明天下午三点开会，大家方便吗？」</p>
               <p>快捷键示例　<code>Ctrl + Shift + C</code></p>
             </div>
-            <div id="mode-3">
+            <div id="mode-5">
               <h3>Chatterfly · 翻译</h3>
               <p>将目标语言设为英语，说「明天下午三点开会，大家方便吗？」，得到 “Does 3 PM tomorrow work for everyone?”</p>
               <p>快捷键示例　<code>Ctrl + Shift + T</code></p>
             </div>
-            <div id="mode-4"><h3>微信输入法</h3><p>用熟悉的输入法回复消息，转写后再确认发送。</p></div>
-            <div id="mode-5"><h3>豆包输入法</h3><p>用豆包输入法口述长段文字，让输入法处理断句和标点。</p></div>
           </div>
           <button type="button" class="button primary" id="cycle" hidden>↻　循环切换模式</button>
         </div>

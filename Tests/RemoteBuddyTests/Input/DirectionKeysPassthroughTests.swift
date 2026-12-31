@@ -678,6 +678,7 @@ struct DirectionKeysPassthroughTests {
 
     @Test func commonPhrasesCapturesDirectionKeysInsteadOfDirectPassthrough() throws {
         try withSettings { settings in
+            settings.frontmostApplicationBundleIdentifier = { "test.app" }
             let profile = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
             settings.selectRemoteProfile(profile)
             settings.setAction(.directPassthrough, for: .up, trigger: .singleClick)

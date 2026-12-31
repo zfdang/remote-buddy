@@ -1059,7 +1059,9 @@ extension AppSettings {
             deviceDefaults: defaultMappings(for: profile.model)
         )
         // Onn can spare OK for Space only while Mute still provides Return and Send.
-        if profile.model == .onnVoiceRemote && customizedButtons.contains(.mute) {
+        if profile.model == .onnVoiceRemote,
+           customizedButtons.contains(.mute) ||
+           profile.mappings.parsedSecondaryButtonBindings[.mute]?[.longPress]?.action != .commandReturn {
             customizedButtons.insert(.ok)
         }
 

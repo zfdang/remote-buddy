@@ -225,33 +225,40 @@ extension SettingsView {
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            let shortcuts = settings.voiceModeShortcuts()
-            if shortcuts.isEmpty {
-                Text(localization.text("voice_mode.hint"))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                VoiceModeHintWrapLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                    Text(voiceModeShortcutsPrefix)
+            SettingsObservedPresentation(store: model.devicePresentation) {
+                let profiles = sortedRemoteProfiles
+                let rows = settings.voiceModeShortcutsByRemote(for: profiles)
+                if rows.isEmpty {
+                    Text(localization.text("voice_mode.hint"))
                         .font(.callout).foregroundStyle(.secondary)
-                    ForEach(shortcuts) { shortcut in
-                        voiceModeShortcutPill(shortcut)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(rows) { row in
+                            VoiceModeHintWrapLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                                Text(voiceModeShortcutsPrefix(for: row.profile, remoteCount: profiles.count))
+                                    .font(.callout).foregroundStyle(.secondary)
+                                ForEach(row.shortcuts) { shortcut in
+                                    voiceModeShortcutPill(shortcut, profileID: row.profile.id)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    private var voiceModeShortcutsPrefix: String {
-        if settings.remoteDeviceProfiles.count > 1, let remote = settings.selectedRemoteProfile {
+    private func voiceModeShortcutsPrefix(for remote: RemoteDeviceProfile, remoteCount: Int) -> String {
+        if remoteCount > 1 {
             return LocalizedMessage("voice_mode.shortcuts.remote", arguments: [remoteDisplayName(remote)])
                 .text(using: localization)
         }
         return localization.text("voice_mode.shortcuts")
     }
 
-    private func voiceModeShortcutPill(_ shortcut: VoiceModeShortcut) -> some View {
-        let scope = shortcut.scopeTitle(using: settings, localization: localization)
+    private func voiceModeShortcutPill(_ shortcut: VoiceModeShortcut, profileID: UUID) -> some View {
+        let scope = shortcut.scopeTitle(using: settings, profileID: profileID, localization: localization)
         let gesture = "\(shortcut.button.displayName(using: localization)) · \(shortcut.trigger.displayName(using: localization))"
         let target = shortcut.targetTitle(using: localization)
         return HStack(spacing: 4) {

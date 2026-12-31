@@ -1276,6 +1276,84 @@ struct VoiceInputActivationTests {
         }
     }
 
+    @Test func voiceModeShortcutsByRemoteListsEveryConfiguredRemoteIncludingAppOverrides() throws {
+        let (model, _) = makeModel()
+        let settings = model.settings
+        try finishMode(settings, tool: .weixin)
+        let remote1ID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        let remote2ID = settings.registerBluetoothRemote(identifier: UUID(), model: .g10sProBT)
+        let localization = LocalizationStore(settings: settings)
+        let selectMode0 = ConfiguredButtonAction(action: .selectVoiceMode, shortcut: nil, voiceModeIndex: 0)
+
+        let remote1BundleID = "com.example.remote1-app"
+        settings.selectRemoteProfile(remote1ID)
+        settings.addApplicationButtonProfile(bundleID: remote1BundleID, name: "Remote One App")
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote1BundleID,
+            button: .back,
+            trigger: .doubleClick
+        )
+
+        let remote2BundleID = "com.example.remote2-app"
+        settings.selectRemoteProfile(remote2ID)
+        settings.addApplicationButtonProfile(bundleID: remote2BundleID, name: "Remote Two App")
+        settings.setApplicationScopedAction(
+            selectMode0,
+            bundleID: remote2BundleID,
+            button: .ok,
+            trigger: .longPress
+        )
+
+        let expectedRemote1Shortcuts = [
+            VoiceModeShortcut(bundleID: nil, button: .home, trigger: .longPress, destination: .cycle),
+            VoiceModeShortcut(bundleID: remote1BundleID, button: .back, trigger: .doubleClick, destination: .mode(0)),
+        ]
+        let expectedRemote2Shortcuts = [
+            VoiceModeShortcut(bundleID: nil, button: .mute, trigger: .longPress, destination: .cycle),
+            VoiceModeShortcut(bundleID: remote2BundleID, button: .ok, trigger: .longPress, destination: .mode(0)),
+        ]
+
+        let rows = settings.voiceModeShortcutsByRemote()
+        #expect(rows.map(\.id) == [remote1ID, remote2ID])
+        #expect(rows[0].shortcuts == expectedRemote1Shortcuts)
+        #expect(rows[1].shortcuts == expectedRemote2Shortcuts)
+        #expect(rows[0].shortcuts[1].scopeTitle(using: settings, profileID: remote1ID, localization: localization)
+            == "Remote One App")
+        #expect(rows[1].shortcuts[1].scopeTitle(using: settings, profileID: remote2ID, localization: localization)
+            == "Remote Two App")
+
+        let remote1Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote1ID }))
+        let remote2Profile = try #require(settings.remoteDeviceProfiles.first(where: { $0.id == remote2ID }))
+        let reordered = settings.voiceModeShortcutsByRemote(for: [remote2Profile, remote1Profile])
+        #expect(reordered.map(\.id) == [remote2ID, remote1ID])
+        #expect(reordered[0].shortcuts == expectedRemote2Shortcuts)
+        #expect(reordered[1].shortcuts == expectedRemote1Shortcuts)
+
+        // Clearing all voice mode shortcuts on remote 2 omits it while keeping remote 1.
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .disabled, shortcut: nil),
+            for: .mute,
+            trigger: .longPress,
+            profileID: remote2ID
+        )
+        settings.removeApplicationButtonProfile(bundleID: remote2BundleID)
+        let afterRemote2Cleared = settings.voiceModeShortcutsByRemote()
+        #expect(afterRemote2Cleared.map(\.id) == [remote1ID])
+        #expect(afterRemote2Cleared[0].shortcuts == expectedRemote1Shortcuts)
+
+        // Clearing all voice mode shortcuts on remote 1 leaves the list empty.
+        settings.selectRemoteProfile(remote1ID)
+        settings.setBaseBinding(
+            ConfiguredButtonAction(action: .disabled, shortcut: nil),
+            for: .home,
+            trigger: .longPress,
+            profileID: remote1ID
+        )
+        settings.removeApplicationButtonProfile(bundleID: remote1BundleID)
+        #expect(settings.voiceModeShortcutsByRemote().isEmpty)
+    }
+
     @Test func lateSelectionReceivesAFullSettlingIntervalWithoutBlocking() {
         var time: TimeInterval = 0
         var queued: (() -> Void)?

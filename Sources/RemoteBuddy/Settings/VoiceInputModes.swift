@@ -31,11 +31,15 @@ struct VoiceModeShortcut: Identifiable, Equatable, Hashable {
 
     var id: String { "\(bundleID ?? ""):\(button.rawValue):\(trigger.rawValue)" }
 
-    @MainActor func scopeTitle(using settings: AppSettings, localization: LocalizationStore) -> String {
+    @MainActor func scopeTitle(
+        using settings: AppSettings,
+        profileID: UUID? = nil,
+        localization: LocalizationStore
+    ) -> String {
         guard let bundleID else {
             return localization.text("button_mapping.app_scope.all_apps")
         }
-        guard let profile = settings.applicationButtonProfiles[bundleID] else {
+        guard let profile = settings.applicationButtonProfiles(for: profileID)[bundleID] else {
             return bundleID
         }
         return ApplicationButtonProfiles.displayName(bundleID: bundleID, profile: profile)
@@ -56,6 +60,13 @@ struct VoiceModeShortcut: Identifiable, Equatable, Hashable {
             return localization.voiceModeActionName(at: index)
         }
     }
+}
+
+struct RemoteVoiceModeShortcuts: Identifiable, Equatable {
+    let profile: RemoteDeviceProfile
+    let shortcuts: [VoiceModeShortcut]
+
+    var id: UUID { profile.id }
 }
 
 struct VoiceInputModes: Codable, Equatable {
@@ -201,10 +212,13 @@ extension AppSettings {
         voiceInputModes.updateName(normalized, at: index)
     }
 
-    func voiceModeShortcuts() -> [VoiceModeShortcut] {
-        guard let remote = selectedRemoteProfile else { return [] }
+    func voiceModeShortcuts(for profileID: UUID? = nil) -> [VoiceModeShortcut] {
+        let remote = profileID.flatMap { id in remoteDeviceProfiles.first(where: { $0.id == id }) }
+            ?? (profileID == nil ? selectedRemoteProfile : nil)
+        guard let remote else { return [] }
         let descriptor = RemoteCatalog.descriptor(for: remote.model)
-        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles.map(\.bundleID)
+        let appProfiles = applicationButtonProfiles(for: remote.id)
+        let scopes: [String?] = [nil] + sortedApplicationButtonProfiles(for: remote.id).map(\.bundleID)
         var result: [VoiceModeShortcut] = []
         for bundleID in scopes {
             var matches: [VoiceModeShortcut] = []
@@ -212,8 +226,8 @@ extension AppSettings {
                 for trigger in descriptor.supportedTriggers(for: button) {
                     // Inherited gestures are already listed under Global Mapping.
                     if let bundleID {
-                        guard applicationButtonProfiles[bundleID]?.action(for: button, trigger: trigger)?.action.changesVoiceMode == true,
-                              isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger) else { continue }
+                        guard appProfiles[bundleID]?.action(for: button, trigger: trigger)?.action.changesVoiceMode == true,
+                              isApplicationOverride(bundleID: bundleID, button: button, trigger: trigger, profileID: remote.id) else { continue }
                     }
                     let action = configuredAction(
                         for: button, trigger: trigger, profileID: remote.id,
@@ -230,6 +244,14 @@ extension AppSettings {
             result.append(contentsOf: matches.sorted { $0.destination.sortOrder < $1.destination.sortOrder })
         }
         return result
+    }
+
+    func voiceModeShortcutsByRemote(for profiles: [RemoteDeviceProfile]? = nil) -> [RemoteVoiceModeShortcuts] {
+        (profiles ?? remoteDeviceProfiles).compactMap { profile in
+            let shortcuts = voiceModeShortcuts(for: profile.id)
+            guard !shortcuts.isEmpty else { return nil }
+            return RemoteVoiceModeShortcuts(profile: profile, shortcuts: shortcuts)
+        }
     }
 }
 

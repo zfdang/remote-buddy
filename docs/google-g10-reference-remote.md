@@ -1,0 +1,149 @@
+# Google TV G10 Reference Remote（公版参考设计）
+
+![Google TV G10 Reference Remote](../Resources/GoogleTVG10Illustration.png)
+
+- 网页兼容总览：[中文版](../pages/g10-compatibility.html) · [English](../pages/g10-compatibility_en.html)
+- 原始参考图：[assets/google-tv-g10.jpg](../assets/google-tv-g10.jpg)
+- 官方参考设计页面：[TW Electronics — Google TV G10](https://www.twelectronics.co.uk/g10-g20)
+- 实机探测来源：[zfdang/remote-buddy#624](https://github.com/zfdang/remote-buddy/issues/624)
+
+## 1. 官方参考设计定位与供应链分工
+
+**Google G10 Reference Design** 是面向 Android TV / Google TV 电视盒子、电视棒厂商的标准化量产参考设计遥控器，提供现成外壳模具、认证固件与全球射频认证，帮助 OEM 快速上市。
+
+### 供应链与角色分工
+
+| 机构 | 角色 |
+| --- | --- |
+| **Google** | 定义 Android TV / Google TV 参考设计规范与认证生态 |
+| **TW Electronics**（英国） | 参考设计方案提供方（对外提供 G10 规格书与样品） |
+| **Ohsung Electronics**（韩国） | 遥控器生产制造合作方（Bluetooth SIG Company ID `0x0957`） |
+| **Telink Semiconductor** | Google 指定蓝牙芯片（**Telink 8271**）与认证固件合作方 |
+
+### G10 官方规格
+
+依据 [TW Electronics 官方 G10 参考设计页面](https://www.twelectronics.co.uk/g10-g20)：
+
+| 项目 | G10 系列 |
+| --- | --- |
+| 定位设备 | 电视棒、紧凑型流媒体盒子 |
+| 按键数量 | **22 键**（21 个正面普通键 + 1 个语音键） |
+| 蓝牙芯片 | Google 指定的 **Telink 8271** |
+| 固件 | Google 联合 Telink 开发的认证固件 |
+| 标准外壳配色 | Rock Candy（浅灰白）、Dark Anthracite（深炭灰） |
+| 全球射频认证 | USA、Europe、South Korea、Mexico、Japan、New Zealand、Australia、South Africa、Canada、India、Brazil |
+| Remote Buddy 支持 | **已支持**（`0957:0006` / `B21`，见第 3 节） |
+
+> **重要命名区分**：**Google TV G10**（`0957:0006` / 蓝牙名 `B21`）是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（`620A:0407` / 蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
+
+## 2. 已知采用厂商与零售产品
+
+G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android TV 生态品牌广泛采用。不同厂商通常会在底部 4 颗快捷应用键上定制品牌丝印，但保留一致的布局与 Consumer HID Usage（`0x0077`–`0x007A`）。
+
+### 已确认采用 G10 公版的厂商
+
+| 厂商 / 品牌 | 地区 | 代表产品 | 说明 |
+| --- | --- | --- | --- |
+| **onn.**（Walmart） | 美国 | onn. 4K Streaming Box、4K Plus、4K Pro 等 | 最常见、最具代表性的零售 G10 设备之一 |
+| **MECOOL** | 全球 | KM2、KD3 等 | 曾单独零售 G10 公版遥控器 |
+| **Anker Nebula** | 全球 / 日本 | Nebula 4K Streaming Dongle | 底部快捷键为 YouTube、Netflix、Prime Video、Disney+ |
+| **Youin** | 欧洲 | You-Box TV 4K | 采用标准 G10 外形与方案 |
+| **Dish TV** | 新西兰 | SmartVU Dongle | Ohsung Electronics 制造的 G10 方案 |
+| **YAY** | 欧洲 | YAY TV Box | Ohsung Electronics 制造的 G10 方案 |
+| **Botech** | 土耳其 | Wzone | Ohsung Electronics 制造的 G10 方案 |
+
+### 外观相近、但暂不宜直接归类为标准 G10 的厂商
+
+- **XGIMI**：新款 Google TV 投影仪遥控器外形非常接近 G10，需按具体型号与硬件日志进一步核实。
+- **Acer**：部分 4K UHD Box 配备相似遥控器，暂不能直接认定为标准 G10。
+- **Nokia**：曾推出布局接近的 Android TV 遥控器，但按键与设计有改动，不宜直接归类为标准 G10。
+
+> **选购与排障提示**：能通过外观辨认为 G10 公版造型，不代表内部固件完全相同。连接 Mac 后请在「设置 → 遥控器连接 → 硬件信息」中核对 `VID:PID`、`HID 版本` 与固件号。若遇到其他批次，请通过应用内 **New Remote Probe** 提交探测日志至 GitHub Issues，以便我们补充兼容记录。
+
+## 3. 已验证支持的硬件版本（Issue #624）
+
+### BLE / DIS 身份与 GATT 服务
+
+| 字段 | 实测值 |
+| --- | --- |
+| 型号标识（本项目） | `V1`（`google_tv_g10`） |
+| BLE 广播名 | `B21` |
+| PnP ID (`2A50`) | `0957:0006`（`version=0x0001`，原始字节 `01 57 09 06 00 01 00`） |
+| Manufacturer (`2A29`) | `H1` |
+| Model Number (`2A24`) | `1.0.0` |
+| Firmware Revision (`2A26`) | `1836_HRM2302_230728X` |
+| Hardware Revision (`2A27`) | `V1.0` |
+| Software Revision (`2A28`) | `V1.24` |
+| Battery (`2A19`) | 仅 `read`（不支持 `notify`，`0x58` = 88%） |
+
+枚举到的 GATT 服务（CoreBluetooth 视角，5 个）：
+
+1. `180A` — Device Information Service
+2. `180F` — Battery Service（`2A19` 仅 `read`，主程序按轮询策略读取）
+3. `AB5E0001-5A21-4F05-BC7D-AF01F617B664` — ATVV v1.0 语音服务（`AB5E0002` write/writeNoResp、`AB5E0003` read/notify、`AB5E0004` read/write/notify）
+4. `D343BFC0-5A21-4F05-BC7D-AF01F617B664` — Google TV Control 厂商服务（`D343BFC5` notify）
+5. `0917FE11-5D37-816D-8000-00805F9B34FB` — 厂商扩展服务
+
+## 4. 159 字节 HID Report Descriptor 与 21 键映射
+
+### Report Descriptor 结构
+
+| Report ID | 用途页 / 集合 | 声明长度 | 实测用途 |
+| --- | --- | --- | --- |
+| `1` | Consumer Control (`0x0C` / `0x01`) | 16-bit Consumer Usage + 8-bit Button（3B payload） | 19 颗正面按键正常上报（带 report ID 共 4B） |
+| `2` | Keyboard (`0x01` / `0x06`) | 6 字节键盘数组 | **固件行为**：音量±发送 3B Consumer 载荷到此 ID，被 macOS 丢弃 |
+| `3` | Mouse (`0x01` / `0x02`) | X/Y + 5 按键 | 未使用 / 忽略 |
+| `4` | Vendor (`0xFF01` / `0x01`) | 80B Input / 1B Output | 忽略 |
+
+### 完整 21 键 Consumer Usage 映射
+
+| 按键 | Usage (hex) | Report ID | 实测 `REPORT` hex | macOS IOHID | Remote Buddy 枚举 |
+| --- | --- | --- | --- | --- | --- |
+| Power（电源） | `0x0030` | 1 | `01 30 00 00` | 正常 | `.power` |
+| Input（信源） | `0x01BB` | 1 | `01 BB 01 00` | 正常 | `.input` |
+| Bookmark（书签） | `0x022A` | 1 | `01 2A 02 00` | 正常 | `.bookmark` |
+| Settings（设置） | `0x0096` | 1 | `01 96 00 00` | 正常 | `.settings` |
+| OK（确认） | `0x0041` | 1 | `01 41 00 00` | 正常 | `.ok` |
+| Up（上） | `0x0042` | 1 | `01 42 00 00` | 正常 | `.up` |
+| Down（下） | `0x0043` | 1 | `01 43 00 00` | 正常 | `.down` |
+| Left（左） | `0x0044` | 1 | `01 44 00 00` | 正常 | `.left` |
+| Right（右） | `0x0045` | 1 | `01 45 00 00` | 正常 | `.right` |
+| Back（返回） | `0x0224` | 1 | `01 24 02 00` | 正常 | `.back` |
+| Home（主页） | `0x0223` | 1 | `01 23 02 00` | 正常 | `.home` |
+| TV | `0x008D` | 1 | `01 8D 00 00` | 正常 | `.tv` |
+| Volume+（音量加） | `0x0080` | **2（错长）** | `80 00 00`（3B，无 ID） | **被丢弃** | `.volumeUp` |
+| Volume−（音量减） | `0x0081` | **2（错长）** | `81 00 00`（3B，无 ID） | **被丢弃** | `.volumeDown` |
+| Mute（静音） | `0x00E2` | 1 | `01 E2 00 00` | 正常 | `.mute` |
+| Channel+（频道加） | `0x009C` | 1 | `01 9C 00 00` | 正常 | `.channelUp` |
+| Channel−（频道减） | `0x009D` | 1 | `01 9D 00 00` | 正常 | `.channelDown` |
+| YouTube | `0x0077` | 1 | `01 77 00 00` | 正常 | `.youtube` |
+| Netflix | `0x0078` | 1 | `01 78 00 00` | 正常 | `.netflix` |
+| Prime Video | `0x0079` | 1 | `01 79 00 00` | 正常 | `.primeVideo` |
+| Google Play | `0x007A` | 1 | `01 7A 00 00` | 正常 | `.googlePlay` |
+
+## 5. macOS 音量±键恢复机制（可选 `BTLEServer` 日志）
+
+### 原因
+固件 `1836_HRM2302_230728X` 将音量±键作为 **3 字节 Consumer payload**（`80 00 00` / `81 00 00`，松开为 `00 00 00`）发送到 **`Report ID 2`**。由于 HID 描述符把 `Report ID 2` 声明为 6 字节 Keyboard 报告，macOS `BTLEServer` 在送达 `IOHIDDevice` 前将其丢弃，应用层仅靠 IOHID 无法收到音量±键。
+
+### 恢复策略
+Remote Buddy 采用与 G9N9N 一致的严格**可选（默认关闭）**恢复通道：
+
+1. **未启用日志恢复时**：其余 19 颗按键（通过 Remote Buddy HID Helper 独占打开）与 ATVV v1.0 语音完全正常。
+2. **启用并安装 `.mobileconfig` 后**：`BTLEServerReportLog.Attributor` 仅对已配置的 Google TV G10 外设放行 `Report ID 2` 的 3 字节精确载荷（`80 00 00`、`81 00 00`、`00 00 00`），并执行 100 ms `bluetoothd` 派发关联、描述符校验与多外设污点检查。
+3. **严格隔离防双触发**：`BTLEServerReportLog.Attributor` 与 `GoogleTVG10Protocol` 双重过滤掉 G10 的 `Report ID 1` 日志，确保原生 IOHID 按键绝不重复触发。
+4. **独立按键状态跟踪**：`GoogleTVG10HIDAdapter` 复用按 `reportID` 隔离的 `T1ReportUsageState`，`Report ID 2` 音量键释放不会误清 `Report ID 1` 的按住状态。
+5. **厂商服务订阅**：连接时同时发现并订阅 `D343BFC0` / `D343BFC5`（Google TV Control）服务，以兼容电视端 CEC/IR 配置场景。
+
+## 6. ATVV v1.0 语音协议行为
+
+- **能力协商**：主机发送 `0A 01 00 00 03 03`，设备应答 `0B 01 00 01 03 00 14 00 00`
+  - `version = 1.0` (`0x0100`)
+  - `codecs = 0x01`（8 kHz IMA-ADPCM）
+  - `interaction = 0x03`（按住说话）
+  - `frame_size = 20` 字节（`raw_adpcm` 无帧头）
+- **实测三种交互（#624）**：
+  - 短按（tap）：设备上报 `04 03 01 01` → 12 包 20B 音频 → 松开立刻发 `00 02`（`AUDIO_STOP`）
+  - 按住（hold）：设备上报 `04 03 02 02` → 连续 20B 音频 → 松开发 `00 02`
+  - 主机主动开麦（host open）：主机下发 `0C 00` → 22 ms 内收到 `04 00 01 00` → 持续 20B 音频 → 主机下发 `0D 00` 停止
+- **运行时策略**：Remote Buddy 将 Google TV G10 接入原生 ATVV v1.0 **按住说话（Hold-to-Talk）** 与 **智能切换（Smart Toggle）**（与 G9N9N / GY3LE 一致），并支持 `0C 01` Capture 模式回退。长时保活上限待后续实机持续录音验证。

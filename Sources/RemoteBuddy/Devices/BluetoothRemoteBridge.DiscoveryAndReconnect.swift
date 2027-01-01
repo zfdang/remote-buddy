@@ -388,20 +388,20 @@ extension BluetoothRemoteBridge {
                G9N9NProtocol.isCandidateName(resolvedName) ||
                    cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .googleATVV }) == true {
                 candidateFamily = .googleATVV
+            } else if enabledFamilies.contains(.googleTVG10),
+                      GoogleTVG10Protocol.isCandidateName(resolvedName) ||
+                      cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .googleTVG10 }) == true {
+                candidateFamily = .googleTVG10
             } else if enabledFamilies.contains(.g10sProBT),
                       G10SProBTProtocol.isCandidateName(resolvedName) ||
                       cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .g10sProBT }) == true {
                 candidateFamily = .g10sProBT
-            } else if enabledFamilies.contains(.onnVoiceRemote),
-                      OnnVoiceRemoteProtocol.isCandidateName(resolvedName) ||
-                      cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .onnVoiceRemote }) == true {
-                candidateFamily = .onnVoiceRemote
             } else if enabledFamilies.contains(.t1Remote),
                       T1RemoteProtocol.isCandidateName(resolvedName) ||
                       cachedProfile.map({ RemoteCatalog.descriptor(for: $0.model).protocolFamily == .t1Remote }) == true ||
                       (adoptUnidentifiedATVVAsT1() &&
                           !G10SProBTProtocol.isCandidateName(resolvedName) &&
-                          !OnnVoiceRemoteProtocol.isCandidateName(resolvedName) &&
+                          !GoogleTVG10Protocol.isCandidateName(resolvedName) &&
                           XiaomiVoiceRemoteNameMatcher.recognizedName(resolvedName) == nil) {
                 candidateFamily = .t1Remote
             } else {
@@ -555,7 +555,7 @@ extension BluetoothRemoteBridge {
         googleReadiness = G9N9NReadiness()
         t1Readiness = T1RemoteReadiness()
         g10Readiness = G10SProBTReadiness()
-        onnReadiness = OnnVoiceRemoteReadiness()
+        googleTVG10Readiness = GoogleTVG10Readiness()
         cancelG10VoiceSearchFallback()
         candidateFamily = .xiaomi
         identifiedModel = nil
@@ -594,8 +594,8 @@ extension BluetoothRemoteBridge {
                 timeoutKey = "google.remote.unconfirmed_identity"
             } else if self.candidateFamily == .g10sProBT && self.capabilitiesConfirmed && !self.g10Readiness.identityConfirmed {
                 timeoutKey = "g10s.remote.unconfirmed_identity"
-            } else if self.candidateFamily == .onnVoiceRemote && self.capabilitiesConfirmed && !self.onnReadiness.identityConfirmed {
-                timeoutKey = "onn.remote.unconfirmed_identity"
+            } else if self.candidateFamily == .googleTVG10 && self.capabilitiesConfirmed && !self.googleTVG10Readiness.identityConfirmed {
+                timeoutKey = "google_tv_g10.remote.unconfirmed_identity"
             } else if self.candidateFamily == .t1Remote && self.capabilitiesConfirmed && !self.t1Readiness.identityConfirmed {
                 timeoutKey = "t1.remote.unconfirmed_identity"
             } else {

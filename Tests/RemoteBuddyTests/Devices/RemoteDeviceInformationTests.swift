@@ -95,9 +95,9 @@ struct RemoteDeviceInformationTests {
         for model in RemoteModel.allCases {
             let key = SettingsView.fixedVoiceTriggerKey(for: model)
             switch model {
-            case .chromecastVoiceRemote, .googleStreamerVoiceRemote: #expect(key == nil)
+            case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .googleTVG10: #expect(key == nil)
             case .rc001, .rc003: #expect(key == "connection.g9n9n.voice_button_mode.hold")
-            case .t1Remote, .g10sProBT, .onnVoiceRemote: #expect(key == "connection.voice.toggle")
+            case .t1Remote, .g10sProBT: #expect(key == "connection.voice.toggle")
             case .unknown: #expect(key == "connection.voice.unknown")
             }
         }
@@ -270,7 +270,7 @@ struct RemoteDeviceInformationTests {
         #expect(SettingsView.fixedVoiceTriggerKey(for: .rc003) == "connection.g9n9n.voice_button_mode.hold")
         #expect(SettingsView.fixedVoiceTriggerKey(for: .t1Remote) == "connection.voice.toggle")
         #expect(SettingsView.fixedVoiceTriggerKey(for: .g10sProBT) == "connection.voice.toggle")
-        #expect(SettingsView.fixedVoiceTriggerKey(for: .onnVoiceRemote) == "connection.voice.toggle")
+        #expect(SettingsView.fixedVoiceTriggerKey(for: .googleTVG10) == nil)
         #expect(SettingsView.fixedVoiceTriggerKey(for: .unknown) == "connection.voice.unknown")
 
         let localization = LocalizationStore(settings: AppSettings(defaults: EphemeralUserDefaults()))

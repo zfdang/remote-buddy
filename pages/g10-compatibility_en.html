@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Google TV G10 Reference Remote Specs &amp; Compatibility Matrix (Remote Buddy)</title>
+  <meta name="description" content="Systematic guide to the Google TV G10 reference design (Google, TW Electronics, Ohsung, Telink 8271), known adopters, supported hardware revisions, 21-button map, macOS Volume± recovery, and ATVV v1.0 voice.">
+  <meta name="theme-color" content="#203a68">
+  <link rel="canonical" href="https://remote.zfdang.com/g10-compatibility_en.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://remote.zfdang.com/g10-compatibility.html">
+  <link rel="alternate" hreflang="en" href="https://remote.zfdang.com/g10-compatibility_en.html">
+  <link rel="alternate" hreflang="x-default" href="https://remote.zfdang.com/g10-compatibility.html">
+  <link rel="icon" href="assets/app-icon.png">
+  <link rel="stylesheet" href="style.css?v=261231r2">
+</head>
+<body>
+<header class="nav wrap">
+  <a class="brand" href="index.en.html">
+    <img src="assets/app-icon.png" alt="" width="38" height="38">
+    <span>Remote Buddy<small>遥控搭子</small></span>
+  </a>
+  <nav aria-label="Main navigation">
+    <a href="#overview">Specs &amp; Design</a>
+    <a href="#adopters">Adopters</a>
+    <a href="#batches">Supported Matrix</a>
+    <a href="#voice-and-boundaries">ATVV &amp; Boundaries</a>
+  </nav>
+  <div class="nav-actions">
+    <a class="button secondary" href="g10-compatibility.html" lang="zh-CN" hreflang="zh-CN">中文</a>
+    <a class="button primary" href="index.en.html">Back to home</a>
+  </div>
+</header>
+
+<main class="wrap downloads-wrap">
+  <section id="overview" aria-labelledby="overview-title">
+    <div class="downloads-head">
+      <h1 class="section-title" id="overview-title">Google TV G10 Reference Remote Specs &amp; Compatibility Matrix</h1>
+      <p class="lead-sub">The Google G10 is a production-ready Android TV / Google TV reference remote created by <strong>Google</strong>, <strong>TW Electronics</strong>, <strong>Ohsung Electronics</strong>, and <strong>Telink Semiconductor</strong>, adopted across multiple streaming brands.</p>
+    </div>
+
+    <div class="download-note">
+      <strong>Do not confuse these two remotes:</strong> This page covers the <strong>Google TV G10 Reference Remote</strong> (<code>0957:0006</code> / BLE name <code>B21</code>), not the third-party <strong>G10S Pro BT</strong> air-mouse remote (<code>620A:0407</code> / BLE name <code>G10_REMOTE</code>). They have completely different hardware, layouts, and protocols.
+    </div>
+
+    <div class="devices-grid">
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h2>Reference Design Supply Chain</h2>
+            <span class="device-model-code">Google / TW Electronics / Ohsung / Telink</span>
+          </div>
+          <span class="device-status is-supported">Official Design</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Google</strong>: Reference design specification and Google TV certification ecosystem.</li>
+          <li><strong>TW Electronics (UK)</strong>: Reference design solution provider (datasheets and working samples).</li>
+          <li><strong>Ohsung Electronics (Korea)</strong>: Manufacturing partner (Bluetooth SIG Company ID <code>0x0957</code>).</li>
+          <li><strong>Telink Semiconductor</strong>: Google-specified <strong>Telink 8271</strong> chipset and certified firmware.</li>
+        </ul>
+        <div class="download-actions">
+          <a class="button secondary" href="https://www.twelectronics.co.uk/g10-g20">TW Electronics Official Page</a>
+        </div>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h2>G10 Official Specs</h2>
+            <span class="device-model-code">From TW Electronics published specs</span>
+          </div>
+          <span class="device-status is-supported">Supported</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Form factor &amp; keys</strong>: Compact remote for streaming dongles and boxes with <strong>22 keys</strong> (21 front buttons + 1 Voice key).</li>
+          <li><strong>Chipset &amp; firmware</strong>: Google-specified <strong>Telink 8271</strong> chipset with certified Google firmware developed with Telink Semiconductor.</li>
+          <li><strong>Colours &amp; approvals</strong>: Rock Candy and Dark Anthracite case colours, with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="compare-section" id="adopters" aria-labelledby="adopters-title">
+    <h2 id="adopters-title">Known G10 Reference Design Adopters</h2>
+    <p class="lead-sub">G10 is not exclusive to a single brand. OEMs commonly customize the bottom four app shortcut labels while preserving the same shell and Consumer HID usages (<code>0x0077</code>–<code>0x007A</code>).</p>
+
+    <article class="device-card">
+      <div class="device-media">
+        <img src="assets/devices/google-tv-g10.png" alt="Front view of the Google TV G10 Reference Remote" width="211" height="775" loading="lazy">
+      </div>
+      <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="adopters-title">
+        <table class="devices-table">
+          <thead>
+            <tr>
+              <th scope="col">Brand / OEM</th>
+              <th scope="col">Region</th>
+              <th scope="col">Notable Products</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><strong>onn.</strong> (Walmart)</th>
+              <td>USA</td>
+              <td>onn. 4K Streaming Box, 4K Plus, 4K Pro</td>
+              <td>One of the most widely available retail G10 deployments</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>MECOOL</strong></th>
+              <td>Global</td>
+              <td>KM2, KD3</td>
+              <td>Has also sold the G10 reference remote standalone</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Anker Nebula</strong></th>
+              <td>Global / Japan</td>
+              <td>Nebula 4K Streaming Dongle</td>
+              <td>Bottom shortcuts printed as YouTube, Netflix, Prime Video, Disney+</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Youin</strong></th>
+              <td>Europe</td>
+              <td>You-Box TV 4K</td>
+              <td>Uses the standard G10 reference design</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Dish TV</strong></th>
+              <td>New Zealand</td>
+              <td>SmartVU Dongle</td>
+              <td>Ohsung Electronics G10 reference design</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>YAY</strong></th>
+              <td>Europe</td>
+              <td>YAY TV Box</td>
+              <td>Ohsung Electronics G10 reference design</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Botech</strong></th>
+              <td>Turkey</td>
+              <td>Wzone</td>
+              <td>Ohsung Electronics G10 reference design</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="device-specs">
+        <li><strong>Look-alikes not yet verified as standard G10</strong>: <strong>XGIMI</strong> newer Google TV projector remotes (specific models unverified), <strong>Acer</strong> 4K UHD Box remotes, and modified-layout <strong>Nokia</strong> Android TV remotes.</li>
+        <li><strong>Verification advice</strong>: OEM batches can vary in firmware and PID. After pairing with macOS, check <code>VID:PID</code> and firmware revision in <strong>Settings &gt; Connection &gt; Hardware Info</strong>.</li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="compare-section" id="batches" aria-labelledby="batches-title">
+    <h2 id="batches-title">Supported Hardware Test Matrix</h2>
+    <p class="lead-sub">Like G9N9N, each verified G10 variant is tracked by combining device-reported identity fields with macOS runtime signatures (IOHID registration and BTLEServer report format).</p>
+
+    <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="batches-title">
+      <table class="devices-table">
+        <thead>
+          <tr>
+            <th scope="col">Variant</th>
+            <th scope="col">Status</th>
+            <th scope="col">VID:PID / HID</th>
+            <th scope="col">BLE Name / DIS Fields</th>
+            <th scope="col">Detected Signature (IOHID / BTLEServer)</th>
+            <th scope="col">Buttons</th>
+            <th scope="col">Hold Voice</th>
+            <th scope="col">Tap Voice</th>
+            <th scope="col">Protocol Notes</th>
+            <th scope="col">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><strong>V1</strong></th>
+            <td><span class="device-status is-supported">Supported</span></td>
+            <td><code>0957:0006</code><br><span class="device-model-code">HID <code>0x0001</code></span></td>
+            <td><code>B21</code><br><span class="device-model-code"><code>H1</code> / Model <code>1.0.0</code> / FW <code>1836_HRM2302_230728X</code> / SW <code>V1.24</code> / HW <code>V1.0</code></span></td>
+            <td><code>IOHID</code> registered (159B descriptor): 19 keys arrive on Report ID <code>1</code> (4B); <strong>Volume± sent as 3B on Report ID <code>2</code> (<code>80/81 00 00</code>)</strong> and dropped by macOS</td>
+            <td><span class="device-status is-supported">19 keys IOHID + Volume± log recovery</span></td>
+            <td>Supported</td>
+            <td>Supported (<code>0C 00</code>)</td>
+            <td>ATVV v1.0 (<code>0B 01 00 01 03 00 14 00 00</code>), 8 kHz IMA-ADPCM, 20B <code>raw_adpcm</code>, <code>interaction=0x03</code>; exposes <code>D343BFC0</code>; battery <code>2A19</code> is <code>read</code>-only. Long-duration keepalive untested.</td>
+            <td><a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/624">#624</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="download-note">
+      <strong>Have another Google G10 compatible batch?</strong> OEM remotes may ship with different firmware, VID:PID, or report formats. Run the built-in <strong>New Remote Probe</strong> and open an issue on <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues">GitHub Issues</a> with the probe log so we can verify and expand this matrix.
+    </div>
+  </section>
+
+  <section class="compare-section" id="voice-and-boundaries" aria-labelledby="voice-and-boundaries-title">
+    <h2 id="voice-and-boundaries-title">Input Paths, ATVV v1.0 Voice &amp; Safety Boundaries</h2>
+    <p class="lead-sub">Ordinary buttons combine exclusive HID seizure with opt-in Bluetooth log recovery for Volume±; voice runs over the independent BLE GATT ATVV v1.0 channel.</p>
+
+    <div class="devices-grid">
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>1. Button Mapping &amp; Volume± Recovery</h3>
+            <span class="device-model-code">Exclusive HID Helper + opt-in .mobileconfig recovery</span>
+          </div>
+          <span class="device-status is-supported">21-button mapping</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>19 native seized buttons</strong>: D-pad, OK, Back, Home, Input, Bookmark, Settings, TV, Mute, Channel±, Power, and the four bottom app buttons (<code>0x0077</code>–<code>0x007A</code>) are seized exclusively through <code>Remote Buddy HID Helper</code>.</li>
+          <li><strong>Opt-in Volume± recovery</strong>: Firmware <code>1836_HRM2302_230728X</code> emits 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code> (declared as 6-byte Keyboard), so macOS <code>BTLEServer</code> drops them. Enable Bluetooth log recovery and install the bundled <code>.mobileconfig</code> to restore Volume±.</li>
+          <li><strong>No double-fire &amp; vendor GATT</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire; Remote Buddy also subscribes to <code>D343BFC0</code> / <code>D343BFC5</code> for TV-control notifications.</li>
+        </ul>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>2. ATVV v1.0 Voice &amp; Safety Boundaries</h3>
+            <span class="device-model-code">8 kHz IMA-ADPCM / 20B raw_adpcm</span>
+          </div>
+          <span class="device-status is-supported">Hold + Smart Toggle</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Smart Toggle &amp; Hold-to-Talk</strong>: Short taps emit <code>AUDIO_STOP (0x00 02)</code> immediately on release and host <code>MIC_OPEN (0x0C 00)</code> starts streaming within 22 ms, enabling both <strong>Smart Toggle (default)</strong> and pure <strong>Hold-to-Talk</strong> without HID <code>0x0221</code> fallback.</li>
+          <li><strong>Safety boundaries</strong>: Bluetooth log recovery stays off by default and activates only after explicit opt-in and installation of the <code>com.apple.bluetooth</code>-scoped <code>.mobileconfig</code>, with 100 ms <code>bluetoothd</code> dispatch correlation, exact payload validation, and multi-peripheral taint checks. Nothing is archived or uploaded.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div><strong>Remote Buddy</strong><p>Voice within reach.</p></div>
+  <div class="footer-links">
+    <a href="index.en.html">Home</a>
+    <a href="device_en.html">Supported Remotes</a>
+    <a href="g9n9n-compatibility_en.html">G9N9N Matrix</a>
+    <a href="https://github.com/zfdang/remote-buddy/blob/main/docs/google-g10-reference-remote.md">GitHub Source Doc</a>
+    <a href="https://github.com/zfdang/remote-buddy/blob/main/LICENSE">GPL-3.0-only</a>
+  </div>
+</footer>
+</body>
+</html>

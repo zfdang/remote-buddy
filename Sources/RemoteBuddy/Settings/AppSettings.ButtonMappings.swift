@@ -1058,8 +1058,8 @@ extension AppSettings {
         var customizedButtons = profile.userCustomizedButtons(
             deviceDefaults: defaultMappings(for: profile.model)
         )
-        // Onn can spare OK for Space only while Mute still provides Return and Send.
-        if profile.model == .onnVoiceRemote,
+        // Google TV G10 can spare OK for Space only while Mute still provides Return and Send.
+        if profile.model == .googleTVG10,
            customizedButtons.contains(.mute) ||
            profile.mappings.parsedSecondaryButtonBindings[.mute]?[.longPress]?.action != .commandReturn {
             customizedButtons.insert(.ok)

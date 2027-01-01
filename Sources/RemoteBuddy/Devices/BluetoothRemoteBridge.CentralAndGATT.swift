@@ -250,7 +250,7 @@ extension BluetoothRemoteBridge: @preconcurrency CBCentralManagerDelegate {
             batteryServiceUUID,
             deviceInformationServiceUUID,
         ]
-        if candidateFamily == .googleATVV {
+        if candidateFamily == .googleATVV || candidateFamily == .googleTVG10 {
             servicesToDiscover.append(vendorTVControlServiceUUID)
         }
         peripheral.discoverServices(servicesToDiscover)
@@ -382,7 +382,7 @@ extension BluetoothRemoteBridge {
                 for: batteryService
             )
         }
-        if candidateFamily == .googleATVV,
+        if (candidateFamily == .googleATVV || candidateFamily == .googleTVG10),
            let vendorTVControlService = peripheral.services?.first(where: {
                $0.uuid == vendorTVControlServiceUUID
            }) {
@@ -715,11 +715,11 @@ extension BluetoothRemoteBridge {
                     "BLE PNP G10S read_failed " + AppLogger.errorFields(error)
                 )
                 failInitialization(LocalizedMessage("g10s.remote.unconfirmed_identity"))
-            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .onnVoiceRemote {
+            } else if characteristic.uuid == pnpIDUUID, candidateFamily == .googleTVG10 {
                 AppLogger.shared.write(
-                    "BLE PNP Onn read_failed " + AppLogger.errorFields(error)
+                    "BLE PNP GoogleTVG10 read_failed " + AppLogger.errorFields(error)
                 )
-                failInitialization(LocalizedMessage("onn.remote.unconfirmed_identity"))
+                failInitialization(LocalizedMessage("google_tv_g10.remote.unconfirmed_identity"))
             } else if characteristic.uuid == pnpIDUUID, candidateFamily == .t1Remote {
                 AppLogger.shared.write(
                     "BLE PNP T1 read_failed " + AppLogger.errorFields(error)
@@ -778,16 +778,16 @@ extension BluetoothRemoteBridge {
                 identifiedModel = .g10sProBT
                 delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .g10sProBT)
                 finishInitializationIfReady(generation: generation)
-            } else if enabledFamilies.contains(.onnVoiceRemote),
-                      candidateFamily == .onnVoiceRemote || reportedHIDIdentity == .onnVoiceRemote {
-                switch onnReadiness.acceptIdentity(
+            } else if enabledFamilies.contains(.googleTVG10),
+                      candidateFamily == .googleTVG10 || reportedHIDIdentity == .googleTVG10 {
+                switch googleTVG10Readiness.acceptIdentity(
                     reportedHIDIdentity,
                     confirmedCapabilities: capabilitiesConfirmed ? capabilities : nil
                 ) {
                 case .wrongIdentity:
                     let fields = RemoteHIDIdentity.pnpLogFields(from: data)
-                    AppLogger.shared.write("BLE PNP Onn identity_rejected name=\(peripheral.name ?? "nil") \(fields)")
-                    failInitialization(LocalizedMessage("onn.remote.unconfirmed_identity"))
+                    AppLogger.shared.write("BLE PNP GoogleTVG10 identity_rejected name=\(peripheral.name ?? "nil") \(fields)")
+                    failInitialization(LocalizedMessage("google_tv_g10.remote.unconfirmed_identity"))
                     return
                 case .unsupportedAudio:
                     rejectUnsupportedAudio(LocalizedMessage("connection.error.unsupported_codec"))
@@ -795,15 +795,15 @@ extension BluetoothRemoteBridge {
                 case .accepted:
                     break
                 }
-                candidateFamily = .onnVoiceRemote
-                identifiedModel = .onnVoiceRemote
-                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .onnVoiceRemote)
+                candidateFamily = .googleTVG10
+                identifiedModel = .googleTVG10
+                delegate?.bluetoothBridge(self, didIdentifyRemoteModel: .googleTVG10)
                 finishInitializationIfReady(generation: generation)
             } else if enabledFamilies.contains(.t1Remote),
                       candidateFamily == .t1Remote ||
                           (reportedHIDIdentity == .t1Remote &&
                               candidateFamily != .g10sProBT &&
-                              candidateFamily != .onnVoiceRemote &&
+                              candidateFamily != .googleTVG10 &&
                               !G10SProBTProtocol.isCandidateName(peripheral.name)) {
                 let cachedProfile = settings.remoteDeviceProfiles.first {
                     $0.bluetoothIdentifier == peripheral.identifier
@@ -914,9 +914,9 @@ extension BluetoothRemoteBridge {
                 finishInitializationIfReady(generation: generation)
                 return
             }
-            if candidateFamily == .onnVoiceRemote {
+            if candidateFamily == .googleTVG10 {
                 AppLogger.shared.write(
-                    "BLE MODEL Onn observed modelNumber=\(normalizedModelNumber)"
+                    "BLE MODEL GoogleTVG10 observed modelNumber=\(normalizedModelNumber)"
                 )
                 modelFormatResolved = true
                 finishInitializationIfReady(generation: generation)

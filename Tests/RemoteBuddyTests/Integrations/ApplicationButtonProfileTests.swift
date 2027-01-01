@@ -876,7 +876,7 @@ struct ApplicationButtonProfileTests {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete
         let browsers = ["com.apple.Safari", "com.google.Chrome"]
-        for model in [RemoteModel.g10sProBT, .rc001, .rc003, .onnVoiceRemote, .t1Remote] {
+        for model in [RemoteModel.g10sProBT, .rc001, .rc003, .googleTVG10, .t1Remote] {
             let id = settings.registerBluetoothRemote(identifier: UUID(), model: model)
             let profiles = settings.applicationButtonProfiles(for: id)
             #expect(Set(profiles.keys) == Set(browsers))
@@ -899,7 +899,7 @@ struct ApplicationButtonProfileTests {
                 #expect(action(.down) == .scrollDown)
                 #expect(action(.left) == .directPassthrough)
                 #expect(action(.right) == .directPassthrough)
-                if model == .onnVoiceRemote {
+                if model == .googleTVG10 {
                     #expect(action(.ok) == .directPassthrough)
                     #expect(action(.mute) == .returnKey)
                     #expect(action(.mute, .longPress) == .commandReturn)
@@ -925,11 +925,11 @@ struct ApplicationButtonProfileTests {
     }
 
     @Test(arguments: [ButtonAction.volumeMute, .returnKey])
-    func onnKeepsReturnOnOKWhenMuteCannotSendBeforeSeeding(mute: ButtonAction) {
-        var bindings = AppSettings.defaultMappings(for: .onnVoiceRemote).parsedButtonBindings
+    func googleTVG10KeepsReturnOnOKWhenMuteCannotSendBeforeSeeding(mute: ButtonAction) {
+        var bindings = AppSettings.defaultMappings(for: .googleTVG10).parsedButtonBindings
         bindings[.mute] = mute
         var profile = RemoteDeviceProfile(
-            model: .onnVoiceRemote,
+            model: .googleTVG10,
             bluetoothIdentifier: UUID(),
             mappings: RemoteDeviceMappings(buttonBindings: bindings, buttonShortcuts: [:], secondaryButtonBindings: [:])
         )

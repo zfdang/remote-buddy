@@ -45,7 +45,7 @@ extension RemoteModel {
         case .chromecastVoiceRemote: "G9N9N"
         case .googleStreamerVoiceRemote: "GY3LE"
         case .g10sProBT: "G10S-Pro-BT"
-        case .onnVoiceRemote: "Onn-Voice-Remote"
+        case .googleTVG10: "Google-TV-G10"
         case .t1Remote: "T1"
         case .unknown: "Unknown"
         }

@@ -438,7 +438,7 @@ struct G10SProBTProtocolTests {
             .chromecastG9N9N,
             .g10sProBT,
             .xiaomi,
-            .onnVoiceRemote,
+            .googleTVG10,
             .t1Remote,
             .googleStreamerGY3LE,
             .siriRemote,

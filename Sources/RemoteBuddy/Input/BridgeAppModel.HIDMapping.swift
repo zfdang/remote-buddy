@@ -734,9 +734,10 @@ extension BridgeAppModel {
         var targets = Set(
             profiles
                 .filter {
-                    RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
-                        ($0.effectiveHIDInputMode == .bluetoothLogRecovery ||
-                            (isOnboardingComplete && $0.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID)))
+                    ($0.model == .googleTVG10 && $0.bluetoothIdentifier != nil) ||
+                        (RemoteCatalog.descriptor(for: $0.model).supportsBluetoothLogKeyRecovery &&
+                            ($0.effectiveHIDInputMode == .bluetoothLogRecovery ||
+                                (isOnboardingComplete && $0.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID))))
                 }
                 .compactMap(\.bluetoothIdentifier)
         )
@@ -768,7 +769,8 @@ extension BridgeAppModel {
         }) else {
             return .drop(reason: "no_matching_profile")
         }
-        let eligible = profile.effectiveHIDInputMode == .bluetoothLogRecovery ||
+        let eligible = profile.model == .googleTVG10 ||
+            profile.effectiveHIDInputMode == .bluetoothLogRecovery ||
             (isOnboardingComplete && profile.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID)) ||
             (!isOnboardingComplete &&
                 RemoteCatalog.descriptor(for: onboardingControlSource)?.supportsBluetoothLogKeyRecovery == true &&
@@ -867,8 +869,15 @@ extension BridgeAppModel {
             guard profile.model == .chromecastVoiceRemote, btleLogMonitors[profile.id] != nil else { return nil }
             return profile.bluetoothIdentifier
         })
+        let googleTVG10Peripherals = Set(settings.remoteDeviceProfiles.compactMap { profile -> UUID? in
+            guard profile.model == .googleTVG10,
+                  let bluetoothID = profile.bluetoothIdentifier,
+                  chromecastPeripherals.contains(bluetoothID)
+            else { return nil }
+            return bluetoothID
+        })
         if let existing = btleServerReportLogSource {
-            existing.updatePeripherals(chromecastPeripherals, padded: padded)
+            existing.updatePeripherals(chromecastPeripherals, padded: padded, googleTVG10: googleTVG10Peripherals)
             startBluetoothLoggingProfileMonitorIfNeeded()
             return
         }
@@ -893,7 +902,7 @@ extension BridgeAppModel {
             }
         )
         btleServerReportLogSource = source
-        source.updatePeripherals(chromecastPeripherals, padded: padded)
+        source.updatePeripherals(chromecastPeripherals, padded: padded, googleTVG10: googleTVG10Peripherals)
         source.start()
         startBluetoothLoggingProfileMonitorIfNeeded()
     }
@@ -1328,7 +1337,7 @@ extension BridgeAppModel {
             // AC Search can arrive while probing, before any button has established ownership.
             guard let self, let profileID, let fingerprint = monitor?.deviceFingerprint,
                   let profile = self.settings.remoteDeviceProfiles.first(where: { $0.id == profileID }),
-                  profile.model == .g10sProBT || profile.model == .t1Remote || profile.model == .onnVoiceRemote,
+                  profile.model == .g10sProBT || profile.model == .t1Remote,
                   profile.hidFingerprint == fingerprint,
                   let identifier = profile.bluetoothIdentifier,
                   let bridge = self.connections.bridges[identifier],

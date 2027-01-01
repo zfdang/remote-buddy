@@ -754,7 +754,7 @@ extension HIDRemoteMonitor {
         gattPendingGestureButtons.remove(button)
         t1Adapter?.removeActiveUsage(usage)
         g10sAdapter?.removeActiveUsage(usage)
-        onnAdapter?.removeActiveUsage(usage)
+        googleTVG10Adapter?.removeActiveUsage(usage)
         _ = onRuntimeButton?(profileID, button, .release)
         emitActiveButtons()
     }

@@ -192,6 +192,8 @@ enum BTLEServerReportLog {
     struct Attributor: Sendable {
         // Only BLE-only G9N9N profiles can consume padded reports.
         var paddedPeripherals: Set<UUID> = []
+        // Google TV G10 (0957:0006) only consumes its dropped 3-byte Report ID 2 volume payloads.
+        var googleTVG10Peripherals: Set<UUID> = []
 
         static let maxMissingDispatchReleaseWindow: TimeInterval = 10.0
 
@@ -313,9 +315,11 @@ enum BTLEServerReportLog {
                 // Eight zeroes are also a common keyboard release. Never infer their
                 // sender from held state, nor use a short anonymous release for this format.
                 let padded = report.data.count == G9N9NProtocol.paddedLogReportLength
+                let isGoogleTVG10Volume = GoogleTVG10Protocol.isValidBluetoothLogVolumeReport(report)
                 let validPayload = padded
                     ? G9N9NProtocol.unpadBluetoothLogReport(reportID: report.reportID, data: report.data) != nil
-                    : BTLEServerReportLog.isValidG9N9NShortReport(report)
+                    : (BTLEServerReportLog.isValidG9N9NShortReport(report) ||
+                        (!googleTVG10Peripherals.isEmpty && isGoogleTVG10Volume))
                 guard validPayload else {
                     if valid.count == 1, !peripherals.contains(valid[0].peripheral) {
                         if let removeIndex = pendingIndications.firstIndex(where: {
@@ -370,6 +374,14 @@ enum BTLEServerReportLog {
                     // report that the destination monitor would reject.
                     if padded && !paddedPeripherals.contains(matched.peripheral) {
                         onDrop?("padded_report_ineligible", report)
+                        return nil
+                    }
+                    if isGoogleTVG10Volume && !googleTVG10Peripherals.contains(matched.peripheral) {
+                        onDrop?("google_tv_g10_report_ineligible", report)
+                        return nil
+                    }
+                    if !isGoogleTVG10Volume && googleTVG10Peripherals.contains(matched.peripheral) {
+                        onDrop?("google_tv_g10_native_hid_report", report)
                         return nil
                     }
                     let hasOtherActivity = hasConcurrentActivity(fromOtherThan: matched.peripheral, around: timestamp)
@@ -429,7 +441,8 @@ enum BTLEServerReportLog {
                 }
                 guard held.matchesRelease(report),
                       timestamp >= held.pressedAt,
-                      timestamp - held.pressedAt <= Self.maxMissingDispatchReleaseWindow
+                      timestamp - held.pressedAt <= Self.maxMissingDispatchReleaseWindow,
+                      !isGoogleTVG10Volume || googleTVG10Peripherals.contains(candidate)
                 else {
                     onDrop?("held_state_mismatch", report)
                     return nil
@@ -509,6 +522,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
     private struct Targets: Sendable {
         let all: Set<UUID>
         var padded: Set<UUID> = []
+        var googleTVG10: Set<UUID> = []
     }
     private let targetPeripherals: OSAllocatedUnfairLock<Targets>
     private struct StreamState {
@@ -566,10 +580,14 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
         Self.release(process: process, output: output, readSource: readSource, queue: queue)
     }
 
-    func updatePeripherals(_ peripherals: Set<UUID>, padded: Set<UUID> = []) {
+    func updatePeripherals(
+        _ peripherals: Set<UUID>,
+        padded: Set<UUID> = [],
+        googleTVG10: Set<UUID> = []
+    ) {
         let previous = targetPeripherals.withLock { current in
             let old = current.all
-            current = Targets(all: peripherals, padded: padded)
+            current = Targets(all: peripherals, padded: padded, googleTVG10: googleTVG10)
             return old
         }
         let hasAddedPeripheral = !peripherals.subtracting(previous).isEmpty
@@ -784,6 +802,7 @@ final class BTLEServerReportLogSource: @unchecked Sendable {
                 else { return }
                 let targets = targetPeripherals.withLock { $0 }
                 attributor.paddedPeripherals = targets.padded
+                attributor.googleTVG10Peripherals = targets.googleTVG10
                 guard let event = attributor.accept(parsed, peripherals: targets.all, onDrop: { reason, report in
                     let isRelease = report.data.allSatisfy { $0 == 0 }
                     self.diagnosticLogger(

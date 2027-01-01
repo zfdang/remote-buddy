@@ -36,7 +36,7 @@
   <section id="supported-devices" aria-labelledby="supported-devices-title">
   <div class="downloads-head">
     <h1 class="section-title" id="supported-devices-title">各型号遥控器支持情况</h1>
-    <p class="lead-sub">汇总 Remote Buddy（macOS 版）当前适配与规划支持的 6 类遥控器设备、实拍外观、触发方式、参考价格与购买渠道。</p>
+    <p class="lead-sub">汇总 Remote Buddy（macOS 版）当前适配与规划支持的 7 类遥控器设备、实拍外观、触发方式、参考价格与购买渠道。</p>
   </div>
 
   <div class="devices-table-wrap">
@@ -61,6 +61,15 @@
           <td><strong>14 键全映射</strong>（单击、双击、长按与常用语）：<code>0x0110 / 26.2</code> 原生 HID 即插即用；短报文批次（<code>26.7</code>、<code>26.0</code>、<code>0x011B</code>）启用蓝牙日志恢复（<code>.mobileconfig</code>）</td>
           <td>实购约 ¥15<br><a class="text-link" href="https://mobile.yangkeduo.com/goods.html?ps=wI005ehWCi">拼多多商品页</a></td>
           <td>优先推荐；两节 AAA 电池，传音时底部白灯常亮，支持电量显示；<a class="text-link" href="g9n9n-compatibility.html">兼容指南</a></td>
+        </tr>
+        <tr>
+          <td><strong>Google TV G10 公版遥控器</strong><br><span class="device-model-code">型号 <code>0957:0006</code> / <code>B21</code></span></td>
+          <td><span class="device-status is-supported">已支持</span></td>
+          <td><strong>点按、长按</strong>（支持智能切换与按住说话）</td>
+          <td><strong>可配置</strong>（主机自动停麦 3 至 30 分钟；长时保活待实测）</td>
+          <td><strong>21 键映射</strong>：19 键通过 HID Helper 独占即插即用；音量±键经可选蓝牙日志恢复（<code>.mobileconfig</code>）</td>
+          <td>onn. / MECOOL 等盒子附带或单购</td>
+          <td>与 G10S Pro BT 不同款；Google / TW / Ohsung / Telink 8271 公版方案；<a class="text-link" href="g10-compatibility.html">规格与兼容表</a></td>
         </tr>
         <tr>
           <td><strong>G10S Pro BT 语音飞鼠遥控器</strong><br><span class="device-model-code">型号 <code>G10S Pro BT</code> / <code>G10_REMOTE</code></span></td>
@@ -183,6 +192,28 @@
           <a class="button secondary" href="https://mobile.yangkeduo.com/goods.html?ps=wI005ehWCi">本次实购验证链接（拼多多）</a>
           <a class="button secondary" href="https://github.com/zfdang/remote-buddy/blob/main/docs/g9n9n-hardware-debugging.md">查看逐键测试记录</a>
         </div>
+      </div>
+    </article>
+
+    <article class="device-card">
+      <div class="device-card-head">
+        <div>
+          <h2>Google TV G10 公版遥控器</h2>
+          <span class="device-model-code">型号：0957:0006（蓝牙名称 B21；Google / TW Electronics / Ohsung / Telink 8271 公版）</span>
+        </div>
+        <span class="device-status is-supported">已支持</span>
+      </div>
+      <div class="device-media">
+        <img src="assets/devices/google-tv-g10.png" alt="Google TV G10 公版遥控器正面外观图" width="211" height="775" loading="lazy">
+      </div>
+      <ul class="device-specs">
+        <li><strong>公版生态与型号区分</strong>：Google 联合 TW Electronics、Ohsung Electronics 与 Telink 推出的 22 键标准化参考设计，广泛应用于 onn.、MECOOL、Anker Nebula、Youin、Dish TV、YAY、Botech 等设备。注意与第三方飞鼠遥控器 <strong>G10S Pro BT</strong>（<code>620A:0407</code> / <code>G10_REMOTE</code>）区分。</li>
+        <li><strong>21 键映射与音量±恢复</strong>：19 颗正面按键通过 <code>Remote Buddy HID Helper</code> 独占打开并拦截系统快捷键；实测固件 <code>1836_HRM2302_230728X</code> 将 3 字节音量±报文错发至 <code>Report ID 2</code>，开启可选蓝牙日志恢复并安装 <code>.mobileconfig</code> 后可恢复音量±键（<code>Report ID 1</code> 严格隔离不重复触发）。</li>
+        <li><strong>ATVV v1.0 语音</strong>：8 kHz IMA-ADPCM、20 字节 <code>raw_adpcm</code> 帧，原生支持按住说话与智能切换（默认）。</li>
+      </ul>
+      <div class="download-actions">
+        <a class="button secondary" href="g10-compatibility.html">G10 规格与兼容表</a>
+        <a class="button secondary" href="https://github.com/zfdang/remote-buddy/blob/main/docs/google-g10-reference-remote.md">技术文档</a>
       </div>
     </article>
     <article class="device-card">

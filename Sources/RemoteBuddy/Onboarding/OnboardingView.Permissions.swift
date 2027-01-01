@@ -271,7 +271,7 @@ extension OnboardingView {
         switch settings.onboardingControlSource {
         case .xiaomiRemote:
             model.applyHIDSettings()
-        case .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .onnVoiceRemote:
+        case .t1Remote, .g10sProBT, .chromecastRemote, .googleStreamerRemote, .googleTVG10:
             prepareSelectedControlConnection()
         case .unselected:
             break

@@ -8,7 +8,7 @@ enum RemoteCatalog {
         GoogleStreamerGY3LEDescriptor.descriptor,
         T1RemoteDescriptor.descriptor,
         G10SProBTDescriptor.descriptor,
-        OnnVoiceRemoteDescriptor.descriptor,
+        GoogleTVG10Descriptor.descriptor,
         UnknownRemoteDescriptor.descriptor,
     ]
 
@@ -22,7 +22,7 @@ enum RemoteCatalog {
         .g10sProBT: G10SProBTDescriptor.descriptor,
         .xiaomi: XiaomiRemoteDescriptor.rc003,
         .googleStreamerGY3LE: GoogleStreamerGY3LEDescriptor.descriptor,
-        .onnVoiceRemote: OnnVoiceRemoteDescriptor.descriptor,
+        .googleTVG10: GoogleTVG10Descriptor.descriptor,
     ]
 
     private static let descriptorsByControlSource: [OnboardingControlSource: RemoteDescriptor] = [
@@ -31,7 +31,7 @@ enum RemoteCatalog {
         .g10sProBT: G10SProBTDescriptor.descriptor,
         .chromecastRemote: ChromecastG9N9NDescriptor.descriptor,
         .googleStreamerRemote: GoogleStreamerGY3LEDescriptor.descriptor,
-        .onnVoiceRemote: OnnVoiceRemoteDescriptor.descriptor,
+        .googleTVG10: GoogleTVG10Descriptor.descriptor,
     ]
 
     static func descriptor(for model: RemoteModel) -> RemoteDescriptor {
@@ -155,9 +155,9 @@ enum RemoteCatalog {
             matchesCandidateName: { T1RemoteProtocol.isCandidateName($0) }
         ),
         RemoteBluetoothAdmissionRule(
-            family: .onnVoiceRemote,
-            defaultRecognizedName: "TV BLE Remote",
-            matchesCandidateName: { OnnVoiceRemoteProtocol.isCandidateName($0) }
+            family: .googleTVG10,
+            defaultRecognizedName: "B21",
+            matchesCandidateName: { GoogleTVG10Protocol.isCandidateName($0) }
         ),
         RemoteBluetoothAdmissionRule(
             family: .xiaomi,
@@ -188,7 +188,7 @@ enum RemoteCatalog {
             .googleATVV: GoogleATVVHIDAdapter(),
             .t1Remote: T1RemoteHIDAdapter(),
             .g10sProBT: G10SProBTHIDAdapter(),
-            .onnVoiceRemote: OnnVoiceRemoteHIDAdapter(),
+            .googleTVG10: GoogleTVG10HIDAdapter(),
         ]
     }
 

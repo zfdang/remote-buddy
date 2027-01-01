@@ -365,9 +365,9 @@ extension SettingsView {
         switch model {
         case .rc001, .rc003:
             return "connection.g9n9n.voice_button_mode.hold"
-        case .t1Remote, .g10sProBT, .onnVoiceRemote:
+        case .t1Remote, .g10sProBT:
             return "connection.voice.toggle"
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote:
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .googleTVG10:
             return nil
         case .unknown:
             return "connection.voice.unknown"
@@ -599,7 +599,8 @@ extension SettingsView {
             guard RemoteCatalog.descriptor(for: profile.model).supportsBluetoothLogKeyRecovery else {
                 return false
             }
-            return profile.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID) ||
+            return profile.model == .googleTVG10 ||
+                profile.canTryChromecastLogRecovery(selectedProfileID: selectedProfileID) ||
                 profile.effectiveHIDInputMode == .bluetoothLogRecovery ||
                 recoveryEnabled
         }

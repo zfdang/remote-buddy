@@ -225,6 +225,26 @@ struct GoogleTVG10ProtocolTests {
         #expect(decoded1[0].contains { $0 != 0 })
     }
 
+    @Test func dcBlockerRemovesStartupOffsetOn8kHzRawADPCM() {
+        let spike = Data(repeating: 0x77, count: 20)
+        let quiet = Data(repeating: 0x00, count: 20)
+        let frames = [spike, spike] + Array(repeating: quiet, count: 14)
+
+        let rawDecoder = ATVVAudioDecoder()
+        let dcDecoder = ATVVAudioDecoder()
+        let rawSamples = frames.flatMap {
+            rawDecoder.append($0, frameSize: 20, sampleRate: 8_000, frameFormat: .rawADPCM, gainDB: 0, removeDC: false)
+        }.flatMap { $0 }
+        let dcSamples = frames.flatMap {
+            dcDecoder.append($0, frameSize: 20, sampleRate: 8_000, frameFormat: .rawADPCM, gainDB: 0, removeDC: true)
+        }.flatMap { $0 }
+
+        let rawTailMean = abs(rawSamples.suffix(320).map(Double.init).reduce(0, +) / 320.0)
+        let dcTailMean = abs(dcSamples.suffix(320).map(Double.init).reduce(0, +) / 320.0)
+        #expect(rawTailMean > 10_000)
+        #expect(dcTailMean < 500)
+    }
+
     @Test func readinessRequiresATVV10AndOhsungIdentity() {
         var readiness = GoogleTVG10Readiness()
         let v10Caps = ATVVCapabilities(

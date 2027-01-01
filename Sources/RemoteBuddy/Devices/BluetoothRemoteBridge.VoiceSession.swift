@@ -1175,6 +1175,10 @@ extension BluetoothRemoteBridge {
         )
     }
 
+    var removesAudioDCOffset: Bool {
+        candidateFamily == .g10sProBT || candidateFamily == .googleTVG10
+    }
+
     func stopStreaming(reason: BluetoothVoiceStopReason) {
         recordStreamStop(reason: reason)
         let stop = BluetoothVoiceStop(self)
@@ -1195,7 +1199,7 @@ extension BluetoothRemoteBridge {
             sampleRate: capabilities.sampleRate,
             frameFormat: capabilities.frameFormat,
             gainDB: gain,
-            removeDC: candidateFamily == .g10sProBT,
+            removeDC: removesAudioDCOffset,
             onDecoded: { [weak self] samples in
                 guard let self else { return }
                 self.delegate?.bluetoothBridge(self, didDecode: samples)
@@ -1326,7 +1330,7 @@ extension BluetoothRemoteBridge {
             sampleRate: capabilities.sampleRate,
             frameFormat: capabilities.frameFormat,
             gainDB: settings.gainDB(forBluetoothIdentifier: deviceIdentifier),
-            removeDC: candidateFamily == .g10sProBT
+            removeDC: removesAudioDCOffset
         ) { [weak self] samples in
             guard let self else { return }
             self.delegate?.bluetoothBridge(self, didDecode: samples)

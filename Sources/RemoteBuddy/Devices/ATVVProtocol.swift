@@ -210,7 +210,7 @@ final class PCMPostprocessor {
 
     // Causal binomial FIR, with one-sample delay. History crosses BLE frame boundaries.
     // Optional 1st-order DC blocker (R=0.99, ~26 Hz at 16 kHz) removes sustained ADPCM
-    // predictor drift on remotes that emit startup DC spikes without AUDIO_SYNC (e.g. G10S Pro BT).
+    // predictor drift on remotes that emit startup DC spikes without AUDIO_SYNC (e.g. G10S Pro BT, Google TV G10).
     func process(_ input: [Int16], gainDB: Double, removeDC: Bool = false) -> [Int16] {
         let finiteGainDB = gainDB.isFinite ? gainDB : 0
         let gain = pow(10.0, min(24.0, max(-24.0, finiteGainDB)) / 20.0)

@@ -1037,6 +1037,9 @@ extension AppSettings {
 
     func resetBindings() {
         withMappingEdit {
+            if let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) {
+                remoteDeviceProfiles[index].wheelOverrides = nil
+            }
             let mappings = Self.defaultMappings(for: selectedRemoteProfile?.model ?? .unknown)
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]

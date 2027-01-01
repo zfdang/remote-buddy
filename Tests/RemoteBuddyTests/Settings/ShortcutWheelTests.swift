@@ -6,6 +6,23 @@ import Testing
 @Suite("Shortcut wheel")
 @MainActor
 struct ShortcutWheelTests {
+    @Test func resetOnlyClearsSelectedWheelAfterReload() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let ids = (0..<2).map { _ in settings.registerBluetoothRemote(identifier: UUID(), model: .t1Remote) }
+        for id in ids {
+            settings.selectRemoteProfile(id)
+            settings.setWheelAction(.init(action: .commandUndo, shortcut: nil), for: .power)
+        }
+        settings.resetBindings()
+        let reloaded = AppSettings(defaults: defaults)
+        reloaded.selectRemoteProfile(ids[1])
+        #expect(reloaded.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults(for: .t1Remote))
+        #expect(reloaded.selectedRemoteProfile?.wheelOverrides == nil)
+        reloaded.selectRemoteProfile(ids[0])
+        #expect(reloaded.wheelAction(for: .power).action == .commandUndo)
+    }
+
     @Test func fixedSlotsAndPersistence() {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)

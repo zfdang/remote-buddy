@@ -301,6 +301,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
     /// hosts skip the unanswered Playback-mode attempt and its 1 s fallback delay.
     var prefersCaptureModeMicrophoneOpen: Bool?
     var seededDefaultApplicationProfiles: [String]?
+    var wheelOverrides: [String: ConfiguredButtonAction]?
     var mappings: RemoteDeviceMappings
 
     var displayNameFallbackKey: String { model.localizationKey }
@@ -359,6 +360,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
         case voiceButtonMode
         case prefersCaptureModeMicrophoneOpen
         case seededDefaultApplicationProfiles
+        case wheelOverrides
         case mappings
     }
 
@@ -431,6 +433,7 @@ struct RemoteDeviceProfile: Codable, Equatable, Identifiable {
             forKey: .seededDefaultApplicationProfiles
         )
         self.seededDefaultApplicationProfiles = decodedSeeded?.isEmpty == true ? nil : decodedSeeded
+        self.wheelOverrides = try container.decodeIfPresent([String: ConfiguredButtonAction].self, forKey: .wheelOverrides)
         self.mappings = try container.decode(RemoteDeviceMappings.self, forKey: .mappings)
     }
 }

@@ -701,35 +701,39 @@ struct CommonPhraseOwnershipTests {
         let localization = LocalizationStore(settings: settings)
 
         localization.select(.english)
-        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Open Common Phrases Panel")
+        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Common Phrases Panel")
         #expect(localization.text("common_phrases.adjust") == "Edit Common Phrases")
         #expect(localization.text("common_phrases.error.target_changed").contains("Open Common Phrases Panel"))
 
         localization.select(.simplifiedChinese)
-        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "打开常用语快捷面板")
+        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "常用语快捷面板")
         #expect(localization.text("common_phrases.adjust") == "编辑常用语")
         #expect(localization.text("common_phrases.error.target_changed").contains("打开常用语快捷面板"))
 
         #expect(
             CommonPhrasesActionRow.layoutGroups(for: [.openCommonPhrases, .textSnippet]) ==
-                .init(showsOpenWithEdit: true, showsDirectSnippet: true)
+                .init(showsOpenWithEdit: true, showsWheelWithEdit: false, showsDirectSnippet: true)
         )
         #expect(
             CommonPhrasesActionRow.layoutGroups(for: [.openCommonPhrases]) ==
-                .init(showsOpenWithEdit: true, showsDirectSnippet: false)
+                .init(showsOpenWithEdit: true, showsWheelWithEdit: false, showsDirectSnippet: false)
         )
         #expect(
             CommonPhrasesActionRow.layoutGroups(for: [.textSnippet]) ==
-                .init(showsOpenWithEdit: false, showsDirectSnippet: true)
+                .init(showsOpenWithEdit: false, showsWheelWithEdit: false, showsDirectSnippet: true)
         )
 
+        #expect(
+            CommonPhrasesActionRow.layoutGroups(for: [.openShortcutWheel]) ==
+                .init(showsOpenWithEdit: false, showsWheelWithEdit: true, showsDirectSnippet: false)
+        )
         for language in [AppLanguage.simplifiedChinese, .english] {
             localization.select(language)
             let row = CommonPhrasesActionRow(
-                actions: [.openCommonPhrases, .textSnippet],
+                actions: [.openCommonPhrases, .openShortcutWheel, .textSnippet],
                 selectedAction: .openCommonPhrases,
                 onSelect: { _ in },
-                onEditCommonPhrases: {}
+                onEdit: { _ in }
             )
             .padding(16)
             .environmentObject(localization)

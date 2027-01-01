@@ -693,7 +693,8 @@ struct ShortcutEditingTarget: Identifiable, Equatable {
     let button: RemoteButton
     let trigger: ButtonTrigger
 
-    var id: String { "\(button.rawValue)-\(trigger.rawValue)" }
+    var isWheel = false
+    var id: String { (isWheel ? "wheel-" : "") + "\(button.rawValue)-\(trigger.rawValue)" }
 }
 
 enum SettingsPermissionRefreshTrigger: Equatable {

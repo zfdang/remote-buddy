@@ -807,7 +807,7 @@
 
 
 /* Common phrases */
-"action.open_common_phrases" = "打开常用语快捷面板";
+"action.open_common_phrases" = "常用语快捷面板";
 "action.text_snippet" = "直接输入短语";
 "text_snippet.input_title" = "直接输入的短语内容";
 "text_snippet.fill_from_library" = "从常用语库填入";
@@ -1735,7 +1735,11 @@
 "mapping.filter.basicKeys" = "键盘与编辑";
 "mapping.filter.shortcuts" = "快捷键";
 "mapping.filter.voice" = "语音控制";
-"mapping.filter.commonPhrases" = "文本与常用语";
+"mapping.filter.commonPhrases" = "文本与面板";
+"wheel.title" = "快捷轮盘";
+"wheel.hint" = "返回键取消";
+"wheel.scope" = "适用于该遥控器的所有应用";
+"wheel.edit" = "编辑快捷轮盘";
 "mapping.filter.applications" = "打开应用";
 "mapping.filter.links" = "打开网址 / URL";
 "mapping.filter.systemAndMedia" = "系统与媒体";

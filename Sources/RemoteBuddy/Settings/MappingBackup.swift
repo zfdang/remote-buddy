@@ -74,6 +74,7 @@ struct MappingScopeBackup: Codable, Equatable, Identifiable {
     let bundleID: String?
     let name: String?
     let bindings: [MappingBindingBackup]
+    var wheel: [MappingBindingBackup]?
     var id: String { bundleID ?? Self.globalID }
 
     static func validBundleID(_ value: String) -> Bool {
@@ -82,11 +83,19 @@ struct MappingScopeBackup: Codable, Equatable, Identifiable {
                 .union(CharacterSet(charactersIn: "/\\"))) == nil
     }
 
-    func validate(keys: Set<String>) throws {
+    func validate(keys: Set<String>, model: RemoteModel) throws {
         if let bundleID {
-            guard Self.validBundleID(bundleID), (name?.count ?? 0) <= 256,
+            guard wheel == nil, Self.validBundleID(bundleID), (name?.count ?? 0) <= 256,
                   name?.rangeOfCharacter(from: .controlCharacters) == nil else { throw BackupError.invalid }
         } else {
+            let buttons = ShortcutWheel.buttons(for: model)
+            guard let wheel, wheel.count == buttons.count, Set(wheel.map(\.button)) == Set(buttons)
+            else { throw BackupError.invalid }
+            for entry in wheel {
+                guard entry.trigger == .singleClick, ShortcutWheel.allows(entry.configuration.action)
+                else { throw BackupError.invalid }
+                try entry.validate()
+            }
             let singles = bindings.filter { $0.trigger == .singleClick }
             guard name == nil, Set(singles.map { $0.button.rawValue }) == keys else { throw BackupError.invalid }
         }
@@ -111,6 +120,7 @@ struct MappingBackupSnapshot {
     let targetID: UUID
     let model: RemoteModel
     let original: RemoteDeviceMappings
+    private let originalWheel: [String: ConfiguredButtonAction]?
     let apps: [CustomApplicationProfile]
     let scopes: [MappingScopeBackup]
     let omittedBindings: [OmittedBinding]
@@ -120,6 +130,7 @@ struct MappingBackupSnapshot {
         targetID = target.id
         model = target.model
         original = settings.currentMappings
+        originalWheel = target.wheelOverrides
         let installed = settings.customApplicationProfiles
         apps = installed
         var omitted: [OmittedBinding] = []
@@ -142,7 +153,16 @@ struct MappingBackupSnapshot {
                 return trigger == .singleClick ? MappingBindingBackup(button, .singleClick, .disabled, apps: []) : nil
             }
         }
-        scopes = [MappingScopeBackup(bundleID: nil, name: nil, bindings: global)] +
+        let actions = target.wheelActions
+        let wheel = ShortcutWheel.buttons(for: target.model).map { button in
+            let action = actions[button] ?? .disabled
+            let entry = MappingBindingBackup(button, .singleClick, action, apps: installed)
+            if (try? entry.validate()) != nil { return entry }
+            omitted.append(OmittedBinding(scopeID: MappingScopeBackup.globalID, button: button,
+                                          trigger: .singleClick, action: action.action, downgradedToDisabled: true))
+            return MappingBindingBackup(button, .singleClick, .disabled, apps: [])
+        }
+        scopes = [MappingScopeBackup(bundleID: nil, name: nil, bindings: global, wheel: wheel)] +
             settings.sortedApplicationButtonProfiles.map { entry in
                 let bindings = buttons.flatMap { button in
                     ButtonTrigger.allCases.compactMap { trigger -> MappingBindingBackup? in
@@ -171,20 +191,23 @@ struct MappingBackupSnapshot {
     func export(selected: Set<String>) throws -> SettingsBackup {
         let included = scopes.filter { selected.contains($0.id) }
         guard !included.isEmpty, included.count == selected.count else { throw BackupError.empty }
-        let file = SettingsBackup(kind: .mappings, model: model, layout: SettingsBackup.keys(.mappings, model),
-                                  scopes: included)
+        let file = SettingsBackup(version: SettingsBackup.Kind.mappings.version, kind: .mappings, model: model,
+                                  layout: SettingsBackup.keys(.mappings, model), scopes: included)
         try file.validate(target: model)
         return file
     }
 
     func apply(_ file: SettingsBackup, selected: Set<String>, to settings: AppSettings) throws {
         guard settings.selectedRemoteProfileID == targetID, settings.selectedRemoteProfile?.model == model,
+              let index = settings.remoteDeviceProfiles.firstIndex(where: { $0.id == targetID }),
+              !selected.contains(MappingScopeBackup.globalID) || settings.selectedRemoteProfile?.wheelOverrides == originalWheel,
               settings.currentMappings == original, settings.customApplicationProfiles == apps
         else { throw BackupError.stale }
         try file.validate(target: model)
         guard let scopes = file.scopes, !selected.isEmpty, selected.isSubset(of: Set(scopes.map(\.id)))
         else { throw BackupError.empty }
 
+        var wheel: [String: ConfiguredButtonAction] = [:]
         var updated = original
         var profiles = original.parsedApplicationButtonProfiles
         var resolved = apps
@@ -197,6 +220,11 @@ struct MappingBackupSnapshot {
                 profiles[bundleID] = profile
             } else {
                 updated = try Self.globalMappings(scope, apps: &resolved)
+                let defaults = ShortcutWheel.defaults(for: model)
+                for entry in scope.wheel ?? [] {
+                    let action = try entry.resolve(apps: &resolved)
+                    if action != defaults[entry.button] { wheel[entry.button.rawValue] = action }
+                }
             }
         }
         updated.applicationButtonProfiles = profiles.isEmpty ? nil : profiles
@@ -206,18 +234,19 @@ struct MappingBackupSnapshot {
             settings.customApplicationProfiles = apps
             throw BackupError.save
         }
-        func install(_ mappings: RemoteDeviceMappings) {
+        func install(_ mappings: RemoteDeviceMappings, wheel: [String: ConfiguredButtonAction]?) {
             settings.withMappingEdit {
                 if selected.contains(MappingScopeBackup.globalID) {
                     settings.applyMappings(mappings, model: model)
+                    settings.remoteDeviceProfiles[index].wheelOverrides = wheel
                 } else {
                     settings.applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
                 }
             }
         }
-        install(updated)
+        install(updated, wheel: wheel.isEmpty ? nil : wheel)
         if settings.persistenceFailedSettingKeys.contains(AppSettings.Keys.remoteDeviceProfiles) {
-            install(original)
+            install(original, wheel: originalWheel)
             if resolved != apps { settings.customApplicationProfiles = apps }
             throw BackupError.save
         }

@@ -25,6 +25,42 @@ struct SettingsBackupTests {
                        phrases: PhraseBackup(archive: archive, model: model))
     }
 
+    @Test func wheelFollowsGlobalScopeAndRejectsInvalidImports() throws {
+        let source = settings(.t1Remote)
+        let app = "com.example.wheel"
+        let global = MappingScopeBackup.globalID
+        source.addApplicationButtonProfile(bundleID: app, name: "Example")
+        source.setWheelAction(.init(action: .commandUndo, shortcut: nil), for: .power)
+        let data = try MappingBackupSnapshot(settings: source).export(selected: [global, app]).encoded()
+        let file = try SettingsBackup.decode(data, kind: .mappings, target: .t1Remote)
+        var legacy = file
+        legacy.version = 1
+        #expect(throws: BackupError.version) { try legacy.validate(target: .t1Remote) }
+        var incomplete = file
+        incomplete.scopes?[0].wheel = nil
+        #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }
+        var misplaced = file
+        misplaced.scopes?[1].wheel = file.scopes?[0].wheel
+        #expect(throws: BackupError.invalid) { try misplaced.validate(target: .t1Remote) }
+        let target = settings(.t1Remote)
+        let stale = try MappingBackupSnapshot(settings: target)
+        target.setWheelAction(.disabled, for: .up)
+        #expect(throws: BackupError.stale) { try stale.apply(file, selected: [global], to: target) }
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [app], to: target)
+        #expect(target.wheelAction(for: .up).action == .disabled)
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [global], to: target)
+        #expect(target.selectedRemoteProfile?.wheelOverrides == source.selectedRemoteProfile?.wheelOverrides)
+        for button in [RemoteButton.home, .ok, .up] {
+            var bad = file
+            let action: ButtonAction = button == .up ? .openShortcutWheel : .commandCopy
+            bad.scopes?[0].wheel?[0] = MappingBindingBackup(button, .singleClick, .init(action: action, shortcut: nil), apps: [])
+            #expect(throws: BackupError.invalid) { try bad.validate(target: .t1Remote) }
+        }
+        let clean = try MappingBackupSnapshot(settings: settings(.t1Remote)).export(selected: [global])
+        try MappingBackupSnapshot(settings: target).apply(clean, selected: [global], to: target)
+        #expect(target.selectedRemoteProfile?.wheelOverrides == nil)
+    }
+
     @Test func scrollTargetSurvivesMappingBackupAndApplicationOverrides() throws {
         let source = settings()
         let appID = "com.example.scroll"

@@ -321,14 +321,35 @@ extension BridgeAppModel {
 
     @discardableResult
     func performInternalAction(_ action: ButtonAction, source: String = "host_action") -> Bool {
-        guard action == .openCommonPhrases, !audio.suspensionState.isSuspended, Thread.isMainThread else {
+        guard action.isAppInternal, !audio.suspensionState.isSuspended, Thread.isMainThread else {
             return false
         }
         return MainActor.assumeIsolated {
-            commonPhrases.open(
-                source: source,
-                model: Self.commonPhraseModel(forSource: source, settings: settings),
-                localization: LocalizationStore(settings: settings))
+            switch action {
+            case .openShortcutWheel:
+                let localization = LocalizationStore(settings: settings)
+                guard let id = Self.commonPhraseProfileID(fromSource: source),
+                      let profile = settings.remoteDeviceProfiles.first(where: { $0.id == id }) else { return false }
+                let actions = profile.wheelActions
+                let labels = settings.wheelLabels(for: actions, using: localization)
+                return commonPhrases.openWheel(source: source, model: profile.model,
+                                               localization: localization, labels: labels) { [weak self] button in
+                    guard let self, let configured = actions[button], ShortcutWheel.allows(configured.action),
+                          configured.action != .disabled else { return }
+                    if configured.action.isAppInternal {
+                        self.performInternalAction(configured.action, source: source)
+                    } else {
+                        _ = self.performExternalConfiguredAction(configured)
+                    }
+                }
+            case .openCommonPhrases:
+                return commonPhrases.open(
+                    source: source,
+                    model: Self.commonPhraseModel(forSource: source, settings: settings),
+                    localization: LocalizationStore(settings: settings))
+            default:
+                return false
+            }
         }
     }
 }

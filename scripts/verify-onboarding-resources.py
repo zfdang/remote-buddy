@@ -146,6 +146,18 @@ for path in files:
     width, height = dimensions(path)
     assert width > 0 and height > 0, f'Empty image: {path}'
 
+# Palette quantization produces vertical bands across the Xiaomi metal gradient.
+if resources.resolve() == (root / 'Resources').resolve():
+    original = (root / 'assets/XiaomiRemoteIllustration.png').read_bytes()
+    for copy in (resources / 'XiaomiRemoteIllustration.png', root / 'pages/assets/devices/xiaomi.png'):
+        assert copy.read_bytes() == original, f'Expected original Xiaomi artwork: {copy}'
+
+    thumb = root / 'pages/assets/devices/xiaomi-thumb.png'
+    assert dimensions(thumb) == (165, 336) and thumb.read_bytes()[24:26] == bytes([8, 6]), \
+        'Expected an 8-bit RGBA Xiaomi thumbnail at twice the homepage display height'
+    for page in ('index.html', 'index.en.html'):
+        assert 'assets/devices/xiaomi-thumb.png" width="165" height="336"' in (root / 'pages' / page).read_text(), page
+
 profile_path = resources / 'Profiles' / 'RemoteBuddy-BluetoothLogging.mobileconfig'
 assert profile_path.is_file(), f'Missing logging profile: {profile_path}'
 profile_plist = plistlib.loads(profile_path.read_bytes())

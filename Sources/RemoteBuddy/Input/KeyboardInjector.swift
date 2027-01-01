@@ -506,7 +506,7 @@ enum KeyboardInjector {
             }
         case let action where action.changesVoiceMode:
             return false
-        case .openCustomApplication, .openURL, .openCommonPhrases, .textSnippet, .directPassthrough:
+        case .openCustomApplication, .openURL, .openShortcutWheel, .openCommonPhrases, .textSnippet, .directPassthrough:
             break
         default:
             // Preset applications are handled before this switch via action.presetApplication.

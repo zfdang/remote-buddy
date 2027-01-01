@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="100%" height="100%" viewBox="0 0 1000 520" role="img" aria-labelledby="title">
+  <title id="title">G9N9N, Google TV G10, G10S Pro BT, Xiaomi 2 Pro — height comparison (mm)</title>
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+           text-anchor: middle; fill: #152941; font-size: 19px; font-weight: 600; }
+    .spec text, .scale text { font-size: 16px; font-weight: 400; fill: #516580; }
+  </style>
+  <rect width="1000" height="520" fill="#fff"/>
+  <!-- Height scale: 2.5 units/mm. All four remotes rest on y=430. -->
+  <defs>
+    <pattern id="ticks" width="16" height="50" y="30" patternUnits="userSpaceOnUse">
+      <path d="M0 1H16 M8 25H16" stroke="#8595ab" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <g class="scale">
+    <rect x="64" y="30" width="16" height="400" fill="url(#ticks)"/>
+    <path d="M80 30V430H972" fill="none" stroke="#8595ab"/>
+    <text x="40" y="36">160</text><text x="40" y="86">140</text>
+    <text x="40" y="136">120</text><text x="40" y="186">100</text>
+    <text x="40" y="236">80</text><text x="40" y="286">60</text>
+    <text x="40" y="336">40</text><text x="40" y="386">20</text>
+    <text x="40" y="436">0</text><text x="40" y="465">mm</text>
+  </g>
+  <!-- Use each image's intrinsic aspect ratio, including Xiaomi's transparent side margins. -->
+  <g>
+    <image preserveAspectRatio="xMidYMid meet" xlink:href="g9n9n.png" x="90" y="125" width="200" height="305"/>
+    <image preserveAspectRatio="xMidYMid meet" xlink:href="google-tv-g10.png" x="315" y="79.5" width="200" height="350.5"/>
+    <image preserveAspectRatio="xMidYMid meet" xlink:href="g10s.png" x="540" y="72.5" width="200" height="357.5"/>
+    <image preserveAspectRatio="xMidYMid meet" xlink:href="xiaomi.png" x="765" y="85" width="200" height="345"/>
+  </g>
+  <text x="190" y="462">Chromecast G9N9N</text>
+  <text x="415" y="462">Google TV G10</text>
+  <text x="640" y="462">G10S Pro BT</text>
+  <text x="865" y="462">Xiaomi 2 Pro</text>
+  <g class="spec">
+    <text x="190" y="489">122 × 38 mm</text>
+    <text x="415" y="489">140.2 × 38 mm</text>
+    <text x="640" y="489">143 × 45 mm</text>
+    <text x="865" y="489">138 × 35 mm</text>
+  </g>
+</svg>

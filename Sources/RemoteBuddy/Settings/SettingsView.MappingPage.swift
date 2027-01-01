@@ -4,7 +4,39 @@ import CoreBluetooth
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct MappingPanelButton: View {
+    enum Panel { case phrases, wheel }
+
+    @EnvironmentObject private var localization: LocalizationStore
+    let panel: Panel
+    let onEdit: (Panel) -> Void
+
+    var body: some View {
+        Button { onEdit(panel) } label: {
+            switch panel {
+            case .phrases:
+                Label(localization.text("common_phrases.title"), systemImage: "quote.bubble")
+            case .wheel:
+                HStack {
+                    WheelIcon()
+                    Text(localization.text("wheel.title"))
+                }
+            }
+        }
+        .compatibilityButtonStyle(.standard)
+        .fixedSize()
+        .help(localization.text(panel == .phrases ? "common_phrases.adjust" : "wheel.edit"))
+    }
+}
+
 extension SettingsView {
+    func editMappingPanel(_ panel: MappingPanelButton.Panel) {
+        switch panel {
+        case .phrases: selectSection(.commonPhrases)
+        case .wheel: openMappingEditor(.init(button: .up, trigger: .singleClick, isWheel: true))
+        }
+    }
+
     /// Bundle identifier of the application whose per-app overrides are being edited on the
     /// selected remote, or `nil` when editing the selected remote's default mapping.
     var editingApplicationBundleID: String? {
@@ -110,21 +142,20 @@ extension SettingsView {
         @ViewBuilder hardwareCanvas: @escaping () -> HardwareCanvas
     ) -> some View {
         VStack(spacing: 0) {
-            if mappingEditingTarget != nil {
+            if mappingEditingTarget?.isWheel == true {
+                wheelEditorHeader
+            } else if mappingEditingTarget != nil {
                 mappingDetailHeader
             } else {
                 HStack(alignment: .center, spacing: 14) {
                     mappingPageHeader
                     mappingDevicePicker
                         .layoutPriority(1)
-                    Button {
-                        selectSection(.commonPhrases)
-                    } label: {
-                        Label(localization.text("common_phrases.adjust"), systemImage: "text.quote")
-                    }
-                    .compatibilityButtonStyle(.standard)
-                    .fixedSize()
-                    .accessibilityIdentifier("mapping.open-common-phrases")
+                    MappingPanelButton(panel: .phrases, onEdit: editMappingPanel)
+                        .accessibilityIdentifier("mapping.open-common-phrases")
+                    MappingPanelButton(panel: .wheel, onEdit: editMappingPanel)
+                        .disabled(settings.selectedRemoteProfileID == nil)
+                        .accessibilityIdentifier("mapping.open-wheel")
                     BackupMenu(settings: settings, scope: editingApplicationBundleID)
                 }
                 .padding(.horizontal, AppTheme.contentPadding)
@@ -155,8 +186,11 @@ extension SettingsView {
                 .accessibilityHidden(mappingEditingTarget != nil)
 
                 if let target = mappingEditingTarget {
-                    mappingDetail(target)
-                        .id(target.id)
+                    if target.isWheel {
+                        wheelEditor(target).id(target.id)
+                    } else {
+                        mappingDetail(target).id(target.id)
+                    }
                 }
             }
         }

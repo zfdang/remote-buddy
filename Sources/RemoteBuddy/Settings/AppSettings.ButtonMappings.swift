@@ -313,7 +313,11 @@ extension AppSettings {
             secondary: secondaryButtonBindings,
             appProfiles: applicationButtonProfiles
         )
-        for profile in remoteDeviceProfiles where profile.id != selectedRemoteProfileID {
+        for profile in remoteDeviceProfiles {
+            total += profile.wheelOverrides?.values.filter {
+                $0.action == .openCustomApplication && $0.applicationProfileID == id
+            }.count ?? 0
+            guard profile.id != selectedRemoteProfileID else { continue }
             let mappings = profile.mappings
             total += Self.countCustomApplicationProfileReferences(
                 id: id,
@@ -362,6 +366,15 @@ extension AppSettings {
 
             var changedNonSelectedProfileIDs: [UUID] = []
             for index in remoteDeviceProfiles.indices {
+                if let overrides = remoteDeviceProfiles[index].wheelOverrides,
+                   overrides.values.contains(where: { $0.applicationProfileID == id }) {
+                    remoteDeviceProfiles[index].wheelOverrides = overrides.mapValues { binding in
+                        guard binding.applicationProfileID == id else { return binding }
+                        var updated = binding
+                        updated.applicationProfileID = nil
+                        return updated
+                    }
+                }
                 if remoteDeviceProfiles[index].id == selectedRemoteProfileID {
                     continue
                 }
@@ -1024,6 +1037,9 @@ extension AppSettings {
 
     func resetBindings() {
         withMappingEdit {
+            if let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) {
+                remoteDeviceProfiles[index].wheelOverrides = nil
+            }
             let mappings = Self.defaultMappings(for: selectedRemoteProfile?.model ?? .unknown)
             buttonBindings = mappings.parsedButtonBindings
             buttonShortcuts = [:]

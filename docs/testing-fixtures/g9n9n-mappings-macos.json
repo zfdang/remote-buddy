@@ -140,6 +140,64 @@
           },
           "trigger" : "singleClick"
         }
+      ],
+      "wheel" : [
+        {
+          "button" : "up",
+          "configuration" : {
+            "action" : "spotlight"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "mute",
+          "configuration" : {
+            "action" : "volumeMute"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "right",
+          "configuration" : {
+            "action" : "commandPaste"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "netflix",
+          "configuration" : {
+            "action" : "playPause"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "down",
+          "configuration" : {
+            "action" : "showDesktop"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "youtube",
+          "configuration" : {
+            "action" : "screenshot"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "left",
+          "configuration" : {
+            "action" : "commandCopy"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "home",
+          "configuration" : {
+            "action" : "missionControl"
+          },
+          "trigger" : "singleClick"
+        }
       ]
     },
     {
@@ -169,5 +227,5 @@
       "name" : "Visual Studio Code"
     }
   ],
-  "version" : 1
+  "version" : 2
 }

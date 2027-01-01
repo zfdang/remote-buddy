@@ -270,7 +270,9 @@ struct BackupSheet: View {
     }
 
     private func scopeName(_ scope: MappingScopeBackup) -> String {
-        guard let id = scope.bundleID else { return localization.text("button_mapping.app_scope.all_apps") }
+        guard let id = scope.bundleID else {
+            return localization.text("button_mapping.app_scope.all_apps") + " · " + localization.text("wheel.title")
+        }
         return scope.name.flatMap { $0.isEmpty ? nil : $0 } ?? id
     }
 
@@ -289,7 +291,7 @@ struct BackupSheet: View {
                     if let id = scope.bundleID { Text(verbatim: id).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer()
-                Text(message("backup.bindings", String(scope.bindings.count))).foregroundStyle(.secondary).font(.callout)
+                Text(message("backup.bindings", String(scope.bindings.count + (scope.wheel?.count ?? 0)))).foregroundStyle(.secondary).font(.callout)
                 if importing {
                     let color: Color = exists(scope) ? .orange : .green
                     Text(message(exists(scope) ? "backup.replace" : "backup.create"))
@@ -323,7 +325,13 @@ struct BackupSheet: View {
     private func changes(_ scope: MappingScopeBackup, before: MappingScopeBackup?) -> [String] {
         let old = before?.bindings ?? []
         let keys = scope.bindings + old.filter { prior in !scope.bindings.contains { $0.id == prior.id } }
-        return keys.compactMap { key in
+        let wheelChanges = (scope.wheel ?? []).compactMap { entry -> String? in
+            let prior = before?.wheel?.first { $0.button == entry.button }
+            guard prior != entry else { return nil }
+            let label = localization.text("wheel.title") + " · " + entry.button.displayName(using: localization)
+            return label + "    " + describe(prior, in: scope) + " → " + describe(entry, in: scope)
+        }
+        return wheelChanges + keys.compactMap { key in
             let a = old.first { $0.id == key.id }
             let b = scope.bindings.first { $0.id == key.id }
             guard a != b else { return nil }

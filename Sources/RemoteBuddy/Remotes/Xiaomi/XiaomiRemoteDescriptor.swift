@@ -16,9 +16,9 @@ enum XiaomiRemoteDescriptor {
     ]
 
     static let mappingLayout = RemoteMappingLayoutSpec(
-        illustrationResource: "BuddyRemoteIllustration",
+        illustrationResource: "XiaomiRemoteIllustration",
         canvasHeight: 570,
-        // Match the 508 × 1030 artwork without stretching buttons or their anchors.
+        // Match the 508 × 1030 logical canvas of the 2× artwork without stretching buttons or their anchors.
         remoteSize: CGSize(width: 232, height: 232.0 * 1030 / 508),
         voiceSide: .right,
         voiceAnchor: UnitPoint(x: 0.630, y: 0.099),
@@ -82,8 +82,8 @@ enum XiaomiRemoteDescriptor {
         cardFamilyOrder: 0,
         // 真机证实（2026-09-19）：小米蓝牙遥控器 2 的 DIS 报 RC001。
         disModelNumbers: ["RC001"],
-        photoResource: "BuddyRemoteIllustration",
-        setupIllustrationResource: "BuddyRemoteIllustration",
+        photoResource: "XiaomiRemoteIllustration",
+        setupIllustrationResource: "XiaomiRemoteIllustration",
         setupIconSystemName: "antenna.radiowaves.left.and.right",
         batteryVisibility: .always,
         mappingLayout: mappingLayout,
@@ -113,8 +113,8 @@ enum XiaomiRemoteDescriptor {
         cardFamilyOrder: 0,
         // 真机证实（2026-09-19）：小米蓝牙遥控器 2 Pro 的 DIS 报 RC003。
         disModelNumbers: ["RC003"],
-        photoResource: "BuddyRemoteIllustration",
-        setupIllustrationResource: "BuddyRemoteIllustration",
+        photoResource: "XiaomiRemoteIllustration",
+        setupIllustrationResource: "XiaomiRemoteIllustration",
         setupIconSystemName: "antenna.radiowaves.left.and.right",
         batteryVisibility: .always,
         mappingLayout: mappingLayout,

@@ -18,11 +18,16 @@ extension SettingsView {
         return true
     }
 
+    func editorConfiguration(_ target: ShortcutEditingTarget) -> ConfiguredButtonAction {
+        target.isWheel ? settings.wheelAction(for: target.button)
+            : mappingConfiguration(for: target.button, trigger: target.trigger)
+    }
+
     func openMappingEditor(_ requested: ShortcutEditingTarget) {
         guard let target = requested.resolved(for: mappingModel), leaveMappingEditor() else { return }
-        selectedRemoteButton = target.button
+        if !target.isWheel { selectedRemoteButton = target.button }
         mappingEditingTarget = target
-        let action = mappingConfiguration(for: target.button, trigger: target.trigger).action
+        let action = editorConfiguration(target).action
         mappingActionFilter = MappingActionFilter(action: action) ?? .basicKeys
         if action.hasMappingParameters && !passthroughBlocks(target) { beginDraft(action, target: target) }
     }
@@ -30,15 +35,15 @@ extension SettingsView {
     private func beginDraft(_ action: ButtonAction, target: ShortcutEditingTarget) {
         guard let id = settings.selectedRemoteProfileID else { return }
         model.mappingEditor.draft = MappingDraft(
-            profileID: id, bundleID: editingApplicationBundleID, target: target,
-            original: mappingConfiguration(for: target.button, trigger: target.trigger), action: action
+            profileID: id, bundleID: target.isWheel ? nil : editingApplicationBundleID, target: target,
+            original: editorConfiguration(target), action: action
         )
         mappingSaveConflict = false
         openURLTestFeedback = nil
     }
 
     func selectMappingCategory(_ filter: MappingActionFilter, target: ShortcutEditingTarget) {
-        let saved = mappingConfiguration(for: target.button, trigger: target.trigger).action
+        let saved = editorConfiguration(target).action
         if mappingActionFilter != filter {
             guard model.mappingEditor.confirmDiscard(using: localization) else { return }
             model.mappingEditor.draft = nil
@@ -68,7 +73,12 @@ extension SettingsView {
             mappingActionFilter = MappingActionFilter(action: action) ?? .basicKeys
             beginDraft(action, target: target)
         } else {
-            saveMappingBinding(.init(action: action, shortcut: nil), button: target.button, trigger: target.trigger)
+            let configured = ConfiguredButtonAction(action: action, shortcut: nil)
+            if target.isWheel {
+                settings.setWheelAction(configured, for: target.button)
+            } else {
+                saveMappingBinding(configured, button: target.button, trigger: target.trigger)
+            }
             resetMappingEditor()
             mappingActionFilter = MappingActionFilter(action: action) ?? .basicKeys
         }

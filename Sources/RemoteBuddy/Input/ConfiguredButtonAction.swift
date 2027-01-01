@@ -391,6 +391,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case brightnessDown
     // Common phrases
     case openCommonPhrases
+    case openShortcutWheel
     case textSnippet
     // Applications
     case openRemoteBuddy
@@ -431,7 +432,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case directPassthrough = "direct_passthrough"
 
     var changesVoiceMode: Bool { self == .cycleVoiceInputMode || self == .selectVoiceMode }
-    var preventsHoldRepeat: Bool { self == .customShortcutSequence || changesVoiceMode }
+    var preventsHoldRepeat: Bool { self == .customShortcutSequence || changesVoiceMode || self == .openShortcutWheel }
 
     var id: String { rawValue }
 
@@ -495,6 +496,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .cycleVoiceInputMode: return localization.text("action.cycle_voice_input_mode")
         case .selectVoiceMode: return localization.text("action.select_voice_input_mode")
         case .openCustomApplication: return localization.text("action.open_custom_application")
+        case .openShortcutWheel: return localization.text("wheel.title")
         case .openCommonPhrases: return localization.text("action.open_common_phrases")
         case .textSnippet: return localization.text("action.text_snippet")
         case .openRemoteBuddy: return localization.text("action.open_remote_buddy")
@@ -626,7 +628,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
              .playPause, .previousCommandLeft, .nextCommandRight,
              .volumeUp, .volumeDown, .volumeMute, .brightnessUp, .brightnessDown:
             return .systemAndMedia
-        case .openCommonPhrases, .textSnippet:
+        case .openShortcutWheel, .openCommonPhrases, .textSnippet:
             return .commonPhrases
         case .openCustomApplication:
             return .applications
@@ -638,7 +640,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     }
 
     var isAppInternal: Bool {
-        self == .openCommonPhrases
+        self == .openCommonPhrases || self == .openShortcutWheel
     }
 
     var usesShortcutConfiguration: Bool {

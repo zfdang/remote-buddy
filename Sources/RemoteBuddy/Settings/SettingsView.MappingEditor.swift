@@ -14,12 +14,14 @@ struct OpenURLTestFeedback: Equatable {
 struct CommonPhrasesActionRow: View {
     struct LayoutGroups: Equatable {
         let showsOpenWithEdit: Bool
+        let showsWheelWithEdit: Bool
         let showsDirectSnippet: Bool
     }
 
     static func layoutGroups(for actions: [ButtonAction]) -> LayoutGroups {
         LayoutGroups(
             showsOpenWithEdit: actions.contains(.openCommonPhrases),
+            showsWheelWithEdit: actions.contains(.openShortcutWheel),
             showsDirectSnippet: actions.contains(.textSnippet)
         )
     }
@@ -28,50 +30,27 @@ struct CommonPhrasesActionRow: View {
     let actions: [ButtonAction]
     let selectedAction: ButtonAction
     let onSelect: (ButtonAction) -> Void
-    let onEditCommonPhrases: () -> Void
+    let onEdit: (MappingPanelButton.Panel) -> Void
 
     var body: some View {
         let groups = Self.layoutGroups(for: actions)
-        HStack(spacing: 12) {
+        Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 10) {
             if groups.showsOpenWithEdit {
-                HStack(spacing: 6) {
-                    actionButton(
-                        .openCommonPhrases,
-                        accessibilityIdentifier: "button-mapping.action.open-common-phrases"
-                    )
-                    Button(action: onEditCommonPhrases) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 12, weight: .medium))
-                            Text(localization.text("common_phrases.adjust"))
-                                .font(.system(size: 13, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 34)
-                        .fixedSize()
-                        .modifier(MappingActionTileSurface(isSelected: false))
-                    }
-                    .buttonStyle(.plain)
-                    .help(localization.text("common_phrases.adjust"))
-                    .accessibilityLabel(localization.text("common_phrases.adjust"))
-                    .accessibilityIdentifier("common-phrases-adjust")
+                GridRow {
+                    actionButton(.openCommonPhrases, accessibilityIdentifier: "button-mapping.action.open-common-phrases")
+                    MappingPanelButton(panel: .phrases, onEdit: onEdit)
+                        .accessibilityIdentifier("common-phrases-adjust")
                 }
-                .frame(maxWidth: .infinity)
             }
-
-            if groups.showsOpenWithEdit && groups.showsDirectSnippet {
-                Divider()
-                    .frame(height: 20)
+            if groups.showsWheelWithEdit {
+                GridRow {
+                    actionButton(.openShortcutWheel, accessibilityIdentifier: "button-mapping.action.open-wheel")
+                    MappingPanelButton(panel: .wheel, onEdit: onEdit)
+                        .accessibilityIdentifier("wheel-adjust")
+                }
             }
-
             if groups.showsDirectSnippet {
-                actionButton(
-                    .textSnippet,
-                    accessibilityIdentifier: "button-mapping.action.text-snippet"
-                )
-                .frame(maxWidth: .infinity)
+                actionButton(.textSnippet, accessibilityIdentifier: "button-mapping.action.text-snippet")
             }
         }
     }
@@ -695,11 +674,9 @@ extension SettingsView {
 
     @ViewBuilder
     private func inlineShortcutEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
+        target: ShortcutEditingTarget,
         configured: ConfiguredButtonAction
     ) -> some View {
-        let target = ShortcutEditingTarget(button: button, trigger: trigger)
         let showsHIDBadge = configured.action == .customShortcut
             && configured.effectiveShortcutDeliveryMode == .hidCompatible
             && (configured.shortcut?.supportsHIDCompatibleDelivery ?? false)
@@ -858,8 +835,10 @@ extension SettingsView {
         let summary = draft.pendingApplication?.displayName ?? mappingActionSummary(
             for: target.button, trigger: target.trigger, configuredAction: validated ?? draft.value, detailed: true
         )
-        let title = target.button.displayName(using: localization) + " · " +
-            target.trigger.displayName(using: localization) + " → " + summary
+        let title = target.isWheel
+            ? target.button.displayName(using: localization) + " → " + summary
+            : target.button.displayName(using: localization) + " · " +
+                target.trigger.displayName(using: localization) + " → " + summary
         return HStack(spacing: 10) {
             if mappingSaveConflict {
                 Text(localization.text("mapping.conflict")).foregroundStyle(.orange)
@@ -883,7 +862,11 @@ extension SettingsView {
             .compatibilityButtonStyle(.standard)
             Button(localization.text("mapping.apply")) {
                 guard let current = editor.draft, current.id == draft.id,
-                      current.apply(to: settings, bundleID: editingApplicationBundleID, target: mappingEditingTarget)
+                      current.apply(
+                          to: settings,
+                          bundleID: target.isWheel ? nil : editingApplicationBundleID,
+                          target: mappingEditingTarget
+                      )
                 else {
                     mappingSaveConflict = true
                     return
@@ -946,7 +929,7 @@ extension SettingsView {
             .disabled(entries.isEmpty)
             .accessibilityIdentifier("mapping.voice-mode-target")
         case .customShortcut:
-            inlineShortcutEditor(button: target.button, trigger: target.trigger, configured: draft.value)
+            inlineShortcutEditor(target: target, configured: draft.value)
         case .customShortcutSequence:
             InlineShortcutSequenceEditor(
                 configured: draft.value,

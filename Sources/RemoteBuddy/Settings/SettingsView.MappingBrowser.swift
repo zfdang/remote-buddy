@@ -2,17 +2,22 @@ import SwiftUI
 
 extension SettingsView {
     func mappingActionBrowser(_ target: ShortcutEditingTarget, draft: MappingDraft?) -> some View {
-        let selected = mappingConfiguration(for: target.button, trigger: target.trigger).action
+        let selected = editorConfiguration(target).action
         let query = mappingSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let actions = ButtonAction.pickerActions(
             installedBundleIdentifiers: installedPresetBundleIdentifiers, current: selected,
             button: target.button, trigger: target.trigger,
             voiceModeCount: settings.voiceInputModes.entries.count
-        )
+        ).filter { !target.isWheel || ShortcutWheel.allows($0) }
         let categoryActions = actions.filter { MappingActionFilter(action: $0) == mappingActionFilter }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Text(localization.text("mapping.choose")).font(.headline)
+                if target.isWheel {
+                    Button(localization.text("mapping.disabled")) { chooseMappingAction(.disabled, target: target) }
+                        .buttonStyle(.link)
+                        .disabled(selected == .disabled && draft == nil)
+                }
                 Spacer()
                 HStack(spacing: 6) {
                     Button { mappingSearchFocused = true } label: {
@@ -54,7 +59,7 @@ extension SettingsView {
                             .font(.system(size: 13, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? Color.accentColor : Color.primary)
                             .padding(.horizontal, 10)
-                            .frame(minHeight: 36)
+                            .frame(minHeight: target.isWheel ? 30 : 36)
                             .background(active ? Color.accentColor.opacity(0.12) : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
@@ -97,7 +102,7 @@ extension SettingsView {
                     }
                 }
             }
-            if target.trigger == .singleClick && selected != .directPassthrough &&
+            if !target.isWheel && target.trigger == .singleClick && selected != .directPassthrough &&
                 mappingConfiguration(for: target.button, trigger: .doubleClick).action != .disabled {
                 Text(localization.text("button_mapping.single_click.help")).font(.callout).foregroundStyle(.secondary)
             } else if target.trigger == .doubleClick && selected != .disabled {
@@ -159,7 +164,7 @@ extension SettingsView {
         let choose: (ButtonAction) -> Void = { chooseMappingAction($0, target: target) }
         if filter == .commonPhrases {
             CommonPhrasesActionRow(actions: actions, selectedAction: selected, onSelect: choose,
-                                   onEditCommonPhrases: { selectSection(.commonPhrases) })
+                                   onEdit: editMappingPanel)
         } else {
             let groups = grouped && (filter == .basicKeys || filter == .systemAndMedia)
                 ? actions.map(MappingActionFilter.groupKey).reduce(into: [String]()) {

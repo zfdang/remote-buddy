@@ -701,7 +701,7 @@ struct CommonPhraseOwnershipTests {
         let localization = LocalizationStore(settings: settings)
 
         localization.select(.english)
-        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Open Common Phrases Panel")
+        #expect(ButtonAction.openCommonPhrases.displayName(using: localization) == "Common Phrases Panel")
         #expect(localization.text("common_phrases.adjust") == "Edit Common Phrases")
         #expect(localization.text("common_phrases.error.target_changed").contains("Open Common Phrases Panel"))
 

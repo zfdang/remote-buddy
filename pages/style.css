@@ -1126,11 +1126,10 @@ footer.wrap p {
   background: var(--color-paper-pure);
 }
 
-.remote-size-figure object {
+.remote-size-figure img {
   display: block;
   width: 100%;
-  aspect-ratio: 1000 / 520;
-  pointer-events: none;
+  height: auto;
   border-radius: var(--radius-chip);
 }
 

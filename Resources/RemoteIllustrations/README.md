@@ -40,6 +40,8 @@ The AppKit drawing script generates only a layout reference.
 ```sh
 cp assets/XiaomiRemoteIllustration.png Resources/XiaomiRemoteIllustration.png
 cp assets/XiaomiRemoteIllustration.png pages/assets/devices/xiaomi.png
+# Rebuild both comparison PNGs from the current device artwork with librsvg.
+scripts/render-remote-comparisons.sh
 ```
 
 The app uses the supplied real photograph in `Resources/ChromecastG9N9NPhoto.png`, with its background removed and small “Remote Buddy / 遥控搭子” text on the lower body. The website uses the supplied handheld and side-by-side photographs. It has no SVG source. Button connector anchors follow the photograph.

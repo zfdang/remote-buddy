@@ -435,6 +435,7 @@ struct GoogleTVG10ProtocolTests {
                 performed.append((button, trigger, action.action))
                 return true
             },
+            frontmostBundleIdentifier: { nil },
             diagnosticLogger: { _ in }
         )
         monitor.onActiveButtons = { _, buttons in active = buttons }
@@ -468,7 +469,7 @@ struct GoogleTVG10ProtocolTests {
         #expect(performed.count == 1)
         #expect(performed.first?.0 == .youtube)
         #expect(performed.first?.1 == .singleClick)
-        #expect(performed.first?.2 == .previousTab)
+        #expect(performed.first?.2 == .previousCommandLeft)
 
         // Releasing GATT volumeUp while IOHID ok is held must preserve ok.
         monitor.handleSimulatedGoogleTVG10Report(reportID: 1, data: Data([0x01, 0x41, 0x00, 0x00]))

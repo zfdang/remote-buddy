@@ -1197,4 +1197,64 @@ struct BTLEServerReportLogTests {
         )
         #expect(drops.contains { $0.reason == "ambiguous_indications" && $0.reportID == 2 })
     }
+
+    @Test func g9n9nTwoByteReleaseCannotConsumeHeldGoogleTVG10VolumeOrViceVersa() {
+        var attributor = BTLEServerReportLog.Attributor()
+        attributor.googleTVG10Peripherals = [remote]
+        var drops: [(reason: String, reportID: UInt32)] = []
+        let recordDrop: (String, BTLEServerReportLog.Report) -> Void = { reason, report in
+            drops.append((reason, report.reportID))
+        }
+
+        // 1. Dispatch-less 2-byte G9N9N release must not consume a held 3-byte G10 volume press.
+        _ = attributor.accept(indication(remote, at: 10.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x800000}", at: 10.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x80, 0x00, 0x00])))
+        )
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x0000}", at: 10.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "held_state_mismatch")
+        // G10's held state remains intact so its real 3-byte release still succeeds.
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 10.090), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x00, 0x00, 0x00])))
+        )
+
+        // 2. Overlapping indications with a 2-byte G9N9N release must not cancel a held G10 volume press.
+        _ = attributor.accept(indication(remote, at: 20.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x810000}", at: 20.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x81, 0x00, 0x00])))
+        )
+        _ = attributor.accept(indication(remote, at: 20.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        _ = attributor.accept(indication(secondRemote, at: 20.060), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x0000}", at: 20.070), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "ambiguous_indications")
+        // G10's own subsequent 3-byte release still delivers cleanly.
+        _ = attributor.accept(indication(remote, at: 20.250), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 20.260), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x00, 0x00, 0x00])))
+        )
+
+        // 3. Overlapping indications with a 3-byte G10 release must not cancel a held G9N9N Report ID 2 press.
+        _ = attributor.accept(indication(secondRemote, at: 30.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x4200}", at: 30.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: secondRemote, reportID: 2, data: Data([0x42, 0x00])))
+        )
+        _ = attributor.accept(indication(remote, at: 30.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        _ = attributor.accept(indication(secondRemote, at: 30.060), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 30.070), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "ambiguous_indications")
+    }
 }

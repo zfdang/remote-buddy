@@ -232,10 +232,12 @@ extension SettingsView {
                     }
                     connectionAudioSettingsCard(for: profile)
                     Divider()
+                    let observedOrigins = model.devicePresentation.buttonOrigins[profile.id]?.values
                     let sources = Self.buttonInputSourceKeys(
                         for: supportMode, access: access,
-                        vendorGATTButtonObserved: model.devicePresentation.buttonOrigins[profile.id]?.values
-                            .contains { $0.contains(.gatt) } == true
+                        vendorGATTButtonObserved: observedOrigins?.contains { $0.contains(.gatt) } == true,
+                        bluetoothLogButtonObserved: profile.model == .googleTVG10 &&
+                            observedOrigins?.contains { $0.contains(.btleServerLog) } == true
                     )
                     connectionButtonInputRow(sources, profile: profile, access: access, mode: supportMode)
                     Divider()
@@ -484,7 +486,8 @@ extension SettingsView {
     static func buttonInputSourceKeys(
         for mode: RemoteHIDInputMode?,
         access: HIDDeviceAccessMode?,
-        vendorGATTButtonObserved: Bool
+        vendorGATTButtonObserved: Bool,
+        bluetoothLogButtonObserved: Bool = false
     ) -> [String] {
         var sources: [String] = []
         switch access {
@@ -493,7 +496,9 @@ extension SettingsView {
         case nil:
             if mode == .full { sources.append("connection.g9n9n.integration.native_hid") }
         }
-        if mode == .bluetoothLogRecovery { sources.append("connection.hid.log_recovery") }
+        if mode == .bluetoothLogRecovery || bluetoothLogButtonObserved {
+            sources.append("connection.hid.log_recovery")
+        }
         if vendorGATTButtonObserved { sources.append("connection.g9n9n.integration.tv_gatt") }
         return sources
     }

@@ -364,4 +364,34 @@ struct GoogleTVG10ProtocolTests {
             }
         }
     }
+
+    @Test @MainActor func googleTVG10KeepsFullHIDInputModeAndReportsObservedLogRecoverySource() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.g9n9nBluetoothLogRecoveryEnabled = true
+        let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .googleTVG10)
+
+        // G10 is hybrid (19 native IOHID keys + optional Volume± via BTLEServer log);
+        // observing or setting bluetoothLogRecovery must not flip its persisted HID mode.
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: profileID)
+        #expect(settings.hidInputMode(for: profileID) == .full)
+        #expect(!settings.recordBluetoothLogRecoveryIntegration(for: profileID))
+        #expect(settings.hidInputMode(for: profileID) == .full)
+
+        #expect(
+            SettingsView.buttonInputSourceKeys(
+                for: .full,
+                access: .seized,
+                vendorGATTButtonObserved: false,
+                bluetoothLogButtonObserved: true
+            ) == ["connection.hid.seized", "connection.hid.log_recovery"]
+        )
+        #expect(
+            SettingsView.buttonInputSourceKeys(
+                for: .full,
+                access: .seized,
+                vendorGATTButtonObserved: false,
+                bluetoothLogButtonObserved: false
+            ) == ["connection.hid.seized"]
+        )
+    }
 }

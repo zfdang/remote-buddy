@@ -342,7 +342,8 @@ enum BTLEServerReportLog {
                         if isRelease {
                             let matchingHeldTargets = distinct.filter { peripheral in
                                 guard peripherals.contains(peripheral),
-                                      let held = heldByPeripheral[peripheral]
+                                      let held = heldByPeripheral[peripheral],
+                                      isGoogleTVG10Volume == googleTVG10Peripherals.contains(peripheral)
                                 else { return false }
                                 return held.matchesRelease(report)
                             }
@@ -442,7 +443,7 @@ enum BTLEServerReportLog {
                 guard held.matchesRelease(report),
                       timestamp >= held.pressedAt,
                       timestamp - held.pressedAt <= Self.maxMissingDispatchReleaseWindow,
-                      !isGoogleTVG10Volume || googleTVG10Peripherals.contains(candidate)
+                      isGoogleTVG10Volume == googleTVG10Peripherals.contains(candidate)
                 else {
                     onDrop?("held_state_mismatch", report)
                     return nil

@@ -151,9 +151,13 @@
 "button_mapping.direct_passthrough.key_label" = "Key code sent to macOS";
 "button_mapping.direct_passthrough.key_default" = "Default (%@)";
 "button_mapping.direct_passthrough.key_button_default" = "Button default (%@)";
+"action.scroll_up_short" = "↑ Window";
 "action.scroll_up" = "Scroll Up in Active Window";
+"action.scroll_up_at_pointer_short" = "↑ Pointer";
 "action.scroll_up_at_pointer" = "Scroll Up at Pointer";
+"action.scroll_down_short" = "↓ Window";
 "action.scroll_down" = "Scroll Down in Active Window";
+"action.scroll_down_at_pointer_short" = "↓ Pointer";
 "action.scroll_down_at_pointer" = "Scroll Down at Pointer";
 "action.delete_backspace" = "Backspace";
 "action.command_delete" = "Delete Line";

@@ -31,8 +31,15 @@
 | 蓝牙芯片 | Google 指定的 **Telink 8271** |
 | 固件 | Google 联合 Telink 开发的认证固件 |
 | 标准外壳配色 | Rock Candy（浅灰白）、Dark Anthracite（深炭灰） |
+| 机身尺寸 | **140.2 × 38 × 17 mm** |
 | 全球射频认证 | USA、Europe、South Korea、Mexico、Japan、New Zealand、Australia、South Africa、Canada、India、Brazil |
 | Remote Buddy 支持 | **已支持**（`0957:0006` / `B21`，见第 3 节） |
+
+### 外观配色与官方尺寸图
+
+| Rock Candy（浅灰白） | Dark Anthracite（深炭灰） |
+| --- | --- |
+| ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
 
 > **重要命名区分**：**Google TV G10**（`0957:0006` / 蓝牙名 `B21`）是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（`620A:0407` / 蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
 

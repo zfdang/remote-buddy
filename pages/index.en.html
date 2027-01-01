@@ -105,7 +105,7 @@
         <li class="how-step">
           <span class="how-num">03 · INPUT &amp; APPS</span>
           <h3>Voice tools and desktop apps</h3>
-          <p>Transcribe with Doubao, WeType or Chatterfly, or use Voice Buddy offline. Other buttons control your browser, code editor or chat app directly.</p>
+          <p>Transcribe with Wispr Flow, Typeless, or built-in macOS and Windows Dictation — or use Voice Buddy offline. Other buttons control your browser, code editor or chat app directly.</p>
           <ul>
             <li><span aria-hidden="true">✓</span><span>Switch between up to five voice integration modes</span></li>
             <li><span aria-hidden="true">✓</span><span>Scroll, insert snippets and send messages</span></li>
@@ -132,21 +132,21 @@
             <img src="assets/devices/g10s.png" width="132" height="420" loading="lazy" alt="">
             <strong>G10S Pro BT</strong><span>Backlit keys · Air mouse</span>
           </button>
-          <button type="button" aria-controls="xiaomi-tip">
-            <img src="assets/devices/xiaomi.png" width="107" height="420" loading="lazy" alt="">
-            <strong>Xiaomi 2 / 2 Pro</strong><span>Metal body · TV layout</span>
-          </button>
           <button type="button" aria-controls="t1-tip">
             <img src="assets/devices/t1.png" width="279" height="420" loading="lazy" alt="">
             <strong>T1 Mini Keyboard</strong><span>Two sides · QWERTY</span>
+          </button>
+          <button type="button" aria-controls="xiaomi-tip">
+            <img src="assets/devices/xiaomi.png" width="107" height="420" loading="lazy" alt="">
+            <strong>Xiaomi 2 / 2 Pro</strong><span>Metal body · TV layout</span>
           </button>
         </div>
         <div class="surface">
           <div aria-live="polite">
             <div id="g9n9n-tip"><h3>Chromecast G9N9N</h3><p>For daily dictation, tap once to start and again to stop. Hold for over 0.7 seconds to stop on release.</p></div>
             <div id="g10s-tip"><h3>G10S Pro BT</h3><p>For pointer control from the couch, look for both Pro and BT in the model name. In air mouse mode, OK acts as a left click.</p></div>
-            <div id="xiaomi-tip"><h3>Xiaomi 2 / 2 Pro</h3><p>A familiar TV layout with a metal finish. Check the Bluetooth model and button layout against the buying guide before ordering.</p></div>
             <div id="t1-tip"><h3>T1 Mini Keyboard</h3><p>Flip it over to edit dictated text or add numbers and symbols with a physical keyboard.</p></div>
+            <div id="xiaomi-tip"><h3>Xiaomi 2 / 2 Pro</h3><p>A familiar TV layout with a metal finish. Check the Bluetooth model and button layout against the buying guide before ordering.</p></div>
           </div>
         </div>
       </div>
@@ -166,7 +166,7 @@
           <button type="button" aria-controls="global">Global</button>
           <button type="button" aria-controls="chrome">Chrome</button>
           <button type="button" aria-controls="chatgpt">ChatGPT</button>
-          <button type="button" aria-controls="wechat">WeChat</button>
+          <button type="button" aria-controls="slack">Slack</button>
         </div>
         <div aria-live="polite">
         <div class="surface split" id="global">
@@ -202,7 +202,7 @@
             <span class="scenario">Custom ChatGPT example</span>
             <h3>Insert a saved prompt</h3>
             <p>Assign a saved prompt to YouTube in ChatGPT. Review it, then tap Mute to send it.</p>
-            <p class="focus-tip">Only the YouTube tap changes. The other three gestures keep their global actions.</p>
+            <p class="focus-tip">Enable auto-focus for ChatGPT to locate the prompt box before dictating.</p>
           </div>
           <dl>
             <div><dt>YouTube · Tap<small>App-specific</small></dt><dd>Insert “Please add unit tests”</dd></div>
@@ -211,12 +211,12 @@
             <div><dt>Home · Hold<small>Global</small></dt><dd>Cycle voice integration modes</dd></div>
           </dl>
         </div>
-        <div class="surface split" id="wechat">
+        <div class="surface split" id="slack">
           <div>
-            <span class="scenario">Custom WeChat example</span>
+            <span class="scenario">Custom Slack example</span>
             <h3>Insert a quick reply</h3>
-            <p>Assign a quick reply to YouTube in WeChat. The same button still inserts your prompt in ChatGPT.</p>
-            <p class="focus-tip">Enable auto-focus for WeChat to locate the chat box before dictating.</p>
+            <p>Assign a quick reply to YouTube in Slack. The same button still inserts your prompt in ChatGPT.</p>
+            <p class="focus-tip">Only the YouTube tap changes. The other three gestures keep their global actions.</p>
           </div>
           <dl>
             <div><dt>YouTube · Tap<small>App-specific</small></dt><dd>Insert “Got it, thanks!”</dd></div>
@@ -235,49 +235,53 @@
       <header class="section-head">
         <span class="kicker">03 · Voice integration modes</span>
         <h2 id="modes-title">Switch between up to 5 voice integration modes</h2>
-        <p>You can set up multiple voice integration modes for the same tool. In this macOS example, Chatterfly uses separate shortcuts for voice input, commands and translation. Select a mode or cycle through all five.</p>
+        <p>Mix different voice tools or configure multiple shortcuts for the same app. Select a mode or cycle through all five with a remote button.</p>
       </header>
       <div class="choices modes">
         <div class="options">
-          <button type="button" aria-controls="mode-1"><span>01</span>Doubao</button>
-          <button type="button" aria-controls="mode-2"><span>02</span>Voice Buddy</button>
-          <button type="button" aria-controls="mode-3"><span>03</span>Chatterfly Voice Input</button>
-          <button type="button" aria-controls="mode-4"><span>04</span>Chatterfly Command</button>
-          <button type="button" aria-controls="mode-5"><span>05</span>Chatterfly Translation</button>
+          <button type="button" aria-controls="mode-1"><span>01</span>Wispr Flow · Dictation</button>
+          <button type="button" aria-controls="mode-2"><span>02</span>Wispr Flow · Command</button>
+          <button type="button" aria-controls="mode-3"><span>03</span>Typeless · Dictate</button>
+          <button type="button" aria-controls="mode-4"><span>04</span>Typeless · Translate</button>
+          <button type="button" aria-controls="mode-5"><span>05</span>Voice Buddy · Offline</button>
         </div>
         <div class="surface split">
           <div aria-live="polite">
-            <div id="mode-1"><h3>Doubao</h3><p>Dictate a longer draft and let Doubao handle punctuation.</p></div>
-            <div id="mode-2"><h3>Voice Buddy</h3><p>Transcribe and polish text offline on an Apple silicon Mac with Voice Buddy.</p></div>
-            <div id="mode-3">
-              <h3>Chatterfly · Voice Input</h3>
-              <p>Dictate a message and insert it as text. “Let’s move the meeting to 3 PM tomorrow.”</p>
+            <div id="mode-1">
+              <h3>Wispr Flow · Dictation</h3>
+              <p>Dictate naturally into any app and let Wispr Flow remove filler words and format your message. “Let’s move the meeting to 3 PM tomorrow.”</p>
               <p>Example shortcut <code>Ctrl + Shift + V</code></p>
             </div>
-            <div id="mode-4">
-              <h3>Chatterfly · Command</h3>
+            <div id="mode-2">
+              <h3>Wispr Flow · Command</h3>
               <p>Select the message and say “Make it more polite.” → “Could we move the meeting to 3 PM tomorrow?”</p>
               <p>Example shortcut <code>Ctrl + Shift + C</code></p>
             </div>
+            <div id="mode-3">
+              <h3>Typeless · Dictate</h3>
+              <p>Use tap-to-toggle dictation in Typeless to turn spoken thoughts into clean, punctuated drafts across macOS and Windows.</p>
+              <p>Example shortcut <code>Ctrl + Alt + V</code></p>
+            </div>
+            <div id="mode-4">
+              <h3>Typeless · Translate</h3>
+              <p>With Spanish as the target language, say “Could we move the meeting to 3 PM tomorrow?” → “¿Podríamos mover la reunión a mañana a las 3 p. m.?”</p>
+              <p>Example shortcut <code>Ctrl + Alt + T</code></p>
+            </div>
             <div id="mode-5">
-              <h3>Chatterfly · Translation</h3>
-              <p>With Chinese as the target language, say “Could we move the meeting to 3 PM tomorrow?” → “可以把会议改到明天下午三点吗？”</p>
-              <p>Example shortcut <code>Ctrl + Shift + T</code></p>
+              <h3>Voice Buddy · Offline</h3>
+              <p>Transcribe and polish text 100% offline on an Apple silicon Mac with Voice Buddy — no audio ever leaves your computer.</p>
             </div>
           </div>
           <button type="button" class="button primary" id="cycle" hidden>↻ Cycle voice integration modes</button>
         </div>
       </div>
-      <a class="text-link guide" href="faq_en.html#chatterfly-multi-mode">Set up all three Chatterfly voice integration modes on macOS →</a>
+      <a class="text-link guide" href="faq_en.html#temporary-voice-shortcut">How to set up and switch voice integration modes on macOS →</a>
       <div class="tools">
-        <span>macOS Dictation</span>
         <span>Wispr Flow</span>
         <span>Typeless</span>
+        <span>macOS Dictation</span>
+        <span>Windows Dictation</span>
         <span><a href="https://myvoicebuddy.com/en.html">Voice Buddy</a></span>
-        <span><a href="https://chatterfly.tencent.com/">Tencent Chatterfly</a></span>
-        <span><a href="https://shurufa.doubao.com/">Doubao</a></span>
-        <span><a href="https://z.weixin.qq.com/">WeType</a></span>
-        <span><a href="https://bug.youdao.com/">NetEase Bageshuo</a></span>
         <span>Other tools</span>
       </div>
       <p>Prefer automatic microphone selection. Configure the voice shortcut in the wizard and test a sentence. Availability varies by platform.</p>

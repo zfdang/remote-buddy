@@ -325,7 +325,8 @@ extension BridgeAppModel {
             return false
         }
         return MainActor.assumeIsolated {
-            if action == .openShortcutWheel {
+            switch action {
+            case .openShortcutWheel:
                 let localization = LocalizationStore(settings: settings)
                 guard let id = Self.commonPhraseProfileID(fromSource: source),
                       let profile = settings.remoteDeviceProfiles.first(where: { $0.id == id }) else { return false }
@@ -341,11 +342,14 @@ extension BridgeAppModel {
                         _ = self.performExternalConfiguredAction(configured)
                     }
                 }
+            case .openCommonPhrases:
+                return commonPhrases.open(
+                    source: source,
+                    model: Self.commonPhraseModel(forSource: source, settings: settings),
+                    localization: LocalizationStore(settings: settings))
+            default:
+                return false
             }
-            return commonPhrases.open(
-                source: source,
-                model: Self.commonPhraseModel(forSource: source, settings: settings),
-                localization: LocalizationStore(settings: settings))
         }
     }
 }

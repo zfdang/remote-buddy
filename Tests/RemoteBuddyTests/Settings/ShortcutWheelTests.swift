@@ -123,4 +123,57 @@ struct ShortcutWheelTests {
             #expect(renderer.cgImage?.width == Int(ShortcutWheelView.diameter))
         }
     }
+
+    @Test func wheelDraftIgnoresApplicationScope() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
+        var draft = MappingDraft(
+            profileID: id,
+            bundleID: "com.example.NonExistentApp",
+            target: target,
+            original: settings.wheelAction(for: .up),
+            action: .openURL
+        )
+        #expect(draft.bundleID == nil)
+        draft.value.urlString = "https://example.com/wheel"
+        #expect(draft.apply(to: settings, bundleID: "com.example.OtherApp", target: target))
+        #expect(settings.wheelAction(for: .up).urlString == "https://example.com/wheel")
+    }
+
+    @Test func customApplicationRemovalPreservesWheelDraftEditing() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        let appA = CustomApplicationProfile(displayName: "A", bundleIdentifier: "example.a", applicationPath: "")
+        let appB = CustomApplicationProfile(displayName: "B", bundleIdentifier: "example.b", applicationPath: "")
+        settings.addCustomApplicationProfile(appA)
+        settings.addCustomApplicationProfile(appB)
+
+        let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
+        settings.setWheelAction(
+            ConfiguredButtonAction(action: .openCustomApplication, shortcut: nil, applicationProfileID: appA.id),
+            for: .up
+        )
+        #expect(settings.customApplicationProfileReferenceCount(id: appA.id) == 1)
+
+        var draft = MappingDraft(
+            profileID: id,
+            bundleID: nil,
+            target: target,
+            original: settings.wheelAction(for: .up),
+            action: .openCustomApplication
+        )
+        #expect(settings.removeCustomApplicationProfile(id: appA.id))
+        draft.didRemoveApplication(appA.id)
+
+        #expect(settings.customApplicationProfileReferenceCount(id: appA.id) == 0)
+        #expect(settings.wheelAction(for: .up).action == .openCustomApplication)
+        #expect(settings.wheelAction(for: .up).applicationProfileID == nil)
+
+        draft.value.applicationProfileID = appB.id
+        #expect(draft.apply(to: settings, bundleID: nil, target: target))
+        #expect(settings.wheelAction(for: .up).applicationProfileID == appB.id)
+    }
 }

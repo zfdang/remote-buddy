@@ -314,7 +314,9 @@ extension AppSettings {
             appProfiles: applicationButtonProfiles
         )
         for profile in remoteDeviceProfiles {
-            total += profile.wheelOverrides?.values.filter { $0.applicationProfileID == id }.count ?? 0
+            total += profile.wheelOverrides?.values.filter {
+                $0.action == .openCustomApplication && $0.applicationProfileID == id
+            }.count ?? 0
             guard profile.id != selectedRemoteProfileID else { continue }
             let mappings = profile.mappings
             total += Self.countCustomApplicationProfileReferences(
@@ -366,8 +368,11 @@ extension AppSettings {
             for index in remoteDeviceProfiles.indices {
                 if let overrides = remoteDeviceProfiles[index].wheelOverrides,
                    overrides.values.contains(where: { $0.applicationProfileID == id }) {
-                    remoteDeviceProfiles[index].wheelOverrides = overrides.mapValues {
-                        $0.applicationProfileID == id ? .init(action: .disabled, shortcut: nil) : $0
+                    remoteDeviceProfiles[index].wheelOverrides = overrides.mapValues { binding in
+                        guard binding.applicationProfileID == id else { return binding }
+                        var updated = binding
+                        updated.applicationProfileID = nil
+                        return updated
                     }
                 }
                 if remoteDeviceProfiles[index].id == selectedRemoteProfileID {

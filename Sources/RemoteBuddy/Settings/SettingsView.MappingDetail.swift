@@ -35,7 +35,7 @@ extension SettingsView {
     private func beginDraft(_ action: ButtonAction, target: ShortcutEditingTarget) {
         guard let id = settings.selectedRemoteProfileID else { return }
         model.mappingEditor.draft = MappingDraft(
-            profileID: id, bundleID: editingApplicationBundleID, target: target,
+            profileID: id, bundleID: target.isWheel ? nil : editingApplicationBundleID, target: target,
             original: editorConfiguration(target), action: action
         )
         mappingSaveConflict = false

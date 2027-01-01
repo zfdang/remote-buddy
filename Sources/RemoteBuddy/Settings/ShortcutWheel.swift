@@ -183,8 +183,13 @@ extension SettingsView {
         .padding(.vertical, 12)
         .onExitCommand {
             guard shortcutCaptureTarget == nil else { return }
-            if !mappingSearch.isEmpty { mappingSearch = "" }
-            else if leaveMappingEditor() { mappingEditingTarget = nil }
+            if !mappingSearch.isEmpty {
+                mappingSearch = ""
+            } else if let draft = model.mappingEditor.draft, draft.isPending {
+                if model.mappingEditor.confirmDiscard(using: localization) { cancelMappingDraft(draft) }
+            } else if leaveMappingEditor() {
+                mappingEditingTarget = nil
+            }
         }
     }
 }

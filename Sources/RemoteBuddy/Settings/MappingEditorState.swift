@@ -132,7 +132,7 @@ struct MappingDraft: Identifiable {
     init(profileID: UUID, bundleID: String?, target: ShortcutEditingTarget,
          original: ConfiguredButtonAction, action: ButtonAction) {
         self.profileID = profileID
-        self.bundleID = bundleID
+        self.bundleID = target.isWheel ? nil : bundleID
         self.target = target
         self.original = original.normalizedForAction()
         value = action == original.action ? original.normalizedForAction() : .init(action: action, shortcut: nil)
@@ -190,13 +190,15 @@ struct MappingDraft: Identifiable {
 
     @MainActor
     func apply(to settings: AppSettings, bundleID currentBundle: String?, target currentTarget: ShortcutEditingTarget?) -> Bool {
-        guard target == currentTarget, bundleID == currentBundle, profileID == settings.selectedRemoteProfileID,
+        let effectiveBundleID = target.isWheel ? nil : bundleID
+        let effectiveCurrentBundle = target.isWheel ? nil : currentBundle
+        guard target == currentTarget, effectiveBundleID == effectiveCurrentBundle, profileID == settings.selectedRemoteProfileID,
               let profile = settings.selectedRemoteProfile,
               target.resolved(for: profile.model) == target,
               let result = validatedValue(applications: settings.customApplicationProfiles,
                                           voiceModeCount: settings.voiceInputModes.entries.count) else { return false }
-        if let bundleID, settings.applicationButtonProfiles[bundleID] == nil { return false }
-        let scope: ApplicationOverrideScope = bundleID.map { .fixed($0) } ?? .disabled
+        if let bundleID = effectiveBundleID, settings.applicationButtonProfiles[bundleID] == nil { return false }
+        let scope: ApplicationOverrideScope = effectiveBundleID.map { .fixed($0) } ?? .disabled
         let current = target.isWheel
             ? settings.wheelAction(for: target.button)
             : settings.configuredAction(for: target.button, trigger: target.trigger,

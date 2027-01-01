@@ -694,11 +694,9 @@ extension SettingsView {
 
     @ViewBuilder
     private func inlineShortcutEditor(
-        button: RemoteButton,
-        trigger: ButtonTrigger,
+        target: ShortcutEditingTarget,
         configured: ConfiguredButtonAction
     ) -> some View {
-        let target = ShortcutEditingTarget(button: button, trigger: trigger)
         let showsHIDBadge = configured.action == .customShortcut
             && configured.effectiveShortcutDeliveryMode == .hidCompatible
             && (configured.shortcut?.supportsHIDCompatibleDelivery ?? false)
@@ -857,8 +855,10 @@ extension SettingsView {
         let summary = draft.pendingApplication?.displayName ?? mappingActionSummary(
             for: target.button, trigger: target.trigger, configuredAction: validated ?? draft.value, detailed: true
         )
-        let title = target.button.displayName(using: localization) + " · " +
-            target.trigger.displayName(using: localization) + " → " + summary
+        let title = target.isWheel
+            ? target.button.displayName(using: localization) + " → " + summary
+            : target.button.displayName(using: localization) + " · " +
+                target.trigger.displayName(using: localization) + " → " + summary
         return HStack(spacing: 10) {
             if mappingSaveConflict {
                 Text(localization.text("mapping.conflict")).foregroundStyle(.orange)
@@ -882,7 +882,11 @@ extension SettingsView {
             .compatibilityButtonStyle(.standard)
             Button(localization.text("mapping.apply")) {
                 guard let current = editor.draft, current.id == draft.id,
-                      current.apply(to: settings, bundleID: editingApplicationBundleID, target: mappingEditingTarget)
+                      current.apply(
+                          to: settings,
+                          bundleID: target.isWheel ? nil : editingApplicationBundleID,
+                          target: mappingEditingTarget
+                      )
                 else {
                     mappingSaveConflict = true
                     return
@@ -945,7 +949,7 @@ extension SettingsView {
             .disabled(entries.isEmpty)
             .accessibilityIdentifier("mapping.voice-mode-target")
         case .customShortcut:
-            inlineShortcutEditor(button: target.button, trigger: target.trigger, configured: draft.value)
+            inlineShortcutEditor(target: target, configured: draft.value)
         case .customShortcutSequence:
             InlineShortcutSequenceEditor(
                 configured: draft.value,

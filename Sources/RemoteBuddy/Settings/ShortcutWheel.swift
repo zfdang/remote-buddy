@@ -136,19 +136,36 @@ private struct WheelSector: Shape {
 
 extension SettingsView {
     var wheelEditorHeader: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .center, spacing: 12) {
             Button {
                 if leaveMappingEditor() { mappingEditingTarget = nil }
             } label: {
-                Label(localization.text("mapping.overview"), systemImage: "chevron.left")
+                Label(localization.text("common_phrases.return_to_buttons"), systemImage: "chevron.left")
             }
             .compatibilityButtonStyle(.standard)
-            Text(localization.text("wheel.title")).font(.headline)
-            mappingDevicePicker.frame(maxWidth: 280)
-            Text(localization.text("wheel.edit")).foregroundStyle(.secondary)
-            Spacer()
+            .accessibilityIdentifier("mapping.back")
+
+            PageHeader(title: localization.text("wheel.edit"))
+
+            Spacer(minLength: 0)
+
+            if let profile = settings.selectedRemoteProfile {
+                let modelName = remoteBaseModelName(profile)
+                let name = remoteDisplayName(profile)
+                Text(String(
+                    format: localization.text("common_phrases.selected_remote"),
+                    locale: localization.locale,
+                    name == modelName ? modelName : "\(name) (\(modelName))"
+                ))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .accessibilityIdentifier("wheel-selected-remote")
+            }
         }
-        .padding(AppTheme.contentPadding)
+        .frame(minHeight: 28)
+        .padding(.horizontal, AppTheme.contentPadding)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
     }
 
     func wheelEditor(_ target: ShortcutEditingTarget) -> some View {

@@ -807,7 +807,7 @@
 
 
 /* Common phrases */
-"action.open_common_phrases" = "打开常用语快捷面板";
+"action.open_common_phrases" = "常用语快捷面板";
 "action.text_snippet" = "直接输入短语";
 "text_snippet.input_title" = "直接输入的短语内容";
 "text_snippet.fill_from_library" = "从常用语库填入";

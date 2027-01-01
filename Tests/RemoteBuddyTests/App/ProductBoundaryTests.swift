@@ -323,7 +323,7 @@ struct ProductBoundaryTests {
                 #expect(image.isValid)
             }
         }
-        let remote = try #require(bundle.url(forResource: "BuddyRemoteIllustration",
+        let remote = try #require(bundle.url(forResource: "XiaomiRemoteIllustration",
                                             withExtension: "png"))
         #expect(try #require(NSImage(contentsOf: remote)).isValid)
     }

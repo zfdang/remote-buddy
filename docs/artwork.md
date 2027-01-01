@@ -1,6 +1,6 @@
 # 遥控器资源
 
-成品：`Resources/BuddyRemoteIllustration.png`。使用内置 imagegen，根据本项目绘制的按键布局参考生成写实产品渲染，保留透明背景，不包含厂商 Logo、品牌字样或下载的产品照片。
+小米 RC001 / RC003 的原图为 `assets/XiaomiRemoteIllustration.png`（1016 × 2060）。应用资源 `Resources/XiaomiRemoteIllustration.png` 和网站图片 `pages/assets/devices/xiaomi.png` 共用 508 × 1030 的等比版本。使用内置 imagegen，根据本项目绘制的按键布局参考生成写实产品渲染，保留透明背景，不包含厂商 Logo、品牌字样或下载的产品照片。
 
 `scripts/generate-remote-layout-reference.swift` 只生成布局参考，不应直接覆盖成品。生成新版本后核对电源、语音、方向、确认、返回、主页、菜单、音量和 TV 键与映射连线的位置，并运行 `python3 scripts/verify-onboarding-resources.py Resources`。
 

@@ -123,7 +123,7 @@ enum RemoteCatalog {
             }
             return .bundled(
                 resourceName: descriptor(for: .xiaomiRemote)?.setupIllustrationResource
-                    ?? "BuddyRemoteIllustration"
+                    ?? "XiaomiRemoteIllustration"
             )
         default:
             if let selectedDevice,

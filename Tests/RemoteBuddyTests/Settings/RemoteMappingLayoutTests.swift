@@ -48,7 +48,7 @@ struct RemoteMappingLayoutTests {
     @Test func xiaomiRenderedAspectRatioMatchesTheActualArtwork() throws {
         let xiaomiLayout = XiaomiRemoteDescriptor.mappingLayout
         let url = try #require(RemoteBuddyResourceBundle.mainOrDevelopment.url(
-            forResource: "BuddyRemoteIllustration", withExtension: "png"))
+            forResource: "XiaomiRemoteIllustration", withExtension: "png"))
         let bitmap = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
         let imageRatio = Double(bitmap.pixelsHigh) / Double(bitmap.pixelsWide)
         let layoutRatio = xiaomiLayout.remoteSize.height / xiaomiLayout.remoteSize.width

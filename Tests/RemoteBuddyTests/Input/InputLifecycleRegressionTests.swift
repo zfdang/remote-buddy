@@ -898,11 +898,14 @@ struct ScrollWindowTargetTests {
             window(42, 1, CGRect(x: 0, y: 0, width: 2000, height: 2000))
         ], processIdentifier: 42)
         #expect(result == frame)
-        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, mouseLocation: .zero, atPointer: true) == .zero)
-        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, mouseLocation: .zero)
+        var queried = false
+        func lookup() -> CGRect? { queried = true; return result }
+        let pointer = KeyboardInjector.scrollTargetLocation(windowFrame: lookup(), atPointer: true)
+        #expect(pointer == nil)
+        #expect(!queried)
+        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, atPointer: false)
             == CGPoint(x: 300, y: 350))
-        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: nil, mouseLocation: .init(x: 5, y: 6))
-            == CGPoint(x: 5, y: 6))
+        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: nil, atPointer: false) == nil)
     }
 }
 

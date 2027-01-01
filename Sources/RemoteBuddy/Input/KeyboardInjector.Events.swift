@@ -358,15 +358,12 @@ extension KeyboardInjector {
     /// to the focused application, so a remote press defaults to the foreground center unless
     /// the mapping explicitly targets the pointer.
     static func scrollTargetLocation(
-        windowFrame: CGRect?,
-        mouseLocation: CGPoint,
-        atPointer: Bool = false
-    ) -> CGPoint {
-        guard !atPointer, let windowFrame,
-              windowFrame.width > 0,
-              windowFrame.height > 0
-        else { return mouseLocation }
-        return CGPoint(x: windowFrame.midX, y: windowFrame.midY)
+        windowFrame: @autoclosure () -> CGRect?,
+        atPointer: Bool
+    ) -> CGPoint? {
+        // A nil override leaves the wheel event's original cursor position intact.
+        guard !atPointer, let frame = windowFrame(), frame.width > 0, frame.height > 0 else { return nil }
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     /// Picks the largest ordinary window of the given process from a
@@ -413,10 +410,6 @@ extension KeyboardInjector {
         )
     }
 
-    private static func currentMouseLocation() -> CGPoint {
-        CGEvent(source: nil)?.location ?? .zero
-    }
-
     /// Positive `lines` scrolls the content toward the beginning of the
     /// conversation, so the up key shows earlier messages.
     static func postScrollWheel(
@@ -436,10 +429,9 @@ extension KeyboardInjector {
                   wheel3: 0
               )
         else { return }
-        event.location = scrollTargetLocation(
-            windowFrame: atPointer ? nil : frontmostWindowFrame(),
-            mouseLocation: currentMouseLocation(), atPointer: atPointer
-        )
+        if let location = scrollTargetLocation(windowFrame: frontmostWindowFrame(), atPointer: atPointer) {
+            event.location = location
+        }
         event.flags = session.filteringReleasedModifiers(hardwareFlags())
         event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
         eventPoster(event)

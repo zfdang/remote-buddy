@@ -166,4 +166,11 @@ Remote Buddy 采用与 G9N9N 一致的严格**可选（默认关闭）**恢复�
   - 短按（tap）：设备上报 `04 03 01 01` → 12 包 20B 音频 → 松开立刻发 `00 02`（`AUDIO_STOP`）
   - 按住（hold）：设备上报 `04 03 02 02` → 连续 20B 音频 → 松开发 `00 02`
   - 主机主动开麦（host open）：主机下发 `0C 00` → 22 ms 内收到 `04 00 01 00` → 持续 20B 音频 → 主机下发 `0D 00` 停止
-- **运行时策略**：Remote Buddy 将 Google TV G10 接入原生 ATVV v1.0 **按住说话（Hold-to-Talk）** 与 **智能切换（Smart Toggle）**（与 G9N9N / GY3LE 一致），并支持 `0C 01` Capture 模式回退。长时保活上限待后续实机持续录音验证。
+- **运行时策略**：Remote Buddy 将 Google TV G10 接入原生 ATVV v1.0 **按住说话（Hold-to-Talk）** 与 **智能切换（Smart Toggle）**（与 G9N9N / GY3LE 一致），并支持 `0C 01` Capture 模式回退。
+
+### macOS 真机实测限制（#624 后续）
+
+- **无 `AUDIO_SYNC (0x0A)` 导致直流漂移**：该固件推流期间不发 `AUDIO_SYNC`，未去直流时会漂移顶死到 `-32768`（`tail_rms=32768`）。已在 `BluetoothRemoteBridge.VoiceSession.swift`（`7d6a5630`）中为 `.googleTVG10` 启用一阶 `removeDC` 直流阻断滤波消除饱和。
+- **`15 ms` 连接间隔下仅约 2/3 速率**：macOS `bluetoothd` 协商参数为 `interval = 15.00 ms, CELength = 4`，`B21` 在实测的 527 个连接事件中有 526 个严格仅发 2 包 × 20 B（整体约 `132–134 包/秒` / `2,640–2,680 B/s`，而 8 kHz 4-bit ADPCM 需 `200 包/秒` / `4,000 B/s`）。离线拼接 WAV 音高正常、可清晰识别；但实时喂给虚拟麦克风时每 15 ms 仅收约 10 ms 音频，会出现周期性约 5 ms 静音欠载（~67 Hz 断续），导致豆包等实时语音输入识别异常。
+- **不支持软件切 16 kHz**：实测发送仅声明 16 kHz 的 `GET_CAPS`（`0A 01 00 00 02 03` 与 `0A 01 00 00 02 01`）仍固定回复 `codecs=0x01`（8 kHz），随后发送 `MIC_OPEN`（`0C 00`）会被 `0C FF 02` 拒绝（`audio_packets=0`）。
+- **选购结论**：`V1` 批次（`0957:0006` / `B21` / `1836_HRM2302_230728X`）**不推荐用于 macOS 语音输入**，已移除原购买链接。

@@ -68,11 +68,11 @@
           <td><strong>Google TV G10 Reference Remote</strong><br><span class="device-model-code">Model <code>G10</code> (Reference Design)</span></td>
           <td class="device-thumb-cell"><button type="button" class="device-thumb-btn" data-zoom-src="assets/devices/google-tv-g10.png" data-zoom-title="Google TV G10 Reference Remote (G10)" aria-label="Enlarge photo of Google TV G10 Reference Remote"><img src="assets/devices/google-tv-g10.png" alt="Google TV G10 Reference Remote" loading="lazy"></button></td>
           <td><span class="device-status is-supported">Supported</span></td>
-          <td><strong>Tap &amp; Hold</strong> (Smart Toggle and Hold-to-Talk)</td>
+          <td><strong>Tap &amp; Hold</strong> (Smart Toggle &amp; Hold-to-Talk; <strong>tested V1 delivers ~133 pkt/s on macOS — degraded voice</strong>)</td>
           <td><strong>Configurable</strong> (3–30 min host auto-stop cap; long keepalive untested)</td>
           <td><strong>21 buttons</strong>: 19 keys seized natively via HID Helper; Volume± recovered via opt-in Bluetooth log recovery (<code>.mobileconfig</code>)</td>
-          <td>Search “Google G10 / onn. / MECOOL remote” (match reference layout)<br>Tested sample: <a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a></td>
-          <td>Distinct from G10S Pro BT; 2× AAA batteries; Google / TW / Ohsung / Telink 8271 reference design; <a class="text-link" href="g10-compatibility_en.html">Specs &amp; Matrix</a></td>
+          <td>Search “Google G10 / onn. / MECOOL remote”<br>(no verified macOS voice-ready listing yet)</td>
+          <td>Distinct from G10S Pro BT; 2× AAA batteries; Google / TW / Ohsung / Telink 8271 reference design; tested V1 batch not recommended on macOS; <a class="text-link" href="g10-compatibility_en.html">Specs &amp; Matrix</a></td>
         </tr>
         <tr>
           <td><strong>G10S Pro BT Air-Mouse Voice Remote</strong><br><span class="device-model-code">Model <code>G10S Pro BT</code> / <code>G10_REMOTE</code></span></td>
@@ -154,7 +154,7 @@
       <article class="buying-card">
         <h3>Google TV G10: 21-button reference design</h3>
         <p>Standard 22-key reference remote created by Google, TW Electronics, Ohsung, and Telink (bundled with onn., MECOOL, Anker Nebula, and more), supporting both <strong>Smart Toggle and Hold-to-Talk</strong> with a clean 140.2 × 38 × 17 mm layout.</p>
-        <p>Uses 2× AAA batteries. Because OEM batches can differ in hardware IDs and button recovery needs, see the <a class="text-link" href="g10-compatibility_en.html#batches">G10 Specs &amp; Matrix</a> for verified batches and battery-bay identification.</p>
+        <p>Uses 2× AAA batteries. Note that the tested V1 batch delivers only ~133 pkt/s (2/3 of 8 kHz) under macOS’s <code>15 ms</code> BLE interval, causing degraded real-time voice recognition — not recommended for purchase yet. See the <a class="text-link" href="g10-compatibility_en.html#batches">G10 Specs &amp; Matrix</a> before buying.</p>
       </article>
       <article class="buying-card">
         <h3>G10S Pro BT: sold globally, backlit 16-key air mouse</h3>
@@ -222,11 +222,10 @@
       <ul class="device-specs">
         <li><strong>Reference ecosystem &amp; distinction</strong>: Standardized 22-key reference remote from Google, TW Electronics, Ohsung Electronics, and Telink (2× AAA batteries), used by onn., MECOOL, Anker Nebula, and more. Distinct from the third-party <strong>G10S Pro BT</strong> air-mouse remote (BLE name <code>G10_REMOTE</code>).</li>
         <li><strong>21-button mapping &amp; batch differences</strong>: 21 remappable front buttons (19 seized natively via <code>Remote Buddy HID Helper</code>; Volume± on affected batches restored via opt-in <code>.mobileconfig</code> Bluetooth log recovery). OEM batches can vary in BLE name, VID:PID, and battery-bay sticker — see <a class="text-link" href="g10-compatibility_en.html#batches">G10 revisions &amp; battery-bay photo</a>.</li>
-        <li><strong>ATVV v1.0 voice</strong>: Supports both Smart Toggle (default) and Hold-to-Talk.</li>
+        <li><strong>ATVV v1.0 voice</strong>: Supports both Smart Toggle (default) and Hold-to-Talk; however, the tested V1 batch delivers only ~133 pkt/s (2/3 rate) under macOS’s <code>15 ms</code> interval, causing degraded real-time dictation. Not recommended for macOS voice yet — see the compatibility matrix.</li>
       </ul>
       <div class="download-actions">
         <a class="button secondary" href="g10-compatibility_en.html">G10 Specs &amp; Matrix</a>
-        <a class="button secondary" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a>
         <a class="button secondary" href="https://github.com/zfdang/remote-buddy/blob/main/docs/google-g10-reference-remote.md">Technical Doc</a>
       </div>
     </article>

@@ -65,14 +65,14 @@
           <td>Top pick; 2x AAA batteries, solid bottom white LED while streaming, battery display; <a class="text-link" href="g9n9n-compatibility_en.html">Compatibility Guide</a></td>
         </tr>
         <tr>
-          <td><strong>Google TV G10 Reference Remote</strong><br><span class="device-model-code">Model <code>0957:0006</code> / <code>B21</code></span></td>
-          <td class="device-thumb-cell"><button type="button" class="device-thumb-btn" data-zoom-src="assets/devices/google-tv-g10.png" data-zoom-title="Google TV G10 Reference Remote (0957:0006 / B21)" aria-label="Enlarge photo of Google TV G10 Reference Remote"><img src="assets/devices/google-tv-g10.png" alt="Google TV G10 Reference Remote" loading="lazy"></button></td>
+          <td><strong>Google TV G10 Reference Remote</strong><br><span class="device-model-code">Verified V1: <code>0957:0006</code> / <code>B21</code></span></td>
+          <td class="device-thumb-cell"><button type="button" class="device-thumb-btn" data-zoom-src="assets/devices/google-tv-g10.png" data-zoom-title="Google TV G10 Reference Remote (Verified V1: 0957:0006 / B21)" aria-label="Enlarge photo of Google TV G10 Reference Remote"><img src="assets/devices/google-tv-g10.png" alt="Google TV G10 Reference Remote" loading="lazy"></button></td>
           <td><span class="device-status is-supported">Supported</span></td>
           <td><strong>Tap &amp; Hold</strong> (Smart Toggle and Hold-to-Talk)</td>
           <td><strong>Configurable</strong> (3–30 min host auto-stop cap; long keepalive untested)</td>
           <td><strong>21 buttons</strong>: 19 keys seized natively via HID Helper; Volume± recovered via opt-in Bluetooth log recovery (<code>.mobileconfig</code>)</td>
           <td><a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a><br>(or bundled with onn. / MECOOL)</td>
-          <td>Distinct from G10S Pro BT; Google / TW / Ohsung / Telink 8271 reference design; <a class="text-link" href="g10-compatibility_en.html">Specs &amp; Matrix</a></td>
+          <td>Distinct from G10S Pro BT; 2× AAA batteries; Google / TW / Ohsung / Telink 8271 reference design; <a class="text-link" href="g10-compatibility_en.html">Specs &amp; Matrix</a></td>
         </tr>
         <tr>
           <td><strong>G10S Pro BT Air-Mouse Voice Remote</strong><br><span class="device-model-code">Model <code>G10S Pro BT</code> / <code>G10_REMOTE</code></span></td>
@@ -154,7 +154,7 @@
       <article class="buying-card">
         <h3>Google TV G10: 21-button reference design</h3>
         <p>Standard 22-key reference remote created by Google, TW Electronics, Ohsung, and Telink (bundled with onn., MECOOL, Anker Nebula, and more), supporting both <strong>Smart Toggle and Hold-to-Talk</strong> with a clean 140.2 × 38 × 17 mm layout.</p>
-        <p>On tested <code>0957:0006</code> / <code>B21</code> units, 19 buttons are seized natively via HID Helper and Volume± can be restored via opt-in Bluetooth log recovery. See the <a class="text-link" href="g10-compatibility_en.html">G10 Specs &amp; Matrix</a>.</p>
+        <p>On tested <code>0957:0006</code> / <code>B21</code> units (2× AAA batteries), 19 buttons are seized natively via HID Helper and Volume± can be restored via opt-in Bluetooth log recovery. See the <a class="text-link" href="g10-compatibility_en.html">G10 Specs &amp; Matrix</a>.</p>
       </article>
       <article class="buying-card">
         <h3>G10S Pro BT: sold globally, backlit 16-key air mouse</h3>
@@ -212,15 +212,16 @@
       <div class="device-card-head">
         <div>
           <h2>Google TV G10 Reference Remote</h2>
-          <span class="device-model-code">Model: 0957:0006 (Bluetooth name B21; Google / TW Electronics / Ohsung / Telink 8271 reference design)</span>
+          <span class="device-model-code">Google / TW Electronics / Ohsung / Telink 8271 reference design (Verified V1: Ohsung <code>0957:0006</code> / BLE name <code>B21</code>)</span>
         </div>
         <span class="device-status is-supported">Supported</span>
       </div>
       <div class="device-media">
-        <img src="assets/devices/google-tv-g10.png" alt="Front view of the Google TV G10 Reference Remote" width="211" height="775" loading="lazy">
+        <img src="assets/devices/g10-in-hand.jpg" alt="Photo: Google TV G10 Reference Remote held in one hand" width="1080" height="1440" loading="lazy">
       </div>
       <ul class="device-specs">
         <li><strong>Reference ecosystem &amp; distinction</strong>: Standardized 22-key remote created by Google, TW Electronics, Ohsung Electronics, and Telink, used by onn., MECOOL, Anker Nebula, Youin, Dish TV, YAY, and Botech. Distinct from the third-party <strong>G10S Pro BT</strong> air-mouse remote (<code>620A:0407</code> / <code>G10_REMOTE</code>).</li>
+        <li><strong>Power &amp; revision check</strong>: Runs on 2× AAA batteries. Checking the sticker inside the battery compartment (e.g. <code>BOT-V1White.4039</code> on the verified V1 sample) is a quick way to distinguish hardware batches. Other OEM/brand G10 batches may report different PIDs (e.g. <code>0957:0008</code> / <code>0957:000a</code>) and Bluetooth names (e.g. <code>RemoteG10</code>, <code>onn. Remote</code>); see <a class="text-link" href="g10-compatibility_en.html#batches">G10 revisions &amp; battery-bay photo</a>.</li>
         <li><strong>21-button mapping &amp; Volume± recovery</strong>: 19 front buttons are seized exclusively through <code>Remote Buddy HID Helper</code>; firmware <code>1836_HRM2302_230728X</code> sends 3-byte Volume± payloads on <code>Report ID 2</code> (dropped by macOS), which can be restored via opt-in <code>.mobileconfig</code> Bluetooth log recovery without double-firing <code>Report ID 1</code>.</li>
         <li><strong>ATVV v1.0 voice</strong>: 8 kHz IMA-ADPCM with 20-byte <code>raw_adpcm</code> frames, supporting both Smart Toggle (default) and Hold-to-Talk.</li>
       </ul>
@@ -334,6 +335,17 @@
   <section class="compare-section" id="photo-comparisons" aria-labelledby="photo-comparisons-title">
     <h2 id="photo-comparisons-title">Hands-on photos &amp; T1 layout</h2>
     <p class="lead-sub">Side-by-side photos comparing size, button layout, voice-button reach, thickness, port placement, and T1’s dual-sided control layout.</p>
+    <h3 class="comparison-subtitle">G9N9N, Google TV G10, and G10S Pro BT: side-by-side photos</h3>
+    <div class="compare-photos buying-photos">
+      <div class="compare-photo-card">
+        <img src="assets/devices/g9n9n-g10-g10s-birdview.jpg" alt="Top-down side-by-side photo of G9N9N, Google TV G10 Reference Remote, and G10S Pro BT" width="1440" height="960" loading="lazy">
+        <p><strong>Top-down view:</strong> Left to right: G9N9N (122 × 38 mm), Google TV G10 (140.2 × 38 mm, 22 keys), and G10S Pro BT (143 × 45 mm). G9N9N is the most compact; G10 is slimmer with the most front buttons; G10S Pro BT is wider with backlighting and an air-mouse toggle.</p>
+      </div>
+      <div class="compare-photo-card">
+        <img src="assets/devices/g9n9n-g10-g10s-angled.jpg" alt="Angled side-by-side photo of G9N9N, Google TV G10 Reference Remote, and G10S Pro BT" width="1440" height="960" loading="lazy">
+        <p><strong>Angled profile and key height:</strong> All three place Voice near the directional ring for comfortable thumb reach; Google TV G10 offers crisp button separation, while G10S Pro BT tapers toward the bottom to fit the palm.</p>
+      </div>
+    </div>
     <h3 class="comparison-subtitle">G9N9N and G10S Pro BT: size, layout, and grip</h3>
     <div class="compare-photos buying-photos">
       <div class="compare-photo-card">

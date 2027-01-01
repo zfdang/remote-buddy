@@ -33,7 +33,7 @@
 | 标准外壳配色 | Rock Candy（浅灰白）、Dark Anthracite（深炭灰） |
 | 机身尺寸 | **140.2 × 38 × 17 mm** |
 | 全球射频认证 | USA、Europe、South Korea、Mexico、Japan、New Zealand、Australia、South Africa、Canada、India、Brazil |
-| Remote Buddy 支持 | **已支持**（`0957:0006` / `B21`，见第 3 节） |
+| Remote Buddy 支持 | **已支持 V1 批次**（Ohsung `0957:0006` / `B21`，见第 3 节；其他厂家批次需实机探测） |
 
 ### 外观配色与官方尺寸图
 
@@ -41,7 +41,7 @@
 | --- | --- |
 | ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
 
-> **重要命名区分**：**Google TV G10**（`0957:0006` / 蓝牙名 `B21`）是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（`620A:0407` / 蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
+> **重要命名区分**：**Google TV G10**（当前已验证 V1 批次为 Ohsung `0957:0006` / 蓝牙名 `B21`）是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（`620A:0407` / 蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
 
 ## 2. 已知采用厂商与零售产品
 
@@ -69,6 +69,8 @@ G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android T
 
 ## 3. 已验证支持的硬件版本（Issue #624）
 
+> **关于 `0957:0006` 与 `B21` 的适用范围**：`0x0957` 是代工厂 Ohsung Electronics 的 Bluetooth SIG Company ID，而 PID `0x0006` 和蓝牙广播名 `B21` 仅对应当前已验证的 Botech 白色 OEM 批次（电池仓贴纸 `BOT-V1White.4039`），并非所有 Google TV G10 公版遥控器固定值。其他采用方（如 MECOOL 批次常见 `RemoteG10` 与 `0957:0008` / `0957:000a`，Walmart onn. 批次常见 `onn. Remote` 等）可能具有不同的 PID、VID 或蓝牙名，需通过 **New Remote Probe** 提交实机日志验证后再放行适配。
+
 ### BLE / DIS 身份与 GATT 服务
 
 | 字段 | 实测值 |
@@ -82,6 +84,18 @@ G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android T
 | Hardware Revision (`2A27`) | `V1.0` |
 | Software Revision (`2A28`) | `V1.24` |
 | Battery (`2A19`) | 仅 `read`（不支持 `notify`，`0x58` = 88%） |
+| 供电 | 两节 AAA 电池（已测 V1 样机实拍确认） |
+
+### 电池仓实拍与硬件版本辨别
+
+打开电池仓查看内部贴纸与 PCB 特征，是快速区分 G10 硬件批次与 OEM 版本的便捷手段：
+
+![Google TV G10 V1 电池仓实拍（BOT-V1White.4039）](../pages/assets/devices/g10-battery-bay.jpg)
+
+- **供电规格**：两节 AAA 电池。
+- **PCB 特征**：绿色 PCB，印有 `BATTERY` 丝印与 5 个居中测试焊盘。
+- **仓内贴纸**：`BOT-V1White.4039` / `H42309010081`（Botech 白色 OEM 批次）。
+- **建档建议**：通过应用内 **New Remote Probe** 提交其他 G10 兼容批次的日志时，建议一并附上清晰的电池仓照片，便于对照建档。
 
 枚举到的 GATT 服务（CoreBluetooth 视角，5 个）：
 

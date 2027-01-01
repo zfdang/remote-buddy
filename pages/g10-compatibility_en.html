@@ -39,7 +39,7 @@
     </div>
 
     <div class="download-note">
-      <strong>Do not confuse these two remotes:</strong> This page covers the <strong>Google TV G10 Reference Remote</strong> (<code>0957:0006</code> / BLE name <code>B21</code>), not the third-party <strong>G10S Pro BT</strong> air-mouse remote (<code>620A:0407</code> / BLE name <code>G10_REMOTE</code>). They have completely different hardware, layouts, and protocols.
+      <strong>Do not confuse these two remotes:</strong> This page covers the <strong>Google TV G10 Reference Remote</strong> (verified V1 batch: Ohsung <code>0957:0006</code> / BLE name <code>B21</code>; other OEM batches may use different PIDs and BLE names such as <code>RemoteG10</code> / <code>0957:0008</code>), not the third-party <strong>G10S Pro BT</strong> air-mouse remote (<code>620A:0407</code> / BLE name <code>G10_REMOTE</code>). They have completely different hardware, layouts, and protocols.
     </div>
 
     <div class="devices-grid">
@@ -73,7 +73,7 @@
         <ul class="device-specs">
           <li><strong>Form factor &amp; keys</strong>: Compact remote for streaming dongles and boxes with <strong>22 keys</strong> (21 front buttons + 1 Voice key).</li>
           <li><strong>Chipset &amp; firmware</strong>: Google-specified <strong>Telink 8271</strong> chipset with certified Google firmware developed with Telink Semiconductor.</li>
-          <li><strong>Colours &amp; approvals</strong>: Rock Candy and Dark Anthracite case colours (dimensions <strong>140.2 × 38 × 17 mm</strong>), with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
+          <li><strong>Colours &amp; approvals</strong>: Rock Candy and Dark Anthracite case colours (dimensions <strong>140.2 × 38 × 17 mm</strong>), 2× AAA batteries (verified V1 sample), with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
         </ul>
       </article>
     </div>
@@ -178,7 +178,7 @@
 
   <section class="compare-section" id="batches" aria-labelledby="batches-title">
     <h2 id="batches-title">Supported Hardware Test Matrix</h2>
-    <p class="lead-sub">Like G9N9N, each verified G10 variant is tracked by combining device-reported identity fields with macOS runtime signatures (IOHID registration and BTLEServer report format).</p>
+    <p class="lead-sub">Like G9N9N, each verified G10 variant is tracked by combining device-reported identity fields with macOS runtime signatures (IOHID registration and BTLEServer report format). Note that <code>0x0957</code> is Ohsung Electronics' Bluetooth SIG Company ID, while PID <code>0x0006</code> and BLE name <code>B21</code> belong to this verified V1 OEM batch (<code>BOT-V1White.4039</code>) rather than every G10 remote; Remote Buddy currently matches verified batches (<code>0957:0006</code> / <code>B21</code>) and adds other OEM batches after reviewing <strong>New Remote Probe</strong> logs.</p>
 
     <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="batches-title">
       <table class="devices-table">
@@ -201,7 +201,7 @@
             <th scope="row"><strong>V1</strong></th>
             <td><span class="device-status is-supported">Supported</span></td>
             <td><code>0957:0006</code><br><span class="device-model-code">HID <code>0x0001</code></span></td>
-            <td><code>B21</code><br><span class="device-model-code"><code>H1</code> / Model <code>1.0.0</code> / FW <code>1836_HRM2302_230728X</code> / SW <code>V1.24</code> / HW <code>V1.0</code></span></td>
+            <td><code>B21</code><br><span class="device-model-code"><code>H1</code> / Model <code>1.0.0</code> / FW <code>1836_HRM2302_230728X</code> / SW <code>V1.24</code> / HW <code>V1.0</code> / 2× AAA<br>Battery-bay sticker <code>BOT-V1White.4039</code> / <code>H42309010081</code></span></td>
             <td><code>IOHID</code> registered (159B descriptor): 19 keys arrive on Report ID <code>1</code> (4B); <strong>Volume± sent as 3B on Report ID <code>2</code> (<code>80/81 00 00</code>)</strong> and dropped by macOS</td>
             <td><span class="device-status is-supported">19 keys IOHID + Volume± log recovery</span></td>
             <td>Supported</td>
@@ -212,6 +212,29 @@
         </tbody>
       </table>
     </div>
+
+    <h3 class="comparison-subtitle">Battery-bay photo: quick hardware revision check</h3>
+    <article class="device-card is-wide">
+      <div class="device-media">
+        <a href="assets/devices/g10-battery-bay.jpg" target="_blank" rel="noopener" aria-label="Open full-size photo of the Google TV G10 V1 sample battery bay (new tab)">
+          <img src="assets/devices/g10-battery-bay.jpg" alt="Google TV G10 V1 sample battery bay showing 2× AAA slots, green PCB marked BATTERY with 5 test pads, and sticker BOT-V1White.4039 / H42309010081" width="1080" height="1200" loading="lazy">
+        </a>
+      </div>
+      <div class="device-card-body">
+        <div class="device-card-head">
+          <div>
+            <h3>V1 Sample Battery Bay (<code>0957:0006</code> / <code>B21</code>)</h3>
+            <span class="device-model-code">Sticker: <code>BOT-V1White.4039</code> / <code>H42309010081</code></span>
+          </div>
+          <span class="device-status is-supported">Verified V1</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Quick batch check</strong>: Opening the battery cover to inspect the internal label and PCB layout is a convenient visual way to distinguish G10 hardware batches and OEM revisions before pairing.</li>
+          <li><strong>Verified V1 traits (<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/624">#624</a>)</strong>: Powered by <strong>2× AAA batteries</strong>, featuring a green PCB marked <code>BATTERY</code> with 5 center test pads and an internal sticker reading <code>BOT-V1White.4039</code> / <code>H42309010081</code> (Botech white OEM batch).</li>
+          <li><strong>Reporting new batches</strong>: When submitting a <strong>New Remote Probe</strong> log on GitHub Issues for another G10 variant, attaching a clear battery-bay photo helps catalogue hardware revisions accurately.</li>
+        </ul>
+      </div>
+    </article>
 
     <div class="download-note">
       <strong>Verified sample purchase link:</strong> <code>0957:0006</code> / <code>B21</code> (<code>1836_HRM2302_230728X</code>): <a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a> (seller batches can change; verify <code>VID:PID</code> and firmware revision in <strong>Settings &gt; Connection &gt; Hardware Info</strong> after delivery).

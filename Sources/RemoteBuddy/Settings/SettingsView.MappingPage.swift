@@ -110,8 +110,8 @@ extension SettingsView {
         @ViewBuilder hardwareCanvas: @escaping () -> HardwareCanvas
     ) -> some View {
         VStack(spacing: 0) {
-            if let target = mappingEditingTarget, target.isWheel {
-                wheelEditorHeader(target)
+            if mappingEditingTarget?.isWheel == true {
+                wheelEditorHeader
             } else if mappingEditingTarget != nil {
                 mappingDetailHeader
             } else {

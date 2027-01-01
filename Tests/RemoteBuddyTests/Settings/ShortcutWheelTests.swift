@@ -9,15 +9,15 @@ struct ShortcutWheelTests {
     @Test func fixedSlotsAndPersistence() {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
         #expect(ShortcutWheel.buttons == [.up, .mute, .right, .netflix, .down, .youtube, .left, .home])
-        #expect(Set(settings.shortcutWheel.keys) == Set(ShortcutWheel.buttons))
+        #expect(Set(settings.selectedRemoteProfile?.wheelActions.keys.map { $0 } ?? []) == Set(ShortcutWheel.buttons))
         for action in [ButtonAction.openShortcutWheel, .directPassthrough, .repeatSingleClick] {
             settings.setWheelAction(.init(action: action, shortcut: nil), for: .up)
         }
         settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
-        #expect(settings.shortcutWheel == ShortcutWheel.defaults)
-        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
-        settings.selectRemoteProfile(id)
+        #expect(settings.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults)
         let base = settings.configuredBaseAction(for: .up, trigger: .singleClick)
         let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
         var draft = MappingDraft(profileID: id, bundleID: nil, target: target,
@@ -26,7 +26,16 @@ struct ShortcutWheelTests {
         #expect(draft.apply(to: settings, bundleID: nil, target: target))
         #expect(!draft.apply(to: settings, bundleID: nil, target: target))
         #expect(settings.configuredBaseAction(for: .up, trigger: .singleClick) == base)
-        #expect(AppSettings(defaults: defaults).wheelAction(for: .up).urlString == "https://example.com/")
+        let second = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(second)
+        #expect(settings.wheelAction(for: .up).action == .spotlight)
+        #expect(!draft.apply(to: settings, bundleID: nil, target: target))
+        settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .up)
+        let reloaded = AppSettings(defaults: defaults)
+        reloaded.selectRemoteProfile(id)
+        #expect(reloaded.wheelAction(for: .up).urlString == "https://example.com/")
+        reloaded.selectRemoteProfile(second)
+        #expect(reloaded.wheelAction(for: .up).action == .commandCopy)
     }
 
     @Test func onlyOwnerSelectsOnceAndReleaseIsConsumed() {
@@ -39,7 +48,7 @@ struct ShortcutWheelTests {
         var selections: [RemoteButton] = []
         for button in ShortcutWheel.buttons + [.back] {
             #expect(controller.openWheel(source: "a", localization: localization,
-                                         labels: settings.wheelLabels(using: localization)) { selections.append($0) })
+                                         labels: settings.wheelLabels(for: ShortcutWheel.defaults, using: localization)) { selections.append($0) })
             #expect(!controller.handle(button, phase: .press, source: "b"))
             #expect(controller.claims(button, source: "a"))
             #expect(controller.handle(button, phase: .press, source: "a"))
@@ -56,10 +65,14 @@ struct ShortcutWheelTests {
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let localization = LocalizationStore(settings: settings)
+        let source = BridgeAppModel.commonPhraseHIDSource(
+            settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        )
         let model = BridgeAppModel(settings: settings)
-        #expect(model.performInternalAction(.openShortcutWheel, source: "a"))
-        #expect(model.commonPhrases.claims(.netflix, source: "a"))
-        #expect(model.performInternalAction(.openShortcutWheel, source: "a"))
+        #expect(!model.performInternalAction(.openShortcutWheel, source: "hid:unassigned"))
+        #expect(model.performInternalAction(.openShortcutWheel, source: source))
+        #expect(model.commonPhrases.claims(.netflix, source: source))
+        #expect(model.performInternalAction(.openShortcutWheel, source: source))
         #expect(!model.commonPhrases.isVisible)
 
         var pid: pid_t = 1
@@ -72,12 +85,36 @@ struct ShortcutWheelTests {
         #expect(!controller.isVisible)
     }
 
+    @Test func openingRemoteDeterminesWheelEvenWhenAnotherIsSelected() throws {
+        _ = NSApplication.shared
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let first = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        let second = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(first)
+        settings.setWheelAction(.init(action: .openCommonPhrases, shortcut: nil), for: .up)
+        settings.selectRemoteProfile(second)
+        settings.setWheelAction(.init(action: .disabled, shortcut: nil), for: .up)
+        let data = try JSONEncoder().encode(CommonPhraseArchive(
+            entries: [CommonPhrase(id: "builtin-one", text: "OK", label: "OK")], bindings: [:]))
+        let store = CommonPhraseStore(defaults: defaults, builtInData: data)
+        let model = BridgeAppModel(settings: settings, commonPhraseStore: store)
+        defer { model.commonPhrases.close(reason: "test_cleanup") }
+        for id in [first, second] {
+            let source = BridgeAppModel.commonPhraseHIDSource(id)
+            #expect(model.performInternalAction(.openShortcutWheel, source: source))
+            #expect(model.commonPhrases.handle(.up, phase: .press, source: source))
+            #expect(model.commonPhrases.isVisible == (id == first))
+            #expect(model.commonPhrases.handle(.up, phase: .release, source: source))
+        }
+    }
+
     @Test func previewHasAllLabelsInBothLanguages() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
         for language in [AppLanguage.simplifiedChinese, .english] {
             localization.select(language)
-            let labels = settings.wheelLabels(using: localization)
+            let labels = settings.wheelLabels(for: ShortcutWheel.defaults, using: localization)
             #expect(labels.count == 8)
             #expect(labels.values.allSatisfy { !$0.isEmpty })
             let view = ShortcutWheelView(labels: labels).environmentObject(localization)

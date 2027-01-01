@@ -45,7 +45,6 @@ struct SettingsView: View {
     @State var remoteAliasEditingProfile: RemoteDeviceProfile?
     @State var selectedSection: SettingsSection
     @State var selectedRemoteButton: RemoteButton = .ok
-    @State var showingWheelPreview = false
     @State var mappingEditingTarget: ShortcutEditingTarget?
     @State var requestedMappingProfileID: UUID?
     @State var installedPresetBundleIdentifiers: Set<String> = [PresetApplication.remoteBuddy.bundleIdentifier]

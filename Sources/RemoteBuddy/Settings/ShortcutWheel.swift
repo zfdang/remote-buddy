@@ -13,16 +13,36 @@ enum ShortcutWheel {
     }
 }
 
+extension RemoteDeviceProfile {
+    var wheelActions: [RemoteButton: ConfiguredButtonAction] {
+        var actions = ShortcutWheel.defaults
+        for button in ShortcutWheel.buttons {
+            if let value = wheelOverrides?[button.rawValue], ShortcutWheel.allows(value.action) {
+                actions[button] = value
+            }
+        }
+        return actions
+    }
+}
+
 extension AppSettings {
     func wheelAction(for button: RemoteButton) -> ConfiguredButtonAction {
-        guard ShortcutWheel.buttons.contains(button), let value = shortcutWheel[button],
-              ShortcutWheel.allows(value.action) else { return .init(action: .disabled, shortcut: nil) }
-        return value
+        selectedRemoteProfile?.wheelActions[button] ?? .init(action: .disabled, shortcut: nil)
     }
 
-    func wheelLabels(using localization: LocalizationStore) -> [RemoteButton: String] {
-        Dictionary(uniqueKeysWithValues: ShortcutWheel.buttons.map { button in
-            (button, wheelAction(for: button).mappingSummary(using: localization, settings: self, button: button))
+    func setWheelAction(_ value: ConfiguredButtonAction, for button: RemoteButton) {
+        guard ShortcutWheel.buttons.contains(button), ShortcutWheel.allows(value.action),
+              let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) else { return }
+        var overrides = remoteDeviceProfiles[index].wheelOverrides ?? [:]
+        let normalized = value.normalizedForAction()
+        overrides[button.rawValue] = normalized == ShortcutWheel.defaults[button] ? nil : normalized
+        remoteDeviceProfiles[index].wheelOverrides = overrides.isEmpty ? nil : overrides
+    }
+
+    func wheelLabels(for actions: [RemoteButton: ConfiguredButtonAction],
+                     using localization: LocalizationStore) -> [RemoteButton: String] {
+        Dictionary(uniqueKeysWithValues: actions.map { button, action in
+            (button, action.mappingSummary(using: localization, settings: self, button: button))
         })
     }
 }
@@ -46,10 +66,12 @@ struct ShortcutWheelView: View {
     @EnvironmentObject var localization: LocalizationStore
     let labels: [RemoteButton: String]
     var selected: RemoteButton?
+    var size: CGFloat = Self.diameter
     var onSelect: ((RemoteButton) -> Void)?
-    static let diameter: CGFloat = 472
+    nonisolated static let diameter: CGFloat = 472
 
     var body: some View {
+        let scale = size / Self.diameter
         ZStack {
             Circle().fill(Color(red: 0.065, green: 0.055, blue: 0.13).opacity(0.97))
                 .overlay(Circle().strokeBorder(.indigo.opacity(0.8), lineWidth: 2))
@@ -57,34 +79,44 @@ struct ShortcutWheelView: View {
                 let degrees = Double(index) * 45 - 90
                 let angle = Angle.degrees(degrees)
                 let sector = WheelSector(degrees: degrees)
-                ZStack {
+                let segment = ZStack {
                     sector.fill(selected == button ? Color.indigo.opacity(0.8) : Color.clear)
                     sector.stroke(.white.opacity(0.14), lineWidth: 1)
-                    VStack(spacing: 5) {
+                    VStack(spacing: 5 * scale) {
                         Text(button.shortLabel(using: localization))
-                            .font(.system(size: 14, weight: .bold)).foregroundStyle(.mint)
+                            .font(.system(size: max(11, 14 * scale), weight: .bold)).foregroundStyle(.mint)
                         Text(labels[button] ?? "")
-                            .font(.system(size: 16, weight: .medium)).lineLimit(2)
+                            .font(.system(size: max(12, 16 * scale), weight: .medium)).lineLimit(2)
                             .multilineTextAlignment(.center).minimumScaleFactor(0.76)
                     }
-                    .frame(width: 108)
-                    .offset(x: cos(angle.radians) * 161, y: sin(angle.radians) * 161)
+                    .frame(width: 108 * scale)
+                    .offset(x: cos(angle.radians) * 161 * scale, y: sin(angle.radians) * 161 * scale)
                 }
                 .contentShape(sector)
-                .onTapGesture { onSelect?(button) }
-                .accessibilityElement(children: .combine)
-                .help(labels[button] ?? "")
+                if let onSelect {
+                    Button { onSelect(button) } label: { segment }
+                        .buttonStyle(.plain)
+                        .contentShape(sector)
+                        .accessibilityLabel(button.displayName(using: localization))
+                        .accessibilityValue(labels[button] ?? "")
+                        .accessibilityAddTraits(selected == button ? .isSelected : [])
+                        .help(labels[button] ?? "")
+                } else {
+                    segment.accessibilityElement(children: .combine)
+                }
             }
             VStack(spacing: 8) {
                 WheelIcon().foregroundStyle(.mint)
                 Text(localization.text("wheel.title")).font(.headline)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 140 * scale)
                 if onSelect == nil {
                     Text(localization.text("wheel.hint")).font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
         .foregroundStyle(.white)
-        .frame(width: Self.diameter, height: Self.diameter)
+        .frame(width: size, height: size)
     }
 }
 
@@ -96,14 +128,14 @@ private struct WheelSector: Shape {
         let end = Angle.degrees(degrees + 22.5)
         var path = Path()
         path.addArc(center: center, radius: rect.width / 2 - 1, startAngle: start, endAngle: end, clockwise: false)
-        path.addArc(center: center, radius: 88, startAngle: end, endAngle: start, clockwise: true)
+        path.addArc(center: center, radius: rect.width * 88 / ShortcutWheelView.diameter, startAngle: end, endAngle: start, clockwise: true)
         path.closeSubpath()
         return path
     }
 }
 
 extension SettingsView {
-    func wheelEditorHeader(_ target: ShortcutEditingTarget) -> some View {
+    var wheelEditorHeader: some View {
         HStack(spacing: 14) {
             Button {
                 if leaveMappingEditor() { mappingEditingTarget = nil }
@@ -111,20 +143,8 @@ extension SettingsView {
                 Label(localization.text("mapping.overview"), systemImage: "chevron.left")
             }
             .compatibilityButtonStyle(.standard)
-            Button { showingWheelPreview.toggle() } label: {
-                HStack {
-                    WheelIcon()
-                    Text(localization.text("wheel.title"))
-                    Image(systemName: "chevron.down")
-                }
-            }
-            .compatibilityButtonStyle(.standard)
-            .popover(isPresented: $showingWheelPreview) {
-                ShortcutWheelView(labels: settings.wheelLabels(using: localization), selected: target.button) { button in
-                    showingWheelPreview = false
-                    if button != target.button { openMappingEditor(.init(button: button, trigger: .singleClick, isWheel: true)) }
-                }.padding()
-            }
+            Text(localization.text("wheel.title")).font(.headline)
+            mappingDevicePicker.frame(maxWidth: 280)
             Text(localization.text("wheel.edit")).foregroundStyle(.secondary)
             Spacer()
         }
@@ -132,34 +152,18 @@ extension SettingsView {
     }
 
     func wheelEditor(_ target: ShortcutEditingTarget) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            let labels = settings.wheelLabels(using: localization)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
-                ForEach(ShortcutWheel.buttons) { button in
-                    let active = button == target.button
-                    Button {
-                        if !active { openMappingEditor(.init(button: button, trigger: .singleClick, isWheel: true)) }
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text(button.shortLabel(using: localization)).font(.headline)
-                            Text(labels[button] ?? "").font(.callout)
-                        }
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Color.accentColor.opacity(active ? 0.16 : 0.04), in: RoundedRectangle(cornerRadius: 8))
-                        .foregroundStyle(active ? Color.accentColor : .primary)
-                    }
-                    .buttonStyle(.plain)
-                    .help(labels[button] ?? "")
-                    .accessibilityAddTraits(active ? .isSelected : [])
+        VStack(spacing: 12) {
+            let actions = settings.selectedRemoteProfile?.wheelActions ?? [:]
+            ShortcutWheelView(labels: settings.wheelLabels(for: actions, using: localization),
+                              selected: target.button, size: 316) { button in
+                if button != target.button {
+                    openMappingEditor(.init(button: button, trigger: .singleClick, isWheel: true))
                 }
             }
-            Button(localization.text("mapping.disabled")) { chooseMappingAction(.disabled, target: target) }
-                .buttonStyle(.link)
-                .disabled(settings.wheelAction(for: target.button).action == .disabled && model.mappingEditor.draft == nil)
             mappingActionBrowser(target, draft: model.mappingEditor.draft)
         }
-        .padding(AppTheme.contentPadding)
+        .padding(.horizontal, AppTheme.contentPadding)
+        .padding(.vertical, 12)
         .onExitCommand {
             guard shortcutCaptureTarget == nil else { return }
             if !mappingSearch.isEmpty { mappingSearch = "" }

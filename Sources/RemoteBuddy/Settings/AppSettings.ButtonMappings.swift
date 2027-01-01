@@ -313,7 +313,9 @@ extension AppSettings {
             secondary: secondaryButtonBindings,
             appProfiles: applicationButtonProfiles
         )
-        for profile in remoteDeviceProfiles where profile.id != selectedRemoteProfileID {
+        for profile in remoteDeviceProfiles {
+            total += profile.wheelOverrides?.values.filter { $0.applicationProfileID == id }.count ?? 0
+            guard profile.id != selectedRemoteProfileID else { continue }
             let mappings = profile.mappings
             total += Self.countCustomApplicationProfileReferences(
                 id: id,
@@ -362,6 +364,12 @@ extension AppSettings {
 
             var changedNonSelectedProfileIDs: [UUID] = []
             for index in remoteDeviceProfiles.indices {
+                if let overrides = remoteDeviceProfiles[index].wheelOverrides,
+                   overrides.values.contains(where: { $0.applicationProfileID == id }) {
+                    remoteDeviceProfiles[index].wheelOverrides = overrides.mapValues {
+                        $0.applicationProfileID == id ? .init(action: .disabled, shortcut: nil) : $0
+                    }
+                }
                 if remoteDeviceProfiles[index].id == selectedRemoteProfileID {
                     continue
                 }

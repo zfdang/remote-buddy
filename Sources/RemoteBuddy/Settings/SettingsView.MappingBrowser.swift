@@ -13,6 +13,11 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Text(localization.text("mapping.choose")).font(.headline)
+                if target.isWheel {
+                    Button(localization.text("mapping.disabled")) { chooseMappingAction(.disabled, target: target) }
+                        .buttonStyle(.link)
+                        .disabled(selected == .disabled && draft == nil)
+                }
                 Spacer()
                 HStack(spacing: 6) {
                     Button { mappingSearchFocused = true } label: {
@@ -54,7 +59,7 @@ extension SettingsView {
                             .font(.system(size: 13, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? Color.accentColor : Color.primary)
                             .padding(.horizontal, 10)
-                            .frame(minHeight: 36)
+                            .frame(minHeight: target.isWheel ? 30 : 36)
                             .background(active ? Color.accentColor.opacity(0.12) : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())

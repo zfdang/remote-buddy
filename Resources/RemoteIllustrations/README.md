@@ -32,14 +32,14 @@ rsvg-convert Resources/RemoteIllustrations/T1RemoteIllustration.svg -o Resources
 `rsvg-convert` is only an artwork regeneration tool; normal application builds
 use the checked-in PNGs and do not require it.
 
-The Xiaomi RC001 / RC003 illustration uses the original transparent artwork in
-`assets/XiaomiRemoteIllustration.png` (1016 × 2060). The app and site use the
-same optimized 508 × 1030 PNG. Preserve its transparent margins and normalized
-button centers for the mapping connectors. The AppKit drawing script generates
-only a layout reference. After updating the app resource, sync the website copy:
+The app and website use the original transparent Xiaomi RC001 / RC003 PNG
+(1016 × 2060). Keep its full RGBA color depth to avoid vertical banding in the
+metal gradient. The mapping connectors use a 508 × 1030 logical canvas at 2×.
+The AppKit drawing script generates only a layout reference.
 
 ```sh
-cp Resources/XiaomiRemoteIllustration.png pages/assets/devices/xiaomi.png
+cp assets/XiaomiRemoteIllustration.png Resources/XiaomiRemoteIllustration.png
+cp assets/XiaomiRemoteIllustration.png pages/assets/devices/xiaomi.png
 ```
 
 The app uses the supplied real photograph in `Resources/ChromecastG9N9NPhoto.png`, with its background removed and small “Remote Buddy / 遥控搭子” text on the lower body. The website uses the supplied handheld and side-by-side photographs. It has no SVG source. Button connector anchors follow the photograph.

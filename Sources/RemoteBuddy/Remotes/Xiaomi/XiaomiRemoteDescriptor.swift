@@ -18,7 +18,7 @@ enum XiaomiRemoteDescriptor {
     static let mappingLayout = RemoteMappingLayoutSpec(
         illustrationResource: "XiaomiRemoteIllustration",
         canvasHeight: 570,
-        // Match the 508 × 1030 artwork without stretching buttons or their anchors.
+        // Match the 508 × 1030 logical canvas of the 2× artwork without stretching buttons or their anchors.
         remoteSize: CGSize(width: 232, height: 232.0 * 1030 / 508),
         voiceSide: .right,
         voiceAnchor: UnitPoint(x: 0.630, y: 0.099),

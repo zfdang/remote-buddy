@@ -146,6 +146,12 @@ for path in files:
     width, height = dimensions(path)
     assert width > 0 and height > 0, f'Empty image: {path}'
 
+# Palette quantization produces vertical bands across the Xiaomi metal gradient.
+if resources.resolve() == (root / 'Resources').resolve():
+    original = (root / 'assets/XiaomiRemoteIllustration.png').read_bytes()
+    for copy in (resources / 'XiaomiRemoteIllustration.png', root / 'pages/assets/devices/xiaomi.png'):
+        assert copy.read_bytes() == original, f'Expected original Xiaomi artwork: {copy}'
+
 profile_path = resources / 'Profiles' / 'RemoteBuddy-BluetoothLogging.mobileconfig'
 assert profile_path.is_file(), f'Missing logging profile: {profile_path}'
 profile_plist = plistlib.loads(profile_path.read_bytes())

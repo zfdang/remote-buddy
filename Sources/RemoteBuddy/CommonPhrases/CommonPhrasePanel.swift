@@ -130,10 +130,16 @@ final class CommonPhraseController: ObservableObject {
         }
         panel = window
         window.orderFrontRegardless()
-        AppLogger.shared.write("COMMON_PHRASES PANEL operation_id=\(generation) phase=opened result=visible")
+        let source = routing.owner?.hasPrefix("hid:") == true ? "remote" : "host"
+        AppLogger.shared.write("\(panelLogName) operation_id=\(generation) phase=opened result=visible source=\(source)")
+    }
+
+    private var panelLogName: String {
+        wheelSelection == nil ? "COMMON_PHRASES PANEL" : "SHORTCUT_WHEEL PANEL"
     }
 
     func close(reason: String) {
+        let logName = panelLogName
         wheelSelection = nil
         routing.close()
         inserter.cancelPending()
@@ -145,7 +151,7 @@ final class CommonPhraseController: ObservableObject {
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
-        AppLogger.shared.write("COMMON_PHRASES PANEL operation_id=\(generation) phase=closed reason=\(reason)")
+        AppLogger.shared.write("\(logName) operation_id=\(generation) phase=closed reason=\(reason)")
         generation &+= 1
     }
 

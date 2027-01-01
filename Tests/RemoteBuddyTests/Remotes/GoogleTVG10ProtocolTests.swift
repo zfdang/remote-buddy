@@ -417,6 +417,7 @@ struct GoogleTVG10ProtocolTests {
 
     @Test @MainActor func vendorGATTReleaseClearsMirroredIOHIDMuteHoldWithoutStuckLongPress() {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.frontmostApplicationBundleIdentifier = { nil }
         settings.onboardingStep = .complete
         let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .googleTVG10)
 

@@ -36,6 +36,11 @@ struct ShortcutWheelTests {
         #expect(settings.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults(for: .chromecastVoiceRemote))
         let base = settings.configuredBaseAction(for: .up, trigger: .singleClick)
         let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
+        for action in [ButtonAction.openShortcutWheel, .directPassthrough, .repeatSingleClick] {
+            let invalid = MappingDraft(profileID: id, bundleID: nil, target: target,
+                                       original: settings.wheelAction(for: .up), action: action)
+            #expect(!invalid.apply(to: settings, bundleID: nil, target: target))
+        }
         var draft = MappingDraft(profileID: id, bundleID: nil, target: target,
                                  original: settings.wheelAction(for: .up), action: .openURL)
         draft.value.urlString = "https://example.com/"

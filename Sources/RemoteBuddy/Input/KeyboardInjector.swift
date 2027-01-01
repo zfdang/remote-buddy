@@ -19,7 +19,7 @@ enum KeyboardInjector {
     typealias KeyPoster = (CGKeyCode, CGEventFlags) -> Void
     typealias KeyStatePoster = (CGKeyCode, Bool, CGEventFlags) -> Bool
     typealias PassthroughKeyStatePoster = (CGKeyCode, Bool, CGEventFlags, Bool) -> Bool
-    typealias ScrollPoster = (Int32) -> Void
+    typealias ScrollPoster = (Int32, Bool) -> Void
     typealias SystemKeyPoster = (Int32) -> Void
     typealias SequenceDelayScheduler = (TimeInterval, @escaping @Sendable () -> Void) -> Void
 
@@ -204,7 +204,7 @@ enum KeyboardInjector {
         keyStatePoster: @escaping KeyStatePoster = postKeyState,
         modifierReleaseRecovery: StandaloneModifierReleaseRecovery = .shared,
         appSwitcherSession: AppSwitcherSession? = nil,
-        scrollPoster: ScrollPoster = { postScrollWheel(lines: $0) },
+        scrollPoster: ScrollPoster = { postScrollWheel(lines: $0, atPointer: $1) },
         systemKeyPoster: SystemKeyPoster = postSystemKey,
         shortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post,
         hidShortcutSession: HIDCompatibleShortcutSession = .shared,
@@ -357,10 +357,10 @@ enum KeyboardInjector {
             keyPoster(123, [])
         case .arrowRight:
             keyPoster(124, [])
-        case .scrollUp:
-            scrollPoster(scrollLineCount)
-        case .scrollDown:
-            scrollPoster(-scrollLineCount)
+        case .scrollUp, .scrollUpAtPointer:
+            scrollPoster(scrollLineCount, action == .scrollUpAtPointer)
+        case .scrollDown, .scrollDownAtPointer:
+            scrollPoster(-scrollLineCount, action == .scrollDownAtPointer)
         case .deleteBackward:
             keyPoster(51, [])
         case .missionControl:

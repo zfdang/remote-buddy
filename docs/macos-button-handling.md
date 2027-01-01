@@ -262,7 +262,8 @@ flowchart TB
 | **无修饰单键**（Enter / Esc / 方向键等） | `KeyboardInjector.postKey` | `.cghidEventTap` | 使用 `.privateState` 事件源，发送前执行 `flushPendingReleaseIfNeeded()` 与 `clearPhantomHIDModifiersIfNeeded()` |
 | **带修饰键的组合快捷键** | `ShortcutEventSequence.send` / 可选 `HIDCompatibleShortcutSession` | 默认 `.cgSessionEventTap`（HID 兼容模式走 `.cghidEventTap`） | 避免默认污染 `.hidSystemState`；HID 兼容模式用于需被 `.cghidEventTap` 上游监听的工具 |
 | **系统音量 / 媒体键** | `KeyboardInjector.postSystemKey` | `.cghidEventTap` | 构造 `NSEvent.otherEvent(with: .systemDefined, subtype: 8, ...)` down + up 对并打上 `syntheticEventMarker` |
-| **向上 / 向下滚动** | `KeyboardInjector.postScrollWheel` | `.cghidEventTap` | 固定 `units: .line`、`wheel1: ±3`，移至前台最大 `layer == 0` 窗口中心；易受平滑滚动工具（Mos、LinearMouse 等）影响 |
+| **向上 / 向下滚动当前窗口** | `KeyboardInjector.postScrollWheel` | `.cghidEventTap` | 沿用原有滚动动作，按前后顺序选择前台应用首个可见的普通窗口，滚动位置为窗口中心。无法取得窗口时保留事件原有位置。 |
+| **向上 / 向下滚动当前鼠标位置** | `KeyboardInjector.postScrollWheel` | `.cghidEventTap` | 保留鼠标位置，适合滚动侧栏。两种目标均使用 `units: .line`、`wheel1: ±3`，实际滚动距离可能受平滑滚动工具影响。 |
 | **应用切换器（`⌘Tab`）** | `AppSwitcherSession` | `.cghidEventTap` | 跨按键周期保持 Command / Option 按下态，释放时排除自有修饰键防粘滞 |
 | **语音快捷键 / 独立语音键** | `HeldVoiceShortcut` / `postVoiceKeyState` | `.cghidEventTap` | 使用 `orderedVoiceEventMarker`（`0x5849_4156`），按住与松开分离，退出后启动幽灵修饰键巡检 |
 | **App 内部动作**（常用语面板等） | `onInternalAction` | 不注入系统事件 | 直接在 Remote Buddy 进程内处理 |

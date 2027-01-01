@@ -365,7 +365,9 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case arrowLeft
     case arrowRight
     case scrollUp
+    case scrollUpAtPointer
     case scrollDown
+    case scrollDownAtPointer
     // System & Media: macOS desktop & system navigation
     case appSwitcher
     case missionControl
@@ -466,7 +468,9 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
         case .arrowRight: return localization.text("action.arrow_right")
         case .directPassthrough: return localization.text("action.direct_passthrough")
         case .scrollUp: return localization.text("action.scroll_up")
+        case .scrollUpAtPointer: return localization.text("action.scroll_up_at_pointer")
         case .scrollDown: return localization.text("action.scroll_down")
+        case .scrollDownAtPointer: return localization.text("action.scroll_down_at_pointer")
         case .appSwitcher: return localization.text("action.app_switcher")
         case .missionControl: return localization.text("action.mission_control")
         case .showDesktop: return localization.text("action.show_desktop")
@@ -615,7 +619,7 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
              .deleteBackward, .commandDelete, .commandCopy, .commandPaste, .commandCut,
              .commandSelectAll, .commandUndo, .commandRedo, .commandFind, .commandSave,
              .commandRefresh, .nextTab, .previousTab, .commandMinimize, .commandClose, .commandQuit, .arrowUp, .arrowDown, .arrowLeft, .arrowRight,
-             .scrollUp, .scrollDown:
+             .scrollUp, .scrollUpAtPointer, .scrollDown, .scrollDownAtPointer:
             return .basicKeys
         case .appSwitcher, .missionControl, .showDesktop, .notificationCenter, .spotlight,
              .spaceLeft, .spaceRight, .lockScreen, .screenshot, .contextMenu,

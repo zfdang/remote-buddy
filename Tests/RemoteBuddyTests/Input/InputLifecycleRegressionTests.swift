@@ -871,21 +871,44 @@ struct InactiveSessionInputTests {
 
 @Suite("Scroll window targeting")
 struct ScrollWindowTargetTests {
+    @Test @MainActor func scrollActionsAreImmediateAndKeepExistingWindowTargets() throws {
+        for (name, lines, pointer) in [("scrollUp", 3, false), ("scrollDown", -3, false),
+                                       ("scrollUpAtPointer", 3, true), ("scrollDownAtPointer", -3, true)] {
+            let action = try #require(ButtonAction(rawValue: name))
+            #expect(!action.hasMappingParameters)
+            var posted = false
+            KeyboardInjector.send(action, accessibilityTrusted: { true }, secureInputEnabled: { false },
+                                  scrollPoster: { delta, atPointer in
+                posted = true
+                #expect(delta == Int32(lines))
+                #expect(atPointer == pointer)
+            })
+            #expect(posted)
+        }
+    }
+
     @Test func windowServerSnapshotTargetsTheFrontmostProcessWithoutAX() {
         func window(_ pid: Int, _ layer: Int, _ frame: CGRect) -> [String: Any] {
             [kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
              kCGWindowBounds as String: frame.dictionaryRepresentation]
         }
         let frame = CGRect(x: 100, y: 200, width: 400, height: 300)
+        let larger = CGRect(x: -1800, y: 0, width: 1800, height: 1200)
+        var transparent = window(42, 0, larger)
+        transparent[kCGWindowAlpha as String] = 0
         let result = KeyboardInjector.frontmostWindowFrame(windowInfo: [
-            window(42, 0, frame), window(99, 0, CGRect(x: 0, y: 0, width: 2000, height: 2000)),
-            window(42, 1, CGRect(x: 0, y: 0, width: 2000, height: 2000))
+            window(99, 0, larger), window(42, 1, larger), transparent, window(42, 0, .zero),
+            window(42, 0, frame), window(42, 0, larger)
         ], processIdentifier: 42)
         #expect(result == frame)
-        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, mouseLocation: .zero)
+        var queried = false
+        func lookup() -> CGRect? { queried = true; return result }
+        let pointer = KeyboardInjector.scrollTargetLocation(windowFrame: lookup(), atPointer: true)
+        #expect(pointer == nil)
+        #expect(!queried)
+        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, atPointer: false)
             == CGPoint(x: 300, y: 350))
-        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: nil, mouseLocation: .init(x: 5, y: 6))
-            == CGPoint(x: 5, y: 6))
+        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: nil, atPointer: false) == nil)
     }
 }
 

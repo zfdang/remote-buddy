@@ -355,45 +355,37 @@ extension KeyboardInjector {
     }
 
     /// Scroll events are delivered to the window under the event location, not
-    /// to the focused application, so a remote press must aim at the frontmost
-    /// window instead of wherever the mouse happens to rest.
+    /// to the focused application, so a remote press defaults to the foreground center unless
+    /// the mapping explicitly targets the pointer.
     static func scrollTargetLocation(
-        windowFrame: CGRect?,
-        mouseLocation: CGPoint
-    ) -> CGPoint {
-        guard let windowFrame,
-              windowFrame.width > 0,
-              windowFrame.height > 0
-        else { return mouseLocation }
-        return CGPoint(x: windowFrame.midX, y: windowFrame.midY)
+        windowFrame: @autoclosure () -> CGRect?,
+        atPointer: Bool
+    ) -> CGPoint? {
+        // A nil override leaves the wheel event's original cursor position intact.
+        guard !atPointer, let frame = windowFrame(), frame.width > 0, frame.height > 0 else { return nil }
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
-    /// Picks the largest ordinary window of the given process from a
-    /// `CGWindowListCopyWindowInfo` snapshot.
+    /// WindowServer lists on-screen windows front to back. A larger window of the
+    /// same application can be behind the active one, even on another display.
     static func frontmostWindowFrame(
         windowInfo: [[String: Any]],
         processIdentifier: pid_t
     ) -> CGRect? {
-        windowInfo
-            .filter { entry in
-                guard let owner = entry[kCGWindowOwnerPID as String] as? NSNumber,
-                      owner.int32Value == processIdentifier,
-                      let layer = entry[kCGWindowLayer as String] as? NSNumber,
-                      layer.intValue == 0
-                else { return false }
-                return true
-            }
-            .compactMap { entry -> CGRect? in
-                guard let bounds = entry[kCGWindowBounds as String] as? NSDictionary else {
-                    return nil
-                }
-                return CGRect(dictionaryRepresentation: bounds as CFDictionary)
-            }
-            .filter { $0.width > 0 && $0.height > 0 }
-            .max { $0.width * $0.height < $1.width * $1.height }
+        for entry in windowInfo {
+            guard let owner = entry[kCGWindowOwnerPID as String] as? NSNumber,
+                  owner.int32Value == processIdentifier,
+                  let layer = entry[kCGWindowLayer as String] as? NSNumber,
+                  layer.intValue == 0,
+                  (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0,
+                  let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                  frame.width > 0, frame.height > 0
+            else { continue }
+            return frame
+        }
+        return nil
     }
-
-
 
     private static func frontmostWindowFrame() -> CGRect? {
         guard let processIdentifier = NSWorkspace.shared
@@ -412,14 +404,11 @@ extension KeyboardInjector {
         )
     }
 
-    private static func currentMouseLocation() -> CGPoint {
-        CGEvent(source: nil)?.location ?? .zero
-    }
-
     /// Positive `lines` scrolls the content toward the beginning of the
     /// conversation, so the up key shows earlier messages.
     static func postScrollWheel(
         lines: Int32,
+        atPointer: Bool = false,
         session: HIDCompatibleShortcutSession = .shared,
         hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction,
         eventPoster: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
@@ -434,10 +423,9 @@ extension KeyboardInjector {
                   wheel3: 0
               )
         else { return }
-        event.location = scrollTargetLocation(
-            windowFrame: frontmostWindowFrame(),
-            mouseLocation: currentMouseLocation()
-        )
+        if let location = scrollTargetLocation(windowFrame: frontmostWindowFrame(), atPointer: atPointer) {
+            event.location = location
+        }
         event.flags = session.filteringReleasedModifiers(hardwareFlags())
         event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
         eventPoster(event)

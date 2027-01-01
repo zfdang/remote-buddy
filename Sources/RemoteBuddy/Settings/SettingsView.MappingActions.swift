@@ -92,6 +92,10 @@ extension SettingsView {
             return configured.action.detailedDisplayName(using: localization)
         }
         switch configured.action {
+        case .scrollUp: return localization.text("action.scroll_up_short")
+        case .scrollUpAtPointer: return localization.text("action.scroll_up_at_pointer_short")
+        case .scrollDown: return localization.text("action.scroll_down_short")
+        case .scrollDownAtPointer: return localization.text("action.scroll_down_at_pointer_short")
         case .arrowUp: return "↑"
         case .arrowDown: return "↓"
         case .arrowLeft: return "←"

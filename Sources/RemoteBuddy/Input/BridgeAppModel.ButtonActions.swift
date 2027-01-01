@@ -331,7 +331,8 @@ extension BridgeAppModel {
                       let profile = settings.remoteDeviceProfiles.first(where: { $0.id == id }) else { return false }
                 let actions = profile.wheelActions
                 let labels = settings.wheelLabels(for: actions, using: localization)
-                return commonPhrases.openWheel(source: source, localization: localization, labels: labels) { [weak self] button in
+                return commonPhrases.openWheel(source: source, model: profile.model,
+                                               localization: localization, labels: labels) { [weak self] button in
                     guard let self, let configured = actions[button], ShortcutWheel.allows(configured.action),
                           configured.action != .disabled else { return }
                     if configured.action.isAppInternal {

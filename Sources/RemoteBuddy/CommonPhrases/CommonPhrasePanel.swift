@@ -93,7 +93,7 @@ final class CommonPhraseController: ObservableObject {
         return true
     }
 
-    func openWheel(source: String, localization: LocalizationStore, labels: [RemoteButton: String],
+    func openWheel(source: String, model: RemoteModel, localization: LocalizationStore, labels: [RemoteButton: String],
                    onSelect: @escaping (RemoteButton) -> Void) -> Bool {
         if isVisible, wheelSelection != nil, routing.owner == source {
             close(reason: "toggle_button")
@@ -104,9 +104,10 @@ final class CommonPhraseController: ObservableObject {
         generation &+= 1
         targetPID = frontmostProcessID()
         wheelSelection = onSelect
-        routing.open(source: source, buttons: ShortcutWheel.buttons)
+        let buttons = ShortcutWheel.buttons(for: model)
+        routing.open(source: source, buttons: buttons)
         isVisible = true
-        let hosting = NSHostingView(rootView: ShortcutWheelView(labels: labels).environmentObject(localization))
+        let hosting = NSHostingView(rootView: ShortcutWheelView(buttons: buttons, labels: labels).environmentObject(localization))
         let diameter = ShortcutWheelView.diameter
         present(hosting, size: CGSize(width: diameter, height: diameter))
         return true

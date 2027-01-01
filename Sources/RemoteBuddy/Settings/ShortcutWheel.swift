@@ -1,12 +1,30 @@
 import SwiftUI
 
 enum ShortcutWheel {
-    // Clockwise from twelve o'clock. Only the action is editable.
-    static let buttons: [RemoteButton] = [.up, .mute, .right, .netflix, .down, .youtube, .left, .home]
-    static let defaults: [RemoteButton: ConfiguredButtonAction] = [
-        .up: ButtonAction.spotlight, .mute: .volumeMute, .right: .commandPaste, .netflix: .playPause,
-        .down: .showDesktop, .youtube: .screenshot, .left: .commandCopy, .home: .missionControl
-    ].mapValues { ConfiguredButtonAction(action: $0, shortcut: nil) }
+    // Clockwise from twelve o'clock. Default actions follow positions, overrides follow physical keys.
+    static func buttons(for model: RemoteModel) -> [RemoteButton] {
+        switch model {
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .unknown:
+            [.up, .mute, .right, .netflix, .down, .youtube, .left, .home]
+        case .g10sProBT:
+            [.up, .volumeUp, .right, .volumeDown, .down, .pageDown, .left, .pageUp]
+        case .rc001, .rc003:
+            [.up, .volumeUp, .right, .volumeDown, .down, .menu, .left, .home]
+        case .googleTVG10:
+            [.up, .primeVideo, .right, .googlePlay, .down, .netflix, .left, .youtube]
+        case .t1Remote:
+            [.up, .home, .right, .menu, .down, .power, .left, .mute]
+        }
+    }
+
+    static func defaults(for model: RemoteModel) -> [RemoteButton: ConfiguredButtonAction] {
+        let actions: [ButtonAction] = [
+            .spotlight, .volumeMute, .commandPaste, .playPause,
+            .showDesktop, .screenshot, .commandCopy, .missionControl
+        ]
+        return Dictionary(uniqueKeysWithValues: zip(buttons(for: model), actions))
+            .mapValues { ConfiguredButtonAction(action: $0, shortcut: nil) }
+    }
 
     static func allows(_ action: ButtonAction) -> Bool {
         action != .openShortcutWheel && action != .directPassthrough && action != .repeatSingleClick
@@ -15,8 +33,8 @@ enum ShortcutWheel {
 
 extension RemoteDeviceProfile {
     var wheelActions: [RemoteButton: ConfiguredButtonAction] {
-        var actions = ShortcutWheel.defaults
-        for button in ShortcutWheel.buttons {
+        var actions = ShortcutWheel.defaults(for: model)
+        for button in actions.keys {
             if let value = wheelOverrides?[button.rawValue], ShortcutWheel.allows(value.action) {
                 actions[button] = value
             }
@@ -31,11 +49,12 @@ extension AppSettings {
     }
 
     func setWheelAction(_ value: ConfiguredButtonAction, for button: RemoteButton) {
-        guard ShortcutWheel.buttons.contains(button), ShortcutWheel.allows(value.action),
-              let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }) else { return }
+        guard ShortcutWheel.allows(value.action),
+              let index = remoteDeviceProfiles.firstIndex(where: { $0.id == selectedRemoteProfileID }),
+              let defaultAction = ShortcutWheel.defaults(for: remoteDeviceProfiles[index].model)[button] else { return }
         var overrides = remoteDeviceProfiles[index].wheelOverrides ?? [:]
         let normalized = value.normalizedForAction()
-        overrides[button.rawValue] = normalized == ShortcutWheel.defaults[button] ? nil : normalized
+        overrides[button.rawValue] = normalized == defaultAction ? nil : normalized
         remoteDeviceProfiles[index].wheelOverrides = overrides.isEmpty ? nil : overrides
     }
 
@@ -64,6 +83,7 @@ struct WheelIcon: View {
 
 struct ShortcutWheelView: View {
     @EnvironmentObject var localization: LocalizationStore
+    let buttons: [RemoteButton]
     let labels: [RemoteButton: String]
     var selected: RemoteButton?
     var size: CGFloat = Self.diameter
@@ -75,7 +95,7 @@ struct ShortcutWheelView: View {
         ZStack {
             Circle().fill(Color(red: 0.065, green: 0.055, blue: 0.13).opacity(0.97))
                 .overlay(Circle().strokeBorder(.indigo.opacity(0.8), lineWidth: 2))
-            ForEach(Array(ShortcutWheel.buttons.enumerated()), id: \.element) { index, button in
+            ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
                 let degrees = Double(index) * 45 - 90
                 let angle = Angle.degrees(degrees)
                 let sector = WheelSector(degrees: degrees)
@@ -83,7 +103,9 @@ struct ShortcutWheelView: View {
                     sector.fill(selected == button ? Color.indigo.opacity(0.8) : Color.clear)
                     sector.stroke(.white.opacity(0.14), lineWidth: 1)
                     VStack(spacing: 5 * scale) {
-                        Text(button.shortLabel(using: localization))
+                        Text(button == .volumeUp || button == .volumeDown
+                             ? button.displayName(using: localization) : button.shortLabel(using: localization))
+                            .lineLimit(1).minimumScaleFactor(0.8)
                             .font(.system(size: max(11, 14 * scale), weight: .bold)).foregroundStyle(.mint)
                         Text(labels[button] ?? "")
                             .font(.system(size: max(12, 16 * scale), weight: .medium)).lineLimit(2)
@@ -171,7 +193,8 @@ extension SettingsView {
     func wheelEditor(_ target: ShortcutEditingTarget) -> some View {
         VStack(spacing: 12) {
             let actions = settings.selectedRemoteProfile?.wheelActions ?? [:]
-            ShortcutWheelView(labels: settings.wheelLabels(for: actions, using: localization),
+            ShortcutWheelView(buttons: ShortcutWheel.buttons(for: mappingModel),
+                              labels: settings.wheelLabels(for: actions, using: localization),
                               selected: target.button, size: 316) { button in
                 if button != target.button {
                     openMappingEditor(.init(button: button, trigger: .singleClick, isWheel: true))

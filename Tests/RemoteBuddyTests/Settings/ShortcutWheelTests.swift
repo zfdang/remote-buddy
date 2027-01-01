@@ -11,13 +11,12 @@ struct ShortcutWheelTests {
         let settings = AppSettings(defaults: defaults)
         let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(id)
-        #expect(ShortcutWheel.buttons == [.up, .mute, .right, .netflix, .down, .youtube, .left, .home])
-        #expect(Set(settings.selectedRemoteProfile?.wheelActions.keys.map { $0 } ?? []) == Set(ShortcutWheel.buttons))
+        #expect(Set(settings.selectedRemoteProfile?.wheelActions.keys.map { $0 } ?? []) == Set(ShortcutWheel.buttons(for: .chromecastVoiceRemote)))
         for action in [ButtonAction.openShortcutWheel, .directPassthrough, .repeatSingleClick] {
             settings.setWheelAction(.init(action: action, shortcut: nil), for: .up)
         }
         settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
-        #expect(settings.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults)
+        #expect(settings.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults(for: .chromecastVoiceRemote))
         let base = settings.configuredBaseAction(for: .up, trigger: .singleClick)
         let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
         var draft = MappingDraft(profileID: id, bundleID: nil, target: target,
@@ -38,7 +37,39 @@ struct ShortcutWheelTests {
         #expect(reloaded.wheelAction(for: .up).action == .commandCopy)
     }
 
-    @Test func onlyOwnerSelectsOnceAndReleaseIsConsumed() {
+    @Test(arguments: RemoteModel.allCases.filter { $0 != .unknown })
+    func physicalKeysAndOverridesMatchModel(model: RemoteModel) {
+        let corners: [RemoteButton] = switch model {
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote: [.home, .youtube, .mute, .netflix]
+        case .rc001, .rc003: [.home, .menu, .volumeUp, .volumeDown]
+        case .g10sProBT: [.pageUp, .pageDown, .volumeUp, .volumeDown]
+        case .googleTVG10: [.youtube, .netflix, .primeVideo, .googlePlay]
+        case .t1Remote: [.mute, .power, .home, .menu]
+        case .unknown: []
+        }
+        let buttons = ShortcutWheel.buttons(for: model)
+        #expect(buttons.count == 8)
+        #expect([buttons[0], buttons[2], buttons[4], buttons[6]] == [.up, .right, .down, .left])
+        #expect([buttons[7], buttons[5], buttons[1], buttons[3]] == corners)
+        #expect(Set(buttons).count == 8)
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: model)
+        settings.selectRemoteProfile(id)
+        for button in RemoteButton.allCases {
+            let target = ShortcutEditingTarget(button: button, trigger: .singleClick, isWheel: true)
+            #expect((target.resolved(for: model) != nil) == buttons.contains(button))
+            settings.setWheelAction(.init(action: .commandUndo, shortcut: nil), for: button)
+        }
+        let reloaded = AppSettings(defaults: defaults)
+        reloaded.selectRemoteProfile(id)
+        let overrides = reloaded.selectedRemoteProfile?.wheelOverrides ?? [:]
+        #expect(Set(overrides.keys) == Set(buttons.map(\.rawValue)))
+        #expect(buttons.allSatisfy { reloaded.wheelAction(for: $0).action == .commandUndo })
+    }
+
+    @Test(arguments: RemoteModel.allCases.filter { $0 != .unknown })
+    func onlyOwnerSelectsOnceAndReleaseIsConsumed(model: RemoteModel) {
         _ = NSApplication.shared
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
@@ -46,9 +77,11 @@ struct ShortcutWheelTests {
         let controller = CommonPhraseController(store: CommonPhraseStore(defaults: defaults), frontmostProcessID: { 1 })
         defer { controller.close(reason: "test_cleanup") }
         var selections: [RemoteButton] = []
-        for button in ShortcutWheel.buttons + [.back] {
-            #expect(controller.openWheel(source: "a", localization: localization,
-                                         labels: settings.wheelLabels(for: ShortcutWheel.defaults, using: localization)) { selections.append($0) })
+        let buttons = ShortcutWheel.buttons(for: model)
+        let labels = settings.wheelLabels(for: ShortcutWheel.defaults(for: model), using: localization)
+        for button in buttons + [.back] {
+            #expect(controller.openWheel(source: "a", model: model, localization: localization,
+                                         labels: labels) { selections.append($0) })
             #expect(!controller.handle(button, phase: .press, source: "b"))
             #expect(controller.claims(button, source: "a"))
             #expect(controller.handle(button, phase: .press, source: "a"))
@@ -57,7 +90,7 @@ struct ShortcutWheelTests {
             #expect(controller.handle(button, phase: .release, source: "a"))
             #expect(!controller.claims(button, source: "a"))
         }
-        #expect(selections == ShortcutWheel.buttons)
+        #expect(selections == buttons)
     }
 
     @Test func wheelOpenerAndTargetChanges() {
@@ -77,7 +110,7 @@ struct ShortcutWheelTests {
 
         var pid: pid_t = 1
         let controller = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { pid })
-        #expect(controller.openWheel(source: "a", localization: localization, labels: [:]) { _ in
+        #expect(controller.openWheel(source: "a", model: .chromecastVoiceRemote, localization: localization, labels: [:]) { _ in
             Issue.record("Action ran in a different application")
         })
         pid = 2
@@ -109,15 +142,17 @@ struct ShortcutWheelTests {
         }
     }
 
-    @Test func previewHasAllLabelsInBothLanguages() {
+    @Test(arguments: RemoteModel.allCases.filter { $0 != .unknown })
+    func previewHasAllLabelsInBothLanguages(model: RemoteModel) {
         let settings = AppSettings(defaults: EphemeralUserDefaults())
         let localization = LocalizationStore(settings: settings)
         for language in [AppLanguage.simplifiedChinese, .english] {
             localization.select(language)
-            let labels = settings.wheelLabels(for: ShortcutWheel.defaults, using: localization)
+            let labels = settings.wheelLabels(for: ShortcutWheel.defaults(for: model), using: localization)
             #expect(labels.count == 8)
             #expect(labels.values.allSatisfy { !$0.isEmpty })
-            let view = ShortcutWheelView(labels: labels).environmentObject(localization)
+            let view = ShortcutWheelView(buttons: ShortcutWheel.buttons(for: model), labels: labels)
+                .environmentObject(localization)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1
             #expect(renderer.cgImage?.width == Int(ShortcutWheelView.diameter))

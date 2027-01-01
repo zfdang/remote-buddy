@@ -102,7 +102,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
 
 extension ShortcutEditingTarget {
     func resolved(for model: RemoteModel) -> Self? {
-        if isWheel { return ShortcutWheel.buttons.contains(button) && trigger == .singleClick ? self : nil }
+        if isWheel { return ShortcutWheel.buttons(for: model).contains(button) && trigger == .singleClick ? self : nil }
         let descriptor = RemoteCatalog.descriptor(for: model)
         guard model != .unknown, descriptor.customizableButtons.contains(button) else { return nil }
         return descriptor.supportedTriggers(for: button).contains(trigger)

@@ -101,7 +101,7 @@ struct CatalogExtensibilityTests {
 
         #expect(RemoteCatalog.standardHIDIdentities(for: [.xiaomi]) == [.xiaomi])
         #expect(Set(RemoteCatalog.standardHIDIdentities(for: .allSupported)) == [
-            .xiaomi, .chromecast, .googleStreamer, .t1Remote, .onnVoiceRemote,
+            .xiaomi, .chromecast, .googleStreamer, .t1Remote, .googleTVG10,
         ])
         #expect(RemoteCatalog.allowsHIDSeizure(for: .xiaomi))
         #expect(RemoteCatalog.allowsHIDSeizure(for: .googleATVV))

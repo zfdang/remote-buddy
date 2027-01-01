@@ -221,8 +221,8 @@ final class HIDRemoteMonitor {
     var g10sAdapter: G10SProBTHIDAdapter? {
         protocolAdapters[.g10sProBT] as? G10SProBTHIDAdapter
     }
-    var onnAdapter: OnnVoiceRemoteHIDAdapter? {
-        protocolAdapters[.onnVoiceRemote] as? OnnVoiceRemoteHIDAdapter
+    var googleTVG10Adapter: GoogleTVG10HIDAdapter? {
+        protocolAdapters[.googleTVG10] as? GoogleTVG10HIDAdapter
     }
     var currentReportFamily: RemoteProtocolFamily = .xiaomi
     var currentReportGoogleModel: RemoteModel?
@@ -253,8 +253,8 @@ final class HIDRemoteMonitor {
             return .t1Remote
         case .g10sProBT:
             return .g10sProBT
-        case .onnVoiceRemote:
-            return .onnVoiceRemote
+        case .googleTVG10:
+            return .googleTVG10
         case .xiaomi:
             return .unknown
         }
@@ -514,7 +514,6 @@ final class HIDRemoteMonitor {
         }
         self.g10sAdapter?.onVoiceSearchPressed = emitVoiceSearchPressed
         self.t1Adapter?.onVoiceSearchPressed = emitVoiceSearchPressed
-        self.onnAdapter?.onVoiceSearchPressed = emitVoiceSearchPressed
     }
 
     func assignProfileID(_ profileID: UUID) {

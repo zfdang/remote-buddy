@@ -5,9 +5,9 @@ enum RemoteProtocolFamily: String, CaseIterable, Codable, Hashable, Sendable {
     case googleATVV = "google_atvv"
     case t1Remote = "t1_remote"
     case g10sProBT = "g10s_pro_bt"
-    case onnVoiceRemote = "onn_voice_remote"
+    case googleTVG10 = "google_tv_g10"
 
-    static let allSupported: Set<Self> = [.xiaomi, .googleATVV, .t1Remote, .g10sProBT, .onnVoiceRemote]
+    static let allSupported: Set<Self> = [.xiaomi, .googleATVV, .t1Remote, .g10sProBT, .googleTVG10]
     static let xiaomiOnly: Set<Self> = [.xiaomi]
 }
 

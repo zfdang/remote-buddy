@@ -1,18 +1,15 @@
 import Foundation
 
 @MainActor
-final class OnnVoiceRemoteHIDAdapter: RemoteHIDProtocolAdapter {
-    let family: RemoteProtocolFamily = .onnVoiceRemote
+final class GoogleTVG10HIDAdapter: RemoteHIDProtocolAdapter {
+    let family: RemoteProtocolFamily = .googleTVG10
     let allowsDeviceSeizure = true
 
     private(set) var reportUsageState = T1ReportUsageState()
-    private(set) var voiceSearchActive = false
-
-    /// Set by `HIDRemoteMonitor` when a rising edge of Consumer AC Search (0x0221) is observed.
-    var onVoiceSearchPressed: (() -> Void)?
 
     func shouldLogRawReport(reportID: UInt32, descriptor: Data?) -> Bool {
-        reportID == OnnVoiceRemoteProtocol.consumerReportID
+        reportID == GoogleTVG10Protocol.consumerReportID ||
+            reportID == GoogleTVG10Protocol.keyboardReportID
     }
 
     func decodeReport(
@@ -25,9 +22,12 @@ final class OnnVoiceRemoteHIDAdapter: RemoteHIDProtocolAdapter {
         googleIndexedReportsIncludeID: Bool,
         now: TimeInterval
     ) -> RemoteHIDDecodedReport {
-        switch OnnVoiceRemoteProtocol.decodeHIDReportForMonitor(reportID: reportID, data: data) {
-        case let .usages(usages, voiceSearchPressed):
-            updateVoiceSearchState(voiceSearchPressed)
+        switch GoogleTVG10Protocol.decodeHIDReportForMonitor(
+            reportID: reportID,
+            data: data,
+            origin: origin
+        ) {
+        case let .usages(usages):
             return .mapped(
                 HIDRemoteMonitor.ParsedHIDReport(
                     mappedUsages: reportUsageState.update(reportID: reportID, usages: usages),
@@ -35,20 +35,10 @@ final class OnnVoiceRemoteHIDAdapter: RemoteHIDProtocolAdapter {
                 ),
                 voiceHoldChanged: nil
             )
-        case let .ignore(voiceSearchPressed):
-            updateVoiceSearchState(voiceSearchPressed)
+        case .ignore:
             return .ignored(logMessage: ignoredReportLogMessage(reportID: reportID, data: data, source: source))
         case .invalid:
             return .invalid
-        }
-    }
-
-    private func updateVoiceSearchState(_ pressed: Bool?) {
-        guard let pressed else { return }
-        let wasActive = voiceSearchActive
-        voiceSearchActive = pressed
-        if pressed, !wasActive {
-            onVoiceSearchPressed?()
         }
     }
 
@@ -60,13 +50,10 @@ final class OnnVoiceRemoteHIDAdapter: RemoteHIDProtocolAdapter {
         reportUsageState.reset()
     }
 
-    func resetTransientState() {
-        voiceSearchActive = false
-    }
+    func resetTransientState() {}
 
     func resetState() {
         reportUsageState.reset()
-        resetTransientState()
     }
 
     private func ignoredReportLogMessage(
@@ -74,9 +61,9 @@ final class OnnVoiceRemoteHIDAdapter: RemoteHIDProtocolAdapter {
         data: Data,
         source: String
     ) -> String? {
-        if reportID == OnnVoiceRemoteProtocol.vendorReportID {
-            return "HID Onn vendor_report source=\(source) id=\(reportID) bytes=\(data.count)"
+        if reportID == GoogleTVG10Protocol.vendorReportID {
+            return "HID GoogleTVG10 vendor_report source=\(source) id=\(reportID) bytes=\(data.count)"
         }
-        return "HID Onn ignored_report source=\(source) id=\(reportID) bytes=\(data.count)"
+        return "HID GoogleTVG10 ignored_report source=\(source) id=\(reportID) bytes=\(data.count)"
     }
 }

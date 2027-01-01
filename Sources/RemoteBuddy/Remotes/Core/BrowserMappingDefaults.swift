@@ -1,7 +1,7 @@
 import Foundation
 
 enum BrowserMappingDefaults {
-    case g10s, xiaomi, onn, t1
+    case g10s, xiaomi, googleTVG10, t1
 
     var profiles: [String: ApplicationButtonProfile] {
         [
@@ -11,7 +11,7 @@ enum BrowserMappingDefaults {
     }
 
     private func profile(name: String) -> ApplicationButtonProfile {
-        if self == .onn {
+        if self == .googleTVG10 {
             var profile = GoogleRemoteShared.defaultBrowserApplicationProfile(name: name)
             let bookmark = CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.command], keyLabel: "D")
             profile.setAction(.init(action: .customShortcut, shortcut: bookmark), for: .bookmark, trigger: .singleClick)

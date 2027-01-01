@@ -256,7 +256,7 @@ struct RemoteHIDHelperSupportTests {
         #expect(!HIDRemoteMonitor.shouldAttemptSeizure(for: .t1Remote, outputReady: true))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .xiaomi, outputReady: false))
         #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .googleATVV, outputReady: false))
-        #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .onnVoiceRemote, outputReady: false))
+        #expect(HIDRemoteMonitor.shouldAttemptSeizure(for: .googleTVG10, outputReady: false))
     }
 
     @Test func startupPromptOnlyTriggersForConfiguredExistingUsersMissingHelper() {

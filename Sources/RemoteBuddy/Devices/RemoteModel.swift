@@ -11,8 +11,8 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
     case t1Remote = "t1_remote"
     /// G10S Pro BT air-mouse ATVV remote (`G10_REMOTE`, shares VID/PID 620A:0407 with T1-Remote).
     case g10sProBT = "g10s_pro_bt"
-    /// Onn Voice Remote (`TV BLE Remote`, Simontek NB1.0.0, VID/PID 1D5A:C081).
-    case onnVoiceRemote = "onn_voice_remote"
+    /// Google TV G10 Reference Remote (Ohsung/TW Electronics, BLE `B21`, VID/PID 0957:0006).
+    case googleTVG10 = "google_tv_g10"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -56,14 +56,14 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
         RemoteCatalog.descriptor(for: self).protocolFamily == .g10sProBT
     }
 
-    var isOnnVoiceRemote: Bool {
-        RemoteCatalog.descriptor(for: self).protocolFamily == .onnVoiceRemote
+    var isGoogleTVG10: Bool {
+        RemoteCatalog.descriptor(for: self).protocolFamily == .googleTVG10
     }
 
     /// Remotes that stream microphone audio over public BLE ATVV rather than a hardware Fn key.
     var isATVVRemote: Bool {
         let family = RemoteCatalog.descriptor(for: self).protocolFamily
-        return family == .googleATVV || family == .t1Remote || family == .g10sProBT || family == .onnVoiceRemote
+        return family == .googleATVV || family == .t1Remote || family == .g10sProBT || family == .googleTVG10
     }
 
     /// The `RemoteHIDKeyMapper` native `UserKeyMapping` family required by this model,
@@ -74,7 +74,7 @@ enum RemoteModel: String, Codable, CaseIterable, Identifiable {
             return .xiaomi
         case .t1Remote, .g10sProBT:
             return .t1Remote
-        case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .onnVoiceRemote:
+        case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .googleTVG10:
             return nil
         }
     }

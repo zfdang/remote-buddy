@@ -652,7 +652,8 @@ extension AppSettings {
         guard !isOnboardingComplete, onboardingPurpose != .integration,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery
+              RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery,
+              remoteDeviceProfiles[index].model != .googleTVG10
         else { return }
         let stored: RemoteHIDInputMode? = mode == .full ? nil : mode
         guard remoteDeviceProfiles[index].hidInputMode != stored else { return }
@@ -661,10 +662,13 @@ extension AppSettings {
 
     @discardableResult
     func recordBluetoothLogRecoveryIntegration(for profileID: UUID?) -> Bool {
+        // Google TV G10 is hybrid (19 keys via native IOHID + optional Volume± via BTLEServer log);
+        // keep its persisted HID mode `.full` so alternating Volume± and other keys never ping-pong.
         guard g9n9nBluetoothLogRecoveryEnabled,
               let profileID,
               let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
               RemoteCatalog.descriptor(for: remoteDeviceProfiles[index].model).supportsBluetoothLogKeyRecovery,
+              remoteDeviceProfiles[index].model != .googleTVG10,
               remoteDeviceProfiles[index].effectiveHIDInputMode != .bluetoothLogRecovery
         else { return false }
         remoteDeviceProfiles[index].hidInputMode = .bluetoothLogRecovery
@@ -1058,8 +1062,8 @@ extension AppSettings {
         var customizedButtons = profile.userCustomizedButtons(
             deviceDefaults: defaultMappings(for: profile.model)
         )
-        // Onn can spare OK for Space only while Mute still provides Return and Send.
-        if profile.model == .onnVoiceRemote,
+        // Google TV G10 can spare OK for Space only while Mute still provides Return and Send.
+        if profile.model == .googleTVG10,
            customizedButtons.contains(.mute) ||
            profile.mappings.parsedSecondaryButtonBindings[.mute]?[.longPress]?.action != .commandReturn {
             customizedButtons.insert(.ok)

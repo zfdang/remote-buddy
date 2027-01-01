@@ -2,9 +2,9 @@
 /// Adapter readiness is separate from allowing a device to be selected for setup.
 enum RemoteSetupDevice: String, CaseIterable, Identifiable {
     case chromecastG9N9N
+    case googleTVG10
     case g10sProBT
     case xiaomi
-    case onnVoiceRemote
     case t1Remote
     case googleStreamerGY3LE
     case siriRemote

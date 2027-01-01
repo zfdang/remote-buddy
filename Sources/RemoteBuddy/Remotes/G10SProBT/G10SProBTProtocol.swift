@@ -28,9 +28,10 @@ enum G10SProBTProtocol {
     ]
 
     // BLE broadcast names vary across batches (e.g. G10, G10_REMOTE, G10S Pro BT).
-    // Accept any name containing "g10" so compatible hardware is never rejected by name.
+    // Accept any name containing "g10" except Google TV G10 reference remote names.
     static func isCandidateName(_ name: String?) -> Bool {
-        guard let normalized = name?
+        guard !GoogleTVG10Protocol.isCandidateName(name),
+              let normalized = name?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .lowercased(),

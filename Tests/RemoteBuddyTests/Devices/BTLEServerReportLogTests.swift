@@ -1096,9 +1096,10 @@ struct BTLEServerReportLogTests {
         #expect(drops.last?.isRelease == true)
     }
 
-    @Test @MainActor func bluetoothLogKeyRecoveryPolicyIsRestrictedToGoogleATVVRemotes() {
+    @Test @MainActor func bluetoothLogKeyRecoveryPolicyIncludesGoogleTVG10AndExcludesNonGoogle() {
         #expect(ChromecastG9N9NDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
         #expect(GoogleStreamerGY3LEDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
+        #expect(GoogleTVG10Descriptor.descriptor.supportsBluetoothLogKeyRecovery)
         #expect(!RemoteCatalog.descriptor(for: .rc003).supportsBluetoothLogKeyRecovery)
         #expect(!T1RemoteDescriptor.descriptor.supportsBluetoothLogKeyRecovery)
 
@@ -1118,6 +1119,31 @@ struct BTLEServerReportLogTests {
         )
         #expect(g9n9nProfile.effectiveHIDInputMode == .bluetoothLogRecovery)
 
+        let g10BLE = UUID()
+        let g10Profile = RemoteDeviceProfile(
+            model: .googleTVG10,
+            bluetoothIdentifier: g10BLE,
+            hidFingerprint: "0957:0006:test",
+            mappings: AppSettings.defaultMappings(for: .googleTVG10)
+        )
+        let targets = BridgeAppModel.btleLogRecoveryTargetPeripherals(
+            profiles: [g10Profile],
+            isOnboardingComplete: true,
+            onboardingControlSource: .unselected,
+            selectedProfileID: g10Profile.id
+        )
+        #expect(targets == [g10BLE])
+        #expect(
+            BridgeAppModel.resolveBTLEServerLogDispatchTarget(
+                peripheral: g10BLE,
+                profiles: [g10Profile],
+                boundMonitorFingerprints: ["0957:0006:test"],
+                isOnboardingComplete: true,
+                onboardingControlSource: .unselected,
+                selectedProfileID: g10Profile.id
+            ) == .boundMonitor(fingerprint: "0957:0006:test", profileID: g10Profile.id)
+        )
+
         let xiaomiProfile = RemoteDeviceProfile(
             model: .rc003,
             bluetoothIdentifier: UUID(),
@@ -1125,5 +1151,110 @@ struct BTLEServerReportLogTests {
             mappings: AppSettings.defaultMappings(for: .rc003)
         )
         #expect(xiaomiProfile.effectiveHIDInputMode == .full)
+    }
+
+    @Test func attributorScopesGoogleTVG10ThreeByteVolumeReportsAndDropsReport1() {
+        var attributor = BTLEServerReportLog.Attributor()
+        attributor.googleTVG10Peripherals = [remote]
+        var drops: [(reason: String, reportID: UInt32)] = []
+        let recordDrop: (String, BTLEServerReportLog.Report) -> Void = { reason, report in
+            drops.append((reason, report.reportID))
+        }
+
+        // G10 Report ID 2 3-byte Volume+ / release are accepted.
+        _ = attributor.accept(indication(remote, at: 1.000), peripherals: [remote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x800000}", at: 1.010), peripherals: [remote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x80, 0x00, 0x00])))
+        )
+        _ = attributor.accept(indication(remote, at: 1.150), peripherals: [remote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 1.160), peripherals: [remote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x00, 0x00, 0x00])))
+        )
+
+        // G10 Report ID 1 (already delivered via native IOHID) is dropped before tracking held state.
+        _ = attributor.accept(indication(remote, at: 2.000), peripherals: [remote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("1: {length = 3, bytes = 0x410000}", at: 2.010), peripherals: [remote], onDrop: recordDrop)
+                == nil
+        )
+
+        // Non-G10 peripheral (secondRemote) must not accept 3-byte Report ID 2 volume payloads.
+        _ = attributor.accept(indication(secondRemote, at: 3.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x810000}", at: 3.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.contains { $0.reason == "google_tv_g10_report_ineligible" && $0.reportID == 2 })
+
+        // Concurrent activity from an unrelated peripheral taints G10 volume press.
+        _ = attributor.accept(indication(keyboard, at: 4.000), peripherals: [remote], onDrop: recordDrop)
+        _ = attributor.accept(indication(remote, at: 4.020), peripherals: [remote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x800000}", at: 4.030), peripherals: [remote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.contains { $0.reason == "ambiguous_indications" && $0.reportID == 2 })
+    }
+
+    @Test func g9n9nTwoByteReleaseCannotConsumeHeldGoogleTVG10VolumeOrViceVersa() {
+        var attributor = BTLEServerReportLog.Attributor()
+        attributor.googleTVG10Peripherals = [remote]
+        var drops: [(reason: String, reportID: UInt32)] = []
+        let recordDrop: (String, BTLEServerReportLog.Report) -> Void = { reason, report in
+            drops.append((reason, report.reportID))
+        }
+
+        // 1. Dispatch-less 2-byte G9N9N release must not consume a held 3-byte G10 volume press.
+        _ = attributor.accept(indication(remote, at: 10.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x800000}", at: 10.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x80, 0x00, 0x00])))
+        )
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x0000}", at: 10.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "held_state_mismatch")
+        // G10's held state remains intact so its real 3-byte release still succeeds.
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 10.090), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x00, 0x00, 0x00])))
+        )
+
+        // 2. Overlapping indications with a 2-byte G9N9N release must not cancel a held G10 volume press.
+        _ = attributor.accept(indication(remote, at: 20.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x810000}", at: 20.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x81, 0x00, 0x00])))
+        )
+        _ = attributor.accept(indication(remote, at: 20.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        _ = attributor.accept(indication(secondRemote, at: 20.060), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x0000}", at: 20.070), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "ambiguous_indications")
+        // G10's own subsequent 3-byte release still delivers cleanly.
+        _ = attributor.accept(indication(remote, at: 20.250), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 20.260), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: remote, reportID: 2, data: Data([0x00, 0x00, 0x00])))
+        )
+
+        // 3. Overlapping indications with a 3-byte G10 release must not cancel a held G9N9N Report ID 2 press.
+        _ = attributor.accept(indication(secondRemote, at: 30.000), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 2, bytes = 0x4200}", at: 30.010), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == .report(.init(peripheral: secondRemote, reportID: 2, data: Data([0x42, 0x00])))
+        )
+        _ = attributor.accept(indication(remote, at: 30.050), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        _ = attributor.accept(indication(secondRemote, at: 30.060), peripherals: [remote, secondRemote], onDrop: recordDrop)
+        #expect(
+            attributor.accept(report("2: {length = 3, bytes = 0x000000}", at: 30.070), peripherals: [remote, secondRemote], onDrop: recordDrop)
+                == nil
+        )
+        #expect(drops.last?.reason == "ambiguous_indications")
     }
 }

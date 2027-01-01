@@ -10,7 +10,7 @@ struct RemoteHIDIdentity: Codable, Hashable, Sendable {
     static let googleStreamer = Self(vendorID: 0x18D1, productID: 0x9451)
     static let t1Remote = Self(vendorID: T1RemoteProtocol.vendorID, productID: T1RemoteProtocol.productID)
     static let g10sProBT = Self(vendorID: G10SProBTProtocol.vendorID, productID: G10SProBTProtocol.productID)
-    static let onnVoiceRemote = Self(vendorID: OnnVoiceRemoteProtocol.vendorID, productID: OnnVoiceRemoteProtocol.productID)
+    static let googleTVG10 = Self(vendorID: GoogleTVG10Protocol.vendorID, productID: GoogleTVG10Protocol.productID)
     var isGoogleRemote: Bool { googleRemoteModel != nil }
     var googleRemoteModel: RemoteModel? {
         RemoteCatalog.allDescriptors.first {

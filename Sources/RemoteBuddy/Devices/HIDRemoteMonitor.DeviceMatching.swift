@@ -831,7 +831,7 @@ extension HIDRemoteMonitor {
             currentReportDescriptor = previousDescriptor
             currentReportOrigin = previousOrigin
         }
-        currentReportFamily = .googleATVV
+        currentReportFamily = RemoteCatalog.descriptor(for: model).protocolFamily ?? .googleATVV
         currentReportGoogleModel = model
         currentReportDescriptor = nil
         currentReportOrigin = .btleServerLog
@@ -869,7 +869,7 @@ extension HIDRemoteMonitor {
             currentReportGoogleModel = previousModel
             currentReportOrigin = previousOrigin
         }
-        currentReportFamily = .googleATVV
+        currentReportFamily = model.flatMap { RemoteCatalog.descriptor(for: $0).protocolFamily } ?? .googleATVV
         currentReportGoogleModel = model ?? currentReportGoogleModel
         currentReportOrigin = .gatt
         if isDown {
@@ -877,6 +877,13 @@ extension HIDRemoteMonitor {
             onButtonOrigins?(profileID, [button], .gatt)
         } else {
             gattActiveUsages.remove(button.hidUsage)
+            if currentReportFamily == .googleTVG10 {
+                // Google TV G10 (B21) mirrors mute on both D343BFC5 GATT and IOHID Report ID 1
+                // without always emitting an IOHID release report; clear any mirrored HID hold
+                // on GATT release so the union cannot stay stuck and trigger a false longPress.
+                hidActiveUsages.remove(button.hidUsage)
+                googleTVG10Adapter?.removeActiveUsage(button.hidUsage)
+            }
         }
         diagnosticLogger("HID GATT button=\(button.rawValue) down=\(isDown)")
         process(usages: hidActiveUsages.union(gattActiveUsages))
@@ -1006,7 +1013,7 @@ extension HIDRemoteMonitor {
             case .failed:
                 t1Adapter?.resetReportState()
                 g10sAdapter?.resetReportState()
-                onnAdapter?.resetReportState()
+                googleTVG10Adapter?.resetReportState()
                 clearT1PassthroughTracking()
                 diagnosticLogger("HID REPORT rejected reason=device_promotion_failed path=\(path.logName)")
                 return
@@ -1014,7 +1021,7 @@ extension HIDRemoteMonitor {
                 guard activateDevice(device, fingerprint: fingerprint) else {
                     t1Adapter?.resetReportState()
                     g10sAdapter?.resetReportState()
-                    onnAdapter?.resetReportState()
+                    googleTVG10Adapter?.resetReportState()
                     clearT1PassthroughTracking()
                     diagnosticLogger("HID REPORT rejected reason=device_activation_failed path=\(path.logName)")
                     return
@@ -1201,15 +1208,15 @@ extension HIDRemoteMonitor {
         if enabledFamilies.contains(.g10sProBT), isG10SProBTDevice(device, metadata: metadata) {
             return (.g10sProBT, nil)
         }
-        if enabledFamilies.contains(.onnVoiceRemote), isOnnVoiceRemoteDevice(device, metadata: metadata) {
-            return (.onnVoiceRemote, nil)
+        if enabledFamilies.contains(.googleTVG10), isGoogleTVG10Device(device, metadata: metadata) {
+            return (.googleTVG10, nil)
         }
         if enabledFamilies.contains(.t1Remote), isT1Device(device, metadata: metadata) {
             return (.t1Remote, nil)
         }
         guard !isT1CandidateIdentity(device, metadata: metadata),
               !isG10SProBTCandidateIdentity(device, metadata: metadata),
-              !isOnnVoiceRemoteCandidateIdentity(device, metadata: metadata) else { return nil }
+              !isGoogleTVG10CandidateIdentity(device, metadata: metadata) else { return nil }
         return (.xiaomi, nil)
     }
 
@@ -1266,17 +1273,17 @@ extension HIDRemoteMonitor {
         )
     }
 
-    func isOnnVoiceRemoteCandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+    func isGoogleTVG10CandidateIdentity(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         guard let identity = (metadata ?? self.metadata(for: device)).identity else { return false }
-        return identity == .onnVoiceRemote || settings.compatibleHIDIdentities(for: [.onnVoiceRemote]).contains(identity)
+        return identity == .googleTVG10 || settings.compatibleHIDIdentities(for: [.googleTVG10]).contains(identity)
     }
 
-    func isOnnVoiceRemoteDevice(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
+    func isGoogleTVG10Device(_ device: IOHIDDevice, metadata: CachedDeviceMetadata? = nil) -> Bool {
         let resolved = metadata ?? self.metadata(for: device)
         guard let fingerprint = resolved.fingerprint,
               let identity = resolved.identity else { return false }
         return Self.matchesProtocolFamily(
-            .onnVoiceRemote,
+            .googleTVG10,
             identity: identity,
             fingerprint: fingerprint,
             productName: resolved.productName,

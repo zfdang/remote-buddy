@@ -51,7 +51,7 @@ flowchart TB
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | **一、系统 HID + 特权助手（`.iohid`）** | `IOHIDManager` 只读发现 → `Remote Buddy HID Helper` 经 `IOHIDDeviceOpen` 读取/独占 | G9N9N、GY3LE、小米 RC001/RC003、G10S Pro BT、T1 及用户显式绑定的兼容 BLE 遥控器 | `seized`：**不会**<br>`monitored`：**可能** | `.pkg` 安装 Helper + 给 Helper 授「输入监控」；G10S 独占另需主程序「辅助功能」 | [RemoteHIDHelperClient.swift](../Sources/RemoteBuddy/Devices/RemoteHIDHelperClient.swift)<br>[main.swift](../Sources/RemoteBuddyHIDHelper/main.swift)<br>[HIDRemoteMonitor.DeviceMatching.swift](../Sources/RemoteBuddy/Devices/HIDRemoteMonitor.DeviceMatching.swift) |
 | **二、`BTLEServer` 蓝牙日志恢复（`.btleServerLog`）** | `/usr/bin/log stream` 捕获 macOS `BTLEServer` 丢弃前打印的短包载荷 | 部分在进入 IOHID 前就被丢弃的 Chromecast G9N9N 短包及 ZTKA-IR57 紧凑短包 | **不会**（从未进入 IOHID） | **默认关闭**；需用户手动安装 `com.apple.bluetooth` 日志描述文件并开启开关 | [BTLEServerReportLog.swift](../Sources/RemoteBuddy/Devices/BTLEServerReportLog.swift) |
-| **三、Google 厂商 BLE GATT（`.gatt`）** | CoreBluetooth 订阅厂商服务 `D343BFC0` / 特征 `D343BFC5` 的 3 字节通知 | 曾在电视上配置过 CEC/IR 的 G9N9N 电视控制键（音量±、静音、电源、信源） | **不会**（不走 HID 键盘栈） | 主程序蓝牙权限与已建立的 BLE 连接 | [G9N9NProtocol.swift](../Sources/RemoteBuddy/Remotes/Google/G9N9NProtocol.swift)<br>[BridgeAppModel.BluetoothVoice.swift](../Sources/RemoteBuddy/Devices/BridgeAppModel.BluetoothVoice.swift) |
+| **三、Google 厂商 BLE GATT（`.gatt`）** | CoreBluetooth 订阅厂商服务 `D343BFC0` / 特征 `D343BFC5` 的 3 字节通知 | 曾在电视上配置过 CEC/IR 的 G9N9N / Google TV G10（`0957:0006`）电视控制键（音量±、静音、电源、信源） | **不会**（不走 HID 键盘栈） | 主程序蓝牙权限与已建立的 BLE 连接 | [G9N9NProtocol.swift](../Sources/RemoteBuddy/Remotes/Google/G9N9NProtocol.swift)<br>[BridgeAppModel.BluetoothVoice.swift](../Sources/RemoteBuddy/Devices/BridgeAppModel.BluetoothVoice.swift) |
 
 ---
 
@@ -91,7 +91,7 @@ flowchart TB
   1. **双向固定证书指纹校验**：客户端与服务端均通过 `NSXPCConnection.setCodeSigningRequirement` 绑定项目固定发布证书叶指纹（`identifier "..." and certificate leaf = H"<sha1>"`）。
   2. **活跃控制台用户校验**：Helper 通过 `SCDynamicStore` 通知缓存并监听当前图形会话用户（`SCDynamicStoreCopyConsoleUser`），不仅在接收连接与打开接口时校验客户端 `effectiveUserIdentifier`，也在转发报告前和后台看门狗中独立检测会话切换；一旦切换用户，立即释放旧用户的所有独占接口，防止后台用户抢占前台遥控器。
   3. **设备范围筛选**：静态列表按 VID/PID 允许 G10S/T1（`620A:0407`）、小米 RC001/RC003（`2717:32B8`）、G9N9N（`18D1:9450`）、GY3LE（`18D1:9451`）；同时放行主程序通过 `compatibleHIDBinding` 显式授权且非零 VID/PID、传输类型为 `Bluetooth Low Energy` 的自定义绑定设备。硬拦截 `0x0000`、`0x05AC`、`0x004C` 及 `SPI` / `FIFO` / `AID`（排除常见 Apple 内置键盘与触控板，但同 VID/PID 的多台外设仍需配合主程序指纹归属）。
-  4. **最小能力、协议握手与防卡死看门狗**：禁止命令执行、快捷键注入和通用 HID 写入；仅在内存中传递实时报告，不保存按键历史。协议校验 `protocolVersion = 4`——**每条新 XPC 连接在首次 `openInterface` 前必须完成版本握手**；关键 XPC 请求均带超时（`ping` / `restart` 3 s，`openInterface` 4 s，`requestAccess` 5 s），超时后主动失效该代连接并清理 pending 状态；主程序主线程每 2 s 发送一次 `heartbeat`，Helper 独立看门狗队列发现超过 6 s 无心跳即强制释放该客户端的所有独占接口；设备归属表拒绝其他存活客户端抢占（返回 `owned_by_other_session`）；`SequenceTracker` 发现序号缺口时立即释放接口并复位状态以防卡键。
+  4. **最小能力、协议握手与防卡死看门狗**：禁止命令执行、快捷键注入和通用 HID 写入；仅在内存中传递实时报告，不保存按键历史。协议校验 `protocolVersion = 6`——**每条新 XPC 连接在首次 `openInterface` 前必须完成版本握手**；关键 XPC 请求均带超时（`ping` / `restart` 3 s，`openInterface` 4 s，`requestAccess` 5 s），超时后主动失效该代连接并清理 pending 状态；主程序主线程每 2 s 发送一次 `heartbeat`，Helper 独立看门狗队列发现超过 6 s 无心跳即强制释放该客户端的所有独占接口；设备归属表拒绝其他存活客户端抢占（返回 `owned_by_other_session`）；`SequenceTracker` 发现序号缺口时立即释放接口并复位状态以防卡键。
 
 ### 2.3 各型号接入策略与 G10S 飞鼠转发
 

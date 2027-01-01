@@ -12,7 +12,7 @@ enum RemoteHIDHelperProbeCLI {
         "rc003": (0x2717, 0x32B8),
         "g9n9n": (0x18D1, 0x9450),
         "gy3le": (0x18D1, 0x9451),
-        "onn": (0x1D5A, 0xC081),
+        "g10": (0x0957, 0x0006),
     ]
 
     private static func log(_ message: String) {

@@ -366,32 +366,26 @@ extension KeyboardInjector {
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
-    /// Picks the largest ordinary window of the given process from a
-    /// `CGWindowListCopyWindowInfo` snapshot.
+    /// WindowServer lists on-screen windows front to back. A larger window of the
+    /// same application can be behind the active one, even on another display.
     static func frontmostWindowFrame(
         windowInfo: [[String: Any]],
         processIdentifier: pid_t
     ) -> CGRect? {
-        windowInfo
-            .filter { entry in
-                guard let owner = entry[kCGWindowOwnerPID as String] as? NSNumber,
-                      owner.int32Value == processIdentifier,
-                      let layer = entry[kCGWindowLayer as String] as? NSNumber,
-                      layer.intValue == 0
-                else { return false }
-                return true
-            }
-            .compactMap { entry -> CGRect? in
-                guard let bounds = entry[kCGWindowBounds as String] as? NSDictionary else {
-                    return nil
-                }
-                return CGRect(dictionaryRepresentation: bounds as CFDictionary)
-            }
-            .filter { $0.width > 0 && $0.height > 0 }
-            .max { $0.width * $0.height < $1.width * $1.height }
+        for entry in windowInfo {
+            guard let owner = entry[kCGWindowOwnerPID as String] as? NSNumber,
+                  owner.int32Value == processIdentifier,
+                  let layer = entry[kCGWindowLayer as String] as? NSNumber,
+                  layer.intValue == 0,
+                  (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0,
+                  let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                  frame.width > 0, frame.height > 0
+            else { continue }
+            return frame
+        }
+        return nil
     }
-
-
 
     private static func frontmostWindowFrame() -> CGRect? {
         guard let processIdentifier = NSWorkspace.shared

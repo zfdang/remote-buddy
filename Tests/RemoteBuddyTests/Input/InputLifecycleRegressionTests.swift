@@ -893,9 +893,12 @@ struct ScrollWindowTargetTests {
              kCGWindowBounds as String: frame.dictionaryRepresentation]
         }
         let frame = CGRect(x: 100, y: 200, width: 400, height: 300)
+        let larger = CGRect(x: -1800, y: 0, width: 1800, height: 1200)
+        var transparent = window(42, 0, larger)
+        transparent[kCGWindowAlpha as String] = 0
         let result = KeyboardInjector.frontmostWindowFrame(windowInfo: [
-            window(42, 0, frame), window(99, 0, CGRect(x: 0, y: 0, width: 2000, height: 2000)),
-            window(42, 1, CGRect(x: 0, y: 0, width: 2000, height: 2000))
+            window(99, 0, larger), window(42, 1, larger), transparent, window(42, 0, .zero),
+            window(42, 0, frame), window(42, 0, larger)
         ], processIdentifier: 42)
         #expect(result == frame)
         var queried = false

@@ -1006,6 +1006,105 @@ footer.wrap p {
   color: var(--color-ink-2);
 }
 
+.devices-table .device-thumb-cell {
+  width: 72px;
+  text-align: center;
+  vertical-align: middle;
+  padding: var(--space-sm) var(--space-xs);
+}
+
+.device-thumb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  border: var(--rule-hair) solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: zoom-in;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.device-thumb-btn:hover,
+.device-thumb-btn:focus-visible {
+  background: var(--color-paper-2);
+  border-color: var(--color-rule);
+  transform: scale(1.05);
+  outline: none;
+}
+
+.device-thumb-btn img {
+  display: block;
+  height: 84px;
+  width: auto;
+  max-width: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.14));
+}
+
+.device-lightbox {
+  padding: 0;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-pure);
+  color: var(--color-ink);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  max-width: min(92vw, 520px);
+  width: auto;
+}
+
+.device-lightbox::backdrop {
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.device-lightbox-inner {
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.device-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.device-lightbox-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.device-lightbox-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: 50%;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.device-lightbox-close:hover,
+.device-lightbox-close:focus-visible {
+  background: var(--color-paper-3);
+  outline: none;
+}
+
+.device-lightbox img {
+  display: block;
+  margin: 0 auto;
+  max-height: min(76vh, 680px);
+  max-width: min(86vw, 460px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 /* Device & buying comparison sections */
 .compare-section {
   border-top: var(--rule-hair) solid var(--color-rule);

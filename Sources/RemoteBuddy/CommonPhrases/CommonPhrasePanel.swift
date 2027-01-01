@@ -15,6 +15,7 @@ final class CommonPhraseController: ObservableObject {
     @Published private(set) var extraRows: [[RemoteButton?]] = []
     var onWillOpen: (() -> Void)?
     private var routing = CommonPhraseRouting()
+    private var wheelSelection: ((RemoteButton) -> Void)?
     private var panel: NSPanel?
     private var feedbackPanel: NSPanel?
     private var feedbackGeneration: UInt64 = 0
@@ -67,7 +68,7 @@ final class CommonPhraseController: ObservableObject {
             AppLogger.shared.write("COMMON_PHRASES PANEL phase=failed reason=resource_unavailable")
             return false
         }
-        if isVisible, routing.owner == source {
+        if isVisible, wheelSelection == nil, routing.owner == source {
             close(reason: "toggle_button")
             return true
         }
@@ -88,6 +89,30 @@ final class CommonPhraseController: ObservableObject {
         let hosting = NSHostingView(rootView: CommonPhrasePanelView(controller: self).environmentObject(localization))
         hosting.layoutSubtreeIfNeeded()
         let size = CGSize(width: baseSize.width, height: max(baseSize.height, hosting.fittingSize.height))
+        present(hosting, size: size)
+        return true
+    }
+
+    func openWheel(source: String, localization: LocalizationStore, labels: [RemoteButton: String],
+                   onSelect: @escaping (RemoteButton) -> Void) -> Bool {
+        if isVisible, wheelSelection != nil, routing.owner == source {
+            close(reason: "toggle_button")
+            return true
+        }
+        close(reason: "superseded")
+        onWillOpen?()
+        generation &+= 1
+        targetPID = frontmostProcessID()
+        wheelSelection = onSelect
+        routing.open(source: source, buttons: ShortcutWheel.buttons)
+        isVisible = true
+        let hosting = NSHostingView(rootView: ShortcutWheelView(labels: labels).environmentObject(localization))
+        let diameter = ShortcutWheelView.diameter
+        present(hosting, size: CGSize(width: diameter, height: diameter))
+        return true
+    }
+
+    private func present(_ hosting: NSView, size: CGSize) {
         let window = CommonPhrasePanel(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = .floating
@@ -97,6 +122,7 @@ final class CommonPhraseController: ObservableObject {
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.ignoresMouseEvents = wheelSelection != nil
         window.contentView = hosting
         if let frame = NSScreen.main?.frame {
             window.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
@@ -104,10 +130,10 @@ final class CommonPhraseController: ObservableObject {
         panel = window
         window.orderFrontRegardless()
         AppLogger.shared.write("COMMON_PHRASES PANEL operation_id=\(generation) phase=opened result=visible")
-        return true
     }
 
     func close(reason: String) {
+        wheelSelection = nil
         routing.close()
         inserter.cancelPending()
         guard isVisible || feedbackPanel != nil else { return }
@@ -133,7 +159,14 @@ final class CommonPhraseController: ObservableObject {
         case .unhandled: return false
         case .consumed: return true
         case .close: close(reason: button.rawValue)
-        case let .insert(button): insert(button)
+        case let .insert(button):
+            if let wheelSelection {
+                let sameTarget = targetPID == frontmostProcessID()
+                close(reason: "wheel_selection")
+                if sameTarget { wheelSelection(button) }
+            } else {
+                insert(button)
+            }
         }
         return true
     }

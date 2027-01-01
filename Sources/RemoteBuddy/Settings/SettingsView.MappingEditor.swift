@@ -32,7 +32,7 @@ struct CommonPhrasesActionRow: View {
 
     var body: some View {
         let groups = Self.layoutGroups(for: actions)
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if groups.showsOpenWithEdit {
                 HStack(spacing: 6) {
                     actionButton(
@@ -61,9 +61,8 @@ struct CommonPhrasesActionRow: View {
                 .frame(maxWidth: .infinity)
             }
 
-            if groups.showsOpenWithEdit && groups.showsDirectSnippet {
-                Divider()
-                    .frame(height: 20)
+            if actions.contains(.openShortcutWheel) {
+                actionButton(.openShortcutWheel, accessibilityIdentifier: "button-mapping.action.open-wheel")
             }
 
             if groups.showsDirectSnippet {

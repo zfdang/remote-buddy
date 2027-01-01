@@ -49,6 +49,16 @@ extension SettingsView {
             }
             return localization.text("button_mapping.action.not_set")
         }
+        return configured.mappingSummary(using: localization, settings: settings, button: button, detailed: detailed)
+    }
+}
+
+extension ConfiguredButtonAction {
+    @MainActor
+    func mappingSummary(using localization: LocalizationStore, settings: AppSettings,
+                        button: RemoteButton, detailed: Bool = false) -> String {
+        let configured = self
+        if action == .disabled { return localization.text("button_mapping.action.not_set") }
         if configured.action == .directPassthrough {
             return button.directPassthroughSummary(using: localization, configured: configured, detailed: detailed)
         }

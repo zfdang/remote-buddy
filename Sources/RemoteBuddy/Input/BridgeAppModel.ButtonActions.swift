@@ -321,11 +321,25 @@ extension BridgeAppModel {
 
     @discardableResult
     func performInternalAction(_ action: ButtonAction, source: String = "host_action") -> Bool {
-        guard action == .openCommonPhrases, !audio.suspensionState.isSuspended, Thread.isMainThread else {
+        guard action.isAppInternal, !audio.suspensionState.isSuspended, Thread.isMainThread else {
             return false
         }
         return MainActor.assumeIsolated {
-            commonPhrases.open(
+            if action == .openShortcutWheel {
+                let localization = LocalizationStore(settings: settings)
+                let actions = settings.shortcutWheel
+                return commonPhrases.openWheel(source: source, localization: localization,
+                                               labels: settings.wheelLabels(using: localization)) { [weak self] button in
+                    guard let self, let configured = actions[button], ShortcutWheel.allows(configured.action),
+                          configured.action != .disabled else { return }
+                    if configured.action.isAppInternal {
+                        self.performInternalAction(configured.action, source: source)
+                    } else {
+                        _ = self.performExternalConfiguredAction(configured)
+                    }
+                }
+            }
+            return commonPhrases.open(
                 source: source,
                 model: Self.commonPhraseModel(forSource: source, settings: settings),
                 localization: LocalizationStore(settings: settings))

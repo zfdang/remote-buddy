@@ -2,13 +2,13 @@ import SwiftUI
 
 extension SettingsView {
     func mappingActionBrowser(_ target: ShortcutEditingTarget, draft: MappingDraft?) -> some View {
-        let selected = mappingConfiguration(for: target.button, trigger: target.trigger).action
+        let selected = editorConfiguration(target).action
         let query = mappingSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let actions = ButtonAction.pickerActions(
             installedBundleIdentifiers: installedPresetBundleIdentifiers, current: selected,
             button: target.button, trigger: target.trigger,
             voiceModeCount: settings.voiceInputModes.entries.count
-        )
+        ).filter { !target.isWheel || ShortcutWheel.allows($0) }
         let categoryActions = actions.filter { MappingActionFilter(action: $0) == mappingActionFilter }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -97,7 +97,7 @@ extension SettingsView {
                     }
                 }
             }
-            if target.trigger == .singleClick && selected != .directPassthrough &&
+            if !target.isWheel && target.trigger == .singleClick && selected != .directPassthrough &&
                 mappingConfiguration(for: target.button, trigger: .doubleClick).action != .disabled {
                 Text(localization.text("button_mapping.single_click.help")).font(.callout).foregroundStyle(.secondary)
             } else if target.trigger == .doubleClick && selected != .disabled {

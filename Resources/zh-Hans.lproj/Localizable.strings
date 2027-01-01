@@ -1735,7 +1735,10 @@
 "mapping.filter.basicKeys" = "键盘与编辑";
 "mapping.filter.shortcuts" = "快捷键";
 "mapping.filter.voice" = "语音控制";
-"mapping.filter.commonPhrases" = "文本与常用语";
+"mapping.filter.commonPhrases" = "文本与面板";
+"wheel.title" = "快捷轮盘";
+"wheel.hint" = "返回键取消";
+"wheel.edit" = "选择固定按键，设置它的动作。所有遥控器共用此轮盘。";
 "mapping.filter.applications" = "打开应用";
 "mapping.filter.links" = "打开网址 / URL";
 "mapping.filter.systemAndMedia" = "系统与媒体";

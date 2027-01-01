@@ -1733,7 +1733,10 @@
 "mapping.filter.basicKeys" = "Keyboard & Editing";
 "mapping.filter.shortcuts" = "Shortcuts";
 "mapping.filter.voice" = "Voice Control";
-"mapping.filter.commonPhrases" = "Text & Phrases";
+"mapping.filter.commonPhrases" = "Text & Panels";
+"wheel.title" = "Shortcut Wheel";
+"wheel.hint" = "Back to cancel";
+"wheel.edit" = "Choose a fixed button to edit its action. All remotes share this wheel.";
 "mapping.filter.applications" = "Open App";
 "mapping.filter.links" = "Open URL";
 "mapping.filter.systemAndMedia" = "System & Media";

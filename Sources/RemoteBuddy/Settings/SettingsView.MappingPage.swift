@@ -110,7 +110,9 @@ extension SettingsView {
         @ViewBuilder hardwareCanvas: @escaping () -> HardwareCanvas
     ) -> some View {
         VStack(spacing: 0) {
-            if mappingEditingTarget != nil {
+            if let target = mappingEditingTarget, target.isWheel {
+                wheelEditorHeader(target)
+            } else if mappingEditingTarget != nil {
                 mappingDetailHeader
             } else {
                 HStack(alignment: .center, spacing: 14) {
@@ -120,11 +122,23 @@ extension SettingsView {
                     Button {
                         selectSection(.commonPhrases)
                     } label: {
-                        Label(localization.text("common_phrases.adjust"), systemImage: "text.quote")
+                        Label(localization.text("common_phrases.title"), systemImage: "quote.bubble")
                     }
                     .compatibilityButtonStyle(.standard)
                     .fixedSize()
                     .accessibilityIdentifier("mapping.open-common-phrases")
+                    Button {
+                        openMappingEditor(.init(button: .up, trigger: .singleClick, isWheel: true))
+                    } label: {
+                        HStack {
+                            WheelIcon()
+                            Text(localization.text("wheel.title"))
+                        }
+                    }
+                    .compatibilityButtonStyle(.standard)
+                    .fixedSize()
+                    .disabled(settings.selectedRemoteProfileID == nil)
+                    .accessibilityIdentifier("mapping.open-wheel")
                     BackupMenu(settings: settings, scope: editingApplicationBundleID)
                 }
                 .padding(.horizontal, AppTheme.contentPadding)
@@ -155,8 +169,11 @@ extension SettingsView {
                 .accessibilityHidden(mappingEditingTarget != nil)
 
                 if let target = mappingEditingTarget {
-                    mappingDetail(target)
-                        .id(target.id)
+                    if target.isWheel {
+                        wheelEditor(target).id(target.id)
+                    } else {
+                        mappingDetail(target).id(target.id)
+                    }
                 }
             }
         }

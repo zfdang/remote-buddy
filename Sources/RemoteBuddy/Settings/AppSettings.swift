@@ -110,6 +110,7 @@ final class AppSettings: ObservableObject {
     enum Keys {
         static let catalogApplicationIntegrations = "catalogApplicationIntegrations"
         static let gainDB = "gainDB"
+        static let shortcutWheel = "shortcutWheel"
         static let buttonMappings = "buttonMappings"
         static let customApplicationProfiles = "customApplicationProfiles"
         static let customApplicationIntegrations = "customApplicationIntegrations"
@@ -375,6 +376,15 @@ final class AppSettings: ObservableObject {
 
     @Published var applicationButtonProfiles: [String: ApplicationButtonProfile] {
         didSet { if oldValue != applicationButtonProfiles { mappingDidChange() } }
+    }
+
+    @Published private(set) var shortcutWheel: [RemoteButton: ConfiguredButtonAction] {
+        didSet { encodeAndSave(shortcutWheel, forKey: Keys.shortcutWheel) }
+    }
+
+    func setWheelAction(_ value: ConfiguredButtonAction, for button: RemoteButton) {
+        guard ShortcutWheel.buttons.contains(button), ShortcutWheel.allows(value.action) else { return }
+        shortcutWheel[button] = value.normalizedForAction()
     }
 
     @Published var customApplicationProfiles: [CustomApplicationProfile] {
@@ -751,6 +761,11 @@ final class AppSettings: ObservableObject {
         secondaryButtonBindings = mappings?.parsedSecondaryButtonBindings ??
             (shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:])
         applicationButtonProfiles = mappings?.parsedApplicationButtonProfiles ?? [:]
+
+        shortcutWheel = Self.decodeSetting(
+            [RemoteButton: ConfiguredButtonAction].self, forKey: Keys.shortcutWheel,
+            from: defaults, corrupted: &corruptedKeys
+        ) ?? ShortcutWheel.defaults
 
         customApplicationProfiles = Self.decodeSetting(
             [CustomApplicationProfile].self,

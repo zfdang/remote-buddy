@@ -54,7 +54,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         case _ where action.changesVoiceMode: self = .voice
         case .openURL: self = .links
         case .openCustomApplication: self = .applications
-        case .textSnippet, .openCommonPhrases: self = .commonPhrases
+        case .textSnippet, .openShortcutWheel, .openCommonPhrases: self = .commonPhrases
         default:
             if action.presetApplication != nil { self = .applications }
             else { self = action.category == .systemAndMedia ? .systemAndMedia : .basicKeys }
@@ -102,6 +102,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
 
 extension ShortcutEditingTarget {
     func resolved(for model: RemoteModel) -> Self? {
+        if isWheel { return ShortcutWheel.buttons.contains(button) && trigger == .singleClick ? self : nil }
         let descriptor = RemoteCatalog.descriptor(for: model)
         guard model != .unknown, descriptor.customizableButtons.contains(button) else { return nil }
         return descriptor.supportedTriggers(for: button).contains(trigger)
@@ -191,14 +192,15 @@ struct MappingDraft: Identifiable {
     func apply(to settings: AppSettings, bundleID currentBundle: String?, target currentTarget: ShortcutEditingTarget?) -> Bool {
         guard target == currentTarget, bundleID == currentBundle, profileID == settings.selectedRemoteProfileID,
               let profile = settings.selectedRemoteProfile,
-              RemoteCatalog.descriptor(for: profile.model).customizableButtons.contains(target.button),
-              RemoteCatalog.descriptor(for: profile.model).supportedTriggers(for: target.button).contains(target.trigger),
+              target.resolved(for: profile.model) == target,
               let result = validatedValue(applications: settings.customApplicationProfiles,
                                           voiceModeCount: settings.voiceInputModes.entries.count) else { return false }
         if let bundleID, settings.applicationButtonProfiles[bundleID] == nil { return false }
         let scope: ApplicationOverrideScope = bundleID.map { .fixed($0) } ?? .disabled
-        let current = settings.configuredAction(for: target.button, trigger: target.trigger,
-                                                profileID: profileID, applicationScope: scope)
+        let current = target.isWheel
+            ? settings.wheelAction(for: target.button)
+            : settings.configuredAction(for: target.button, trigger: target.trigger,
+                                        profileID: profileID, applicationScope: scope)
         guard current.normalizedForAction() == original else { return false }
         if target.trigger != .singleClick,
            settings.configuredAction(for: target.button, trigger: .singleClick,
@@ -209,7 +211,9 @@ struct MappingDraft: Identifiable {
             if settings.customApplicationProfile(id: app.id) == nil { settings.addCustomApplicationProfile(app) }
             else { settings.updateCustomApplicationProfile(app) }
         }
-        if let bundleID {
+        if target.isWheel {
+            settings.setWheelAction(result, for: target.button)
+        } else if let bundleID {
             settings.setApplicationScopedAction(result, bundleID: bundleID, button: target.button, trigger: target.trigger)
         } else {
             settings.setBaseBinding(result, for: target.button, trigger: target.trigger, profileID: profileID)

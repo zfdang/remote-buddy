@@ -14,12 +14,14 @@ struct OpenURLTestFeedback: Equatable {
 struct CommonPhrasesActionRow: View {
     struct LayoutGroups: Equatable {
         let showsOpenWithEdit: Bool
+        let showsWheelWithEdit: Bool
         let showsDirectSnippet: Bool
     }
 
     static func layoutGroups(for actions: [ButtonAction]) -> LayoutGroups {
         LayoutGroups(
             showsOpenWithEdit: actions.contains(.openCommonPhrases),
+            showsWheelWithEdit: actions.contains(.openShortcutWheel),
             showsDirectSnippet: actions.contains(.textSnippet)
         )
     }
@@ -28,49 +30,27 @@ struct CommonPhrasesActionRow: View {
     let actions: [ButtonAction]
     let selectedAction: ButtonAction
     let onSelect: (ButtonAction) -> Void
-    let onEditCommonPhrases: () -> Void
+    let onEdit: (MappingPanelButton.Panel) -> Void
 
     var body: some View {
         let groups = Self.layoutGroups(for: actions)
-        VStack(alignment: .leading, spacing: 10) {
+        Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 10) {
             if groups.showsOpenWithEdit {
-                HStack(spacing: 6) {
-                    actionButton(
-                        .openCommonPhrases,
-                        accessibilityIdentifier: "button-mapping.action.open-common-phrases"
-                    )
-                    Button(action: onEditCommonPhrases) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 12, weight: .medium))
-                            Text(localization.text("common_phrases.adjust"))
-                                .font(.system(size: 13, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 34)
-                        .fixedSize()
-                        .modifier(MappingActionTileSurface(isSelected: false))
-                    }
-                    .buttonStyle(.plain)
-                    .help(localization.text("common_phrases.adjust"))
-                    .accessibilityLabel(localization.text("common_phrases.adjust"))
-                    .accessibilityIdentifier("common-phrases-adjust")
+                GridRow {
+                    actionButton(.openCommonPhrases, accessibilityIdentifier: "button-mapping.action.open-common-phrases")
+                    MappingPanelButton(panel: .phrases, onEdit: onEdit)
+                        .accessibilityIdentifier("common-phrases-adjust")
                 }
-                .frame(maxWidth: .infinity)
             }
-
-            if actions.contains(.openShortcutWheel) {
-                actionButton(.openShortcutWheel, accessibilityIdentifier: "button-mapping.action.open-wheel")
+            if groups.showsWheelWithEdit {
+                GridRow {
+                    actionButton(.openShortcutWheel, accessibilityIdentifier: "button-mapping.action.open-wheel")
+                    MappingPanelButton(panel: .wheel, onEdit: onEdit)
+                        .accessibilityIdentifier("wheel-adjust")
+                }
             }
-
             if groups.showsDirectSnippet {
-                actionButton(
-                    .textSnippet,
-                    accessibilityIdentifier: "button-mapping.action.text-snippet"
-                )
-                .frame(maxWidth: .infinity)
+                actionButton(.textSnippet, accessibilityIdentifier: "button-mapping.action.text-snippet")
             }
         }
     }

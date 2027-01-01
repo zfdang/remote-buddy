@@ -164,7 +164,7 @@ extension SettingsView {
         let choose: (ButtonAction) -> Void = { chooseMappingAction($0, target: target) }
         if filter == .commonPhrases {
             CommonPhrasesActionRow(actions: actions, selectedAction: selected, onSelect: choose,
-                                   onEditCommonPhrases: { selectSection(.commonPhrases) })
+                                   onEdit: editMappingPanel)
         } else {
             let groups = grouped && (filter == .basicKeys || filter == .systemAndMedia)
                 ? actions.map(MappingActionFilter.groupKey).reduce(into: [String]()) {

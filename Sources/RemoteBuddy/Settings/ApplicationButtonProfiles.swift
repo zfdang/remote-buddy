@@ -327,6 +327,7 @@ extension AppSettings {
                 buttonURLs: mappings.parsedButtonURLs,
                 buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
                 buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+                buttonScrollAtPointer: mappings.parsedButtonScrollAtPointer,
                 buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
                 secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
                 applicationButtonProfiles: profiles
@@ -477,6 +478,7 @@ extension AppSettings {
         let sourceURLs = isSourceSelected ? buttonURLs : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonURLs
         let sourcePhraseTexts = isSourceSelected ? buttonPhraseTexts : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonPhraseTexts
         let sourceVoiceModeIndices = isSourceSelected ? buttonVoiceModeIndices : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonVoiceModeIndices
+        let sourceScrollAtPointer = isSourceSelected ? buttonScrollAtPointer : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonScrollAtPointer
         let sourcePassthroughKeyCodes = isSourceSelected ? buttonPassthroughKeyCodes : remoteDeviceProfiles[sourceIndex].mappings.parsedButtonPassthroughKeyCodes
         let sourceSecondary = isSourceSelected ? secondaryButtonBindings : remoteDeviceProfiles[sourceIndex].mappings.parsedSecondaryButtonBindings
 
@@ -491,6 +493,7 @@ extension AppSettings {
                 buttonURLs = sourceURLs
                 buttonPhraseTexts = sourcePhraseTexts
                 buttonVoiceModeIndices = sourceVoiceModeIndices
+                buttonScrollAtPointer = sourceScrollAtPointer
                 buttonPassthroughKeyCodes = sourcePassthroughKeyCodes
                 secondaryButtonBindings = sourceSecondary
             } else {
@@ -505,6 +508,7 @@ extension AppSettings {
                     buttonURLs: sourceURLs,
                     buttonPhraseTexts: sourcePhraseTexts,
                     buttonVoiceModeIndices: sourceVoiceModeIndices,
+                    buttonScrollAtPointer: sourceScrollAtPointer,
                     buttonPassthroughKeyCodes: sourcePassthroughKeyCodes,
                     secondaryButtonBindings: sourceSecondary,
                     applicationButtonProfiles: targetAppProfiles

@@ -33,6 +33,7 @@ extension AppSettings {
                         self.buttonURLs = [:]
                         self.buttonPhraseTexts = [:]
                         self.buttonVoiceModeIndices = [:]
+                        self.buttonScrollAtPointer = [:]
                         self.buttonPassthroughKeyCodes = [:]
                         self.secondaryButtonBindings = [:]
                         self.applicationButtonProfiles = [:]
@@ -87,6 +88,7 @@ extension AppSettings {
                 buttonURLs.removeValue(forKey: button)
             }
             if action != .selectVoiceMode { buttonVoiceModeIndices[button] = nil }
+            if !action.isScroll { buttonScrollAtPointer[button] = nil }
             if action != .directPassthrough { buttonPassthroughKeyCodes[button] = nil }
             if action != .textSnippet {
                 buttonPhraseTexts.removeValue(forKey: button)
@@ -402,6 +404,7 @@ extension AppSettings {
                         buttonURLs: mappings.parsedButtonURLs,
                         buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
                         buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+                        buttonScrollAtPointer: mappings.parsedButtonScrollAtPointer,
                         buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
                         secondaryButtonBindings: remoteSecondary.updated,
                         applicationButtonProfiles: remoteAppProfiles.updated
@@ -492,6 +495,7 @@ extension AppSettings {
                     urlString: profile.mappings.parsedButtonURLs[button],
                     phraseText: profile.mappings.parsedButtonPhraseTexts[button],
                     voiceModeIndex: profile.mappings.parsedButtonVoiceModeIndices[button],
+                    scrollAtPointer: profile.mappings.parsedButtonScrollAtPointer[button],
                     passthroughKeyCode: profile.mappings.parsedButtonPassthroughKeyCodes[button]
                 )
             }
@@ -514,6 +518,7 @@ extension AppSettings {
                 urlString: urlString(for: button),
                 phraseText: phraseText(for: button),
                 voiceModeIndex: buttonVoiceModeIndices[button],
+                scrollAtPointer: buttonScrollAtPointer[button],
                 passthroughKeyCode: buttonPassthroughKeyCodes[button]
             )
         }
@@ -607,6 +612,7 @@ extension AppSettings {
         buttonURLs = mappings.parsedButtonURLs
         buttonPhraseTexts = mappings.parsedButtonPhraseTexts
         buttonVoiceModeIndices = mappings.parsedButtonVoiceModeIndices
+        buttonScrollAtPointer = mappings.parsedButtonScrollAtPointer
         buttonPassthroughKeyCodes = mappings.parsedButtonPassthroughKeyCodes
         secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
         applicationButtonProfiles = mappings.parsedApplicationButtonProfiles
@@ -977,7 +983,8 @@ extension AppSettings {
             applicationProfileID: applicationProfileID,
             urlString: urlString,
             phraseText: phraseText,
-            voiceModeIndex: action == .selectVoiceMode ? bindings[trigger]?.voiceModeIndex : nil
+            voiceModeIndex: action == .selectVoiceMode ? bindings[trigger]?.voiceModeIndex : nil,
+            scrollAtPointer: action.isScroll ? bindings[trigger]?.scrollAtPointer : nil
         )
         secondaryButtonBindings[button] = bindings.isEmpty ? nil : bindings
     }
@@ -1030,6 +1037,7 @@ extension AppSettings {
             buttonURLs = [:]
             buttonPhraseTexts = [:]
             buttonVoiceModeIndices = [:]
+            buttonScrollAtPointer = [:]
             buttonPassthroughKeyCodes = [:]
             secondaryButtonBindings = mappings.parsedSecondaryButtonBindings
             pruneAllMatchingApplicationOverrides(for: selectedRemoteProfileID)
@@ -1090,6 +1098,7 @@ extension AppSettings {
             buttonURLs: mappings.parsedButtonURLs,
             buttonPhraseTexts: mappings.parsedButtonPhraseTexts,
             buttonVoiceModeIndices: mappings.parsedButtonVoiceModeIndices,
+            buttonScrollAtPointer: mappings.parsedButtonScrollAtPointer,
             buttonPassthroughKeyCodes: mappings.parsedButtonPassthroughKeyCodes,
             secondaryButtonBindings: mappings.parsedSecondaryButtonBindings,
             applicationButtonProfiles: appProfiles

@@ -245,6 +245,7 @@ extension AppSettings {
             buttonURLs: buttonURLs,
             buttonPhraseTexts: buttonPhraseTexts,
             buttonVoiceModeIndices: buttonVoiceModeIndices,
+            buttonScrollAtPointer: buttonScrollAtPointer,
             buttonPassthroughKeyCodes: buttonPassthroughKeyCodes,
             secondaryButtonBindings: secondaryButtonBindings,
             applicationButtonProfiles: applicationButtonProfiles

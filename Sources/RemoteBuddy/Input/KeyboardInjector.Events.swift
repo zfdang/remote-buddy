@@ -355,13 +355,14 @@ extension KeyboardInjector {
     }
 
     /// Scroll events are delivered to the window under the event location, not
-    /// to the focused application, so a remote press must aim at the frontmost
-    /// window instead of wherever the mouse happens to rest.
+    /// to the focused application, so a remote press defaults to the foreground center unless
+    /// the mapping explicitly targets the pointer.
     static func scrollTargetLocation(
         windowFrame: CGRect?,
-        mouseLocation: CGPoint
+        mouseLocation: CGPoint,
+        atPointer: Bool = false
     ) -> CGPoint {
-        guard let windowFrame,
+        guard !atPointer, let windowFrame,
               windowFrame.width > 0,
               windowFrame.height > 0
         else { return mouseLocation }
@@ -420,6 +421,7 @@ extension KeyboardInjector {
     /// conversation, so the up key shows earlier messages.
     static func postScrollWheel(
         lines: Int32,
+        atPointer: Bool = false,
         session: HIDCompatibleShortcutSession = .shared,
         hardwareFlags: () -> CGEventFlags = KeyboardHardwareModifierPolicy.currentForMappedAction,
         eventPoster: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
@@ -435,8 +437,8 @@ extension KeyboardInjector {
               )
         else { return }
         event.location = scrollTargetLocation(
-            windowFrame: frontmostWindowFrame(),
-            mouseLocation: currentMouseLocation()
+            windowFrame: atPointer ? nil : frontmostWindowFrame(),
+            mouseLocation: currentMouseLocation(), atPointer: atPointer
         )
         event.flags = session.filteringReleasedModifiers(hardwareFlags())
         event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)

@@ -151,6 +151,11 @@
 "button_mapping.direct_passthrough.key_label" = "Key code sent to macOS";
 "button_mapping.direct_passthrough.key_default" = "Default (%@)";
 "button_mapping.direct_passthrough.key_button_default" = "Button default (%@)";
+"mapping.scroll_target" = "Scroll target";
+"mapping.scroll_window" = "Foreground window";
+"mapping.scroll_pointer" = "Mouse pointer";
+"mapping.scroll_hint" = "Scroll at the center of the foreground window, or choose Mouse pointer to scroll a sidebar with an air mouse.";
+"mapping.scroll_suffix" = " (mouse pointer)";
 "action.scroll_up" = "Scroll Up";
 "action.scroll_down" = "Scroll Down";
 "action.delete_backspace" = "Backspace";

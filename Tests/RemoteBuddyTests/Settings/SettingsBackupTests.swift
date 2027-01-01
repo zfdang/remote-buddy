@@ -25,6 +25,28 @@ struct SettingsBackupTests {
                        phrases: PhraseBackup(archive: archive, model: model))
     }
 
+    @Test func scrollTargetSurvivesMappingBackupAndApplicationOverrides() throws {
+        let source = settings()
+        let appID = "com.example.voice"
+        source.addApplicationButtonProfile(bundleID: appID, name: "Example")
+        source.setBaseBinding(.init(action: .scrollDown, shortcut: nil, scrollAtPointer: true),
+                              for: .home, trigger: .singleClick, profileID: source.selectedRemoteProfileID)
+        source.setApplicationScopedAction(.init(action: .scrollDown, shortcut: nil),
+                                          bundleID: appID, button: .home, trigger: .singleClick)
+        let snapshot = try MappingBackupSnapshot(settings: source)
+        let ids = Set(snapshot.scopes.map(\.id))
+        let data = try snapshot.export(selected: ids).encoded()
+        let file = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+        let target = settings()
+        try MappingBackupSnapshot(settings: target).apply(file, selected: ids, to: target)
+        #expect(target.configuredAction(for: .home, trigger: .singleClick).scrollAtPointer == true)
+        #expect(target.applicationScopedAction(bundleID: appID, button: .home, trigger: .singleClick).scrollAtPointer == nil)
+        #expect(target.isApplicationOverride(bundleID: appID, button: .home, trigger: .singleClick))
+        target.setBaseBinding(.init(action: .arrowDown, shortcut: nil),
+                              for: .home, trigger: .singleClick, profileID: target.selectedRemoteProfileID)
+        #expect(target.configuredAction(for: .home, trigger: .singleClick).scrollAtPointer == nil)
+    }
+
     @Test func voiceModeTargetSurvivesMappingBackupAndApplicationOverrides() throws {
         let source = settings()
         let appID = "com.example.voice"

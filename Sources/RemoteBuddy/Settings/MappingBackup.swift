@@ -245,6 +245,7 @@ struct MappingBackupSnapshot {
             buttonURLs: singles.compactMapValues(\.urlString),
             buttonPhraseTexts: singles.compactMapValues(\.phraseText),
             buttonVoiceModeIndices: singles.compactMapValues(\.voiceModeIndex),
+            buttonScrollAtPointer: singles.compactMapValues(\.scrollAtPointer),
             buttonPassthroughKeyCodes: singles.compactMapValues(\.passthroughKeyCode),
             secondaryButtonBindings: secondary
         )

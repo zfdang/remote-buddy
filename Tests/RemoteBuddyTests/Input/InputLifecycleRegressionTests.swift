@@ -882,6 +882,7 @@ struct ScrollWindowTargetTests {
             window(42, 1, CGRect(x: 0, y: 0, width: 2000, height: 2000))
         ], processIdentifier: 42)
         #expect(result == frame)
+        #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, mouseLocation: .zero, atPointer: true) == .zero)
         #expect(KeyboardInjector.scrollTargetLocation(windowFrame: result, mouseLocation: .zero)
             == CGPoint(x: 300, y: 350))
         #expect(KeyboardInjector.scrollTargetLocation(windowFrame: nil, mouseLocation: .init(x: 5, y: 6))

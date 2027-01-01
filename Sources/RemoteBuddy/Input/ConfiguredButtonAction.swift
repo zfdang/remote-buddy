@@ -52,6 +52,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
     var urlString: String?
     var phraseText: String?
     var voiceModeIndex: Int?
+    var scrollAtPointer: Bool?
     var passthroughKeyCode: UInt16?
 
     private enum CodingKeys: String, CodingKey {
@@ -64,6 +65,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         case urlString
         case phraseText
         case voiceModeIndex
+        case scrollAtPointer
         case passthroughKeyCode
     }
 
@@ -94,6 +96,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         urlString: String? = nil,
         phraseText: String? = nil,
         voiceModeIndex: Int? = nil,
+        scrollAtPointer: Bool? = nil,
         passthroughKeyCode: UInt16? = nil
     ) {
         self.action = action
@@ -108,6 +111,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
         self.urlString = urlString
         self.phraseText = phraseText
         self.voiceModeIndex = voiceModeIndex
+        self.scrollAtPointer = scrollAtPointer
         self.passthroughKeyCode = passthroughKeyCode
         self.shortcutDeliveryMode = storedShortcutDeliveryMode
     }
@@ -126,6 +130,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
             urlString: values.decodeIfPresent(String.self, forKey: .urlString),
             phraseText: values.decodeIfPresent(String.self, forKey: .phraseText),
             voiceModeIndex: values.decodeIfPresent(Int.self, forKey: .voiceModeIndex),
+            scrollAtPointer: values.decodeIfPresent(Bool.self, forKey: .scrollAtPointer),
             passthroughKeyCode: values.decodeIfPresent(UInt16.self, forKey: .passthroughKeyCode)
         )
     }
@@ -152,6 +157,7 @@ struct ConfiguredButtonAction: Codable, Equatable {
             urlString: action == .openURL ? CustomActionURLPolicy.normalizedInput(urlString) : nil,
             phraseText: action == .textSnippet ? DirectPhrasePolicy.normalizedInput(phraseText) : nil,
             voiceModeIndex: action == .selectVoiceMode ? voiceModeIndex : nil,
+            scrollAtPointer: action.isScroll && scrollAtPointer == true ? true : nil,
             passthroughKeyCode: action == .directPassthrough ? passthroughKeyCode : nil
         )
     }
@@ -427,6 +433,8 @@ enum ButtonAction: String, CaseIterable, Codable, Identifiable {
     case selectVoiceMode
     case repeatSingleClick
     case directPassthrough = "direct_passthrough"
+
+    var isScroll: Bool { self == .scrollUp || self == .scrollDown }
 
     var changesVoiceMode: Bool { self == .cycleVoiceInputMode || self == .selectVoiceMode }
     var preventsHoldRepeat: Bool { self == .customShortcutSequence || changesVoiceMode }

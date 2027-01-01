@@ -60,7 +60,7 @@ struct MappingEditorTests {
         for action in ButtonAction.allCases.filter({ $0.hasMappingParameters }) {
             let filter = try #require(MappingActionFilter(action: action))
             #expect(filter.panelAction(saved: action) == action)
-            #expect(MappingActionFilter.basicKeys.panelAction(saved: action) == nil)
+            #expect(MappingActionFilter.basicKeys.panelAction(saved: action) == (action.isScroll ? action : nil))
             let d = try draft(action, in: settings)
             #expect(!d.hasChanges)
             #expect(d.isPending == (action != d.original.action))
@@ -143,9 +143,22 @@ struct MappingEditorTests {
         #expect(settings.applicationScopedAction(bundleID: bundle, button: .ok, trigger: .singleClick) == d.original)
     }
 
+    @Test(arguments: [ButtonAction.scrollUp, .scrollDown])
+    func scrollTargetCanBeChangedWithoutChangingTheAction(_ action: ButtonAction) throws {
+        let settings = fixture()
+        var d = try draft(action, in: settings)
+        #expect(d.apply(to: settings, bundleID: nil, target: key))
+        d = try draft(action, in: settings)
+        #expect(!d.hasChanges)
+        d.value.scrollAtPointer = true
+        #expect(d.hasChanges)
+        #expect(d.apply(to: settings, bundleID: nil, target: key))
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).scrollAtPointer == true)
+    }
+
     @Test func invalidParameterActionsNeverReplaceBinding() throws {
         let settings = fixture()
-        for action in ButtonAction.allCases where action.hasMappingParameters {
+        for action in ButtonAction.allCases where action.hasMappingParameters && !action.isScroll {
             var d = try draft(action, in: settings)
             d.value.urlString = "not a URL"
             d.value.phraseText = " \n "

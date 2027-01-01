@@ -310,6 +310,9 @@ struct BackupSheet: View {
         if c.action == .directPassthrough {
             return binding.button.directPassthroughSummary(using: localization, configured: c, detailed: true)
         }
+        if c.action.isScroll, c.scrollAtPointer == true {
+            return c.action.displayName(using: localization) + localization.text("mapping.scroll_suffix")
+        }
         if c.action == .selectVoiceMode, let index = c.voiceModeIndex {
             return localization.voiceModeActionName(at: index)
         }

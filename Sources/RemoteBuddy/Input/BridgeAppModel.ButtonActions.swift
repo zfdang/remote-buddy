@@ -264,6 +264,7 @@ extension BridgeAppModel {
                 accessibilityTrusted: accessibilityTrusted,
                 secureInputEnabled: secureInputEnabled,
                 keyStatePoster: keyStatePoster,
+                scrollAtPointer: configured.scrollAtPointer == true,
                 sequenceCompletion: sequenceCompletion,
                 sequenceDelayScheduler: sequenceDelayScheduler,
                 sequenceGate: sequenceGate,

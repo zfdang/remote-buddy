@@ -113,7 +113,7 @@ extension ShortcutEditingTarget {
 
 extension ButtonAction {
     var hasMappingParameters: Bool {
-        usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet || self == .selectVoiceMode
+        isScroll || usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet || self == .selectVoiceMode
     }
 }
 
@@ -168,6 +168,7 @@ struct MappingDraft: Identifiable {
     func validatedValue(applications: [CustomApplicationProfile], voiceModeCount: Int = 0) -> ConfiguredButtonAction? {
         var result = value.normalizedForAction()
         switch result.action {
+        case .scrollUp, .scrollDown: break
         case .selectVoiceMode:
             guard let index = result.voiceModeIndex, (0..<voiceModeCount).contains(index) else { return nil }
         case .customShortcut:

@@ -49,7 +49,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
     var buttonURLs: [String: String]?
     var buttonPhraseTexts: [String: String]?
     var buttonVoiceModeIndices: [String: Int]?
-    var buttonScrollAtPointer: [String: Bool]?
     var buttonPassthroughKeyCodes: [String: UInt16]?
     var secondaryButtonBindings: [String: [String: ConfiguredButtonAction]]
     var applicationButtonProfiles: [String: ApplicationButtonProfile]?
@@ -64,7 +63,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
         case buttonURLs
         case buttonPhraseTexts
         case buttonVoiceModeIndices
-        case buttonScrollAtPointer
         case buttonPassthroughKeyCodes
         case secondaryButtonBindings
         case applicationButtonProfiles
@@ -93,7 +91,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
         )
         buttonURLs = try container.decodeIfPresent([String: String].self, forKey: .buttonURLs)
         buttonVoiceModeIndices = try container.decodeIfPresent([String: Int].self, forKey: .buttonVoiceModeIndices)
-        buttonScrollAtPointer = try container.decodeIfPresent([String: Bool].self, forKey: .buttonScrollAtPointer)
         buttonPassthroughKeyCodes = try container.decodeIfPresent([String: UInt16].self, forKey: .buttonPassthroughKeyCodes)
         buttonPhraseTexts = try container.decodeIfPresent([String: String].self, forKey: .buttonPhraseTexts)
         let rawSecondary = try container.decode(
@@ -117,7 +114,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
         buttonURLs: [RemoteButton: String] = [:],
         buttonPhraseTexts: [RemoteButton: String] = [:],
         buttonVoiceModeIndices: [RemoteButton: Int] = [:],
-        buttonScrollAtPointer: [RemoteButton: Bool] = [:],
         buttonPassthroughKeyCodes: [RemoteButton: UInt16] = [:],
         secondaryButtonBindings: [RemoteButton: [ButtonTrigger: ConfiguredButtonAction]],
         applicationButtonProfiles: [String: ApplicationButtonProfile] = [:]
@@ -168,9 +164,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
         self.buttonPhraseTexts = encodedPhraseTexts.isEmpty ? nil : encodedPhraseTexts
         self.buttonVoiceModeIndices = buttonVoiceModeIndices.isEmpty ? nil : Dictionary(
             uniqueKeysWithValues: buttonVoiceModeIndices.map { ($0.key.rawValue, $0.value) }
-        )
-        self.buttonScrollAtPointer = buttonScrollAtPointer.isEmpty ? nil : Dictionary(
-            uniqueKeysWithValues: buttonScrollAtPointer.map { ($0.key.rawValue, $0.value) }
         )
         let encodedPassthroughKeyCodes: [String: UInt16] = Dictionary(
             uniqueKeysWithValues: buttonPassthroughKeyCodes.compactMap { button, code in
@@ -244,11 +237,6 @@ struct RemoteDeviceMappings: Codable, Equatable {
 
     var parsedButtonVoiceModeIndices: [RemoteButton: Int] {
         Dictionary(uniqueKeysWithValues: (buttonVoiceModeIndices ?? [:]).compactMap { key, value in
-            RemoteButton(rawValue: key).map { ($0, value) }
-        })
-    }
-    var parsedButtonScrollAtPointer: [RemoteButton: Bool] {
-        Dictionary(uniqueKeysWithValues: (buttonScrollAtPointer ?? [:]).compactMap { key, value in
             RemoteButton(rawValue: key).map { ($0, value) }
         })
     }

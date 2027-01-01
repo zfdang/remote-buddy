@@ -871,6 +871,22 @@ struct InactiveSessionInputTests {
 
 @Suite("Scroll window targeting")
 struct ScrollWindowTargetTests {
+    @Test @MainActor func scrollActionsAreImmediateAndKeepExistingWindowTargets() throws {
+        for (name, lines, pointer) in [("scrollUp", 3, false), ("scrollDown", -3, false),
+                                       ("scrollUpAtPointer", 3, true), ("scrollDownAtPointer", -3, true)] {
+            let action = try #require(ButtonAction(rawValue: name))
+            #expect(!action.hasMappingParameters)
+            var posted = false
+            KeyboardInjector.send(action, accessibilityTrusted: { true }, secureInputEnabled: { false },
+                                  scrollPoster: { delta, atPointer in
+                posted = true
+                #expect(delta == Int32(lines))
+                #expect(atPointer == pointer)
+            })
+            #expect(posted)
+        }
+    }
+
     @Test func windowServerSnapshotTargetsTheFrontmostProcessWithoutAX() {
         func window(_ pid: Int, _ layer: Int, _ frame: CGRect) -> [String: Any] {
             [kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,

@@ -151,13 +151,10 @@
 "button_mapping.direct_passthrough.key_label" = "发送给系统的键码";
 "button_mapping.direct_passthrough.key_default" = "默认（%@）";
 "button_mapping.direct_passthrough.key_button_default" = "按键默认（%@）";
-"mapping.scroll_target" = "滚动目标";
-"mapping.scroll_window" = "前台窗口";
-"mapping.scroll_pointer" = "鼠标所在位置";
-"mapping.scroll_hint" = "选择前台窗口时滚动窗口中心区域。使用飞鼠滚动侧栏时，请选择鼠标所在位置。";
-"mapping.scroll_suffix" = "（鼠标所在位置）";
-"action.scroll_up" = "向上滚动";
-"action.scroll_down" = "向下滚动";
+"action.scroll_up" = "向上滚动当前窗口";
+"action.scroll_up_at_pointer" = "向上滚动当前鼠标位置";
+"action.scroll_down" = "向下滚动当前窗口";
+"action.scroll_down_at_pointer" = "向下滚动当前鼠标位置";
 "action.delete_backspace" = "退格";
 "action.command_delete" = "删除整行";
 "action.command_copy" = "复制";

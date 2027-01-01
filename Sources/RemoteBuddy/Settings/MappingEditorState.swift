@@ -72,7 +72,7 @@ enum MappingActionFilter: String, CaseIterable, Identifiable {
         switch action {
         case .returnKey, .shiftReturn, .commandReturn, .escape, .space, .tab: "mapping.group.input"
         case .commandRefresh, .nextTab, .previousTab, .commandMinimize, .commandClose, .commandQuit: "mapping.group.window"
-        case .arrowUp, .arrowDown, .arrowLeft, .arrowRight, .scrollUp, .scrollDown: "mapping.group.navigation"
+        case .arrowUp, .arrowDown, .arrowLeft, .arrowRight, .scrollUp, .scrollUpAtPointer, .scrollDown, .scrollDownAtPointer: "mapping.group.navigation"
         case .playPause, .previousCommandLeft, .nextCommandRight, .volumeUp, .volumeDown, .volumeMute:
             "mapping.group.media"
         default: action.category == .basicKeys ? "mapping.group.editing" : "mapping.group.system"
@@ -113,7 +113,7 @@ extension ShortcutEditingTarget {
 
 extension ButtonAction {
     var hasMappingParameters: Bool {
-        isScroll || usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet || self == .selectVoiceMode
+        usesShortcutConfiguration || self == .openURL || self == .openCustomApplication || self == .textSnippet || self == .selectVoiceMode
     }
 }
 
@@ -168,7 +168,6 @@ struct MappingDraft: Identifiable {
     func validatedValue(applications: [CustomApplicationProfile], voiceModeCount: Int = 0) -> ConfiguredButtonAction? {
         var result = value.normalizedForAction()
         switch result.action {
-        case .scrollUp, .scrollDown: break
         case .selectVoiceMode:
             guard let index = result.voiceModeIndex, (0..<voiceModeCount).contains(index) else { return nil }
         case .customShortcut:

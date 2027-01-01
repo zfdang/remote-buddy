@@ -81,9 +81,6 @@ extension SettingsView {
             return CustomActionURLPolicy.summaryLabel(for: configured.urlString)
                 ?? localization.text("open_url.not_configured")
         }
-        if configured.action.isScroll, configured.scrollAtPointer == true {
-            return configured.action.displayName(using: localization) + localization.text("mapping.scroll_suffix")
-        }
         if configured.action == .selectVoiceMode, let index = configured.voiceModeIndex {
             return localization.voiceModeActionName(at: index)
         }

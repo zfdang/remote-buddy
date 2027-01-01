@@ -204,7 +204,6 @@ enum KeyboardInjector {
         keyStatePoster: @escaping KeyStatePoster = postKeyState,
         modifierReleaseRecovery: StandaloneModifierReleaseRecovery = .shared,
         appSwitcherSession: AppSwitcherSession? = nil,
-        scrollAtPointer: Bool = false,
         scrollPoster: ScrollPoster = { postScrollWheel(lines: $0, atPointer: $1) },
         systemKeyPoster: SystemKeyPoster = postSystemKey,
         shortcutEventPoster: @escaping (CGEvent) -> Bool = ShortcutEventSequence.post,
@@ -358,10 +357,10 @@ enum KeyboardInjector {
             keyPoster(123, [])
         case .arrowRight:
             keyPoster(124, [])
-        case .scrollUp:
-            scrollPoster(scrollLineCount, scrollAtPointer)
-        case .scrollDown:
-            scrollPoster(-scrollLineCount, scrollAtPointer)
+        case .scrollUp, .scrollUpAtPointer:
+            scrollPoster(scrollLineCount, action == .scrollUpAtPointer)
+        case .scrollDown, .scrollDownAtPointer:
+            scrollPoster(-scrollLineCount, action == .scrollDownAtPointer)
         case .deleteBackward:
             keyPoster(51, [])
         case .missionControl:

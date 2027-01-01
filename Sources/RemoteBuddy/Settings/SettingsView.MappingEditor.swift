@@ -927,16 +927,6 @@ extension SettingsView {
         let draft = binding.wrappedValue
         let target = draft.target
         switch draft.value.action {
-        case .scrollUp, .scrollDown:
-            Picker(localization.text("mapping.scroll_target"), selection: Binding(
-                get: { binding.wrappedValue.value.scrollAtPointer == true },
-                set: { binding.wrappedValue.value.scrollAtPointer = $0 ? true : nil }
-            )) {
-                Text(localization.text("mapping.scroll_window")).tag(false)
-                Text(localization.text("mapping.scroll_pointer")).tag(true)
-            }
-            .pickerStyle(.segmented)
-            Text(localization.text("mapping.scroll_hint")).font(.caption).foregroundStyle(.secondary)
         case .selectVoiceMode:
             let entries = settings.voiceInputModes.entries
             let selection = Binding<Int?>(

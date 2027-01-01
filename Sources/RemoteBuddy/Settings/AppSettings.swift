@@ -196,13 +196,11 @@ final class AppSettings: ObservableObject {
                     var parsedURLs = mappings.parsedButtonURLs
                     var parsedPhraseTexts = mappings.parsedButtonPhraseTexts
                     var parsedVoiceModeIndices = mappings.parsedButtonVoiceModeIndices
-                    var parsedScrollAtPointer = mappings.parsedButtonScrollAtPointer
                     var parsedPassthroughKeyCodes = mappings.parsedButtonPassthroughKeyCodes
                     var parsedSecondary = mappings.parsedSecondaryButtonBindings
                     if trigger == .singleClick {
                         parsedBindings[button] = configured.action
                         parsedVoiceModeIndices[button] = configured.voiceModeIndex
-                        parsedScrollAtPointer[button] = configured.scrollAtPointer
                         let validPassthroughKeyCode = configured.action == .directPassthrough && button.supportsDirectPassthrough
                             ? configured.passthroughKeyCode.flatMap { DirectPassthroughKey(rawValue: $0)?.rawValue }
                             : nil
@@ -264,7 +262,6 @@ final class AppSettings: ObservableObject {
                         buttonURLs: parsedURLs,
                         buttonPhraseTexts: parsedPhraseTexts,
                         buttonVoiceModeIndices: parsedVoiceModeIndices,
-                        buttonScrollAtPointer: parsedScrollAtPointer,
                         buttonPassthroughKeyCodes: parsedPassthroughKeyCodes,
                         secondaryButtonBindings: parsedSecondary,
                         applicationButtonProfiles: mappings.parsedApplicationButtonProfiles
@@ -274,7 +271,6 @@ final class AppSettings: ObservableObject {
                 if trigger == .singleClick {
                     buttonBindings[button] = configured.action
                     buttonVoiceModeIndices[button] = configured.voiceModeIndex
-                    buttonScrollAtPointer[button] = configured.scrollAtPointer
                     let validPassthroughKeyCode = configured.action == .directPassthrough && button.supportsDirectPassthrough
                         ? configured.passthroughKeyCode.flatMap { DirectPassthroughKey(rawValue: $0)?.rawValue }
                         : nil
@@ -363,9 +359,6 @@ final class AppSettings: ObservableObject {
 
     @Published var buttonVoiceModeIndices: [RemoteButton: Int] {
         didSet { if oldValue != buttonVoiceModeIndices { mappingDidChange() } }
-    }
-    @Published var buttonScrollAtPointer: [RemoteButton: Bool] {
-        didSet { if oldValue != buttonScrollAtPointer { mappingDidChange() } }
     }
 
     @Published var buttonPassthroughKeyCodes: [RemoteButton: UInt16] {
@@ -754,7 +747,6 @@ final class AppSettings: ObservableObject {
         buttonURLs = mappings?.parsedButtonURLs ?? [:]
         buttonPhraseTexts = mappings?.parsedButtonPhraseTexts ?? [:]
         buttonVoiceModeIndices = mappings?.parsedButtonVoiceModeIndices ?? [:]
-        buttonScrollAtPointer = mappings?.parsedButtonScrollAtPointer ?? [:]
         buttonPassthroughKeyCodes = mappings?.parsedButtonPassthroughKeyCodes ?? [:]
         secondaryButtonBindings = mappings?.parsedSecondaryButtonBindings ??
             (shouldSeedSecondaryBindings ? Self.defaultSecondaryBindings : [:])
@@ -889,7 +881,6 @@ final class AppSettings: ObservableObject {
                 buttonURLs = selected.mappings.parsedButtonURLs
                 buttonPhraseTexts = selected.mappings.parsedButtonPhraseTexts
                 buttonVoiceModeIndices = selected.mappings.parsedButtonVoiceModeIndices
-                buttonScrollAtPointer = selected.mappings.parsedButtonScrollAtPointer
                 buttonPassthroughKeyCodes = selected.mappings.parsedButtonPassthroughKeyCodes
                 secondaryButtonBindings = selected.mappings.parsedSecondaryButtonBindings
                 applicationButtonProfiles = selected.mappings.parsedApplicationButtonProfiles

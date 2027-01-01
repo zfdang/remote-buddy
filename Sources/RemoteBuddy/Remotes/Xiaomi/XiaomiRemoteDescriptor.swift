@@ -3,14 +3,16 @@ import SwiftUI
 
 enum XiaomiRemoteDescriptor {
     /// 本桥会考虑的广播名（设备自报，小写）。**只作连接前的辅助筛选**：
-    /// 广播名与型号不是一一对应（真机实测：广播名「小米蓝牙语音遥控器」、DIS 报 RC003），
-    /// 型号判定一律以 DIS 为准。
+    /// 广播名与型号不是一一对应（真机实测：广播名「小米蓝牙语音遥控器」、DIS 报 RC003；
+    /// #629：HID 报 RC001 / 固件 2671 / 硬件 V2.0 的小米蓝牙遥控器 2，系统侧名字是「小米蓝牙遥控器」），
+    /// 型号判定一律以 DIS 与后续握手为准。
     static let adoptedAdvertisedNames: Set<String> = [
         "mi bot",
         "mi rc",
         "xiaomi bluetooth remote 2",
         "xiaomi bluetooth remote 2 pro",
         "小米蓝牙语音遥控器",
+        "小米蓝牙遥控器",
         "小米蓝牙遥控器2",
         "小米蓝牙遥控器2 pro",
     ]

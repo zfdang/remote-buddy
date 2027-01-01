@@ -877,6 +877,13 @@ extension HIDRemoteMonitor {
             onButtonOrigins?(profileID, [button], .gatt)
         } else {
             gattActiveUsages.remove(button.hidUsage)
+            if currentReportFamily == .googleTVG10 {
+                // Google TV G10 (B21) mirrors mute on both D343BFC5 GATT and IOHID Report ID 1
+                // without always emitting an IOHID release report; clear any mirrored HID hold
+                // on GATT release so the union cannot stay stuck and trigger a false longPress.
+                hidActiveUsages.remove(button.hidUsage)
+                googleTVG10Adapter?.removeActiveUsage(button.hidUsage)
+            }
         }
         diagnosticLogger("HID GATT button=\(button.rawValue) down=\(isDown)")
         process(usages: hidActiveUsages.union(gattActiveUsages))

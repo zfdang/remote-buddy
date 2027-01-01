@@ -141,19 +141,19 @@ G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android T
 | Prime Video | `0x0079` | 1 | `01 79 00 00` | 正常 | `.primeVideo` |
 | Google Play | `0x007A` | 1 | `01 7A 00 00` | 正常 | `.googlePlay` |
 
-## 5. macOS 音量±键恢复机制（可选 `BTLEServer` 日志）
+## 5. macOS 音量±键接入机制（厂商 GATT `D343BFC5` + 可选 `BTLEServer` 日志兜底）
 
 ### 原因
 固件 `1836_HRM2302_230728X` 将音量±键作为 **3 字节 Consumer payload**（`80 00 00` / `81 00 00`，松开为 `00 00 00`）发送到 **`Report ID 2`**。由于 HID 描述符把 `Report ID 2` 声明为 6 字节 Keyboard 报告，macOS `BTLEServer` 在送达 `IOHIDDevice` 前将其丢弃，应用层仅靠 IOHID 无法收到音量±键。
 
-### 恢复策略
-Remote Buddy 采用与 G9N9N 一致的严格**可选（默认关闭）**恢复通道：
+实测 `B21`（V1）同时通过公开 CoreBluetooth 厂商 GATT 服务 `D343BFC0` / `D343BFC5` 原生上报 `volume_up`、`volume_down`、`mute` 与 `input`，因此 **V1 无需安装 `.mobileconfig` 即可正常接收音量±键**；但 `B21` 的 `mute` 存在双通道镜像行为——按下时同时发 `D343BFC5` GATT 与 `IOHID Report ID 1`（`01 E2 00 00`），而有时仅通过 GATT 发送松开。
 
-1. **未启用日志恢复时**：其余 19 颗按键（通过 Remote Buddy HID Helper 独占打开）与 ATVV v1.0 语音完全正常。
-2. **启用并安装 `.mobileconfig` 后**：`BTLEServerReportLog.Attributor` 仅对已配置的 Google TV G10 外设放行 `Report ID 2` 的 3 字节精确载荷（`80 00 00`、`81 00 00`、`00 00 00`），并执行 100 ms `bluetoothd` 派发关联、描述符校验与多外设污点检查。
-3. **严格隔离防双触发**：`BTLEServerReportLog.Attributor` 与 `GoogleTVG10Protocol` 双重过滤掉 G10 的 `Report ID 1` 日志，确保原生 IOHID 按键绝不重复触发。
-4. **独立按键状态跟踪**：`GoogleTVG10HIDAdapter` 复用按 `reportID` 隔离的 `T1ReportUsageState`，`Report ID 2` 音量键释放不会误清 `Report ID 1` 的按住状态。
-5. **厂商服务订阅**：连接时同时发现并订阅 `D343BFC0` / `D343BFC5`（Google TV Control）服务，以兼容电视端 CEC/IR 配置场景。
+### 接入与兜底策略
+1. **默认路径（V1 实测可用）**：其余 19 颗按键通过 Remote Buddy HID Helper 独占打开；`volume_up`、`volume_down`、`mute`、`input` 通过 `D343BFC0` / `D343BFC5` 厂商 GATT 原生接收，无需安装 `.mobileconfig`。
+2. **双通道松开清理**：在 `.googleTVG10` 上，当 `D343BFC5` GATT 收到按键松开时，会同步清除 `hidActiveUsages` 与 `GoogleTVG10HIDAdapter` 中同键的镜像按住状态，防止 `B21` 漏发 `IOHID` 静音松开包导致卡死或误触发长按。
+3. **可选 `BTLEServer` 日志兜底（默认关闭）**：为兼容未来可能缺少 `D343BFC5` 的其他 G10 批次，启用并安装 `.mobileconfig` 后，`BTLEServerReportLog.Attributor` 仅对已配置的 Google TV G10 外设放行 `Report ID 2` 的 3 字节精确载荷（`80 00 00`、`81 00 00`、`00 00 00`），并执行 100 ms `bluetoothd` 派发关联、描述符校验与多外设污点检查。
+4. **严格隔离防双触发**：`BTLEServerReportLog.Attributor` 与 `GoogleTVG10Protocol` 双重过滤掉 G10 的 `Report ID 1` 日志，确保原生 IOHID 按键绝不重复触发。
+5. **独立按键状态跟踪**：`GoogleTVG10HIDAdapter` 复用按 `reportID` 隔离的 `T1ReportUsageState`，`Report ID 2` 音量键释放不会误清 `Report ID 1` 的按住状态。
 
 ## 6. ATVV v1.0 语音协议行为
 

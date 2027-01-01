@@ -58,8 +58,8 @@
             <th scope="row"><strong>V1</strong></th>
             <td><code>0957:0006</code><br><span class="device-model-code">HID <code>0x0001</code></span></td>
             <td><code>B21</code><br><span class="device-model-code"><code>H1</code> / Model <code>1.0.0</code> / FW <code>1836_HRM2302_230728X</code> / SW <code>V1.24</code> / HW <code>V1.0</code> / 2× AAA<br>电池仓贴纸 <code>BOT-V1White.4039</code> / <code>H42309010081</code></span></td>
-            <td><code>IOHID</code> 已注册（159B 描述符）：19 键走 Report ID <code>1</code>（完整 4B）；<strong>音量±错发至 Report ID <code>2</code>（3B：<code>80/81 00 00</code>）</strong>，被 macOS 丢弃</td>
-            <td><span class="device-status is-supported">19 键 IOHID + 音量±日志恢复</span></td>
+            <td><code>IOHID</code> 已注册（159B 描述符）：19 键走 Report ID <code>1</code>（完整 4B）；<strong>音量±错发至 Report ID <code>2</code>（3B：<code>80/81 00 00</code>）</strong>被 macOS 丢弃，但可通过公开厂商 GATT <code>D343BFC5</code> 原生上报</td>
+            <td><span class="device-status is-supported">19 键 IOHID + 音量± GATT（日志恢复兜底）</span></td>
             <td><span class="device-status is-planned">异常</span>（~133 包/秒，仅 2/3 速率）</td>
             <td><span class="device-status is-planned">异常</span>（<code>0C 00</code> 可开麦，同样 ~133 包/秒）</td>
             <td>ATVV v1.0（<code>0B 01 00 01 03 00 14 00 00</code>），8 kHz IMA-ADPCM，20B <code>raw_adpcm</code>，<code>interaction=0x03</code>；含 <code>D343BFC0</code> 服务；电池 <code>2A19</code> 仅 <code>read</code>。macOS <code>15 ms</code> 连接间隔（<code>CELength=4</code>）下每间隔严格仅发 2×20B（~132–134 包/秒，远低于 8 kHz 所需 200 包/秒），实时播放每 15 ms 欠载插约 5 ms 静音导致识别异常；固件拒绝 16 kHz（<code>0C FF 02</code>）且不发 <code>AUDIO_SYNC</code>（已启用 <code>removeDC</code> 消除直流饱和）。<strong>不推荐 macOS 语音使用</strong>。</td>
@@ -261,8 +261,8 @@
         </div>
         <ul class="device-specs">
           <li><strong>19 键原生独占</strong>：方向、OK、返回、主页、信源、书签、设置、TV、静音、频道±、电源以及 4 颗底部快捷应用键（<code>0x0077</code>–<code>0x007A</code>）通过 <code>Remote Buddy HID Helper</code> 独占打开并拦截系统快捷键。</li>
-          <li><strong>音量±键可选恢复</strong>：部分固件（如 V1）将音量±作为 3 字节载荷（<code>80 00 00</code> / <code>81 00 00</code>，松开 <code>00 00 00</code>）发往声明为 6 字节 Keyboard 的 <code>Report ID 2</code>，会被 macOS <code>BTLEServer</code> 丢弃。用户主动开启「蓝牙日志全键兼容」并安装内置 <code>.mobileconfig</code> 后即可恢复。</li>
-          <li><strong>防双触发与厂商 GATT</strong>：<code>Report ID 1</code> 被严格排除在日志恢复路径之外，确保原生按键绝不重复触发；同时订阅 <code>D343BFC0</code> / <code>D343BFC5</code> 厂商服务以兼容电视端 CEC/IR 键。</li>
+          <li><strong>音量±键 GATT 直收与日志兜底</strong>：在 V1（<code>B21</code>）上，<code>volume_up</code> / <code>volume_down</code>（以及 <code>mute</code> / <code>input</code>）会通过公开 CoreBluetooth 厂商 GATT 服务 <code>D343BFC0</code> / <code>D343BFC5</code> 原生上报，无需安装 <code>.mobileconfig</code>。对于缺少 <code>D343BFC5</code> 且将音量±错发为 3 字节载荷（<code>80 00 00</code> / <code>81 00 00</code>，松开 <code>00 00 00</code>）发往 <code>Report ID 2</code> 的批次，用户仍可主动开启「蓝牙日志全键兼容」并安装内置 <code>.mobileconfig</code> 作为兜底恢复。</li>
+          <li><strong>防双触发与厂商 GATT</strong>：<code>Report ID 1</code> 被严格排除在日志恢复路径之外，确保原生按键绝不重复触发；当 <code>D343BFC5</code> GATT 收到按键松开时，会同步清除镜像残留在 <code>IOHID</code> 状态中的同键按住标记（避免 <code>B21</code> 静音键双通道漏松开导致误触发长按）。</li>
         </ul>
       </article>
 

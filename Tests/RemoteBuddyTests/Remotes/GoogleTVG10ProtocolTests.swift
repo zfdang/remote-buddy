@@ -414,4 +414,69 @@ struct GoogleTVG10ProtocolTests {
             ) == ["connection.hid.seized"]
         )
     }
+
+    @Test @MainActor func vendorGATTReleaseClearsMirroredIOHIDMuteHoldWithoutStuckLongPress() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        let profileID = settings.registerBluetoothRemote(identifier: UUID(), model: .googleTVG10)
+
+        let scheduler = ControlledTestScheduler()
+        var active = Set<RemoteButton>()
+        var performed: [(RemoteButton, ButtonTrigger, ButtonAction)] = []
+        let monitor = HIDRemoteMonitor(
+            settings: settings,
+            profileID: profileID,
+            eventSuppressor: KeyboardEventSuppressor(),
+            ownsEventSuppressor: false,
+            scheduler: scheduler,
+            runtimePermissions: { true },
+            nativeSuppressionAvailable: { false },
+            actionPerformer: { button, trigger, action in
+                performed.append((button, trigger, action.action))
+                return true
+            },
+            diagnosticLogger: { _ in }
+        )
+        monitor.onActiveButtons = { _, buttons in active = buttons }
+        monitor.connectSimulatedDevice(fingerprint: "g10-b21", profileID: profileID)
+        defer { monitor.disconnectSimulatedDevice() }
+
+        // Exact B21 sequence: GATT mute down -> mirrored IOHID Report ID 1 mute down (no IOHID release) -> GATT mute up.
+        monitor.handleVendorGATTButtonEvent(.mute, isDown: true, model: .googleTVG10)
+        #expect(active == [.mute])
+        monitor.handleSimulatedGoogleTVG10Report(reportID: 1, data: Data([0x01, 0xE2, 0x00, 0x00]))
+        #expect(active == [.mute])
+        monitor.handleVendorGATTButtonEvent(.mute, isDown: false, model: .googleTVG10)
+
+        #expect(active.isEmpty)
+        #expect(monitor.hidActiveUsages.isEmpty)
+        #expect(monitor.gattActiveUsages.isEmpty)
+
+        // Advance well past the long-press timeout to ensure no false commandReturn fires.
+        scheduler.advance(to: 1_000)
+        #expect(performed.count == 1)
+        #expect(performed.first?.0 == .mute)
+        #expect(performed.first?.1 == .singleClick)
+        #expect(performed.first?.2 == .returnKey)
+
+        // Subsequent IOHID key press/release works cleanly.
+        performed.removeAll()
+        monitor.handleSimulatedGoogleTVG10Report(reportID: 1, data: Data([0x01, 0x77, 0x00, 0x00]))
+        #expect(active == [.youtube])
+        monitor.handleSimulatedGoogleTVG10Report(reportID: 1, data: Data([0x01, 0x00, 0x00, 0x00]))
+        #expect(active.isEmpty)
+        #expect(performed.count == 1)
+        #expect(performed.first?.0 == .youtube)
+        #expect(performed.first?.1 == .singleClick)
+        #expect(performed.first?.2 == .previousTab)
+
+        // Releasing GATT volumeUp while IOHID ok is held must preserve ok.
+        monitor.handleSimulatedGoogleTVG10Report(reportID: 1, data: Data([0x01, 0x41, 0x00, 0x00]))
+        monitor.handleVendorGATTButtonEvent(.volumeUp, isDown: true, model: .googleTVG10)
+        #expect(active == [.ok, .volumeUp])
+        monitor.handleVendorGATTButtonEvent(.volumeUp, isDown: false, model: .googleTVG10)
+        #expect(active == [.ok])
+        #expect(monitor.hidActiveUsages == [RemoteButton.ok.hidUsage])
+        #expect(monitor.gattActiveUsages.isEmpty)
+    }
 }

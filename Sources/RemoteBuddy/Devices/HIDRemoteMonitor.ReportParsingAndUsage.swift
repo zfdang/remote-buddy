@@ -40,6 +40,22 @@ extension HIDRemoteMonitor {
         )
     }
 
+    func handleSimulatedGoogleTVG10Report(
+        reportID: UInt32,
+        data: Data,
+        source: String = "device",
+        origin: HIDReportOrigin = .iohid
+    ) {
+        handleSimulatedReport(
+            family: .googleTVG10,
+            reportID: reportID,
+            data: data,
+            source: source,
+            origin: origin,
+            model: .googleTVG10
+        )
+    }
+
     private func handleSimulatedReport(
         family: RemoteProtocolFamily,
         reportID: UInt32,

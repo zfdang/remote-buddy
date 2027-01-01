@@ -58,8 +58,8 @@
             <th scope="row"><strong>V1</strong></th>
             <td><code>0957:0006</code><br><span class="device-model-code">HID <code>0x0001</code></span></td>
             <td><code>B21</code><br><span class="device-model-code"><code>H1</code> / Model <code>1.0.0</code> / FW <code>1836_HRM2302_230728X</code> / SW <code>V1.24</code> / HW <code>V1.0</code> / 2× AAA<br>Battery-bay sticker <code>BOT-V1White.4039</code> / <code>H42309010081</code></span></td>
-            <td><code>IOHID</code> registered (159B descriptor): 19 keys arrive on Report ID <code>1</code> (4B); <strong>Volume± sent as 3B on Report ID <code>2</code> (<code>80/81 00 00</code>)</strong> and dropped by macOS</td>
-            <td><span class="device-status is-supported">19 keys IOHID + Volume± log recovery</span></td>
+            <td><code>IOHID</code> registered (159B descriptor): 19 keys arrive on Report ID <code>1</code> (4B); <strong>Volume± sent as 3B on Report ID <code>2</code> (<code>80/81 00 00</code>)</strong> are dropped by macOS, while vendor GATT <code>D343BFC5</code> delivers them natively</td>
+            <td><span class="device-status is-supported">19 keys IOHID + Volume± GATT (log fallback)</span></td>
             <td><span class="device-status is-planned">Degraded</span> (~133 pkt/s, 2/3 rate)</td>
             <td><span class="device-status is-planned">Degraded</span> (<code>0C 00</code> opens, also ~133 pkt/s)</td>
             <td>ATVV v1.0 (<code>0B 01 00 01 03 00 14 00 00</code>), 8 kHz IMA-ADPCM, 20B <code>raw_adpcm</code>, <code>interaction=0x03</code>; exposes <code>D343BFC0</code>; battery <code>2A19</code> is <code>read</code>-only. Under macOS <code>15 ms</code> CI (<code>CELength=4</code>), strictly 2×20B arrive per 15 ms (~132–134 pkt/s vs. 200 pkt/s needed for 8 kHz), causing ~5 ms underrun silence gaps every 15 ms and poor real-time dictation. Firmware rejects 16 kHz (<code>0C FF 02</code>) and omits <code>AUDIO_SYNC</code> (DC blocker enabled). <strong>Not recommended for macOS voice</strong>.</td>
@@ -261,8 +261,8 @@
         </div>
         <ul class="device-specs">
           <li><strong>19 native seized buttons</strong>: D-pad, OK, Back, Home, Input, Bookmark, Settings, TV, Mute, Channel±, Power, and the four bottom app buttons (<code>0x0077</code>–<code>0x007A</code>) are seized exclusively through <code>Remote Buddy HID Helper</code>.</li>
-          <li><strong>Opt-in Volume± recovery</strong>: Some firmware revisions (such as V1) emit 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code> (declared as 6-byte Keyboard), so macOS <code>BTLEServer</code> drops them. Enable Bluetooth log recovery and install the bundled <code>.mobileconfig</code> to restore Volume±.</li>
-          <li><strong>No double-fire &amp; vendor GATT</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire; Remote Buddy also subscribes to <code>D343BFC0</code> / <code>D343BFC5</code> for TV-control notifications.</li>
+          <li><strong>Native GATT Volume± &amp; opt-in log fallback</strong>: On V1 (<code>B21</code>), <code>volume_up</code> / <code>volume_down</code> (along with <code>mute</code> / <code>input</code>) arrive natively via the public CoreBluetooth vendor GATT service <code>D343BFC0</code> / <code>D343BFC5</code> without requiring <code>.mobileconfig</code>. For batches that omit <code>D343BFC5</code> and emit 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code>, opt-in Bluetooth log recovery with the bundled <code>.mobileconfig</code> remains available as a fallback.</li>
+          <li><strong>No double-fire &amp; mirrored-release cleanup</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire. On Google TV G10, releasing a key over <code>D343BFC5</code> GATT also clears any mirrored IOHID hold for the same usage so <code>B21</code>'s dual-channel <code>mute</code> quirk cannot stay stuck or trigger a false long press.</li>
         </ul>
       </article>
 

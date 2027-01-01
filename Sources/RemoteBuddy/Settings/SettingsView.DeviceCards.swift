@@ -260,6 +260,7 @@ private struct RemotePhotoPreviewButton: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Image(nsImage: photo)
+                    .interpolation(.high)
                     .resizable()
                     .scaledToFit()
                     .accessibilityLabel(name)

@@ -61,6 +61,8 @@ struct SettingsBackup: Codable, Equatable {
     enum Kind: String, Codable {
         case phrases, mappings
 
+        var version: Int { self == .mappings ? 2 : 1 }
+
         var discussionCategory: String {
             switch self {
             case .phrases: "常用语分享"
@@ -133,7 +135,7 @@ struct SettingsBackup: Codable, Equatable {
         struct Header: Decodable { let version: Int; let kind: Kind; let platform: String }
         let decoder = JSONDecoder()
         let header = try decoder.decode(Header.self, from: data)
-        guard header.version == 1 else { throw BackupError.version }
+        guard header.version == header.kind.version else { throw BackupError.version }
         guard header.kind == kind else { throw BackupError.kind }
         guard kind == .phrases || header.platform == "macOS" else { throw BackupError.platform }
         let backup = try decoder.decode(Self.self, from: data)
@@ -166,7 +168,7 @@ struct SettingsBackup: Codable, Equatable {
     }
 
     func validate(target: RemoteModel) throws {
-        guard version == 1 else { throw BackupError.version }
+        guard version == kind.version else { throw BackupError.version }
         guard target.acceptsBackup(from: model), !layout.isEmpty,
               layout.sorted() == Self.keys(kind, target), layout.sorted() == Self.keys(kind, model)
         else { throw BackupError.layout }
@@ -178,7 +180,7 @@ struct SettingsBackup: Codable, Equatable {
             guard platform == "macOS" else { throw BackupError.platform }
             guard let scopes, !scopes.isEmpty, phrases == nil, Set(scopes.map(\.id)).count == scopes.count
             else { throw BackupError.invalid }
-            for scope in scopes { try scope.validate(keys: Set(layout)) }
+            for scope in scopes { try scope.validate(keys: Set(layout), model: target) }
         }
     }
 }

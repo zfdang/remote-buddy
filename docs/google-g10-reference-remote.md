@@ -33,7 +33,7 @@
 | 标准外壳配色 | Rock Candy（浅灰白）、Dark Anthracite（深炭灰） |
 | 机身尺寸 | **140.2 × 38 × 17 mm** |
 | 全球射频认证 | USA、Europe、South Korea、Mexico、Japan、New Zealand、Australia、South Africa、Canada、India、Brazil |
-| Remote Buddy 支持 | **已支持 V1 批次**（Ohsung `0957:0006` / `B21`，见第 3 节；其他厂家批次需实机探测） |
+| Remote Buddy 支持 | **已支持**（按硬件批次验证，详见第 3 节） |
 
 ### 外观配色与官方尺寸图
 
@@ -41,7 +41,7 @@
 | --- | --- |
 | ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
 
-> **重要命名区分**：**Google TV G10**（当前已验证 V1 批次为 Ohsung `0957:0006` / 蓝牙名 `B21`）是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（`620A:0407` / 蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
+> **重要命名区分**：**Google TV G10** 是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
 
 ## 2. 已知采用厂商与零售产品
 
@@ -69,7 +69,7 @@ G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android T
 
 ## 3. 已验证支持的硬件版本（Issue #624）
 
-> **关于 `0957:0006` 与 `B21` 的适用范围**：`0x0957` 是代工厂 Ohsung Electronics 的 Bluetooth SIG Company ID，而 PID `0x0006` 和蓝牙广播名 `B21` 仅对应当前已验证的 Botech 白色 OEM 批次（电池仓贴纸 `BOT-V1White.4039`），并非所有 Google TV G10 公版遥控器固定值。其他采用方（如 MECOOL 批次常见 `RemoteG10` 与 `0957:0008` / `0957:000a`，Walmart onn. 批次常见 `onn. Remote` 等）可能具有不同的 PID、VID 或蓝牙名，需通过 **New Remote Probe** 提交实机日志验证后再放行适配。
+> **批次差异说明**：`0x0957` 为代工厂 Ohsung Electronics 的 Bluetooth SIG Company ID，PID 与蓝牙广播名随 OEM 批次而异；未在下列记录中的批次需通过 **New Remote Probe** 提交实机日志验证后再放行适配。
 
 ### BLE / DIS 身份与 GATT 服务
 

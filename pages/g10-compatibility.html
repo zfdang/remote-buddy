@@ -39,7 +39,7 @@
     </div>
 
     <div class="download-note">
-      <strong>型号命名区分（选购必看）：</strong>本页介绍的是 <strong>Google TV G10 公版遥控器</strong>（当前已验证 V1 批次为 Ohsung 代工 <code>0957:0006</code> / 蓝牙名 <code>B21</code>；不同品牌定制批次的 PID 与蓝牙名可能不同，如 <code>RemoteG10</code> / <code>0957:0008</code> 等），并非带 6 轴陀螺仪与背光的第三方飞鼠遥控器 <strong>G10S Pro BT</strong>（<code>620A:0407</code> / 蓝牙名 <code>G10_REMOTE</code>）。两者硬件方案、按键布局与协议均不相同。
+      <strong>型号命名区分（选购必看）：</strong>本页介绍的是 <strong>Google TV G10 公版遥控器</strong>，并非带 6 轴陀螺仪与背光的第三方飞鼠遥控器 <strong>G10S Pro BT</strong>（蓝牙名 <code>G10_REMOTE</code>）。两者硬件方案、按键布局与协议均不相同。
     </div>
 
     <div class="devices-grid">
@@ -73,7 +73,7 @@
         <ul class="device-specs">
           <li><strong>定位与按键</strong>：面向电视棒与紧凑型流媒体盒子，共 <strong>22 键</strong>（21 个正面普通键 + 1 个语音键）。</li>
           <li><strong>核心硬件与固件</strong>：Google 指定的 <strong>Telink 8271</strong> 蓝牙芯片与 Google 联合 Telink 开发的认证固件。</li>
-          <li><strong>外观与认证</strong>：提供 Rock Candy（浅灰白）/ Dark Anthracite（深炭灰）双标准配色（机身尺寸 <strong>140.2 × 38 × 17 mm</strong>），两节 AAA 电池供电（已测 V1 样机），覆盖美国、欧洲、韩国、墨西哥、日本、新西兰、澳大利亚、南非、加拿大、印度、巴西等射频认证。</li>
+          <li><strong>外观与认证</strong>：提供 Rock Candy（浅灰白）/ Dark Anthracite（深炭灰）双标准配色（机身尺寸 <strong>140.2 × 38 × 17 mm</strong>），两节 AAA 电池供电，覆盖美国、欧洲、韩国、墨西哥、日本、新西兰、澳大利亚、南非、加拿大、印度、巴西等射频认证。</li>
         </ul>
       </article>
     </div>
@@ -110,9 +110,6 @@
     <p class="lead-sub">G10 并非某一家品牌的专属遥控器。不同 OEM 通常会定制底部 4 颗快捷应用键的丝印，但沿用一致的外形与 HID 键值（<code>0x0077</code>–<code>0x007A</code>）。</p>
 
     <article class="device-card">
-      <div class="device-media">
-        <img src="assets/devices/google-tv-g10.png" alt="Google TV G10 公版遥控器正面外观图" width="211" height="775" loading="lazy">
-      </div>
       <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="adopters-title">
         <table class="devices-table">
           <thead>
@@ -178,7 +175,7 @@
 
   <section class="compare-section" id="batches" aria-labelledby="batches-title">
     <h2 id="batches-title">已支持硬件版本实测汇总</h2>
-    <p class="lead-sub">与 G9N9N 一样，我们按「硬件上报字段 + macOS 系统检测特征（IOHID 注册与 BTLEServer 报文格式）」唯一追踪每个已验证支持的 G10 批次。其中 <code>0x0957</code> 为 Ohsung Electronics 的 Bluetooth SIG Company ID，而 PID（<code>0x0006</code>）与蓝牙广播名（<code>B21</code>）仅代表当前已验证的 V1 OEM 批次（<code>BOT-V1White.4039</code>），并非所有 G10 品牌通用；Remote Buddy 目前仅精确匹配已验证批次（<code>0957:0006</code> / <code>B21</code>），其他厂家批次需提交 <strong>New Remote Probe</strong> 日志验证后再补充支持。</p>
+    <p class="lead-sub">不同 OEM / 品牌定制的 G10 遥控器，其 <code>VID:PID</code>、蓝牙广播名与固件报文可能各不相同。下表按硬件上报字段与 macOS 系统检测特征逐一记录已验证支持的批次；未在表中的批次请先提交 <strong>New Remote Probe</strong> 日志验证后再补充支持。</p>
 
     <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="batches-title">
       <table class="devices-table">
@@ -213,31 +210,48 @@
       </table>
     </div>
 
-    <h3 class="comparison-subtitle">电池仓实拍：快速辨别硬件版本</h3>
-    <article class="device-card is-wide">
-      <div class="device-media">
-        <a href="assets/devices/g10-battery-bay.jpg" target="_blank" rel="noopener" aria-label="打开 Google TV G10 V1 样机电池仓实拍大图（新标签页）">
-          <img src="assets/devices/g10-battery-bay.jpg" alt="Google TV G10 V1 样机电池仓实拍：两节 AAA 电池位、绿色 PCB（BATTERY 丝印与 5 个测试焊盘）及内部贴纸 BOT-V1White.4039 / H42309010081" width="1080" height="1200" loading="lazy">
-        </a>
-      </div>
-      <div class="device-card-body">
+    <h3 class="comparison-subtitle">V1 实测样机外观与电池仓（快速辨别硬件版本）</h3>
+    <div class="devices-grid">
+      <article class="device-card">
         <div class="device-card-head">
           <div>
-            <h3>V1 样机电池仓实拍（<code>0957:0006</code> / <code>B21</code>）</h3>
-            <span class="device-model-code">贴纸标识：<code>BOT-V1White.4039</code> / <code>H42309010081</code></span>
+            <h3>V1 正面外观</h3>
+            <span class="device-model-code">实测样机正面键位与丝印</span>
           </div>
           <span class="device-status is-supported">已验证 V1</span>
         </div>
+        <div class="device-media">
+          <a href="assets/devices/google-tv-g10.png" target="_blank" rel="noopener" aria-label="打开 Google TV G10 V1 样机正面外观大图（新标签页）">
+            <img src="assets/devices/google-tv-g10.png" alt="Google TV G10 V1 样机正面外观图（底部四键为 YouTube、Netflix、Prime Video、Google Play）" width="211" height="775" loading="lazy">
+          </a>
+        </div>
         <ul class="device-specs">
-          <li><strong>快速辨别批次</strong>：打开电池仓观察内部标签与 PCB 特征，是在配对读取固件前快速区分 G10 硬件版本与 OEM 批次的便捷手段。</li>
-          <li><strong>V1 实拍特征（<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/624">#624</a>）</strong>：使用<strong>两节 AAA 电池</strong>供电，绿色 PCB 印有 <code>BATTERY</code> 丝印与 5 个居中测试焊盘，仓内贴纸为 <code>BOT-V1White.4039</code> / <code>H42309010081</code>（Botech 白色 OEM 批次）。</li>
-          <li><strong>提交新批次建议</strong>：如通过 <strong>New Remote Probe</strong> 向 GitHub Issues 反馈其他 G10 兼容批次，建议一并附上清晰的电池仓照片，便于对照建档。</li>
+          <li><strong>V1 丝印特征</strong>：底部 4 颗快捷应用键丝印为 YouTube、Netflix、Prime Video 与 Google Play；其他品牌/OEM 定制批次的丝印可能不同，仅供参考当前已验证 V1 样机。</li>
         </ul>
-      </div>
-    </article>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>V1 电池仓实拍</h3>
+            <span class="device-model-code">贴纸：<code>BOT-V1White.4039</code> / <code>H42309010081</code></span>
+          </div>
+          <span class="device-status is-supported">已验证 V1</span>
+        </div>
+        <div class="device-media">
+          <a href="assets/devices/g10-battery-bay.jpg" target="_blank" rel="noopener" aria-label="打开 Google TV G10 V1 样机电池仓实拍大图（新标签页）">
+            <img src="assets/devices/g10-battery-bay.jpg" alt="Google TV G10 V1 样机电池仓实拍：两节 AAA 电池位、绿色 PCB（BATTERY 丝印与 5 个测试焊盘）及内部贴纸 BOT-V1White.4039 / H42309010081" width="1080" height="1200" loading="lazy">
+          </a>
+        </div>
+        <ul class="device-specs">
+          <li><strong>快速辨别批次</strong>：打开电池仓观察供电位（两节 AAA）、绿色 PCB（<code>BATTERY</code> 丝印与 5 个居中测试焊盘）及仓内贴纸，是在配对前快速区分硬件版本与 OEM 批次的便捷手段（V1 对应 Botech 白色批次）。</li>
+          <li><strong>提交新批次建议</strong>：通过 <strong>New Remote Probe</strong> 向 GitHub Issues 反馈其他 G10 批次时，建议一并附上清晰的电池仓照片，便于对照建档。</li>
+        </ul>
+      </article>
+    </div>
 
     <div class="download-note">
-      <strong>已验证样机购买参考：</strong><code>0957:0006</code> / <code>B21</code>（<code>1836_HRM2302_230728X</code>）：<a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">天猫商品页</a>（卖家批次可能变动，收货后请在 App「设置 &gt; 遥控器连接 &gt; 硬件信息」核对 <code>VID:PID</code> 与固件号）。
+      <strong>已验证 V1 样机购买参考：</strong><a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">天猫商品页</a>（卖家批次可能变动，收货后请对照上表与电池仓照片核对）。
     </div>
 
     <div class="download-note">
@@ -260,7 +274,7 @@
         </div>
         <ul class="device-specs">
           <li><strong>19 键原生独占</strong>：方向、OK、返回、主页、信源、书签、设置、TV、静音、频道±、电源以及 4 颗底部快捷应用键（<code>0x0077</code>–<code>0x007A</code>）通过 <code>Remote Buddy HID Helper</code> 独占打开并拦截系统快捷键。</li>
-          <li><strong>音量±键可选恢复</strong>：固件 <code>1836_HRM2302_230728X</code> 将音量±作为 3 字节载荷（<code>80 00 00</code> / <code>81 00 00</code>，松开 <code>00 00 00</code>）发往声明为 6 字节 Keyboard 的 <code>Report ID 2</code>，会被 macOS <code>BTLEServer</code> 丢弃。用户主动开启「蓝牙日志全键兼容」并安装内置 <code>.mobileconfig</code> 后即可恢复。</li>
+          <li><strong>音量±键可选恢复</strong>：部分固件（如 V1）将音量±作为 3 字节载荷（<code>80 00 00</code> / <code>81 00 00</code>，松开 <code>00 00 00</code>）发往声明为 6 字节 Keyboard 的 <code>Report ID 2</code>，会被 macOS <code>BTLEServer</code> 丢弃。用户主动开启「蓝牙日志全键兼容」并安装内置 <code>.mobileconfig</code> 后即可恢复。</li>
           <li><strong>防双触发与厂商 GATT</strong>：<code>Report ID 1</code> 被严格排除在日志恢复路径之外，确保原生按键绝不重复触发；同时订阅 <code>D343BFC0</code> / <code>D343BFC5</code> 厂商服务以兼容电视端 CEC/IR 键。</li>
         </ul>
       </article>

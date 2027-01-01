@@ -154,7 +154,7 @@
       <article class="buying-card">
         <h3>Google TV G10：21 键官方公版方案</h3>
         <p>Google 联合 TW Electronics、Ohsung 与 Telink 推出的 22 键参考设计（常见于 onn.、MECOOL、Anker Nebula 等设备），支持<strong>智能切换 + 按住说话</strong>，正面多达 21 颗可映射按键，机身尺寸 140.2 × 38 × 17 mm，按键布局规整。</p>
-        <p>已测 <code>0957:0006</code> / <code>B21</code> 批次使用两节 AAA 电池，19 键通过 HID Helper 原生独占，音量±键可通过可选蓝牙日志描述文件恢复；详见 <a class="text-link" href="g10-compatibility.html">G10 规格与兼容表</a>。</p>
+        <p>使用两节 AAA 电池；不同品牌批次的硬件标识与按键恢复方式可能存在差异，已验证批次与电池仓辨别指南详见 <a class="text-link" href="g10-compatibility.html#batches">G10 规格与兼容表</a>。</p>
       </article>
       <article class="buying-card">
         <h3>G10S Pro BT：国内外通吃，16 键背光与飞鼠</h3>
@@ -220,10 +220,9 @@
         <img src="assets/devices/g10-in-hand.jpg" alt="项目实拍：单手握持 Google TV G10 公版遥控器" width="1080" height="1440" loading="lazy">
       </div>
       <ul class="device-specs">
-        <li><strong>公版生态与型号区分</strong>：Google 联合 TW Electronics、Ohsung Electronics 与 Telink 推出的 22 键标准化参考设计，广泛应用于 onn.、MECOOL、Anker Nebula、Youin、Dish TV、YAY、Botech 等设备。注意与第三方飞鼠遥控器 <strong>G10S Pro BT</strong>（<code>620A:0407</code> / <code>G10_REMOTE</code>）区分。</li>
-        <li><strong>供电与版本辨别</strong>：两节 AAA 电池供电；打开电池仓查看内部贴纸（如已验证 V1 样机的 <code>BOT-V1White.4039</code>）是快速区分硬件批次的便捷手段。注意不同品牌定制批次的 PID（如 <code>0957:0008</code> / <code>0957:000a</code>）与蓝牙名（如 <code>RemoteG10</code>、<code>onn. Remote</code>）可能不同，详见 <a class="text-link" href="g10-compatibility.html#batches">G10 硬件版本与电池仓实拍</a>。</li>
-        <li><strong>21 键映射与音量±恢复</strong>：19 颗正面按键通过 <code>Remote Buddy HID Helper</code> 独占打开并拦截系统快捷键；实测固件 <code>1836_HRM2302_230728X</code> 将 3 字节音量±报文错发至 <code>Report ID 2</code>，开启可选蓝牙日志恢复并安装 <code>.mobileconfig</code> 后可恢复音量±键（<code>Report ID 1</code> 严格隔离不重复触发）。</li>
-        <li><strong>ATVV v1.0 语音</strong>：8 kHz IMA-ADPCM、20 字节 <code>raw_adpcm</code> 帧，原生支持按住说话与智能切换（默认）。</li>
+        <li><strong>公版生态与型号区分</strong>：Google 联合 TW Electronics、Ohsung Electronics 与 Telink 推出的 22 键参考设计，使用两节 AAA 电池，广泛应用于 onn.、MECOOL、Anker Nebula 等设备。注意与第三方飞鼠遥控器 <strong>G10S Pro BT</strong>（蓝牙名 <code>G10_REMOTE</code>）区分。</li>
+        <li><strong>21 键映射与批次差异</strong>：正面 21 键可映射（19 键通过 <code>Remote Buddy HID Helper</code> 独占，部分批次的音量±键可经可选 <code>.mobileconfig</code> 蓝牙日志恢复）；不同品牌批次的蓝牙名、VID:PID 与电池仓贴纸可能不同，详见 <a class="text-link" href="g10-compatibility.html#batches">G10 兼容版本与电池仓实拍</a>。</li>
+        <li><strong>ATVV v1.0 语音</strong>：原生支持智能切换（默认）与按住说话两种模式。</li>
       </ul>
       <div class="download-actions">
         <a class="button secondary" href="g10-compatibility.html">G10 规格与兼容表</a>

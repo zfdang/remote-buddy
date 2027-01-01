@@ -39,7 +39,7 @@
     </div>
 
     <div class="download-note">
-      <strong>Do not confuse these two remotes:</strong> This page covers the <strong>Google TV G10 Reference Remote</strong> (verified V1 batch: Ohsung <code>0957:0006</code> / BLE name <code>B21</code>; other OEM batches may use different PIDs and BLE names such as <code>RemoteG10</code> / <code>0957:0008</code>), not the third-party <strong>G10S Pro BT</strong> air-mouse remote (<code>620A:0407</code> / BLE name <code>G10_REMOTE</code>). They have completely different hardware, layouts, and protocols.
+      <strong>Do not confuse these two remotes:</strong> This page covers the <strong>Google TV G10 Reference Remote</strong>, not the third-party <strong>G10S Pro BT</strong> air-mouse remote (BLE name <code>G10_REMOTE</code>). They have completely different hardware, layouts, and protocols.
     </div>
 
     <div class="devices-grid">
@@ -73,7 +73,7 @@
         <ul class="device-specs">
           <li><strong>Form factor &amp; keys</strong>: Compact remote for streaming dongles and boxes with <strong>22 keys</strong> (21 front buttons + 1 Voice key).</li>
           <li><strong>Chipset &amp; firmware</strong>: Google-specified <strong>Telink 8271</strong> chipset with certified Google firmware developed with Telink Semiconductor.</li>
-          <li><strong>Colours &amp; approvals</strong>: Rock Candy and Dark Anthracite case colours (dimensions <strong>140.2 × 38 × 17 mm</strong>), 2× AAA batteries (verified V1 sample), with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
+          <li><strong>Colours &amp; approvals</strong>: Rock Candy and Dark Anthracite case colours (dimensions <strong>140.2 × 38 × 17 mm</strong>), 2× AAA batteries, with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
         </ul>
       </article>
     </div>
@@ -110,9 +110,6 @@
     <p class="lead-sub">G10 is not exclusive to a single brand. OEMs commonly customize the bottom four app shortcut labels while preserving the same shell and Consumer HID usages (<code>0x0077</code>–<code>0x007A</code>).</p>
 
     <article class="device-card">
-      <div class="device-media">
-        <img src="assets/devices/google-tv-g10.png" alt="Front view of the Google TV G10 Reference Remote" width="211" height="775" loading="lazy">
-      </div>
       <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="adopters-title">
         <table class="devices-table">
           <thead>
@@ -178,7 +175,7 @@
 
   <section class="compare-section" id="batches" aria-labelledby="batches-title">
     <h2 id="batches-title">Supported Hardware Test Matrix</h2>
-    <p class="lead-sub">Like G9N9N, each verified G10 variant is tracked by combining device-reported identity fields with macOS runtime signatures (IOHID registration and BTLEServer report format). Note that <code>0x0957</code> is Ohsung Electronics' Bluetooth SIG Company ID, while PID <code>0x0006</code> and BLE name <code>B21</code> belong to this verified V1 OEM batch (<code>BOT-V1White.4039</code>) rather than every G10 remote; Remote Buddy currently matches verified batches (<code>0957:0006</code> / <code>B21</code>) and adds other OEM batches after reviewing <strong>New Remote Probe</strong> logs.</p>
+    <p class="lead-sub">OEM-branded G10 remotes can ship with different <code>VID:PID</code> values, Bluetooth names, and firmware report formats. The matrix below tracks each verified batch by its reported identity and macOS runtime signature; unlisted batches require a <strong>New Remote Probe</strong> log before support is added.</p>
 
     <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="batches-title">
       <table class="devices-table">
@@ -213,31 +210,48 @@
       </table>
     </div>
 
-    <h3 class="comparison-subtitle">Battery-bay photo: quick hardware revision check</h3>
-    <article class="device-card is-wide">
-      <div class="device-media">
-        <a href="assets/devices/g10-battery-bay.jpg" target="_blank" rel="noopener" aria-label="Open full-size photo of the Google TV G10 V1 sample battery bay (new tab)">
-          <img src="assets/devices/g10-battery-bay.jpg" alt="Google TV G10 V1 sample battery bay showing 2× AAA slots, green PCB marked BATTERY with 5 test pads, and sticker BOT-V1White.4039 / H42309010081" width="1080" height="1200" loading="lazy">
-        </a>
-      </div>
-      <div class="device-card-body">
+    <h3 class="comparison-subtitle">V1 Verified Sample: Front View &amp; Battery Bay</h3>
+    <div class="devices-grid">
+      <article class="device-card">
         <div class="device-card-head">
           <div>
-            <h3>V1 Sample Battery Bay (<code>0957:0006</code> / <code>B21</code>)</h3>
+            <h3>V1 Front View</h3>
+            <span class="device-model-code">Tested sample layout &amp; shortcut labels</span>
+          </div>
+          <span class="device-status is-supported">Verified V1</span>
+        </div>
+        <div class="device-media">
+          <a href="assets/devices/google-tv-g10.png" target="_blank" rel="noopener" aria-label="Open full-size front view of the Google TV G10 V1 sample (new tab)">
+            <img src="assets/devices/google-tv-g10.png" alt="Front view of the Google TV G10 V1 sample (bottom four app buttons: YouTube, Netflix, Prime Video, Google Play)" width="211" height="775" loading="lazy">
+          </a>
+        </div>
+        <ul class="device-specs">
+          <li><strong>V1 label layout</strong>: The bottom four shortcut buttons are printed as YouTube, Netflix, Prime Video, and Google Play. Other OEM batches may customize these labels, so this image represents only the verified V1 sample.</li>
+        </ul>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>V1 Battery Bay</h3>
             <span class="device-model-code">Sticker: <code>BOT-V1White.4039</code> / <code>H42309010081</code></span>
           </div>
           <span class="device-status is-supported">Verified V1</span>
         </div>
+        <div class="device-media">
+          <a href="assets/devices/g10-battery-bay.jpg" target="_blank" rel="noopener" aria-label="Open full-size photo of the Google TV G10 V1 sample battery bay (new tab)">
+            <img src="assets/devices/g10-battery-bay.jpg" alt="Google TV G10 V1 sample battery bay showing 2× AAA slots, green PCB marked BATTERY with 5 test pads, and sticker BOT-V1White.4039 / H42309010081" width="1080" height="1200" loading="lazy">
+          </a>
+        </div>
         <ul class="device-specs">
-          <li><strong>Quick batch check</strong>: Opening the battery cover to inspect the internal label and PCB layout is a convenient visual way to distinguish G10 hardware batches and OEM revisions before pairing.</li>
-          <li><strong>Verified V1 traits (<a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/624">#624</a>)</strong>: Powered by <strong>2× AAA batteries</strong>, featuring a green PCB marked <code>BATTERY</code> with 5 center test pads and an internal sticker reading <code>BOT-V1White.4039</code> / <code>H42309010081</code> (Botech white OEM batch).</li>
-          <li><strong>Reporting new batches</strong>: When submitting a <strong>New Remote Probe</strong> log on GitHub Issues for another G10 variant, attaching a clear battery-bay photo helps catalogue hardware revisions accurately.</li>
+          <li><strong>Quick batch check</strong>: Opening the battery cover to inspect the 2× AAA bay, green PCB (<code>BATTERY</code> silkscreen with 5 center test pads), and internal sticker is a quick visual way to tell hardware revisions apart before pairing (V1 corresponds to the Botech white OEM batch).</li>
+          <li><strong>Reporting new batches</strong>: When submitting a <strong>New Remote Probe</strong> log on GitHub Issues for another G10 variant, attach a clear battery-bay photo to help catalogue it.</li>
         </ul>
-      </div>
-    </article>
+      </article>
+    </div>
 
     <div class="download-note">
-      <strong>Verified sample purchase link:</strong> <code>0957:0006</code> / <code>B21</code> (<code>1836_HRM2302_230728X</code>): <a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a> (seller batches can change; verify <code>VID:PID</code> and firmware revision in <strong>Settings &gt; Connection &gt; Hardware Info</strong> after delivery).
+      <strong>Verified V1 sample purchase link:</strong> <a class="text-link" href="https://detail.tmall.com/item.htm?id=956305447521">Tmall Listing</a> (seller batches can change; check against the matrix and battery-bay photo above after delivery).
     </div>
 
     <div class="download-note">
@@ -260,7 +274,7 @@
         </div>
         <ul class="device-specs">
           <li><strong>19 native seized buttons</strong>: D-pad, OK, Back, Home, Input, Bookmark, Settings, TV, Mute, Channel±, Power, and the four bottom app buttons (<code>0x0077</code>–<code>0x007A</code>) are seized exclusively through <code>Remote Buddy HID Helper</code>.</li>
-          <li><strong>Opt-in Volume± recovery</strong>: Firmware <code>1836_HRM2302_230728X</code> emits 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code> (declared as 6-byte Keyboard), so macOS <code>BTLEServer</code> drops them. Enable Bluetooth log recovery and install the bundled <code>.mobileconfig</code> to restore Volume±.</li>
+          <li><strong>Opt-in Volume± recovery</strong>: Some firmware revisions (such as V1) emit 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code> (declared as 6-byte Keyboard), so macOS <code>BTLEServer</code> drops them. Enable Bluetooth log recovery and install the bundled <code>.mobileconfig</code> to restore Volume±.</li>
           <li><strong>No double-fire &amp; vendor GATT</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire; Remote Buddy also subscribes to <code>D343BFC0</code> / <code>D343BFC5</code> for TV-control notifications.</li>
         </ul>
       </article>

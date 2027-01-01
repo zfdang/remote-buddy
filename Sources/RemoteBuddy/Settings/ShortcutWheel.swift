@@ -168,6 +168,9 @@ extension SettingsView {
             .accessibilityIdentifier("mapping.back")
 
             PageHeader(title: localization.text("wheel.edit"))
+            Text(localization.text("wheel.scope"))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
 
             Spacer(minLength: 0)
 

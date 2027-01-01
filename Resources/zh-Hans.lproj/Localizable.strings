@@ -1738,6 +1738,7 @@
 "mapping.filter.commonPhrases" = "文本与面板";
 "wheel.title" = "快捷轮盘";
 "wheel.hint" = "返回键取消";
+"wheel.scope" = "适用于该遥控器的所有应用";
 "wheel.edit" = "编辑快捷轮盘";
 "mapping.filter.applications" = "打开应用";
 "mapping.filter.links" = "打开网址 / URL";

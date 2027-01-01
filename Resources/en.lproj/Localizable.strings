@@ -1736,6 +1736,7 @@
 "mapping.filter.commonPhrases" = "Text & Panels";
 "wheel.title" = "Shortcut Wheel";
 "wheel.hint" = "Back to cancel";
+"wheel.scope" = "All apps on this remote";
 "wheel.edit" = "Edit Shortcut Wheel";
 "mapping.filter.applications" = "Open App";
 "mapping.filter.links" = "Open URL";

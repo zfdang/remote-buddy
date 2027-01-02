@@ -28,6 +28,9 @@ extension KeyboardInjector {
         // Voice / dictate / attach / model / overflow controls visible on empty drafts (e.g. Claude)
         "语音输入", "voice input", "use voice mode", "dictate", "听写",
         "add files", "添加文件", "attach", "附件",
+    ]
+
+    private static let genericComposerAuxiliaryLabels = [
         "select model", "model", "more actions", "更多操作",
     ]
 
@@ -82,12 +85,11 @@ extension KeyboardInjector {
         return true
     }
 
-    static func genericChatComposerControlsMatch(_ labels: [String], buttonCount: Int) -> Bool {
-        guard buttonCount >= 2 else { return false }
+    private static func controlMatches(_ labels: [String], actions: [String]) -> Bool {
         let normalized = labels.map(normalizedComposerLabel)
         return normalized.contains { label in
             guard !label.isEmpty else { return false }
-            return genericComposerActionLabels.contains { action in
+            return actions.contains { action in
                 label == action ||
                     label.hasPrefix(action + " ") ||
                     label.hasPrefix(action + ":") ||
@@ -127,8 +129,8 @@ extension KeyboardInjector {
         controlLabels: (Element) -> [String]
     ) -> Bool {
         var pending: [(Element, Int)] = [(root, 0)]
-        var labels: [String] = []
-        var buttonCount = 0
+        var matchingButtons = 0
+        var hasAction = false
         var editors = 0
         var budget = AccessibilityTraversalBudget(maximumNodes: 96, maximumDuration: 0.15)
         while let (element, depth) = pending.popLast() {
@@ -136,8 +138,14 @@ extension KeyboardInjector {
             let currentRole = role(element)
             if currentRole == "AXTextArea" { editors += 1 }
             if currentRole == "AXButton" || currentRole == "AXPopUpButton" {
-                buttonCount += 1
-                labels += controlLabels(element)
+                // An identifier and a title on one button are only one piece of evidence.
+                let labels = controlLabels(element)
+                if controlMatches(labels, actions: genericComposerActionLabels) {
+                    hasAction = true
+                    matchingButtons += 1
+                } else if controlMatches(labels, actions: genericComposerAuxiliaryLabels) {
+                    matchingButtons += 1
+                }
             }
             if depth == 0 || ["AXGroup", "AXToolbar"].contains(currentRole) {
                 let nested = children(element)
@@ -145,7 +153,7 @@ extension KeyboardInjector {
                 pending += nested.map { ($0, depth + 1) }
             }
         }
-        return editors == 1 && genericChatComposerControlsMatch(labels, buttonCount: buttonCount)
+        return editors == 1 && hasAction && matchingButtons >= 2
     }
 
     static func pollAccessibilityFocus(

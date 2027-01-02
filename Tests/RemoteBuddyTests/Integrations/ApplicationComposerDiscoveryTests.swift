@@ -647,6 +647,22 @@ extension ApplicationIntegrationTests {
         #expect(!KeyboardInjector.workBuddyComposerControlsMatch(["取消", "更多操作", "语音输入"]))
     }
 
+    @Test func genericControlsRequireTwoRelevantButtonsAndCannotBypassWorkBuddyVerification() {
+        func matches(_ first: [String], _ second: [String]) -> Bool {
+            KeyboardInjector.genericChatComposerGroupMatches(
+                0, role: { ["AXGroup", "AXTextArea", "AXButton", "AXButton"][$0] },
+                children: { $0 == 0 ? [1, 2, 3] : [] },
+                controlLabels: { $0 == 2 ? first : second }
+            )
+        }
+        #expect(!matches(["More actions"], ["Close"]))
+        #expect(!matches(["Model: Sonnet"], ["More actions"]))
+        #expect(!matches(["Send", "send-message"], ["Close"]))
+        #expect(matches(["Send"], ["More actions"]))
+        let partial = candidate(composerControls: matches(["发送"], ["更多操作"]))
+        #expect(KeyboardInjector.integratedComposerClickPoint(partial, integration: .workBuddy, windowFrame: window) == nil)
+    }
+
     @Test func workBuddyUnlabeledComposerUsesOnlyItsSurroundingControls() {
         let roles = [0: "AXGroup", 1: "AXTextArea", 2: "AXPopUpButton", 3: "AXGroup", 4: "AXButton", 5: "AXButton", 6: "AXStaticText"]
         let tree = [0: [1, 2, 3, 6], 1: [99], 3: [4, 5]]

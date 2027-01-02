@@ -15,7 +15,6 @@ enum WorkBuddyIntegration {
         focus: ComposerFocusProfile(
             verifiedControl: .workBuddyComposer,
             verifiedOnly: true,
-            supportsGenericControls: true,
             layoutPolicy: .chatComposer
         ),
         defaultNativeVoice: AppNativeVoicePreset(

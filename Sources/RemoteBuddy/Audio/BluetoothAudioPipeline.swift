@@ -16,6 +16,11 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
     private var pendingBytes = 0
     private var pendingStreamEvents = 0
     private var fragmentBytes = 0
+    // Queue-confined, like the decoder: one line per stream for silently discarded stale syncs,
+    // and a bounded budget of zero-sync evaluation verdicts (#642).
+    private var loggedStaleSync = false
+    private var zeroSyncEvaluationLogBudget = 8
+    private var loggedEvaluations = 0
 
     init(queue: DispatchQueue = DispatchQueue(label: "RemoteBuddy.bluetoothAudio", qos: .userInitiated),
          maximumPendingBytes: Int = 16_000,
@@ -43,6 +48,9 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         queue.async { [self] in
             guard isCurrent(token) else { return }
             decoder.beginStream()
+            loggedStaleSync = false
+            zeroSyncEvaluationLogBudget = 8
+            loggedEvaluations = 0
             deliver { [self] in
                 guard finishStreamEvent(token) else { return }
                 onStart()
@@ -106,6 +114,9 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         }
         queue.async { [self] in
             if peripheral { decoder.resetPeripheral() } else { decoder.reset() }
+            loggedStaleSync = false
+            zeroSyncEvaluationLogBudget = 8
+            loggedEvaluations = 0
         }
     }
 
@@ -119,15 +130,24 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         queue.async { [self] in
             guard isCurrent(token) else { return }
             let previousIgnored = decoder.ignoredContiguousZeroSyncCount
-            _ = decoder.synchronize(
+            let wasPendingEvaluation = decoder.hasPendingZeroSyncEvaluation
+            let applied = decoder.synchronize(
                 predictor: predictor,
                 stepIndex: stepIndex,
                 frameNumber: frameNumber,
                 ignoreContiguousZeroSync: ignoreContiguousZeroSync
             )
+            let parkedEvaluation = !wasPendingEvaluation && decoder.hasPendingZeroSyncEvaluation
             if previousIgnored == 0 && decoder.ignoredContiguousZeroSyncCount == 1 {
                 AppLogger.shared.write(
                     "ATVV AUDIO_SYNC ignored_contiguous_zero frame=\(frameNumber ?? 0) action=preserve_adpcm_state"
+                )
+            } else if !applied, !parkedEvaluation, decoder.ignoredContiguousZeroSyncCount == previousIgnored, !loggedStaleSync {
+                // Stale zero sync for an already-delivered frame; discarded without a counter (#642).
+                loggedStaleSync = true
+                AppLogger.shared.write(
+                    "ATVV AUDIO_SYNC discarded_stale frame=\(frameNumber ?? 0) predictor=\(predictor) " +
+                        "step=\(stepIndex) action=preserve_adpcm_state"
                 )
             }
         }
@@ -141,6 +161,7 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
         frameFormat: ATVVFrameFormat? = nil,
         gainDB: Double,
         removeDC: Bool = false,
+        ignoreContiguousZeroSync: Bool = false,
         onDecoded: @escaping @MainActor @Sendable ([Int16]) -> Void
     ) -> Bool {
         guard !data.isEmpty else { return true }
@@ -157,8 +178,20 @@ final class BluetoothAudioPipeline: @unchecked Sendable {
                 sampleRate: sampleRate,
                 frameFormat: frameFormat,
                 gainDB: gainDB,
-                removeDC: removeDC
+                removeDC: removeDC,
+                holdLastFrameForZeroSync: ignoreContiguousZeroSync
             )
+            if let evaluation = decoder.lastZeroSyncEvaluation,
+               evaluation.sequence > loggedEvaluations, zeroSyncEvaluationLogBudget > 0 {
+                loggedEvaluations = evaluation.sequence
+                zeroSyncEvaluationLogBudget -= 1
+                AppLogger.shared.write(
+                    "ATVV AUDIO_SYNC zero_evaluated frame=\(evaluation.frameNumber) " +
+                        "kept_railed=\(String(format: "%.1f", evaluation.keptNearFullScalePercent))% " +
+                        "reset_railed=\(String(format: "%.1f", evaluation.resetNearFullScalePercent))% " +
+                        "decision=\(evaluation.appliedReset ? "apply_reset" : "keep_state")"
+                )
+            }
             if batches.isEmpty {
                 lock.withLock {
                     if generation == token {

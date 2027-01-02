@@ -46,18 +46,6 @@
 | ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
 | [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_CANDY.png) | [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_DARK.png) |
 
-### G10 与 G20 区别及 Ohsung Google TV 产品线
-
-**请勿将 G20 与 G10 混淆**：G10 为紧凑型 **22 键短款**（21 个可映射正面普通键 + 1 个语音键，`140.2 × 38 × 17 mm`），而 G20 为带数字键与更多功能键的 **38 键长款**（`183.5 × 38 × 17 mm`）。此外，Ohsung 官方目录还陆续推出了 G11、G31、G32 等后续 Google TV 参考设计系列：
-
-| 型号 | 定位与特点 | 尺寸 / 按键 | 时间线 | Remote Buddy 对应关系 |
-| --- | --- | --- | --- | --- |
-| **G10** | 标准短款，Rock Candy / Dark Anthracite 两色，两节 AAA 电池 | `140.2 × 38 × 17 mm` / 22 键（21 普通键 + 1 语音键） | 2021 | **本文与当前 G10 适配目标**（按实机批次验证） |
-| **G20** | 标准长款，带数字键及更多功能键，同样提供双色 | `183.5 × 38 × 17 mm` / 38 键 | 2021 | **不同型号，勿与 G10 混淆**（如 Andrino Android TV、MECOOL KM9 / KM2 Plus Deluxe / KT2 等长款遥控器） |
-| **G11** | 后续 Google TV 遥控器系列 | — | 2024 已公开展示 | 尚未实测 |
-| **G31** | 太阳能遥控器 | — | 2024 已公开展示 | 尚未实测 |
-| **G32** | 新一代室内光伏遥控器，采用 Epishine 室内光伏技术，免换传统一次性电池 | — | 2025 发布 | 尚未实测 |
-
 > **重要命名区分**：**Google TV G10（22 键短款）**是本文所述的 Google 官方公版遥控器；**Google TV G20（38 键长款）**为同系列长款带数字键参考设计，布局与按键数量均不同；而 **G10S Pro BT**（蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。三者硬件、布局与/或协议均不同，Remote Buddy 中已严格隔离 G10 与 G10S Pro BT 的候选名与身份识别。
 
 ## 2. 哪些型号的遥控器属于 G10（可能可直接兼容使用）

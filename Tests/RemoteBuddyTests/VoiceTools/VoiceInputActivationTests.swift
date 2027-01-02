@@ -737,6 +737,109 @@ struct VoiceInputActivationTests {
         try finishMode(settings, tool: tool, shortcut: shortcut)
     }
 
+    @Test func voiceToolStartupLaunchesOnceAndKeyPressDoesNotCheckProcess() throws {
+        let (model, _) = makeModel()
+        defer { model.started = false }
+        var checks = [String]()
+        var launches = 0
+        var logs = [String]()
+        let launcher = model.voiceToolLauncher
+        launcher.log = { logs.append($0) }
+        launcher.running = { checks.append($0); return false }
+        launcher.lookup = { _ in URL(fileURLWithPath: "/VoiceBuddy.app") }
+        launcher.launch = { _, complete in launches += 1; complete(true, nil) }
+        model.startIfNeeded { _ in }
+        #expect(checks.isEmpty)
+        model.started = false
+        try finishMode(model.settings, tool: .voiceBuddy, shortcut: .suggestedShortcut)
+        model.startIfNeeded { _ in }
+        model.startIfNeeded { _ in Issue.record("Repeated startup") }
+        #expect(model.voiceModeDiagnostic == "mode_index=0 tool=voice_buddy bundle=com.voicebuddy.app")
+        #expect(logs.contains { $0.contains("reason=startup") && $0.contains("result=success") })
+        model.voiceToolAvailabilityChecker = { _ in .available }
+        useReadyDestination(model)
+        var edges = [Bool]()
+        for down in [true, false, true, false] {
+            _ = model.updateVoiceKeyState(streaming: down, forceSoftware: true, keySetter: { _, pressed in
+                edges.append(pressed)
+                return true
+            })
+        }
+        #expect(edges == [true, false, true, false])
+        #expect(checks == ["com.voicebuddy.app"])
+        #expect(launches == 1)
+    }
+
+    @Test func deferredVoiceModeLaunchIgnoresStaleFailure() throws {
+        let (model, _) = makeModel()
+        try finishMode(model.settings, tool: .doubao, shortcut: .rightOption)
+        try addMode(model.settings, tool: .voiceBuddy)
+        model.started = true
+        defer { model.started = false }
+        model.actionFeedbackCenter = ActionFeedbackCenter(log: { _ in })
+        let launcher = model.voiceToolLauncher
+        var logs = [String]()
+        launcher.log = { logs.append($0) }
+        launcher.running = { _ in false }
+        launcher.lookup = { _ in URL(fileURLWithPath: "/VoiceBuddy.app") }
+        var callbacks = [@MainActor @Sendable (Bool, Error?) -> Void]()
+        launcher.launch = { _, complete in callbacks.append(complete) }
+        for index in [1, 0, 1, 0] {
+            model.isStreaming = true
+            model.switchVoiceInputMode(to: index)
+            #expect(model.settings.voiceInputModes.activeIndex != index)
+            model.endVoiceSessionIfNeeded(flushAudio: false, applyPendingMappings: {})
+        }
+        #expect(callbacks.count == 1)
+        let title = model.actionFeedbackCenter.presentation?.title
+        let finishLaunch = try #require(callbacks.first)
+        finishLaunch(false, NSError(domain: "Fixture", code: 17))
+        #expect(model.actionFeedbackCenter.presentation?.title == title)
+        #expect(logs.contains { $0.contains("reason=mode_switch") && $0.contains("error_domain=Fixture error_code=17") })
+        model.deleteVoiceInputMode(at: 0)
+        try #require(callbacks.count == 2)
+        callbacks[1](false, nil)
+        #expect(model.actionFeedbackCenter.presentation?.kind == .failure)
+    }
+
+    @Test func voiceToolLaunchSkipsRunningMissingAndNonApplicationTools() {
+        let launcher = VoiceToolLauncher()
+        launcher.running = { $0 == "com.voicebuddy.app" }
+        launcher.lookup = { _ in nil }
+        launcher.launch = { _, _ in Issue.record("Unexpected application launch") }
+        var results = [VoiceToolLauncher.Outcome]()
+        for tool in [OnboardingVoiceTool.voiceBuddy, .typeless, .doubao, .macosDictation, .other] {
+            launcher.prepare(tool, reason: "startup") { results.append($0) }
+        }
+        #expect(results == [.available, .missing, .available, .available, .available])
+    }
+
+    @Test func stoppedModelIgnoresInFlightLaunchAndEmptyDeleteDoesNotPrepare() throws {
+        let (model, _) = makeModel()
+        try finishMode(model.settings, tool: .voiceBuddy, shortcut: .suggestedShortcut)
+        model.started = true
+        model.actionFeedbackCenter = ActionFeedbackCenter(log: { _ in })
+        var completion: (@MainActor @Sendable (Bool, Error?) -> Void)?
+        var checks = 0
+        model.voiceToolLauncher.log = { _ in }
+        model.voiceToolLauncher.running = { _ in checks += 1; return false }
+        model.voiceToolLauncher.lookup = { _ in URL(fileURLWithPath: "/VoiceBuddy.app") }
+        model.voiceToolLauncher.launch = { _, done in completion = done }
+
+        model.prepareSelectedVoiceTool(reason: "startup")
+        let finishLaunch = try #require(completion)
+        model.started = false
+        finishLaunch(false, NSError(domain: "Fixture", code: 23))
+        #expect(model.actionFeedbackCenter.presentation == nil)
+
+        model.deleteVoiceInputMode(at: 0)
+        model.pendingVoiceToolMappingRefresh = false
+        let checksBeforeEmptyDelete = checks
+        model.deleteVoiceInputMode(at: 0)
+        #expect(!model.pendingVoiceToolMappingRefresh)
+        #expect(checks == checksBeforeEmptyDelete)
+    }
+
     @Test func onlyVerifiedModesAreCommittedAndCancelledEditsSurviveRelaunch() throws {
         let (model, defaults) = makeModel()
         let settings = model.settings

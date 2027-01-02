@@ -78,12 +78,21 @@ enum OnboardingInputSourceSwitcher {
             return false
         }
         nonisolated(unsafe) let completion = completion
+        openApplication(at: applicationURL, activates: activates) { success, _ in
+            completion?(success)
+        }
+        return true
+    }
+
+    static func openApplication(
+        at applicationURL: URL, activates: Bool,
+        completion: @escaping @Sendable (Bool, Error?) -> Void
+    ) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = activates
         NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { app, error in
-            completion?(app != nil && error == nil)
+            completion(app != nil && error == nil, error)
         }
-        return true
     }
 
     static func availability(

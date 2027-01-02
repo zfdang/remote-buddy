@@ -269,10 +269,14 @@ extension BridgeAppModel {
         if let change = pendingVoiceModeChange, !isVoiceConfigurationBusy {
             pendingVoiceModeChange = nil
             if settings.isOnboardingComplete, settings.voiceInputModes.entries.indices.contains(change.index) {
+                let previous = settings.onboardingVoiceTool
                 settings.selectVoiceInputMode(change.index)
+                AppLogger.shared.write(
+                    "VOICE MODE switched operation_id=\(change.operationID) from=\(previous.rawValue) \(voiceModeDiagnostic)"
+                )
                 pendingVoiceToolMappingRefresh = false
                 if let applyMappings { applyMappings() } else { applyHIDSettings(allowVoiceKeyModeFallback: false) }
-                showVoiceModeStatus("voice_mode.switched", operationID: change.operationID)
+                prepareSelectedVoiceTool(reason: "mode_switch", operationID: change.operationID)
                 return
             }
         }
@@ -297,6 +301,7 @@ extension BridgeAppModel {
         let modes = settings.voiceInputModes
         guard settings.isOnboardingComplete, modes.entries.indices.contains(index) else { return }
         if index == modes.activeIndex {
+            AppLogger.shared.write("VOICE MODE already_active operation_id=\(operationID) \(voiceModeDiagnostic)")
             showVoiceModeStatus("voice_mode.already_active", operationID: operationID)
             return
         }
@@ -304,7 +309,7 @@ extension BridgeAppModel {
         flushPendingVoiceToolMappingRefresh()
     }
 
-    private func showVoiceModeStatus(_ key: String, operationID: String) {
+    func showVoiceModeStatus(_ key: String, operationID: String) {
         guard let active = settings.voiceInputModes.active else { return }
         let localization = LocalizationStore(settings: settings)
         let title = LocalizedMessage(key, arguments: [active.displayName(using: localization)]).text(using: localization)
@@ -317,10 +322,17 @@ extension BridgeAppModel {
     }
 
     func deleteVoiceInputMode(at index: Int) {
-        guard !isVoiceConfigurationBusy else { return }
+        guard !isVoiceConfigurationBusy,
+              settings.isOnboardingComplete,
+              settings.voiceInputModes.entries.indices.contains(index)
+        else { return }
         let wasActive = settings.voiceInputModes.activeIndex == index
         settings.removeVoiceInputMode(at: index)
-        if wasActive { voiceToolDidChange() }
+        if wasActive {
+            voiceToolDidChange()
+            AppLogger.shared.write("VOICE MODE removed_active \(voiceModeDiagnostic)")
+            prepareSelectedVoiceTool(reason: "mode_removal")
+        }
     }
 
     var requiresOrderedVoiceFn: Bool {

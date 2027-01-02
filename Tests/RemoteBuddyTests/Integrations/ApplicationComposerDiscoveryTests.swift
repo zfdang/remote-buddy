@@ -403,7 +403,8 @@ extension ApplicationIntegrationTests {
 
     @Test func codexFocusUsesEditorMetadataWithoutReadingDraftOrClicking() {
         for field in [candidate("詢問任何問題…"), candidate("與 Codex 協作"),
-                      candidate(description: "Ask a follow-up..."), candidate(identifier: "prompt-textarea")] {
+                      candidate(description: "Ask a follow-up..."), candidate(identifier: "prompt-textarea"),
+                      candidate(identifier: "Prompt-Textarea")] {
             let nodes = [(element: "search", snapshot: candidate("Search")),
                          (element: "composer", snapshot: field)]
             var focused: [String] = []

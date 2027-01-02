@@ -385,6 +385,7 @@ struct SettingsBackupTests {
         let codex = "com.openai.codex"
         try snapshot.apply(file, selected: [MappingScopeBackup.globalID, codex], to: config)
         #expect(config.buttonBindings[.ok] == .openShortcutWheel)
+        #expect(config.configuredBaseAction(for: .ok, trigger: .longPress).action == .returnKey)
         #expect(config.wheelAction(for: .ok).urlString == "https://remote.zfdang.com")
         #expect(config.applicationButtonProfiles[codex] != nil)
         #expect(config.applicationButtonProfiles["com.microsoft.VSCode"] == nil)

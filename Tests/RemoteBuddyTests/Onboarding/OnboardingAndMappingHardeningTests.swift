@@ -171,14 +171,14 @@ struct OnboardingAndMappingHardeningTests {
         settings.frontmostApplicationBundleIdentifier = { PresetApplication.safari.bundleIdentifier }
         #expect(settings.configuredAction(for: .up, trigger: .singleClick, profileID: firstProfileID).action == .scrollUp)
         #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: firstProfileID).action == .openShortcutWheel)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .returnKey)
         #expect(settings.configuredAction(for: .youtube, trigger: .singleClick, profileID: firstProfileID).action == .previousTab)
         #expect(settings.configuredAction(for: .youtube, trigger: .longPress, profileID: firstProfileID).action == .commandRefresh)
         #expect(settings.configuredAction(for: .netflix, trigger: .singleClick, profileID: firstProfileID).action == .nextTab)
         #expect(settings.configuredAction(for: .netflix, trigger: .longPress, profileID: firstProfileID).action == .commandClose)
         #expect(settings.configuredAction(for: .input, trigger: .longPress, profileID: firstProfileID).action == .disabled)
         settings.frontmostApplicationBundleIdentifier = { "com.apple.Notes" }
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: firstProfileID).action == .returnKey)
     }
 
     // MARK: - RB-16: Late transcript recovery policy

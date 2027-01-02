@@ -228,6 +228,7 @@ extension KeyboardInjector {
                 enabled: destination.enabled,
                 focused: true,
                 selectedContext: false,
+                editable: destination.editable,
                 hasWorkBuddyComposerControls: false
             )
             return true
@@ -240,6 +241,7 @@ extension KeyboardInjector {
                let baseCandidate = preservedCandidate,
                let window = axElement(app, attribute: kAXFocusedWindowAttribute),
                isEligibleIntegrationWindow(window) {
+                let supportsGenericControls = AppIntegrationCatalog.definition(for: integration).focus.supportsGenericControls
                 let candidate = AccessibilityTextCandidate(
                     role: baseCandidate.role,
                     subrole: baseCandidate.subrole,
@@ -254,8 +256,11 @@ extension KeyboardInjector {
                     enabled: baseCandidate.enabled,
                     focused: baseCandidate.focused,
                     selectedContext: baseCandidate.selectedContext,
+                    editable: baseCandidate.editable,
                     hasWorkBuddyComposerControls: integration == .workBuddy && baseCandidate.role == "AXTextArea" &&
-                        workBuddyComposerControlsSurround(input)
+                        workBuddyComposerControlsSurround(input),
+                    hasComposerControls: supportsGenericControls && baseCandidate.role == "AXTextArea" &&
+                        genericChatComposerControlsSurround(input)
                 )
                 let windowFrame = axFrame(window)
                 var postedClick = false
@@ -794,6 +799,9 @@ extension KeyboardInjector {
     static func isVerifiedIntegratedComposer(_ candidate: AccessibilityTextCandidate,
                                             integration: ApplicationIntegration) -> Bool {
         let profile = AppIntegrationCatalog.definition(for: integration).focus
+        if let exact = profile.exactComposerIdentifier {
+            return candidate.identifier == exact
+        }
         if !profile.verifiedExactIdentifiers.isEmpty,
            profile.verifiedExactIdentifiers.contains(candidate.identifier.lowercased()) { return true }
         if candidate.role == "AXTextArea" {
@@ -813,7 +821,8 @@ extension KeyboardInjector {
             windowFrame: windowFrame,
             requireWindowFrame: true,
             rejectExcludedOwnText: true,
-            rejectEditorContext: true
+            rejectEditorContext: true,
+            rejectSensitiveContext: false
         ) else { return nil }
 
         let profile = AppIntegrationCatalog.definition(for: integration).focus

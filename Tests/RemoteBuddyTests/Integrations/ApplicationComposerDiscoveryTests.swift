@@ -918,6 +918,46 @@ extension ApplicationIntegrationTests {
         #expect(KeyboardInjector.integratedComposerScore(candidate("message"), integration: .weChat, windowFrame: window) == nil)
         #expect(KeyboardInjector.integratedComposerScore(candidate("Search", identifier: "chat_input_field"),
             integration: .weChat, windowFrame: window) == nil)
+        let verified = candidate(identifier: "chat_input_field")
+        #expect(KeyboardInjector.isVerifiedIntegratedComposer(verified, integration: .weChat))
+        #expect(KeyboardInjector.integratedComposerClickPoint(verified, integration: .weChat, windowFrame: window) != nil)
+        #expect(!KeyboardInjector.isVerifiedIntegratedComposer(candidate("Message input"), integration: .weChat))
+    }
+
+    @Test func builtInComposersAllowSensitiveKeywordsInWindowContextOnly() {
+        let sensitiveContexts = ["Fix OAuth token refresh — Claude", "API key rotation", "Password reset flow", "微信支付银行卡"]
+        for ctx in sensitiveContexts {
+            let claude = candidate("Write your prompt to Claude", context: ctx)
+            #expect(KeyboardInjector.integratedComposerMatch(claude, integration: .claude, windowFrame: window)?.source == .text)
+            let codex = candidate(identifier: "prompt-textarea", context: ctx)
+            #expect(KeyboardInjector.integratedComposerMatch(codex, integration: .chatGPT, windowFrame: window)?.source == .identifier)
+            let weChat = candidate(identifier: "chat_input_field", context: ctx)
+            #expect(KeyboardInjector.integratedComposerMatch(weChat, integration: .weChat, windowFrame: window)?.source == .identifier)
+            let geminiLayout = candidate(context: ctx)
+            #expect(KeyboardInjector.integratedComposerMatch(geminiLayout, integration: .gemini, windowFrame: window)?.source == .layout)
+        }
+        // Own-field sensitive labels remain strictly rejected.
+        #expect(KeyboardInjector.integratedComposerMatch(candidate("API key"), integration: .claude, windowFrame: window) == nil)
+        #expect(KeyboardInjector.integratedComposerMatch(candidate("Password", identifier: "prompt-textarea"), integration: .chatGPT, windowFrame: window) == nil)
+    }
+
+    @Test func resyncFocusedIntegratedComposerSupportsGenericControlVerifiedComposers() {
+        let controlsOnly = candidate("Unrecognized prompt copy", composerControls: true)
+        var clicks = 0
+        let outcome = KeyboardInjector.resyncFocusedIntegratedComposer(
+            controlsOnly,
+            integration: .antigravity,
+            windowFrame: window,
+            canContinue: { true },
+            hitTest: { _ in true },
+            postClick: { _ in clicks += 1; return true },
+            isFocused: { true },
+            readSelectedRange: { CFRange(location: 0, length: 0) },
+            isSelectedRangeSettable: { true },
+            pause: {}
+        )
+        #expect(outcome == .resynced)
+        #expect(clicks == 1)
     }
 
     @Test func appIntegrationIsImmediatelyBeforeAboutAndHasLocalizedDescriptions() throws {

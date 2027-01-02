@@ -41,7 +41,8 @@ extension KeyboardInjector {
         windowFrame: CGRect?,
         requireWindowFrame: Bool,
         rejectExcludedOwnText: Bool,
-        rejectEditorContext: Bool
+        rejectEditorContext: Bool,
+        rejectSensitiveContext: Bool = true
     ) -> Bool {
         guard candidate.enabled,
               candidate.editable,
@@ -69,8 +70,10 @@ extension KeyboardInjector {
             candidate.help,
             candidate.placeholder,
         ].joined(separator: " ")
-        let semanticText = [ownText, candidate.context].filter { !$0.isEmpty }.joined(separator: " ")
-        guard !containsSensitiveAccessibilityTerms(semanticText) else { return false }
+        let sensitiveText = rejectSensitiveContext
+            ? [ownText, candidate.context].filter { !$0.isEmpty }.joined(separator: " ")
+            : ownText
+        guard !containsSensitiveAccessibilityTerms(sensitiveText) else { return false }
 
         if rejectExcludedOwnText, AppIntegrationCatalog.isExcludedComposerText(ownText) {
             return false

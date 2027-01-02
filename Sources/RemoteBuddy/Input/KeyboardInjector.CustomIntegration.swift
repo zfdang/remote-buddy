@@ -146,7 +146,7 @@ extension KeyboardInjector {
         // horizontally while preserving its bottom edge and substantial horizontal overlap.
         let overlap = min(recorded.x + recorded.width, current.x + current.width) - max(recorded.x, current.x)
         return recorded.y + recorded.height >= 0.65
-            && bottomDrift < 0.02
+            && bottomDrift < min(0.02, smallHeight / 4)
             && heightWithinGrowthBounds
             && recorded.width >= 0.25 && current.width >= 0.25
             && abs(recorded.x - current.x) <= 0.28

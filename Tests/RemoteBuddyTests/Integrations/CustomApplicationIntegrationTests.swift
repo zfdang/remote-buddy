@@ -484,6 +484,23 @@ struct CustomApplicationIntegrationTests {
         #expect(best([candidate(ancestorRoles: roles, frame: CGRect(x: 680, y: 600, width: 300, height: 48))]) == nil)
     }
 
+    @Test func sidebarToleranceRejectsAnAdjacentFieldInATallWindow() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 1600)
+        let recorded = CGRect(x: 100, y: 1300, width: 700, height: 24)
+        let roles = ["AXGroup", "AXWindow"]
+        let target = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
+            title: "Old prompt", description: "", help: "", placeholder: "",
+            context: "", ancestorRoles: roles,
+            normalizedFrame: .from(elementFrame: recorded, windowFrame: window)
+        )
+        let resized = CGRect(x: 280, y: 1300, width: 520, height: 24)
+        let adjacent = candidate(title: "Other", ancestorRoles: roles, frame: resized.offsetBy(dx: 0, dy: 28))
+        let composer = candidate(title: "New prompt", ancestorRoles: roles, frame: resized)
+        #expect(KeyboardInjector.customRecordedCandidateScore(adjacent, target: target, windowFrame: window) == nil)
+        #expect(KeyboardInjector.customRecordedCandidateScore(composer, target: target, windowFrame: window) != nil)
+    }
+
     @Test func recordedComposerRejectsSearchBoxSharingWindowContext() {
         let windowFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
         let recordedComposer = CustomIntegrationAccessibilityTarget(

@@ -401,6 +401,35 @@ extension ApplicationIntegrationTests {
         #expect(clicked && actions == ["focus:composer", "click:composer"])
     }
 
+    @Test func codexFocusUsesEditorMetadataWithoutReadingDraftOrClicking() {
+        for field in [candidate("詢問任何問題…"), candidate("與 Codex 協作"),
+                      candidate(description: "Ask a follow-up..."), candidate(identifier: "prompt-textarea")] {
+            let nodes = [(element: "search", snapshot: candidate("Search")),
+                         (element: "composer", snapshot: field)]
+            var focused: [String] = []
+            let result = KeyboardInjector.focusIntegratedCandidates(nodes, integration: .chatGPT,
+                windowFrame: window, canContinue: { true }, focus: { focused.append($0); return true },
+                click: { _, _ in Issue.record("Unexpected click"); return false })
+            #expect(result && focused == ["composer"])
+            #expect(KeyboardInjector.integratedComposerClickPoint(field, integration: .chatGPT, windowFrame: window) == nil)
+        }
+    }
+
+    @Test func codexRejectsUnsafeOrAmbiguousMetadata() {
+        for field in [candidate("詢問任何問題", role: "AXTextField"), candidate("搜尋：詢問任何問題"),
+                      candidate(identifier: "other-prompt-textarea"), candidate(identifier: "prompt-textarea", protected: true),
+                      candidate("詢問任何問題", context: "monaco code editor"), candidate()] {
+            #expect(KeyboardInjector.integratedComposerScore(field, integration: .chatGPT, windowFrame: window) == nil)
+        }
+        let nodes = [(element: "main", snapshot: candidate("詢問任何問題")),
+                     (element: "side", snapshot: candidate(identifier: "prompt-textarea"))]
+        let result = KeyboardInjector.focusIntegratedCandidates(nodes, integration: .chatGPT,
+            windowFrame: window, canContinue: { true },
+            focus: { _ in Issue.record("Ambiguous editor"); return true },
+            click: { _, _ in Issue.record("Unexpected click"); return false })
+        #expect(!result)
+    }
+
     @Test func appSpecificComposersAreRecognized() {
         #expect(KeyboardInjector.integratedComposerScore(candidate("输入消息", identifier: "chat_input_field"),
             integration: .weChat, windowFrame: window) == 400)

@@ -8,8 +8,13 @@ enum DeepSeekIntegration {
         title: "DeepSeek Harness",
         detailKey: "application_integration.deepSeek.detail",
         focus: ComposerFocusProfile(
-            verifiedTextAreaLabelPrefixes: ["message or run a task"],
-            verifiedOnly: true
+            verifiedTextAreaLabelPrefixes: [
+                "message or run a task",
+                "describe what you want to build"
+            ],
+            verifiedOnly: true,
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         )
     )
 }

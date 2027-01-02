@@ -228,6 +228,7 @@ extension KeyboardInjector {
                 enabled: destination.enabled,
                 focused: true,
                 selectedContext: false,
+                editable: destination.editable,
                 hasWorkBuddyComposerControls: false
             )
             return true
@@ -240,6 +241,7 @@ extension KeyboardInjector {
                let baseCandidate = preservedCandidate,
                let window = axElement(app, attribute: kAXFocusedWindowAttribute),
                isEligibleIntegrationWindow(window) {
+                let supportsGenericControls = AppIntegrationCatalog.definition(for: integration).focus.supportsGenericControls
                 let candidate = AccessibilityTextCandidate(
                     role: baseCandidate.role,
                     subrole: baseCandidate.subrole,
@@ -254,8 +256,11 @@ extension KeyboardInjector {
                     enabled: baseCandidate.enabled,
                     focused: baseCandidate.focused,
                     selectedContext: baseCandidate.selectedContext,
+                    editable: baseCandidate.editable,
                     hasWorkBuddyComposerControls: integration == .workBuddy && baseCandidate.role == "AXTextArea" &&
-                        workBuddyComposerControlsSurround(input)
+                        workBuddyComposerControlsSurround(input),
+                    hasComposerControls: supportsGenericControls && baseCandidate.role == "AXTextArea" &&
+                        genericChatComposerControlsSurround(input)
                 )
                 let windowFrame = axFrame(window)
                 var postedClick = false
@@ -301,8 +306,19 @@ extension KeyboardInjector {
         var scanTruncated = false
         let candidates = accessibilityTextCandidates(in: window, integration: integration,
             didScan: { scannedNodes = $0; scanTruncated = $1 })
+        let matches = candidates.compactMap { candidate -> (ComposerCandidateMatch, AccessibilityTextCandidate)? in
+            integratedComposerMatch(candidate.snapshot, integration: integration, windowFrame: frame,
+                                    scanTruncated: scanTruncated).map { ($0, candidate.snapshot) }
+        }.sorted { $0.0.score > $1.0.score }
+        var matchSource = matches.isEmpty ? "none" : "ambiguous"
+        var placement = "unknown"
+        if let (best, snapshot) = matches.first, matches.count == 1 || best.score > matches[1].0.score {
+            matchSource = best.source.rawValue
+            placement = AppIntegrationCatalog.definition(for: integration).focus.layoutPolicy?
+                .placement(candidate: snapshot, windowFrame: frame)?.rawValue ?? "unknown"
+        }
         AppLogger.shared.write("APP INTEGRATION scan bundle=\(bundleIdentifier) candidates=\(candidates.count) " +
-            "matches=\(candidates.filter { integratedComposerScore($0.snapshot, integration: integration, windowFrame: frame) != nil }.count) " +
+            "matches=\(matches.count) match_source=\(matchSource) placement=\(placement) " +
             "nodes=\(scannedNodes) truncated=\(scanTruncated) " +
             "elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - scanStarted) * 1_000))")
         let targetIsCurrent = {
@@ -315,6 +331,7 @@ extension KeyboardInjector {
             candidates,
             integration: integration,
             windowFrame: frame,
+            scanTruncated: scanTruncated,
             canContinue: targetIsCurrent,
             preserveFocus: { preserveInput(excluding: $0) },
             isElementAlreadyFocused: { element in
@@ -331,16 +348,14 @@ extension KeyboardInjector {
                     return true
                 }
                 // Electron and Chromium renderers update AXFocusedUIElement asynchronously a few ms after AXFocused writes.
-                for _ in 0..<4 {
-                    guard targetIsCurrent(), !preserveInput(excluding: element) else { return false }
-                    usleep(5_000)
-                    guard targetIsCurrent(), !preserveInput(excluding: element) else { return false }
-                    if accessibilityElementIsFocused(element, applicationElement: app,
-                                                     requiresApplicationFocusedElement: true) {
-                        return true
-                    }
-                }
-                return false
+                return pollAccessibilityFocus(
+                    element,
+                    applicationElement: app,
+                    attempts: 4,
+                    delayMicroseconds: 5_000,
+                    canContinue: targetIsCurrent,
+                    preserveOtherFocus: { preserveInput(excluding: element) }
+                )
             },
             click: { element, snapshot in
                 if accessibilityElementIsFocused(element, applicationElement: app,
@@ -406,6 +421,7 @@ extension KeyboardInjector {
         _ candidates: [(element: Element, snapshot: AccessibilityTextCandidate)],
         integration: ApplicationIntegration,
         windowFrame: CGRect?,
+        scanTruncated: Bool = false,
         canContinue: () -> Bool,
         preserveFocus: (Element?) -> Bool,
         isElementAlreadyFocused: (Element) -> Bool,
@@ -418,6 +434,7 @@ extension KeyboardInjector {
             candidates,
             integration: integration,
             windowFrame: windowFrame,
+            scanTruncated: scanTruncated,
             canContinue: canContinue,
             preserveFocus: preserveFocus,
             focus: { element in
@@ -472,22 +489,24 @@ extension KeyboardInjector {
     /// injected test elements. Its only actions are focus and a verified click.
     static func focusIntegratedCandidates<Element>(_ candidates: [(element: Element, snapshot: AccessibilityTextCandidate)],
                                                    integration: ApplicationIntegration, windowFrame: CGRect?,
+                                                   scanTruncated: Bool = false,
                                                    canContinue: () -> Bool, preserveFocus: (Element?) -> Bool,
                                                    focus: (Element) -> Bool,
                                                    click: (Element, AccessibilityTextCandidate) -> Bool) -> Bool {
         guard canContinue() else { return false }
         if preserveFocus(nil) { return true }
-        let ranked = candidates.indices.compactMap { index -> (Int, Int)? in
-            integratedComposerScore(candidates[index].snapshot, integration: integration,
-                                    windowFrame: windowFrame).map { (index, $0) }
-        }.sorted { $0.1 > $1.1 }
-        guard let best = ranked.first, ranked.count == 1 || best.1 > ranked[1].1, canContinue() else { return false }
-        let candidate = candidates[best.0]
+        let ranked = candidates.indices.compactMap { index -> (index: Int, match: ComposerCandidateMatch)? in
+            integratedComposerMatch(candidates[index].snapshot, integration: integration,
+                                    windowFrame: windowFrame, scanTruncated: scanTruncated).map { (index, $0) }
+        }.sorted { $0.match.score > $1.match.score }
+        guard let best = ranked.first, ranked.count == 1 || best.match.score > ranked[1].match.score, canContinue() else { return false }
+        let candidate = candidates[best.index]
         if preserveFocus(nil) { return true }
         if focus(candidate.element) { return true }
         guard canContinue() else { return false }
         if preserveFocus(candidate.element) { return true }
-        guard canContinue(),
+        guard best.match.allowsFocusClick,
+              canContinue(),
               integratedComposerClickPoint(candidate.snapshot, integration: integration, windowFrame: windowFrame) != nil
         else { return false }
         return click(candidate.element, candidate.snapshot)
@@ -505,8 +524,8 @@ extension KeyboardInjector {
     static func integratedComposerClickPoint(_ candidate: AccessibilityTextCandidate,
                                              integration: ApplicationIntegration,
                                              windowFrame: CGRect?) -> CGPoint? {
-        guard isVerifiedIntegratedComposer(candidate, integration: integration),
-              integratedComposerScore(candidate, integration: integration, windowFrame: windowFrame) != nil,
+        guard integratedComposerMatch(candidate, integration: integration, windowFrame: windowFrame)?.allowsFocusClick == true,
+              isVerifiedIntegratedComposer(candidate, integration: integration),
               let frame = candidate.frame, let windowFrame else { return nil }
         let point = CGPoint(x: frame.minX + min(24, frame.width / 2),
                             y: frame.minY + min(16, frame.height / 2))
@@ -755,18 +774,12 @@ extension KeyboardInjector {
             ["AXTextArea", "AXTextField", "AXComboBox"].contains(destination.role)
     }
 
-    /// Labels observed in the applications' user-visible accessibility trees.
-    /// Only these explicit composers may use the hit-tested click fallback.
-    /// The evidence itself is declared in each app's `ComposerFocusProfile`.
-    static func isVerifiedIntegratedComposer(_ candidate: AccessibilityTextCandidate,
-                                            integration: ApplicationIntegration) -> Bool {
-        let profile = AppIntegrationCatalog.definition(for: integration).focus
+    private static func matchesVerifiedComposerLabel(_ candidate: AccessibilityTextCandidate,
+                                                   profile: ComposerFocusProfile) -> Bool {
         let rawLabels = [candidate.title, candidate.description, candidate.help, candidate.placeholder]
             .map { $0.lowercased() }
         if !profile.verifiedExactRawLabels.isEmpty,
            rawLabels.contains(where: profile.verifiedExactRawLabels.contains) { return true }
-        if !profile.verifiedExactIdentifiers.isEmpty,
-           profile.verifiedExactIdentifiers.contains(candidate.identifier.lowercased()) { return true }
         let labels = [candidate.title, candidate.description, candidate.help, candidate.placeholder]
             .map(normalizedComposerLabel)
         if !profile.verifiedNormalizedLabels.isEmpty,
@@ -777,40 +790,114 @@ extension KeyboardInjector {
         if profile.verifiedTextAreaLabelPrefixes.contains(where: { prefix in
             labels.contains { $0.hasPrefix(prefix) }
         }) { return true }
-        if case .workBuddyComposer = profile.verifiedControl, candidate.hasWorkBuddyComposerControls { return true }
         return false
+    }
+
+    /// Labels observed in the applications' user-visible accessibility trees.
+    /// Only these explicit composers may use the hit-tested click fallback.
+    /// The evidence itself is declared in each app's `ComposerFocusProfile`.
+    static func isVerifiedIntegratedComposer(_ candidate: AccessibilityTextCandidate,
+                                            integration: ApplicationIntegration) -> Bool {
+        let profile = AppIntegrationCatalog.definition(for: integration).focus
+        if let exact = profile.exactComposerIdentifier {
+            return candidate.identifier == exact
+        }
+        if !profile.verifiedExactIdentifiers.isEmpty,
+           profile.verifiedExactIdentifiers.contains(candidate.identifier.lowercased()) { return true }
+        if candidate.role == "AXTextArea" {
+            if case .workBuddyComposer = profile.verifiedControl, candidate.hasWorkBuddyComposerControls { return true }
+            if profile.supportsGenericControls, candidate.hasComposerControls { return true }
+        }
+        return matchesVerifiedComposerLabel(candidate, profile: profile)
+    }
+
+    static func integratedComposerMatch(_ candidate: AccessibilityTextCandidate,
+                                        integration: ApplicationIntegration,
+                                        windowFrame: CGRect?, scanTruncated: Bool = false) -> ComposerCandidateMatch? {
+        guard passesComposerSafetyGate(
+            candidate,
+            allowedRoles: ["AXTextArea", "AXTextField"],
+            allowsSearchField: false,
+            windowFrame: windowFrame,
+            requireWindowFrame: true,
+            rejectExcludedOwnText: true,
+            rejectEditorContext: true,
+            rejectSensitiveContext: false
+        ) else { return nil }
+
+        let profile = AppIntegrationCatalog.definition(for: integration).focus
+        if let exact = profile.exactComposerIdentifier {
+            guard candidate.identifier == exact else { return nil }
+            return ComposerCandidateMatch(score: 500, source: .identifier, allowsFocusClick: true)
+        }
+
+        // Tier 1: Verified AX identifier.
+        if !profile.verifiedExactIdentifiers.isEmpty,
+           profile.verifiedExactIdentifiers.contains(candidate.identifier.lowercased()) {
+            return ComposerCandidateMatch(score: 500, source: .identifier, allowsFocusClick: true)
+        }
+
+        // A known metadata ID outranks nearby controls but cannot authorize a click.
+        if !profile.verifiedOnly, candidate.role == "AXTextArea",
+           profile.metadataComposerIdentifiers.contains(candidate.identifier.lowercased()) {
+            return ComposerCandidateMatch(score: 450, source: .identifier, allowsFocusClick: false)
+        }
+
+        // Tier 2: Verified surrounding composer controls (WorkBuddy strict, then generic chat controls).
+        if candidate.role == "AXTextArea" {
+            if case .workBuddyComposer = profile.verifiedControl, candidate.hasWorkBuddyComposerControls {
+                return ComposerCandidateMatch(score: 420, source: .controls, allowsFocusClick: true)
+            }
+            if profile.supportsGenericControls, candidate.hasComposerControls {
+                return ComposerCandidateMatch(score: 410, source: .controls, allowsFocusClick: true)
+            }
+        }
+
+        // Tier 3: Verified composer labels / prefixes.
+        if matchesVerifiedComposerLabel(candidate, profile: profile) {
+            return ComposerCandidateMatch(score: 400, source: .text, allowsFocusClick: true)
+        }
+
+        // Tier 4: Metadata labels and generic text hints.
+        // These matches never authorize the hit-tested click fallback.
+        if !profile.verifiedOnly {
+            let metadataLabels = [candidate.title, candidate.description,
+                                  candidate.help, candidate.placeholder].map(AppIntegrationCatalog.normalizedLabel)
+            let matchesMetadataLabel = candidate.role == "AXTextArea" &&
+                metadataLabels.contains(where: profile.metadataComposerLabels.contains)
+            // Ancestor/window titles are not evidence that a field is a composer.
+            let ownText = [candidate.identifier, candidate.title, candidate.description,
+                           candidate.help, candidate.placeholder].joined(separator: " ").lowercased()
+            if matchesMetadataLabel || AppIntegrationCatalog.containsHint(
+                AppIntegrationCatalog.commonComposerHints + profile.specificHints, in: ownText
+            ) {
+                return ComposerCandidateMatch(
+                    score: 200 + (candidate.role == "AXTextArea" ? 20 : 0),
+                    source: .text,
+                    allowsFocusClick: false
+                )
+            }
+        }
+
+        // Tier 5: Layout fallback (AX-focus-only). Reject if the profile declares known IDs
+        // and the candidate carries a non-empty mismatching identifier.
+        // A partial scan cannot establish that a layout-only candidate is unique.
+        if !scanTruncated, let layout = profile.layoutPolicy {
+            let trimmedID = candidate.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !profile.declaredComposerIdentifiers.isEmpty, !trimmedID.isEmpty {
+                return nil
+            }
+            if layout.placement(candidate: candidate, windowFrame: windowFrame) != nil {
+                return ComposerCandidateMatch(score: 160, source: .layout, allowsFocusClick: false)
+            }
+        }
+        return nil
     }
 
     static func integratedComposerScore(_ candidate: AccessibilityTextCandidate,
                                         integration: ApplicationIntegration,
                                         windowFrame: CGRect?) -> Int? {
-        guard candidate.enabled, !candidate.protectedContent,
-              candidate.subrole != "AXSecureTextField",
-              candidate.role == "AXTextArea" || candidate.role == "AXTextField",
-              let frame = candidate.frame, frame.width > 0, frame.height > 0,
-              let windowFrame, windowFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) else { return nil }
-        // Ancestor/window titles are not evidence that a field is a composer.
-        let ownText = [candidate.identifier, candidate.title, candidate.description,
-                       candidate.help, candidate.placeholder].joined(separator: " ").lowercased()
-        guard !containsSensitiveAccessibilityTerms(ownText),
-              !AppIntegrationCatalog.isExcludedComposerText(ownText),
-              !["monaco", "code editor", "terminal content area"].contains(where: candidate.context.lowercased().contains)
-        else { return nil }
-        let profile = AppIntegrationCatalog.definition(for: integration).focus
-        if let exact = profile.exactComposerIdentifier, candidate.identifier == exact { return 400 }
-        if isVerifiedIntegratedComposer(candidate, integration: integration) { return 400 }
-        if profile.verifiedOnly { return nil }
-        let metadataLabels = [candidate.title, candidate.description,
-                              candidate.help, candidate.placeholder].map(AppIntegrationCatalog.normalizedLabel)
-        let matchesComposerMetadata = candidate.role == "AXTextArea" &&
-            (profile.metadataComposerIdentifiers.contains(candidate.identifier.lowercased()) ||
-                metadataLabels.contains(where: profile.metadataComposerLabels.contains))
-        if matchesComposerMetadata || AppIntegrationCatalog.containsHint(
-            AppIntegrationCatalog.commonComposerHints + profile.specificHints, in: ownText
-        ) {
-            return 200 + (candidate.role == "AXTextArea" ? 20 : 0)
-        }
-        return nil
+        integratedComposerMatch(candidate, integration: integration, windowFrame: windowFrame)?.score
     }
 
     static func evaluateAppSwitcherHUDVisibility<Child>(

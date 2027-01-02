@@ -137,9 +137,21 @@ extension KeyboardInjector {
         // A bottom-anchored composer grows upwards. Bound both the size change
         // and the bottom drift so an adjacent field cannot qualify.
         let bottomDrift = abs((recorded.y + recorded.height) - (current.y + current.height))
-        return horizontal < 0.06 && bottomDrift < min(0.015, smallHeight / 4)
-            && max(recorded.height, current.height) <= 4 * smallHeight
+        let heightWithinGrowthBounds = max(recorded.height, current.height) <= 4 * smallHeight
             && abs(recorded.height - current.height) <= 0.18
+        if horizontal < 0.06, bottomDrift < min(0.015, smallHeight / 4), heightWithinGrowthBounds {
+            return true
+        }
+        // Toggling a left/right sidebar shifts and resizes a bottom-anchored composer
+        // horizontally while preserving its bottom edge and substantial horizontal overlap.
+        let overlap = min(recorded.x + recorded.width, current.x + current.width) - max(recorded.x, current.x)
+        return recorded.y + recorded.height >= 0.65
+            && bottomDrift < min(0.02, smallHeight / 4)
+            && heightWithinGrowthBounds
+            && recorded.width >= 0.25 && current.width >= 0.25
+            && abs(recorded.x - current.x) <= 0.28
+            && abs(recorded.width - current.width) <= 0.28
+            && overlap >= 0.5 * min(recorded.width, current.width)
     }
 
     static func customRecordedCandidateScore(
@@ -147,15 +159,15 @@ extension KeyboardInjector {
         target: CustomIntegrationAccessibilityTarget,
         windowFrame: CGRect?
     ) -> Int? {
-        guard candidate.enabled,
-              !candidate.protectedContent,
-              candidate.subrole != kAXSecureTextFieldSubrole,
-              candidate.role == target.role
-        else { return nil }
-
-        if candidate.subrole == "AXSearchField" && target.subrole != "AXSearchField" {
-            return nil
-        }
+        guard passesComposerSafetyGate(
+            candidate,
+            allowedRoles: [target.role],
+            allowsSearchField: target.subrole == "AXSearchField",
+            windowFrame: windowFrame,
+            requireWindowFrame: false,
+            rejectExcludedOwnText: false,
+            rejectEditorContext: false
+        ) else { return nil }
 
         let ownText = [
             candidate.identifier,
@@ -164,8 +176,6 @@ extension KeyboardInjector {
             candidate.help,
             candidate.placeholder,
         ].joined(separator: " ")
-        let semanticText = [ownText, candidate.context].filter { !$0.isEmpty }.joined(separator: " ")
-        guard !containsSensitiveAccessibilityTerms(semanticText) else { return nil }
 
         let targetIdentifier = target.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidateIdentifier = candidate.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -261,10 +271,42 @@ extension KeyboardInjector {
         return score >= 160 ? score : nil
     }
 
+    // A new chat can move its entire editor after the first turn. Only use this
+    // fallback when the recorded target has no ID and normal matching found nothing.
+    static func relocatedComposerIndex(
+        _ candidates: [AccessibilityTextCandidate], target: CustomIntegrationAccessibilityTarget,
+        windowFrame: CGRect, controlsSurround: (Int) -> Bool
+    ) -> Int? {
+        let layout = ComposerLayoutPolicy.chatComposer
+        guard target.role == "AXTextArea", target.identifier.isEmpty, target.subrole != "AXSearchField",
+              !AppIntegrationCatalog.isExcludedComposerText(
+                  [target.title, target.description, target.help, target.placeholder].joined(separator: " ")),
+              target.ancestorRoles.count >= 2, let recorded = target.normalizedFrame,
+              let previous = layout.placement(of: recorded) else { return nil }
+        let possible = candidates.indices.filter { index in
+            let candidate = candidates[index]
+            guard candidate.subrole == target.subrole, candidate.identifier.isEmpty,
+                  customAncestorRoleScore(candidate: candidate.ancestorRoles, target: target.ancestorRoles) >= 60,
+                  passesComposerSafetyGate(candidate, allowedRoles: layout.requiredRoles,
+                      windowFrame: windowFrame, requireWindowFrame: true,
+                      rejectExcludedOwnText: true, rejectEditorContext: true),
+                  let placement = layout.placement(candidate: candidate, windowFrame: windowFrame),
+                  placement != previous,
+                  let current = NormalizedAccessibilityFrame.from(elementFrame: candidate.frame, windowFrame: windowFrame)
+            else { return false }
+            let dx = abs((recorded.x + recorded.width / 2) - (current.x + current.width / 2))
+            let dy = abs((recorded.y + recorded.height / 2) - (current.y + current.height / 2))
+            return dx <= 0.15 && dy >= 0.20
+        }
+        guard possible.count == 1, let index = possible.first, controlsSurround(index) else { return nil }
+        return index
+    }
+
     static func bestCustomRecordedCandidateIndex(
         _ candidates: [AccessibilityTextCandidate],
         target: CustomIntegrationAccessibilityTarget,
         windowFrame: CGRect?,
+        relocationFallback: () -> Int? = { nil },
         diagnose: (String) -> Void = { _ in }
     ) -> Int? {
         let ranked = candidates.indices.compactMap { index -> (index: Int, score: Int)? in
@@ -272,8 +314,9 @@ extension KeyboardInjector {
                 .map { (index, $0) }
         }.sorted { $0.score > $1.score }
         guard let best = ranked.first else {
-            diagnose("unmatched")
-            return nil
+            let relocated = relocationFallback()
+            diagnose(relocated == nil ? "unmatched" : "relocated")
+            return relocated
         }
         if ranked.count > 1 && best.score < ranked[1].score + 15 {
             diagnose("ambiguous")
@@ -403,8 +446,8 @@ extension KeyboardInjector {
 
                 let role = axString(focusedElement, attribute: kAXRoleAttribute)
                 let enabled = axBool(focusedElement, attribute: kAXEnabledAttribute) ?? true
-                let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
-                    || axValueIsSettable(focusedElement)
+                let editable = axBool(focusedElement, attribute: "AXEditable")
+                    ?? axValueIsSettable(focusedElement)
                 if customInputRoles.contains(role), enabled, editable {
                     let window = ancestorInfo.window ?? focusedWindow
                     let target = CustomIntegrationAccessibilityTarget(
@@ -633,11 +676,20 @@ extension KeyboardInjector {
         clickAttempted: inout Bool,
         canContinue: @escaping () -> Bool
     ) -> ApplicationFocusResult {
-        let candidates = accessibilityTextCandidates(in: window, integration: nil)
+        var truncated = false
+        let candidates = accessibilityTextCandidates(in: window, integration: nil, didScan: { _, cut in truncated = cut })
+        let snapshots = candidates.map(\.snapshot)
+        var relocated = false
         guard let bestIndex = bestCustomRecordedCandidateIndex(
-            candidates.map(\.snapshot),
-            target: target,
-            windowFrame: windowFrame,
+            snapshots, target: target, windowFrame: windowFrame,
+            relocationFallback: {
+                guard !truncated else { return nil }
+                let index = relocatedComposerIndex(snapshots, target: target, windowFrame: windowFrame) { index in
+                    canContinue() && genericChatComposerControlsSurround(candidates[index].element)
+                }
+                relocated = index != nil
+                return index
+            },
             diagnose: { result in
                 AppLogger.shared.write("CUSTOM INTEGRATION match bundle=\(bundleIdentifier) result=\(result) candidates=\(candidates.count)")
             }
@@ -663,51 +715,16 @@ extension KeyboardInjector {
         }
         guard !preserveOther() else { return .preserved }
 
-        var focused = focusAccessibilityElement(
+        let focused = focusResolvedAccessibilityElement(
             match.element,
             applicationElement: app,
-            requiresApplicationFocusedElement: true,
+            processIdentifier: processIdentifier,
             allowPress: false,
-            canWriteFocus: { canContinue() && !preserveOther() }
+            clickPoint: relocated ? nil : customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
+            clickAttempted: &clickAttempted,
+            canContinue: canContinue,
+            preserveOtherFocus: preserveOther
         )
-        if !focused {
-            for _ in 0..<4 {
-                guard canContinue() else { return .unavailable }
-                if preserveOther() { return .preserved }
-                usleep(5_000)
-                if accessibilityElementIsFocused(
-                    match.element,
-                    applicationElement: app,
-                    requiresApplicationFocusedElement: true
-                ) {
-                    focused = true
-                    break
-                }
-            }
-        }
-        if !focused,
-           !clickAttempted,
-           let point = customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
-           accessibilityHitTestMatchesTarget(match.element, processIdentifier: processIdentifier, point: point),
-           canContinue() {
-            if preserveOther() { return .preserved }
-            if postAccessibilityFocusClick(point) {
-                clickAttempted = true
-                for _ in 0..<5 {
-                    guard canContinue() else { return .unavailable }
-                    if preserveOther() { return .preserved }
-                    if accessibilityElementIsFocused(
-                        match.element,
-                        applicationElement: app,
-                        requiresApplicationFocusedElement: true
-                    ) {
-                        focused = true
-                        break
-                    }
-                    usleep(50_000)
-                }
-            }
-        }
         if !focused, canContinue(), preserveOther() {
             return .preserved
         }
@@ -829,8 +846,8 @@ extension KeyboardInjector {
                 let role = axString(focusedElement, attribute: kAXRoleAttribute)
                 let subrole = axString(focusedElement, attribute: kAXSubroleAttribute)
                 let enabled = axBool(focusedElement, attribute: kAXEnabledAttribute) ?? true
-                let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
-                    || axValueIsSettable(focusedElement)
+                let editable = axBool(focusedElement, attribute: "AXEditable")
+                    ?? axValueIsSettable(focusedElement)
                 let semantic = combinedCustomSemanticText(for: focusedElement)
                 let isSensitive = isCustomElementSensitive(focusedElement, semanticText: semantic)
                 return CoordinatePostClickFocusedSnapshot(

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Declarative description of how a composer is recognized and reached inside an integrated app.
@@ -36,6 +37,42 @@ struct ComposerCoordinateFallback: Sendable {
     }
 }
 
+/// Layout-based fallback for chat/agent composers whose prompt text changes across builds or locales.
+struct ComposerLayoutPolicy: Equatable, Sendable {
+    let requiredRoles: Set<String>
+    let minimumVerticalRatio: Double
+    let minimumWidthRatio: Double
+    let minimumWidthPoints: Double
+
+    static let chatComposer = Self(
+        requiredRoles: ["AXTextArea"],
+        minimumVerticalRatio: 0.30,
+        minimumWidthRatio: 0.22,
+        minimumWidthPoints: 180
+    )
+
+    enum Placement: String { case centered, bottom }
+
+    // Placement describes the visible editor, never whether a draft contains text.
+    // Sidebars offset the main column, so allow its center to move in either direction.
+    func placement(of frame: NormalizedAccessibilityFrame) -> Placement? {
+        let midX = frame.x + frame.width / 2
+        let midY = frame.y + frame.height / 2
+        guard frame.width >= minimumWidthRatio, frame.height > 0,
+              (minimumVerticalRatio...1).contains(midY) else { return nil }
+        if midY >= 0.70 { return .bottom }
+        return (0.30...0.75).contains(midX) ? .centered : nil
+    }
+
+    func placement(candidate: KeyboardInjector.AccessibilityTextCandidate, windowFrame: CGRect?) -> Placement? {
+        guard requiredRoles.contains(candidate.role),
+              let frame = candidate.frame, frame.width >= minimumWidthPoints,
+              let normalized = NormalizedAccessibilityFrame.from(elementFrame: frame, windowFrame: windowFrame)
+        else { return nil }
+        return placement(of: normalized)
+    }
+}
+
 struct ComposerFocusProfile: Sendable {
     /// Comparing against raw field values (lowercased, without trimming), like Antigravity's "Message input".
     let verifiedExactRawLabels: [String]
@@ -54,7 +91,7 @@ struct ComposerFocusProfile: Sendable {
     let exactComposerIdentifier: String?
     /// Additional free-text hints used for the generic 200-point score.
     let specificHints: [String]
-    /// AX identifiers accepted on AXTextArea as generic 200-point evidence,
+    /// AX identifiers accepted on AXTextArea ahead of generic controls,
     /// compared case-insensitively. Unlike `verifiedExactIdentifiers`, this
     /// evidence never authorizes the hit-tested click fallback.
     let metadataComposerIdentifiers: [String]
@@ -64,8 +101,21 @@ struct ComposerFocusProfile: Sendable {
     /// in `specificHints`). Unlike `verified*` evidence, this never authorizes the
     /// hit-tested click fallback.
     let metadataComposerLabels: [String]
+    /// Enables generalized surrounding-control detection (send/stop/voice/attach/model buttons).
+    let supportsGenericControls: Bool
+    /// Optional layout-only fallback when identifier, controls, and labels do not match.
+    let layoutPolicy: ComposerLayoutPolicy?
     /// Coordinate click used when the app exposes no AX composer candidate.
     let coordinateFallback: ComposerCoordinateFallback?
+
+    var declaredComposerIdentifiers: Set<String> {
+        var ids = Set(verifiedExactIdentifiers)
+        ids.formUnion(metadataComposerIdentifiers)
+        if let exact = exactComposerIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines), !exact.isEmpty {
+            ids.insert(exact.lowercased())
+        }
+        return ids
+    }
 
     init(
         verifiedExactRawLabels: [String] = [],
@@ -79,6 +129,8 @@ struct ComposerFocusProfile: Sendable {
         specificHints: [String] = [],
         metadataComposerIdentifiers: [String] = [],
         metadataComposerLabels: [String] = [],
+        supportsGenericControls: Bool = false,
+        layoutPolicy: ComposerLayoutPolicy? = nil,
         coordinateFallback: ComposerCoordinateFallback? = nil
     ) {
         self.verifiedExactRawLabels = verifiedExactRawLabels.map { $0.lowercased() }
@@ -92,6 +144,8 @@ struct ComposerFocusProfile: Sendable {
         self.specificHints = specificHints.map { $0.lowercased() }
         self.metadataComposerIdentifiers = metadataComposerIdentifiers.map { $0.lowercased() }
         self.metadataComposerLabels = metadataComposerLabels.map(AppIntegrationCatalog.normalizedLabel)
+        self.supportsGenericControls = supportsGenericControls
+        self.layoutPolicy = layoutPolicy
         self.coordinateFallback = coordinateFallback
     }
 
@@ -249,7 +303,9 @@ enum AppIntegrationCatalog {
     private static let excludedComposerTerms: [String] = [
         "search", "find", "filter", "password", "passcode", "secret", "api key",
         "token", "rename", "title", "terminal", "console", "monaco", "code editor",
-        "搜索", "查找", "筛选", "密码", "密钥", "令牌", "重命名", "标题", "终端", "代码编辑器"
+        "搜索", "搜尋", "查找", "尋找", "筛选", "篩選", "密码", "密碼",
+        "密钥", "金鑰", "令牌", "重命名", "重新命名", "标题", "標題",
+        "终端", "終端", "代码编辑器", "程式碼編輯器"
     ]
 
     static func containsHint(_ hints: [String], in text: String) -> Bool {

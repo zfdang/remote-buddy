@@ -14,7 +14,8 @@ enum WorkBuddyIntegration {
         detailKey: "application_integration.workBuddy.detail",
         focus: ComposerFocusProfile(
             verifiedControl: .workBuddyComposer,
-            verifiedOnly: true
+            verifiedOnly: true,
+            layoutPolicy: .chatComposer
         ),
         defaultNativeVoice: AppNativeVoicePreset(
             shortcut: CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.command], keyLabel: "D"),

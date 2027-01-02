@@ -14,7 +14,9 @@ enum HermesIntegration {
             // Message Hermes (en). Older builds used a bare 消息 / Message.
             verifiedTextAreaLabels: ["消息", "message", "message hermes",
                                      "给 Hermes 发消息", "傳訊息給 Hermes"],
-            verifiedOnly: true
+            verifiedOnly: true,
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         )
     )
 }

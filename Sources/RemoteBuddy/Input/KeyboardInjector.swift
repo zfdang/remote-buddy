@@ -62,7 +62,9 @@ enum KeyboardInjector {
         let enabled: Bool
         let focused: Bool
         let selectedContext: Bool
+        let editable: Bool
         let hasWorkBuddyComposerControls: Bool
+        let hasComposerControls: Bool
 
         init(
             role: String,
@@ -80,7 +82,9 @@ enum KeyboardInjector {
             enabled: Bool,
             focused: Bool = false,
             selectedContext: Bool = false,
-            hasWorkBuddyComposerControls: Bool = false
+            editable: Bool = true,
+            hasWorkBuddyComposerControls: Bool = false,
+            hasComposerControls: Bool = false
         ) {
             self.subrole = subrole
             self.roleDescription = roleDescription
@@ -97,7 +101,9 @@ enum KeyboardInjector {
             self.enabled = enabled
             self.focused = focused
             self.selectedContext = selectedContext
+            self.editable = editable
             self.hasWorkBuddyComposerControls = hasWorkBuddyComposerControls
+            self.hasComposerControls = hasComposerControls
         }
     }
 

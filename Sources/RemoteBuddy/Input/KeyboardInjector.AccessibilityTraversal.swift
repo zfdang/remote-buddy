@@ -9,7 +9,7 @@ extension KeyboardInjector {
         let value = value.lowercased()
         let terms = [
             "password", "passcode", "secret", "api key", "apikey", "token", "credit card",
-            "密码", "口令", "密钥", "令牌", "银行卡", "借记卡", "信用卡",
+            "密码", "密碼", "口令", "密钥", "金鑰", "令牌", "银行卡", "銀行卡", "借记卡", "信用卡",
         ]
         return terms.contains(where: value.contains)
     }
@@ -66,7 +66,7 @@ extension KeyboardInjector {
             let isEditor = current.role == "AXTextArea" || current.role == "AXTextField"
                 || (integration == nil && current.role == "AXComboBox")
             let keys = contextKeys + [kAXSelectedAttribute] + (isEditor
-                ? [kAXSubroleAttribute, "AXProtectedContent", kAXEnabledAttribute, kAXFocusedAttribute]
+                ? [kAXSubroleAttribute, "AXProtectedContent", kAXEnabledAttribute, kAXFocusedAttribute, "AXEditable"]
                     + (integration == nil ? [kAXRoleDescriptionAttribute] : [])
                 : []) +
                 (isEditor ? [] : accessibilityChildAttributes)
@@ -76,13 +76,24 @@ extension KeyboardInjector {
             let combinedContext = [current.context, ownContext].filter { !$0.isEmpty }.joined(separator: " ")
             let selectedContext = current.selectedContext || (attributes[kAXSelectedAttribute] as? Bool ?? false)
             if isEditor {
+                let isEditable = (attributes["AXEditable"] as? Bool) ?? axValueIsSettable(current.element)
+                let hasWorkBuddyControls = integration == .workBuddy && isEditable &&
+                    current.role == "AXTextArea" &&
+                    workBuddyComposerControlsSurround(current.element)
+                let supportsGenericControls = integration.map {
+                    AppIntegrationCatalog.definition(for: $0).focus.supportsGenericControls
+                } ?? false
+                let hasGenericControls = supportsGenericControls && isEditable &&
+                    current.role == "AXTextArea" &&
+                    genericChatComposerControlsSurround(current.element)
                 candidates.append((current.element,
                     accessibilityTextMetadata(role: current.role, frame: current.frame, context: combinedContext,
                         ancestorRoles: current.ancestorRoles,
                         includeRoleDescription: integration == nil,
                         selectedContext: selectedContext,
-                        hasWorkBuddyComposerControls: integration == .workBuddy && current.role == "AXTextArea" &&
-                            workBuddyComposerControlsSurround(current.element),
+                        hasWorkBuddyComposerControls: hasWorkBuddyControls,
+                        hasComposerControls: hasGenericControls,
+                        valueIsSettable: { isEditable },
                         read: { attributes[$0] })))
                 // Rich editors expose their document contents as children. Other
                 // candidate editors remain reachable through their layout parents.
@@ -153,7 +164,10 @@ extension KeyboardInjector {
     static func accessibilityTextMetadata(role: String, frame: CGRect?, context: String,
                                           ancestorRoles: [String] = [],
                                           includeRoleDescription: Bool = false,
-                                          selectedContext: Bool, hasWorkBuddyComposerControls: Bool = false,
+                                          selectedContext: Bool,
+                                          hasWorkBuddyComposerControls: Bool = false,
+                                          hasComposerControls: Bool = false,
+                                          valueIsSettable: () -> Bool = { true },
                                           read: (String) -> Any?) -> AccessibilityTextCandidate {
         AccessibilityTextCandidate(role: role,
             subrole: read(kAXSubroleAttribute) as? String ?? "",
@@ -166,8 +180,11 @@ extension KeyboardInjector {
             placeholder: read(kAXPlaceholderValueAttribute) as? String ?? "",
             context: context, ancestorRoles: ancestorRoles, frame: frame,
             enabled: read(kAXEnabledAttribute) as? Bool ?? true,
-            focused: read(kAXFocusedAttribute) as? Bool ?? false, selectedContext: selectedContext,
-            hasWorkBuddyComposerControls: hasWorkBuddyComposerControls)
+            focused: read(kAXFocusedAttribute) as? Bool ?? false,
+            selectedContext: selectedContext,
+            editable: (read("AXEditable") as? Bool) ?? valueIsSettable(),
+            hasWorkBuddyComposerControls: hasWorkBuddyComposerControls,
+            hasComposerControls: hasComposerControls)
     }
 
     static func accessibilityChildPriority(role: () -> String, frame: () -> CGRect?,

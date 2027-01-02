@@ -22,7 +22,9 @@ enum ZCodeIntegration {
                 "提出后续修改要求",
                 "继续输入以排队后续修改"
             ],
-            verifiedOnly: true
+            verifiedOnly: true,
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         ),
         // ZCode's `toggleVoiceInput` window-scoped shortcut defaults to CmdOrCtrl+Shift+D (toggle).
         defaultNativeVoice: AppNativeVoicePreset(

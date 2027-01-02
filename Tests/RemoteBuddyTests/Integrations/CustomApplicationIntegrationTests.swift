@@ -22,6 +22,7 @@ struct CustomApplicationIntegrationTests {
         ancestorRoles: [String] = [],
         frame: CGRect? = CGRect(x: 120, y: 580, width: 520, height: 80),
         enabled: Bool = true,
+        editable: Bool = true,
         protectedContent: Bool = false
     ) -> KeyboardInjector.AccessibilityTextCandidate {
         KeyboardInjector.AccessibilityTextCandidate(
@@ -37,7 +38,8 @@ struct CustomApplicationIntegrationTests {
             context: context,
             ancestorRoles: ancestorRoles,
             frame: frame,
-            enabled: enabled
+            enabled: enabled,
+            editable: editable
         )
     }
 
@@ -470,6 +472,68 @@ struct CustomApplicationIntegrationTests {
         #expect(best([candidate(ancestorRoles: ["AXToolbar", "AXWindow"], frame: frame)]) == nil)
         #expect(best([candidate(ancestorRoles: roles, frame: frame.offsetBy(dx: 0, dy: 50))]) == nil)
         #expect(best([candidate(ancestorRoles: roles, frame: nil)]) == nil)
+        // Read-only AXTextArea (e.g. Gemini bubbles/disclaimers) is rejected even at the exact recorded frame.
+        #expect(best([candidate(title: "有问题尽管问", ancestorRoles: roles, frame: frame, editable: false)]) == nil)
+
+        // Bottom-anchored composer still matches structurally after sidebar toggle shifts x/width.
+        let sidebarCollapsed = CGRect(x: 280, y: 604, width: 520, height: 48)
+        #expect(best([candidate(title: "全新提示词", ancestorRoles: roles, frame: sidebarCollapsed)]) == 0)
+        #expect(result == "structural")
+        // Narrow sidebar field or non-overlapping opposite-side box is rejected.
+        #expect(best([candidate(ancestorRoles: roles, frame: CGRect(x: 10, y: 600, width: 200, height: 48))]) == nil)
+        #expect(best([candidate(ancestorRoles: roles, frame: CGRect(x: 680, y: 600, width: 300, height: 48))]) == nil)
+    }
+
+    @Test func changedPromptCanMoveBetweenNewAndActiveChatOnlyWithControls() {
+        let bounds = CGRect(x: 0, y: 38, width: 1728, height: 1079)
+        let roles = ["AXGroup", "AXGroup", "AXWebArea"]
+        let empty = CGRect(x: 576, y: 425, width: 942, height: 94)
+        let active = CGRect(x: 640, y: 960, width: 824, height: 64)
+        for (before, after) in [(empty, active), (active, empty)] {
+            let target = CustomIntegrationAccessibilityTarget(
+                role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
+                title: "Original prompt", description: "", help: "", placeholder: "", context: "",
+                ancestorRoles: roles, normalizedFrame: .from(elementFrame: before, windowFrame: bounds))
+            let moved = candidate(title: "Different prompt", ancestorRoles: roles, frame: after)
+            let search = candidate(title: "Search", ancestorRoles: roles, frame: after)
+            let bubble = candidate(ancestorRoles: roles, frame: after, editable: false)
+            let other = candidate(ancestorRoles: roles, frame: after.offsetBy(dx: -550, dy: 0))
+            func best(_ fields: [KeyboardInjector.AccessibilityTextCandidate], controls: Bool) -> Int? {
+                KeyboardInjector.bestCustomRecordedCandidateIndex(fields, target: target, windowFrame: bounds,
+                    relocationFallback: {
+                        KeyboardInjector.relocatedComposerIndex(fields, target: target, windowFrame: bounds,
+                            controlsSurround: { _ in controls })
+                    })
+            }
+            #expect(best([search, bubble, other, moved], controls: true) == 3)
+            let recordedSearch = CustomIntegrationAccessibilityTarget(
+                role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
+                title: "Search", description: "", help: "", placeholder: "", context: "",
+                ancestorRoles: roles, normalizedFrame: target.normalizedFrame)
+            #expect(KeyboardInjector.relocatedComposerIndex([moved], target: recordedSearch,
+                windowFrame: bounds, controlsSurround: { _ in true }) == nil)
+            #expect(best([moved], controls: false) == nil)
+            #expect(best([moved, moved], controls: true) == nil)
+            let exact = candidate(title: "Original prompt", ancestorRoles: roles, frame: before)
+            #expect(best([exact, exact, moved], controls: true) == nil)
+        }
+    }
+
+    @Test func sidebarToleranceRejectsAnAdjacentFieldInATallWindow() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 1600)
+        let recorded = CGRect(x: 100, y: 1300, width: 700, height: 24)
+        let roles = ["AXGroup", "AXWindow"]
+        let target = CustomIntegrationAccessibilityTarget(
+            role: "AXTextArea", subrole: "", roleDescription: "", identifier: "",
+            title: "Old prompt", description: "", help: "", placeholder: "",
+            context: "", ancestorRoles: roles,
+            normalizedFrame: .from(elementFrame: recorded, windowFrame: window)
+        )
+        let resized = CGRect(x: 280, y: 1300, width: 520, height: 24)
+        let adjacent = candidate(title: "Other", ancestorRoles: roles, frame: resized.offsetBy(dx: 0, dy: 28))
+        let composer = candidate(title: "New prompt", ancestorRoles: roles, frame: resized)
+        #expect(KeyboardInjector.customRecordedCandidateScore(adjacent, target: target, windowFrame: window) == nil)
+        #expect(KeyboardInjector.customRecordedCandidateScore(composer, target: target, windowFrame: window) != nil)
     }
 
     @Test func recordedComposerRejectsSearchBoxSharingWindowContext() {

@@ -739,7 +739,6 @@ struct VoiceInputActivationTests {
 
     @Test func voiceToolStartupLaunchesOnceAndKeyPressDoesNotCheckProcess() throws {
         let (model, _) = makeModel()
-        model.started = true
         defer { model.started = false }
         var checks = [String]()
         var launches = 0
@@ -749,10 +748,12 @@ struct VoiceInputActivationTests {
         launcher.running = { checks.append($0); return false }
         launcher.lookup = { _ in URL(fileURLWithPath: "/VoiceBuddy.app") }
         launcher.launch = { _, complete in launches += 1; complete(true, nil) }
-        model.prepareSelectedVoiceTool(reason: "startup")
+        model.startIfNeeded { _ in }
         #expect(checks.isEmpty)
+        model.started = false
         try finishMode(model.settings, tool: .voiceBuddy, shortcut: .suggestedShortcut)
-        model.prepareSelectedVoiceTool(reason: "startup")
+        model.startIfNeeded { _ in }
+        model.startIfNeeded { _ in Issue.record("Repeated startup") }
         #expect(model.voiceModeDiagnostic == "mode_index=0 tool=voice_buddy bundle=com.voicebuddy.app")
         #expect(logs.contains { $0.contains("reason=startup") && $0.contains("result=success") })
         model.voiceToolAvailabilityChecker = { _ in .available }

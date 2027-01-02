@@ -521,10 +521,14 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
         }
     }
 
-    func startIfNeeded() {
+    func startIfNeeded(startServices: ((BridgeAppModel) -> Void) = { $0.startRuntimeServices() }) {
         guard !started else { return }
         started = true
         prepareSelectedVoiceTool(reason: "startup")
+        startServices(self)
+    }
+
+    private func startRuntimeServices() {
         applicationIntegrationController.start()
         startAudioSubsystem()
         applyHIDSettings()

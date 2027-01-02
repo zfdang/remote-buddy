@@ -46,7 +46,7 @@
 | ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
 | [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_CANDY.png) | [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_DARK.png) |
 
-> **重要命名区分**：**Google TV G10（22 键短款）**是本文所述的 Google 官方公版遥控器；**Google TV G20（38 键长款）**为同系列长款带数字键参考设计，布局与按键数量均不同；而 **G10S Pro BT**（蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。三者硬件、布局与/或协议均不同，Remote Buddy 中已严格隔离 G10 与 G10S Pro BT 的候选名与身份识别。
+> **重要命名区分**：**Google TV G10** 是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
 
 ## 2. 哪些型号的遥控器属于 G10（可能可直接兼容使用）
 

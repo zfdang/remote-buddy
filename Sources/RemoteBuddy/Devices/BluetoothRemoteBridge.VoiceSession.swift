@@ -1330,7 +1330,11 @@ extension BluetoothRemoteBridge {
             sampleRate: capabilities.sampleRate,
             frameFormat: capabilities.frameFormat,
             gainDB: settings.gainDB(forBluetoothIdentifier: deviceIdentifier),
-            removeDC: removesAudioDCOffset
+            removeDC: removesAudioDCOffset,
+            ignoreContiguousZeroSync: ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(
+                deviceInformation: deviceInformation,
+                capabilities: capabilities
+            )
         ) { [weak self] samples in
             guard let self else { return }
             self.delegate?.bluetoothBridge(self, didDecode: samples)

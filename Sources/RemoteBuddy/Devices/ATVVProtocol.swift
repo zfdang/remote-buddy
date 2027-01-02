@@ -73,11 +73,19 @@ enum ATVVProtocol {
         return Data([0x0E, sessionID])
     }
 
-    /// G9N9N hardware revision A0 running firmware 26.2 (VID 18D1 / PID 9450, PnP version 0x0110)
-    /// emits periodic AUDIO_SYNC (0x0A) packets every 16 frames with contiguous frame numbers but
-    /// zeroed predictor and stepIndex (0, 0) while encoding a continuous 16 kHz / 160-byte raw ADPCM
-    /// stream (zfdang/remote-buddy-windows#184). Applying those zeroed syncs resets stepIndex to 0
-    /// every 320 ms and causes periodic volume drops.
+    /// G9N9N units running 26.x firmware (VID 18D1 / PID 9450, PnP version 0x0110) emit periodic
+    /// AUDIO_SYNC (0x0A) packets every 16 frames with contiguous frame numbers but a zeroed
+    /// predictor and stepIndex (0, 0) on a continuous 16 kHz / 160-byte raw ADPCM stream
+    /// (zfdang/remote-buddy-windows#184, #642). Two behaviours exist behind the same identity:
+    /// some units keep encoding continuously and the zeroed sync is bogus (applying it resets
+    /// stepIndex every 320 ms and causes volume drops or full-scale output), while others really
+    /// restart the encoder state at each 16-frame boundary and the zeroed sync is the only way to
+    /// stay aligned (discarding it produces the same full-scale output). Matched streams
+    /// therefore neither apply nor discard those syncs blindly: `ATVVAudioDecoder` evaluates the
+    /// frame they describe and resets only when the kept-state decode has run away. The DIS
+    /// model number is not an admission condition: the behavior was first seen on `A0 / 26.2`,
+    /// then on a non-A0 revision also running 26.2, and some units do not expose the string at
+    /// all, so the gate matches identity, firmware major 26 and stream shape for every revision.
     static func shouldIgnoreContiguousZeroAudioSync(
         deviceInformation: RemoteDeviceInformation,
         capabilities: ATVVCapabilities? = nil
@@ -86,10 +94,8 @@ enum ATVVProtocol {
               identity.vendorID == 0x18D1,
               identity.productID == 0x9450,
               deviceInformation.hidVersion == 0x0110,
-              let model = deviceInformation.modelNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
-              model.caseInsensitiveCompare("A0") == .orderedSame,
               let firmware = deviceInformation.firmwareRevision?.trimmingCharacters(in: .whitespacesAndNewlines),
-              firmware.caseInsensitiveCompare("26.2") == .orderedSame,
+              firmware.hasPrefix("26."),
               let resolvedCapabilities = capabilities ?? deviceInformation.capabilities
         else {
             return false
@@ -262,8 +268,32 @@ final class ATVVAudioDecoder {
     private var sawNonZeroSyncFrame = false
     private var hasDecodedFrame = false
     private(set) var ignoredContiguousZeroSyncCount = 0
+    // Gated streams hold the newest rawADPCM frame for one append so a zero AUDIO_SYNC that
+    // arrives after its frame's audio packet can still be evaluated against the frame it
+    // describes (#642).
+    private var holdingFramesForZeroSync = false
+    private var heldFrame: Data?
+    /// A zero sync waiting for its discriminator verdict. The target frame is ambiguous when the
+    /// remote numbers syncs ±1 off the frame index or the packet arrives a frame late, so the
+    /// evaluation tests up to three held frames and resets on the first railed kept-state decode.
+    private struct PendingZeroSyncEvaluation {
+        var frameNumber: UInt16
+        var keepsRemaining: Int
+    }
+    private var pendingZeroSyncEvaluation: PendingZeroSyncEvaluation?
+    private(set) var zeroSyncEvaluations = 0
+    private(set) var zeroSyncResetsApplied = 0
+    struct ZeroSyncEvaluation {
+        let sequence: Int
+        let frameNumber: UInt16
+        let keptNearFullScalePercent: Double
+        let resetNearFullScalePercent: Double
+        let appliedReset: Bool
+    }
+    private(set) var lastZeroSyncEvaluation: ZeroSyncEvaluation?
     private var lastUpsampleInput: Int?
-    var pendingByteCount: Int { accumulator.pending.count }
+    var pendingByteCount: Int { accumulator.pending.count + (heldFrame?.count ?? 0) }
+    var hasPendingZeroSyncEvaluation: Bool { pendingZeroSyncEvaluation != nil }
 
     @discardableResult
     func synchronize(
@@ -272,13 +302,21 @@ final class ATVVAudioDecoder {
         frameNumber: UInt16? = nil,
         ignoreContiguousZeroSync: Bool = false
     ) -> Bool {
-        let delay = accumulator.pending.isEmpty ? 0 : 1
+        let delay = (accumulator.pending.isEmpty ? 0 : 1) + (heldFrame != nil ? 1 : 0)
         if ignoreContiguousZeroSync, let frameNumber, frameNumber != 0 || sawNonZeroSyncFrame {
             sawNonZeroSyncFrame = true
             let delta = Int(Int16(bitPattern: frameNumber &- decodedFrameIndex))
             if predictor == 0 && stepIndex == 0 {
+                if holdingFramesForZeroSync, hasDecodedFrame, delta >= -2, delta <= 16 {
+                    // The target frame is ambiguous when the remote numbers syncs ±1 off the
+                    // frame index or the packet is a frame or two late; arm an evaluation that
+                    // tests upcoming held frames instead of applying or discarding blindly.
+                    pendingZeroSyncEvaluation = PendingZeroSyncEvaluation(frameNumber: frameNumber, keepsRemaining: 3)
+                    return false
+                }
                 if delta < 0 && (delta >= -16 || hasDecodedFrame) {
-                    // Stale zero AudioSync for an already-decoded frame; discard instead of resetting decoder state.
+                    // Stale zero AudioSync for an already-delivered frame; discard instead of
+                    // resetting decoder state.
                     return false
                 }
                 if delta >= 0 && delta <= 16 && hasDecodedFrame {
@@ -290,13 +328,49 @@ final class ATVVAudioDecoder {
                 pendingSync = (predictor, stepIndex)
                 framesBeforeSync = delay
                 decodedFrameIndex = frameNumber &- UInt16(delay)
+                pendingZeroSyncEvaluation = nil
                 return true
             }
         }
 
         pendingSync = (predictor, stepIndex)
         framesBeforeSync = delay
+        if !(predictor == 0 && stepIndex == 0) { pendingZeroSyncEvaluation = nil }
         return true
+    }
+
+    /// Discriminates a truthful zero sync from a bogus one by decoding the candidate frame two
+    /// ways: a truthful sync (the remote's encoder restarted its state at the block boundary)
+    /// clamps the kept-state decode near full scale while the (0, 0) reset decode stays in
+    /// range; a bogus one decodes fine either way (zfdang/remote-buddy-windows#184, #642).
+    /// The asymmetric thresholds guard genuinely hot speech against false resets.
+    func zeroSyncVerdict(for frame: Data) -> Bool {
+        zeroSyncEvaluations += 1
+        let kept = IMAADPCMDecoder()
+        kept.reset(predictor: decoder.predictor, stepIndex: decoder.stepIndex)
+        let keptPCM = kept.decode(frame)
+        let resetPCM = IMAADPCMDecoder().decode(frame)
+        let keptNear = Self.nearFullScaleFraction(keptPCM)
+        let resetNear = Self.nearFullScaleFraction(resetPCM)
+        let applied = keptNear >= 0.10 && resetNear < 0.025
+        lastZeroSyncEvaluation = ZeroSyncEvaluation(
+            sequence: zeroSyncEvaluations,
+            frameNumber: pendingZeroSyncEvaluation?.frameNumber ?? decodedFrameIndex,
+            keptNearFullScalePercent: keptNear * 100,
+            resetNearFullScalePercent: resetNear * 100,
+            appliedReset: applied
+        )
+        if applied {
+            zeroSyncResetsApplied += 1
+            decoder.reset()
+        }
+        return applied
+    }
+
+    private static func nearFullScaleFraction(_ samples: [Int16]) -> Double {
+        guard !samples.isEmpty else { return 0 }
+        let railed = samples.reduce(0) { $0 + (abs(Int($1)) >= 30_000 ? 1 : 0) }
+        return Double(railed) / Double(samples.count)
     }
 
     func reset() {
@@ -308,6 +382,12 @@ final class ATVVAudioDecoder {
         sawNonZeroSyncFrame = false
         hasDecodedFrame = false
         ignoredContiguousZeroSyncCount = 0
+        holdingFramesForZeroSync = false
+        heldFrame = nil
+        pendingZeroSyncEvaluation = nil
+        zeroSyncEvaluations = 0
+        zeroSyncResetsApplied = 0
+        lastZeroSyncEvaluation = nil
         lastUpsampleInput = nil
         decoder.reset()
         postprocessor.reset()
@@ -319,13 +399,55 @@ final class ATVVAudioDecoder {
         sampleRate: Double = 16_000,
         frameFormat: ATVVFrameFormat? = nil,
         gainDB: Double,
-        removeDC: Bool = false
+        removeDC: Bool = false,
+        holdLastFrameForZeroSync: Bool = false
     ) -> [[Int16]] {
         let resolvedFormat = frameFormat
             ?? (frameSize == ATVVProtocol.inBandHeaderFrameSize ? .inBandSixByteHeader : .rawADPCM)
-        return accumulator.append(data, frameSize: frameSize).compactMap { frame in
-            decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
+        var frames = accumulator.append(data, frameSize: frameSize)
+        guard holdLastFrameForZeroSync, resolvedFormat == .rawADPCM else {
+            return frames.compactMap { decodeFrame($0, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC) }
         }
+        holdingFramesForZeroSync = true
+        var output: [[Int16]] = []
+        // Decode the frame held from the previous append first so sample order is preserved.
+        if let held = heldFrame {
+            heldFrame = nil
+            if let decoded = decodeHeldFrame(held, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC) {
+                output.append(decoded)
+            }
+        }
+        // Hold the newest frame back one append so a zero AUDIO_SYNC that follows its packet
+        // can still act on the frame it describes (+20 ms latency on gated devices).
+        if let newest = frames.popLast() {
+            for frame in frames {
+                if let decoded = decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC) {
+                    output.append(decoded)
+                }
+            }
+            heldFrame = newest
+        }
+        return output
+    }
+
+    /// Decodes a held frame, running the armed zero-sync evaluation first so the decision
+    /// resets decoder state before the frame itself is decoded.
+    private func decodeHeldFrame(
+        _ frame: Data,
+        sampleRate: Double,
+        gainDB: Double,
+        removeDC: Bool
+    ) -> [Int16]? {
+        if var parked = pendingZeroSyncEvaluation {
+            let applied = zeroSyncVerdict(for: frame)
+            if applied {
+                pendingZeroSyncEvaluation = nil
+            } else {
+                parked.keepsRemaining -= 1
+                pendingZeroSyncEvaluation = parked.keepsRemaining > 0 ? parked : nil
+            }
+        }
+        return decodeFrame(frame, format: .rawADPCM, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
     }
 
     func flush(
@@ -335,10 +457,22 @@ final class ATVVAudioDecoder {
         gainDB: Double,
         removeDC: Bool = false
     ) -> [Int16]? {
-        guard let frame = accumulator.flush(frameSize: frameSize) else { return nil }
         let resolvedFormat = frameFormat
             ?? (frameSize == ATVVProtocol.inBandHeaderFrameSize ? .inBandSixByteHeader : .rawADPCM)
-        return decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
+        var tail: [Int16]? = nil
+        if let held = heldFrame {
+            heldFrame = nil
+            tail = decodeHeldFrame(held, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
+        }
+        if let frame = accumulator.flush(frameSize: frameSize) {
+            let decoded = decodeFrame(frame, format: resolvedFormat, sampleRate: sampleRate, gainDB: gainDB, removeDC: removeDC)
+            switch (tail, decoded) {
+            case let (existing?, new?): tail = existing + new
+            case let (nil, new?): tail = new
+            default: break
+            }
+        }
+        return tail
     }
 
     private func decodeFrame(

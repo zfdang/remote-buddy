@@ -4,30 +4,32 @@
 
 - 网页兼容总览：[中文版](../pages/g10-compatibility.html) · [English](../pages/g10-compatibility_en.html)
 - 原始参考图：[assets/google-tv-g10.jpg](../assets/google-tv-g10.jpg)
-- 官方参考设计页面：[TW Electronics — Google TV G10](https://www.twelectronics.co.uk/g10-g20)
+- 官方参考设计页面：[TW Electronics — Google TV G10/G20](https://www.twelectronics.co.uk/g10-g20) · [Ohsung Electronics — Google TV 产品目录](https://ohsungec.com/document/business_googleTV)
+- 生态与型号线索：[AndroidTVBox G10/G20 介绍](https://androidtvbox.eu/g10-g20-google-tv-reference-design-remote-controls-android-tv/) · [Android TV Guide — Ohsung 遥控器型号整理](https://sites.google.com/view/droid-tv/other/remotes/ohsung-electronics)
 - 实机探测来源：[zfdang/remote-buddy#624](https://github.com/zfdang/remote-buddy/issues/624)
 
 ## 1. 官方参考设计定位与供应链分工
 
-**Google G10 Reference Design** 是面向 Android TV / Google TV 电视盒子、电视棒厂商的标准化量产参考设计遥控器，提供现成外壳模具、认证固件与全球射频认证，帮助 OEM 快速上市。
+**Google G10 Reference Design** 是面向 Android TV / Google TV 电视盒子、电视棒厂商的标准化量产参考设计遥控器。**TW Electronics** 与 **Ohsung Electronics** 提供的是可直接品牌定制的成熟交钥匙方案，包含现成外壳模具、集成软件与认证固件、多国射频认证以及可申请的工程测试样品，因此 G10 不仅出现在 onn.、MECOOL 等零售品牌中，也被全球各地的运营商与流媒体盒子 OEM 广泛采用。
 
 ### 供应链与角色分工
 
 | 机构 | 角色 |
 | --- | --- |
 | **Google** | 定义 Android TV / Google TV 参考设计规范与认证生态 |
-| **TW Electronics**（英国） | 参考设计方案提供方（对外提供 G10 规格书与样品） |
-| **Ohsung Electronics**（韩国） | 遥控器生产制造合作方（Bluetooth SIG Company ID `0x0957`） |
+| **TW Electronics**（英国） | 参考设计方案提供方（对外提供 G10/G20 规格书与样品） |
+| **Ohsung Electronics**（韩国） | 遥控器生产制造合作方（Bluetooth SIG Company ID `0x0957`）；通过[官方 Google TV 产品目录](https://ohsungec.com/document/business_googleTV)提供产品资料、工程尺寸图与测试样品申请（官网：[ohsungec.com](https://www.ohsungec.com/)，`webadmin@ohsunghq.co.kr`，`+82-2-6718-7420`） |
 | **Telink Semiconductor** | Google 指定蓝牙芯片（**Telink 8271**）与认证固件合作方 |
 
 ### G10 官方规格
 
-依据 [TW Electronics 官方 G10 参考设计页面](https://www.twelectronics.co.uk/g10-g20)：
+依据 [TW Electronics 官方 G10/G20 参考设计页面](https://www.twelectronics.co.uk/g10-g20) 与 [Ohsung Electronics 官方 Google TV 产品目录](https://ohsungec.com/document/business_googleTV)：
 
 | 项目 | G10 系列 |
 | --- | --- |
 | 定位设备 | 电视棒、紧凑型流媒体盒子 |
 | 按键数量 | **22 键**（21 个正面普通键 + 1 个语音键） |
+| 通信与语音 | Bluetooth BLE + 通用红外（Universal IR）+ 按住语音（Hold-to-Talk） |
 | 蓝牙芯片 | Google 指定的 **Telink 8271** |
 | 固件 | Google 联合 Telink 开发的认证固件 |
 | 标准外壳配色 | Rock Candy（浅灰白）、Dark Anthracite（深炭灰） |
@@ -35,39 +37,53 @@
 | 全球射频认证 | USA、Europe、South Korea、Mexico、Japan、New Zealand、Australia、South Africa、Canada、India、Brazil |
 | Remote Buddy 支持 | **已支持**（按硬件批次验证，详见第 3 节） |
 
+> 补充说明：虽然 TW Electronics 的 G10 参考设计规格书标注使用 **Telink 8271**，但 Google 也批准了其他超低功耗蓝牙 SoC（如 Atmosic）用于 Android TV 遥控器（见 [BusinessWire 报道](https://www.businesswire.com/news/home/20230608005089/en/Atmosics-Extremely-Low-Power-SoC-Approved-for-Google-Android-TV-Remote-Controls)）。因此，即使外壳相同，不同 OEM 批次仍须按实机日志逐一验证。
+
 ### 外观配色与官方尺寸图
 
 | Rock Candy（浅灰白） | Dark Anthracite（深炭灰） |
 | --- | --- |
 | ![Google TV G10 Rock Candy 尺寸图](../pages/assets/devices/g10-dimensions-rock-candy.png) | ![Google TV G10 Dark Anthracite 尺寸图](../pages/assets/devices/g10-dimensions-dark-anthracite.png) |
+| [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_CANDY.png) | [Ohsung 官方工程原图](https://ohsungec.com/assets/images/business/googleTV_dimensions_G10_DARK.png) |
 
 > **重要命名区分**：**Google TV G10** 是本文所述的 Google 官方公版遥控器；而 **G10S Pro BT**（蓝牙名 `G10_REMOTE`）是带 6 轴陀螺仪与背光的第三方飞鼠遥控器。两者硬件、协议和外观均完全不同，Remote Buddy 中已严格隔离候选名与身份识别。
 
-## 2. 已知采用厂商与零售产品
+## 2. 哪些型号的遥控器属于 G10（可能可直接兼容使用）
 
-G10 并非某一家品牌的独占配件，而是被多个 Google TV / Android TV 生态品牌广泛采用。不同厂商通常会在底部 4 颗快捷应用键上定制品牌丝印，但保留一致的布局与 Consumer HID Usage（`0x0077`–`0x007A`）。
+由于 TW Electronics 与 Ohsung Electronics 将 Google G10 作为标准化交钥匙参考设计供应给全球众多电视盒子、电视棒与运营商厂商，下面这些产品配套的遥控器均基于同一套 G10 公版平台，**可能可以直接配合 Remote Buddy 使用**。不同厂商通常只定制底部 4 颗快捷应用键的丝印，保留一致的外形与 Consumer HID Usage（`0x0077`–`0x007A`）；实际到手后仍建议在「硬件信息」与 **New Remote Probe** 中核对 `VID:PID` 和固件批次。
 
 ### 已确认采用 G10 公版的厂商
 
-| 厂商 / 品牌 | 地区 | 代表产品 | 说明 |
+| 厂商 / 品牌 | 地区 | 代表产品 | 说明（含底部 4 颗快捷键丝印线索） |
 | --- | --- | --- | --- |
-| **onn.**（Walmart） | 美国 | onn. 4K Streaming Box、4K Plus、4K Pro 等 | 最常见、最具代表性的零售 G10 设备之一 |
-| **MECOOL** | 全球 | KM2、KD3 等 | 曾单独零售 G10 公版遥控器 |
-| **Anker Nebula** | 全球 / 日本 | Nebula 4K Streaming Dongle | 底部快捷键为 YouTube、Netflix、Prime Video、Disney+ |
-| **Youin** | 欧洲 | You-Box TV 4K | 采用标准 G10 外形与方案 |
-| **Dish TV** | 新西兰 | SmartVU Dongle | Ohsung Electronics 制造的 G10 方案 |
-| **YAY** | 欧洲 | YAY TV Box | Ohsung Electronics 制造的 G10 方案 |
-| **Botech** | 土耳其 | Wzone | Ohsung Electronics 制造的 G10 方案 |
+| **onn.**（Walmart） | 美国 | onn. 4K Streaming Box、4K Plus、4K Pro 等 | 最常见、最具代表性的零售 G10 设备之一；另见采用 Disney+、Paramount+ 快捷键的白色新款变体，需进一步确认硬件/固件版本是否一致 |
+| **Homatics** | 全球 / 欧洲 | GD1 / GD2、Box R 4K Plus 等 | 黑白两色，圆形导航布局，底部 4 颗快捷键可定制（含 Rocket 键），有独立零售遥控器 |
+| **MECOOL** | 全球 | KM2、KD3 等 | KM2 快捷键：Netflix / Prime Video / YouTube / Google Play；曾单独零售 G10 公版遥控器（注意 KM9、KM2 Plus Deluxe、KT2 等 38 键带数字键型号为 **G20**，勿混淆） |
+| **Anker Nebula** | 全球 / 日本 | Nebula 4K Streaming Dongle | 底部快捷键：YouTube / Netflix / Prime Video / Disney+ |
+| **Youin** | 西班牙 / 欧洲 | You-Box TV 4K（`EN1040K` / Engel `MD1040K`） | 底部快捷键：Netflix / Prime Video / YouTube / Google Play；采用标准 G10 公版方案 |
+| **Dish TV** | 新西兰 | SmartVU Dongle / SV12HD 等 | 底部快捷键：Netflix / Prime Video / YouTube / Freeview；新西兰运营商产品，Ohsung Electronics 制造 |
+| **YAY** | 欧洲 | YAY TV Box / YAY GO PRO | 底部快捷键：Netflix / Prime Video / YouTube / Google Play；Ohsung Electronics 制造 |
+| **Botech** | 土耳其 | Wzone | 底部快捷键：YouTube / Netflix / Prime Video / Google Play；Ohsung Electronics 制造（本项目已验证 `V1` 样机贴纸 `BOT-V1White.4039` 即属此白色批次） |
 
-### 外观相近、但暂不宜直接归类为标准 G10 的厂商
+### 公开外观与零售变体参考（用于外观比对，非兼容性背书）
 
+- **Google G10 公版黑白基准**：[TW Electronics G10/G20](https://www.twelectronics.co.uk/g10-g20)、[Ohsung Google TV 目录](https://ohsungec.com/document/business_googleTV)、[BusinessWire Atmosic 报道](https://www.businesswire.com/news/home/20230608005089/en/Atmosics-Extremely-Low-Power-SoC-Approved-for-Google-Android-TV-Remote-Controls)
+- **Homatics G10 独立零售与黑白实拍**：[Kuul Homatics GD1/GD2 G10（Rocket 键）](https://www.kuul.co.uk/genuine-homatics-gd1-gd2-google-tv-voice-remote-control-g10-rocket-button.html)、[CoreELEC Homatics Box R 4K Plus 讨论帖](https://discourse.coreelec.org/t/homatics-box-r-4k-plus/19596?page=2)
+- **onn. 白色新款变体（待核验固件）**：[eBay onn. 4K 白色款（Disney+ / Paramount+ 快捷键）](https://www.ebay.com/itm/205631254908)
+- **中国 OEM 工厂 onn 风格黑白两色款**：[Labratek Made-in-China 产品页](https://labratek.en.made-in-china.com/product/RwdAaDkUHZpQ/China-Voice-Onn-TV-Remote-Controller-for-Onn-Android-TV-4K-UHD-Stick-TV-Box-Compatible-with-Google-Voice.html)（快捷键组合可定制，需实机核验是否为 Google G10 认证固件）
+
+> **线索提示**：TW Electronics 官网展示的合作客户/品牌图片仅代表其合作关系，**不代表这些品牌的所有遥控器都采用 G10**。
+
+### 切勿混淆或暂不宜直接归类为标准 G10 的产品
+
+- **Andrino Android TV / MECOOL 38 键长款（KM9、KM2 Plus Deluxe、KT2）**：属于 **G20**（38 键长款），非 G10。
+- **Acer 4K UHD Google TV Box**：外观接近，但增加了 Live TV 按键，暂不能直接认定为标准 G10。
 - **XGIMI**：新款 Google TV 投影仪遥控器外形非常接近 G10，需按具体型号与硬件日志进一步核实。
-- **Acer**：部分 4K UHD Box 配备相似遥控器，暂不能直接认定为标准 G10。
 - **Nokia**：曾推出布局接近的 Android TV 遥控器，但按键与设计有改动，不宜直接归类为标准 G10。
 
 > **选购与排障提示**：能通过外观辨认为 G10 公版造型，不代表内部固件完全相同。连接 Mac 后请在「设置 → 遥控器连接 → 硬件信息」中核对 `VID:PID`、`HID 版本` 与固件号。若遇到其他批次，请通过应用内 **New Remote Probe** 将探测日志连同清晰的正面与电池仓照片一并提交至 GitHub Issues，以便我们补充兼容记录。
 
-## 3. 已验证支持的硬件版本（Issue #624）
+## 3. 硬件版本实测汇总（Issue #624）
 
 > **批次差异说明**：`0x0957` 为代工厂 Ohsung Electronics 的 Bluetooth SIG Company ID，PID 与蓝牙广播名随 OEM 批次而异；未在下列记录中的批次需通过 **New Remote Probe** 提交实机日志验证后再放行适配。
 

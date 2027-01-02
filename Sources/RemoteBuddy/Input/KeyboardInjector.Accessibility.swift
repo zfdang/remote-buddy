@@ -331,16 +331,14 @@ extension KeyboardInjector {
                     return true
                 }
                 // Electron and Chromium renderers update AXFocusedUIElement asynchronously a few ms after AXFocused writes.
-                for _ in 0..<4 {
-                    guard targetIsCurrent(), !preserveInput(excluding: element) else { return false }
-                    usleep(5_000)
-                    guard targetIsCurrent(), !preserveInput(excluding: element) else { return false }
-                    if accessibilityElementIsFocused(element, applicationElement: app,
-                                                     requiresApplicationFocusedElement: true) {
-                        return true
-                    }
-                }
-                return false
+                return pollAccessibilityFocus(
+                    element,
+                    applicationElement: app,
+                    attempts: 4,
+                    delayMicroseconds: 5_000,
+                    canContinue: targetIsCurrent,
+                    preserveOtherFocus: { preserveInput(excluding: element) }
+                )
             },
             click: { element, snapshot in
                 if accessibilityElementIsFocused(element, applicationElement: app,
@@ -784,18 +782,18 @@ extension KeyboardInjector {
     static func integratedComposerScore(_ candidate: AccessibilityTextCandidate,
                                         integration: ApplicationIntegration,
                                         windowFrame: CGRect?) -> Int? {
-        guard candidate.enabled, !candidate.protectedContent,
-              candidate.subrole != "AXSecureTextField",
-              candidate.role == "AXTextArea" || candidate.role == "AXTextField",
-              let frame = candidate.frame, frame.width > 0, frame.height > 0,
-              let windowFrame, windowFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) else { return nil }
+        guard passesComposerSafetyGate(
+            candidate,
+            allowedRoles: ["AXTextArea", "AXTextField"],
+            allowsSearchField: false,
+            windowFrame: windowFrame,
+            requireWindowFrame: true,
+            rejectExcludedOwnText: true,
+            rejectEditorContext: true
+        ) else { return nil }
         // Ancestor/window titles are not evidence that a field is a composer.
         let ownText = [candidate.identifier, candidate.title, candidate.description,
                        candidate.help, candidate.placeholder].joined(separator: " ").lowercased()
-        guard !containsSensitiveAccessibilityTerms(ownText),
-              !AppIntegrationCatalog.isExcludedComposerText(ownText),
-              !["monaco", "code editor", "terminal content area"].contains(where: candidate.context.lowercased().contains)
-        else { return nil }
         let profile = AppIntegrationCatalog.definition(for: integration).focus
         if let exact = profile.exactComposerIdentifier, candidate.identifier == exact { return 400 }
         if isVerifiedIntegratedComposer(candidate, integration: integration) { return 400 }

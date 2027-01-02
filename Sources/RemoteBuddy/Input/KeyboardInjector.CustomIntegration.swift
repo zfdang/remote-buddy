@@ -147,15 +147,15 @@ extension KeyboardInjector {
         target: CustomIntegrationAccessibilityTarget,
         windowFrame: CGRect?
     ) -> Int? {
-        guard candidate.enabled,
-              !candidate.protectedContent,
-              candidate.subrole != kAXSecureTextFieldSubrole,
-              candidate.role == target.role
-        else { return nil }
-
-        if candidate.subrole == "AXSearchField" && target.subrole != "AXSearchField" {
-            return nil
-        }
+        guard passesComposerSafetyGate(
+            candidate,
+            allowedRoles: [target.role],
+            allowsSearchField: target.subrole == "AXSearchField",
+            windowFrame: windowFrame,
+            requireWindowFrame: false,
+            rejectExcludedOwnText: false,
+            rejectEditorContext: false
+        ) else { return nil }
 
         let ownText = [
             candidate.identifier,
@@ -164,8 +164,6 @@ extension KeyboardInjector {
             candidate.help,
             candidate.placeholder,
         ].joined(separator: " ")
-        let semanticText = [ownText, candidate.context].filter { !$0.isEmpty }.joined(separator: " ")
-        guard !containsSensitiveAccessibilityTerms(semanticText) else { return nil }
 
         let targetIdentifier = target.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidateIdentifier = candidate.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -663,51 +661,16 @@ extension KeyboardInjector {
         }
         guard !preserveOther() else { return .preserved }
 
-        var focused = focusAccessibilityElement(
+        let focused = focusResolvedAccessibilityElement(
             match.element,
             applicationElement: app,
-            requiresApplicationFocusedElement: true,
+            processIdentifier: processIdentifier,
             allowPress: false,
-            canWriteFocus: { canContinue() && !preserveOther() }
+            clickPoint: customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
+            clickAttempted: &clickAttempted,
+            canContinue: canContinue,
+            preserveOtherFocus: preserveOther
         )
-        if !focused {
-            for _ in 0..<4 {
-                guard canContinue() else { return .unavailable }
-                if preserveOther() { return .preserved }
-                usleep(5_000)
-                if accessibilityElementIsFocused(
-                    match.element,
-                    applicationElement: app,
-                    requiresApplicationFocusedElement: true
-                ) {
-                    focused = true
-                    break
-                }
-            }
-        }
-        if !focused,
-           !clickAttempted,
-           let point = customIntegrationClickPoint(match.snapshot, windowFrame: windowFrame),
-           accessibilityHitTestMatchesTarget(match.element, processIdentifier: processIdentifier, point: point),
-           canContinue() {
-            if preserveOther() { return .preserved }
-            if postAccessibilityFocusClick(point) {
-                clickAttempted = true
-                for _ in 0..<5 {
-                    guard canContinue() else { return .unavailable }
-                    if preserveOther() { return .preserved }
-                    if accessibilityElementIsFocused(
-                        match.element,
-                        applicationElement: app,
-                        requiresApplicationFocusedElement: true
-                    ) {
-                        focused = true
-                        break
-                    }
-                    usleep(50_000)
-                }
-            }
-        }
         if !focused, canContinue(), preserveOther() {
             return .preserved
         }

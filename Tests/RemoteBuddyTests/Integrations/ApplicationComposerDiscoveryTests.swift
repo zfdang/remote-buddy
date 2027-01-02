@@ -369,7 +369,7 @@ extension ApplicationIntegrationTests {
         #expect(KeyboardInjector.integratedComposerScore(field, integration: .weChat, windowFrame: window) != nil)
         #expect(!reads.contains("AXValue") && !reads.contains("AXSelectedText"))
         #expect(Set(reads) == ["AXSubrole", "AXProtectedContent", "AXIdentifier", "AXTitle", "AXDescription",
-                               "AXHelp", "AXPlaceholderValue", "AXEnabled", "AXFocused"])
+                               "AXHelp", "AXPlaceholderValue", "AXEnabled", "AXFocused", "AXEditable"])
     }
 
     @Test func injectedCandidatePipelineOnlyFocusesTheUniqueComposerAndNeverSubmitsText() {

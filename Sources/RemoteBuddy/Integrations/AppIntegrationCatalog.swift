@@ -221,7 +221,8 @@ enum AppIntegrationCatalog {
         GeminiIntegration.definition,
         WorkBuddyIntegration.definition,
         HermesIntegration.definition,
-        ZCodeIntegration.definition
+        ZCodeIntegration.definition,
+        OpenCodeIntegration.definition
     ]
 
     private static let byId: [String: AppIntegrationDefinition] = uniqueIndex(all.map { ($0.id, $0) }, label: "id")

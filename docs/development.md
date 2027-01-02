@@ -319,6 +319,11 @@ Hold-to-repeat is represented by the `repeatSingleClick` action in the long-pres
 
 ## App integration accessibility and preparation boundaries
 
+OpenCode Desktop (`ai.opencode.desktop`) exposes its prompt as a labeled
+`AXTextArea` in new and existing sessions. Match the exact normalized label
+(`提示词`, `提示詞` or `Prompt`). Leave unlabeled editors alone, even at the
+bottom of the window. OpenCode uses the configured voice input mode.
+
 Claude (`com.anthropic.claudefordesktop`) recognizes prompt/reply/draft/message
 label variants, normalized ellipses, and explicit composer identifiers. DeepSeek Harness (`com.deepseek.dsh`) matches its `AXTextArea` composer by its `"message or run a task"` accessibility label prefix. WorkBuddy (`com.tencent.workbuddy.mac`) matches its
 composer by its surrounding More actions, Voice input, and Send controls when

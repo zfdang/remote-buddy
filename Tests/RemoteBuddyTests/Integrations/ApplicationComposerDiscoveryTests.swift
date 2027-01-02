@@ -761,13 +761,33 @@ extension ApplicationIntegrationTests {
             click: { _, _ in Issue.record("Ambiguous composers must not click"); return true }))
     }
 
-    @Test(arguments: [ApplicationIntegration.claude, .deepSeek, .gemini, .workBuddy, .hermes, .zCode])
+    @Test func openCodeTargetsOnlyTheLabeledPrompt() {
+        #expect(ApplicationIntegration.matching("ai.opencode.desktop") == .openCode)
+        #expect(ApplicationIntegration.openCode.defaultNativeVoice == nil)
+        let bounds = CGRect(x: 0, y: 38, width: 1728, height: 1079)
+        let empty = CGRect(x: 424, y: 478, width: 872, height: 44)
+        let active = CGRect(x: 504, y: 1009, width: 712, height: 44)
+        for (label, frame) in [("提示词", empty), ("提示词", active), ("提示詞", empty), ("Prompt", active)] {
+            let prompt = candidate(description: label, frame: frame)
+            #expect(KeyboardInjector.integratedComposerMatch(prompt, integration: .openCode, windowFrame: bounds)
+                == .init(score: 400, source: .text, allowsFocusClick: true))
+        }
+        for field in [candidate("搜索会话", role: "AXComboBox"), candidate(description: "搜索会话"),
+                      candidate("Prompt", role: "AXTextField"), candidate(description: "Prompt history"),
+                      candidate(description: "Prompt", context: "monaco code editor"),
+                      candidate(description: "提示词", editable: false), candidate(composerControls: true)] {
+            #expect(KeyboardInjector.integratedComposerMatch(field, integration: .openCode, windowFrame: window) == nil)
+        }
+    }
+
+    @Test(arguments: [ApplicationIntegration.claude, .deepSeek, .gemini, .workBuddy, .hermes, .openCode, .zCode])
     func newDesktopComposerClicksRequireHitTestAndConfirmedFocus(app: ApplicationIntegration) {
         let field: KeyboardInjector.AccessibilityTextCandidate = switch app {
         case .claude: candidate("Write your prompt to Claude")
         case .deepSeek: candidate("Message or run a task, / commands, @ files or sessions")
         case .gemini: candidate("问问 Gemini")
         case .hermes: candidate("", description: "Message Hermes")
+        case .openCode: candidate(description: "提示词")
         case .zCode: candidate("向 ZCode 提问，使用 @ 添加上下文，使用 / 选择命令或能力")
         default: candidate(workBuddyControls: true)
         }
@@ -792,7 +812,7 @@ extension ApplicationIntegrationTests {
                           candidate("composer", frame: CGRect(x: 2000, y: 620, width: 600, height: 100))] {
                 #expect(KeyboardInjector.integratedComposerScore(field, integration: app, windowFrame: window) == nil)
             }
-            if app == .weChat || app == .antigravity {
+            if app == .weChat || app == .antigravity || app == .openCode {
                 #expect(KeyboardInjector.integratedComposerScore(candidate(context: "Chat message composer"),
                     integration: app, windowFrame: window) == nil)
             } else {
@@ -977,10 +997,10 @@ extension ApplicationIntegrationTests {
             }
             localization.select(.simplifiedChinese)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.weChat, .antigravity, .chatGPT, .claude, .deepSeek, .gemini, .hermes, .workBuddy, .zCode])
+                [.weChat, .antigravity, .chatGPT, .claude, .deepSeek, .gemini, .hermes, .openCode, .workBuddy, .zCode])
             localization.select(.english)
             #expect(AppIntegrationCatalog.sortedDefinitions(using: localization).map(\.integration) ==
-                [.antigravity, .chatGPT, .claude, .deepSeek, .gemini, .hermes, .weChat, .workBuddy, .zCode])
+                [.antigravity, .chatGPT, .claude, .deepSeek, .gemini, .hermes, .openCode, .weChat, .workBuddy, .zCode])
         }
     }
 

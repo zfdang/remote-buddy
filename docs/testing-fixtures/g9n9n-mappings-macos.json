@@ -45,7 +45,7 @@
         {
           "button" : "ok",
           "configuration" : {
-            "action" : "returnKey"
+            "action" : "openShortcutWheel"
           },
           "trigger" : "singleClick"
         },

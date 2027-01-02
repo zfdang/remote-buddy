@@ -55,6 +55,7 @@ enum ChromecastG9N9NDescriptor {
         customizableButtons: buttons,
         onboardingTestButtons: buttons,
         defaultButtonBindingOverrides: [
+            .ok: .openShortcutWheel,
             .mute: .returnKey,
             .youtube: .previousCommandLeft,
             .netflix: .nextCommandRight,

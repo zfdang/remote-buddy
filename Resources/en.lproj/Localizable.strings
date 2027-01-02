@@ -1617,7 +1617,7 @@
 "settings.general.tips.per_app_mapping.title" = "Automatic Per-App Button Mappings";
 "settings.general.tips.per_app_mapping.summary" = "Customize buttons for browsers, video players, or editors in Button Mapping; overrides activate automatically when that app is frontmost and revert when you switch away.";
 "settings.general.tips.shortcut_wheel.title" = "Eight Actions on One Shortcut Wheel";
-"settings.general.tips.shortcut_wheel.summary" = "Assign Shortcut Wheel under Button Mapping → Text & Panels. Open it, then press the remote button shown beside an action. Press Back to cancel.";
+"settings.general.tips.shortcut_wheel.summary" = "On G9N9N, tap OK for the wheel or Mute for Return. Safari and Chrome keep OK as Space by default. Set up the wheel in Button Mapping → Text & Panels.";
 "settings.general.tips.scroll_target.title" = "Choose Where to Scroll";
 "settings.general.tips.scroll_target.summary" = "Use Window to scroll the active window. To scroll a sidebar or chat pane separately, choose Pointer and leave the pointer over that pane.";
 "settings.general.tips.common_phrases.title" = "Insert Frequent Prompts & Common Phrases";

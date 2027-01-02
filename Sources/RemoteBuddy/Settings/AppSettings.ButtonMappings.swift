@@ -821,7 +821,7 @@ extension AppSettings {
         }
         if let index = candidates.count == 1 ? candidates.first : emptyIndex {
             remoteDeviceProfiles[index].bluetoothIdentifier = identifier
-            if model != .unknown { remoteDeviceProfiles[index].model = model }
+            updateRemoteProfileModel(remoteDeviceProfiles[index].id, model: model)
             seedDefaultApplicationProfilesIfNeeded(at: index)
             return remoteDeviceProfiles[index].id
         }
@@ -953,8 +953,13 @@ extension AppSettings {
         let resolvesUnknownModel = profile.model == .unknown
         if resolvesUnknownModel {
             let defaults = Self.defaultMappings(for: model)
-            profile.mappings.buttonBindings = defaults.buttonBindings.merging(profile.mappings.buttonBindings) {
-                _, saved in saved
+            // A provisional default (e.g. OK → Return) is not a user override.
+            let provisional = Self.defaultMappings(for: .unknown).buttonBindings
+            for (key, action) in defaults.buttonBindings {
+                let saved = profile.mappings.buttonBindings[key]
+                if saved == nil || saved == provisional[key] {
+                    profile.mappings.buttonBindings[key] = action
+                }
             }
             profile.mappings.secondaryButtonBindings = defaults.secondaryButtonBindings.merging(
                 profile.mappings.secondaryButtonBindings

@@ -347,7 +347,7 @@ struct SettingsBackupTests {
         let snapshot = try MappingBackupSnapshot(settings: config)
         let codex = "com.openai.codex"
         try snapshot.apply(file, selected: [MappingScopeBackup.globalID, codex], to: config)
-        #expect(config.buttonBindings[.ok] != .space)
+        #expect(config.buttonBindings[.ok] == .openShortcutWheel)
         #expect(config.applicationButtonProfiles[codex] != nil)
         #expect(config.applicationButtonProfiles["com.microsoft.VSCode"] == nil)
         let single = try MappingBackupSnapshot(settings: config).export(selected: [codex])

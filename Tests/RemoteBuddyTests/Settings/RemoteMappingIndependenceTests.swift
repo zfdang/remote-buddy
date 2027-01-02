@@ -49,6 +49,7 @@ struct RemoteMappingIndependenceTests {
         if !selected { settings.selectRemoteProfile(xiaomi) }
 
         settings.updateRemoteProfileModel(google, model: .chromecastVoiceRemote)
+        #expect(settings.action(for: .ok, profileID: google) == .openShortcutWheel)
         #expect(settings.selectedRemoteProfileID == (selected ? google : xiaomi))
         #expect(settings.action(for: .youtube, profileID: google) == .previousCommandLeft)
         #expect(settings.action(for: .netflix, profileID: google) == .nextCommandRight)

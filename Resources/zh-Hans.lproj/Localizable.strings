@@ -1619,7 +1619,7 @@
 "settings.general.tips.per_app_mapping.title" = "根据前台应用自动切换按键映射";
 "settings.general.tips.per_app_mapping.summary" = "在「按键映射」中为浏览器、播放器、编辑器等应用单独定制按键；切到该应用窗口时自动生效，切出后立即恢复全局映射。";
 "settings.general.tips.shortcut_wheel.title" = "用快捷轮盘调用八个动作";
-"settings.general.tips.shortcut_wheel.summary" = "在「按键映射 → 文本与面板」中把一个手势设为「快捷轮盘」。打开轮盘后，按图示按键执行动作，按返回键取消。";
+"settings.general.tips.shortcut_wheel.summary" = "G9N9N 全局默认单击 OK 打开轮盘，单击静音键回车。Safari 和 Chrome 默认保留 OK 键直通空格。可在「按键映射 → 文本与面板」中设置轮盘。";
 "settings.general.tips.scroll_target.title" = "滚动当前窗口，还是鼠标所在区域？";
 "settings.general.tips.scroll_target.summary" = "阅读网页时选「窗口滚动」。想单独滚动侧栏或聊天记录时，把鼠标移到目标区域，改用「鼠标处滚动」。";
 "settings.general.tips.common_phrases.title" = "一键输入常用 Prompt 与常用语面板";

@@ -78,7 +78,8 @@ extension BridgeAppModel {
         if requiresOrderedVoiceFn {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
-                suppressPowerKey: shouldSuppressPowerKey
+                suppressPowerKey: shouldSuppressPowerKey,
+                force: forceRestartMonitors
             )
             voiceTapSession.setEnabled(
                 needsTapController && accessibilityGranted &&
@@ -91,7 +92,8 @@ extension BridgeAppModel {
         } else if needsTapController, accessibilityGranted {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
-                suppressPowerKey: shouldSuppressPowerKey
+                suppressPowerKey: shouldSuppressPowerKey,
+                force: forceRestartMonitors
             )
             if voiceFunctionMapper.isVoiceKeyNeutralized {
                 voiceTapSession.setEnabled(true)
@@ -136,7 +138,8 @@ extension BridgeAppModel {
         } else if requestedVoiceKeyMode != .function {
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: true,
-                suppressPowerKey: shouldSuppressPowerKey
+                suppressPowerKey: shouldSuppressPowerKey,
+                force: forceRestartMonitors
             )
             if !voiceFunctionMapper.isVoiceKeyNeutralized, hasActiveHardwareVoiceKeyTarget() {
                 if voiceFunctionMapper.hasMatchingServices {
@@ -204,7 +207,8 @@ extension BridgeAppModel {
             voiceTapSession.setEnabled(false)
             powerKeySuppressed = applyVoiceFunctionMapping(
                 neutralizeVoiceKey: false,
-                suppressPowerKey: shouldSuppressPowerKey
+                suppressPowerKey: shouldSuppressPowerKey,
+                force: forceRestartMonitors
             )
             if needsTapController, !accessibilityGranted {
                 voiceShortcutStatus = LocalizedMessage(

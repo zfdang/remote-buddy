@@ -511,7 +511,8 @@ final class RemoteHIDKeyMapper {
     @discardableResult
     func apply(
         suppressPowerKey: Bool = false,
-        neutralizeVoiceKey: Bool = false
+        neutralizeVoiceKey: Bool = false,
+        force: Bool = false
     ) -> Bool {
         lastApplyFailedVerification = false
         guard bootID != nil else {
@@ -528,6 +529,24 @@ final class RemoteHIDKeyMapper {
                 "VOICE FN MAPPING applied=false neutralized=false power_suppressed=false matched=0"
             )
             return false
+        }
+        if !force,
+           evaluateAppliedServices(
+               services,
+               suppressPowerKey: suppressPowerKey,
+               neutralizeVoiceKey: neutralizeVoiceKey
+           ) == .upToDate {
+            isApplied = true
+            isVoiceKeyNeutralized = neutralizeVoiceKey
+            if suppressPowerKey {
+                let liveLocations = Set(services.compactMap(\.locationID))
+                isPowerKeySuppressed = !liveLocations.isEmpty
+                powerSuppressedLocationIDs = isPowerKeySuppressed ? liveLocations : nil
+            } else {
+                isPowerKeySuppressed = false
+                powerSuppressedLocationIDs = nil
+            }
+            return isApplied
         }
 
         let missingLocationCount = services.filter { $0.locationID == nil }.count

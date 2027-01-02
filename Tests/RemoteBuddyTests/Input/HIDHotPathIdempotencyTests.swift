@@ -630,19 +630,28 @@ struct HIDHotPathIdempotencyTests {
         #expect(counters.tapStartCount == 1)
         #expect(counters.tapStopCount == 0)
 
-        // Unchanged config and healthy monitors skip teardown/recreation.
+        // Unchanged config and healthy monitors skip teardown/recreation and redundant mapping writes.
+        let writesAfterInitialApply = counters.setMappingsCount
         model.applyHIDSettings()
         #expect(model.hidMonitors["test-remote"] === firstMonitor)
         #expect(model.discoveryHIDMonitor === firstDiscovery)
         #expect(counters.tapStartCount == 1)
         #expect(counters.tapStopCount == 0)
+        #expect(counters.setMappingsCount == writesAfterInitialApply)
 
-        // Explicit user recheck forces a full rebuild.
+        // Explicit user recheck forces a full rebuild and mapping rewrite.
         model.recheckRemoteInput()
         let recheckedMonitor = try #require(model.hidMonitors["test-remote"])
         #expect(recheckedMonitor !== firstMonitor)
         #expect(counters.tapStopCount == 1)
         #expect(counters.tapStartCount == 2)
+        #expect(counters.setMappingsCount == writesAfterInitialApply + 1)
+
+        // External mapping drift triggers reapply on the next applyHIDSettings().
+        let writesBeforeDrift = counters.setMappingsCount
+        counters.hidMappings = []
+        model.applyHIDSettings()
+        #expect(counters.setMappingsCount == writesBeforeDrift + 1)
 
         // Allowed location set change invalidates monitor config and forces rebuild.
         counters.secondaryService.enabled = true
@@ -796,5 +805,22 @@ struct HIDHotPathIdempotencyTests {
         #expect(messages == [
             "REMOTE PROFILE phase=completed result=persisted reason=verified_remote_path created=true"
         ])
+    }
+
+    @Test func applyHIDSettingsPrunesVanishedLocationWithoutRewritingSurvivingService() throws {
+        let harness = try makeHarness(secondaryServiceEnabled: true)
+        defer { harness.cleanup() }
+        let model = harness.model
+        let counters = harness.counters
+
+        model.applyHIDSettings()
+        #expect(model.voiceFunctionMapper.powerSuppressedLocationIDs == Set([9, 10]))
+        let writesAfterBothApplied = counters.setMappingsCount
+
+        counters.secondaryService.enabled = false
+        model.applyHIDSettings()
+        #expect(counters.setMappingsCount == writesAfterBothApplied)
+        #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
+        #expect(model.voiceFunctionMapper.powerSuppressedLocationIDs == Set([9]))
     }
 }

@@ -31,12 +31,15 @@ struct SettingsBackupTests {
         let global = MappingScopeBackup.globalID
         source.addApplicationButtonProfile(bundleID: app, name: "Example")
         source.setWheelAction(.init(action: .commandUndo, shortcut: nil), for: .power)
+        source.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
         let data = try MappingBackupSnapshot(settings: source).export(selected: [global, app]).encoded()
         let file = try SettingsBackup.decode(data, kind: .mappings, target: .t1Remote)
         var legacy = file
         legacy.version = 1
         #expect(throws: BackupError.version) { try legacy.validate(target: .t1Remote) }
         var incomplete = file
+        incomplete.scopes?[0].wheel?.removeAll { $0.button == .ok }
+        #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }
         incomplete.scopes?[0].wheel = nil
         #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }
         var misplaced = file
@@ -348,6 +351,7 @@ struct SettingsBackupTests {
         let codex = "com.openai.codex"
         try snapshot.apply(file, selected: [MappingScopeBackup.globalID, codex], to: config)
         #expect(config.buttonBindings[.ok] == .openShortcutWheel)
+        #expect(config.wheelAction(for: .ok).urlString == "https://remote.zfdang.com")
         #expect(config.applicationButtonProfiles[codex] != nil)
         #expect(config.applicationButtonProfiles["com.microsoft.VSCode"] == nil)
         let single = try MappingBackupSnapshot(settings: config).export(selected: [codex])

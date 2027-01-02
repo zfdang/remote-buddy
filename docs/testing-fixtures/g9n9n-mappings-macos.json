@@ -145,56 +145,64 @@
         {
           "button" : "up",
           "configuration" : {
-            "action" : "spotlight"
+            "action" : "volumeUp"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "mute",
           "configuration" : {
-            "action" : "volumeMute"
+            "action" : "appSwitcher"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "right",
           "configuration" : {
-            "action" : "commandPaste"
+            "action" : "brightnessDown"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "netflix",
           "configuration" : {
-            "action" : "playPause"
+            "action" : "commandQuit"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "down",
           "configuration" : {
-            "action" : "showDesktop"
+            "action" : "volumeDown"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "youtube",
           "configuration" : {
-            "action" : "screenshot"
+            "action" : "openCommonPhrases"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "left",
           "configuration" : {
-            "action" : "commandCopy"
+            "action" : "brightnessUp"
           },
           "trigger" : "singleClick"
         },
         {
           "button" : "home",
           "configuration" : {
-            "action" : "missionControl"
+            "action" : "openFinder"
+          },
+          "trigger" : "singleClick"
+        },
+        {
+          "button" : "ok",
+          "configuration" : {
+            "action" : "openURL",
+            "urlString" : "https://remote.zfdang.com"
           },
           "trigger" : "singleClick"
         }

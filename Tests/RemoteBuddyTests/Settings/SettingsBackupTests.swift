@@ -25,6 +25,35 @@ struct SettingsBackupTests {
                        phrases: PhraseBackup(archive: archive, model: model))
     }
 
+    @Test func g9n9nBackupKeepsWheelCenterSeparateFromGlobalAndBrowserOK() throws {
+        let global = MappingScopeBackup.globalID
+        let safari = GoogleRemoteShared.defaultSafariBundleID
+        let source = settings()
+        let center = ConfiguredButtonAction(action: .customShortcut, shortcut:
+            CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V"))
+        source.setWheelAction(center, for: .ok)
+        source.setApplicationScopedAction(.init(action: .space, shortcut: nil), bundleID: safari,
+                                          button: .ok, trigger: .singleClick)
+        let data = try MappingBackupSnapshot(settings: source).export(selected: [global, safari]).encoded()
+        let file = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+
+        let defaults = EphemeralUserDefaults()
+        let target = AppSettings(defaults: defaults)
+        let id = target.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        target.selectRemoteProfile(id)
+        target.setBaseBinding(.disabled, for: .ok, trigger: .singleClick, profileID: id)
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [safari], to: target)
+        #expect(target.wheelAction(for: .ok).urlString == "https://remote.zfdang.com")
+        #expect(target.buttonBindings[.ok] == .disabled)
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [global], to: target)
+
+        let restored = AppSettings(defaults: defaults)
+        restored.selectRemoteProfile(id)
+        #expect(restored.buttonBindings[.ok] == .openShortcutWheel)
+        #expect(restored.wheelAction(for: .ok) == center)
+        #expect(restored.applicationScopedAction(bundleID: safari, button: .ok, trigger: .singleClick).action == .space)
+    }
+
     @Test func wheelFollowsGlobalScopeAndRejectsInvalidImports() throws {
         let source = settings(.t1Remote)
         let app = "com.example.wheel"

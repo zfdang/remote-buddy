@@ -1617,7 +1617,7 @@
 "settings.general.tips.per_app_mapping.title" = "Automatic Per-App Button Mappings";
 "settings.general.tips.per_app_mapping.summary" = "Customize buttons for browsers, video players, or editors in Button Mapping; overrides activate automatically when that app is frontmost and revert when you switch away.";
 "settings.general.tips.shortcut_wheel.title" = "Nine Actions on One Shortcut Wheel";
-"settings.general.tips.shortcut_wheel.summary" = "With the wheel open, press OK for the center action. Click the center in Button Mapping → Shortcut Wheel to change it. On G9N9N, OK also opens the wheel by default outside Safari and Chrome.";
+"settings.general.tips.shortcut_wheel.summary" = "With the wheel open, press OK for the center action. Click the center in Button Mapping → Shortcut Wheel to change it. On G9N9N, OK also opens the wheel by default, including in Safari and Chrome.";
 "settings.general.tips.scroll_target.title" = "Choose Where to Scroll";
 "settings.general.tips.scroll_target.summary" = "Use Window to scroll the active window. To scroll a sidebar or chat pane separately, choose Pointer and leave the pointer over that pane.";
 "settings.general.tips.common_phrases.title" = "Insert Frequent Prompts & Common Phrases";

@@ -898,17 +898,16 @@ struct ApplicationButtonProfileTests {
                 #expect(action(.down) == .scrollDown)
                 #expect(action(.left) == .directPassthrough)
                 #expect(action(.right) == .directPassthrough)
+                #expect(action(.ok) == .returnKey)
+                #expect(action(.ok, .longPress) == .commandReturn)
+                #expect(profile.action(for: .ok, trigger: .singleClick) == nil)
                 if model == .googleTVG10 {
-                    #expect(action(.ok) == .directPassthrough)
                     #expect(action(.mute) == .returnKey)
                     #expect(action(.mute, .longPress) == .commandReturn)
                     #expect(action(.bookmark) == .customShortcut)
                     #expect(action(.youtube) == .previousTab)
                     #expect(action(.netflix) == .nextTab)
                 } else {
-                    #expect(action(.ok) == .returnKey)
-                    #expect(action(.ok, .longPress) == .commandReturn)
-                    #expect(profile.action(for: .ok, trigger: .singleClick) == nil)
                     if model == .g10sProBT {
                         #expect(action(.mute) == .volumeMute)
                         #expect(action(.home, .longPress) == .disabled)
@@ -923,20 +922,21 @@ struct ApplicationButtonProfileTests {
         }
     }
 
-    @Test(arguments: [ButtonAction.volumeMute, .returnKey])
-    func googleTVG10KeepsReturnOnOKWhenMuteCannotSendBeforeSeeding(mute: ButtonAction) {
-        var bindings = AppSettings.defaultMappings(for: .googleTVG10).parsedButtonBindings
-        bindings[.mute] = mute
-        var profile = RemoteDeviceProfile(
-            model: .googleTVG10,
-            bluetoothIdentifier: UUID(),
-            mappings: RemoteDeviceMappings(buttonBindings: bindings, buttonShortcuts: [:], secondaryButtonBindings: [:])
-        )
-        #expect(AppSettings.seedDefaultApplicationProfilesIfNeeded(in: &profile))
-        #expect(profile.mappings.parsedApplicationButtonProfiles.count == 2)
-        for browser in profile.mappings.parsedApplicationButtonProfiles.values {
-            #expect(browser.action(for: .ok, trigger: .singleClick) == nil)
+    @Test func browserOKFollowsGlobalEditsUnlessExplicitlyOverridden() {
+        let (settings, _) = makeSettings()
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil), for: .ok,
+                                trigger: .singleClick, profileID: id)
+        let safari = GoogleRemoteShared.defaultSafariBundleID
+        let chrome = GoogleRemoteShared.defaultChromeBundleID
+        for browser in [safari, chrome] {
+            #expect(settings.applicationScopedAction(bundleID: browser, button: .ok, trigger: .singleClick).action == .commandCopy)
         }
+        settings.setApplicationScopedAction(.init(action: .directPassthrough, shortcut: nil),
+                                            bundleID: safari, button: .ok, trigger: .singleClick)
+        #expect(settings.applicationScopedAction(bundleID: safari, button: .ok, trigger: .singleClick).action == .directPassthrough)
+        #expect(settings.applicationScopedAction(bundleID: chrome, button: .ok, trigger: .singleClick).action == .commandCopy)
     }
 
     @Test func newChromecastRemoteSeedsDefaultBrowserMappingsAndResolvesAtRuntime() throws {
@@ -965,8 +965,8 @@ struct ApplicationButtonProfileTests {
             #expect(settings.configuredAction(for: .up, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
             #expect(settings.configuredAction(for: .down, trigger: .singleClick, profileID: g9n9nID).action == .scrollDown)
             #expect(settings.configuredAction(for: .down, trigger: .longPress, profileID: g9n9nID).action == .repeatSingleClick)
-            #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
-            #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: g9n9nID).action == .disabled)
+            #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .openShortcutWheel)
+            #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: g9n9nID).action == .commandReturn)
             #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
             #expect(settings.configuredAction(for: .left, trigger: .longPress, profileID: g9n9nID).action == .disabled)
             #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .directPassthrough)
@@ -1035,6 +1035,7 @@ struct ApplicationButtonProfileTests {
         }
 
         front = safari
+        tap(7) // OK in Safari
         tap(3) // up
         tap(4) // down
         tap(5) // left -> direct passthrough (keyCode 123)
@@ -1043,6 +1044,7 @@ struct ApplicationButtonProfileTests {
         tap(15) // netflix -> next tab
         tap(1) // power -> delete
         front = chrome
+        tap(7) // OK in Chrome
         tap(5) // left -> direct passthrough in Chrome
         tap(6) // right -> direct passthrough in Chrome
         tap(14) // youtube -> previous tab in Chrome
@@ -1077,7 +1079,7 @@ struct ApplicationButtonProfileTests {
         performed.removeAll()
         tap(7) // OK in Notes
         tap(8) // Mute in Notes
-        #expect(panels == [.openShortcutWheel])
+        #expect(panels == [.openShortcutWheel, .openShortcutWheel, .openShortcutWheel])
         #expect(performed.map(\.action) == [.returnKey])
 
         // Holding Up in Safari repeats scrollUp; holding Left uses direct passthrough (keyDown + autorepeat keyDowns while held, single keyUp on release).
@@ -1327,7 +1329,7 @@ struct ApplicationButtonProfileTests {
             #expect(chromeProfile.action(for: button, trigger: .singleClick) == nil, "\(button) must stay the user's")
         }
         #expect(chromeProfile.action(for: .down, trigger: .singleClick)?.action == .scrollDown)
-        #expect(chromeProfile.action(for: .ok, trigger: .singleClick)?.action == .directPassthrough)
+        #expect(chromeProfile.action(for: .ok, trigger: .singleClick) == nil)
         #expect(chromeProfile.action(for: .netflix, trigger: .singleClick)?.action == .nextTab)
         // Untouched remotes still receive the complete preset.
         let pristine = RemoteDeviceProfile(

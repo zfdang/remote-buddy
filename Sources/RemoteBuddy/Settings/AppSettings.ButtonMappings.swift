@@ -1080,15 +1080,9 @@ extension AppSettings {
     static func seedDefaultApplicationProfilesIfNeeded(in profile: inout RemoteDeviceProfile) -> Bool {
         let defaults = defaultApplicationButtonProfiles(for: profile.model)
         guard !defaults.isEmpty else { return false }
-        var customizedButtons = profile.userCustomizedButtons(
+        let customizedButtons = profile.userCustomizedButtons(
             deviceDefaults: defaultMappings(for: profile.model)
         )
-        // Google TV G10 can spare OK for Space only while Mute still provides Return and Send.
-        if profile.model == .googleTVG10,
-           customizedButtons.contains(.mute) ||
-           profile.mappings.parsedSecondaryButtonBindings[.mute]?[.longPress]?.action != .commandReturn {
-            customizedButtons.insert(.ok)
-        }
 
         var seeded = Set(profile.seededDefaultApplicationProfiles ?? [])
         var appProfiles = profile.mappings.parsedApplicationButtonProfiles

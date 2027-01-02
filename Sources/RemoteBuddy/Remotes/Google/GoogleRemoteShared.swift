@@ -20,11 +20,6 @@ enum GoogleRemoteShared {
         )
         profile.setAction(
             ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
-            for: .ok,
-            trigger: .singleClick
-        )
-        profile.setAction(
-            ConfiguredButtonAction(action: .directPassthrough, shortcut: nil),
             for: .left,
             trigger: .singleClick
         )

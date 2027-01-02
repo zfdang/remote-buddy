@@ -1682,6 +1682,7 @@
 "backup.export" = "导出到文件…";
 "backup.share" = "分享到讨论区…";
 "backup.invalid" = "无法读取备份。请检查文件内容、按键和动作是否完整。";
+"backup.mapping_version" = "不支持此按键映射备份版本。请使用第 %@ 版备份，全局映射需包含轮盘中心的 OK 键。";
 "backup.version" = "不支持此备份版本。";
 "backup.kind" = "备份类型不符。请在对应的设置页面导入。";
 "backup.platform" = "按键映射仅限同一系统导入。请选择 macOS 备份。";

@@ -63,9 +63,14 @@ struct SettingsBackupTests {
         source.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
         let data = try MappingBackupSnapshot(settings: source).export(selected: [global, app]).encoded()
         let file = try SettingsBackup.decode(data, kind: .mappings, target: .t1Remote)
+        #expect(file.version == 3)
         var legacy = file
-        legacy.version = 1
-        #expect(throws: BackupError.version) { try legacy.validate(target: .t1Remote) }
+        legacy.version = 2
+        legacy.scopes?[0].wheel?.removeAll { $0.button == .ok }
+        let legacyData = try JSONEncoder().encode(legacy)
+        #expect(throws: BackupError.version) {
+            try SettingsBackup.decode(legacyData, kind: .mappings, target: .t1Remote)
+        }
         var incomplete = file
         incomplete.scopes?[0].wheel?.removeAll { $0.button == .ok }
         #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }

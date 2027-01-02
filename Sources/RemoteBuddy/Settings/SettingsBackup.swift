@@ -61,7 +61,7 @@ struct SettingsBackup: Codable, Equatable {
     enum Kind: String, Codable {
         case phrases, mappings
 
-        var version: Int { self == .mappings ? 2 : 1 }
+        var version: Int { self == .mappings ? 3 : 1 }
 
         var discussionCategory: String {
             switch self {

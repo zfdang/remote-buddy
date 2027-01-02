@@ -1680,6 +1680,7 @@
 "backup.export" = "Export to File…";
 "backup.share" = "Share in Discussions…";
 "backup.invalid" = "Cannot read this backup. Check the file, buttons and actions.";
+"backup.mapping_version" = "Unsupported button mapping backup. Use version %@. Global mappings must include the center OK action on the shortcut wheel.";
 "backup.version" = "Unsupported backup version.";
 "backup.kind" = "This backup belongs to a different settings page.";
 "backup.platform" = "Button mappings are platform-specific. Choose a macOS backup.";

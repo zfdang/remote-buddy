@@ -132,7 +132,7 @@ struct ATVVProtocolTests {
         #expect(pipeline.append(first, frameSize: 120, gainDB: 0) == [PCMPostprocessor().process(reference.decode(first), gainDB: 0)])
     }
 
-    @Test func contiguousZeroAudioSyncGateMatchesOnlyG9N9NA0Firmware262Raw16k160() {
+    @Test func contiguousZeroAudioSyncGateMatchesG9N9NFirmware26xRaw16k160ForEveryRevision() {
         let raw16k160 = ATVVCapabilities.parse(Data([0x0B, 0x01, 0x00, 0x02, 0x03, 0x00, 0xA0]))!
         let raw16k120 = ATVVCapabilities.parse(Data([0x0B, 0x01, 0x00, 0x02, 0x03, 0x00, 0x78]))!
         let raw8k160 = ATVVCapabilities.parse(Data([0x0B, 0x01, 0x00, 0x01, 0x03, 0x00, 0xA0]))!
@@ -153,10 +153,27 @@ struct ATVVProtocolTests {
         trimmed.capabilities = nil
         #expect(ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: trimmed, capabilities: raw16k160))
 
+        // Non-A0 revisions on 26.x hit the same gate; the DIS model string may even be absent (#642).
+        var nonA0 = a0
+        nonA0.modelNumber = "B1"
+        #expect(ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: nonA0))
+
+        var unknownRevision = a0
+        unknownRevision.modelNumber = nil
+        #expect(ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: unknownRevision))
+
         var a3 = a0
         a3.modelNumber = "A3"
         a3.firmwareRevision = "26.5"
-        #expect(!ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: a3))
+        #expect(ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: a3))
+
+        var olderFirmware = a0
+        olderFirmware.firmwareRevision = "25.4"
+        #expect(!ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: olderFirmware))
+
+        var newerFirmware = a0
+        newerFirmware.firmwareRevision = "27.0"
+        #expect(!ATVVProtocol.shouldIgnoreContiguousZeroAudioSync(deviceInformation: newerFirmware))
 
         var wrongHIDVersion = a0
         wrongHIDVersion.hidVersion = 0x011B

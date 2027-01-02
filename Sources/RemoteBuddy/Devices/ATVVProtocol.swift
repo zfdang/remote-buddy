@@ -73,11 +73,14 @@ enum ATVVProtocol {
         return Data([0x0E, sessionID])
     }
 
-    /// G9N9N hardware revision A0 running firmware 26.2 (VID 18D1 / PID 9450, PnP version 0x0110)
-    /// emits periodic AUDIO_SYNC (0x0A) packets every 16 frames with contiguous frame numbers but
-    /// zeroed predictor and stepIndex (0, 0) while encoding a continuous 16 kHz / 160-byte raw ADPCM
-    /// stream (zfdang/remote-buddy-windows#184). Applying those zeroed syncs resets stepIndex to 0
-    /// every 320 ms and causes periodic volume drops.
+    /// G9N9N units running 26.x firmware (VID 18D1 / PID 9450, PnP version 0x0110) emit periodic
+    /// AUDIO_SYNC (0x0A) packets every 16 frames with contiguous frame numbers but zeroed predictor
+    /// and stepIndex (0, 0) while encoding a continuous 16 kHz / 160-byte raw ADPCM stream
+    /// (zfdang/remote-buddy-windows#184, #642). Applying those zeroed syncs resets stepIndex to 0
+    /// every 320 ms and causes periodic volume drops or full-scale distorted output. The DIS model
+    /// number is not an admission condition: the behavior was first seen on `A0 / 26.2`, then on a
+    /// non-A0 revision also running 26.2, and some units do not expose the string at all, so the
+    /// gate matches identity, firmware major 26 and stream shape for every revision.
     static func shouldIgnoreContiguousZeroAudioSync(
         deviceInformation: RemoteDeviceInformation,
         capabilities: ATVVCapabilities? = nil
@@ -86,10 +89,8 @@ enum ATVVProtocol {
               identity.vendorID == 0x18D1,
               identity.productID == 0x9450,
               deviceInformation.hidVersion == 0x0110,
-              let model = deviceInformation.modelNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
-              model.caseInsensitiveCompare("A0") == .orderedSame,
               let firmware = deviceInformation.firmwareRevision?.trimmingCharacters(in: .whitespacesAndNewlines),
-              firmware.caseInsensitiveCompare("26.2") == .orderedSame,
+              firmware.hasPrefix("26."),
               let resolvedCapabilities = capabilities ?? deviceInformation.capabilities
         else {
             return false

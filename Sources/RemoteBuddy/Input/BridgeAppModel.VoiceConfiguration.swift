@@ -322,7 +322,10 @@ extension BridgeAppModel {
     }
 
     func deleteVoiceInputMode(at index: Int) {
-        guard !isVoiceConfigurationBusy else { return }
+        guard !isVoiceConfigurationBusy,
+              settings.isOnboardingComplete,
+              settings.voiceInputModes.entries.indices.contains(index)
+        else { return }
         let wasActive = settings.voiceInputModes.activeIndex == index
         settings.removeVoiceInputMode(at: index)
         if wasActive {

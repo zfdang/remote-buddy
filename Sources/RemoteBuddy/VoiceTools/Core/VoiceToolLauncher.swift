@@ -67,7 +67,7 @@ extension BridgeAppModel {
               let active = settings.voiceInputModes.active else { return }
         let tool = active.binding.tool
         voiceToolLauncher.prepare(tool, reason: reason) { [weak self] result in
-            guard let self, !isTerminating, settings.isOnboardingComplete,
+            guard let self, started, !isTerminating, settings.isOnboardingComplete,
                   settings.voiceInputModes.active?.binding == active.binding else { return }
             switch result {
             case .available:

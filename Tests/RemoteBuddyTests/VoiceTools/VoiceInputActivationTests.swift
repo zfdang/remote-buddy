@@ -813,6 +813,32 @@ struct VoiceInputActivationTests {
         #expect(results == [.available, .missing, .available, .available, .available])
     }
 
+    @Test func stoppedModelIgnoresInFlightLaunchAndEmptyDeleteDoesNotPrepare() throws {
+        let (model, _) = makeModel()
+        try finishMode(model.settings, tool: .voiceBuddy, shortcut: .suggestedShortcut)
+        model.started = true
+        model.actionFeedbackCenter = ActionFeedbackCenter(log: { _ in })
+        var completion: (@MainActor @Sendable (Bool, Error?) -> Void)?
+        var checks = 0
+        model.voiceToolLauncher.log = { _ in }
+        model.voiceToolLauncher.running = { _ in checks += 1; return false }
+        model.voiceToolLauncher.lookup = { _ in URL(fileURLWithPath: "/VoiceBuddy.app") }
+        model.voiceToolLauncher.launch = { _, done in completion = done }
+
+        model.prepareSelectedVoiceTool(reason: "startup")
+        let finishLaunch = try #require(completion)
+        model.started = false
+        finishLaunch(false, NSError(domain: "Fixture", code: 23))
+        #expect(model.actionFeedbackCenter.presentation == nil)
+
+        model.deleteVoiceInputMode(at: 0)
+        model.pendingVoiceToolMappingRefresh = false
+        let checksBeforeEmptyDelete = checks
+        model.deleteVoiceInputMode(at: 0)
+        #expect(!model.pendingVoiceToolMappingRefresh)
+        #expect(checks == checksBeforeEmptyDelete)
+    }
+
     @Test func onlyVerifiedModesAreCommittedAndCancelledEditsSurviveRelaunch() throws {
         let (model, defaults) = makeModel()
         let settings = model.settings

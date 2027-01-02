@@ -446,8 +446,8 @@ extension KeyboardInjector {
 
                 let role = axString(focusedElement, attribute: kAXRoleAttribute)
                 let enabled = axBool(focusedElement, attribute: kAXEnabledAttribute) ?? true
-                let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
-                    || axValueIsSettable(focusedElement)
+                let editable = axBool(focusedElement, attribute: "AXEditable")
+                    ?? axValueIsSettable(focusedElement)
                 if customInputRoles.contains(role), enabled, editable {
                     let window = ancestorInfo.window ?? focusedWindow
                     let target = CustomIntegrationAccessibilityTarget(
@@ -846,8 +846,8 @@ extension KeyboardInjector {
                 let role = axString(focusedElement, attribute: kAXRoleAttribute)
                 let subrole = axString(focusedElement, attribute: kAXSubroleAttribute)
                 let enabled = axBool(focusedElement, attribute: kAXEnabledAttribute) ?? true
-                let editable = (axBool(focusedElement, attribute: "AXEditable") ?? false)
-                    || axValueIsSettable(focusedElement)
+                let editable = axBool(focusedElement, attribute: "AXEditable")
+                    ?? axValueIsSettable(focusedElement)
                 let semantic = combinedCustomSemanticText(for: focusedElement)
                 let isSensitive = isCustomElementSensitive(focusedElement, semanticText: semantic)
                 return CoordinatePostClickFocusedSnapshot(

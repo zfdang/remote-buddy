@@ -491,8 +491,16 @@ final class HIDRemoteMonitor {
                 diagnosticLogger: diagnosticLogger
             )
         }
+        let switcherCoordinator = self.appSwitcherCoordinator
+        let ownerToken = self.switcherOwnerToken
         self.actionPerformer = actionPerformer ?? { _, _, configured in
-            KeyboardInjector.send(
+            if configured.action == .appSwitcher {
+                return switcherCoordinator.trigger(
+                    source: "default_action_performer",
+                    owner: ownerToken
+                )
+            }
+            return KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
                 secondaryShortcut: configured.secondaryShortcut,
@@ -502,7 +510,7 @@ final class HIDRemoteMonitor {
                     id: configured.applicationProfileID
                 ),
                 urlString: configured.urlString,
-                sequenceOwnerID: switcherOwnerToken
+                sequenceOwnerID: ownerToken
             )
         }
         self.frontmostBundleIdentifier = frontmostBundleIdentifier

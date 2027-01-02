@@ -301,4 +301,221 @@ struct ShortcutWheelTests {
         #expect(draft.apply(to: settings, bundleID: nil, target: target))
         #expect(settings.wheelAction(for: .up).applicationProfileID == appB.id)
     }
+
+    @Test func wheelAppSwitcherUsesTheSameHeldSessionAsHomeButton() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        settings.frontmostApplicationBundleIdentifier = { GoogleRemoteShared.defaultSafariBundleID }
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        settings.setWheelAction(.init(action: .appSwitcher, shortcut: nil), for: .mute)
+
+        let clock = ControlledTestScheduler()
+        var events: [(code: CGKeyCode, down: Bool, flags: CGEventFlags)] = []
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { code, down, flags, _ in
+                    events.append((code, down, flags))
+                    return true
+                },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            frontmostBundleIdentifier: { "com.apple.Safari" },
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+            }
+        )
+        model.appSwitcherCoordinator = coordinator
+        model.commonPhrases = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { 1 })
+        let source = BridgeAppModel.commonPhraseHIDSource(id)
+        defer {
+            coordinator.cancelAll()
+            model.commonPhrases.close(reason: "test_cleanup")
+        }
+
+        #expect(model.performInternalAction(.openShortcutWheel, source: source))
+        #expect(model.commonPhrases.isVisible)
+        #expect(model.commonPhrases.handle(.mute, phase: .press, source: source))
+        #expect(!model.commonPhrases.isVisible)
+        #expect(coordinator.isActive)
+        #expect(events.contains { $0.code == KeyboardInjector.leftCommandKeyCode && $0.down })
+
+        // A one-shot Command+Tab would auto-confirm at 1s; the shared session stays open.
+        clock.advance(to: 1_000)
+        #expect(coordinator.isActive)
+        events.removeAll()
+        #expect(coordinator.handleControlPress(.right, owner: UUID()))
+        #expect(events.contains { $0.code == 124 && $0.down })
+        #expect(coordinator.handleControlPress(.ok, owner: UUID()))
+        #expect(!coordinator.isActive)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).action == .openShortcutWheel)
+    }
+
+    @Test func configuredAppSwitcherActionsAlwaysUseTheSharedCoordinator() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        let clock = ControlledTestScheduler()
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { _, _, _, _ in true },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        model.appSwitcherCoordinator = coordinator
+        defer { coordinator.cancelAll() }
+
+        #expect(model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .appSwitcher, shortcut: nil),
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false }
+        ))
+        #expect(coordinator.isActive)
+        clock.advance(to: 1_000)
+        #expect(coordinator.isActive)
+        coordinator.cancelAll()
+        #expect(!coordinator.isActive)
+
+        #expect(!model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .appSwitcher, shortcut: nil),
+            accessibilityTrusted: { false },
+            secureInputEnabled: { false }
+        ))
+        #expect(!coordinator.isActive)
+
+        var intercepted: [ButtonAction] = []
+        #expect(model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .appSwitcher, shortcut: nil),
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false },
+            sender: { configured, _ in
+                intercepted.append(configured.action)
+                return true
+            }
+        ))
+        #expect(intercepted.isEmpty)
+        #expect(coordinator.isActive)
+        coordinator.cancelAll()
+    }
+
+    @Test func configuredAppSwitcherPreservesExistingOwnerWhenSourceHasNoOwner() {
+        let clock = ControlledTestScheduler()
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { _, _, _, _ in true },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        defer { coordinator.cancelAll() }
+        let owner = UUID()
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        #expect(coordinator.isOwned(by: owner))
+        #expect(coordinator.trigger(source: "configured_action", owner: nil))
+        #expect(coordinator.isOwned(by: owner))
+    }
+
+    @Test func wheelAppSwitcherSessionCancelsOnOwningMonitorDisconnect() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        settings.frontmostApplicationBundleIdentifier = { GoogleRemoteShared.defaultSafariBundleID }
+        let primaryID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        let secondaryID = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(primaryID)
+        settings.setWheelAction(.init(action: .appSwitcher, shortcut: nil), for: .ok)
+
+        let clock = ControlledTestScheduler()
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { _, _, _, _ in true },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            frontmostBundleIdentifier: { "com.apple.Safari" },
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        let model = BridgeAppModel(
+            settings: settings,
+            initialAudioDevices: [],
+            permissionSnapshotProvider: {
+                HIDPermissionSnapshot(inputMonitoringGranted: true, accessibilityGranted: true)
+            }
+        )
+        model.appSwitcherCoordinator = coordinator
+        model.commonPhrases = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { 1 })
+
+        let primaryMonitor = model.makeHIDMonitor(profileID: primaryID, targetFingerprint: "google-a", runtimePermissions: { true })
+        primaryMonitor.onButtonPressed = { _, _, _ in (primaryID, true) }
+        primaryMonitor.connectSimulatedDevice(fingerprint: "google-a", profileID: primaryID)
+
+        let secondaryMonitor = model.makeHIDMonitor(profileID: secondaryID, targetFingerprint: "google-b", runtimePermissions: { true })
+        secondaryMonitor.onButtonPressed = { _, _, _ in (secondaryID, true) }
+        secondaryMonitor.connectSimulatedDevice(fingerprint: "google-b", profileID: secondaryID)
+
+        defer {
+            primaryMonitor.disconnectSimulatedDevice()
+            secondaryMonitor.disconnectSimulatedDevice()
+            coordinator.cancelAll()
+            model.commonPhrases.close(reason: "test_cleanup")
+        }
+
+        func tapOK(on monitor: HIDRemoteMonitor, source: String = "simulated", origin: HIDReportOrigin? = nil) {
+            for index: UInt8 in [7, 0] {
+                let data = origin == .btleServerLog ? Data([index, 0]) : Data([1, index, 0])
+                monitor.handleSimulatedGoogleReport(
+                    reportID: 1,
+                    data: data,
+                    descriptor: G9N9NProtocol.indexedConsumerDescriptor,
+                    source: source,
+                    origin: origin
+                )
+            }
+        }
+
+        // First OK opens the wheel; second OK triggers the wheel's .appSwitcher slot.
+        tapOK(on: primaryMonitor)
+        #expect(model.commonPhrases.isVisible)
+        tapOK(on: primaryMonitor)
+        #expect(!model.commonPhrases.isVisible)
+        #expect(coordinator.isActive)
+        #expect(coordinator.isOwned(by: primaryMonitor.switcherOwnerToken))
+
+        // Disconnecting an unrelated second remote must not cancel the session.
+        secondaryMonitor.disconnectSimulatedDevice()
+        #expect(coordinator.isActive)
+
+        // Disconnecting the owning remote must cancel the held session.
+        primaryMonitor.disconnectSimulatedDevice()
+        #expect(!coordinator.isActive)
+
+        // Reconnect in BTLE-log mode and verify wheel trigger is cancelled by cancelBTLEServerLogInteractions().
+        settings.setHIDInputMode(.bluetoothLogRecovery, for: primaryID)
+        primaryMonitor.connectSimulatedDevice(fingerprint: "google-a", profileID: primaryID)
+        tapOK(on: primaryMonitor, source: "btle_log", origin: .btleServerLog)
+        #expect(model.commonPhrases.isVisible)
+        tapOK(on: primaryMonitor, source: "btle_log", origin: .btleServerLog)
+        #expect(coordinator.isActive)
+        #expect(coordinator.isOwned(by: primaryMonitor.switcherOwnerToken))
+        primaryMonitor.cancelBTLEServerLogInteractions()
+        #expect(!coordinator.isActive)
+    }
 }

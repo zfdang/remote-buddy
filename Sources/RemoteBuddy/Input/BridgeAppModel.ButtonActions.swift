@@ -175,6 +175,17 @@ extension BridgeAppModel {
             record(.failure(.permissionDenied), nil, nil)
             return false
         }
+        // Every configured `.appSwitcher` action (physical buttons, shortcut wheel,
+        // in-app triggers) shares the same held HID switcher session instead of a
+        // one-shot Command+Tab shortcut.
+        if configured.action == .appSwitcher {
+            let submitted = appSwitcherCoordinator.trigger(
+                source: "configured_action",
+                owner: sequenceOwnerID
+            )
+            record(submitted ? .success : .failure(.executionFailed), nil, nil)
+            return submitted
+        }
 
         func dispatchCompletion(
             _ body: @escaping @MainActor @Sendable (Bool) -> Void
@@ -321,7 +332,11 @@ extension BridgeAppModel {
     }
 
     @discardableResult
-    func performInternalAction(_ action: ButtonAction, source: String = "host_action") -> Bool {
+    func performInternalAction(
+        _ action: ButtonAction,
+        source: String = "host_action",
+        ownerID: UUID? = nil
+    ) -> Bool {
         guard action.isAppInternal, !audio.suspensionState.isSuspended, Thread.isMainThread else {
             return false
         }
@@ -338,9 +353,15 @@ extension BridgeAppModel {
                     guard let self, let configured = actions[button], ShortcutWheel.allows(configured.action),
                           configured.action != .disabled else { return }
                     if configured.action.isAppInternal {
-                        self.performInternalAction(configured.action, source: source)
+                        self.performInternalAction(configured.action, source: source, ownerID: ownerID)
                     } else {
-                        _ = self.performExternalConfiguredAction(configured)
+                        _ = self.performExternalConfiguredAction(
+                            configured,
+                            accessibilityTrusted: { [weak self] in
+                                self?.currentPermissionSnapshot().accessibilityGranted ?? false
+                            },
+                            sequenceOwnerID: ownerID
+                        )
                     }
                 }
             case .openCommonPhrases:

@@ -494,6 +494,9 @@ extension HIDRemoteMonitor {
 
             if onRuntimeButton?(profileID, button, .press) == true {
                 if !activeDeviceIsSeized, usesNativePassthrough { armNativeSuppression(button: button, edge: .down) }
+                if appSwitcherCoordinator.isOwned(by: switcherOwnerToken) {
+                    btleLogOwnsAppSwitcher = (currentReportOrigin == .btleServerLog)
+                }
                 continue
             }
             let recognizesDoubleClick = settings.configuredAction(

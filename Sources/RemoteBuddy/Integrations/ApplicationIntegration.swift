@@ -4,7 +4,7 @@ import Foundation
 
 /// Foreground integrations default to enabled (opt-out) and are independent of application-launch button mappings.
 enum ApplicationIntegration: String, CaseIterable, Identifiable, Sendable {
-    case weChat, antigravity, chatGPT, claude, deepSeek, gemini, workBuddy, hermes, zCode
+    case weChat, antigravity, chatGPT, claude, deepSeek, gemini, workBuddy, hermes, zCode, openCode
 
     var id: String { rawValue }
 

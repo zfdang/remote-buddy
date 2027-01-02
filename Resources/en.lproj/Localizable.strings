@@ -1150,6 +1150,7 @@
 "application_integration.workBuddy.detail" = "The message box in the current conversation or new task.";
 "application_integration.hermes.detail" = "The message box in the current conversation.";
 "application_integration.zCode.detail" = "The message box in the current conversation.";
+"application_integration.openCode.detail" = "The message box in the current conversation.";
 "application_integration.accessibility_help" = "Voice input can continue if a text box cannot be found. If the text is not inserted automatically, press Command+V to paste it.";
 
 "application_integration.status.waiting" = "Preparing the input field…";

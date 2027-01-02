@@ -425,6 +425,7 @@ struct CustomApplicationIntegrationTests {
             "DeepSeek Harness",
             "Gemini",
             "Hermes",
+            "OpenCode",
             "Slack",
             "WorkBuddy",
             "ZCode",

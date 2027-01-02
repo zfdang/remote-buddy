@@ -871,6 +871,15 @@ struct ApplicationButtonProfileTests {
         }
     }
 
+    @Test(arguments: RemoteModel.allCases.filter { $0 != .unknown })
+    func browserPresetsLeaveEveryOKGestureUnassigned(model: RemoteModel) throws {
+        let profiles = AppSettings.defaultApplicationButtonProfiles(for: model)
+        for browser in [PresetApplication.safari, .chrome] {
+            let profile = try #require(profiles[browser.bundleIdentifier])
+            #expect(profile.buttons[RemoteButton.ok.rawValue] == nil)
+        }
+    }
+
     @Test func browserAndVoiceDefaultsRespectEachRemoteLayout() throws {
         let (settings, _) = makeSettings()
         settings.onboardingStep = .complete

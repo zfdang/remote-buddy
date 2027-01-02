@@ -122,6 +122,40 @@ struct ShortcutWheelTests {
         #expect(selections == buttons)
     }
 
+    @Test func g9n9nOKOpensWheelThenOpensCenterURLOnce() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        settings.frontmostApplicationBundleIdentifier = { GoogleRemoteShared.defaultSafariBundleID }
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.commonPhrases = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { 1 })
+        var opened: [String] = []
+        model.actionURLOpener = { opened.append($0.absoluteString); return true }
+        let monitor = model.makeHIDMonitor(profileID: id, targetFingerprint: "google", runtimePermissions: { true })
+        monitor.onButtonPressed = { _, _, _ in (id, true) }
+        monitor.connectSimulatedDevice(fingerprint: "google", profileID: id)
+        defer {
+            monitor.disconnectSimulatedDevice()
+            model.commonPhrases.close(reason: "test_cleanup")
+        }
+        func tapOK() {
+            for index: UInt8 in [7, 0] {
+                monitor.handleSimulatedGoogleReport(reportID: 1, data: Data([1, index, 0]),
+                                                    descriptor: G9N9NProtocol.indexedConsumerDescriptor)
+            }
+        }
+
+        tapOK()
+        #expect(model.commonPhrases.isVisible)
+        #expect(opened.isEmpty)
+        tapOK()
+        #expect(!model.commonPhrases.isVisible)
+        #expect(opened == ["https://remote.zfdang.com"])
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).action == .openShortcutWheel)
+    }
+
     @Test func wheelOpenerAndTargetChanges() {
         _ = NSApplication.shared
         let defaults = EphemeralUserDefaults()

@@ -81,15 +81,6 @@
 - **XGIMI**：新款 Google TV 投影仪遥控器外形非常接近 G10，需按具体型号与硬件日志进一步核实。
 - **Nokia**：曾推出布局接近的 Android TV 遥控器，但按键与设计有改动，不宜直接归类为标准 G10。
 
-### 后续兼容设备排查方向
-
-扩展 Remote Buddy 的 G10 兼容清单时，重点不应只停留在寻找外观相似的遥控器，而是定位**使用同一套 Google G10 认证固件与 BLE 协议**的 OEM 型号：
-
-1. **Ohsung 客户产品目录与社区整理**：参考 [Android TV Guide — Ohsung Electronics](https://sites.google.com/view/droid-tv/other/remotes/ohsung-electronics) 等资料追踪真实出货型号。
-2. **海外运营商定制设备**：关注不同国家运营商配套的 Android TV / Google TV 机顶盒与电视棒。
-3. **中国 OEM 工厂白牌方案**：筛选声称兼容 Google / onn 的 G10 风格白牌遥控器，但必须经实机探测确认固件与协议一致。
-4. **认证与拆机反向追踪**：通过 **FCC ID**、**Bluetooth SIG** 认证记录、拆机资料与遥控器背面/电池仓贴纸型号反向锁定批次，再配合应用内 **New Remote Probe** 完成实机验证。
-
 > **选购与排障提示**：能通过外观辨认为 G10 公版造型，不代表内部固件完全相同。连接 Mac 后请在「设置 → 遥控器连接 → 硬件信息」中核对 `VID:PID`、`HID 版本` 与固件号。若遇到其他批次，请通过应用内 **New Remote Probe** 将探测日志连同清晰的正面与电池仓照片一并提交至 GitHub Issues，以便我们补充兼容记录。
 
 ## 3. 已验证支持的硬件版本（Issue #624）

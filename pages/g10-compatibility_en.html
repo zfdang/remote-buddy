@@ -20,10 +20,10 @@
     <span>Remote Buddy<small>遥控搭子</small></span>
   </a>
   <nav aria-label="Main navigation">
-    <a href="#batches">Supported Matrix</a>
     <a href="#specs">Official Specs</a>
-    <a href="#adopters">Adopters</a>
     <a href="#protocol">Protocol</a>
+    <a href="#adopters">Adopters</a>
+    <a href="#batches">Supported Matrix</a>
   </nav>
   <div class="nav-actions">
     <a class="button secondary" href="g10-compatibility.html" lang="zh-CN" hreflang="zh-CN">中文</a>
@@ -32,11 +32,190 @@
 </header>
 
 <main class="wrap downloads-wrap">
-  <section id="batches" aria-labelledby="batches-title">
+  <section id="specs" aria-labelledby="specs-title">
     <div class="downloads-head">
-      <h1 class="section-title" id="batches-title">Google TV G10 Reference Remote Compatibility &amp; Specs</h1>
-      <p class="lead-sub">The Google G10 is a compact 22-key Android TV / Google TV reference remote (distinct from both the elongated 38-key <strong>G20</strong> reference design and the third-party <strong>G10S Pro BT</strong> air-mouse remote / <code>G10_REMOTE</code>). OEM-branded batches can differ in <code>VID:PID</code>, Bluetooth name, and firmware reports; the matrix below tracks each verified batch.</p>
+      <h1 class="section-title" id="specs-title">Google TV G10 Reference Remote Compatibility &amp; Specs</h1>
+      <p class="lead-sub">The Google G10 is a compact 22-key Android TV / Google TV reference remote (distinct from both the elongated 38-key <strong>G20</strong> reference design and the third-party <strong>G10S Pro BT</strong> air-mouse remote / <code>G10_REMOTE</code>). Specifications and dimension drawings below are sourced from the <a class="text-link" href="https://www.twelectronics.co.uk/g10-g20">TW Electronics official reference design page</a> and the <a class="text-link" href="https://ohsungec.com/document/business_googleTV">Ohsung Electronics official Google TV product catalog</a>.</p>
     </div>
+
+    <div class="devices-grid">
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>Core Specifications</h3>
+            <span class="device-model-code">Google G10 Reference Design</span>
+          </div>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Form factor &amp; keys</strong>: Compact remote for streaming dongles and boxes with <strong>22 keys</strong> (21 front buttons + 1 Voice key), supporting Bluetooth BLE, Universal IR, and Hold-to-Talk voice.</li>
+          <li><strong>Chipset &amp; firmware</strong>: TW Electronics’ G10 datasheet specifies the Google-selected <strong>Telink 8271</strong> chipset with certified firmware; Google has also approved other ultra-low-power SoCs (such as Atmosic, <a class="text-link" href="https://www.businesswire.com/news/home/20230608005089/en/Atmosics-Extremely-Low-Power-SoC-Approved-for-Google-Android-TV-Remote-Controls">BusinessWire</a>), so look-alike OEM batches still require individual verification.</li>
+          <li><strong>Dimensions, power &amp; approvals</strong>: Measures <strong>140.2 × 38 × 17 mm</strong>, runs on 2× AAA batteries, offered in Rock Candy and Dark Anthracite, with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
+        </ul>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>Supply Chain Roles</h3>
+            <span class="device-model-code">Google / TW Electronics / Ohsung / Telink</span>
+          </div>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Google</strong>: Reference design specification and Google TV certification ecosystem.</li>
+          <li><strong>TW Electronics (UK)</strong>: Reference design solution provider offering brand-customizable G10/G20 datasheets and working samples.</li>
+          <li><strong>Ohsung Electronics (Korea)</strong>: Manufacturing partner (Bluetooth SIG Company ID <code>0x0957</code>), providing engineering dimension drawings, product docs, and sample requests via the <a class="text-link" href="https://ohsungec.com/document/business_googleTV">Ohsung official Google TV catalog</a>.</li>
+          <li><strong>Telink Semiconductor</strong>: Supplies the <strong>Telink 8271</strong> Bluetooth chipset and certified firmware.</li>
+        </ul>
+      </article>
+    </div>
+
+    <h3 class="comparison-subtitle">Standard Colours &amp; Official Dimensions (140.2 × 38 × 17 mm)</h3>
+    <div class="devices-grid">
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>Rock Candy</h3>
+            <span class="device-model-code">140.2 × 38 × 17 mm</span>
+          </div>
+        </div>
+        <div class="device-media">
+          <a href="assets/devices/g10-dimensions-rock-candy.png" target="_blank" rel="noopener" aria-label="Open full-size Rock Candy dimension diagram (new tab)">
+            <img src="assets/devices/g10-dimensions-rock-candy.png" alt="Google TV G10 Reference Remote Rock Candy colour and dimension diagram (140.2 × 38 × 17 mm)" width="709" height="881" loading="lazy">
+          </a>
+        </div>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>Dark Anthracite</h3>
+            <span class="device-model-code">140.2 × 38 × 17 mm</span>
+          </div>
+        </div>
+        <div class="device-media">
+          <a href="assets/devices/g10-dimensions-dark-anthracite.png" target="_blank" rel="noopener" aria-label="Open full-size Dark Anthracite dimension diagram (new tab)">
+            <img src="assets/devices/g10-dimensions-dark-anthracite.png" alt="Google TV G10 Reference Remote Dark Anthracite colour and dimension diagram (140.2 × 38 × 17 mm)" width="709" height="881" loading="lazy">
+          </a>
+        </div>
+      </article>
+    </div>
+
+    <div class="download-note">
+      <strong>Keep these three names distinct:</strong> <strong>Google TV G10</strong> is the compact 22-key reference remote (<code>140.2 mm</code>); <strong>Google TV G20</strong> is the elongated 38-key reference design with number keys (<code>183.5 mm</code>, such as Andrino Android TV and certain longer MECOOL remotes); <strong>G10S Pro BT</strong> (BLE name <code>G10_REMOTE</code>) is a third-party air-mouse remote with a 6-axis gyroscope and backlight.
+    </div>
+  </section>
+
+  <section class="compare-section" id="protocol" aria-labelledby="protocol-title">
+    <h2 id="protocol-title">Input Paths, ATVV v1.0 Voice &amp; Safety Boundaries</h2>
+    <p class="lead-sub">Ordinary buttons combine exclusive HID seizure with opt-in Bluetooth log recovery for Volume±; voice runs over the independent BLE GATT ATVV v1.0 channel.</p>
+
+    <div class="devices-grid">
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>1. 21-Button Mapping &amp; Volume± Recovery</h3>
+            <span class="device-model-code">Exclusive HID Helper + opt-in .mobileconfig recovery</span>
+          </div>
+          <span class="device-status is-supported">21-button mapping</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>19 native seized buttons</strong>: D-pad, OK, Back, Home, Input, Bookmark, Settings, TV, Mute, Channel±, Power, and the four bottom app buttons (<code>0x0077</code>–<code>0x007A</code>) are seized exclusively through <code>Remote Buddy HID Helper</code>.</li>
+          <li><strong>Native GATT Volume± &amp; opt-in log fallback</strong>: On V1 (<code>B21</code>), <code>volume_up</code> / <code>volume_down</code> (along with <code>mute</code> / <code>input</code>) arrive natively via the public CoreBluetooth vendor GATT service <code>D343BFC0</code> / <code>D343BFC5</code> without requiring <code>.mobileconfig</code>. For batches that omit <code>D343BFC5</code> and emit 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code>, opt-in Bluetooth log recovery with the bundled <code>.mobileconfig</code> remains available as a fallback.</li>
+          <li><strong>No double-fire &amp; mirrored-release cleanup</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire. On Google TV G10, releasing a key over <code>D343BFC5</code> GATT also clears any mirrored IOHID hold for the same usage so <code>B21</code>'s dual-channel <code>mute</code> quirk cannot stay stuck or trigger a false long press.</li>
+        </ul>
+      </article>
+
+      <article class="device-card">
+        <div class="device-card-head">
+          <div>
+            <h3>2. ATVV v1.0 Voice &amp; Safety Boundaries</h3>
+            <span class="device-model-code">8 kHz IMA-ADPCM / 20B raw_adpcm</span>
+          </div>
+          <span class="device-status is-supported">Hold + Smart Toggle</span>
+        </div>
+        <ul class="device-specs">
+          <li><strong>Smart Toggle &amp; Hold-to-Talk</strong>: Short taps emit <code>AUDIO_STOP (0x00 02)</code> immediately on release and host <code>MIC_OPEN (0x0C 00)</code> starts streaming within 22 ms, enabling both <strong>Smart Toggle (default)</strong> and pure <strong>Hold-to-Talk</strong> without HID <code>0x0221</code> fallback.</li>
+          <li><strong>Safety boundaries</strong>: Bluetooth log recovery stays off by default and activates only after explicit opt-in and installation of the <code>com.apple.bluetooth</code>-scoped <code>.mobileconfig</code>, with 100 ms <code>bluetoothd</code> dispatch correlation, exact payload validation, and multi-peripheral taint checks. Nothing is archived or uploaded.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="compare-section" id="adopters" aria-labelledby="adopters-title">
+    <h2 id="adopters-title">Which Remotes Use the G10 Design (Potentially Compatible)</h2>
+    <p class="lead-sub">If you already own or plan to buy a remote from the streaming boxes, dongles, or operator devices below, it uses the Google G10 reference design and <strong>may work directly with Remote Buddy</strong>. OEMs mainly customize the bottom four shortcut labels while keeping the same shell and Consumer HID usages (<code>0x0077</code>–<code>0x007A</code>); always confirm the exact batch in Hardware Info and <strong>New Remote Probe</strong>. Additional references: <a class="text-link" href="https://androidtvbox.eu/g10-g20-google-tv-reference-design-remote-controls-android-tv/">AndroidTVBox G10/G20 overview</a> and <a class="text-link" href="https://sites.google.com/view/droid-tv/other/remotes/ohsung-electronics">Android TV Guide (Ohsung lineup)</a>.</p>
+
+    <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="adopters-title">
+      <table class="devices-table">
+        <thead>
+          <tr>
+            <th scope="col">Brand / OEM</th>
+            <th scope="col">Region</th>
+            <th scope="col">Notable Products</th>
+            <th scope="col">Notes (incl. bottom 4 shortcut prints)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><strong>onn.</strong> (Walmart)</th>
+            <td>USA</td>
+            <td>onn. 4K Streaming Box, 4K Plus, 4K Pro</td>
+            <td>One of the most widely available retail G10 deployments; newer white variants with Disney+ / Paramount+ shortcut keys require firmware/hardware confirmation</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>Homatics</strong></th>
+            <td>Global / Europe</td>
+            <td>GD1 / GD2, Box R 4K Plus</td>
+            <td>Available in black and white with a circular D-pad, 4 customizable shortcut buttons (including Rocket), and standalone retail sales</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>MECOOL</strong></th>
+            <td>Global</td>
+            <td>KM2, KD3</td>
+            <td>KM2 shortcuts: Netflix / Prime Video / YouTube / Google Play; also sold standalone (note that 38-key KM9 / KM2 Plus Deluxe / KT2 remotes are <strong>G20</strong>, not G10)</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>Anker Nebula</strong></th>
+            <td>Global / Japan</td>
+            <td>Nebula 4K Streaming Dongle</td>
+            <td>Bottom shortcuts: YouTube / Netflix / Prime Video / Disney+</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>Youin</strong></th>
+            <td>Spain / Europe</td>
+            <td>You-Box TV 4K (<code>EN1040K</code> / Engel <code>MD1040K</code>)</td>
+            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Google Play; standard G10 reference design</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>Dish TV</strong></th>
+            <td>New Zealand</td>
+            <td>SmartVU Dongle / SV12HD</td>
+            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Freeview; New Zealand operator deployment manufactured by Ohsung Electronics</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>YAY</strong></th>
+            <td>Europe</td>
+            <td>YAY TV Box / YAY GO PRO</td>
+            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Google Play; manufactured by Ohsung Electronics</td>
+          </tr>
+          <tr>
+            <th scope="row"><strong>Botech</strong></th>
+            <td>Turkey</td>
+            <td>Wzone</td>
+            <td>Bottom shortcuts: YouTube / Netflix / Prime Video / Google Play; manufactured by Ohsung Electronics (the verified <code>V1</code> sample sticker <code>BOT-V1White.4039</code> matches this white batch)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="download-note">
+      <strong>Do not confuse with G10 / not yet verified:</strong> <strong>Andrino Android TV</strong> and 38-key <strong>MECOOL</strong> models (KM9 / KM2 Plus Deluxe / KT2) use <strong>G20</strong> (not G10); <strong>Acer</strong> 4K UHD Google TV Box (adds a Live TV key, unverified); <strong>XGIMI</strong> newer Google TV projector remotes (specific models unverified); modified-layout <strong>Nokia</strong> Android TV remotes; and Chinese OEM white-label onn-style remotes (firmware unverified). Partner logos displayed on TW Electronics’ website do not imply every product from those brands uses G10.
+    </div>
+  </section>
+
+  <section class="compare-section" id="batches" aria-labelledby="batches-title">
+    <h2 id="batches-title">Verified Hardware Revisions &amp; Sample Photos</h2>
+    <p class="lead-sub">OEM-branded batches can differ in <code>VID:PID</code>, Bluetooth name, and firmware reports; the matrix below tracks each verified batch and its reference photos.</p>
 
     <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="batches-title">
       <table class="devices-table">
@@ -110,186 +289,6 @@
 
     <div class="download-note">
       <strong>Have another Google G10 compatible batch?</strong> Seller batches can change; verify <code>VID:PID</code> and firmware revision in <strong>Settings &gt; Connection &gt; Hardware Info</strong> and compare the battery bay. If your batch is not listed above, run the built-in <strong>New Remote Probe</strong> and open an issue on <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues">GitHub Issues</a> with the probe log plus clear front and battery-bay photos so we can expand this matrix.
-    </div>
-  </section>
-
-  <section class="compare-section" id="specs" aria-labelledby="specs-title">
-    <h2 id="specs-title">Official Reference Specs &amp; Dimension Diagrams</h2>
-    <p class="lead-sub">Specifications and dimension drawings are sourced from the <a class="text-link" href="https://www.twelectronics.co.uk/g10-g20">TW Electronics official reference design page</a> and the <a class="text-link" href="https://ohsungec.com/document/business_googleTV">Ohsung Electronics official Google TV product catalog</a>.</p>
-
-    <div class="devices-grid">
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>Core Specifications</h3>
-            <span class="device-model-code">Google G10 Reference Design</span>
-          </div>
-        </div>
-        <ul class="device-specs">
-          <li><strong>Form factor &amp; keys</strong>: Compact remote for streaming dongles and boxes with <strong>22 keys</strong> (21 front buttons + 1 Voice key), supporting Bluetooth BLE, Universal IR, and Hold-to-Talk voice.</li>
-          <li><strong>Chipset &amp; firmware</strong>: TW Electronics’ G10 datasheet specifies the Google-selected <strong>Telink 8271</strong> chipset with certified firmware; Google has also approved other ultra-low-power SoCs (such as Atmosic, <a class="text-link" href="https://www.businesswire.com/news/home/20230608005089/en/Atmosics-Extremely-Low-Power-SoC-Approved-for-Google-Android-TV-Remote-Controls">BusinessWire</a>), so look-alike OEM batches still require individual verification.</li>
-          <li><strong>Dimensions, power &amp; approvals</strong>: Measures <strong>140.2 × 38 × 17 mm</strong>, runs on 2× AAA batteries, offered in Rock Candy and Dark Anthracite, with RF certifications across the USA, Europe, South Korea, Mexico, Japan, New Zealand, Australia, South Africa, Canada, India, and Brazil.</li>
-        </ul>
-      </article>
-
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>Supply Chain Roles</h3>
-            <span class="device-model-code">Google / TW Electronics / Ohsung / Telink</span>
-          </div>
-        </div>
-        <ul class="device-specs">
-          <li><strong>Google</strong>: Reference design specification and Google TV certification ecosystem.</li>
-          <li><strong>TW Electronics (UK)</strong>: Reference design solution provider offering brand-customizable G10/G20 datasheets and working samples.</li>
-          <li><strong>Ohsung Electronics (Korea)</strong>: Manufacturing partner (Bluetooth SIG Company ID <code>0x0957</code>), providing engineering dimension drawings, product docs, and sample requests via the <a class="text-link" href="https://ohsungec.com/document/business_googleTV">Ohsung official Google TV catalog</a>.</li>
-          <li><strong>Telink Semiconductor</strong>: Supplies the <strong>Telink 8271</strong> Bluetooth chipset and certified firmware.</li>
-        </ul>
-      </article>
-    </div>
-
-    <h3 class="comparison-subtitle">Standard Colours &amp; Official Dimensions (140.2 × 38 × 17 mm)</h3>
-    <div class="devices-grid">
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>Rock Candy</h3>
-            <span class="device-model-code">140.2 × 38 × 17 mm</span>
-          </div>
-        </div>
-        <div class="device-media">
-          <a href="assets/devices/g10-dimensions-rock-candy.png" target="_blank" rel="noopener" aria-label="Open full-size Rock Candy dimension diagram (new tab)">
-            <img src="assets/devices/g10-dimensions-rock-candy.png" alt="Google TV G10 Reference Remote Rock Candy colour and dimension diagram (140.2 × 38 × 17 mm)" width="709" height="881" loading="lazy">
-          </a>
-        </div>
-      </article>
-
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>Dark Anthracite</h3>
-            <span class="device-model-code">140.2 × 38 × 17 mm</span>
-          </div>
-        </div>
-        <div class="device-media">
-          <a href="assets/devices/g10-dimensions-dark-anthracite.png" target="_blank" rel="noopener" aria-label="Open full-size Dark Anthracite dimension diagram (new tab)">
-            <img src="assets/devices/g10-dimensions-dark-anthracite.png" alt="Google TV G10 Reference Remote Dark Anthracite colour and dimension diagram (140.2 × 38 × 17 mm)" width="709" height="881" loading="lazy">
-          </a>
-        </div>
-      </article>
-    </div>
-
-    <div class="download-note">
-      <strong>Keep these three names distinct:</strong> <strong>Google TV G10</strong> is the compact 22-key reference remote (<code>140.2 mm</code>); <strong>Google TV G20</strong> is the elongated 38-key reference design with number keys (<code>183.5 mm</code>, such as Andrino Android TV and certain longer MECOOL remotes); <strong>G10S Pro BT</strong> (BLE name <code>G10_REMOTE</code>) is a third-party air-mouse remote with a 6-axis gyroscope and backlight.
-    </div>
-  </section>
-
-  <section class="compare-section" id="adopters" aria-labelledby="adopters-title">
-    <h2 id="adopters-title">Which Remotes Use the G10 Design (Potentially Compatible)</h2>
-    <p class="lead-sub">If you already own or plan to buy a remote from the streaming boxes, dongles, or operator devices below, it uses the Google G10 reference design and <strong>may work directly with Remote Buddy</strong>. OEMs mainly customize the bottom four shortcut labels while keeping the same shell and Consumer HID usages (<code>0x0077</code>–<code>0x007A</code>); always confirm the exact batch in Hardware Info and <strong>New Remote Probe</strong>. Additional references: <a class="text-link" href="https://androidtvbox.eu/g10-g20-google-tv-reference-design-remote-controls-android-tv/">AndroidTVBox G10/G20 overview</a> and <a class="text-link" href="https://sites.google.com/view/droid-tv/other/remotes/ohsung-electronics">Android TV Guide (Ohsung lineup)</a>.</p>
-
-    <div class="devices-table-wrap" tabindex="0" role="region" aria-labelledby="adopters-title">
-      <table class="devices-table">
-        <thead>
-          <tr>
-            <th scope="col">Brand / OEM</th>
-            <th scope="col">Region</th>
-            <th scope="col">Notable Products</th>
-            <th scope="col">Notes (incl. bottom 4 shortcut prints)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row"><strong>onn.</strong> (Walmart)</th>
-            <td>USA</td>
-            <td>onn. 4K Streaming Box, 4K Plus, 4K Pro</td>
-            <td>One of the most widely available retail G10 deployments; newer white variants with Disney+ / Paramount+ shortcut keys require firmware/hardware confirmation</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>Homatics</strong></th>
-            <td>Global / Europe</td>
-            <td>GD1 / GD2, Box R 4K Plus</td>
-            <td>Available in black and white with a circular D-pad, 4 customizable shortcut buttons (including Rocket), and standalone retail sales</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>MECOOL</strong></th>
-            <td>Global</td>
-            <td>KM2, KD3</td>
-            <td>KM2 shortcuts: Netflix / Prime Video / YouTube / Google Play; also sold standalone (note that 38-key KM9 / KM2 Plus Deluxe / KT2 remotes are <strong>G20</strong>, not G10)</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>Anker Nebula</strong></th>
-            <td>Global / Japan</td>
-            <td>Nebula 4K Streaming Dongle</td>
-            <td>Bottom shortcuts: YouTube / Netflix / Prime Video / Disney+</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>Youin</strong></th>
-            <td>Spain / Europe</td>
-            <td>You-Box TV 4K (<code>EN1040K</code> / Engel <code>MD1040K</code>)</td>
-            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Google Play; standard G10 reference design</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>Dish TV</strong></th>
-            <td>New Zealand</td>
-            <td>SmartVU Dongle / SV12HD</td>
-            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Freeview; New Zealand operator deployment manufactured by Ohsung Electronics</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>YAY</strong></th>
-            <td>Europe</td>
-            <td>YAY TV Box / YAY GO PRO</td>
-            <td>Bottom shortcuts: Netflix / Prime Video / YouTube / Google Play; manufactured by Ohsung Electronics</td>
-          </tr>
-          <tr>
-            <th scope="row"><strong>Botech</strong></th>
-            <td>Turkey</td>
-            <td>Wzone</td>
-            <td>Bottom shortcuts: YouTube / Netflix / Prime Video / Google Play; manufactured by Ohsung Electronics (the verified <code>V1</code> sample sticker <code>BOT-V1White.4039</code> matches this white batch)</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="download-note">
-      <strong>Do not confuse with G10 / not yet verified:</strong> <strong>Andrino Android TV</strong> and 38-key <strong>MECOOL</strong> models (KM9 / KM2 Plus Deluxe / KT2) use <strong>G20</strong> (not G10); <strong>Acer</strong> 4K UHD Google TV Box (adds a Live TV key, unverified); <strong>XGIMI</strong> newer Google TV projector remotes (specific models unverified); modified-layout <strong>Nokia</strong> Android TV remotes; and Chinese OEM white-label onn-style remotes (firmware unverified). Partner logos displayed on TW Electronics’ website do not imply every product from those brands uses G10.<br><br>
-      <strong>Research focus for expanding compatibility:</strong> Prioritize tracking OEM remotes running the same Google G10 certified firmware and BLE protocol rather than collecting look-alike shells — start with Ohsung customer directories, regional operator Android TV / Google TV boxes, Chinese OEM G10 white-label batches, and FCC ID / Bluetooth SIG records and teardowns, then verify each batch with the built-in <strong>New Remote Probe</strong>.
-    </div>
-  </section>
-
-  <section class="compare-section" id="protocol" aria-labelledby="protocol-title">
-    <h2 id="protocol-title">Input Paths, ATVV v1.0 Voice &amp; Safety Boundaries</h2>
-    <p class="lead-sub">Ordinary buttons combine exclusive HID seizure with opt-in Bluetooth log recovery for Volume±; voice runs over the independent BLE GATT ATVV v1.0 channel.</p>
-
-    <div class="devices-grid">
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>1. 21-Button Mapping &amp; Volume± Recovery</h3>
-            <span class="device-model-code">Exclusive HID Helper + opt-in .mobileconfig recovery</span>
-          </div>
-          <span class="device-status is-supported">21-button mapping</span>
-        </div>
-        <ul class="device-specs">
-          <li><strong>19 native seized buttons</strong>: D-pad, OK, Back, Home, Input, Bookmark, Settings, TV, Mute, Channel±, Power, and the four bottom app buttons (<code>0x0077</code>–<code>0x007A</code>) are seized exclusively through <code>Remote Buddy HID Helper</code>.</li>
-          <li><strong>Native GATT Volume± &amp; opt-in log fallback</strong>: On V1 (<code>B21</code>), <code>volume_up</code> / <code>volume_down</code> (along with <code>mute</code> / <code>input</code>) arrive natively via the public CoreBluetooth vendor GATT service <code>D343BFC0</code> / <code>D343BFC5</code> without requiring <code>.mobileconfig</code>. For batches that omit <code>D343BFC5</code> and emit 3-byte Volume± payloads (<code>80 00 00</code> / <code>81 00 00</code>, release <code>00 00 00</code>) on <code>Report ID 2</code>, opt-in Bluetooth log recovery with the bundled <code>.mobileconfig</code> remains available as a fallback.</li>
-          <li><strong>No double-fire &amp; mirrored-release cleanup</strong>: <code>Report ID 1</code> is strictly excluded from log recovery so native IOHID keys never double-fire. On Google TV G10, releasing a key over <code>D343BFC5</code> GATT also clears any mirrored IOHID hold for the same usage so <code>B21</code>'s dual-channel <code>mute</code> quirk cannot stay stuck or trigger a false long press.</li>
-        </ul>
-      </article>
-
-      <article class="device-card">
-        <div class="device-card-head">
-          <div>
-            <h3>2. ATVV v1.0 Voice &amp; Safety Boundaries</h3>
-            <span class="device-model-code">8 kHz IMA-ADPCM / 20B raw_adpcm</span>
-          </div>
-          <span class="device-status is-supported">Hold + Smart Toggle</span>
-        </div>
-        <ul class="device-specs">
-          <li><strong>Smart Toggle &amp; Hold-to-Talk</strong>: Short taps emit <code>AUDIO_STOP (0x00 02)</code> immediately on release and host <code>MIC_OPEN (0x0C 00)</code> starts streaming within 22 ms, enabling both <strong>Smart Toggle (default)</strong> and pure <strong>Hold-to-Talk</strong> without HID <code>0x0221</code> fallback.</li>
-          <li><strong>Safety boundaries</strong>: Bluetooth log recovery stays off by default and activates only after explicit opt-in and installation of the <code>com.apple.bluetooth</code>-scoped <code>.mobileconfig</code>, with 100 ms <code>bluetoothd</code> dispatch correlation, exact payload validation, and multi-peripheral taint checks. Nothing is archived or uploaded.</li>
-        </ul>
-      </article>
     </div>
   </section>
 </main>

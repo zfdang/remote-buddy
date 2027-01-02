@@ -261,6 +261,7 @@ extension BridgeAppModel {
                 customApplicationURL: customApplicationURL,
                 customApplicationOpener: customApplicationOpener,
                 urlString: configured.urlString,
+                urlOpener: actionURLOpener,
                 accessibilityTrusted: accessibilityTrusted,
                 secureInputEnabled: secureInputEnabled,
                 keyStatePoster: keyStatePoster,

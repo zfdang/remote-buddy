@@ -1618,8 +1618,8 @@
 "settings.general.tips.app_native_voice_mode.summary" = "在「应用集成」中为 Antigravity、ChatGPT / Codex、WorkBuddy 等应用开启「语音模式集成」，前台按语音键将直接调用应用内置语音，跳过全局输入法。";
 "settings.general.tips.per_app_mapping.title" = "根据前台应用自动切换按键映射";
 "settings.general.tips.per_app_mapping.summary" = "在「按键映射」中为浏览器、播放器、编辑器等应用单独定制按键；切到该应用窗口时自动生效，切出后立即恢复全局映射。";
-"settings.general.tips.shortcut_wheel.title" = "用快捷轮盘调用八个动作";
-"settings.general.tips.shortcut_wheel.summary" = "G9N9N 全局默认单击 OK 打开轮盘，单击静音键回车。Safari 和 Chrome 默认保留 OK 键直通空格。可在「按键映射 → 文本与面板」中设置轮盘。";
+"settings.general.tips.shortcut_wheel.title" = "用快捷轮盘调用九个动作";
+"settings.general.tips.shortcut_wheel.summary" = "轮盘打开后，按 OK 执行中心动作。在「按键映射 → 快捷轮盘」中点击中心即可修改。G9N9N 默认单击 OK 打开轮盘，长按发送回车（↩）。Safari 和 Chrome 也沿用此设置。";
 "settings.general.tips.scroll_target.title" = "滚动当前窗口，还是鼠标所在区域？";
 "settings.general.tips.scroll_target.summary" = "阅读网页时选「窗口滚动」。想单独滚动侧栏或聊天记录时，把鼠标移到目标区域，改用「鼠标处滚动」。";
 "settings.general.tips.common_phrases.title" = "一键输入常用 Prompt 与常用语面板";
@@ -1682,6 +1682,7 @@
 "backup.export" = "导出到文件…";
 "backup.share" = "分享到讨论区…";
 "backup.invalid" = "无法读取备份。请检查文件内容、按键和动作是否完整。";
+"backup.mapping_version" = "不支持此按键映射备份版本。请使用第 %@ 版备份，全局映射需包含轮盘中心的 OK 键。";
 "backup.version" = "不支持此备份版本。";
 "backup.kind" = "备份类型不符。请在对应的设置页面导入。";
 "backup.platform" = "按键映射仅限同一系统导入。请选择 macOS 备份。";
@@ -1741,6 +1742,10 @@
 "mapping.filter.voice" = "语音控制";
 "mapping.filter.commonPhrases" = "文本与面板";
 "wheel.title" = "快捷轮盘";
+"wheel.volume_up" = "音量 +";
+"wheel.volume_down" = "音量 −";
+"wheel.brightness_up" = "亮度 +";
+"wheel.brightness_down" = "亮度 −";
 "wheel.hint" = "返回键取消";
 "wheel.scope" = "适用于该遥控器的所有应用";
 "wheel.edit" = "编辑快捷轮盘";

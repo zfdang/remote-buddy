@@ -25,18 +25,55 @@ struct SettingsBackupTests {
                        phrases: PhraseBackup(archive: archive, model: model))
     }
 
+    @Test func g9n9nBackupKeepsWheelCenterSeparateFromGlobalAndBrowserOK() throws {
+        let global = MappingScopeBackup.globalID
+        let safari = GoogleRemoteShared.defaultSafariBundleID
+        let source = settings()
+        let center = ConfiguredButtonAction(action: .customShortcut, shortcut:
+            CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V"))
+        source.setWheelAction(center, for: .ok)
+        source.setApplicationScopedAction(.init(action: .space, shortcut: nil), bundleID: safari,
+                                          button: .ok, trigger: .singleClick)
+        let data = try MappingBackupSnapshot(settings: source).export(selected: [global, safari]).encoded()
+        let file = try SettingsBackup.decode(data, kind: .mappings, target: .chromecastVoiceRemote)
+
+        let defaults = EphemeralUserDefaults()
+        let target = AppSettings(defaults: defaults)
+        let id = target.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        target.selectRemoteProfile(id)
+        target.setBaseBinding(.disabled, for: .ok, trigger: .singleClick, profileID: id)
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [safari], to: target)
+        #expect(target.wheelAction(for: .ok).urlString == "https://remote.zfdang.com")
+        #expect(target.buttonBindings[.ok] == .disabled)
+        try MappingBackupSnapshot(settings: target).apply(file, selected: [global], to: target)
+
+        let restored = AppSettings(defaults: defaults)
+        restored.selectRemoteProfile(id)
+        #expect(restored.buttonBindings[.ok] == .openShortcutWheel)
+        #expect(restored.wheelAction(for: .ok) == center)
+        #expect(restored.applicationScopedAction(bundleID: safari, button: .ok, trigger: .singleClick).action == .space)
+    }
+
     @Test func wheelFollowsGlobalScopeAndRejectsInvalidImports() throws {
         let source = settings(.t1Remote)
         let app = "com.example.wheel"
         let global = MappingScopeBackup.globalID
         source.addApplicationButtonProfile(bundleID: app, name: "Example")
         source.setWheelAction(.init(action: .commandUndo, shortcut: nil), for: .power)
+        source.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
         let data = try MappingBackupSnapshot(settings: source).export(selected: [global, app]).encoded()
         let file = try SettingsBackup.decode(data, kind: .mappings, target: .t1Remote)
+        #expect(file.version == 3)
         var legacy = file
-        legacy.version = 1
-        #expect(throws: BackupError.version) { try legacy.validate(target: .t1Remote) }
+        legacy.version = 2
+        legacy.scopes?[0].wheel?.removeAll { $0.button == .ok }
+        let legacyData = try JSONEncoder().encode(legacy)
+        #expect(throws: BackupError.version) {
+            try SettingsBackup.decode(legacyData, kind: .mappings, target: .t1Remote)
+        }
         var incomplete = file
+        incomplete.scopes?[0].wheel?.removeAll { $0.button == .ok }
+        #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }
         incomplete.scopes?[0].wheel = nil
         #expect(throws: BackupError.invalid) { try incomplete.validate(target: .t1Remote) }
         var misplaced = file
@@ -348,6 +385,8 @@ struct SettingsBackupTests {
         let codex = "com.openai.codex"
         try snapshot.apply(file, selected: [MappingScopeBackup.globalID, codex], to: config)
         #expect(config.buttonBindings[.ok] == .openShortcutWheel)
+        #expect(config.configuredBaseAction(for: .ok, trigger: .longPress).action == .returnKey)
+        #expect(config.wheelAction(for: .ok).urlString == "https://remote.zfdang.com")
         #expect(config.applicationButtonProfiles[codex] != nil)
         #expect(config.applicationButtonProfiles["com.microsoft.VSCode"] == nil)
         let single = try MappingBackupSnapshot(settings: config).export(selected: [codex])

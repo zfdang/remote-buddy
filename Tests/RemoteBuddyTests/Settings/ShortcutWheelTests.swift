@@ -32,7 +32,7 @@ struct ShortcutWheelTests {
         for action in [ButtonAction.openShortcutWheel, .directPassthrough, .repeatSingleClick] {
             settings.setWheelAction(.init(action: action, shortcut: nil), for: .up)
         }
-        settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .ok)
+        settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .back)
         #expect(settings.selectedRemoteProfile?.wheelActions == ShortcutWheel.defaults(for: .chromecastVoiceRemote))
         let base = settings.configuredBaseAction(for: .up, trigger: .singleClick)
         let target = ShortcutEditingTarget(button: .up, trigger: .singleClick, isWheel: true)
@@ -49,7 +49,7 @@ struct ShortcutWheelTests {
         #expect(settings.configuredBaseAction(for: .up, trigger: .singleClick) == base)
         let second = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
         settings.selectRemoteProfile(second)
-        #expect(settings.wheelAction(for: .up).action == .spotlight)
+        #expect(settings.wheelAction(for: .up).action == .volumeUp)
         #expect(!draft.apply(to: settings, bundleID: nil, target: target))
         settings.setWheelAction(.init(action: .commandCopy, shortcut: nil), for: .up)
         let reloaded = AppSettings(defaults: defaults)
@@ -70,10 +70,17 @@ struct ShortcutWheelTests {
         case .unknown: []
         }
         let buttons = ShortcutWheel.buttons(for: model)
-        #expect(buttons.count == 8)
+        #expect(buttons.count == 9)
+        #expect(buttons.last == .ok)
+        let actions = ShortcutWheel.defaults(for: model)
+        #expect(buttons.compactMap { actions[$0]?.action } == [
+            .volumeUp, .appSwitcher, .brightnessDown, .commandQuit,
+            .volumeDown, .openCommonPhrases, .brightnessUp, .openFinder, .openURL
+        ])
+        #expect(actions[.ok]?.urlString == "https://remote.zfdang.com")
         #expect([buttons[0], buttons[2], buttons[4], buttons[6]] == [.up, .right, .down, .left])
         #expect([buttons[7], buttons[5], buttons[1], buttons[3]] == corners)
-        #expect(Set(buttons).count == 8)
+        #expect(Set(buttons).count == 9)
         let defaults = EphemeralUserDefaults()
         let settings = AppSettings(defaults: defaults)
         let id = settings.registerBluetoothRemote(identifier: UUID(), model: model)
@@ -113,6 +120,40 @@ struct ShortcutWheelTests {
             #expect(!controller.claims(button, source: "a"))
         }
         #expect(selections == buttons)
+    }
+
+    @Test func g9n9nOKOpensWheelThenOpensCenterURLOnce() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        settings.frontmostApplicationBundleIdentifier = { GoogleRemoteShared.defaultSafariBundleID }
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.commonPhrases = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { 1 })
+        var opened: [String] = []
+        model.actionURLOpener = { opened.append($0.absoluteString); return true }
+        let monitor = model.makeHIDMonitor(profileID: id, targetFingerprint: "google", runtimePermissions: { true })
+        monitor.onButtonPressed = { _, _, _ in (id, true) }
+        monitor.connectSimulatedDevice(fingerprint: "google", profileID: id)
+        defer {
+            monitor.disconnectSimulatedDevice()
+            model.commonPhrases.close(reason: "test_cleanup")
+        }
+        func tapOK() {
+            for index: UInt8 in [7, 0] {
+                monitor.handleSimulatedGoogleReport(reportID: 1, data: Data([1, index, 0]),
+                                                    descriptor: G9N9NProtocol.indexedConsumerDescriptor)
+            }
+        }
+
+        tapOK()
+        #expect(model.commonPhrases.isVisible)
+        #expect(opened.isEmpty)
+        tapOK()
+        #expect(!model.commonPhrases.isVisible)
+        #expect(opened == ["https://remote.zfdang.com"])
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).action == .openShortcutWheel)
     }
 
     @Test func wheelOpenerAndTargetChanges() {
@@ -171,14 +212,41 @@ struct ShortcutWheelTests {
         for language in [AppLanguage.simplifiedChinese, .english] {
             localization.select(language)
             let labels = settings.wheelLabels(for: ShortcutWheel.defaults(for: model), using: localization)
-            #expect(labels.count == 8)
+            #expect(labels.count == 9)
+            #expect(labels[.ok] == "remote.zfdang.com")
             #expect(labels.values.allSatisfy { !$0.isEmpty })
             let view = ShortcutWheelView(buttons: ShortcutWheel.buttons(for: model), labels: labels)
                 .environmentObject(localization)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1
             #expect(renderer.cgImage?.width == Int(ShortcutWheelView.diameter))
+            let editor = ShortcutWheelView(buttons: ShortcutWheel.buttons(for: model), labels: labels,
+                                           selected: .ok, size: 316, onSelect: { _ in })
+                .environmentObject(localization)
+            let preview = ImageRenderer(content: editor)
+            #expect(preview.cgImage?.width == 316)
         }
+    }
+
+    @Test func centerShortcutDoesNotReplaceTheWheelOpener() {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        let target = ShortcutEditingTarget(button: .ok, trigger: .singleClick, isWheel: true)
+        let original = settings.wheelAction(for: .ok)
+        var draft = MappingDraft(profileID: id, bundleID: nil, target: target,
+                                 original: original, action: .customShortcut)
+        let shortcut = CustomKeyboardShortcut(keyCode: 9, modifierFlags: .command, keyLabel: "V")
+        draft.value.shortcut = shortcut
+        #expect(draft.apply(to: settings, bundleID: nil, target: target))
+
+        let reloaded = AppSettings(defaults: defaults)
+        reloaded.selectRemoteProfile(id)
+        #expect(reloaded.wheelAction(for: .ok).shortcut == shortcut)
+        #expect(reloaded.configuredBaseAction(for: .ok, trigger: .singleClick).action == .openShortcutWheel)
+        reloaded.setWheelAction(original, for: .ok)
+        #expect(reloaded.selectedRemoteProfile?.wheelOverrides == nil)
     }
 
     @Test func wheelDraftIgnoresApplicationScope() {

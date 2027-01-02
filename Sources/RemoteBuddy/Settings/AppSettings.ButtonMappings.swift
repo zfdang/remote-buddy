@@ -954,16 +954,21 @@ extension AppSettings {
         if resolvesUnknownModel {
             let defaults = Self.defaultMappings(for: model)
             // A provisional default (e.g. OK → Return) is not a user override.
-            let provisional = Self.defaultMappings(for: .unknown).buttonBindings
+            let provisional = Self.defaultMappings(for: .unknown)
             for (key, action) in defaults.buttonBindings {
                 let saved = profile.mappings.buttonBindings[key]
-                if saved == nil || saved == provisional[key] {
+                if saved == nil || saved == provisional.buttonBindings[key] {
                     profile.mappings.buttonBindings[key] = action
                 }
             }
-            profile.mappings.secondaryButtonBindings = defaults.secondaryButtonBindings.merging(
-                profile.mappings.secondaryButtonBindings
-            ) { presets, saved in presets.merging(saved) { _, customized in customized } }
+            for (key, bindings) in defaults.secondaryButtonBindings {
+                for (trigger, action) in bindings {
+                    let saved = profile.mappings.secondaryButtonBindings[key]?[trigger]
+                    if saved == nil || saved == provisional.secondaryButtonBindings[key]?[trigger] {
+                        profile.mappings.secondaryButtonBindings[key, default: [:]][trigger] = action
+                    }
+                }
+            }
         }
         profile.model = model
         remoteDeviceProfiles[index] = profile
@@ -1080,15 +1085,9 @@ extension AppSettings {
     static func seedDefaultApplicationProfilesIfNeeded(in profile: inout RemoteDeviceProfile) -> Bool {
         let defaults = defaultApplicationButtonProfiles(for: profile.model)
         guard !defaults.isEmpty else { return false }
-        var customizedButtons = profile.userCustomizedButtons(
+        let customizedButtons = profile.userCustomizedButtons(
             deviceDefaults: defaultMappings(for: profile.model)
         )
-        // Google TV G10 can spare OK for Space only while Mute still provides Return and Send.
-        if profile.model == .googleTVG10,
-           customizedButtons.contains(.mute) ||
-           profile.mappings.parsedSecondaryButtonBindings[.mute]?[.longPress]?.action != .commandReturn {
-            customizedButtons.insert(.ok)
-        }
 
         var seeded = Set(profile.seededDefaultApplicationProfiles ?? [])
         var appProfiles = profile.mappings.parsedApplicationButtonProfiles

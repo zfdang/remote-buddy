@@ -107,6 +107,16 @@ struct RemoteMappingIndependenceTests {
         #expect(AppSettings.defaultMappings(for: .rc003).parsedButtonBindings[.youtube] == nil)
     }
 
+    @Test func identifyingG9N9NReplacesProvisionalOKLongPressAndKeepsDoubleClick() {
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .unknown)
+        settings.selectRemoteProfile(id)
+        settings.setAction(.commandCopy, for: .ok, trigger: .doubleClick)
+        settings.updateRemoteProfileModel(id, model: .chromecastVoiceRemote)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .longPress).action == .returnKey)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .doubleClick).action == .commandCopy)
+    }
+
     @Test func newDevicesUseModelDefaultsAndKeepCustomizationsSeparate() throws {
         let values = EphemeralUserDefaults()
         let settings = AppSettings(defaults: values)
@@ -117,24 +127,24 @@ struct RemoteMappingIndependenceTests {
             trigger: .longPress, profileID: xiaomi)
         settings.setAction(.showDesktop, for: .home)
         let google = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: google).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: google).action == .returnKey)
         #expect(settings.action(for: .home, profileID: google) == .appSwitcher)
         settings.selectRemoteProfile(google)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress).action == .returnKey)
         settings.setBaseBinding(.init(action: .escape, shortcut: nil), for: .ok,
             trigger: .longPress, profileID: google)
         #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: xiaomi).action == .commandCopy)
         let secondGoogle = settings.registerHIDRemote(fingerprint: "second-google", model: .chromecastVoiceRemote)
         let thirdGoogle = try #require(settings.registerHIDRemote(fingerprint: "third-google", model: .chromecastVoiceRemote))
         #expect(secondGoogle != thirdGoogle)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: thirdGoogle).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: thirdGoogle).action == .returnKey)
         let restored = AppSettings(defaults: values)
         restored.frontmostApplicationBundleIdentifier = { nil }
         #expect(restored.configuredAction(for: .ok, trigger: .longPress, profileID: google).action == .escape)
         #expect(restored.configuredAction(for: .ok, trigger: .longPress, profileID: xiaomi).action == .commandCopy)
         restored.selectRemoteProfile(google)
         restored.resetBindings()
-        #expect(restored.configuredAction(for: .ok, trigger: .longPress).action == .commandReturn)
+        #expect(restored.configuredAction(for: .ok, trigger: .longPress).action == .returnKey)
         #expect(restored.configuredAction(for: .ok, trigger: .longPress, profileID: xiaomi).action == .commandCopy)
     }
 
@@ -145,9 +155,9 @@ struct RemoteMappingIndependenceTests {
         settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil), for: .ok,
             trigger: .longPress, profileID: nil)
         let device = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: device).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: device).action == .returnKey)
         settings.selectRemoteProfile(device)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress).action == .commandReturn)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress).action == .returnKey)
         #expect(AppSettings.defaultMappings(for: .chromecastVoiceRemote).parsedButtonBindings.count == 14)
         #expect(AppSettings.defaultMappings(for: .t1Remote).parsedButtonBindings.count == 7)
         #expect(AppSettings.defaultMappings(for: .rc003).parsedButtonBindings.count == 12)

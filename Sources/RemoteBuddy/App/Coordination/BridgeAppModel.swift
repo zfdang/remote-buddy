@@ -36,6 +36,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     let audio: AudioRuntime
 
     let settings: AppSettings
+    var actionURLOpener: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     let commonPhraseStore: CommonPhraseStore
     lazy var commonPhrases = CommonPhraseController(store: commonPhraseStore)
     let loginItemService: LoginItemService

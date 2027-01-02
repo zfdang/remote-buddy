@@ -62,6 +62,7 @@ enum ChromecastG9N9NDescriptor {
             .input: .playPause,
         ],
         defaultSecondaryBindingOverrides: [
+            .ok: [.longPress: ConfiguredButtonAction(action: .returnKey, shortcut: nil)],
             .home: [.longPress: ConfiguredButtonAction(action: .cycleVoiceInputMode, shortcut: nil)],
             .mute: [.longPress: ConfiguredButtonAction(action: .commandReturn, shortcut: nil)],
         ],

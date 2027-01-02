@@ -525,7 +525,9 @@ struct BackupSheet: View {
         let issue = error as? BackupError ?? ((error as? CommonPhraseFileReader.ReadError) == .fileTooLarge ? .tooLarge : .invalid)
         log("failed", result: "failed", reason: issue.logReason)
         if case .capacity(let excess) = issue { errorText = message("backup.capacity", String(excess)) }
-        else { errorText = localization.text(issue.key) }
+        else if issue == .version && session.kind == .mappings {
+            errorText = message("backup.mapping_version", String(session.kind.version))
+        } else { errorText = localization.text(issue.key) }
     }
 
     private func log(_ phase: String, result: String? = nil, bytes: Int? = nil, scopes: Int? = nil, omitted: Int? = nil, reason: String? = nil) {

@@ -1,8 +1,12 @@
 import SwiftUI
 
 enum ShortcutWheel {
-    // Clockwise from twelve o'clock. Default actions follow positions, overrides follow physical keys.
     static func buttons(for model: RemoteModel) -> [RemoteButton] {
+        ringButtons(for: model) + [.ok]
+    }
+
+    // Clockwise from twelve o'clock. Overrides follow physical keys.
+    private static func ringButtons(for model: RemoteModel) -> [RemoteButton] {
         switch model {
         case .chromecastVoiceRemote, .googleStreamerVoiceRemote, .unknown:
             [.up, .mute, .right, .netflix, .down, .youtube, .left, .home]
@@ -19,11 +23,13 @@ enum ShortcutWheel {
 
     static func defaults(for model: RemoteModel) -> [RemoteButton: ConfiguredButtonAction] {
         let actions: [ButtonAction] = [
-            .spotlight, .volumeMute, .commandPaste, .playPause,
-            .showDesktop, .screenshot, .commandCopy, .missionControl
+            .volumeUp, .appSwitcher, .brightnessDown, .commandQuit,
+            .volumeDown, .openCommonPhrases, .brightnessUp, .openFinder
         ]
-        return Dictionary(uniqueKeysWithValues: zip(buttons(for: model), actions))
+        var defaults = Dictionary(uniqueKeysWithValues: zip(ringButtons(for: model), actions))
             .mapValues { ConfiguredButtonAction(action: $0, shortcut: nil) }
+        defaults[.ok] = ConfiguredButtonAction(action: .openURL, shortcut: nil, urlString: "https://remote.zfdang.com")
+        return defaults
     }
 
     static func allows(_ action: ButtonAction) -> Bool {
@@ -61,7 +67,15 @@ extension AppSettings {
     func wheelLabels(for actions: [RemoteButton: ConfiguredButtonAction],
                      using localization: LocalizationStore) -> [RemoteButton: String] {
         Dictionary(uniqueKeysWithValues: actions.map { button, action in
-            (button, action.mappingSummary(using: localization, settings: self, button: button))
+            let label = switch action.action {
+            case .openCommonPhrases: localization.text("common_phrases.title")
+            case .volumeUp: localization.text("wheel.volume_up")
+            case .volumeDown: localization.text("wheel.volume_down")
+            case .brightnessUp: localization.text("wheel.brightness_up")
+            case .brightnessDown: localization.text("wheel.brightness_down")
+            default: action.mappingSummary(using: localization, settings: self, button: button)
+            }
+            return (button, label)
         })
     }
 }
@@ -90,52 +104,66 @@ struct ShortcutWheelView: View {
     var onSelect: ((RemoteButton) -> Void)?
     nonisolated static let diameter: CGFloat = 472
 
+    private var scale: CGFloat { size / Self.diameter }
+    nonisolated static let centerRadius: CGFloat = 88
+
+    @ViewBuilder
+    private func slot<S: Shape, Content: View>(_ button: RemoteButton, shape: S,
+                                              @ViewBuilder content: () -> Content) -> some View {
+        let segment = ZStack {
+            shape.fill(selected == button ? Color.indigo.opacity(0.8) : Color.clear)
+            shape.stroke(.white.opacity(0.14), lineWidth: 1)
+            content()
+        }
+        .contentShape(shape)
+        if let onSelect {
+            Button { onSelect(button) } label: { segment }
+                .buttonStyle(.plain)
+                .contentShape(shape)
+                .accessibilityLabel(button.displayName(using: localization))
+                .accessibilityValue(labels[button] ?? "")
+                .accessibilityAddTraits(selected == button ? .isSelected : [])
+                .help(labels[button] ?? "")
+        } else {
+            segment.accessibilityElement(children: .combine)
+        }
+    }
+
+    private func actionLabel(_ button: RemoteButton) -> some View {
+        VStack(spacing: 5 * scale) {
+            Text(button == .volumeUp || button == .volumeDown
+                 ? button.displayName(using: localization) : button.shortLabel(using: localization))
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .font(.system(size: max(11, 14 * scale), weight: .bold)).foregroundStyle(.mint)
+            Text(labels[button] ?? "")
+                .font(.system(size: max(12, 16 * scale), weight: .medium)).lineLimit(2)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.76)
+        }
+        .frame(width: (button == .ok ? 148 : 108) * scale)
+    }
+
     var body: some View {
-        let scale = size / Self.diameter
         ZStack {
             Circle().fill(Color(red: 0.065, green: 0.055, blue: 0.13).opacity(0.97))
                 .overlay(Circle().strokeBorder(.indigo.opacity(0.8), lineWidth: 2))
-            ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
+            ForEach(Array(buttons.filter { $0 != .ok }.enumerated()), id: \.element) { index, button in
                 let degrees = Double(index) * 45 - 90
                 let angle = Angle.degrees(degrees)
-                let sector = WheelSector(degrees: degrees)
-                let segment = ZStack {
-                    sector.fill(selected == button ? Color.indigo.opacity(0.8) : Color.clear)
-                    sector.stroke(.white.opacity(0.14), lineWidth: 1)
-                    VStack(spacing: 5 * scale) {
-                        Text(button == .volumeUp || button == .volumeDown
-                             ? button.displayName(using: localization) : button.shortLabel(using: localization))
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .font(.system(size: max(11, 14 * scale), weight: .bold)).foregroundStyle(.mint)
-                        Text(labels[button] ?? "")
-                            .font(.system(size: max(12, 16 * scale), weight: .medium)).lineLimit(2)
-                            .multilineTextAlignment(.center).minimumScaleFactor(0.76)
+                slot(button, shape: WheelSector(degrees: degrees)) {
+                    actionLabel(button)
+                        .offset(x: cos(angle.radians) * 161 * scale, y: sin(angle.radians) * 161 * scale)
+                }
+            }
+            let centerSize = Self.centerRadius * 2 * scale
+            slot(.ok, shape: Circle()) {
+                VStack(spacing: 8) {
+                    actionLabel(.ok)
+                    if onSelect == nil {
+                        Text(localization.text("wheel.hint")).font(.callout).foregroundStyle(.secondary)
                     }
-                    .frame(width: 108 * scale)
-                    .offset(x: cos(angle.radians) * 161 * scale, y: sin(angle.radians) * 161 * scale)
-                }
-                .contentShape(sector)
-                if let onSelect {
-                    Button { onSelect(button) } label: { segment }
-                        .buttonStyle(.plain)
-                        .contentShape(sector)
-                        .accessibilityLabel(button.displayName(using: localization))
-                        .accessibilityValue(labels[button] ?? "")
-                        .accessibilityAddTraits(selected == button ? .isSelected : [])
-                        .help(labels[button] ?? "")
-                } else {
-                    segment.accessibilityElement(children: .combine)
                 }
             }
-            VStack(spacing: 8) {
-                WheelIcon().foregroundStyle(.mint)
-                Text(localization.text("wheel.title")).font(.headline)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 140 * scale)
-                if onSelect == nil {
-                    Text(localization.text("wheel.hint")).font(.callout).foregroundStyle(.secondary)
-                }
-            }
+            .frame(width: centerSize, height: centerSize)
         }
         .foregroundStyle(.white)
         .frame(width: size, height: size)
@@ -150,7 +178,7 @@ private struct WheelSector: Shape {
         let end = Angle.degrees(degrees + 22.5)
         var path = Path()
         path.addArc(center: center, radius: rect.width / 2 - 1, startAngle: start, endAngle: end, clockwise: false)
-        path.addArc(center: center, radius: rect.width * 88 / ShortcutWheelView.diameter, startAngle: end, endAngle: start, clockwise: true)
+        path.addArc(center: center, radius: rect.width * ShortcutWheelView.centerRadius / ShortcutWheelView.diameter, startAngle: end, endAngle: start, clockwise: true)
         path.closeSubpath()
         return path
     }

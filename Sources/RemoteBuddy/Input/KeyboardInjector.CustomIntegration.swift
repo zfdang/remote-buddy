@@ -137,9 +137,21 @@ extension KeyboardInjector {
         // A bottom-anchored composer grows upwards. Bound both the size change
         // and the bottom drift so an adjacent field cannot qualify.
         let bottomDrift = abs((recorded.y + recorded.height) - (current.y + current.height))
-        return horizontal < 0.06 && bottomDrift < min(0.015, smallHeight / 4)
-            && max(recorded.height, current.height) <= 4 * smallHeight
+        let heightWithinGrowthBounds = max(recorded.height, current.height) <= 4 * smallHeight
             && abs(recorded.height - current.height) <= 0.18
+        if horizontal < 0.06, bottomDrift < min(0.015, smallHeight / 4), heightWithinGrowthBounds {
+            return true
+        }
+        // Toggling a left/right sidebar shifts and resizes a bottom-anchored composer
+        // horizontally while preserving its bottom edge and substantial horizontal overlap.
+        let overlap = min(recorded.x + recorded.width, current.x + current.width) - max(recorded.x, current.x)
+        return recorded.y + recorded.height >= 0.65
+            && bottomDrift < 0.02
+            && heightWithinGrowthBounds
+            && recorded.width >= 0.25 && current.width >= 0.25
+            && abs(recorded.x - current.x) <= 0.28
+            && abs(recorded.width - current.width) <= 0.28
+            && overlap >= 0.5 * min(recorded.width, current.width)
     }
 
     static func customRecordedCandidateScore(

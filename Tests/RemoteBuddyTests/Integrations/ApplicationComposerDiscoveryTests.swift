@@ -7,11 +7,12 @@ import Testing
 extension ApplicationIntegrationTests {
     func candidate(_ label: String = "", role: String = "AXTextArea", identifier: String = "",
                            title: String = "", description: String = "", context: String = "",
-                           protected: Bool = false, enabled: Bool = true, workBuddyControls: Bool = false,
+                           protected: Bool = false, enabled: Bool = true, editable: Bool = true,
+                           workBuddyControls: Bool = false, composerControls: Bool = false,
                            frame: CGRect = CGRect(x: 350, y: 620, width: 600, height: 140)) -> KeyboardInjector.AccessibilityTextCandidate {
         .init(role: role, protectedContent: protected, identifier: identifier, title: title, description: description,
-              help: "", placeholder: label, context: context, frame: frame, enabled: enabled,
-              hasWorkBuddyComposerControls: workBuddyControls)
+              help: "", placeholder: label, context: context, frame: frame, enabled: enabled, editable: editable,
+              hasWorkBuddyComposerControls: workBuddyControls, hasComposerControls: composerControls)
     }
 
     @Test func antigravityClickFallbackOnlyTargetsTheVerifiedVisibleMessageInput() {
@@ -419,21 +420,44 @@ extension ApplicationIntegrationTests {
     @Test func codexRejectsUnsafeOrAmbiguousMetadata() {
         for field in [candidate("詢問任何問題", role: "AXTextField"), candidate("搜尋：詢問任何問題"),
                       candidate(identifier: "other-prompt-textarea"), candidate(identifier: "prompt-textarea", protected: true),
-                      candidate("詢問任何問題", context: "monaco code editor"), candidate()] {
+                      candidate("詢問任何問題", context: "monaco code editor"),
+                      candidate(editable: false),
+                      candidate(frame: CGRect(x: 350, y: 60, width: 600, height: 80))] {
             #expect(KeyboardInjector.integratedComposerScore(field, integration: .chatGPT, windowFrame: window) == nil)
         }
-        let nodes = [(element: "main", snapshot: candidate("詢問任何問題")),
-                     (element: "side", snapshot: candidate(identifier: "prompt-textarea"))]
-        let result = KeyboardInjector.focusIntegratedCandidates(nodes, integration: .chatGPT,
+        // Two tied metadata-label candidates are ambiguous and rejected.
+        let tiedLabels = [(element: "main", snapshot: candidate("詢問任何問題")),
+                          (element: "side", snapshot: candidate("與 Codex 協作"))]
+        #expect(!KeyboardInjector.focusIntegratedCandidates(tiedLabels, integration: .chatGPT,
             windowFrame: window, canContinue: { true },
             focus: { _ in Issue.record("Ambiguous editor"); return true },
-            click: { _, _ in Issue.record("Unexpected click"); return false })
-        #expect(!result)
+            click: { _, _ in Issue.record("Unexpected click"); return false }))
+
+        // Identifier evidence outranks label-only metadata without authorizing clicks.
+        let idVsLabel = [(element: "label", snapshot: candidate("詢問任何問題")),
+                         (element: "id", snapshot: candidate(identifier: "prompt-textarea"))]
+        var focused: [String] = []
+        #expect(KeyboardInjector.focusIntegratedCandidates(idVsLabel, integration: .chatGPT,
+            windowFrame: window, canContinue: { true },
+            focus: { focused.append($0); return true },
+            click: { _, _ in Issue.record("Unexpected click"); return false }))
+        #expect(focused == ["id"])
+        #expect(KeyboardInjector.integratedComposerClickPoint(candidate(identifier: "prompt-textarea"),
+            integration: .chatGPT, windowFrame: window) == nil)
+
+        // Unique unlabeled editable bottom AXTextArea falls back to AX-focus-only layout matching.
+        let layoutMatch = KeyboardInjector.integratedComposerMatch(candidate(), integration: .chatGPT, windowFrame: window)
+        #expect(layoutMatch == .init(score: 160, source: .layout, allowsFocusClick: false))
+        #expect(!KeyboardInjector.focusIntegratedCandidates(
+            [(element: "a", snapshot: candidate()), (element: "b", snapshot: candidate())],
+            integration: .chatGPT, windowFrame: window, canContinue: { true },
+            focus: { _ in Issue.record("Ambiguous layout candidates"); return true },
+            click: { _, _ in Issue.record("Unexpected click"); return false }))
     }
 
     @Test func appSpecificComposersAreRecognized() {
         #expect(KeyboardInjector.integratedComposerScore(candidate("输入消息", identifier: "chat_input_field"),
-            integration: .weChat, windowFrame: window) == 400)
+            integration: .weChat, windowFrame: window) == 500)
         #expect(KeyboardInjector.integratedComposerScore(candidate("Message input"),
             integration: .antigravity, windowFrame: window) == 400)
         #expect(KeyboardInjector.integratedComposerScore(candidate("Work with ChatGPT"),
@@ -644,9 +668,11 @@ extension ApplicationIntegrationTests {
                     #expect(key != "AXValue" && key != "AXSelectedText")
                     return nil
                 })
-            #expect((KeyboardInjector.integratedComposerScore(field, integration: .workBuddy, windowFrame: window) != nil) == hasSend)
+            #expect(KeyboardInjector.isVerifiedIntegratedComposer(field, integration: .workBuddy) == hasSend)
+            #expect(KeyboardInjector.integratedComposerScore(field, integration: .workBuddy, windowFrame: window) == (hasSend ? 420 : 160))
             #expect((KeyboardInjector.integratedComposerClickPoint(field, integration: .workBuddy, windowFrame: window) != nil) == hasSend)
-            #expect(KeyboardInjector.integratedComposerScore(field, integration: .claude, windowFrame: window) == nil)
+            #expect(!KeyboardInjector.isVerifiedIntegratedComposer(field, integration: .claude))
+            #expect(KeyboardInjector.integratedComposerScore(field, integration: .claude, windowFrame: window) == 160)
         }
         #expect(!KeyboardInjector.workBuddyComposerControlsMatch(["发送", "更多操作"]))
         #expect(!KeyboardInjector.workBuddyComposerControlsMatch(["发送", "语音输入"]))
@@ -666,15 +692,23 @@ extension ApplicationIntegrationTests {
         case .hermes: candidate("", description: label)
         default: candidate(label)
         }
+        let expectedScore = app == .workBuddy ? 420 : 400
         #expect(ApplicationIntegration.matching(app.bundleIdentifier) == app)
-        #expect(KeyboardInjector.integratedComposerScore(field, integration: app, windowFrame: window) == 400)
+        #expect(KeyboardInjector.integratedComposerScore(field, integration: app, windowFrame: window) == expectedScore)
         for other in [ApplicationIntegration.claude, .deepSeek, .gemini, .workBuddy, .hermes, .zCode] where other != app {
-            #expect(KeyboardInjector.integratedComposerScore(field, integration: other, windowFrame: window) == nil)
+            #expect(!KeyboardInjector.isVerifiedIntegratedComposer(field, integration: other))
+            #expect(KeyboardInjector.integratedComposerMatch(field, integration: other, windowFrame: window)?.source == .layout)
         }
-        for invalid in [candidate(), candidate("composer"), candidate("Search " + label),
+        // Unlabeled editable bottom AXTextArea qualifies via AX-focus-only layout fallback (never clicks).
+        let layoutFallback = KeyboardInjector.integratedComposerMatch(candidate(), integration: app, windowFrame: window)
+        #expect(layoutFallback == .init(score: 160, source: .layout, allowsFocusClick: false))
+        for invalid in [candidate("Search " + label),
                         candidate(label, role: "AXTextField"),
                         candidate("Search session names", role: "AXTextField"),
                         candidate(label, protected: true), candidate(label, enabled: false),
+                        candidate(label, editable: false),
+                        candidate(frame: CGRect(x: 350, y: 60, width: 600, height: 80)),
+                        candidate(frame: CGRect(x: 10, y: 620, width: 120, height: 80)),
                         candidate(label, context: "monaco code editor")] {
             if invalid.role == "AXTextField", app == .claude, invalid.placeholder == label { continue }
             #expect(KeyboardInjector.integratedComposerScore(invalid, integration: app, windowFrame: window) == nil)
@@ -725,11 +759,79 @@ extension ApplicationIntegrationTests {
                           candidate("composer", frame: CGRect(x: 2000, y: 620, width: 600, height: 100))] {
                 #expect(KeyboardInjector.integratedComposerScore(field, integration: app, windowFrame: window) == nil)
             }
-            if app != .weChat {
+            if app == .weChat || app == .antigravity {
                 #expect(KeyboardInjector.integratedComposerScore(candidate(context: "Chat message composer"),
                     integration: app, windowFrame: window) == nil)
+            } else {
+                #expect(KeyboardInjector.integratedComposerMatch(candidate(context: "Chat message composer"),
+                    integration: app, windowFrame: window)?.source == .layout)
             }
         }
+    }
+
+    @Test func liveProbedChatLayoutsAndGenericControlsMatchWithoutFragilePromptText() {
+        let largeWindow = CGRect(x: 0, y: 38, width: 1728, height: 1079)
+
+        // Gemini: composer ("What's next?" or arbitrary changed copy) alongside read-only message & disclaimer AXTextAreas.
+        let geminiComposer = candidate("Completely new Gemini prompt", frame: CGRect(x: 666, y: 1012, width: 720, height: 37))
+        let geminiBubble = candidate("Long previous response", editable: false, frame: CGRect(x: 666, y: 400, width: 720, height: 300))
+        let geminiDisclaimer = candidate("Files are backed up", editable: false, frame: CGRect(x: 724, y: 1000, width: 630, height: 42))
+        var focused: [String] = []
+        #expect(KeyboardInjector.focusIntegratedCandidates(
+            [(element: "bubble", snapshot: geminiBubble),
+             (element: "disclaimer", snapshot: geminiDisclaimer),
+             (element: "composer", snapshot: geminiComposer)],
+            integration: .gemini, windowFrame: largeWindow, canContinue: { true },
+            focus: { focused.append($0); return true },
+            click: { _, _ in Issue.record("Layout match must not click"); return false }))
+        #expect(focused == ["composer"])
+        #expect(KeyboardInjector.integratedComposerScore(
+            candidate("What’s next?", frame: CGRect(x: 666, y: 1012, width: 720, height: 37)),
+            integration: .gemini, windowFrame: largeWindow) == 400)
+
+        // DeepSeek Harness & ZCode: centered new-chat AXTextArea alongside AXTextField search box.
+        let deepSeekCenter = candidate("Brand new placeholder", frame: CGRect(x: 545, y: 578, width: 908, height: 52))
+        let searchSessions = candidate("Search sessions", role: "AXTextField", frame: CGRect(x: 20, y: 120, width: 220, height: 32))
+        focused.removeAll()
+        #expect(KeyboardInjector.focusIntegratedCandidates(
+            [(element: "search", snapshot: searchSessions),
+             (element: "composer", snapshot: deepSeekCenter)],
+            integration: .deepSeek, windowFrame: largeWindow, canContinue: { true },
+            focus: { focused.append($0); return true },
+            click: { _, _ in Issue.record("Layout match must not click"); return false }))
+        #expect(focused == ["composer"])
+
+        let zCodeCenter = candidate("Updated ZCode prompt", frame: CGRect(x: 673, y: 536, width: 647, height: 40))
+        #expect(KeyboardInjector.integratedComposerMatch(zCodeCenter, integration: .zCode, windowFrame: largeWindow)
+            == .init(score: 160, source: .layout, allowsFocusClick: false))
+
+        // Claude empty draft: surrounding controls match without a Send button and outrank bare layout.
+        let roles = [0: "AXGroup", 1: "AXTextArea", 2: "AXPopUpButton", 3: "AXButton", 4: "AXButton", 5: "AXPopUpButton"]
+        let tree = [0: [1, 2, 3, 4, 5]]
+        let hasGenericControls = KeyboardInjector.genericChatComposerGroupMatches(
+            0,
+            role: { roles[$0] ?? "" },
+            children: { tree[$0] ?? [] },
+            controlLabels: { [2: ["Model: Sonnet"], 3: ["Use voice mode"], 4: ["Dictate"], 5: ["Add files, connectors"]][$0] ?? [] }
+        )
+        #expect(hasGenericControls)
+        let claudeWithControls = candidate("Draft message", composerControls: hasGenericControls,
+            frame: CGRect(x: 668, y: 1045, width: 644, height: 21))
+        let claudeBareLayout = candidate("Other area", frame: CGRect(x: 668, y: 700, width: 644, height: 40))
+        focused.removeAll()
+        #expect(KeyboardInjector.focusIntegratedCandidates(
+            [(element: "bare", snapshot: claudeBareLayout),
+             (element: "controls", snapshot: claudeWithControls)],
+            integration: .claude, windowFrame: largeWindow, canContinue: { true },
+            focus: { focused.append($0); return true },
+            click: { _, _ in Issue.record("Direct focus must not click"); return false }))
+        #expect(focused == ["controls"])
+        #expect(KeyboardInjector.integratedComposerMatch(claudeWithControls, integration: .claude, windowFrame: largeWindow)
+            == .init(score: 410, source: .controls, allowsFocusClick: true))
+
+        // Antigravity (IDE) keeps layoutPolicy == nil so unlabeled editors are never guessed.
+        #expect(AppIntegrationCatalog.definition(for: .antigravity).focus.layoutPolicy == nil)
+        #expect(KeyboardInjector.integratedComposerScore(candidate(), integration: .antigravity, windowFrame: window) == nil)
     }
 
     @Test func weChatRequiresVerifiedIdentifierRatherThanGeometryOrLabelGuessing() {

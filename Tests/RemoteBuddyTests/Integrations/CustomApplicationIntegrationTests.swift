@@ -22,6 +22,7 @@ struct CustomApplicationIntegrationTests {
         ancestorRoles: [String] = [],
         frame: CGRect? = CGRect(x: 120, y: 580, width: 520, height: 80),
         enabled: Bool = true,
+        editable: Bool = true,
         protectedContent: Bool = false
     ) -> KeyboardInjector.AccessibilityTextCandidate {
         KeyboardInjector.AccessibilityTextCandidate(
@@ -37,7 +38,8 @@ struct CustomApplicationIntegrationTests {
             context: context,
             ancestorRoles: ancestorRoles,
             frame: frame,
-            enabled: enabled
+            enabled: enabled,
+            editable: editable
         )
     }
 
@@ -470,6 +472,16 @@ struct CustomApplicationIntegrationTests {
         #expect(best([candidate(ancestorRoles: ["AXToolbar", "AXWindow"], frame: frame)]) == nil)
         #expect(best([candidate(ancestorRoles: roles, frame: frame.offsetBy(dx: 0, dy: 50))]) == nil)
         #expect(best([candidate(ancestorRoles: roles, frame: nil)]) == nil)
+        // Read-only AXTextArea (e.g. Gemini bubbles/disclaimers) is rejected even at the exact recorded frame.
+        #expect(best([candidate(title: "有问题尽管问", ancestorRoles: roles, frame: frame, editable: false)]) == nil)
+
+        // Bottom-anchored composer still matches structurally after sidebar toggle shifts x/width.
+        let sidebarCollapsed = CGRect(x: 280, y: 604, width: 520, height: 48)
+        #expect(best([candidate(title: "全新提示词", ancestorRoles: roles, frame: sidebarCollapsed)]) == 0)
+        #expect(result == "structural")
+        // Narrow sidebar field or non-overlapping opposite-side box is rejected.
+        #expect(best([candidate(ancestorRoles: roles, frame: CGRect(x: 10, y: 600, width: 200, height: 48))]) == nil)
+        #expect(best([candidate(ancestorRoles: roles, frame: CGRect(x: 680, y: 600, width: 300, height: 48))]) == nil)
     }
 
     @Test func recordedComposerRejectsSearchBoxSharingWindowContext() {

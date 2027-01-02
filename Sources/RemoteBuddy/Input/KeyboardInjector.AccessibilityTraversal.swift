@@ -9,7 +9,7 @@ extension KeyboardInjector {
         let value = value.lowercased()
         let terms = [
             "password", "passcode", "secret", "api key", "apikey", "token", "credit card",
-            "密码", "口令", "密钥", "令牌", "银行卡", "借记卡", "信用卡",
+            "密码", "密碼", "口令", "密钥", "金鑰", "令牌", "银行卡", "銀行卡", "借记卡", "信用卡",
         ]
         return terms.contains(where: value.contains)
     }
@@ -80,12 +80,19 @@ extension KeyboardInjector {
                 let hasWorkBuddyControls = integration == .workBuddy && isEditable &&
                     current.role == "AXTextArea" &&
                     workBuddyComposerControlsSurround(current.element)
+                let supportsGenericControls = integration.map {
+                    AppIntegrationCatalog.definition(for: $0).focus.supportsGenericControls
+                } ?? false
+                let hasGenericControls = supportsGenericControls && isEditable &&
+                    current.role == "AXTextArea" &&
+                    genericChatComposerControlsSurround(current.element)
                 candidates.append((current.element,
                     accessibilityTextMetadata(role: current.role, frame: current.frame, context: combinedContext,
                         ancestorRoles: current.ancestorRoles,
                         includeRoleDescription: integration == nil,
                         selectedContext: selectedContext,
                         hasWorkBuddyComposerControls: hasWorkBuddyControls,
+                        hasComposerControls: hasGenericControls,
                         valueIsSettable: { isEditable },
                         read: { attributes[$0] })))
                 // Rich editors expose their document contents as children. Other

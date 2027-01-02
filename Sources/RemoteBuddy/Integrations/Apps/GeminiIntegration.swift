@@ -19,6 +19,7 @@ enum GeminiIntegration {
                 "ask gemini",
                 "问问 gemini",
                 "問問 gemini",
+                "what's next?",
                 "describe a task",
                 "描述任务",
                 "說明要執行的任務"
@@ -28,7 +29,9 @@ enum GeminiIntegration {
                 "输入给 gemini 的提示",
                 "輸入要給 gemini 的提示詞"
             ],
-            verifiedOnly: true
+            verifiedOnly: true,
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         )
     )
 }

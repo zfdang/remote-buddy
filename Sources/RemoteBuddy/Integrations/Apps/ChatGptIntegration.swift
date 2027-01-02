@@ -23,7 +23,9 @@ enum ChatGptIntegration {
                 "詢問任何問題", "詢問 chatgpt", "輸入訊息", "傳送訊息",
                 "與 codex 協作", "與 chatgpt 協作", "与 codex 协作", "与 chatgpt 协作",
                 "ask a follow-up", "提出後續問題", "提出后续问题"
-            ]
+            ],
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         ),
         defaultNativeVoice: AppNativeVoicePreset(
             shortcut: CustomKeyboardShortcut(keyCode: 2, modifierFlags: [.command, .shift], keyLabel: "D"),

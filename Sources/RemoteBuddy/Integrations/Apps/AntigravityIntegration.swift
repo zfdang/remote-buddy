@@ -10,7 +10,8 @@ enum AntigravityIntegration {
         detailKey: "application_integration.antigravity.detail",
         focus: ComposerFocusProfile(
             verifiedExactRawLabels: ["message input"],
-            specificHints: ["ask anything", "ask agent", "message agent", "agent input", "向 agent 提问"]
+            specificHints: ["ask anything", "ask agent", "message agent", "agent input", "向 agent 提问"],
+            supportsGenericControls: true
         ),
         defaultNativeVoice: AppNativeVoicePreset(
             shortcut: CustomKeyboardShortcut(keyCode: 46, modifierFlags: [.control], keyLabel: "M"),

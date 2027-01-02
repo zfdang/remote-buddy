@@ -22,7 +22,9 @@ enum ClaudeIntegration {
                 "type / for commands",
                 "type / for skills"
             ],
-            verifiedOnly: true
+            verifiedOnly: true,
+            supportsGenericControls: true,
+            layoutPolicy: .chatComposer
         )
     )
 }

@@ -152,7 +152,7 @@ struct AppIntegrationCatalogTests {
         }
         #expect(AppIntegrationCatalog.definition(for: .weChat).focus.verifiedOnly)
         #expect(KeyboardInjector.integratedComposerScore(candidate("", identifier: "chat_input_field"),
-                                                        integration: .weChat, windowFrame: window) == 400)
+                                                        integration: .weChat, windowFrame: window) == 500)
         // The same label is scorable for an app that allows generic hints, so a nil score for
         // WeChat proves the verified-only rule instead of an unrelated exclusion.
         #expect(KeyboardInjector.integratedComposerScore(candidate("Message input"),

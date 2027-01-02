@@ -87,8 +87,9 @@
         <p><strong>2. G10S Pro BT Air-Mouse Voice Remote (Bluetooth name G10_REMOTE): Supported</strong><br>Dual-mode 2.4G RF + Bluetooth 5.0 (must pair directly via Bluetooth, not the 2.4G dongle) with a 6-axis gyro air mouse, backlit keys, hands-free tap voice (verified keepalive past 60s), and 16 customizable front buttons. Widely sold globally with more consistent batches than G9N9N; note that <code>G10</code>, <code>G10S</code>, <code>G10S Pro</code>, and <code>G10S Pro BT</code> are different models, so make sure to buy the variant with both <strong>Pro</strong> and <strong>BT</strong>.</p>
         <p><strong>3. T1 Air Mouse Keyboard Voice Remote (T1-Remote): Supported</strong><br>Connects directly via Bluetooth (not 2.4G dongle). Features Hands-Free Toggle, 7 customizable front buttons, plus a ~45-key QWERTY keyboard and 6-axis air mouse on the back.</p>
         <p><strong>4. Xiaomi Bluetooth Voice Remote 2 / 2 Pro (Models RC001 Battery / RC003 Rechargeable): Supported</strong><br>Standard Hold-to-Talk voice input (up to ~60s hardware limit) and customizable button mappings.</p>
-        <p><strong>5. Planned for future updates:</strong> Google TV Streamer Voice Remote (GY3LE) and Apple Siri Remote (e.g. 3rd Gen A2854) are in active research and not yet production-ready.</p>
-        <p><strong>Don't see your remote model?</strong> If you have an unsupported Bluetooth remote, open <strong>Settings &gt; About &gt; Detect New Remote</strong> in Remote Buddy for macOS to run the guided probe and export a plain-text <code>.log</code> hardware report (BLE services, HID button reports, and voice protocol metadata only—no audio recordings or transcripts). Submitting that report in a <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/new">GitHub Issue</a> helps us evaluate and add support for new remote models in future releases.</p>
+        <p><strong>5. Google TV G10 reference remote (B21, <code>0957:0006</code>)</strong><br>This remote has a Voice key and 21 customizable buttons. If only the volume buttons fail, you can manually install the Bluetooth logging profile and enable log recovery. This option is off by default and recovers only Volume Up and Down on this model.</p>
+        <p><strong>6. Planned for future updates:</strong> Google TV Streamer Voice Remote (GY3LE) and Apple Siri Remote (e.g. 3rd Gen A2854) are in active research and not yet production-ready.</p>
+        <p><strong>Missing your model?</strong> Open <strong>Settings → About → Detect New Remote</strong> on macOS. The local <code>.log</code> report includes device identifiers, Bluetooth services and raw HID/BTLE button reports. Each voice test also retains about the first 640 bytes of raw voice frames in hexadecimal for format analysis. The report excludes full recordings and transcripts. Nothing uploads automatically. Review the report before deciding whether to share it in a <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/new">GitHub Issue</a>.</p>
         <p><strong>Important Note:</strong> Successful pairing in macOS System Settings does not imply audio or button compatibility. Remotes must use supported BLE audio profiles and HID report formats. For photos and purchasing links, see the <a class="text-link" href="device_en.html">Supported Devices &amp; Buying Guide</a>.</p>
       </div>
     </details>
@@ -115,6 +116,7 @@
               <li><strong>Factory Hard Reset:</strong> If Bluetooth becomes unresponsive, remove both AAA batteries, <strong>press and hold the Home button</strong> while reinserting the batteries, and keep holding until the LED pulses. The remote resets completely and enters pairing mode. (Note: The G9N9N remote itself has <strong>no</strong> physical pairing buttons; do not confuse it with the button on the Chromecast streaming dongle).</li>
             </ul>
           </li>
+          <li><strong>Google TV G10 reference remote:</strong> Hold Home and Back together for about four seconds until the LED blinks. Connect to <code>B21</code> in Bluetooth settings on your Mac, then press OK to test.</li>
           <li><strong>G10S Pro BT (G10_REMOTE):</strong>
             <ul>
               <li><strong>Direct Bluetooth Pairing:</strong> Press and hold both <strong>OK</strong> and <strong>Back</strong> until the LED flashes to enter Bluetooth pairing mode. Connect directly to <code>G10_REMOTE</code> in macOS Bluetooth settings (do not use the 2.4 GHz USB receiver).</li>
@@ -270,10 +272,12 @@
       <div class="troubleshooting-body">
         <ol>
           <li>In Input Integration, click <strong>Add Mode</strong> and follow the guide to verify each tool and shortcut. The default name is “Tool · Shortcut”. Click the pencil on the final screen to rename the mode. You can save up to five modes.</li>
+          <li>Once you have several modes, hold Home on G9N9N, Google TV G10, Xiaomi RC001 / RC003 or T1 to cycle through them. On G10S Pro BT, hold Mute instead.</li>
           <li>Click <strong>Activate</strong> or use <strong>Button Mapping → Voice Control</strong> to assign a regular button to cycle through modes or choose <strong>Switch to a Specific Voice Mode</strong>. Pick an existing mode under <strong>Target mode</strong> and click <strong>Apply</strong>. Switching does not open the microphone.</li>
           <li>Direct buttons follow list positions. Removing a mode shifts later positions up. If a position no longer exists, a message appears and the active mode stays unchanged.</li>
           <li>The current mode stays selected when you reopen the app. A switch during recording takes effect once recording ends.</li>
         </ol>
+        <p>Open the … menu beside a mode to edit it in the guide, rename it or delete it. If you have several remotes, check the shortcuts below the mode list to see which buttons and gestures switch modes on each remote.</p>
       </div>
     </details>
 
@@ -340,22 +344,17 @@
     <details class="troubleshooting-card" id="button-mapping-actions">
       <summary><span class="troubleshooting-question">What actions can I assign in Button Mapping, and what are some practical examples?</span></summary>
       <div class="troubleshooting-body">
-        <p>On the <strong>Button Mapping</strong> tab, you can independently customize <strong>Single Press</strong>, <strong>Double Press</strong>, and <strong>Long Press</strong> gestures for every physical key supported by your remote model (for example, the T1 Remote's directional pad and OK button stay native system inputs and do not appear in the mapping list). Each remote saves its own configuration independently.</p>
+        <p>In <strong>Button Mapping</strong>, select a remote, a button and a gesture. Each remote saves its own settings. Most regular buttons support single, double and long presses. On G10S Pro BT, Back, Home and Menu support single presses only. On T1, the directional pad and OK retain their native behavior.</p>
         <p><strong>Available action categories:</strong></p>
         <ul>
-          <li><strong>Basic Keys:</strong> Frequent editing and navigation shortcuts such as Return, Send (<code>⌘↩</code>), Shift+Return, Copy/Paste, Undo, cursor arrows, and scrolling.</li>
+          <li><strong>Keyboard &amp; Editing:</strong> Frequent editing and navigation shortcuts such as Return, Send (<code>⌘↩</code>), Shift+Return, Copy/Paste, Undo, cursor arrows, and scrolling. See <a class="text-link" href="#scroll-target">scroll targets</a>.</li>
           <li><strong>System &amp; Media:</strong> App Switcher (<code>⌘Tab</code>), Mission Control, Spotlight, Play/Pause, Next/Previous Track, system volume and display brightness controls, or disabling unused keys.</li>
-          <li><strong>Open an App:</strong> Pick built-in preset apps (Chrome, WeChat, Cursor, ChatGPT, Claude, Terminal, etc.) or select <strong>Open Custom App</strong> to pick any app installed on your Mac: with optional auto-focus via an app shortcut or saved Accessibility input field.</li>
-          <li><strong>Common Phrases:</strong> Open the floating phrase panel to paste frequent snippets, prompts, or commands in one click, or choose <strong>"Insert Phrase Directly"</strong> to write a fixed text snippet straight at the cursor without opening the panel.</li>
-          <li><strong>Custom Actions:</strong>
-            <ul>
-              <li><strong>Custom Shortcut:</strong> Record any custom keystroke or multi-modifier keyboard shortcut used by your editor or workflow.</li>
-              <li><strong>Custom Shortcut Sequence (1 → 2):</strong> Chain two shortcuts into a single trigger with an adjustable delay between Step 1 and Step 2 (for example, opening a palette or switching modes first, then sending a follow-up command).</li>
-              <li><strong>Open URL / URL Scheme:</strong> Enter any web link (<code>https://...</code>) or app URL scheme such as Apple Shortcuts (<code>shortcuts://run-shortcut?name=MyShortcut</code>) to launch websites or trigger multi-step workflows safely. The editor includes a shortcut-name field: enter a name and click <strong>Generate from Shortcut Name</strong> to insert a properly URL-encoded link; Chinese text, spaces, and special characters need no manual encoding.</li>
-              <li>On macOS, assign a regular button to <a class="text-link" href="#temporary-voice-shortcut">cycle through modes or jump to a numbered voice integration mode</a>.</li>
-            </ul>
-          </li>
-          <li><strong>Direct Passthrough (for models with mappable directional keys):</strong> Acts like a physical arrow key with zero gesture delay, ideal for holding Right Arrow to fast-forward video playback or continuous cursor movement (on the T1 Remote, directional keys remain native system inputs).</li>
+          <li><strong>Open App:</strong> Pick built-in preset apps (Chrome, WeChat, Cursor, ChatGPT, Claude, Terminal, etc.) or select <strong>Open Custom App</strong> to pick any app installed on your Mac: with optional auto-focus via an app shortcut or saved Accessibility input field.</li>
+          <li><strong>Text &amp; Panels:</strong> Open the <a class="text-link" href="#shortcut-wheel">Shortcut Wheel</a> to choose an action or the <a class="text-link" href="#common-phrases">Common Phrases Panel</a> to choose text. Use Insert Phrase Directly for a fixed snippet.</li>
+          <li><strong>Shortcuts:</strong> Record one combination with Custom Shortcut, or use Shortcut Sequence to open a command palette and send a second shortcut after a delay you choose.</li>
+          <li><strong>Open URL:</strong> Enter a web address or URL scheme. To run an Apple shortcut, enter its name and click Generate from Shortcut Name to encode the link.</li>
+          <li><strong>Voice Control:</strong> Use a regular button to <a class="text-link" href="#temporary-voice-shortcut">cycle through modes or select a specific mode</a>.</li>
+          <li><a class="text-link" href="#direct-passthrough">Direct Passthrough</a> sends separate key-down and key-up events for mappable directional buttons and OK.</li>
         </ul>
         <p><strong>Common setup examples:</strong></p>
         <ol>
@@ -367,21 +366,50 @@
       </div>
     </details>
 
+    <details class="troubleshooting-card" id="shortcut-wheel">
+      <summary><span class="troubleshooting-question">How do I use the Shortcut Wheel? Can I change it for each app?</span></summary>
+      <div class="troubleshooting-body">
+        <ol>
+          <li>In Button Mapping, select a remote and an available gesture, such as a double press of Menu on Xiaomi. Choose <strong>Text &amp; Panels → Shortcut Wheel</strong>.</li>
+          <li>Use that gesture to open the wheel. Press the button shown for the action on the same remote. By default, Left copies, Right pastes and Up opens Spotlight. Press Back to cancel. Button labels vary by model.</li>
+          <li>To change an action, click <strong>Edit Shortcut Wheel</strong>, select a sector and choose an action. If you switch apps while the wheel is open, your selection will be ignored. Open the wheel again in the new app.</li>
+        </ol>
+        <p>You can assign a different <strong>opening gesture</strong> for each app. All apps share the eight actions on that remote. Importing a global mapping replaces them. Importing only app overrides keeps them. Restoring global defaults also resets that remote’s wheel.</p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="scroll-target">
+      <summary><span class="troubleshooting-question">Why does the page scroll instead of the sidebar under my pointer?</span></summary>
+      <div class="troubleshooting-body">
+        <p>Select a gesture in Button Mapping and open <strong>Keyboard &amp; Editing → Navigation &amp; Scrolling</strong>. Choose a target for each scroll direction.</p>
+        <ul>
+          <li><strong>Window</strong> sends scroll events to the center of the active window, useful for reading a page. If the window frame is unavailable, it uses the pointer location.</li>
+          <li><strong>Pointer</strong> scrolls at the current pointer location. Park the pointer over a sidebar, chat history or document preview before pressing the remote button.</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="troubleshooting-card" id="per-app-mapping">
       <summary><span class="troubleshooting-question">Can I set different button mappings for specific apps?</span></summary>
       <div class="troubleshooting-body">
         <p><strong>Yes.</strong> Remote Buddy supports <strong>per-app button overrides</strong>, stored independently for each remote without affecting other remotes.</p>
         <p><strong>How to configure:</strong></p>
         <ol>
-          <li>Open <strong>Button Mapping</strong> and look at the <strong>Application</strong> bar above the remote layout, which defaults to <strong>All Applications (Default)</strong> (the remote's baseline mapping used across all apps).</li>
+          <li>Select your remote in Button Mapping. <strong>Global Mapping</strong> provides its base settings across apps.</li>
           <li>Click <strong>+ Add Application</strong> on the right to pick from <strong>Running Applications</strong>, or choose <strong>Choose Application…</strong> to select any app on your Mac.</li>
           <li>With that app selected, customize only the buttons or gestures you want to behave differently there (Single Press, Double Press, Long Press, including custom shortcuts, basic keys, or Direct Passthrough for directional keys). <strong>Unmodified triggers automatically inherit the remote's default mapping.</strong></li>
-          <li>To clear a single override, open that trigger's editor and click <strong>Restore This Trigger</strong>; to remove all overrides for that app, click <strong>Remove Application</strong> on the Application bar.</li>
+          <li>To clear a single override, open that trigger's editor and click <strong>Use Global</strong>; to remove all overrides for that app, click <strong>Remove Application</strong> on the Application bar.</li>
         </ol>
         <p><strong>Automatic switching:</strong> Whenever a configured app is your frontmost window, Remote Buddy automatically applies its overrides; as soon as you switch to another app, buttons immediately fall back to your remote's defaults (or the newly focused app's overrides).</p>
         <p><strong>Common examples:</strong></p>
         <ul>
-          <li><strong>Safari &amp; Chrome Web Browsing (Built-in G9N9N Default Example):</strong> G9N9N includes default per-app overrides for Safari and Chrome out of the box: Up/Down are mapped to <strong>Scroll Up / Scroll Down</strong> (continuous scroll on hold), Left/Right and OK are mapped to <strong>direct passthrough</strong> (plain Left/Right arrow keys and Space, no hold-repeat), <code>YouTube</code> is mapped to <strong>Previous Tab (<code>⌃⇧Tab</code>)</strong> on single click and <strong>Reload (<code>⌘R</code>)</strong> on long press, and <code>Netflix</code> is mapped to <strong>Next Tab (<code>⌃Tab</code>)</strong> on single click and <strong>Close Window / Tab (<code>⌘W</code>)</strong> on long press. Switching away from those browsers resumes your global mapping, and you can edit or delete either preset anytime via <strong>Remove Application</strong>.</li>
+          <li><strong>Safari and Chrome defaults</strong>
+            <ul>
+              <li>On G9N9N, Google TV G10, G10S Pro BT and Xiaomi RC001 / RC003, Up and Down scroll the active window. Left and Right use Direct Passthrough.</li>
+              <li>On G9N9N and Google TV G10, OK sends Space. Tap YouTube for the previous tab or Netflix for the next. Hold YouTube to reload (⌘R) or Netflix to close the current tab (⌘W). On Google TV G10, tap Bookmark to add a bookmark (⌘D).</li>
+              <li>On Xiaomi, hold Menu for the previous tab or TV for the next. On T1, double-press Menu for the previous tab or hold Menu for the next.</li>
+            </ul>
+          </li>
           <li><strong>Browsers &amp; video players (Chrome, Safari, IINA):</strong> Override Right Arrow to Direct Passthrough for hold-to-2x playback speed and OK to Play/Pause, while keeping normal arrows and Return/Send everywhere else (applies to models with mappable directional and OK buttons, such as Xiaomi and G9N9N; on the T1 Remote, directional and OK buttons stay native, so choose another mappable key).</li>
           <li><strong>Code editors &amp; terminals (Cursor, VS Code, Antigravity):</strong> Map a convenient button to the command palette (<code>⇧⌘P</code>) or submit shortcut only while coding.</li>
           <li><strong>Presentation apps (Keynote / PowerPoint):</strong> Dedicate arrow buttons to slide navigation without altering your global defaults (applies to models with mappable directional keys; T1 Remote arrow keys remain native system inputs).</li>
@@ -394,7 +422,7 @@
       <div class="troubleshooting-body">
         <p><strong>Background:</strong> Regular buttons in Remote Buddy support Single Tap, Double Tap, and Long Press gestures. To differentiate a single tap from a double tap, the software must wait a brief arbitration window before emitting keystrokes; furthermore, default long-press behaviors enter rapid-fire repeating single clicks every 100ms after a 350ms hold delay (software rapid-fire).</p>
         <p><strong>How Direct Passthrough Works:</strong> Direct Passthrough <strong>bypasses all gesture delays, tap arbitrations, and discrete tap-repeat loops</strong>. When pressed, Remote Buddy dispatches a target KeyDown event to macOS with zero latency; while held, it follows your macOS Key Repeat settings to emit auto-repeat KeyDown events without intermediate KeyUps; when released, it dispatches a single KeyUp event—behaving just like holding and releasing a physical keyboard key (double-click and long-press gestures are disabled for that button).</p>
-        <p><strong>The 5 Supported Buttons &amp; Emitted Key Codes:</strong></p>
+        <p>These are the <strong>default key codes</strong> for the five eligible buttons. To change the target key, use <strong>Key code sent to macOS</strong>.</p>
         <ul>
           <li><strong>Up Arrow:</strong> Sends <code>↑</code> (<code>key code 126</code>)</li>
           <li><strong>Down Arrow:</strong> Sends <code>↓</code> (<code>key code 125</code>)</li>
@@ -418,9 +446,9 @@
         <p><strong>Purpose:</strong> Allows one-touch insertion of frequently used static text (such as email addresses, shipping coordinates, customer support templates, terminal commands, or code snippets) without typing or speaking them repeatedly.</p>
         <p><strong>How to Configure:</strong></p>
         <ol>
-          <li>Open the <strong>Button Mapping</strong> tab in Remote Buddy, click any button trigger (Single, Double, or Long Press), switch to the <strong>Common Phrases</strong> action category, and click <strong>Edit Common Phrases</strong> to open the phrase manager.</li>
+          <li>Open the <strong>Button Mapping</strong> tab in Remote Buddy, click any button trigger (Single, Double, or Long Press), switch to the <strong>Text &amp; Panels</strong> action category, and click <strong>Edit Common Phrases</strong> to open the phrase manager.</li>
           <li>In the phrase manager, edit phrase text, assign concise labels, and map phrases directly to remote physical keys (directional arrows, OK, and available function keys).</li>
-          <li>In Button Mapping, assign any remote button gesture to the <strong>"Common Phrases"</strong> action.</li>
+          <li>In Button Mapping, assign any remote button gesture to the <strong>Common Phrases Panel</strong> action.</li>
         </ol>
         <p><strong>Usage &amp; Exclusive Handling:</strong> When the phrases shortcut is pressed, a floating panel appears displaying bound phrases for each key. Remote buttons are exclusively captured by the panel: pressing any assigned button immediately inserts the phrase via simulated <code>Command+V</code> into the active text field. Once dismissed, all buttons instantly resume their standard mapping or passthrough actions.</p>
         <p><strong>Insert text directly, without the panel:</strong> In <strong>Button Mapping</strong>, switch a trigger to <strong>"Insert Phrase Directly"</strong> and type the text into the inline editor (or fill it from the phrase library; up to 4,000 characters). Pressing that button writes the text at the current cursor immediately, with no floating panel, script, or third-party utility required. Each remote, trigger (single/double/long press), and per-app override can hold different text.</p>

@@ -30,10 +30,22 @@ struct GeneralAppTip: Identifiable, Equatable {
             faqItem: .perAppMapping
         ),
         GeneralAppTip(
+            id: "shortcut_wheel",
+            titleKey: "settings.general.tips.shortcut_wheel.title",
+            summaryKey: "settings.general.tips.shortcut_wheel.summary",
+            faqItem: .shortcutWheel
+        ),
+        GeneralAppTip(
             id: "common_phrases",
             titleKey: "settings.general.tips.common_phrases.title",
             summaryKey: "settings.general.tips.common_phrases.summary",
             faqItem: .commonPhrases
+        ),
+        GeneralAppTip(
+            id: "scroll_target",
+            titleKey: "settings.general.tips.scroll_target.title",
+            summaryKey: "settings.general.tips.scroll_target.summary",
+            faqItem: .scrollTarget
         ),
         GeneralAppTip(
             id: "multi_gesture",

@@ -802,6 +802,52 @@ extension ApplicationIntegrationTests {
         }
     }
 
+    @Test func newAndActiveChatLayoutsSurviveFocusLossAndSidebarChanges() {
+        let bounds = CGRect(x: 0, y: 38, width: 1728, height: 1079)
+        // Public AX frames on macOS, with prompt text intentionally absent.
+        let layouts: [(ApplicationIntegration, CGRect, CGRect, CGRect)] = [
+            (.workBuddy, CGRect(x: 576, y: 425, width: 942, height: 94),
+             CGRect(x: 640, y: 960, width: 824, height: 64), CGRect(x: 396, y: 425, width: 942, height: 94)),
+            (.claude, CGRect(x: 643, y: 508, width: 831, height: 66),
+             CGRect(x: 606, y: 1022, width: 847, height: 28), CGRect(x: 454, y: 508, width: 831, height: 66)),
+            (.deepSeek, CGRect(x: 545, y: 578, width: 908, height: 52),
+             CGRect(x: 477, y: 990, width: 909, height: 36), CGRect(x: 405, y: 578, width: 908, height: 52)),
+            (.zCode, CGRect(x: 673, y: 536, width: 647, height: 40),
+             CGRect(x: 433, y: 1004, width: 1127, height: 40), CGRect(x: 301, y: 1004, width: 1127, height: 40))
+        ]
+        for (app, empty, active, collapsed) in layouts {
+            for frame in [empty, active, collapsed, empty] {
+                let field = candidate(frame: frame)
+                let placement = ComposerLayoutPolicy.chatComposer.placement(candidate: field, windowFrame: bounds)
+                #expect(placement == (frame == active || (app == .zCode && frame == collapsed) ? .bottom : .centered))
+                let side = candidate(frame: CGRect(x: 24, y: 440, width: 390, height: 48))
+                var attempts = [Int]()
+                let focused = KeyboardInjector.focusIntegratedCandidates(
+                    [(element: 0, snapshot: side), (element: 1, snapshot: field)],
+                    integration: app, windowFrame: bounds, canContinue: { true },
+                    focus: { attempts.append($0); return true },
+                    click: { _, _ in Issue.record("Layout alone cannot click"); return false })
+                #expect(focused && attempts == [1])
+                if app == .workBuddy {
+                    let verified = candidate(workBuddyControls: true, frame: frame)
+                    #expect(KeyboardInjector.integratedComposerMatch(verified, integration: app,
+                        windowFrame: bounds)?.source == .controls)
+                }
+            }
+        }
+    }
+
+    @Test func incompleteScanCannotProveLayoutUniqueness() {
+        var attempted = false
+        let result = KeyboardInjector.focusIntegratedCandidates(
+            [(element: 1, snapshot: candidate())], integration: .workBuddy, windowFrame: window,
+            scanTruncated: true, canContinue: { true }, preserveFocus: { _ in false },
+            focus: { _ in attempted = true; return true }, click: { _, _ in attempted = true; return true })
+        #expect(!result && !attempted)
+        #expect(KeyboardInjector.integratedComposerMatch(candidate("What’s next?"), integration: .gemini,
+            windowFrame: window, scanTruncated: true)?.source == .text)
+    }
+
     @Test func liveProbedChatLayoutsAndGenericControlsMatchWithoutFragilePromptText() {
         let largeWindow = CGRect(x: 0, y: 38, width: 1728, height: 1079)
 

@@ -51,17 +51,25 @@ struct ComposerLayoutPolicy: Equatable, Sendable {
         minimumWidthPoints: 180
     )
 
-    func matches(candidate: KeyboardInjector.AccessibilityTextCandidate, windowFrame: CGRect?) -> Bool {
+    enum Placement: String { case centered, bottom }
+
+    // Placement describes the visible editor, never whether a draft contains text.
+    // Sidebars offset the main column, so allow its center to move in either direction.
+    func placement(of frame: NormalizedAccessibilityFrame) -> Placement? {
+        let midX = frame.x + frame.width / 2
+        let midY = frame.y + frame.height / 2
+        guard frame.width >= minimumWidthRatio, frame.height > 0,
+              (minimumVerticalRatio...1).contains(midY) else { return nil }
+        if midY >= 0.70 { return .bottom }
+        return (0.30...0.75).contains(midX) ? .centered : nil
+    }
+
+    func placement(candidate: KeyboardInjector.AccessibilityTextCandidate, windowFrame: CGRect?) -> Placement? {
         guard requiredRoles.contains(candidate.role),
-              let frame = candidate.frame,
-              let windowFrame,
-              windowFrame.width > 0, windowFrame.height > 0,
-              frame.width >= minimumWidthPoints,
-              frame.height > 0
-        else { return false }
-        let verticalRatio = (frame.midY - windowFrame.minY) / windowFrame.height
-        let widthRatio = frame.width / windowFrame.width
-        return verticalRatio >= minimumVerticalRatio && widthRatio >= minimumWidthRatio
+              let frame = candidate.frame, frame.width >= minimumWidthPoints,
+              let normalized = NormalizedAccessibilityFrame.from(elementFrame: frame, windowFrame: windowFrame)
+        else { return nil }
+        return placement(of: normalized)
     }
 }
 

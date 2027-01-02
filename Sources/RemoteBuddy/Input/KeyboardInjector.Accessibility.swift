@@ -301,17 +301,19 @@ extension KeyboardInjector {
         var scanTruncated = false
         let candidates = accessibilityTextCandidates(in: window, integration: integration,
             didScan: { scannedNodes = $0; scanTruncated = $1 })
-        let matches = candidates.compactMap { candidate -> ComposerCandidateMatch? in
-            integratedComposerMatch(candidate.snapshot, integration: integration, windowFrame: frame)
-        }.sorted { $0.score > $1.score }
-        let matchSource: String
-        if let best = matches.first {
-            matchSource = (matches.count == 1 || best.score > matches[1].score) ? best.source.rawValue : "ambiguous"
-        } else {
-            matchSource = "none"
+        let matches = candidates.compactMap { candidate -> (ComposerCandidateMatch, AccessibilityTextCandidate)? in
+            integratedComposerMatch(candidate.snapshot, integration: integration, windowFrame: frame,
+                                    scanTruncated: scanTruncated).map { ($0, candidate.snapshot) }
+        }.sorted { $0.0.score > $1.0.score }
+        var matchSource = matches.isEmpty ? "none" : "ambiguous"
+        var placement = "unknown"
+        if let (best, snapshot) = matches.first, matches.count == 1 || best.score > matches[1].0.score {
+            matchSource = best.source.rawValue
+            placement = AppIntegrationCatalog.definition(for: integration).focus.layoutPolicy?
+                .placement(candidate: snapshot, windowFrame: frame)?.rawValue ?? "unknown"
         }
         AppLogger.shared.write("APP INTEGRATION scan bundle=\(bundleIdentifier) candidates=\(candidates.count) " +
-            "matches=\(matches.count) match_source=\(matchSource) " +
+            "matches=\(matches.count) match_source=\(matchSource) placement=\(placement) " +
             "nodes=\(scannedNodes) truncated=\(scanTruncated) " +
             "elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - scanStarted) * 1_000))")
         let targetIsCurrent = {
@@ -324,6 +326,7 @@ extension KeyboardInjector {
             candidates,
             integration: integration,
             windowFrame: frame,
+            scanTruncated: scanTruncated,
             canContinue: targetIsCurrent,
             preserveFocus: { preserveInput(excluding: $0) },
             isElementAlreadyFocused: { element in
@@ -413,6 +416,7 @@ extension KeyboardInjector {
         _ candidates: [(element: Element, snapshot: AccessibilityTextCandidate)],
         integration: ApplicationIntegration,
         windowFrame: CGRect?,
+        scanTruncated: Bool = false,
         canContinue: () -> Bool,
         preserveFocus: (Element?) -> Bool,
         isElementAlreadyFocused: (Element) -> Bool,
@@ -425,6 +429,7 @@ extension KeyboardInjector {
             candidates,
             integration: integration,
             windowFrame: windowFrame,
+            scanTruncated: scanTruncated,
             canContinue: canContinue,
             preserveFocus: preserveFocus,
             focus: { element in
@@ -479,6 +484,7 @@ extension KeyboardInjector {
     /// injected test elements. Its only actions are focus and a verified click.
     static func focusIntegratedCandidates<Element>(_ candidates: [(element: Element, snapshot: AccessibilityTextCandidate)],
                                                    integration: ApplicationIntegration, windowFrame: CGRect?,
+                                                   scanTruncated: Bool = false,
                                                    canContinue: () -> Bool, preserveFocus: (Element?) -> Bool,
                                                    focus: (Element) -> Bool,
                                                    click: (Element, AccessibilityTextCandidate) -> Bool) -> Bool {
@@ -486,7 +492,7 @@ extension KeyboardInjector {
         if preserveFocus(nil) { return true }
         let ranked = candidates.indices.compactMap { index -> (index: Int, match: ComposerCandidateMatch)? in
             integratedComposerMatch(candidates[index].snapshot, integration: integration,
-                                    windowFrame: windowFrame).map { (index, $0) }
+                                    windowFrame: windowFrame, scanTruncated: scanTruncated).map { (index, $0) }
         }.sorted { $0.match.score > $1.match.score }
         guard let best = ranked.first, ranked.count == 1 || best.match.score > ranked[1].match.score, canContinue() else { return false }
         let candidate = candidates[best.index]
@@ -799,7 +805,7 @@ extension KeyboardInjector {
 
     static func integratedComposerMatch(_ candidate: AccessibilityTextCandidate,
                                         integration: ApplicationIntegration,
-                                        windowFrame: CGRect?) -> ComposerCandidateMatch? {
+                                        windowFrame: CGRect?, scanTruncated: Bool = false) -> ComposerCandidateMatch? {
         guard passesComposerSafetyGate(
             candidate,
             allowedRoles: ["AXTextArea", "AXTextField"],
@@ -866,12 +872,13 @@ extension KeyboardInjector {
 
         // Tier 5: Layout fallback (AX-focus-only). Reject if the profile declares known IDs
         // and the candidate carries a non-empty mismatching identifier.
-        if let layout = profile.layoutPolicy {
+        // A partial scan cannot establish that a layout-only candidate is unique.
+        if !scanTruncated, let layout = profile.layoutPolicy {
             let trimmedID = candidate.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
             if !profile.declaredComposerIdentifiers.isEmpty, !trimmedID.isEmpty {
                 return nil
             }
-            if layout.matches(candidate: candidate, windowFrame: windowFrame) {
+            if layout.placement(candidate: candidate, windowFrame: windowFrame) != nil {
                 return ComposerCandidateMatch(score: 160, source: .layout, allowsFocusClick: false)
             }
         }

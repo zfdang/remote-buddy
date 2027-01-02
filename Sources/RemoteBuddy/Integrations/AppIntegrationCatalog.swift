@@ -54,6 +54,16 @@ struct ComposerFocusProfile: Sendable {
     let exactComposerIdentifier: String?
     /// Additional free-text hints used for the generic 200-point score.
     let specificHints: [String]
+    /// AX identifiers accepted on AXTextArea as generic 200-point evidence,
+    /// compared case-insensitively. Unlike `verifiedExactIdentifiers`, this
+    /// evidence never authorizes the hit-tested click fallback.
+    let metadataComposerIdentifiers: [String]
+    /// Field labels (title/description/help/placeholder) accepted on AXTextArea as
+    /// generic 200-point evidence, compared for exact equality after
+    /// `AppIntegrationCatalog.normalizedLabel` normalization (substring hints stay
+    /// in `specificHints`). Unlike `verified*` evidence, this never authorizes the
+    /// hit-tested click fallback.
+    let metadataComposerLabels: [String]
     /// Coordinate click used when the app exposes no AX composer candidate.
     let coordinateFallback: ComposerCoordinateFallback?
 
@@ -67,6 +77,8 @@ struct ComposerFocusProfile: Sendable {
         verifiedOnly: Bool = false,
         exactComposerIdentifier: String? = nil,
         specificHints: [String] = [],
+        metadataComposerIdentifiers: [String] = [],
+        metadataComposerLabels: [String] = [],
         coordinateFallback: ComposerCoordinateFallback? = nil
     ) {
         self.verifiedExactRawLabels = verifiedExactRawLabels.map { $0.lowercased() }
@@ -78,6 +90,8 @@ struct ComposerFocusProfile: Sendable {
         self.verifiedOnly = verifiedOnly
         self.exactComposerIdentifier = exactComposerIdentifier
         self.specificHints = specificHints.map { $0.lowercased() }
+        self.metadataComposerIdentifiers = metadataComposerIdentifiers.map { $0.lowercased() }
+        self.metadataComposerLabels = metadataComposerLabels.map(AppIntegrationCatalog.normalizedLabel)
         self.coordinateFallback = coordinateFallback
     }
 

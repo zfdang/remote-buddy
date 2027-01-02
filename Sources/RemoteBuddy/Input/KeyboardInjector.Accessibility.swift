@@ -800,7 +800,12 @@ extension KeyboardInjector {
         if let exact = profile.exactComposerIdentifier, candidate.identifier == exact { return 400 }
         if isVerifiedIntegratedComposer(candidate, integration: integration) { return 400 }
         if profile.verifiedOnly { return nil }
-        if AppIntegrationCatalog.containsHint(
+        let metadataLabels = [candidate.title, candidate.description,
+                              candidate.help, candidate.placeholder].map(AppIntegrationCatalog.normalizedLabel)
+        let matchesComposerMetadata = candidate.role == "AXTextArea" &&
+            (profile.metadataComposerIdentifiers.contains(candidate.identifier.lowercased()) ||
+                metadataLabels.contains(where: profile.metadataComposerLabels.contains))
+        if matchesComposerMetadata || AppIntegrationCatalog.containsHint(
             AppIntegrationCatalog.commonComposerHints + profile.specificHints, in: ownText
         ) {
             return 200 + (candidate.role == "AXTextArea" ? 20 : 0)

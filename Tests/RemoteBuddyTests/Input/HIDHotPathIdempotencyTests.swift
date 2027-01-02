@@ -823,4 +823,18 @@ struct HIDHotPathIdempotencyTests {
         #expect(model.voiceFunctionMapper.isPowerKeySuppressed)
         #expect(model.voiceFunctionMapper.powerSuppressedLocationIDs == Set([9]))
     }
+
+    @Test func applySummaryLogLineDisambiguatesAppliedBooleanAndCount() {
+        let line = RemoteHIDKeyMapper.applySummaryLogLine(
+            isApplied: true,
+            isVoiceKeyNeutralized: true,
+            isPowerKeySuppressed: true,
+            suppressionScope: "locations=1",
+            matchedCount: 1,
+            appliedCount: 1
+        )
+        #expect(line.contains("applied=true"))
+        #expect(line.contains("applied_count=1"))
+        #expect(line.components(separatedBy: " applied=").count == 2)
+    }
 }

@@ -508,6 +508,19 @@ final class RemoteHIDKeyMapper {
         }
     }
 
+    static func applySummaryLogLine(
+        isApplied: Bool,
+        isVoiceKeyNeutralized: Bool,
+        isPowerKeySuppressed: Bool,
+        suppressionScope: String,
+        matchedCount: Int,
+        appliedCount: Int
+    ) -> String {
+        "VOICE FN MAPPING applied=\(isApplied) neutralized=\(isVoiceKeyNeutralized) " +
+            "power_suppressed=\(isPowerKeySuppressed) suppression_scope=\(suppressionScope) " +
+            "matched=\(matchedCount) applied_count=\(appliedCount)"
+    }
+
     @discardableResult
     func apply(
         suppressPowerKey: Bool = false,
@@ -707,9 +720,14 @@ final class RemoteHIDKeyMapper {
             ? "locations=\(powerSuppressedLocationIDs?.count ?? 0)"
             : "none"
         AppLogger.shared.write(
-            "VOICE FN MAPPING applied=\(isApplied) neutralized=\(isVoiceKeyNeutralized) " +
-                "power_suppressed=\(isPowerKeySuppressed) suppression_scope=\(suppressionScope) " +
-                "matched=\(matchedCount) applied=\(appliedCount)"
+            Self.applySummaryLogLine(
+                isApplied: isApplied,
+                isVoiceKeyNeutralized: isVoiceKeyNeutralized,
+                isPowerKeySuppressed: isPowerKeySuppressed,
+                suppressionScope: suppressionScope,
+                matchedCount: matchedCount,
+                appliedCount: appliedCount
+            )
         )
         return isApplied
     }

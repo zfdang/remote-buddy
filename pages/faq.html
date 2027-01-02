@@ -87,8 +87,9 @@
         <p><strong>2. G10S Pro BT 语音飞鼠遥控器（蓝牙名称 G10_REMOTE）：已支持</strong><br>2.4G + 蓝牙 5.0 双模（须蓝牙直连，非 2.4G 接收器），内置 6 轴陀螺仪空中飞鼠与按键背光，支持点按免提（实测可保活突破 60 秒）与 16 颗正面按键自定义。国内外均易买到且批次比 G9N9N 更统一；注意同系列区分 <code>G10</code> / <code>G10S</code> / <code>G10S Pro</code> / <code>G10S Pro BT</code>，下单务必选择同时带 <strong>Pro</strong> 与 <strong>BT</strong> 的版本。</p>
         <p><strong>3. T1 飞鼠键盘语音遥控器（T1-Remote）：已支持</strong><br>须通过蓝牙直连 Mac（非 2.4G 接收器）。支持点按免提、正面 7 颗常用键自定义，背面自带约 45 键迷你全键盘与空中飞鼠。</p>
         <p><strong>4. 小米蓝牙遥控器 2 / 2 Pro（型号 RC001 电池版 / RC003 充电版）：已支持</strong><br>支持按住说话与 60 秒录音，支持全按键自定义。</p>
-        <p><strong>5. 计划支持中：</strong>Google TV Streamer Voice Remote（型号 GY3LE）、Apple Siri Remote（如第 3 代 A2854）等已列入跟进规划，暂未开放生产使用。</p>
-        <p><strong>没有看到你的遥控器型号？</strong>如果你手头有暂未支持的蓝牙遥控器，可打开 Remote Buddy macOS 版的<strong>「设置 → 关于 → 检测新遥控器」</strong>，按向导采集设备蓝牙服务、按键 HID 报文及语音协议元数据（全程不录制或上传任何音频与转写内容），将导出的 <code>.log</code> 硬件信息报告提交至 <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/new">GitHub Issue</a>，帮助我们在未来版本中评估并新增对该型号的支持。</p>
+        <p><strong>5. Google TV G10 公版遥控器（B21，<code>0957:0006</code>）</strong><br>支持语音键和 21 个可映射按键。若只有音量加减键无响应，可手动安装蓝牙日志描述文件并开启日志恢复（默认关闭）。此型号仅通过日志恢复音量加减键。</p>
+        <p><strong>6. 计划支持中：</strong>Google TV Streamer Voice Remote（型号 GY3LE）、Apple Siri Remote（如第 3 代 A2854）等已列入跟进规划，暂未开放生产使用。</p>
+        <p><strong>没有看到你的型号？</strong>打开 macOS 版「设置 → 关于 → 检测新遥控器」。本地 <code>.log</code> 报告包含设备标识、蓝牙服务和 HID/BTLE 按键原始报文。每次语音测试还会保留开头约 640 字节的原始语音帧十六进制样本，用于分析编码格式。报告不含完整录音或转写，也不会自动上传。请先检查内容，再决定是否手动分享到 <a class="text-link" href="https://github.com/zfdang/remote-buddy/issues/new">GitHub Issue</a>。</p>
         <p><strong>重要提示：</strong>能在 Mac 系统蓝牙设置中成功配对，并不代表能录音或映射按键。普通遥控器若使用非标准私有语音协议，系统无法抓取音频流。详细参数与实拍请参阅 <a class="text-link" href="device.html">支持设备与购买指南</a>。</p>
       </div>
     </details>
@@ -115,6 +116,7 @@
               <li><strong>出厂重置（Hard Reset）</strong>：若蓝牙死锁，取出两节 AAA 电池，<strong>按住正面的「主页键」不松手</strong>同时装回电池，继续保持按住直到指示灯由常亮变为脉冲闪烁后再松开，遥控器即可完全重置并自动进入待配对状态。（注：遥控器本体上<strong>没有</strong>圆形物理按键，请勿与 Chromecast 电视棒机身上的按钮混淆）。</li>
             </ul>
           </li>
+          <li><strong>Google TV G10 公版：</strong>同时按住主页和返回键约 4 秒，指示灯闪烁后，在 Mac 蓝牙设置中连接 <code>B21</code>。配对后短按确认键测试。</li>
           <li><strong>G10S Pro BT（G10_REMOTE）：</strong>
             <ul>
               <li><strong>蓝牙直连配对</strong>：<strong>同时长按「确认（OK）」与「返回（Back）」键</strong>，直到指示灯闪烁进入蓝牙配对状态，在 Mac「系统设置 → 蓝牙」中连接 <code>G10_REMOTE</code>（须使用蓝牙 5.0 直连，勿用附带的 2.4G USB 接收器）。</li>
@@ -270,10 +272,12 @@
       <div class="troubleshooting-body">
         <ol>
           <li>打开「输入法集成」并点「添加模式」，按向导设置并验证工具和快捷键。模式默认用「输入工具 · 快捷键」命名，点完成页的铅笔即可修改。最多保存五个模式。</li>
+          <li>添加多个模式后，G9N9N、Google TV G10、小米 RC001 / RC003 和 T1 默认长按主页键循环切换，G10S Pro BT 默认长按静音键。</li>
           <li>点「启用」，或在「按键映射 → 语音控制」中把普通键设为「循环切换语音集成模式」。若要直达，选择「切换到指定语音集成模式」，在下方的「目标模式」中选择已有模式并点击「应用」。切换时不会开麦。</li>
           <li>直达按键按列表序号生效。删除模式后，后续序号会前移。若按键对应的序号已不存在，系统会提示你重新选择，当前模式保持不变。</li>
           <li>当前模式在下次打开应用时依然有效。录音中按切换键，会等这次录音结束再切换。</li>
         </ol>
+        <p>点击模式旁的「…」可选择「通过向导编辑」、重命名或删除。若连接了多台遥控器，可在模式列表下方按遥控器名称查看已设置的切换按键和手势。</p>
       </div>
     </details>
 
@@ -340,30 +344,49 @@
     <details class="troubleshooting-card" id="button-mapping-actions">
       <summary><span class="troubleshooting-question">“按键映射”里每个按键都可以设置哪些动作？有什么常见的设置例子？</span></summary>
       <div class="troubleshooting-body">
-        <p>在「按键映射」页面中，除语音键外，该型号支持映射的实体按键均可分别设置<strong>单击、双击、长按</strong>动作（例如 T1 遥控器的方向键与 OK 键保留系统原生输入，不在映射列表中），并且每台遥控器的配置互不干扰、独立保存。</p>
+        <p>在「按键映射」中选择遥控器，再选择按键和手势。每台遥控器单独保存设置。多数普通键支持单击、双击和长按。G10S Pro BT 的返回、主页和菜单键仅支持单击，T1 的方向键和 OK 键保留系统原生输入。</p>
         <p><strong>目前可为每个键位设置的动作分为以下几类：</strong></p>
         <ul>
-          <li><strong>基础按键：</strong>如回车、发送（<code>⌘↩</code>）、换行、复制/粘贴、撤销、上下左右光标与页面滚动等高频编辑操作。</li>
+          <li><strong>键盘与编辑：</strong>如回车、发送（<code>⌘↩</code>）、换行、复制/粘贴、撤销、上下左右光标与<a class="text-link" href="#scroll-target">页面滚动</a>等高频编辑操作。</li>
           <li><strong>系统与媒体：</strong>切换应用（<code>⌘Tab</code>）、调度中心、聚焦搜索、播放/暂停、切歌、音量与亮度调节，以及关闭干扰按键等。</li>
-          <li><strong>打开具体 APP：</strong>不仅包含常用预设应用（如 Chrome、微信、Cursor、ChatGPT、Claude、终端等），还可以选<strong>「打开自定义 APP」</strong>添加 Mac 上的任意程序，并可选配置“打开后自动发送快捷键或定位焦点输入框”。</li>
-          <li><strong>常用语：</strong>可将某个键设为唤起常用语浮动面板，快速插入邮箱、地址或长提示词；也可选择<strong>「直接输入短语」</strong>，把固定文本直接配到该键，按下后立即写入当前光标，无需先弹出面板。</li>
-          <li><strong>自定义动作：</strong>
-            <ul>
-              <li><strong>自定义快捷键：</strong>录制系统上的任意单个按键或组合键（例如编辑器命令、录屏、全局触发键）。</li>
-              <li><strong>连续快捷键（1 → 2）：</strong>把两组自定义快捷键编排成一个动作，按一下即可按顺序先发送第 1 组、等待可调节间隔后再发送第 2 组（如先唤起面板或切换模式，再执行目标命令）。</li>
-              <li><strong>打开网址 / URL Scheme：</strong>填写网页链接（如 <code>https://...</code>）或应用协议（如苹果原生<strong>「快捷指令」</strong>的 <code>shortcuts://run-shortcut?name=名称</code>），一键打开页面或执行多步快捷指令组合动作。编辑器提供“快捷指令名称”输入框，填写名称后点击<strong>「根据快捷指令名字生成」</strong>会自动完成 URL 编码，中文、空格和特殊字符无需手写。</li>
-              <li>macOS 可将一个普通键设为<a class="text-link" href="#temporary-voice-shortcut">切换语音集成模式</a>，循环切换或直达指定序号。</li>
-            </ul>
-          </li>
-          <li><strong>原样透传（支持方向键映射的型号可选）：</strong>作为纯方向键直接按下/抬起，0 延迟响应，适合视频播放器长按倍速或光标持续移动（T1 遥控器方向键已固定为系统原生输入）。</li>
+          <li><strong>打开应用：</strong>不仅包含常用预设应用（如 Chrome、微信、Cursor、ChatGPT、Claude、终端等），还可以选<strong>「打开自定义应用」</strong>添加 Mac 上的任意程序，并可选配置“打开后自动发送快捷键或定位焦点输入框”。</li>
+          <li><strong>文本与面板：</strong>打开<a class="text-link" href="#shortcut-wheel">快捷轮盘</a>选择动作，打开<a class="text-link" href="#common-phrases">常用语快捷面板</a>选择文本，或用「直接输入短语」一键插入固定文字。</li>
+          <li><strong>快捷键：</strong>用「自定义快捷键」录入一个组合键，或用「连续快捷键」先打开命令面板，等待设定的间隔再发送第二组快捷键。</li>
+          <li><strong>打开网址 / URL：</strong>输入网页地址或 URL Scheme。要运行苹果快捷指令，填写快捷指令名称，点击「根据快捷指令名字生成」即可生成编码后的链接。</li>
+          <li><strong>语音控制：</strong>用普通键<a class="text-link" href="#temporary-voice-shortcut">循环切换语音集成模式或直达指定模式</a>。</li>
+          <li><a class="text-link" href="#direct-passthrough">按键直通</a>适用于可映射的方向键和 OK 键，按下和松开分别发送对应事件。</li>
         </ul>
         <p><strong>常见设置示例：</strong></p>
         <ol>
-          <li><strong>单键秒开常用程序并直接开聊：</strong>把遥控器上的 <code>YouTube</code> 或 <code>Netflix</code> 键单击设为<strong>「打开具体 APP」</strong>（或「打开自定义 APP」选择 <code>Cursor</code> / <code>微信</code>），点一下切过去就能直接按语音键说话。</li>
+          <li><strong>单键秒开常用程序并直接开聊：</strong>把遥控器上的 <code>YouTube</code> 或 <code>Netflix</code> 键单击设为<strong>「打开具体 APP」</strong>（或「打开自定义应用」选择 <code>Cursor</code> / <code>微信</code>），点一下切过去就能直接按语音键说话。</li>
           <li><strong>单键打开网页或联动「快捷指令」做组合动作：</strong>把空闲键（例如 <code>信源键</code> 或 <code>返回键</code> 双击）设为<strong>「打开网址 / URL Scheme」</strong>：填入 <code>https://chatgpt.com</code> 即可一键打开网页版；或填入 <code>shortcuts://run-shortcut?name=工作模式</code>，按一下就能运行你编排好的多步「快捷指令」组合动作。</li>
           <li><strong>用“长按”扩展自定义快捷键：</strong>例如保留 <code>确定键</code> 单击为回车、长按为发送（T1 的 OK 键保留原生输入，可改用其他可映射按键）；再把 <code>静音键</code> 长按设为<strong>「自定义快捷键」</strong>（如 <code>⌘Space</code> 或编辑器命令面板 <code>⇧⌘P</code>），让一颗按键同时承担多种高频操作。</li>
           <li><strong>用“连续快捷键”串起两步组合操作：</strong>例如先把第 1 步设为唤起搜索/命令面板（或切换标签页），间隔几十到几百毫秒后再在第 2 步发送对应快捷键，一次按键即可连贯完成两步操作。</li>
         </ol>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="shortcut-wheel">
+      <summary><span class="troubleshooting-question">如何打开快捷轮盘？能为不同应用设置不同的轮盘吗？</span></summary>
+      <div class="troubleshooting-body">
+        <p>G9N9N 的全局默认设置是<strong>单击 OK 打开快捷轮盘</strong>，单击静音键回车，长按任一键发送 ⌘↩。Safari 和 Chrome 默认将 OK 键直通为空格。若想在浏览器中也用 OK 打开轮盘，可分别在这两个应用的 OK 键单击设置中选择「沿用全局」。</p>
+        <ol>
+          <li>在「按键映射」中选择遥控器和一个可用手势，例如在小米遥控器上双击菜单键。选择<strong>「文本与面板 → 快捷轮盘」</strong>。</li>
+          <li>用设好的手势打开轮盘，再按同一台遥控器上与目标动作对应的按键。默认左键复制、右键粘贴、上键打开聚焦搜索。按返回键取消。不同型号的键位以轮盘显示为准。</li>
+          <li>要换动作，点「编辑快捷轮盘」，点击一个扇区再选择动作。如果打开轮盘后切换了前台应用，本次选择不会执行。请重新打开轮盘再选。</li>
+        </ol>
+        <p>可以按应用设置<strong>打开轮盘的手势</strong>。同一台遥控器的八个动作由所有应用共用。导入全局映射会覆盖这八个动作，仅导入应用专属映射则保留当前轮盘。恢复全局默认设置也会重置该遥控器的轮盘。</p>
+      </div>
+    </details>
+
+    <details class="troubleshooting-card" id="scroll-target">
+      <summary><span class="troubleshooting-question">为什么滚动的是网页，而不是鼠标下的侧栏？</span></summary>
+      <div class="troubleshooting-body">
+        <p>在「按键映射」中选中手势，打开<strong>「键盘与编辑 → 方向与滚动」</strong>，为向上、向下分别选择滚动位置。</p>
+        <ul>
+          <li><strong>窗口滚动</strong>把滚轮事件发到前台窗口中心，适合阅读网页。无法确定窗口位置时会使用鼠标位置。</li>
+          <li><strong>鼠标处滚动</strong>使用指针当前位置。把鼠标停在侧栏、聊天记录或文档预览区，再按遥控器滚动。</li>
+        </ul>
       </div>
     </details>
 
@@ -373,16 +396,22 @@
         <p><strong>可以。</strong>Remote Buddy 支持<strong>按应用覆盖（Per-App Button Mapping）</strong>，而且每台遥控器的应用专属配置相互独立保存，不会互相覆盖。</p>
         <p><strong>配置方法：</strong></p>
         <ol>
-          <li>打开「按键映射」页面，在遥控器图示上方的<strong>「适用应用」</strong>栏中，默认选中的是<strong>「所有应用（默认）」</strong>（作为所有应用的基础默认映射）。</li>
+          <li>在「按键映射」中选中遥控器。「全局映射」是这台遥控器在各个应用中的基础设置。</li>
           <li>点击右侧<strong>「+ 添加应用」</strong>，可以从<strong>「当前正在运行的应用」</strong>中快速选择，或点击<strong>「选择其他应用…」</strong>选取 Mac 上的任意应用。</li>
-          <li>选中该应用后，只需修改希望在该应用里表现不同的按键（支持单击、双击、长按，包括自定义快捷键、基础按键或方向键原样透传）；<strong>未修改的按键与触发方式会自动沿用当前遥控器的默认映射</strong>。</li>
-          <li>若想取消某个触发方式的专属覆盖，打开该键编辑面板点击<strong>「恢复此项默认」</strong>即可回到遥控器默认动作；点击应用栏右侧的<strong>「移除此应用」</strong>则会清除该应用的全部自定义覆盖。</li>
+          <li>选中该应用后，只需修改希望在该应用里表现不同的按键（支持单击、双击、长按，包括自定义快捷键、基础按键或方向键直通）；<strong>未修改的按键与触发方式会自动沿用当前遥控器的默认映射</strong>。</li>
+          <li>若想取消某个触发方式的专属覆盖，打开该键编辑面板点击<strong>「沿用全局」</strong>即可沿用该遥控器的全局设置；点击应用栏右侧的<strong>「移除此应用」</strong>则会清除该应用的全部自定义覆盖。</li>
         </ol>
         <p><strong>自动生效机制：</strong>当已配置的应用处于前台窗口时，按下遥控器按键会自动使用该应用的专属映射；切换到其他应用时，立即恢复默认映射（或切换为目标应用的专属映射）。</p>
         <p><strong>常见使用示例：</strong></p>
         <ul>
-          <li><strong>Safari / Chrome 网页浏览（G9N9N 默认内置示例）：</strong>G9N9N 连接后默认内置 Safari 与 Chrome 两套专属覆盖：上／下方向键分别设为<strong>向上滚动 / 向下滚动</strong>（支持长按连续滚动），左／右方向键与确定键分别设为<strong>原样透传</strong>（直接发送左右方向键与空格，长按不连发），<code>YouTube</code> 键单击设为<strong>上一个标签页（<code>⌃⇧Tab</code>）</strong>、长按设为<strong>刷新（<code>⌘R</code>）</strong>，<code>Netflix</code> 键单击设为<strong>下一个标签页（<code>⌃Tab</code>）</strong>、长按设为<strong>关闭窗口/标签页（<code>⌘W</code>）</strong>；切出浏览器后按键即恢复为全局默认映射，不需要时也可随时修改或在应用栏点击「移除此应用」删除。</li>
-          <li><strong>视频播放器 / 浏览器（如 Chrome、Safari、IINA）：</strong>将方向右键覆盖为「原样透传」实现长按倍速播放、确定键设为播放/暂停，切回聊天或编辑器后自动恢复常规方向键与回车/发送（适用于支持方向键与 OK 键映射的型号，如小米与 G9N9N；T1 遥控器方向键与 OK 键保留系统原生输入，可改用其他可映射按键）。</li>
+          <li><strong>Safari 和 Chrome 的默认映射</strong>
+            <ul>
+              <li>G9N9N、Google TV G10、G10S Pro BT 和小米 RC001 / RC003 的上下键滚动当前窗口，左右键直通。</li>
+              <li>G9N9N 和 Google TV G10 的 OK 键直通空格。单击 YouTube / Netflix 切到上一个 / 下一个标签页，长按 YouTube 刷新（⌘R），长按 Netflix 关闭当前标签页（⌘W）。Google TV G10 还可单击书签键添加书签（⌘D）。</li>
+              <li>小米长按菜单键 / TV 键切到上一个 / 下一个标签页。T1 双击菜单键切到上一个，长按菜单键切到下一个。</li>
+            </ul>
+          </li>
+          <li><strong>视频播放器 / 浏览器（如 Chrome、Safari、IINA）：</strong>将方向右键覆盖为「按键直通」实现长按倍速播放、确定键设为播放/暂停，切回聊天或编辑器后自动恢复对应应用的映射（适用于支持方向键与 OK 键映射的型号，如小米与 G9N9N；T1 遥控器方向键与 OK 键保留系统原生输入，可改用其他可映射按键）。</li>
           <li><strong>代码编辑器 / 终端（如 Cursor、VS Code、Antigravity）：</strong>把常用键覆盖为命令面板（<code>⇧⌘P</code>）或确认快捷键，不影响全局默认按键。</li>
           <li><strong>演示文稿（Keynote / PowerPoint）：</strong>将方向键设为翻页控制，退出或切回日常软件时无缝还原（适用于支持方向键映射的型号，T1 遥控器方向键默认保持系统原生方向键）。</li>
         </ul>
@@ -394,7 +423,7 @@
       <div class="troubleshooting-body">
         <p><strong>诞生背景：</strong>Remote Buddy 默认的普通按键支持“单击、双击、长按”三种手势。为了区分单击和双击，系统在用户按下按键后必须等待数十毫秒的手势判定窗口；且默认的长按手势是在持续按住 350ms 启动延迟后，以 100ms 为周期自动连发单击（软件连发）。</p>
         <p><strong>直通模式的工作机制：</strong>按键直通完全<strong>跳过手势判定与连击等待</strong>。按下按键时，遥控搭子以 0ms 延迟向系统发送目标键的按下（KeyDown）事件；持续按住期间会按 macOS 系统键盘重复设置自动发送连续按住（auto-repeat KeyDown，不插入松开事件）；手指松开时才发送唯一一次抬起（KeyUp）事件，行为与真实物理键盘按键保持一致（设置直通后会禁用该键的双击与长按手势）。</p>
-        <p><strong>目前允许直通的 5 个按键及发送键码：</strong></p>
+        <p>以下是五个可直通按键的<strong>默认键码</strong>。在「发送给系统的键码」中可以更换目标键。</p>
         <ul>
           <li><strong>方向上（Up）：</strong>直通发送方向上键 <code>↑</code>（<code>key code 126</code>）</li>
           <li><strong>方向下（Down）：</strong>直通发送方向下键 <code>↓</code>（<code>key code 125</code>）</li>
@@ -418,12 +447,12 @@
         <p><strong>功能定位：</strong>用于高频固定文本的一键快速粘贴。例如你的个人邮箱、收件地址、常用客服话术、终端长命令、代码 Snippet 等，无需每次重复打字或语音念出。</p>
         <p><strong>设置与唤出方式：</strong></p>
         <ol>
-          <li>打开 Remote Buddy「按键映射」界面，点击任意按键的触发格（单击、双击或长按），切换到<strong>「常用语」</strong>动作分类，点击<strong>「调整常用语」</strong>进入常用语管理面板。</li>
+          <li>打开 Remote Buddy「按键映射」界面，选择一个按键和可用手势，切换到<strong>「文本与面板」</strong>动作分类，点击<strong>「编辑常用语」</strong>进入常用语管理面板。</li>
           <li>在常用语管理面板中，可以编辑词条内容、设定简短标签，并将常用语直接分配绑定给遥控器上的实体按键（方向键、OK 键以及当前遥控器支持的功能键）。</li>
-          <li>在按键映射网格中，将任意按键的单击、双击或长按设置为<strong>「常用语」</strong>动作。</li>
+          <li>回到「按键映射」，将选好的手势设为<strong>「常用语快捷面板」</strong>动作。</li>
         </ol>
         <p><strong>使用与独占保护机制：</strong>按下常用语唤出键后，屏幕中央会浮现常用语按键面板，展示各个按键绑定的词条。此时遥控器的按键会被常用语面板独占处理，按下对应按键即可将绑定的文本自动粘贴（通过虚拟按键模拟 <code>Command+V</code>）到当前输入框中。常用语面板关闭后，各按键立即恢复正常的映射或直通功能，互不影响。</p>
-        <p><strong>不用面板、按键直接录入固定文本：</strong>在「按键映射」中把某个触发格切换为<strong>「直接输入短语」</strong>，直接在下方文本框填写内容（也可从常用语库填入，上限 4,000 字符）。按下该键时文本会被直接写入当前光标位置，不再弹出面板，也不需要额外脚本或第三方工具。每台遥控器、每个触发方式（单击/双击/长按）以及应用专属映射都可以配置不同的文本。</p>
+        <p><strong>不用面板、按键直接录入固定文本：</strong>在「按键映射」中把一个手势设为<strong>「直接输入短语」</strong>，直接在下方文本框填写内容（也可从常用语库填入，上限 4,000 字符）。按下该键时文本会被直接写入当前光标位置，不再弹出面板，也不需要额外脚本或第三方工具。每台遥控器、每个触发方式（单击/双击/长按）以及应用专属映射都可以配置不同的文本。</p>
         <p><strong>需要多步脚本怎么办：</strong>用「打开网址 / URL Scheme」动作触发系统「快捷指令」，即可一键运行你在快捷指令 App 中编排的多步流程（含 shell 脚本等动作）。Remote Buddy 不直接执行任意本地脚本，也不收集或上传脚本内容与执行结果。</p>
         <p><strong>输入限制：</strong>安全输入（密码框等）下不会写入文本；目标不是可编辑文本框、或光标位置发生变化时，动作会被拒绝并在界面提示，不会误写内容。</p>
       </div>

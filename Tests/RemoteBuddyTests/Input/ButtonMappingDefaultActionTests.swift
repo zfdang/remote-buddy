@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Button mapping default action resolution") @MainActor
 struct ButtonMappingDefaultActionTests {
-    @Test(arguments: [RemoteButton.youtube, .netflix, .input, .mute])
+    @Test(arguments: [RemoteButton.youtube, .netflix, .input, .mute, .ok])
     func googleSingleTriggerResetMatchesModelAndWholeDeviceDefaults(button: RemoteButton) throws {
         try withSettings { settings in
             settings.frontmostApplicationBundleIdentifier = { nil }

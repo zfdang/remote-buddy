@@ -172,7 +172,7 @@ struct ApplicationButtonProfileTests {
             bundleID: codex, button: .ok, trigger: .singleClick
         )
 
-        let baseOK = settings.configuredBaseAction(for: .ok, trigger: .singleClick).action
+        var panels: [ButtonAction] = []
         let clock = ControlledTestScheduler()
         var performed: [ConfiguredButtonAction] = []
         let monitor = HIDRemoteMonitor(
@@ -186,6 +186,7 @@ struct ApplicationButtonProfileTests {
             },
             diagnosticLogger: { _ in }
         )
+        monitor.onInternalAction = { _, action in panels.append(action) }
         monitor.connectSimulatedDevice(fingerprint: "google", profileID: profileID)
         defer { monitor.disconnectSimulatedDevice() }
 
@@ -209,10 +210,8 @@ struct ApplicationButtonProfileTests {
         front = notes
         tapOK()
 
-        #expect(performed.count == 3)
-        #expect(performed[0].shortcut == nextSession)
-        #expect(performed[1].shortcut == nextChat)
-        #expect(performed[2].action == baseOK)
+        #expect(performed.map(\.shortcut) == [nextSession, nextChat])
+        #expect(panels == [.openShortcutWheel])
     }
 
     @Test func holdRepeatAndDirectPassthroughRespectPerAppOverrides() throws {
@@ -986,7 +985,7 @@ struct ApplicationButtonProfileTests {
         front = notes
         #expect(settings.configuredAction(for: .up, trigger: .singleClick, profileID: g9n9nID).action == .arrowUp)
         #expect(settings.configuredAction(for: .down, trigger: .singleClick, profileID: g9n9nID).action == .arrowDown)
-        #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .returnKey)
+        #expect(settings.configuredAction(for: .ok, trigger: .singleClick, profileID: g9n9nID).action == .openShortcutWheel)
         #expect(settings.configuredAction(for: .ok, trigger: .longPress, profileID: g9n9nID).action == .commandReturn)
         #expect(settings.configuredAction(for: .left, trigger: .singleClick, profileID: g9n9nID).action == .arrowLeft)
         #expect(settings.configuredAction(for: .right, trigger: .singleClick, profileID: g9n9nID).action == .arrowRight)
@@ -1016,6 +1015,8 @@ struct ApplicationButtonProfileTests {
             },
             appSwitcherHardwareFlags: { [] }
         )
+        var panels: [ButtonAction] = []
+        monitor.onInternalAction = { _, action in panels.append(action) }
         monitor.connectSimulatedDevice(fingerprint: "google", profileID: g9n9nID)
         defer { monitor.disconnectSimulatedDevice() }
 
@@ -1072,6 +1073,12 @@ struct ApplicationButtonProfileTests {
         #expect(directKeyEvents[5].code == 123 && !directKeyEvents[5].down)
         #expect(directKeyEvents[6].code == 124 && directKeyEvents[6].down)
         #expect(directKeyEvents[7].code == 124 && !directKeyEvents[7].down)
+
+        performed.removeAll()
+        tap(7) // OK in Notes
+        tap(8) // Mute in Notes
+        #expect(panels == [.openShortcutWheel])
+        #expect(performed.map(\.action) == [.returnKey])
 
         // Holding Up in Safari repeats scrollUp; holding Left uses direct passthrough (keyDown + autorepeat keyDowns while held, single keyUp on release).
         performed.removeAll()

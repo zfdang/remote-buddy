@@ -47,6 +47,8 @@ enum AppLinks {
         case buttonMappingActions = "button-mapping-actions"
         case perAppMapping = "per-app-mapping"
         case directPassthrough = "direct-passthrough"
+        case shortcutWheel = "shortcut-wheel"
+        case scrollTarget = "scroll-target"
         case commonPhrases = "common-phrases"
         case shortcutHIDMode = "shortcut-hid-mode"
         case appIntegrationsOverview = "app-integrations-overview"

@@ -240,6 +240,8 @@
 "voice_mode.need_more" = "Add a second voice integration mode in Input Integration first.";
 "voice_mode.already_active" = "%@ is already active";
 "voice_mode.switched" = "Switched to %@";
+"voice_mode.launch" = "Launch %@";
+"voice_mode.launch_failed" = "Open the app manually, then press the voice button.";
 "open_url.input_title" = "Target URL or URL Scheme";
 "open_url.placeholder" = "https://example.com or shortcuts://run-shortcut?name=MyShortcut";
 "open_url.help" = "Supports web URLs (https://) and app schemes such as shortcuts://run-shortcut?name=..., letting you run Apple Shortcuts for safe multi-step workflows.";

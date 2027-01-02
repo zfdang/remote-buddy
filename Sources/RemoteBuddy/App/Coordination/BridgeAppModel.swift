@@ -243,6 +243,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     )
 
     private var lastUnavailableVoiceToolPrompt: (tool: OnboardingVoiceTool, uptime: TimeInterval)?
+    let voiceToolLauncher = VoiceToolLauncher()
     var voiceToolAvailabilityChecker: (OnboardingVoiceTool) -> OnboardingVoiceToolAvailability = {
         OnboardingInputSourceSwitcher.integrationAvailability(for: $0)
     }
@@ -523,6 +524,7 @@ final class BridgeAppModel: ObservableObject, BluetoothRemoteBridgeDelegate {
     func startIfNeeded() {
         guard !started else { return }
         started = true
+        prepareSelectedVoiceTool(reason: "startup")
         applicationIntegrationController.start()
         startAudioSubsystem()
         applyHIDSettings()

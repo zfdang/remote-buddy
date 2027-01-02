@@ -122,7 +122,8 @@ extension BridgeAppModel {
         let activeTarget = (isSmartToggleContinuation || isRC003Continuation)
             ? (voiceSession.activeVoiceTarget ?? resolveVoiceTargetForCurrentFrontmost())
             : resolveVoiceTargetForCurrentFrontmost()
-        AppLogger.shared.write("VOICE TARGET resolved=\(activeTarget.diagnosticDescription)")
+        let globalContext = activeTarget.isAppNative ? "" : " \(voiceModeDiagnostic)"
+        AppLogger.shared.write("VOICE TARGET resolved=\(activeTarget.diagnosticDescription)\(globalContext)")
         let reapplyMappings = Self.shouldReapplyHIDSettingsBeforeVoiceStart(
             mode: settings.effectiveVoiceKeyMode,
             tapModeEnabled: settings.effectiveVoiceTapModeEnabled,

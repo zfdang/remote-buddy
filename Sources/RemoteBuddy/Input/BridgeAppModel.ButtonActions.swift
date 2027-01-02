@@ -178,7 +178,7 @@ extension BridgeAppModel {
         // Every configured `.appSwitcher` action (physical buttons, shortcut wheel,
         // in-app triggers) shares the same held HID switcher session instead of a
         // one-shot Command+Tab shortcut.
-        if sender == nil, configured.action == .appSwitcher {
+        if configured.action == .appSwitcher {
             let submitted = appSwitcherCoordinator.trigger(
                 source: "configured_action",
                 owner: sequenceOwnerID

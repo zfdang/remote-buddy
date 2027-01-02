@@ -406,8 +406,29 @@ struct ShortcutWheelTests {
                 return true
             }
         ))
-        #expect(intercepted == [.appSwitcher])
-        #expect(!coordinator.isActive)
+        #expect(intercepted.isEmpty)
+        #expect(coordinator.isActive)
+        coordinator.cancelAll()
+    }
+
+    @Test func configuredAppSwitcherPreservesExistingOwnerWhenSourceHasNoOwner() {
+        let clock = ControlledTestScheduler()
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { _, _, _, _ in true },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        defer { coordinator.cancelAll() }
+        let owner = UUID()
+        #expect(coordinator.trigger(for: .home, trigger: .singleClick, owner: owner))
+        #expect(coordinator.isOwned(by: owner))
+        #expect(coordinator.trigger(source: "configured_action", owner: nil))
+        #expect(coordinator.isOwned(by: owner))
     }
 
     @Test func wheelAppSwitcherSessionCancelsOnOwningMonitorDisconnect() {

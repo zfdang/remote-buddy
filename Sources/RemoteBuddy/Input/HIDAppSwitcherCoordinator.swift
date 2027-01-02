@@ -69,10 +69,10 @@ final class HIDAppSwitcherCoordinator {
             "HID APP SWITCHER \(origin) phase=\(phase) success=\(submitted)"
         )
         if submitted, !wasActive {
-            ownerToken = owner
+            ownerToken = owner ?? ownerToken
             startLifecycle()
         } else if submitted {
-            ownerToken = owner
+            ownerToken = owner ?? ownerToken
             hudAbsentTicks = 0
             scheduleTimeout()
         } else if wasActive {

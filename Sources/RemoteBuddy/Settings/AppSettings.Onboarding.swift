@@ -353,10 +353,13 @@ extension AppSettings {
         )
     }
 
-    func discardOnboardingVoiceTrial() {
+    func discardOnboardingVoiceTrial(log: (String) -> Void = { AppLogger.shared.write($0) }) {
+        let hadStagedBinding = stagedVoiceToolBinding != nil ||
+            defaults.object(forKey: Keys.onboardingStagedVoiceBinding) != nil
         stagedVoiceToolBinding = nil
         defaults.removeObject(forKey: Keys.onboardingStagedVoiceBinding)
-        AppLogger.shared.write("ONBOARDING BINDING discarded reason=trial_not_verified")
+        guard hadStagedBinding else { return }
+        log("ONBOARDING BINDING discarded reason=trial_not_verified")
     }
 
     func selectOnboardingVoiceTrigger(_ mode: VoiceKeyMode) {

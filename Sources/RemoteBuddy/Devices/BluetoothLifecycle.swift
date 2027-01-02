@@ -536,8 +536,9 @@ enum BluetoothWakeRecoveryPolicy {
     /// 音频，不会主动重建蓝牙链路，界面会长期停在「正在查找…」，
     /// 用户必须手动点「立即重新连接」。
     ///
-    /// 这个判定只在「有已配置的桥、当前一台都没就绪、且没有正在进行中的语音」时才为真：
+    /// 这个判定只在「有已配置的桥、当前没有就绪或正在进行中的连接、且没有正在进行中的语音」时才为真：
     /// - 任一桥就绪 → 完全空操作，不打断健康连接；
+    /// - 任一目标桥正处于连接/发现/初始化阶段 → 不打断在途握手；
     /// - 有活跃语音 → 不介入，不打断正在进行的会话；
     /// - 没有已配置的桥 → 不凭空启动连接。
     /// 与 `.systemDidWake` 的 `shouldForceReconnect` 互补：后者是系统唤醒的强恢复，
@@ -546,10 +547,11 @@ enum BluetoothWakeRecoveryPolicy {
         started: Bool,
         configuredBridgeCount: Int,
         readyBridgeCount: Int,
+        activeConnectionBridgeCount: Int = 0,
         voiceLinkActive: Bool
     ) -> Bool {
         guard started, !voiceLinkActive, configuredBridgeCount > 0 else { return false }
-        return readyBridgeCount == 0
+        return readyBridgeCount == 0 && activeConnectionBridgeCount == 0
     }
 }
 

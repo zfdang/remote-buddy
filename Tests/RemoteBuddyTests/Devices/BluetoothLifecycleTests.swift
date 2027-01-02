@@ -142,6 +142,15 @@ struct BluetoothLifecycleTests {
             voiceLinkActive: false
         ))
 
+        // 已有桥处于连接/发现/初始化阶段 → 不打断在途连接。
+        #expect(!BluetoothWakeRecoveryPolicy.shouldRecoverVoiceLinkAfterResume(
+            started: true,
+            configuredBridgeCount: 2,
+            readyBridgeCount: 0,
+            activeConnectionBridgeCount: 1,
+            voiceLinkActive: false
+        ))
+
         // 正在进行的语音会话 → 不介入。
         #expect(!BluetoothWakeRecoveryPolicy.shouldRecoverVoiceLinkAfterResume(
             started: true,
@@ -568,6 +577,46 @@ struct BluetoothLifecycleTests {
         bridge.recoverAfterRemoteActivity(reason: "hid")
         exhaustRetries()
         #expect(bridge.cachedTargetPauseReason == .repeatedTimeouts)
+    }
+
+    @Test @MainActor func sessionActivatedRecoverySkipsActiveConnectionsWhileSystemWakeForcesReconnect() {
+        var reconnectSchedules = 0
+        let bridge = BluetoothRemoteBridge(
+            settings: AppSettings(defaults: EphemeralUserDefaults()),
+            delegate: NoopBridgeDelegate(),
+            targetIdentifier: UUID(),
+            scheduleReconnect: { _, _ in reconnectSchedules += 1 }
+        )
+        bridge.shouldRun = true
+        defer { bridge.stop() }
+
+        let activePhases: [BluetoothLifecyclePhase] = [
+            .connecting(1),
+            .discovering(1),
+            .awaitingCapabilities(1),
+            .ready(1),
+        ]
+        for phase in activePhases {
+            bridge.lifecycle = phase
+            let schedulesBefore = reconnectSchedules
+            bridge.recoverVoiceLink(reason: "session_activated")
+            #expect(bridge.lifecycle == phase)
+            #expect(reconnectSchedules == schedulesBefore)
+        }
+
+        for inactivePhase in [BluetoothLifecyclePhase.scanning(2), .waitingReconnect(2)] {
+            bridge.lifecycle = inactivePhase
+            let schedulesBefore = reconnectSchedules
+            bridge.recoverVoiceLink(reason: "session_activated")
+            #expect(reconnectSchedules == schedulesBefore + 1)
+        }
+
+        for wakePhase in [BluetoothLifecyclePhase.connecting(3), .ready(3)] {
+            bridge.lifecycle = wakePhase
+            let schedulesBefore = reconnectSchedules
+            bridge.recoverVoiceLink(reason: "system_wake")
+            #expect(reconnectSchedules == schedulesBefore + 1)
+        }
     }
 
     @Test func cachedFailureOrRemoteActivityRulesOutAnAutomaticWakeHint() {

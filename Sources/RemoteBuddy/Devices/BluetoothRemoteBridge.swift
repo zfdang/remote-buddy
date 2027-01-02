@@ -708,6 +708,15 @@ final class BluetoothRemoteBridge: NSObject {
             )
             return
         }
+        if reason != "system_wake", isActivelyConnectingOrReady {
+            AppLogger.shared.write(
+                "BLE RECOVERY phase=skipped cause=active_connection trigger=\(reason) " +
+                    "state=\(state.logDescription) " +
+                    "lifecycle=\(String(describing: lifecycle)) " +
+                    "generation=\(generationCounter)"
+            )
+            return
+        }
         let centralState = central.map { String($0.state.rawValue) } ?? "none"
         AppLogger.shared.write(
             "BLE RECOVERY phase=requested trigger=\(reason) state=\(state.logDescription) " +

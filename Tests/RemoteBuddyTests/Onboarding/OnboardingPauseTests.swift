@@ -180,4 +180,30 @@ struct OnboardingPauseTests {
         #expect(settings.firstUseEvents.last?.kind == .skipped)
         #expect(settings.firstUseEvents.last?.step == .controls)
     }
+
+    @Test func discardOnboardingVoiceTrialLogsOnlyWhenStagedBindingExists() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        var messages: [String] = []
+
+        settings.discardOnboardingVoiceTrial { messages.append($0) }
+        #expect(messages.isEmpty)
+
+        settings.setOnboardingControlSource(.xiaomiRemote)
+        settings.setOnboardingVoiceTool(.macosDictation)
+        let plan = try #require(OnboardingVoicePairingPlan.resolve(
+            tool: .macosDictation, controlSource: .xiaomiRemote
+        ))
+        settings.beginOnboardingVoiceTrial(plan)
+        settings.discardOnboardingVoiceTrial { messages.append($0) }
+        #expect(messages == ["ONBOARDING BINDING discarded reason=trial_not_verified"])
+
+        messages.removeAll()
+        settings.discardOnboardingVoiceTrial { messages.append($0) }
+        #expect(messages.isEmpty)
+
+        defaults.set(Data("stale".utf8), forKey: "onboarding.stagedVoiceBinding")
+        settings.discardOnboardingVoiceTrial { messages.append($0) }
+        #expect(messages == ["ONBOARDING BINDING discarded reason=trial_not_verified"])
+    }
 }

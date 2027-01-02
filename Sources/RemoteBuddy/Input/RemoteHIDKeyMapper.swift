@@ -508,10 +508,24 @@ final class RemoteHIDKeyMapper {
         }
     }
 
+    static func applySummaryLogLine(
+        isApplied: Bool,
+        isVoiceKeyNeutralized: Bool,
+        isPowerKeySuppressed: Bool,
+        suppressionScope: String,
+        matchedCount: Int,
+        appliedCount: Int
+    ) -> String {
+        "VOICE FN MAPPING applied=\(isApplied) neutralized=\(isVoiceKeyNeutralized) " +
+            "power_suppressed=\(isPowerKeySuppressed) suppression_scope=\(suppressionScope) " +
+            "matched=\(matchedCount) applied_count=\(appliedCount)"
+    }
+
     @discardableResult
     func apply(
         suppressPowerKey: Bool = false,
-        neutralizeVoiceKey: Bool = false
+        neutralizeVoiceKey: Bool = false,
+        force: Bool = false
     ) -> Bool {
         lastApplyFailedVerification = false
         guard bootID != nil else {
@@ -528,6 +542,24 @@ final class RemoteHIDKeyMapper {
                 "VOICE FN MAPPING applied=false neutralized=false power_suppressed=false matched=0"
             )
             return false
+        }
+        if !force,
+           evaluateAppliedServices(
+               services,
+               suppressPowerKey: suppressPowerKey,
+               neutralizeVoiceKey: neutralizeVoiceKey
+           ) == .upToDate {
+            isApplied = true
+            isVoiceKeyNeutralized = neutralizeVoiceKey
+            if suppressPowerKey {
+                let liveLocations = Set(services.compactMap(\.locationID))
+                isPowerKeySuppressed = !liveLocations.isEmpty
+                powerSuppressedLocationIDs = isPowerKeySuppressed ? liveLocations : nil
+            } else {
+                isPowerKeySuppressed = false
+                powerSuppressedLocationIDs = nil
+            }
+            return isApplied
         }
 
         let missingLocationCount = services.filter { $0.locationID == nil }.count
@@ -688,9 +720,14 @@ final class RemoteHIDKeyMapper {
             ? "locations=\(powerSuppressedLocationIDs?.count ?? 0)"
             : "none"
         AppLogger.shared.write(
-            "VOICE FN MAPPING applied=\(isApplied) neutralized=\(isVoiceKeyNeutralized) " +
-                "power_suppressed=\(isPowerKeySuppressed) suppression_scope=\(suppressionScope) " +
-                "matched=\(matchedCount) applied=\(appliedCount)"
+            Self.applySummaryLogLine(
+                isApplied: isApplied,
+                isVoiceKeyNeutralized: isVoiceKeyNeutralized,
+                isPowerKeySuppressed: isPowerKeySuppressed,
+                suppressionScope: suppressionScope,
+                matchedCount: matchedCount,
+                appliedCount: appliedCount
+            )
         )
         return isApplied
     }

@@ -301,4 +301,93 @@ struct ShortcutWheelTests {
         #expect(draft.apply(to: settings, bundleID: nil, target: target))
         #expect(settings.wheelAction(for: .up).applicationProfileID == appB.id)
     }
+
+    @Test func wheelAppSwitcherUsesTheSameHeldSessionAsHomeButton() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        settings.onboardingStep = .complete
+        settings.frontmostApplicationBundleIdentifier = { GoogleRemoteShared.defaultSafariBundleID }
+        let id = settings.registerBluetoothRemote(identifier: UUID(), model: .chromecastVoiceRemote)
+        settings.selectRemoteProfile(id)
+        settings.setWheelAction(.init(action: .appSwitcher, shortcut: nil), for: .mute)
+
+        let clock = ControlledTestScheduler()
+        var events: [(code: CGKeyCode, down: Bool, flags: CGEventFlags)] = []
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { code, down, flags, _ in
+                    events.append((code, down, flags))
+                    return true
+                },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            frontmostBundleIdentifier: { "com.apple.Safari" },
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.appSwitcherCoordinator = coordinator
+        model.commonPhrases = CommonPhraseController(store: model.commonPhraseStore, frontmostProcessID: { 1 })
+        let source = BridgeAppModel.commonPhraseHIDSource(id)
+        defer {
+            coordinator.cancelAll()
+            model.commonPhrases.close(reason: "test_cleanup")
+        }
+
+        #expect(model.performInternalAction(.openShortcutWheel, source: source))
+        #expect(model.commonPhrases.isVisible)
+        #expect(model.commonPhrases.handle(.mute, phase: .press, source: source))
+        #expect(!model.commonPhrases.isVisible)
+        #expect(coordinator.isActive)
+        #expect(events.contains { $0.code == KeyboardInjector.leftCommandKeyCode && $0.down })
+
+        // A one-shot Command+Tab would auto-confirm at 1s; the shared session stays open.
+        clock.advance(to: 1_000)
+        #expect(coordinator.isActive)
+        events.removeAll()
+        #expect(coordinator.handleControlPress(.right, owner: UUID()))
+        #expect(events.contains { $0.code == 124 && $0.down })
+        #expect(coordinator.handleControlPress(.ok, owner: UUID()))
+        #expect(!coordinator.isActive)
+        #expect(settings.configuredBaseAction(for: .ok, trigger: .singleClick).action == .openShortcutWheel)
+    }
+
+    @Test func configuredAppSwitcherActionsAlwaysUseTheSharedCoordinator() {
+        _ = NSApplication.shared
+        let settings = AppSettings(defaults: EphemeralUserDefaults())
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        let clock = ControlledTestScheduler()
+        let coordinator = HIDAppSwitcherCoordinator(
+            session: KeyboardInjector.AppSwitcherSession(
+                hardwareFlags: { [] },
+                keyStatePoster: { _, _, _, _ in true },
+                scheduleRelease: clock.voiceSchedule
+            ),
+            scheduler: clock,
+            queryHUD: { $0(true) },
+            diagnosticLogger: { _ in }
+        )
+        model.appSwitcherCoordinator = coordinator
+        defer { coordinator.cancelAll() }
+
+        #expect(model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .appSwitcher, shortcut: nil),
+            accessibilityTrusted: { true },
+            secureInputEnabled: { false }
+        ))
+        #expect(coordinator.isActive)
+        clock.advance(to: 1_000)
+        #expect(coordinator.isActive)
+        coordinator.cancelAll()
+        #expect(!coordinator.isActive)
+
+        #expect(!model.performExternalConfiguredAction(
+            ConfiguredButtonAction(action: .appSwitcher, shortcut: nil),
+            accessibilityTrusted: { false },
+            secureInputEnabled: { false }
+        ))
+        #expect(!coordinator.isActive)
+    }
 }

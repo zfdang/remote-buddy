@@ -49,17 +49,24 @@ final class HIDAppSwitcherCoordinator {
         self.diagnosticLogger = diagnosticLogger
     }
 
+    /// Unified entry point for every `.appSwitcher` configuration action, whether it
+    /// comes from a physical HID button or an in-app surface such as the shortcut wheel.
+    /// All callers share the same held session, HUD monitoring, navigation and timeout.
+    @discardableResult
     func trigger(
-        for button: RemoteButton,
-        trigger: ButtonTrigger,
-        owner: UUID
+        for button: RemoteButton? = nil,
+        trigger: ButtonTrigger? = nil,
+        source: String = "configured_action",
+        owner: UUID? = nil
     ) -> Bool {
         let wasActive = session.isActive
-        let phase = session.isActive ? "tab" : "start"
+        let phase = wasActive ? "tab" : "start"
         let submitted = session.trigger()
+        let origin = button.map {
+            "button=\($0.rawValue) trigger=\(trigger?.rawValue ?? "unknown")"
+        } ?? "source=\(source)"
         diagnosticLogger(
-            "HID APP SWITCHER button=\(button.rawValue) trigger=\(trigger.rawValue) " +
-                "phase=\(phase) success=\(submitted)"
+            "HID APP SWITCHER \(origin) phase=\(phase) success=\(submitted)"
         )
         if submitted, !wasActive {
             ownerToken = owner

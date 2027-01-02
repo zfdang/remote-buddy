@@ -175,6 +175,17 @@ extension BridgeAppModel {
             record(.failure(.permissionDenied), nil, nil)
             return false
         }
+        // Every configured `.appSwitcher` action (physical buttons, shortcut wheel,
+        // in-app triggers) shares the same held HID switcher session instead of a
+        // one-shot Command+Tab shortcut.
+        if configured.action == .appSwitcher {
+            let submitted = appSwitcherCoordinator.trigger(
+                source: "configured_action",
+                owner: sequenceOwnerID
+            )
+            record(submitted ? .success : .failure(.executionFailed), nil, nil)
+            return submitted
+        }
 
         func dispatchCompletion(
             _ body: @escaping @MainActor @Sendable (Bool) -> Void

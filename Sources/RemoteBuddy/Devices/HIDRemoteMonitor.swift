@@ -491,8 +491,15 @@ final class HIDRemoteMonitor {
                 diagnosticLogger: diagnosticLogger
             )
         }
+        let switcherCoordinator = self.appSwitcherCoordinator
         self.actionPerformer = actionPerformer ?? { _, _, configured in
-            KeyboardInjector.send(
+            if configured.action == .appSwitcher {
+                return switcherCoordinator.trigger(
+                    source: "default_action_performer",
+                    owner: switcherOwnerToken
+                )
+            }
+            return KeyboardInjector.send(
                 configured.action,
                 shortcut: configured.shortcut,
                 secondaryShortcut: configured.secondaryShortcut,

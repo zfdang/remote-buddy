@@ -261,6 +261,8 @@ extension BridgeAppModel {
         reason: String
     ) {
         let pendingSystemWake = audio.suspensionState.consumePendingSystemWakeRecovery()
+        let recoveryTargets = selectedBluetoothBridge.map { [$0] } ?? Array(connections.bridges.values)
+        let activeConnectionBridgeCount = recoveryTargets.filter(\.isActivelyConnectingOrReady).count
         if BluetoothWakeRecoveryPolicy.shouldForceReconnect(
             event: event ?? .screenDidWake,
             pendingSystemWake: pendingSystemWake,
@@ -271,6 +273,7 @@ extension BridgeAppModel {
                       started: started,
                       configuredBridgeCount: connections.bridges.count,
                       readyBridgeCount: readyBluetoothBridgeCount,
+                      activeConnectionBridgeCount: activeConnectionBridgeCount,
                       voiceLinkActive: hasActiveVirtualAudioSource
                   ) {
             AppLogger.shared.write(

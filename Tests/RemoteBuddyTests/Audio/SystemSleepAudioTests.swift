@@ -436,6 +436,8 @@ struct SystemSleepAudioTests {
 
         // Unready bridge during startupPending recovers via session_activated consistently with normal resume.
         try withReadyBridgeModel { model, bridge, scheduledReconnects in
+            bridge.lifecycle = .scanning(bridge.generationCounter)
+            bridge.state = .scanning
             model.connections.states[ObjectIdentifier(bridge)] = .scanning
             model.audio.startupPending = true
             model.handleSystemAudioLifecycle(.sessionDidResignActive)
@@ -476,6 +478,29 @@ struct SystemSleepAudioTests {
             #expect(!model.voiceTapSession.isSuspended)
             #expect(!model.connections.bridges.isEmpty)
             #expect(model.connections.discoveryBridge == nil)
+        }
+    }
+
+    @Test func finishAudioStartupPreservesInFlightConnectingBridge() throws {
+        try withReadyBridgeModel { model, bridge, scheduledReconnects in
+            let connectingPhase = BluetoothLifecyclePhase.connecting(bridge.generationCounter)
+            bridge.lifecycle = connectingPhase
+            bridge.state = .connecting
+            model.connections.states[ObjectIdentifier(bridge)] = .connecting
+            model.audio.startupPending = true
+            model.audio.startupGeneration = 10
+
+            model.finishAudioStartup(
+                generation: 10,
+                configurationGeneration: 0,
+                configured: false,
+                devices: []
+            )
+
+            #expect(!model.audio.startupPending)
+            #expect(bridge.lifecycle == connectingPhase)
+            #expect(bridge.state == .connecting)
+            #expect(scheduledReconnects().isEmpty)
         }
     }
 

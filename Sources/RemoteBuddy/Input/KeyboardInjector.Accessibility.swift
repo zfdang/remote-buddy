@@ -513,8 +513,8 @@ extension KeyboardInjector {
     static func integratedComposerClickPoint(_ candidate: AccessibilityTextCandidate,
                                              integration: ApplicationIntegration,
                                              windowFrame: CGRect?) -> CGPoint? {
-        guard isVerifiedIntegratedComposer(candidate, integration: integration),
-              integratedComposerScore(candidate, integration: integration, windowFrame: windowFrame) != nil,
+        guard integratedComposerMatch(candidate, integration: integration, windowFrame: windowFrame)?.allowsFocusClick == true,
+              isVerifiedIntegratedComposer(candidate, integration: integration),
               let frame = candidate.frame, let windowFrame else { return nil }
         let point = CGPoint(x: frame.minX + min(24, frame.width / 2),
                             y: frame.minY + min(16, frame.height / 2))
@@ -822,6 +822,12 @@ extension KeyboardInjector {
             return ComposerCandidateMatch(score: 500, source: .identifier, allowsFocusClick: true)
         }
 
+        // A known metadata ID outranks nearby controls but cannot authorize a click.
+        if !profile.verifiedOnly, candidate.role == "AXTextArea",
+           profile.metadataComposerIdentifiers.contains(candidate.identifier.lowercased()) {
+            return ComposerCandidateMatch(score: 450, source: .identifier, allowsFocusClick: false)
+        }
+
         // Tier 2: Verified surrounding composer controls (WorkBuddy strict, then generic chat controls).
         if candidate.role == "AXTextArea" {
             if case .workBuddyComposer = profile.verifiedControl, candidate.hasWorkBuddyComposerControls {
@@ -837,13 +843,9 @@ extension KeyboardInjector {
             return ComposerCandidateMatch(score: 400, source: .text, allowsFocusClick: true)
         }
 
-        // Tier 4: Unverified metadata identifier (outranks text hints) and metadata/generic text hints.
+        // Tier 4: Metadata labels and generic text hints.
         // These matches never authorize the hit-tested click fallback.
         if !profile.verifiedOnly {
-            if candidate.role == "AXTextArea",
-               profile.metadataComposerIdentifiers.contains(candidate.identifier.lowercased()) {
-                return ComposerCandidateMatch(score: 260, source: .identifier, allowsFocusClick: false)
-            }
             let metadataLabels = [candidate.title, candidate.description,
                                   candidate.help, candidate.placeholder].map(AppIntegrationCatalog.normalizedLabel)
             let matchesMetadataLabel = candidate.role == "AXTextArea" &&

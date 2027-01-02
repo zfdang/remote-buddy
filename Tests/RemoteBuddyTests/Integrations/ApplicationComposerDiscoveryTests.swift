@@ -417,6 +417,23 @@ extension ApplicationIntegrationTests {
         }
     }
 
+    @Test func codexIdentifierWinsOverGenericControlsWithoutEscalatingToClick() {
+        for controls in [false, true] {
+            let composer = candidate(identifier: "prompt-textarea", composerControls: controls)
+            let other = candidate(composerControls: true)
+            var attempts = [String]()
+            let result = KeyboardInjector.focusIntegratedCandidates(
+                [(element: "other", snapshot: other), (element: "composer", snapshot: composer)],
+                integration: .chatGPT, windowFrame: window, canContinue: { true },
+                focus: { attempts.append($0); return false },
+                click: { _, _ in Issue.record("Metadata ID must remain AX-only"); return true }
+            )
+            #expect(!result)
+            #expect(attempts == ["composer"])
+            #expect(KeyboardInjector.integratedComposerClickPoint(composer, integration: .chatGPT, windowFrame: window) == nil)
+        }
+    }
+
     @Test func codexRejectsUnsafeOrAmbiguousMetadata() {
         for field in [candidate("詢問任何問題", role: "AXTextField"), candidate("搜尋：詢問任何問題"),
                       candidate(identifier: "other-prompt-textarea"), candidate(identifier: "prompt-textarea", protected: true),

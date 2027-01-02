@@ -83,7 +83,7 @@ struct ComposerFocusProfile: Sendable {
     let exactComposerIdentifier: String?
     /// Additional free-text hints used for the generic 200-point score.
     let specificHints: [String]
-    /// AX identifiers accepted on AXTextArea as generic 200-point evidence,
+    /// AX identifiers accepted on AXTextArea ahead of generic controls,
     /// compared case-insensitively. Unlike `verifiedExactIdentifiers`, this
     /// evidence never authorizes the hit-tested click fallback.
     let metadataComposerIdentifiers: [String]
